@@ -22,7 +22,7 @@
  * dispatch) · 1 none does (dispatch) · 2 the question could not be put (an
  * unknown input, an unresolvable SHA, an API error).
  *
- * @argv-open it accepts `--<input>=<value>` for any input of the sweep workflow, a list read from the .yml at run time (⚖ Robert 2026-12-11, 31a198ec)
+ * @argv-open it accepts `--<input>=<value>` for any input of the sweep workflow, a list read from the .yml at run time (⚖ the maintainer 2026-12-11, 31a198ec)
  */
 
 import { execFileSync } from 'node:child_process';

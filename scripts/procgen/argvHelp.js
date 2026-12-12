@@ -153,7 +153,7 @@ export function argvHelp(metaUrl, { argv = process.argv } = {}) {
         process.exit(0);
     }
     /**
-     * ⛓⛓ FLAG-REFUSAL-1 (⚖ Robert 2026-12-11, "Do it now"): every instrument
+     * ⛓⛓ FLAG-REFUSAL-1 (⚖ the maintainer 2026-12-11, "Do it now"): every instrument
      * that calls this REFUSES an argument it does not read — exit 2, by name,
      * before its body starts anything. A mistyped `--hots=` used to run with
      * the default host: the MAIN tree's server, read as the slice's own.

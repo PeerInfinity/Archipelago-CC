@@ -162,7 +162,7 @@ const allOf = (text, re) => {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
- * ⛔⛔ WHY (FLAG-REFUSAL-1, ⚖ Robert 2026-12-11 "Do it now"). Once every
+ * ⛔⛔ WHY (FLAG-REFUSAL-1, ⚖ the maintainer 2026-12-11 "Do it now"). Once every
  * instrument REFUSES a flag this scan does not find (`argvStrict.js`), a read
  * the scan misses is no longer a gap in a table: it is a caller refused on day
  * one. Phase 0 measured the forms behind five such callers: `a ===

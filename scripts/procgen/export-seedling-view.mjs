@@ -92,7 +92,7 @@
  * parameters. Two renderers of one run is the two-cost-models trap with
  * pixels (kickoff §3.5).
  *
- * @argv-open every `--<name>=` that is not one of its CLI flags becomes a page URL parameter, an open set its own parser names (⚖ Robert 2026-12-11, 31a198ec)
+ * @argv-open every `--<name>=` that is not one of its CLI flags becomes a page URL parameter, an open set its own parser names (⚖ the maintainer 2026-12-11, 31a198ec)
  */
 
 /**

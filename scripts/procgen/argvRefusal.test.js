@@ -1,6 +1,6 @@
 /**
  * argvRefusal — **EVERY INSTRUMENT REFUSES A FLAG IT DOES NOT READ, AND NO
- * CALLER PASSES ONE** (FLAG-REFUSAL-1, ⚖ Robert 2026-12-11: "Do it now").
+ * CALLER PASSES ONE** (FLAG-REFUSAL-1, ⚖ the maintainer 2026-12-11: "Do it now").
  *
  * `argvHelp()` calls `argvStrict.refuseUnknownFlags` for every instrument, so a
  * mistyped `--hots=` exits 2 by name instead of running against the default
@@ -14,8 +14,8 @@
  *      block. A positional is passed only to a file that reads one.
  *   2. COMPLETE OR DECLARED — a file whose argv reads the scan cannot classify
  *      (`unclassifiedArgvReadsIn`) declares `@argv-open <reason>`, and only such
- *      a file does. ⚖ Robert 2026-12-11 (31a198ec, "Yes, exempt these 5
- *      (Recommended)"): exactly five. A sixth is a new question to Robert.
+ *      a file does. ⚖ the maintainer 2026-12-11 (31a198ec, "Yes, exempt these 5
+ *      (Recommended)"): exactly five. A sixth is a new question to the maintainer.
  *   3. THE FORMS — each read form `argvScan.js` learned has a fixture, and a
  *      MUTANT: the form removed, a named real file loses the flag it reads.
  *
@@ -278,7 +278,7 @@ describe('every instrument\'s argv reads are classified, or it is @argv-open', (
         expect(unclassified.filter((u) => !u.reads.length && u.e.open).map((u) => u.e.rel)).toEqual([]);
     });
 
-    it('⚖ Robert 2026-12-11 (31a198ec): exactly five instruments are exempt — a sixth is a new question to him', () => {
+    it('⚖ the maintainer 2026-12-11 (31a198ec): exactly five instruments are exempt — a sixth is a new question to the maintainer', () => {
         expect(ENTRIES.filter((e) => e.open).length).toBe(5);
     });
 

@@ -114,12 +114,12 @@ export function refuseUnknownFlags(metaUrl, {
 /* ── @argv-open: the instruments whose reads no scan can see ──────────── */
 
 /**
- * ⚖ Robert 2026-12-11 (31a198ec, "Yes, exempt these 5 (Recommended)"):
+ * ⚖ the maintainer 2026-12-11 (31a198ec, "Yes, exempt these 5 (Recommended)"):
  * EXACTLY five instruments are exempt from the refusal, each because the flags
  * it accepts are not written in its own source: ci-vitest-summary (forwards to
  * ci-summary), export-seedling-view (any page URL parameter), the two
  * profile-seedling-hammer-* (`--script=<path> [args…]`), seedling-control-for
- * (any input of the sweep workflow). A sixth is a new question to Robert, not a
+ * (any input of the sweep workflow). A sixth is a new question to the maintainer, not a
  * new line: `argvRefusal.test.js` pins the set from both ends —
  * `@argv-open` ⇔ an argv read this module cannot classify.
  */
