@@ -49,6 +49,11 @@
  *            `meta` selected (`content: ['meta']`, content sets R3): the same
  *            logic, presented by the theme pack `frontend/packs/meta/`, from
  *            `META_TRIAL_STATE`.
+ *   concept-maze → `concept_maze`: the MAZE-ONLY concept world (maze START, five
+ *            mazes) that names sword, guardian, swim and water — both concept
+ *            gates in the maze, guardian and water, plus two coloured keys; every
+ *            region a maze room, so it converts to an NES ROM (nes-maze-rom S4),
+ *            from `CONCEPT_MAZE_STATE`.
  *   tile-kinds-demo → `tile_kinds_demo`: the TOP-DOWN world over the committed
  *            Adventure seed-1 preset (the row's `topDownSource`, with its sphere
  *            log: what a plain page load has loaded), every region a 16×12 maze
@@ -57,7 +62,7 @@
  *            (content sets GEN-2), from
  *            `TILE_KINDS_DEMO_STATE`.
  *
- * ONE recipe, twelve states: the same assembly, the same bytes rule, the same
+ * ONE recipe, thirteen states: the same assembly, the same bytes rule, the same
  * `--check`.
  *
  * The preset is a FUNCTION of that committed state, never a hand edit: this
@@ -79,11 +84,11 @@
  * `check-seedling-generated-host-play.mjs`, `check-seedling-generated-swim-play.mjs`,
  * the in-app row `seedling-wasm-generated-chestdoor-chest` (for `generated-chestdoor`),
  * `check-seedling-atlas-host-play.mjs`, `check-seedling-atlas-location-play.mjs`,
- * `check-concept-trial-play.mjs`, the in-app row `meta-trial-plays` (for `meta-trial`) and the in-app row
- * `playback-bot-tile-kinds-demo` (for `tile-kinds-demo`).
+ * `check-concept-trial-play.mjs`, the in-app row `meta-trial-plays` (for `meta-trial`), `check-concept-maze-play.mjs`
+ * (for `concept-maze`) and the in-app row `playback-bot-tile-kinds-demo` (for `tile-kinds-demo`).
  *
  * Usage:
- *   node scripts/procgen/make-seedling-spiral-room-preset.mjs [--state=spiral|sphere|generated|generated-leaf|generated-host|generated-swim|generated-chestdoor|atlas-host|atlas-location|concept-trial|meta-trial|tile-kinds-demo] [--check]
+ *   node scripts/procgen/make-seedling-spiral-room-preset.mjs [--state=spiral|sphere|generated|generated-leaf|generated-host|generated-swim|generated-chestdoor|atlas-host|atlas-location|concept-trial|meta-trial|concept-maze|tile-kinds-demo] [--check]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -109,6 +114,7 @@ export const PRESETS = Object.freeze({
         gameId: 'seedling_atlas_location' }),
     'concept-trial': Object.freeze({ stateExport: 'CONCEPT_TRIAL_STATE', gameId: 'concept_trial' }),
     'meta-trial': Object.freeze({ stateExport: 'META_TRIAL_STATE', gameId: 'meta_trial' }),
+    'concept-maze': Object.freeze({ stateExport: 'CONCEPT_MAZE_STATE', gameId: 'concept_maze' }),
     // ⛓ GEN-2 — a top-down state realises a SOURCE: the committed preset it was recorded over (its sphere log beside it).
     'tile-kinds-demo': Object.freeze({
         stateExport: 'TILE_KINDS_DEMO_STATE', gameId: 'tile_kinds_demo',

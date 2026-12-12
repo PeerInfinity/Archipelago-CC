@@ -4,7 +4,7 @@
  * input and grant the ROM must equal the engine model in packedStepper.js, and the model
  * must equal mazeRoom `step` (nesMazeDiff.mjs says what is compared):
  *   (a) the sphere walk to goal = 1 on procgen_maze AP_3 and procgen_topdown AP_1, each
- *       check echoed back through the item ring;
+ *       check echoed back through the item ring (S4's concept_maze AP_1: romConceptMaze.test.js);
  *   (b) seeded random walks with random grants (bounded here; full size in the slow tier);
  *   the vanilla walk (no host) to the goal; exits answered ARRIVE / STAY / PARK+ARRIVE;
  *   an input during EXIT_PENDING ignored and a save-state reload mid-EXIT_PENDING;
@@ -82,21 +82,33 @@ describe('vanilla: no host attaches; the ROM plays the world itself (spec §8)',
 });
 
 describe('exits answered with ARRIVE, STAY and PARK then ARRIVE; save states', () => {
-    it('procgen_maze/AP_3: STAY puts the player back, PARK parks until ARRIVE; 0 divergences', () => {
-        const r = runStayParkWalk({ world: world('procgen_maze/AP_3'), moves: 300 });
-        clean(r);
-        expect(r.stays).toBeGreaterThan(0);
-        expect(r.parks).toBeGreaterThan(0);
-        expect(r.arrives).toBeGreaterThan(1);
-    });
+    // topdown AP_1's rooms are large: 300 random moves reach 2 exits, and PARK is the cycle's third answer
+    const STAY_PARK_MOVES = { 'procgen_topdown/AP_1': 600 };
+    for (const p of GOAL_WORLDS) {
+        it(`${p}: STAY puts the player back, PARK parks until ARRIVE; 0 divergences`, () => {
+            const r = runStayParkWalk({ world: world(p), moves: STAY_PARK_MOVES[p] ?? 300 });
+            clean(r);
+            expect(r.stays).toBeGreaterThan(0);
+            expect(r.parks).toBeGreaterThan(0);
+            expect(r.arrives).toBeGreaterThan(1);
+        });
+    }
 
     for (const p of GOAL_WORLDS) {
         it(`${p}: an input during EXIT_PENDING is ignored; a save-state reload mid-EXIT_PENDING resends the answer and refills the ring`, () => {
-            const r = runSaveStateLeg({ world: world(p) });
-            clean(r);
-            expect(r.ignored).toBe(1);
-            expect(r.resent).toBe(1);
-            expect(r.refilled).toBeGreaterThan(0);
+            // A walk's play-on after the answer may cross another exit, so the host's last answer is no longer the
+            // saved exit's: it must then NOT resend (the caller answers anew). Both ways are pinned; seeds are tried
+            // until one keeps the answer (S4: concept_maze seed 1 does not, nor AP_3 seed 3, measured).
+            let kept = null;
+            for (let seed = 1; seed <= 4 && !kept; seed++) {
+                const r = runSaveStateLeg({ world: world(p), seed });
+                clean(r);
+                expect(r.ignored).toBe(1);
+                expect(r.refilled).toBeGreaterThan(0);
+                expect(r.resent, `seed ${seed}`).toBe(r.answer_kept ? 1 : 0);
+                if (r.answer_kept) kept = r;
+            }
+            expect(kept, 'no seed kept the answer across the play-on').not.toBeNull();
         });
     }
 });

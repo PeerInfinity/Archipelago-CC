@@ -186,12 +186,26 @@ describe('S4 the preset each boot resolves', () => {
             .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
     });
 
-    it('⚖ the mobile layout keeps `full`, as today (it creates every panel and takes only their order from the preset)', () => {
+    it('⚖ the mobile layout resolves exactly as the desktop (frontend-mobile-basics: the small set + mode extras; tests and automation keep `full`)', () => {
+        expect(LAYOUT_PRESET_REASONS.MOBILE).toBeUndefined();
         expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'default', mobile: true, presets }))
-            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.MOBILE });
+            .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
         expect(resolveLayoutPresetId({ settingId: 'metamath', activeMode: 'default', mobile: true, presets: null }).id).toBe('metamath');
         expect(resolveLayoutPresetId({ settingId: 'default', mobile: true, search: `?${LAYOUT_PRESET_PARAM}=default`, presets }).id)
             .toBe(DEFAULT_LAYOUT_PRESET);
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'test', mobile: true, presets }))
+            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.TEST_MODE });
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'default', webdriver: true, mobile: true, presets }))
+            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION });
+        // Every input: the mobile flag never changes the answer.
+        for (const mode of ['default', 'test', 'test-substrates', ...Object.keys(MODE_EXTRAS)]) {
+            for (const webdriver of [false, true]) {
+                for (const settingId of ['default', 'full', 'metamath']) {
+                    const input = { settingId, activeMode: mode, webdriver, presets };
+                    expect(resolveLayoutPresetId({ ...input, mobile: true })).toEqual(resolveLayoutPresetId({ ...input, mobile: false }));
+                }
+            }
+        }
     });
 
     it('⚖ automation (navigator.webdriver) keeps `full` on the plain address; ?layoutPreset=default still shows the small set', () => {
@@ -270,16 +284,17 @@ describe('S4 the named modes: the small set plus what each mode needs', () => {
             .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
     });
 
-    it('a mode preset is a small set: automation, a test mode and mobile replace it with `full`', () => {
+    it('a mode preset is a small set: automation and a test mode replace it with `full`; mobile keeps it', () => {
         for (const mode of Object.keys(MODE_EXTRAS)) {
             expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, webdriver: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
-            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, mobile: true, presets }))
+                .toEqual({ id: `${MODE_PRESET_PREFIX}${mode}`, reason: LAYOUT_PRESET_REASONS.MODE });
             const id = `${MODE_PRESET_PREFIX}${mode}`;
             expect(isSmallPreset(id)).toBe(true);
             expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, webdriver: true, presets }))
                 .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION });
             expect(resolveLayoutPresetId({ settingId: id, activeMode: 'test', presets }).id).toBe(FULL_LAYOUT_PRESET);
-            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, mobile: true, presets }).id).toBe(id);
         }
         expect(isSmallPreset('full')).toBe(false);
         expect(isSmallPreset('metamath')).toBe(false);

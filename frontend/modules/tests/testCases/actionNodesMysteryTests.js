@@ -51,7 +51,7 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
-import { firstLoopMismatches, firstLoopsFromBus, foreignStates } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { caseDataForHost, firstLoopMismatches, firstLoopsFromBus, foreignStates, pageForHost } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 import { travelUnits } from '../../actionNodes/fixtures/travelUnits.js';
 import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
 import { travelCardText, whereYouAreText } from '../../actionNodes/regionWords.js';
@@ -751,20 +751,31 @@ const solvedBrackets = (watch) => new Map([
         .map(([q, from]) => [q, { from, to: runtime().loopNumber, pending: true }]),
 ]);
 
-/** The case's own data the first loops are derived from (its world/ files, and the game's own present entries). */
+/**
+ * The data the first loops are derived from, in the HOST's ids (AN-ROLES-1): the case's own world/ files and the game's
+ * own present entries, read at run time from the game, each id taken out through the case's export forms
+ * (`caseDataForHost`; the game's `engine/export-ids.js`). `forHost` carries those forms, for the page's answers, which
+ * are in the case's own ids (`pageForHost`).
+ */
 async function caseDataOf(mystery) {
     const W = `./modules/mystery-clue-game/${mystery?.case}/world`;
     const get = (f) => fetch(`${W}/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const [header, facts, obs] = await Promise.all([get('case.json'), get('facts.json'), get('observations.json')]);
+    const [header, facts, obs, entities, exportIds] = await Promise.all(['case.json', 'facts.json', 'observations.json', 'entities.json', 'export-ids.json'].map(get));
     const appUrl = (rel) => new URL(rel, document.baseURI).href;
     const { presentEntries } = await import(/* @vite-ignore */ appUrl('./modules/mystery-clue-game/engine/present.js'));
-    return {
+    const { makeExport, hostPresent, bridgeIds } = await import(/* @vite-ignore */ appUrl('./modules/mystery-clue-game/engine/export-ids.js'));
+    const X = makeExport(entities?.entities ?? [], exportIds);
+    const own = {
         caseFiles: header?.files ?? [],
         facts: facts?.facts ?? [],
         presentFacts: header ? presentEntries(header, facts?.facts ?? []).facts : [],
         observations: obs?.observations ?? [],
     };
+    return { ...caseDataForHost(own, X, hostPresent), forHost: { X, bridgeIds } };
 }
+
+/** The page's `__loops`, its answers in the host's ids (`pageForHost`). */
+const pageLoops = (caseData) => pageForHost(pageWindow()?.__loops, caseData?.forHost?.X ?? null, caseData?.forHost?.bridgeIds);
 
 /**
  * AN-REC-6: the page's `__loops.visit(id)` for every visit the case has, and `__loops.observations()` for every
@@ -788,9 +799,9 @@ async function pinFirstLoops(t, label, { caseData, seen, watch, story }) {
     let judged = fromHost();
     const read = () => {
         judged = fromHost();
-        const w = pageWindow();
-        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(judged.record)) return null;
-        return firstLoopMismatches(judged.expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
+        const page = pageLoops(caseData);
+        if (!page || JSON.stringify(page.record()) !== JSON.stringify(judged.record)) return null;
+        return firstLoopMismatches(judged.expected, page);
     };
     await t.pollForCondition(() => read()?.length === 0, `${label}: the page's first loops are the record's`, TIMEOUT_MS, POLL_MS);
     const bad = read();
@@ -881,12 +892,12 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             t.assertEqual('the last state sent the page that record', JSON.stringify(record), JSON.stringify(sent));
 
             // The page: its record is the host's; its tabs; its observations' first loops.
+            caseData = caseData ?? await caseDataOf(mystery);
             const pageRecord = await t.pollForValue(() => {
-                const w = pageWindow();
-                const got = w?.__loops?.record?.();
+                const got = pageLoops(caseData)?.record();
                 return got && JSON.stringify(got) === JSON.stringify(record) ? got : null;
             }, 'the page\'s __loops.record() is the record sent', TIMEOUT_MS, POLL_MS);
-            t.reportCondition(`the page's __loops.record() is the record sent (${JSON.stringify(pageWindow()?.__loops?.record?.())})`, !!pageRecord);
+            t.reportCondition(`the page's __loops.record() is the record sent (${JSON.stringify(pageLoops(caseData)?.record())})`, !!pageRecord);
             const w = pageWindow();
             const kept = w?.__loops?.kept?.() ?? [];
             const firsts = new Map();
@@ -897,15 +908,15 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
                 && firstLoops.every((l) => kept.includes(l)));
             const tabs = [...(w?.document?.querySelectorAll('.loop-tabs [data-loop]') ?? [])].map((b) => Number(b.dataset.loop));
             t.assertEqual('the loop tabs drawn are the kept loops', JSON.stringify(kept.length >= 2 ? kept : []), JSON.stringify(tabs));
-            const obs = w?.__loops?.observations?.() ?? {};
+            const obs = pageLoops(caseData)?.observations ?? {};
             const placed = Object.entries(obs).filter(([, l]) => l != null);
             t.reportCondition(`the page places observations in a loop (${placed.length} of ${Object.keys(obs).length}: ${placed.map(([id, l]) => `${id}@${l}`).join(' ')})`,
                 placed.length > 0 && placed.every(([, l]) => Number.isInteger(l) && l >= 1 && l <= rt.loopNumber));
             // AN-REC-4: EVERY observation the case declares is placed once the run is over (the count is the case's
-            // world/observations.json, read here apart from the page; a doubted statement's observation takes the loop
-            // the statement was heard in — game pin ≥ 94bbfca, Robert's finding 185: trust decisions carry no loop).
-            const declared = await fetch(`./modules/mystery-clue-game/${mystery?.case}/world/observations.json`, { cache: 'no-store' })
-                .then((r) => (r.ok ? r.json() : null)).then((x) => (x?.observations ?? []).map((o) => o.id)).catch(() => []);
+            // world/observations.json, read apart from the page by caseDataOf and taken into the host's ids; a doubted
+            // statement's observation takes the loop the statement was heard in — game pin ≥ 94bbfca, Robert's finding
+            // 185: trust decisions carry no loop).
+            const declared = (caseData?.observations ?? []).map((o) => o.id);
             t.reportCondition(`the case declares observations (${declared.length} in ${mystery?.case}/world/observations.json)`, declared.length > 0);
             t.assertEqual('the page\'s observations are the case\'s, by id', JSON.stringify([...declared].sort()), JSON.stringify(Object.keys(obs).sort()));
             const unplaced = declared.filter((id) => !(Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber));
@@ -915,7 +926,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
             t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
                 watch.solvedIn.size > 0 && unasked.length === 0);
-            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), seen, watch, story: mystery.story });
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData, seen, watch, story: mystery.story });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);

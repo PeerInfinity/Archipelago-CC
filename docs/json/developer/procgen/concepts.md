@@ -118,6 +118,12 @@ Two measurements shaped the world:
 
 `check-concept-trial-play.mjs` plays the world from a fresh page load: the guardian's prose, the sword, the maze's gate read closed by the renderer's clearance and by `whyBlocked`, the swim, the gate read cleared, victory, and world completion. The in-app row `concept-trial-plays` asserts the maze world's gate definition and colours, and the guardian's two messages.
 
+## The maze-only concept world
+
+`concept_maze` (`frontend/presets/concept_maze/`, the state `CONCEPT_MAZE_STATE`, nes-maze-rom S4) puts both gate concepts in the maze. It is a sphere-growth world at seed 1 with a maze START, five spheres and five maze rooms, over the sword, the swim, `key_red`, `key_blue` and victory, with the concept list `[sword, guardian, swim, water]`. The rooms form one chain, each with one gate on its exit: `key_red` → guardian (the sword) → water (the swim) → `key_blue` → victory. The sword's rule is realised as `guardian_gate_0` and the swim's as `water_gate_0`, each painted in the maze default pack's look. The keys' rules stay plain `logic_gate`s: a coloured key or door is a parameterised concept, which selection never picks (see [Selection](#selection)). Measured before the state was written: seeds 1–8 of it all realise both concept gates.
+
+The compiled logic equals the control's (the same state with `concepts: []`) apart from the sidecars and `procgen_metadata[slot].concepts` (`procgenPipeline/conceptMazeWorld.test.js`). `check-concept-maze-play.mjs` plays it from a fresh page load with real keys: in each room every gate reads closed by the renderer's clearance and by `whyBlocked` until its item is held, then cleared; the concept gates carry their concept, colour, symbol and `placement`; victory completes the world. Every region is a maze room, so the world converts to an NES ROM, and `nesRom/romConceptMaze.test.js` reads each concept gate's colour off the ROM's own palette bytes (see `frontend/modules/nesRom/README.md`).
+
 ## What the chart reads
 
 Statement **P6** of the substrate capability chart, *"It can show the library's concepts in its own way"* (⚖ the user, 2026-09-29), reads `conceptRealisations` through `conceptsRealisedBy(entry, concepts)`:

@@ -52,6 +52,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-shapes.mjs', kind: 'browser' });
@@ -74,9 +75,6 @@ const { LAYER_IDS } = await import(join(
     dirname(fileURLToPath(import.meta.url)), '..', '..',
     'frontend/modules/seedlingDemo/watchOverlays.js',
 ));
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 const SHOT = arg('shot', '');

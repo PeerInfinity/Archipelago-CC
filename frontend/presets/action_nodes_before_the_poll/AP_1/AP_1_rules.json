@@ -69,8 +69,8 @@
             }
           },
           {
-            "name": "morning -> marsh",
-            "connected_region": "marsh",
+            "name": "morning -> bill_sticker_lodging",
+            "connected_region": "bill_sticker_lodging",
             "access_rule": {
               "rule": "True_"
             }
@@ -219,11 +219,11 @@
           }
         ]
       },
-      "marsh": {
-        "name": "marsh",
+      "bill_sticker_lodging": {
+        "name": "bill_sticker_lodging",
         "exits": [
           {
-            "name": "marsh -> morning",
+            "name": "bill_sticker_lodging -> morning",
             "connected_region": "morning",
             "access_rule": {
               "rule": "True_"
@@ -232,7 +232,7 @@
         ],
         "locations": [
           {
-            "name": "Call on Daniel Marsh at his lodging",
+            "name": "Call on the bill-sticker at his lodging",
             "id": 40000003,
             "access_rule": {
               "rule": "True_"
@@ -260,7 +260,7 @@
               }
             },
             "item": {
-              "name": "At Marsh's lodging",
+              "name": "At the bill-sticker's lodging",
               "player": 1,
               "advancement": false,
               "type": "useful"
@@ -400,7 +400,7 @@
       },
       "At the Plough": {
         "name": "At the Plough",
-        "id": 40000002,
+        "id": 40000001,
         "groups": [],
         "classification": "progression",
         "type": null,
@@ -422,9 +422,9 @@
         "type": null,
         "max_count": 1
       },
-      "At Marsh's lodging": {
-        "name": "At Marsh's lodging",
-        "id": 40000001,
+      "At the bill-sticker's lodging": {
+        "name": "At the bill-sticker's lodging",
+        "id": 40000002,
         "groups": [],
         "classification": "useful",
         "type": null,
@@ -480,7 +480,7 @@
       "At the Plough": 1,
       "The coach office": 1,
       "The lamplighter": 1,
-      "At Marsh's lodging": 1,
+      "At the bill-sticker's lodging": 1,
       "A loose note": 2,
       "Victory": 1,
       "Solved: How was the press-room got into?": 1,
@@ -496,7 +496,7 @@
       "slot_data": {
         "mystery": {
           "story": "before-the-poll",
-          "version": "abe7a6d8bf85",
+          "version": "e3cfad4e45da",
           "case": "cases/miniatures/before-the-poll",
           "goal": "q.who",
           "locations": {
@@ -510,7 +510,7 @@
             "At the Plough": "inn",
             "The coach office": "coach",
             "The lamplighter": "lamplighter",
-            "At Marsh's lodging": "marsh"
+            "At the bill-sticker's lodging": "bill_sticker_lodging"
           }
         }
       }
@@ -587,9 +587,9 @@
               "targetRegion": "lamplighter"
             },
             {
-              "exit_id": "marsh",
-              "exitName": "morning -> marsh",
-              "targetRegion": "marsh"
+              "exit_id": "bill_sticker_lodging",
+              "exitName": "morning -> bill_sticker_lodging",
+              "targetRegion": "bill_sticker_lodging"
             }
           ]
         }
@@ -774,12 +774,12 @@
           "location": "Find the lamplighter over the cooper's"
         }
       },
-      "marsh": {
+      "bill_sticker_lodging": {
         "substrate": "action_nodes",
         "render_hint": "action_nodes",
         "playable_payload": {
-          "node_id": "marsh",
-          "name": "Call on Daniel Marsh at his lodging",
+          "node_id": "bill_sticker_lodging",
+          "name": "Call on the bill-sticker at his lodging",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -800,12 +800,12 @@
           "exits": [
             {
               "exit_id": "morning",
-              "exitName": "marsh -> morning",
+              "exitName": "bill_sticker_lodging -> morning",
               "targetRegion": "morning",
               "reverse": true
             }
           ],
-          "location": "Call on Daniel Marsh at his lodging"
+          "location": "Call on the bill-sticker at his lodging"
         }
       },
       "Case": {
@@ -904,8 +904,8 @@
         "lamplighter": {
           "name": "Read: The lamplighter"
         },
-        "marsh": {
-          "name": "Read: At Marsh's lodging"
+        "bill_sticker_lodging": {
+          "name": "Read: At the bill-sticker's lodging"
         }
       },
       "resources": {},
@@ -950,10 +950,10 @@
           "resources": {},
           "mana": 0
         },
-        "At Marsh's lodging": {
-          "boon_id": "paper-marsh",
+        "At the bill-sticker's lodging": {
+          "boon_id": "paper-bill_sticker_lodging",
           "stats": {
-            "marsh": 1
+            "bill_sticker_lodging": 1
           },
           "resources": {},
           "mana": 0
@@ -1015,15 +1015,15 @@
           "new_accessible_locations": [
             "Ask at the coach office",
             "Ask at the Plough",
-            "Call on Daniel Marsh at his lodging",
+            "Call on the bill-sticker at his lodging",
             "Look over the press-room"
           ],
           "new_accessible_regions": [
+            "bill_sticker_lodging",
             "Case",
             "coach",
             "inn",
             "lamplighter",
-            "marsh",
             "Menu",
             "morning",
             "pressroom",
@@ -1052,7 +1052,7 @@
           ],
           "new_accessible_regions": [],
           "sphere_locations": [
-            "Call on Daniel Marsh at his lodging"
+            "Call on the bill-sticker at his lodging"
           ]
         }
       }
@@ -1285,16 +1285,16 @@
               }
             ]
           },
-          "Call on Daniel Marsh at his lodging": {
-            "node": "marsh",
+          "Call on the bill-sticker at his lodging": {
+            "node": "bill_sticker_lodging",
             "kind": "check",
             "rule": "True",
             "witnesses": [
               {
                 "items": {},
-                "plan": "Call on Daniel Marsh at his lodging",
+                "plan": "Call on the bill-sticker at his lodging",
                 "steps": [
-                  "marsh"
+                  "bill_sticker_lodging"
                 ],
                 "mana_left": 2
               }
@@ -1327,15 +1327,15 @@
           "morning -> inn": "True",
           "morning -> coach": "True",
           "morning -> lamplighter": "True",
-          "morning -> marsh": "True"
+          "morning -> bill_sticker_lodging": "True"
         },
         "placements": {
           "When was the proof taken?": "At the Plough",
-          "Call on Daniel Marsh at his lodging": "The press-room",
+          "Call on the bill-sticker at his lodging": "The press-room",
           "Ask the carter in the yard": "The yard",
           "Find the lamplighter over the cooper's": "The lamplighter",
           "Look over the press-room": "The coach office",
-          "How was the press-room got into?": "At Marsh's lodging",
+          "How was the press-room got into?": "At the bill-sticker's lodging",
           "Ask at the Plough": "A loose note",
           "Ask at the coach office": "A loose note"
         },
@@ -1349,7 +1349,7 @@
           "every_check_earnable": true,
           "sphere_log_reaches_goal": true,
           "sphere_log_advancement_picks": [
-            "Call on Daniel Marsh at his lodging",
+            "Call on the bill-sticker at his lodging",
             "Solved: How was the press-room got into?",
             "Ask the carter in the yard",
             "Solved: When was the proof taken?",
@@ -1365,7 +1365,7 @@
                 "Look over the press-room",
                 "Ask at the Plough",
                 "Ask at the coach office",
-                "Call on Daniel Marsh at his lodging"
+                "Call on the bill-sticker at his lodging"
               ]
             },
             {
@@ -1413,7 +1413,7 @@
             "type": "game",
             "name": "Before the Poll (mystery-clue-game miniature)",
             "repo": "PeerInfinity/mystery-clue-game",
-            "commit": "0c9a28f3a8",
+            "commit": "43b6fcc",
             "files": [
               "cases/miniatures/before-the-poll/visits.json"
             ],
@@ -1493,7 +1493,7 @@
             "act": 2
           }
         },
-        "marsh": {
+        "bill_sticker_lodging": {
           "moveCost": 0,
           "xpEffect": "none",
           "xpGainScale": 1,

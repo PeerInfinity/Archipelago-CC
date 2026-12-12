@@ -26,16 +26,20 @@
  * `hand-rules` job (lab slice F7: `verify-hand-rules.mjs --fixtures`, the maze hand-rule check):
  * `handRules` in the JSON, one line under the table.
  *
- * `--only=` is the nightly's dispatch input: under `only=seedling-checks` the hand-rule job is
- * skipped ON PURPOSE (and under `only=hand-rules` the train checks are), so that job reads
- * `not run`, never red.
+ * And the `rule-k-dstar-on` job (⚖ Robert 2026-12-08, "Flag, off; nightly check on": Rule K's
+ * no-weapon D* term, OFF by default, built ON and held against its committed rows and
+ * pins): its conclusion becomes `dstar`, one line naming it a signal for the TILE ARC'S
+ * OWNER, never landing evidence. `--only=` (the dispatch input) leaves a job the run
+ * skipped on purpose ungraded instead of red: under `only=seedling-checks` the hand-rule and
+ * D* jobs read `not run`, under `only=hand-rules` the train checks and D* do, and under
+ * `only=rule-k-dstar-on` the train checks and the hand-rule job do.
  *
  * Exit 1 when any batch is red, or a checks job concluded other than success, so the nightly run itself reads red in the
  * Actions list; exit 0 otherwise.
  *
  * Usage:
  *   node scripts/test/nightly-manual-summary.js --artifacts=<dir> --batches='["a","b"]' \
- *     [--jobs=<jobs.json>] [--run-id=<id>] [--sha=<sha>] [--ref=<ref>] [--only=all|seedling-checks|hand-rules] \
+ *     [--jobs=<jobs.json>] [--run-id=<id>] [--sha=<sha>] [--ref=<ref>] [--only=all|seedling-checks|hand-rules|rule-k-dstar-on] \
  *     [--out=nightly-manual-summary.json] [--md=<file>]
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -50,8 +54,15 @@ const JOB_NAME = /Substrate tests — (\S+) batch/;
 export const CHECKS_JOB_NAME = 'Seedling train checks';
 /** The nightly's maze hand-rule job (test-substrates-nightly.yml `hand-rules`; rename both together). */
 export const HAND_RULES_JOB_NAME = 'Maze hand-rule check';
-/** Which `only=` value runs which checks job; `all` (and a schedule's empty input) runs both. */
-const ONLY_RUNS = { [CHECKS_JOB_NAME]: 'seedling-checks', [HAND_RULES_JOB_NAME]: 'hand-rules' };
+/** The nightly's Rule K D* ON job (test-substrates-nightly.yml `rule-k-dstar-on`; rename both together). */
+export const DSTAR_JOB_NAME = 'Rule K D* ON check';
+/** Which jobs a dispatch's `only` runs (a schedule passes none = all). */
+const RUNS = {
+    all: [CHECKS_JOB_NAME, HAND_RULES_JOB_NAME, DSTAR_JOB_NAME],
+    'seedling-checks': [CHECKS_JOB_NAME],
+    'hand-rules': [HAND_RULES_JOB_NAME],
+    'rule-k-dstar-on': [DSTAR_JOB_NAME],
+};
 
 /** The newest graded results file of one batch inside its artifact, or null. */
 export function newestResults(artifactsDir, batch) {
@@ -83,15 +94,13 @@ export function jobConclusions(jobsPayload) {
  * job absent from a payload that HAS jobs is red: the nightly always runs it — unless `only`
  * picked the OTHER checks job, which skips this one on purpose (`not run`, never red).
  */
-export function checksEntry(jobsPayload, { job = CHECKS_JOB_NAME, only = 'all' } = {}) {
-    if (only && only !== 'all' && ONLY_RUNS[job] !== only) {
-        return { job, conclusion: null, red: false, reason: `not run: only=${only}` };
-    }
-    if (!jobsPayload) return { job, conclusion: null, red: false, reason: 'not graded: the job list could not be read' };
-    const j = ((jobsPayload && jobsPayload.jobs) || []).find((x) => (x.name || '') === job);
-    if (!j) return { job, conclusion: 'missing', red: true, reason: `no '${job}' job in this run` };
+export function checksEntry(jobsPayload, { name = CHECKS_JOB_NAME, only = 'all' } = {}) {
+    if (!(RUNS[only] ?? RUNS.all).includes(name)) return { job: name, conclusion: null, red: false, reason: `not run (only=${only})` };
+    if (!jobsPayload) return { job: name, conclusion: null, red: false, reason: 'not graded: the job list could not be read' };
+    const j = ((jobsPayload && jobsPayload.jobs) || []).find((x) => (x.name || '') === name);
+    if (!j) return { job: name, conclusion: 'missing', red: true, reason: `no '${name}' job in this run` };
     const conclusion = j.conclusion || j.status || 'unknown';
-    return { job, conclusion, red: conclusion !== 'success', reason: null };
+    return { job: name, conclusion, red: conclusion !== 'success', reason: null };
 }
 
 /** One batch's entry: the counts, the failing/unfinished rows, the headroom verdict, red or not. */
@@ -122,13 +131,15 @@ export function buildSummary({ batches, artifactsDir, jobs, runId, sha, ref, bud
     const out = {};
     for (const b of batches) out[b] = summarizeBatch(b, newestResults(artifactsDir, b), conclusions[b], budgetFallbackMs);
     const checks = checksEntry(jobs, { only });
-    const handRules = checksEntry(jobs, { job: HAND_RULES_JOB_NAME, only });
+    const handRules = checksEntry(jobs, { name: HAND_RULES_JOB_NAME, only });
+    const dstar = checksEntry(jobs, { name: DSTAR_JOB_NAME, only });
     return {
         kind: 'nightly-manual-summary', signalOnly: true, runId: runId || null, sha: sha || null, ref: ref || null,
-        red: Object.values(out).some((e) => e.red) || checks.red || handRules.red,
+        red: Object.values(out).some((e) => e.red) || checks.red || handRules.red || dstar.red,
         redBatches: Object.values(out).filter((e) => e.red).map((e) => e.batch),
         checks,
         handRules,
+        dstar,
         batches: out,
     };
 }
@@ -137,7 +148,7 @@ const cap = (ids) => (ids.length > 6 ? `${ids.slice(0, 6).join(', ')} … (+${id
 
 export function formatMarkdown(summary) {
     const redNames = [...summary.redBatches, ...(summary.checks?.red ? ['train checks'] : []),
-        ...(summary.handRules?.red ? ['hand-rule check'] : [])];
+        ...(summary.handRules?.red ? ['hand-rule check'] : []), ...(summary.dstar?.red ? ['Rule K D* ON'] : [])];
     const c = summary.checks;
     const lines = [
         `## Nightly manual batches — ${summary.red ? `🔴 RED (${redNames.join(', ')})` : '🟢 green'}`,
@@ -164,6 +175,13 @@ export function formatMarkdown(summary) {
         lines.push('', `**${hr.job}** (\`verify-hand-rules.mjs --fixtures\`, every committed hand-rule room with no time budget): `
             + `${hr.red ? '🔴' : hr.conclusion ? '🟢' : '⚪'} ${hr.conclusion ?? 'not graded'}${hr.reason ? ` — ${hr.reason}` : ''}`
             + (hr.red ? ' — the MISMATCH lines are in that job\'s summary and log.' : ''));
+    }
+    const k = summary.dstar;
+    if (k) {
+        lines.push('', `**${k.job}** (Rule K's no-weapon D* term, OFF by default, built ON: the row list, the unit rows, the ON probes): `
+            + `${k.red ? '🔴' : k.conclusion ? '🟢' : '⚪'} ${k.conclusion ?? 'not graded'}${k.reason ? ` — ${k.reason}` : ''}`
+            + ' — a nightly signal for the tile arc\'s owner, never landing evidence'
+            + (k.red ? '; the failing row(s) are named FAIL lines in that job\'s log.' : '.'));
     }
     const notes = Object.values(summary.batches).filter((e) => e.reasons.length);
     if (notes.length) {

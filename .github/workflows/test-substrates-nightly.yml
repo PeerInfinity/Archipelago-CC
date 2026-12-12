@@ -30,6 +30,15 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks, maze 
 # committed hand-rule room through the export's own path with no time budget.
 # A sibling like the train checks: its red never blocks the batches or the
 # train checks, and the summary folds its conclusion in.
+# ⛓ PLUS the RULE K D* ON check (⚖ Robert 2026-12-08, "Flag, off; nightly check on":
+# costly accuracy goes behind a flag, default OFF, and a check runs it ON). The
+# `rule-k-dstar-on` job builds the playthrough atlas OFF and ON
+# (scripts/procgen/probe-rule-k-dstar-on.mjs: the ON-vs-OFF diff is EXACTLY the committed row
+# list, by name, both ways), runs the D* unit rows ON, then regenerates the
+# producers ON in its own checkout and runs the derived-rules and ER certify
+# probes against their *.rule-k-dstar-on.json pins. Never on push: every push
+# gate holds the OFF artifacts. A red is a signal for the TILE ARC'S OWNER, not
+# landing evidence; the summary says so.
 #
 # Not here, on purpose: no sweep, no survey, and no OTHER train-tier file.
 
@@ -50,10 +59,11 @@ on:
       # (minutes, not hours): `gh workflow run test-substrates-nightly.yml
       # -R PeerInfinity/Archipelago-CC --ref <branch> -f only=seedling-checks`.
       # `hand-rules` runs only the maze hand-rule check (seconds): `-f only=hand-rules`.
+      # `rule-k-dstar-on` runs only the Rule K D* ON check (the same way).
       only:
-        description: 'all = the nightly (batches + checks); seedling-checks = the two train checks alone; hand-rules = the maze hand-rule check alone'
+        description: 'all = the nightly (batches + checks); seedling-checks = the two train checks alone; hand-rules = the maze hand-rule check alone; rule-k-dstar-on = the Rule K D* ON check alone'
         type: choice
-        options: [all, seedling-checks, hand-rules]
+        options: [all, seedling-checks, hand-rules, rule-k-dstar-on]
         default: all
 
 # Its own group: a second nightly waits behind the first, never stacks on it.
@@ -69,8 +79,8 @@ permissions:
 jobs:
   manual:
     name: manual
-    # A schedule has no inputs (empty ≠ 'seedling-checks' / 'hand-rules'), so the nightly always runs it.
-    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'hand-rules' }}
+    # A schedule has no inputs (empty = none of the alone-options), so the nightly always runs it.
+    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'hand-rules' && inputs.only != 'rule-k-dstar-on' }}
     uses: ./.github/workflows/test-substrates-manual.yml
     with:
       batch: all
@@ -82,7 +92,7 @@ jobs:
   # matches (CHECKS_JOB_NAME); rename both together.
   seedling-checks:
     name: Seedling train checks
-    if: ${{ inputs.only != 'hand-rules' }}
+    if: ${{ inputs.only != 'hand-rules' && inputs.only != 'rule-k-dstar-on' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -112,7 +122,7 @@ jobs:
   # matches (HAND_RULES_JOB_NAME); rename both together.
   hand-rules:
     name: Maze hand-rule check
-    if: ${{ inputs.only != 'seedling-checks' }}
+    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'rule-k-dstar-on' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -138,9 +148,68 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
 
+  # ⛓ Rule K's D* term ON (see the header). ⛔ This job's name is what
+  # nightly-manual-summary.js matches (DSTAR_JOB_NAME); rename both together.
+  # Each check step runs even when an earlier one is red, so one run names every
+  # verdict; the probes need the ON regen.
+  rule-k-dstar-on:
+    name: Rule K D* ON check
+    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'hand-rules' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: (a)-(d) build OFF and ON; the diff is exactly the committed rows, by name
+        run: node scripts/procgen/probe-rule-k-dstar-on.mjs --out=rule-k-dstar-on/check.json
+
+      - name: The D* unit rows, flag ON
+        if: ${{ !cancelled() }}
+        env:
+          SEEDLING_RULE_K_DSTAR: 'on'
+        run: npx vitest run scripts/procgen/seedlingChaserDStar.test.js scripts/procgen/seedlingChaserPinch.test.js
+
+      - name: Regenerate the producers ON (this checkout only; never committed)
+        id: regen
+        if: ${{ !cancelled() }}
+        run: node scripts/procgen/regen-seedling.mjs --write --rule-k-dstar --only=rules,partition,maze,er
+
+      - name: Derived-rules probe ON (CERT triple vs seedling-derived-rules-expected.rule-k-dstar-on.json)
+        if: ${{ !cancelled() && steps.regen.outcome == 'success' }}
+        env:
+          SEEDLING_RULE_K_DSTAR: 'on'
+        run: node scripts/procgen/probe-seedling-derived-rules.mjs --out=rule-k-dstar-on
+
+      - name: ER whole-game certify probe ON (vs seedling-er-whole-game-certify-expected.rule-k-dstar-on.json)
+        if: ${{ !cancelled() && steps.regen.outcome == 'success' }}
+        env:
+          SEEDLING_RULE_K_DSTAR: 'on'
+        run: node scripts/procgen/probe-seedling-whole-game-certify.mjs --source=er --arms=new --out=rule-k-dstar-on
+
+      - name: Upload the ON check's outputs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: rule-k-dstar-on
+          path: rule-k-dstar-on/
+          retention-days: 30
+          if-no-files-found: ignore
+
   summary:
     name: Nightly summary
-    needs: [manual, seedling-checks, hand-rules]
+    needs: [manual, seedling-checks, hand-rules, rule-k-dstar-on]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -174,8 +243,8 @@ jobs:
           # The batches test-substrates-manual.yml's `all` runs: not the local-only cloudberry batches (they play the
           # user's own build, ⚖ Robert 2026-12-01 Q3 "C"), so they are neither run nor graded here.
           batches=$(node scripts/test/list-test-batches.js --ci-manual)
-          # Checks alone: the batch call was skipped, so there are no batches to grade.
-          if [ "$ONLY" = "seedling-checks" ] || [ "$ONLY" = "hand-rules" ]; then batches='[]'; fi
+          # A check alone: the batch call was skipped, so there are no batches to grade.
+          if [ "$ONLY" = "seedling-checks" ] || [ "$ONLY" = "hand-rules" ] || [ "$ONLY" = "rule-k-dstar-on" ]; then batches='[]'; fi
           set +e
           node scripts/test/nightly-manual-summary.js --artifacts=nightly-artifacts --batches="$batches" \
             --jobs=jobs.json --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" --only="${ONLY:-all}" \
@@ -191,8 +260,8 @@ jobs:
           retention-days: 30
 
       # Last, so the artifact is up before the run reads red.
-      - name: Red if any batch, the train checks or the hand-rule check are red
+      - name: Red if any batch or any check is red
         if: ${{ steps.summary.outputs.rc != '0' }}
         run: |
-          echo "::error::nightly RED (a manual batch, the Seedling train checks or the maze hand-rule check) — see the job summary / nightly-manual-summary.json"
+          echo "::error::nightly RED (a manual batch, the Seedling train checks, the maze hand-rule check or the Rule K D* ON check) — see the job summary / nightly-manual-summary.json"
           exit 1

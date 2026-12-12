@@ -70,7 +70,9 @@ const REGISTER = 'scripts/utils/register-preset.py';
 const KNOWN_FLAGS = new Set(['--seeds', '--keep']);
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
-const arg = (name) => {
+/** ⛓ This gate's flags take a SPACE (`--seeds 1,2`), so its value reader is not
+ *  `./reference/lib.mjs`'s `--name=` `arg`; it is named apart so no gate declares a local `arg`. */
+const spaced = (name) => {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : undefined;
 };
@@ -80,7 +82,7 @@ function parseCli() {
     if (unknown.length) throw new Error(`Unknown argument: ${unknown[0]}`);
     const opts = { seeds: null, keep: flag('keep') };
     if (flag('seeds')) {
-        const v = arg('seeds');
+        const v = spaced('seeds');
         if (!v) throw new Error('--seeds requires a value, e.g. --seeds 1,2');
         opts.seeds = new Set(v.split(',').map((x) => x.trim()).filter(Boolean));
     }
