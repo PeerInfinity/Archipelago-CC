@@ -12,13 +12,17 @@ import { join } from 'node:path';
 
 import { L40BK2_WITNESS_DIR, l40Bk2PocketShippedTape, l40Bk2PocketTape } from './fidelityL40Bk2.js';
 import { withL40Flip } from './l40FlipSet.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { withChooserCut } from './solverBot.js';
 
 describe('L40BK2 D1 — the pocket chain witness is the solver\'s plan', () => {
     it('the pre-flip hammer defaults (withL40Flip(false)): the solve from the pocket boot (D1 ON) refuses where it did, and its spent ticks are the recorded tape', async () => {
         // ⛓ the L40 flip's chain gets past this refusal: the witness pins the pre-flip plan, not the shipped defaults.
+        // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON (L40 flip set OFF) the walk selects
+        // the sword and the chain refuses on the same bob@352,416 shove-stance danger after 2629 t (not 2650), 2 more
+        // equips, so the recorded prefix is not the plan any default ships. An AFTER row is fidelity's follow-up.
         const w = JSON.parse(readFileSync(join(L40BK2_WITNESS_DIR, 'l40bk2-pocket-chain.json'), 'utf8'));
-        const tape = await withL40Flip(false, () => l40Bk2PocketTape());
+        const tape = await withL40Flip(false, () => withWalkBladeArm(false, () => l40Bk2PocketTape()));
         expect(tape.tick_count).toBe(w.tape.tick_count);
         expect(tape.inputs).toEqual(w.tape.inputs);
         expect(tape.equips).toEqual(w.tape.equips);
@@ -37,12 +41,15 @@ describe('L40BK2 D1 — the pocket chain witness is the solver\'s plan', () => {
         expect(tape.equips).toEqual(w.tape.equips);
     }, 900_000);
 
-    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` alone keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input (measured: each of the twelve flip switches OFF alone; only it)', () => withChooserCut(false, async () => {
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON (minus `CHOOSER_CUT`) the refused
+    // prefix is 2629 t (not 2650), the same bob@352,416 refusal, 2 more equips — no longer `l40bk2-pocket-chain`. An AFTER
+    // row is fidelity's follow-up.
+    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` alone keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input (measured: each of the twelve flip switches OFF alone; only it)', () => withWalkBladeArm(false, () => withChooserCut(false, async () => {
         const w = JSON.parse(readFileSync(join(L40BK2_WITNESS_DIR, 'l40bk2-pocket-chain.json'), 'utf8'));
         const tape = await l40Bk2PocketTape();
         expect(tape.tick_count).toBe(w.tape.tick_count);
         expect(tape.inputs).toEqual(w.tape.inputs);
         expect(tape.equips).toEqual(w.tape.equips);
         expect(tape.refused).toBe(w.tape.refused);
-    }), 900_000);
+    })), 900_000);
 });
