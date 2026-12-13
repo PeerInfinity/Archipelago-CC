@@ -97,6 +97,15 @@ export function checkpointLimitsText({ runs, rooms }) {
     return `Limits: keeps ${r} and ${m} (Options: checkpoint runs kept per room, checkpoint rooms kept).`;
 }
 
+/** The whole limits line for the panel: the text above, or "Limits: not read (<error>)" when the settings cannot be read. */
+export async function checkpointLimitsLine(getSetting, store) {
+    try {
+        return checkpointLimitsText(await checkpointLimits(getSetting, store));
+    } catch (e) {
+        return `Limits: not read (${e?.message ?? e})`;
+    }
+}
+
 /** The checkpoint database's summary line: rooms, runs, checkpoints, bytes. */
 export function checkpointSummaryText(s) {
     if (!s) return 'not read';

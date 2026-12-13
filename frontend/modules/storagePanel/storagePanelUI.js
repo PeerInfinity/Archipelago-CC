@@ -26,7 +26,7 @@
 import settingsManager from '../../app/core/settingsManager.js';
 import eventBus from '../../app/core/eventBus.js';
 import {
-    DATABASE_CLEARED_EVENT, blockedText, checkpointLimits, checkpointLimitsText, checkpointSummaryText, databaseConfirmText,
+    DATABASE_CLEARED_EVENT, blockedText, checkpointLimitsLine, checkpointSummaryText, databaseConfirmText,
     deleteDatabase, listDatabases,
 } from './idbDatabases.js';
 import { LOCAL_STORAGE_QUOTA_CHARS } from '../../app/core/storageKinds.js';
@@ -280,11 +280,9 @@ export class StoragePanelUI {
         if (name === CHECKPOINT_DB_READER.dbName) {
             const limits = el('div', CONTROLS.databaseLimits);
             node.insertBefore(limits, note);
-            try {
-                const store = await import(/* @vite-ignore */ appUrl(CHECKPOINT_DB_READER.limits));
-                row.limits = await checkpointLimits((key) => settingsManager.getSetting(key), store);
-                limits.textContent = checkpointLimitsText(row.limits);
-            } catch { limits.remove(); } // not readable: no line (the settings are not this panel's to explain)
+            let store = null;
+            try { store = await import(/* @vite-ignore */ appUrl(CHECKPOINT_DB_READER.limits)); } catch (e) { limits.textContent = `Limits: not read (${e?.message ?? e})`; }
+            if (store) limits.textContent = await checkpointLimitsLine((key) => settingsManager.getSetting(key), store);
             if (gen !== this._renderGen) return;
         }
         if (exists === false) {

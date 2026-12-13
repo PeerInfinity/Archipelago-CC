@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    DATABASE_CLEARED_EVENT, blockedText, checkpointLimits, checkpointLimitsText, checkpointSummaryText, databaseConfirmText,
+    DATABASE_CLEARED_EVENT, blockedText, checkpointLimits, checkpointLimitsLine, checkpointLimitsText, checkpointSummaryText, databaseConfirmText,
     deleteDatabase, listDatabases,
 } from './idbDatabases.js';
 import { CHECKPOINT_DB_READER } from './storagePanelUI.js';
@@ -97,6 +97,12 @@ describe('the Storage panel\'s checkpoint limits line', () => {
         expect(checkpointLimitsText(await checkpointLimits(settings({ [RUNS]: 0, [ROOMS]: 1 }), checkpointStoreModule)))
             .toBe('Limits: keeps every run per room and 1 room (Options: checkpoint runs kept per room, checkpoint rooms kept).');
         expect(checkpointLimitsText({ runs: 2, rooms: 0 })).toContain('2 runs per room and every room');
+    });
+    it('the panel\'s line: the limits text; a getSetting that throws gives "Limits: not read (<its message>)"', async () => {
+        expect(await checkpointLimitsLine(settings({ [RUNS]: 2 }), checkpointStoreModule))
+            .toBe('Limits: keeps 2 runs per room and 3 rooms (Options: checkpoint runs kept per room, checkpoint rooms kept).');
+        const throwing = async () => { throw new Error('settings unavailable'); };
+        expect(await checkpointLimitsLine(throwing, checkpointStoreModule)).toBe('Limits: not read (settings unavailable)');
     });
     it('a value the trim reads as the default (−1, 2.5, "4") reads as the default here too', async () => {
         expect(await checkpointLimits(settings({ [RUNS]: -1, [ROOMS]: '4' }), checkpointStoreModule)).toEqual({ runs: 3, rooms: 3 });
