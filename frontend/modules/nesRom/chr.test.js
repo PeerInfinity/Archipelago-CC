@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
-    HUD_ROOM_MAX_HEIGHT, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
+    HUD_ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
     parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
@@ -303,9 +303,18 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkHudStrip refuses, by name, a room that reaches the hud strip (S3d)', () => {
+    it('checkHudStrip refuses, by name, a room taller than the kept limit (S3d; kept by ruling in S6)', () => {
         expect(() => checkHudStrip(new Map([['ok', { height: HUD_ROOM_MAX_HEIGHT }]]))).not.toThrow();
         expect(() => checkHudStrip(new Map([['ok', { height: 1 }], ['tall', { height: HUD_ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room reaches the hud strip \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+            .toThrow(new RegExp(`a room is too tall for the NES screen layout \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+    });
+
+    it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {
+        const fits = new Uint8Array(MENU_SLOTS + 1).fill(1); fits[0] = 0;
+        expect(() => checkMenuCapacity(fits)).not.toThrow();
+        const over = new Uint8Array(MENU_SLOTS + 3).fill(1); over[0] = 0; over[1] = 0; // id 1 has no look: not counted
+        const names = new Map(Array.from({ length: MENU_SLOTS + 2 }, (_, i) => [i + 1, `it${i + 1}`]));
+        expect(() => checkMenuCapacity(over, names))
+            .toThrow(new RegExp(`${MENU_SLOTS + 1} items have a look, the menu has ${MENU_SLOTS} slots\\. Would not show \\(1\\): it${MENU_SLOTS + 2}$`));
     });
 });

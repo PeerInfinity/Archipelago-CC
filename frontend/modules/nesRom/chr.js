@@ -546,20 +546,38 @@ export function checkSpriteBudget(cells) {
     if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
 }
 
-// ── the hud strip (S3d) ─────────────────────────────────────────────────
+// ── the room height limit (S3d) and the pause menu (S6) ────────────────
 
 /**
- * Engine 0.4.0 draws the held items (the hud) as sprites in a strip below the room, from tile row 24
- * (engine.layout.json `hud.tile_y`); the room's top-left cell is at tile (2, 2) and a cell is 2 tiles,
- * so a room may be at most (24 − 2) / 2 = 11 cells tall, and then no room sprite shares a scanline
- * with the strip. romDoorsHud.test.js holds this equal to the release's layout.
+ * Engine 0.4.0 drew the held items as sprites in a strip below the room, from tile row 24; the room's top-left cell
+ * is at tile (2, 2) and a cell is 2 tiles, so a room was limited to (24 − 2) / 2 = 11 cells tall. Engine 0.6.0
+ * removed the strip (the pause menu replaced it, ⚖ the maintainer 2026-12-13 6fe6f0b0 Q2), and the limit is KEPT
+ * as it is by that ruling: relaxing it would be a change of its own (the screen would take 14).
  */
 export const HUD_ROOM_MAX_HEIGHT = 11;
 
-/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT (it would reach the hud strip). @param rooms `Map<room, {height}>` */
+/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
 export function checkHudStrip(rooms) {
     const bad = [...rooms].filter(([, w]) => w.height > HUD_ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room reaches the hud strip (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES screen layout (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+}
+
+/**
+ * Engine 0.6.0's pause menu (engine.layout.json `menu`: rows × per_row slots) shows one look per held item id. A
+ * world with more item ids that have a look than the menu has slots is refused by name (the menu would drop
+ * kinds). romMenu.test.js holds MENU_SLOTS equal to the release's layout.
+ */
+export const MENU_SLOTS = 6 * 7;
+
+/** @param itemLook `Uint8Array` by item id (lookRecipes) @param names `Map<id, name>` or null */
+export function checkMenuCapacity(itemLook, names = null) {
+    const ids = [];
+    for (let id = 1; id < itemLook.length; id++) if (itemLook[id]) ids.push(id);
+    if (ids.length > MENU_SLOTS) {
+        const over = ids.slice(MENU_SLOTS).map((id) => names?.get(id) ?? `item ${id}`);
+        throw new NesArtError(`nesRom chr: the pause menu cannot show every item kind: ${ids.length} items have a look, `
+            + `the menu has ${MENU_SLOTS} slots. Would not show (${over.length}): ${over.join(', ')}`, { items: ids.length, slots: MENU_SLOTS });
+    }
 }
 
 // ── all together ─────────────────────────────────────────────────────────
@@ -579,6 +597,7 @@ export function buildArt(input, built, sources) {
     }
     checkSpriteBudget(located);
     checkHudStrip(input.rooms);
+    checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])));
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
     for (const look of r.looks) look.pixels = renderLook(look, sources.font, flat);

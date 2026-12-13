@@ -2297,6 +2297,12 @@
             "_comment": "AN-MYST-4 (Robert 2026-11-30 'Yes, ask mystery-template-forms'; the walk is 'Load + bot plays to Victory'). The walk row of feature check an-mystery-before-the-poll, the mystery walk form (mysteryWalkCheck; written for the Same Monday check, dropped by test audit c3, Robert 2026-12-03 Q5 'Keep only before the poll', its on-push instant twin an-mystery-goal-by-page staying) over Before the Poll: three questions in a requires chain, which the bot asks the page for one at a time at the visible pace, the two before the goal bringing items, the last holding Victory. Manual batch feature-checks."
         },
         {
+            "id": "feature-check-nes-maze-view",
+            "enabled": true,
+            "category": "Feature checks",
+            "_comment": "NES MAZE VIEW (nes-maze-rom S6; \u2696 the maintainer 2026-12-13 b5a31623 'add a feature check tutorial that loads a NES maze world', 6fe6f0b0 Q3 'topdown AP_1'). The walk row of feature check nes-maze-view: the view setting set to nes (session only, restored), procgen_topdown AP_1 loaded (the ROM built in the browser and started), the player walked in the emulator to the nearest item of its start room (read off the loaded rules, keys pressed on the view), Enter opens the pause menu (the view's data-menu-open, held kinds \u2265 1), Enter closes it, Build ROM and the .nes download pointed at. Manual batch feature-checks."
+        },
+        {
             "id": "tutorial-walk-guided-tour",
             "enabled": true,
             "category": "Tutorial walks",

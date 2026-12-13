@@ -17,6 +17,7 @@ import { buildRomImage } from '../nesRom/romImage.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { ROM_STATE } from '../nesRom/apnesHost.js';
 import { createNesMazeSession } from './nesMazeSession.js';
+import { pathToNearestItem } from '../tutorials/content/checks/nesMazeView.js';
 
 await loadJsnes();
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -184,5 +185,60 @@ describe('nesMazeSession: the spec §13 host checklist', () => {
         const H = s.header;
         const bit = (s.emu.readMem(H.mailbox_space, H.mailbox_offset + H.off_loc_known + ((id - 1) >> 3)) >> ((id - 1) & 7)) & 1;
         expect(bit).toBe(1);
+    });
+});
+
+/**
+ * When a press counts (S6: the "NES maze view" feature check's lost press). The mailbox reads PLAYING before ARRIVE's
+ * room draw; the draw re-reads the pad at its end, so a press held from inside it is no input. The debug mirror's
+ * rom_state (written at the end of each main-loop frame) reads PLAYING only after the draw: a script presses once it
+ * does (the view's data-rom-ready). Properties only: no frame count or preset-derived value is pinned.
+ */
+describe('nesMazeSession: a press counts once the debug mirror reads PLAYING (data-rom-ready)', () => {
+    const L = rel.layout;
+    const TOPDOWN = 'procgen_topdown/AP_1'; // the world the feature check walks
+    const setup = () => {
+        const rules = rulesOf(TOPDOWN);
+        const built = builtOf(rules);
+        const ap = fakeAp(rules);
+        const s = createNesMazeSession({ rom: built.bytes, built, app: ap.app, layout: L });
+        ap.session = s;
+        const base = parseInt(L.debug_mirror.offset, 16);
+        const romReady = () => s.emu.readMem(L.debug_mirror.space, base + parseInt(L.debug_mirror.fields.rom_state, 16));
+        /** The first step of the way to the nearest item from where the player stands, as the check walks it. */
+        const firstStep = () => {
+            const p = s.place();
+            const path = pathToNearestItem(rules.preset_sidecars['1'][p.region].playable_payload, p.x, p.y);
+            expect(path?.length).toBeGreaterThan(0);
+            return { button: BUTTON[path[0]], to: { x: p.x + STEP[path[0]][0], y: p.y + STEP[path[0]][1] } };
+        };
+        const toMailboxPlaying = () => {
+            for (let i = 0; i < 600 && s.romState() !== ROM_STATE.PLAYING; i++) { s.frame(); ap.flush(); }
+            expect(s.romState()).toBe(ROM_STATE.PLAYING);
+        };
+        const hold = (button, frames = 60) => { s.setButtons([button]); for (let i = 0; i < frames; i++) s.frame(); s.setButtons([]); };
+        return { s, romReady, firstStep, toMailboxPlaying, hold };
+    };
+    const BUTTON = { N: 'UP', E: 'RIGHT', S: 'DOWN', W: 'LEFT' };
+    const STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+
+    it('the mailbox reads PLAYING before the debug mirror does, and a key held from then never steps', () => {
+        const { s, romReady, firstStep, toMailboxPlaying, hold } = setup();
+        toMailboxPlaying();
+        expect(romReady()).not.toBe(ROM_STATE.PLAYING); // the room is still being drawn
+        const from = s.place();
+        const { button } = firstStep();
+        hold(button);
+        expect(s.place()).toEqual(from);
+    });
+
+    it('a key pressed once the debug mirror reads PLAYING steps to the next cell', () => {
+        const { s, romReady, firstStep, toMailboxPlaying, hold } = setup();
+        toMailboxPlaying();
+        for (let i = 0; i < 600 && romReady() !== ROM_STATE.PLAYING; i++) s.frame();
+        expect(romReady()).toBe(ROM_STATE.PLAYING);
+        const { button, to } = firstStep();
+        hold(button);
+        expect({ x: s.place().x, y: s.place().y }).toEqual(to);
     });
 });
