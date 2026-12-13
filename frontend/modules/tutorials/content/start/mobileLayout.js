@@ -54,7 +54,9 @@ export const START_MOBILE_LAYOUT = Object.freeze({
                         id: 'open-panel',
                         text: 'Open the **Mobile Layout** tab (Quick Launch lists it under *Data and Configuration Panels*). It lists each group and the panels in it, in their tab order.',
                         actions: [{ activate: PANEL }],
-                        done: (ctx) => ctx.isPanelShowing(PANEL) && groups(ctx).length > 0,
+                        // ⛓ Until its presets have loaded the panel draws one empty group; a Groups change made then would
+                        // save empty groups. Done once the list shows a panel.
+                        done: (ctx) => ctx.isPanelShowing(PANEL) && groups(ctx).some((g) => g.length > 0),
                     },
                 },
                 {
