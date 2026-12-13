@@ -82,7 +82,9 @@ async function press(ctx, key, until, what) {
         pressLog.push(`${held} NOT SHOWN`);
         const m = mirror(ctx);
         throw new Error(`${what}: not shown while ${key} was held for ${frames(ctx) - from} frames (${PRESS_TIMEOUT_MS} ms; `
-            + `romState ${m.romState}, running ${m.running}, at ${m.x},${m.y}, focus ${describe(document.activeElement)}, blurs ${blurs})`);
+            + `romState ${m.romState}, running ${m.running}, menu ${m.menuOpen}, held ${m.held || 'none'}, room ${m.room}, at ${m.x},${m.y}, `
+            + `views ${document.querySelectorAll('.nes-maze-view').length}, target ${describe(t)} hosts the view ${t.contains(ctx.query(view))}, `
+            + `focus ${describe(document.activeElement)}, blurs ${blurs})`);
     }
     const released = frames(ctx);
     const t1 = performance.now();
