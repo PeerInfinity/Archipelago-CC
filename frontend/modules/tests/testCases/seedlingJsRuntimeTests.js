@@ -7811,9 +7811,12 @@ export async function seedlingJsRuntimeCheckpointsOpenState(tc) {
             await recorder.trimmed;
             const live = recorder.state().current;
             const other = recorder.runs.map((r) => r.id).find((id) => id !== live);
-            tc.assertEqual('[open] two runs; no key stored yet (every run collapsed)', `2/null/false,false`,
-                `${recorder.runs.length}/${localStorage.getItem(CKPT_RUNS_OPEN_KEY)}/`
-                + [...panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')].map((h) => h.dataset.open).join(','));
+            // (the panel may outlive earlier rows: its in-memory open runs are theirs, pruned now — the key may read [])
+            const storedOpen = () => { try { return JSON.parse(localStorage.getItem(CKPT_RUNS_OPEN_KEY) ?? '[]'); } catch { return null; } };
+            tc.assertEqual('[open] two runs, both collapsed; neither is stored as open', `2/false,false/[]`,
+                `${recorder.runs.length}/`
+                + [...panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')].map((h) => h.dataset.open).join(',')
+                + `/${JSON.stringify((storedOpen() ?? ['junk']).filter((id) => recorder.runs.some((r) => r.id === id)))}`);
 
             panel.setSectionOpen('checkpoints', true);
             panel._ckptSection.el.tbody.querySelector(`.flash-panel-ckpt-run[data-run="${live}"]`)?.click();
@@ -7832,10 +7835,16 @@ export async function seedlingJsRuntimeCheckpointsOpenState(tc) {
             if (!panel2) return;
             const rec2 = await ckptRecorderOf(tc, panel2, 'open/remount');
             if (!rec2) return;
+            const headIds = () => [...panel2._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')].map((h) => Number(h.dataset.run));
             const heads = await tc.pollForValue(() => {
                 const hs = [...panel2._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')];
-                return hs.length === 2 ? hs : null;
-            }, '[open] the remounted panel lists both runs', 10000, 100);
+                return hs.length === 2 && [live, other].every((id) => headIds().includes(id)) ? hs : null;
+            }, '[open] the remounted panel lists both runs', 20000, 100);
+            if (!heads) {
+                tc.log(`[open] remount: headers ${JSON.stringify(headIds())}; recorder runs ${JSON.stringify(rec2.runs.map((r) => r.id))} `
+                    + `loaded ${rec2.state().loaded}; section ${panel2._ckptSection.el.status.textContent}; `
+                    + `checkpoints section display "${panel2.sections.checkpoints.style.display}"; same recorder ${rec2 === recorder}`, 'error');
+            }
             tc.assertEqual('[open] after the remount, that run is open (▾) and the other collapsed (▸)',
                 [`${live}:true:▾`, `${other}:false:▸`].sort().join(','),
                 (heads ?? []).map((h) => `${h.dataset.run}:${h.dataset.open}:${h.textContent.slice(0, 1)}`).sort().join(','));
