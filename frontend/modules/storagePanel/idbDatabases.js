@@ -79,6 +79,24 @@ export function blockedText(name, owner) {
         + 'Close it (or the other tab) and the clear completes; or press Clear again.';
 }
 
+/**
+ * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — the checkpoint database's LIMITS line: the two
+ * settings as the trim reads them. `store` is flashPanel's `seedlingCheckpointStore.js` (its keys and `readLimit`, so
+ * the line and the trim cannot disagree); `getSetting(key)` is `settingsManager.getSetting`.
+ * @returns {Promise<{runs: number, rooms: number}>} 0 = no limit
+ */
+export async function checkpointLimits(getSetting, store) {
+    const read = async (key) => store.readLimit(await getSetting(key));
+    return { runs: await read(store.CHECKPOINTS_RUNS_KEPT_KEY), rooms: await read(store.CHECKPOINTS_ROOMS_KEPT_KEY) };
+}
+
+/** The limits line: "Limits: keeps 3 runs per room and 3 rooms (…)"; a 0 reads "every run" / "every room". */
+export function checkpointLimitsText({ runs, rooms }) {
+    const r = runs > 0 ? `${runs} run${runs === 1 ? '' : 's'} per room` : 'every run per room';
+    const m = rooms > 0 ? `${rooms} room${rooms === 1 ? '' : 's'}` : 'every room';
+    return `Limits: keeps ${r} and ${m} (Options: checkpoint runs kept per room, checkpoint rooms kept).`;
+}
+
 /** The checkpoint database's summary line: rooms, runs, checkpoints, bytes. */
 export function checkpointSummaryText(s) {
     if (!s) return 'not read';

@@ -9,10 +9,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    DATABASE_CLEARED_EVENT, blockedText, checkpointSummaryText, databaseConfirmText, deleteDatabase, listDatabases,
+    DATABASE_CLEARED_EVENT, blockedText, checkpointLimits, checkpointLimitsText, checkpointSummaryText, databaseConfirmText,
+    deleteDatabase, listDatabases,
 } from './idbDatabases.js';
 import { CHECKPOINT_DB_READER } from './storagePanelUI.js';
 import { CHECKPOINTS_DB_NAME, createCheckpointIdbBackend } from '../flashPanel/seedlingCheckpointIdb.js';
+import * as checkpointStoreModule from '../flashPanel/seedlingCheckpointStore.js';
 import { createCheckpointStore } from '../flashPanel/seedlingCheckpointStore.js';
 import { createFakeIndexedDb } from '../flashPanel/fakeIndexedDb.testkit.js';
 
@@ -74,5 +76,30 @@ describe('the Storage panel\'s IndexedDB databases', () => {
         // event on the app's own bus)
         const flash = readFileSync(join(HERE, '..', 'flashPanel', 'index.js'), 'utf8');
         expect(flash).toMatch(/registerEventBusSubscriberIntent\('storagePanel:databaseCleared'\)/);
+    });
+});
+
+/**
+ * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — the checkpoint database's limits line: its numbers
+ * are the two SETTINGS as the trim reads them (`readLimit`), never literals.
+ */
+describe('the Storage panel\'s checkpoint limits line', () => {
+    const settings = (o) => async (key) => o[key];
+    const { CHECKPOINTS_RUNS_KEPT_KEY: RUNS, CHECKPOINTS_ROOMS_KEPT_KEY: ROOMS } = checkpointStoreModule;
+    it('the defaults (nothing stored): 3 runs per room and 3 rooms', async () => {
+        const l = await checkpointLimits(settings({}), checkpointStoreModule);
+        expect(l).toEqual({ runs: checkpointStoreModule.CHECKPOINTS_LIMIT_DEFAULT, rooms: checkpointStoreModule.CHECKPOINTS_LIMIT_DEFAULT });
+        expect(checkpointLimitsText(l)).toBe('Limits: keeps 3 runs per room and 3 rooms (Options: checkpoint runs kept per room, checkpoint rooms kept).');
+    });
+    it('follows the settings: 1 and 7 read "1 run per room and 7 rooms"; 0 reads "every"', async () => {
+        expect(checkpointLimitsText(await checkpointLimits(settings({ [RUNS]: 1, [ROOMS]: 7 }), checkpointStoreModule)))
+            .toBe('Limits: keeps 1 run per room and 7 rooms (Options: checkpoint runs kept per room, checkpoint rooms kept).');
+        expect(checkpointLimitsText(await checkpointLimits(settings({ [RUNS]: 0, [ROOMS]: 1 }), checkpointStoreModule)))
+            .toBe('Limits: keeps every run per room and 1 room (Options: checkpoint runs kept per room, checkpoint rooms kept).');
+        expect(checkpointLimitsText({ runs: 2, rooms: 0 })).toContain('2 runs per room and every room');
+    });
+    it('a value the trim reads as the default (−1, 2.5, "4") reads as the default here too', async () => {
+        expect(await checkpointLimits(settings({ [RUNS]: -1, [ROOMS]: '4' }), checkpointStoreModule)).toEqual({ runs: 3, rooms: 3 });
+        expect(await checkpointLimits(settings({ [RUNS]: 2.5, [ROOMS]: 5 }), checkpointStoreModule)).toEqual({ runs: 3, rooms: 5 });
     });
 });
