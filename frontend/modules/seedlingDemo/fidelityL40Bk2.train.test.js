@@ -44,7 +44,12 @@ describe('L40BK2 D1 — the pocket chain witness is the solver\'s plan', () => {
     // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON (minus `CHOOSER_CUT`) the refused
     // prefix is 2629 t (not 2650), the same bob@352,416 refusal, 2 more equips — no longer `l40bk2-pocket-chain`. An AFTER
     // row is fidelity's follow-up.
-    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` alone keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input (measured: each of the twelve flip switches OFF alone; only it)', () => withWalkBladeArm(false, () => withChooserCut(false, async () => {
+    // ⛓ seedling-hammer-wba-verbhold: retitled, since this row runs WALK_BLADE_ARM OFF as well (was "… MINUS
+    // `CHOOSER_CUT` alone keep the BEFORE … (measured: each of the twelve flip switches OFF alone; only it)"). The
+    // "only it" claim is dropped, not re-measured. Measured with WALK_BLADE_ARM_VERB_HOLD ON (default since its flip):
+    // the TRUE shipped defaults minus `CHOOSER_CUT` alone give this tape again (2650 t, inputs, equips and refusal
+    // equal; the hold keeps the Fire at t247, no arm row), so the WBA wrap could be dropped. That is fidelity's call.
+    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` and the walk blade arm keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input', () => withWalkBladeArm(false, () => withChooserCut(false, async () => {
         const w = JSON.parse(readFileSync(join(L40BK2_WITNESS_DIR, 'l40bk2-pocket-chain.json'), 'utf8'));
         const tape = await l40Bk2PocketTape();
         expect(tape.tick_count).toBe(w.tape.tick_count);
