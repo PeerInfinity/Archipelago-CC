@@ -87,9 +87,9 @@ describe('walkBladeArmSlot — the blade the walk selects', () => {
  * train tier: `hammerWbaVerbHold.train.test.js`.
  */
 describe('WALK_BLADE_ARM_VERB_HOLD — the switch', () => {
-    it('ships OFF, and its env name is in the solver\'s table', () => {
-        expect(WALK_BLADE_ARM_VERB_HOLD_DEFAULT).toBe(false);
-        expect(WALK_BLADE_ARM_VERB_HOLD.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM_VERB_HOLD === '1');
+    it('ships ON (the verb-hold flip, with the walk arm), and its env name is in the solver\'s table', () => {
+        expect(WALK_BLADE_ARM_VERB_HOLD_DEFAULT).toBe(true);
+        expect(WALK_BLADE_ARM_VERB_HOLD.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM_VERB_HOLD !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WALK_BLADE_ARM_VERB_HOLD');
     });
 
