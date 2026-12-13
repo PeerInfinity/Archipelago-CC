@@ -112,17 +112,29 @@ function atlasPartition(file, atlas, analyze) {
     return { doc: { atlas: file, tile_size: atlas.tile_space?.tile_size ?? 16, regions }, checked };
 }
 
+/**
+ * The partition of a PLAYTHROUGH atlas document (`{doc, checked}`): the delivered set's analysis over its rooms. Exported for
+ * the dead-prune projection pin, which partitions the producer's PRE-prune atlas beside the committed one.
+ */
+export async function playthroughAtlasPartition(playthrough) {
+    const { analyzeRegion } = await imp('frontend/modules/procgenPipeline/regionAtlasAnalyzer.js');
+    const PT = await imp('scripts/procgen/make-seedling-playthrough-rules.mjs');
+    const ptLevelOf = (id) => PT.PLAYTHROUGH_MAP.levels.find((l) => l.level === Number(id));
+    return atlasPartition('seedling-playthrough.json', playthrough, (region) => {
+        const level = ptLevelOf(region.map_ref);
+        const a = analyzeRegion(region, PT.playthroughGridFor(level), PT.playthroughAnalyzerOptions);
+        return { componentsResult: a.componentsResult, origin: [0, 0], width: level.width, height: level.height };
+    });
+}
+
 /** Build the whole partition document (both atlases). */
 export async function buildSubRegionPartition() {
     const read = (f) => JSON.parse(fs.readFileSync(path.join(ATLAS_DIR, f), 'utf8'));
     const MAP = read('seedling-map.json');
     const GAME_CONFIG = JSON.parse(fs.readFileSync(path.join(repoRoot, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));
-    const { analyzeRegion } = await imp('frontend/modules/procgenPipeline/regionAtlasAnalyzer.js');
-    const PT = await imp('scripts/procgen/make-seedling-playthrough-rules.mjs');
     // ⛓ RULES patched-set — PATCH PER ATLAS. The playthrough derives from the DELIVERED set (the generator's
     // own `PLAYTHROUGH_MAP`, `SEEDLING_SET_PATCHES` applied); the starter atlas runs the built-in map, so it
     // reads the extract VANILLA (`MAP`). Each partition re-runs its own atlas's analysis on its own rooms.
-    const ptLevelOf = (id) => PT.PLAYTHROUGH_MAP.levels.find((l) => l.level === Number(id));
     const { analyzeSeedlingRegion } = await imp('frontend/modules/flashPanel/seedlingAtlasAnalysis.js');
     const STARTER = await imp('scripts/procgen/make-seedling-starter-atlas.mjs');
 
@@ -135,11 +147,7 @@ export async function buildSubRegionPartition() {
         alphabet: PARTITION_ALPHABET,
         atlases: {} };
     const stats = {};
-    const p = atlasPartition('seedling-playthrough.json', playthrough, (region) => {
-        const level = ptLevelOf(region.map_ref);
-        const a = analyzeRegion(region, PT.playthroughGridFor(level), PT.playthroughAnalyzerOptions);
-        return { componentsResult: a.componentsResult, origin: [0, 0], width: level.width, height: level.height };
-    });
+    const p = await playthroughAtlasPartition(playthrough);
     out.atlases[playthrough.atlas_id] = p.doc;
     stats[playthrough.atlas_id] = p.checked;
     const s = atlasPartition('seedling.json', starter, (region) => {

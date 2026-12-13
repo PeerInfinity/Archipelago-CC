@@ -44,7 +44,7 @@ export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTA
  * verdict kept. Each must still match a problem row, or the run FAILs by name (a stale explanation).
  */
 // tile-dead-prune: the level_78__r0c16 → level_78__r8c8 explanation left with its row (r8c8 is a dead sub-region, pruned;
-// CERT/ER 3/15/0 → 2/14/0, the other move being the ER arm's accepted L0 r2c13 → r1c6, r1c6 also pruned).
+// CERT/ER 3/15/0 → 2/15/0; the ER arm's accepted L0 r2c13 → r1c6 stays, r1c6 kept as its level world's carrier).
 export const EXPLAINED_PROBLEMS = Object.freeze([
     {
         label: 'level_63__r6c9 → level_63__r0c1',
