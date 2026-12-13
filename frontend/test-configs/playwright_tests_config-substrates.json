@@ -3156,6 +3156,12 @@
             "_comment": "seedling-checkpoints-limits (Robert 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-open-state",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-leftovers (the maintainer 2026-12-13: the runs list remembers which runs are open). seedling_atlas on js, the key flashPanel_checkpointRunsOpen cleared then restored: one recorded arrival + an import = two runs, collapsed, nothing stored; a header click stores that run; the Flash panel is closed and reopened, and the new panel shows that run open and the other collapsed, the key unchanged. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
             "enabled": true,
             "category": "Seedling JS runtime",
