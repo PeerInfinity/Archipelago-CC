@@ -11,9 +11,34 @@
  * Export… writes (one run per file, the S3 file format).
  * ⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10: "the checkpoint list for each run to be its own collapsible
  * section, collapsed by default"): a run's header row ("▸ Run started … · n arrivals") opens and closes its rows. Every
- * run starts COLLAPSED, the one being recorded or played too; the open ones are remembered by run id while the panel
- * lives (not stored). The message line also carries the limits' note ("2 older runs deleted (limit 3)").
+ * run starts COLLAPSED, the one being recorded or played too. The message line also carries the limits' note ("2 older
+ * runs deleted (limit 3)").
+ * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13, "one small slice for all three") — the OPEN runs are
+ * STORED (`RUNS_OPEN_STORAGE_KEY`, a JSON array of run ids, like `flashPanel_sections`), so a reload or a remounted
+ * panel shows the same runs open. No key = every run collapsed. Read when the section is built; written on every
+ * header toggle; pruned to the shown room's runs, but only once its stored runs are READ (`state.loaded !== false`), so
+ * a render before the load never wipes it. Switching rooms forgets the other room's open runs, as before.
  */
+
+/** The localStorage key of the open runs (declared in `flashPanel/index.js`'s `storage`). */
+export const RUNS_OPEN_STORAGE_KEY = 'flashPanel_checkpointRunsOpen';
+
+/** The page's localStorage, or null where there is none (or reading it throws). */
+function pageStorage() {
+    try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+/** The stored open run ids (a JSON array of integers); anything else reads as none open. */
+export function readOpenRuns(storage) {
+    let v = null;
+    try { v = JSON.parse(storage?.getItem?.(RUNS_OPEN_STORAGE_KEY) ?? 'null'); } catch { v = null; }
+    return Array.isArray(v) ? v.filter((id) => Number.isInteger(id)) : [];
+}
+
+/** Store the open run ids (sorted); a storage that throws keeps the state for this page only. */
+export function writeOpenRuns(storage, ids) {
+    try { storage?.setItem?.(RUNS_OPEN_STORAGE_KEY, JSON.stringify([...ids].sort((a, b) => a - b))); } catch { /* this page only */ }
+}
 
 const BTN = 'background:#e94560;color:#fff;border:none;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:12px;';
 const CTL = 'background:#333;color:#e0e0e0;border:1px solid #555;padding:2px 4px;border-radius:3px;';
@@ -65,8 +90,9 @@ const fmtSphere = (s) => (s && typeof s === 'object' ? `${s.integerSphere ?? '?'
  * @param {Document} doc
  * @param {{onResume: (runId: number, k: number, play: boolean) => void, onExport: (runId: number) => void, onImport: (text: string) => void,
  *   onClear: () => void}} handlers
+ * @param {{storage?: Storage|null}} [opts] where the open runs are kept (default `localStorage`)
  */
-export function buildCheckpointsSection(doc, handlers) {
+export function buildCheckpointsSection(doc, handlers, { storage = pageStorage() } = {}) {
     const root = doc.createElement('div');
     root.className = 'flash-panel-checkpoints';
     root.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-top:4px;font-size:12px;';
@@ -92,8 +118,9 @@ export function buildCheckpointsSection(doc, handlers) {
         root, status: q('status'), tbody: root.querySelector('tbody'), pick: q('pick'), play: q('play'),
         export: q('export'), import: q('import'), clear: q('clear'), file: q('file'), readout: q('readout'), message: q('message'),
     };
-    /** The runs whose rows are shown (by id); every other run is collapsed (the default). */
-    const open = new Set();
+    /** The runs whose rows are shown (by id); every other run is collapsed (the default). Stored (`RUNS_OPEN_STORAGE_KEY`). */
+    const open = new Set(readOpenRuns(storage));
+    const save = () => writeOpenRuns(storage, open);
     let last = null;
     // one listener for every row's Resume and every run header's toggle (the rows are redrawn at each render)
     el.tbody.addEventListener('click', (ev) => {
@@ -122,7 +149,12 @@ export function buildCheckpointsSection(doc, handlers) {
         last = v;
         const { supported, why = '', state = null, busy = false, message } = v;
         const runs = state?.runs ?? [];
-        for (const id of [...open]) if (!runs.some((r) => r.id === id)) open.delete(id); // a deleted run forgets its state
+        // a deleted run forgets its state — judged only once the room's stored runs are read (a pre-load render keeps it)
+        if (state && state.loaded !== false && Array.isArray(state.runs)) {
+            const before = open.size;
+            for (const id of [...open]) if (!runs.some((r) => r.id === id)) open.delete(id);
+            if (open.size !== before) save();
+        }
         const total = runs.reduce((n, r) => n + r.entries.length, 0);
         const off = !supported || busy;
         root.dataset.supported = String(!!supported);
@@ -201,6 +233,7 @@ export function buildCheckpointsSection(doc, handlers) {
     /** Open (show the rows of) or collapse one run, and redraw. */
     function setRunOpen(runId, isOpen) {
         if (isOpen) open.add(runId); else open.delete(runId);
+        save();
         if (last) render({ ...last, message: undefined });
     }
 
