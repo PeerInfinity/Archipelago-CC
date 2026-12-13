@@ -325,7 +325,8 @@ jobs:
   # It SKIPS on every other push (slice branches), PRs and plain dispatches.
   # ⛔ What a slice push no longer catches: a behaviour change those pins hold,
   # caught at the train (js-16's packet rule asks the slice to dispatch first).
-  # ⚖ Robert 2026-11-08: THREE SERIAL JOBS. N is the matrix length, typed once; the
+  # ⚖ Robert 2026-11-08: serial jobs, planned; ⚖ the maintainer 2026-12-13: FIVE ("Refresh + 5
+  # shards", was three). N is the matrix length, typed once; the
   # partition is `scripts/test/trainShardPlan.js`, longest-first off the committed
   # cost table, recomputed by each shard. The guard's `train_green` needs every k/N.
   # ⛔ THE NAME MUST NOT MATCH `/JavaScript Unit Tests/` (`VITEST_JOB`,
@@ -343,7 +344,7 @@ jobs:
       # ⛔ A red shard must not cancel its siblings: the reader names the red one.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout repository

@@ -631,6 +631,19 @@ describe('the already-green guard', () => {
         expect(trainTierPassed([])).toBe(false);
     });
 
+    // ⚖ the maintainer 2026-12-13, "Refresh + 5 shards": the matrix the workflow runs today.
+    it('train_green at five shards: all five pass, and any one missing or red fails it', () => {
+        const five = train('success', 'success', 'success', 'success', 'success');
+        expect(trainTierPassed(five)).toBe(true);
+        for (let i = 0; i < 5; i++) {
+            expect(trainTierPassed(five.filter((_, j) => j !== i))).toBe(false);
+            expect(trainTierPassed(five.map((x, j) => (j === i ? { ...x, conclusion: 'failure' } : x)))).toBe(false);
+        }
+        expect(trainTierPassed([...five.slice(0, 4), job('Train-tier Vitest (shard 5/6)')])).toBe(false);
+        expect(decide([[run(1), [...GUARD_SKIPPED, ...SUITE_PASSED, ...five]]])).toMatchObject({ green: true, trainGreen: true });
+        expect(decide([[run(1), [...GUARD_SKIPPED, ...SUITE_PASSED, ...five.slice(0, 4)]]])).toMatchObject({ green: true, trainGreen: false });
+    });
+
     it('pickSuiteRun passes over a train-only run, and answers with the push beneath it', () => {
         const runs = [run(2, { event: 'workflow_dispatch' }), run(1)];
         const jobs = { 2: TRAIN_ONLY, 1: SLICE_PUSH };
