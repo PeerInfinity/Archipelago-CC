@@ -42,12 +42,14 @@ async function testMazeLabExportWorker(tc) {
   const lastRow = () => S()?.report?.rows?.at(-1) ?? null;
   const compileRow = (text) => `[compile] ${text}`;
   try {
-    const [fixtures, { stampLibraryIdentity }, texts, derivation, { compileRegionAtlas }] = await Promise.all([
+    const [fixtures, { stampLibraryIdentity }, texts, derivation, { compileRegionAtlas }, { mazeLabAtlasDoor }, { stampAtlasIdentity }] = await Promise.all([
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.fixtures.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js')),
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeExportDerivations.js')),
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionAtlasCompiler.js')),
+      import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeSetLab.js')),
+      import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionAtlasValidator.js')),
     ]);
     const library = stampLibraryIdentity({
       ...fixtures.oneRoomLibrary('heavy', fixtures.heavyHandRuleRoom()), name: 'export worker row: the heavy hand-ruled room',
@@ -156,8 +158,10 @@ async function testMazeLabExportWorker(tc) {
       'rules.json was written', WAIT, 50);
     tc.reportCondition('rules.json was written', !!rules);
     const record = { library, overlay: derivation.emptyMazeOverlay() };
-    const cli = derivation.rulesJsonOf({ record: () => record, ops: () => [] }, {}, { compileRegionAtlas });
-    tc.reportCondition('rules.json equals the export\'s own function (the CLI\'s path), byte for byte', json(rules) === json(cli.rules));
+    // ⛓ through the lab's atlas door, as every door of the arm compiles (`maze-lab-<8 hex>`; `mazeLabAtlasDoor`)
+    const door = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => record });
+    const cli = derivation.rulesJsonOf({ record: () => record, ops: () => [] }, {}, { compileRegionAtlas: door.compileRegionAtlas });
+    tc.reportCondition('rules.json equals the export\'s own function (the CLI\'s path, through the lab\'s atlas door), byte for byte', json(rules) === json(cli.rules));
     if (json(rules) !== json(cli.rules)) tc.log(`lab ${json(rules).length} B vs cli ${json(cli.rules).length} B`, 'warn');
     const verdicts = (rules?.provenance?.['1']?.hand_rules ?? []).map((h) => h.verdict);
     tc.assertEqual('the nine hand rules are verified (no clock: never "unverified: time")', json(Array(9).fill('verified')), json(verdicts));
