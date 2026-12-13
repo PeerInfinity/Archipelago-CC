@@ -55,6 +55,18 @@ describe('nesRom features (acceptance 4)', () => {
         expect(() => checkWorldFeatures({ r: { substrate: 'textAdventure' } })).toThrow(/uses substrate:textAdventure/);
     });
 
+    it('a concept gate (S4: concept_maze) is a rule gate: its `concept` and `placement` keys need no feature, and every gate the world paints is one', () => {
+        const sc = sidecars('concept_maze/AP_1');
+        expect(checkWorldFeatures(sc)).toEqual([...ENGINE_FEATURES_V1].sort());
+        const conceptGates = Object.values(sc).flatMap((s) => Object.values(s.playable_payload.obstacleLib ?? {}))
+            .filter((o) => typeof o.concept === 'string');
+        expect(new Set(conceptGates.map((o) => o.concept))).toEqual(new Set(['guardian', 'water']));
+        for (const o of conceptGates) expect(o).toMatchObject({ clear_set_type: 'rule', placement: 'gate' });
+        // a key beside them that no step reads is still a mechanism, refused by name
+        const gate = { ...conceptGates[0], strikes: 2 };
+        expect(() => checkWorldFeatures(room({ obstacleLib: { [gate.id]: gate } }))).toThrow(/uses obstacle.strikes/);
+    });
+
     it('an engine that lists a feature accepts it (the list is the engine\'s, not the checker\'s)', () => {
         expect(checkWorldFeatures(room({ blocks: [{ x: 1, y: 1 }] }), [...ENGINE_FEATURES_V1, 'blocks'])).toContain('blocks');
     });

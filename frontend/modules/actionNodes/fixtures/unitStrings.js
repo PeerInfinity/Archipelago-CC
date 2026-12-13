@@ -3,7 +3,7 @@
  * place so a pin can hold them byte-identical across a change of the amount printer.
  *
  * `collectUnitStrings(rulesPath)` loads the preset into the app's runtime (the singleton the registry hooks read) and
- * returns `{key: text}` for: the node cards (price, travel, click), `whyNot` at a few pool levels, the wait labels a
+ * returns `{key: text}` for: the node cards (price, click) and the exit nodes' (AN-EXITS-1: label and cost), `whyNot` at a few pool levels, the wait labels a
  * click queues (`waitParamsOf`), the click plans (`planPerform`), the live bot's plan (its path labels and reasoning
  * lines), the runtime's amounts and clock line, and the two texts outside the substrate that read the pool hook — the
  * Resources panel's "+N" (`describeGives`) and the queue row's "of N" (loopUI's `poolAmount(cost)` call, mirrored).
@@ -76,12 +76,21 @@ export function collectUnitStrings(rulesFile) {
             if (!st || !payloads[id]) continue;
             const card = nodeCardModel({ payload: payloads[id], state: st, visibility: 'full', checked: false, model });
             put(`card.${mana}.${id}.mana`, card.mana);
-            put(`card.${mana}.${id}.travel`, card.travel);
             put(`card.${mana}.${id}.click`, card.click);
             put(`card.${mana}.${id}.time`, card.time ? JSON.stringify(card.time) : undefined);
             put(`whyNot.${mana}.${id}`, whyNot(model, at, model.nodeIx.get(id))?.text);
             const plan = planPerform(model, { live: at, queue: [], at: startNode, unit: rt.poolUnit() }, id);
             put(`perform.${mana}.${id}`, plan.text);
+        }
+        // AN-EXITS-1: each exit node's card (its label, its cost) and its click.
+        for (const x of model.exits ?? []) {
+            const st = states[x.id];
+            if (!st || !payloads[x.id]) continue;
+            const card = nodeCardModel({ payload: payloads[x.id], state: st, visibility: 'full', checked: false, model });
+            put(`exit.${mana}.${x.id}.title`, card.title);
+            put(`exit.${mana}.${x.id}.mana`, card.mana);
+            put(`exit.${mana}.${x.id}.unmet`, card.unmet?.text);
+            put(`perform.${mana}.${x.id}`, planPerform(model, { live: at, queue: [], at: startNode, unit: rt.poolUnit() }, x.id).text);
         }
     }
     for (const id of model.nodes.map((n) => n.id)) for (const u of [1, 2, 3]) put(`wait.${id}.${u}`, waitParamsOf(rt, id, u).label);

@@ -48,6 +48,14 @@
  *   HAPPEN (a performance, a wait; inside or outside Loop mode; never the queue's plan), and each node keeps where it
  *   was FIRST and most RECENTLY completed (`loopRecord.js`: a reference into a loop's log; the prefix up to it is what
  *   led to it). `loopRecordOf(nodeId)` reads it; it is saved with the set (v2 key; a v1 save still loads).
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1, AN-EXITS-1; ⚖ Robert 2026-12-11, finding 208). In a world with regions the
+ *   runtime keeps where the loop stands (`at`, the travel start at each loop's start). A move is an act of its own,
+ *   on an EXIT NODE (`go_<from>_<to>`, payload kind `exit`, one per `travel.exits` entry): Loops runs it as an `act`
+ *   entry `{exit, label, regionName}` priced the exit's cost (`loop_costs[p].regions[<exit>].actions.act`), and the
+ *   runtime's `move` changes `at` (`moveNow` outside Loop mode). The gate refuses an act whose node is elsewhere
+ *   ("{Region} is not where you are.") and a move that does not leave from where the loop stands; no price includes a
+ *   way. A move is never a check, never a visit: it is logged as a step of its own and kept for the mystery record
+ *   apart from the visits (`mysteryMoves`, merged in act order by `loopRecord.mysteryRecordOf`).
  *
  * The node data come from the compiled world: `action_nodes[p]` (the block) and each node's `playable_payload`.
  * The model has the shape `actionModel.buildActionModel` returns, so its pure rules (`whyNot`, `isReached`,
@@ -58,18 +66,18 @@
 
 import {
     whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
-    travelModelOf, travelOf, regionNameOf, progressStepsOf, progressZeroOf,
+    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, whyNotMove,
 } from './actionModel.js';
-import { travelChangedText, whereYouAreText } from './regionWords.js';
+import { whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
-import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
+import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND, EXIT_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import {
     emptyLoopRecords, appendStep, recordCompletion, recordOf, prune, parseLoopRecords,
-    appendMysteryVisit, parseMysteryVisits, mysteryRecordOf,
+    appendMysteryVisit, parseMysteryVisits, mysteryRecordOf, appendMysteryMove, parseMysteryMoves,
 } from './loopRecord.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
@@ -87,13 +95,16 @@ export const RUNTIME_REFUSALS = Object.freeze({
     targetNotReached: 'target-not-reached',
     queueElsewhere: 'queue-ends-elsewhere',
     tooEarly: 'too-early',
-    // AN-REGIONS-1: a queued act whose stated way there (`params.travel`) is no longer the way from where the loop stands.
-    travelChanged: 'travel-changed',
+    // AN-EXITS-1: an `act` entry naming an exit node this world does not have.
+    unknownExit: 'unknown-exit',
 });
 
 const amountPairs = (named, ix) => Object.entries(named ?? {})
     .filter(([id]) => ix.has(id))
     .map(([id, v]) => [ix.get(id), typeof v === 'number' ? v : v?.amount ?? 0]);
+
+/** Is this `playable_payload` an exit node's (AN-EXITS-1: a move, read from the block's `travel.exits`), not a node's? */
+export const isExitPayload = (payload) => payload?.kind === EXIT_PAYLOAD_KIND;
 
 /** Is this `playable_payload` the mystery Case region's (AN-MYST-2), not a node's? */
 export const isCasePayload = (payload) => payload?.kind === CASE_PAYLOAD_KIND;
@@ -121,7 +132,7 @@ export function runtimeModelOf(block, payloads) {
     if (!block || typeof block !== 'object') throw new Error('action_nodes: no block for this player');
     const statIds = Object.keys(block.stats ?? {});
     const resourceIds = Object.keys(block.resources ?? {});
-    const nodeIds = Object.keys(payloads ?? {}).filter((id) => !isCasePayload(payloads[id]));
+    const nodeIds = Object.keys(payloads ?? {}).filter((id) => !isCasePayload(payloads[id]) && !isExitPayload(payloads[id]));
     if (!nodeIds.includes(block.start)) throw new Error(`action_nodes: the start node '${block.start}' has no payload`);
     const statIx = new Map(statIds.map((id, i) => [id, i]));
     const resIx = new Map(resourceIds.map((id, i) => [id, i]));
@@ -274,6 +285,7 @@ export class ActionNodesRuntime {
         this.completedLoops = new Map();
         this.loopRecords = emptyLoopRecords();
         this.mysteryVisits = {};
+        this.mysteryMoves = {};
         this.historyKey = null;
         if (hadWorld) {
             try { this.env.ledger?.()?.clear(); } catch { /* ignore */ }
@@ -410,26 +422,31 @@ export class ActionNodesRuntime {
      */
     mysteryRecord() {
         if (this.model?.mysteryDay == null) return null;
-        return mysteryRecordOf(this.mysteryVisits, this.loopNumber, { day: this.model.mysteryDay });
+        return mysteryRecordOf(this.mysteryVisits, this.loopNumber, { day: this.model.mysteryDay, moves: this.mysteryMoves });
     }
 
     _loadHistory() {
         this.completedLoops = new Map();
         this.loopRecords = emptyLoopRecords();
         this.mysteryVisits = {};
+        this.mysteryMoves = {};
         this.loopNumber = 1;
         if (!this.historyKey) return;
         let saved = null;
         try { saved = this.env.historyStore?.load?.(this.historyKey) ?? null; } catch { saved = null; }
         if (!saved || typeof saved !== 'object') return;
-        const known = new Set(this.model.nodeIds);
+        const known = new Set([...this.model.nodeIds, ...(this.model.exits ?? []).map((x) => x.id)]);
         for (const [id, n] of Object.entries(saved.completed ?? {})) {
             if (known.has(id) && Number.isInteger(n) && n > 0) this.completedLoops.set(id, n);
         }
         // v2 (AN-TIME-3): what led to each completion. A v1 save has none: its set survives with no records.
         this.loopRecords = parseLoopRecords(saved, known);
         // AN-REC-1: a typed mystery world's visits of every loop (no other world reads or writes them).
-        if (this.model.mysteryDay != null) this.mysteryVisits = parseMysteryVisits(saved.mysteryVisits, known);
+        if (this.model.mysteryDay != null) this.mysteryVisits = parseMysteryVisits(saved.mysteryVisits, new Set(this.model.nodeIds));
+        // AN-EXITS-1: and its moves, apart (a move is never a visit).
+        if (this.model.mysteryDay != null && this.model.regioned) {
+            this.mysteryMoves = parseMysteryMoves(saved.mysteryMoves, new Set(this.model.regions.map((r) => r.id)));
+        }
         // A reload starts a loop: after the saved one when something was done in it, else that same number.
         if (Number.isInteger(saved.loop) && saved.loop > 0) this.loopNumber = saved.loop + (saved.progressed ? 1 : 0);
     }
@@ -444,6 +461,8 @@ export class ActionNodesRuntime {
                 records: this.loopRecords.records, logs: this.loopRecords.logs,
                 // AN-REC-1: only for a typed mystery world, so every other world's save is byte-identical.
                 ...(this.model?.mysteryDay != null ? { mysteryVisits: this.mysteryVisits } : {}),
+                // AN-EXITS-1: only for a typed mystery world with regions.
+                ...(this.model?.mysteryDay != null && this.model.regioned ? { mysteryMoves: this.mysteryMoves } : {}),
             });
         } catch (e) {
             this._log('warn', `[actionNodes] the history could not be saved: ${e?.message ?? e}`);
@@ -709,7 +728,8 @@ export class ActionNodesRuntime {
             text: `${n.name} is not cleared this loop (${this.counts[i]}/${n.limit}): its exits open after the action`,
         });
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
-        if (this.isReached(exit.target)) return null;
+        // AN-EXITS-1: an exit node is always open (joined to the start node, which is always reached).
+        if (this.isReached(exit.target) || this.exitIndex(exit.target) !== undefined) return null;
         // AN-HOURS-1: the case keeps the target's `after` back: refused, no reason given.
         if (this.hidden(exit.target).after) return { ...NOT_NOW };
         const t = this.node(exit.target);
@@ -744,6 +764,22 @@ export class ActionNodesRuntime {
     gate(action) {
         if (!this.model) return { ok: true };
         if (action?.type === 'customAction' && action.actionName === ACT_ACTION) {
+            // AN-EXITS-1: a move — an `act` on an exit node (`params.exit`, queued there).
+            const exitId = action.params?.exit ?? (this.exitIndex(action.sourceRegion) !== undefined ? action.sourceRegion : null);
+            if (exitId != null) {
+                if (exitId !== action.sourceRegion) {
+                    return {
+                        ok: false, code: RUNTIME_REFUSALS.wrongRegion,
+                        reason: `the entry names exit '${exitId}' but is queued in '${action.sourceRegion}'`,
+                    };
+                }
+                const why = this.whyNotMove(exitId);
+                return why ? { ok: false, reason: why.text, code: why.code } : { ok: true };
+            }
+            // AN-EXITS-1, ⚖ Robert 2026-12-12 (no backward compatibility): an entry queued before moves were acts of
+            // their own may still say the way there (`params.travel`); it is dropped here, before Loops prices the
+            // entry, so the old way is never charged. The act is then judged as any act (elsewhere: refused).
+            if (action.params && Object.hasOwn(action.params, 'travel')) delete action.params.travel;
             const nodeId = action.params?.nodeId ?? action.sourceRegion;
             if (nodeId !== action.sourceRegion) {
                 return {
@@ -754,18 +790,6 @@ export class ActionNodesRuntime {
             // AN-HOURS-1: as the player is told it — a hidden window early or late, a hidden `after`: "not now".
             const why = this.whyNotAct(nodeId);
             if (why) return { ok: false, reason: why.text, code: why.code };
-            // AN-REGIONS-1: the entry states the way there it was queued with; Loops charged that. Another way now
-            // (an entry before it was refused, or the queue was reordered) is refused, never charged other than shown.
-            if (this.model.regioned) {
-                const live = this.travelBefore(nodeId);
-                const stated = Math.max(0, Number(action.params?.travel) || 0);
-                if (Math.abs(live - stated) > 1e-9) {
-                    return {
-                        ok: false, code: RUNTIME_REFUSALS.travelChanged,
-                        reason: travelChangedText(this.node(nodeId).name, this.formatAmount(live), this.formatAmount(stated)),
-                    };
-                }
-            }
             // AN-TIME-2: an act never waits silently. Early, it is refused: the click and the bot queue a `wait` first.
             const early = this.waitBefore(nodeId);
             if (early > 0) {
@@ -792,10 +816,29 @@ export class ActionNodesRuntime {
         return { ok: true };
     }
 
-    /** AN-REGIONS-1: the way to node `nodeId` from where the loop stands now (0 without regions). */
-    travelBefore(nodeId) {
-        const i = this.nodeIndex(nodeId);
-        return i === undefined ? 0 : travelOf(this.model, this.liveState(), i);
+    /** AN-EXITS-1: the index of exit node `exitId` (`go_<from>_<to>`), or undefined. */
+    exitIndex(exitId) {
+        return this.model?.exitIx?.get(exitId);
+    }
+
+    /** AN-EXITS-1: exit node `exitId` (`{id, from, to, cost, label}`, region indices), or null. */
+    exit(exitId) {
+        const e = this.exitIndex(exitId);
+        return e === undefined ? null : this.model.exits[e];
+    }
+
+    /** AN-EXITS-1: why exit `exitId` cannot be taken now (it does not leave where the loop stands), or null. Mana aside. */
+    whyNotMove(exitId) {
+        if (!this.model) return { code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
+        const e = this.exitIndex(exitId);
+        if (e === undefined) return { code: RUNTIME_REFUSALS.unknownExit, text: `'${exitId}' is not an exit of this world` };
+        return whyNotMove(this.model, this.liveState(), e, { ignoreMana: true });
+    }
+
+    /** AN-EXITS-1: an exit's live price — its cost after the region-XP discount of its own node, like any act. */
+    _liveExitPrice(e) {
+        const x = this.model.exits[e];
+        return this.env.xpAdjustedCost ? this.env.xpAdjustedCost(x.cost, x.id) : x.cost;
     }
 
     /** How long node `nodeId` would wait now before it may start (0 inside or past its window). */
@@ -831,11 +874,9 @@ export class ActionNodesRuntime {
         const firstThisLoop = !this._progressed();
         const live = this.liveState();
         const wait = waitOf(this.model, live, i);
-        // AN-REGIONS-1: the way there first (inside this one performance), then any wait, then the node's own time.
-        const travel = travelOf(this.model, live, i);
         // AN-TIME-3: the log — a wait paid here (outside Loop mode) is its own step, then the act.
-        if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock + travel, end: this.clock + travel + wait });
-        const start = this.clock + travel + wait;
+        if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock, end: this.clock + wait });
+        const start = this.clock + wait;
         this.clock = start + this._livePrice(i);
         if (this.model.regioned && node.region >= 0) this.at = node.region;
         this.counts[i] += 1;
@@ -844,7 +885,6 @@ export class ActionNodesRuntime {
         const learned = this._learn(node);
         const willSend = !!node.location && !this.sentChecks.has(node.location) && !this.checked.has(node.location);
         const step = { node: nodeId, start, end: this.clock };
-        if (travel > 0) step.travel = travel;
         if (willSend) step.check = node.location;
         if (learned.length) step.learned = learned;
         const idx = appendStep(this.loopRecords, this.loopNumber, step);
@@ -872,6 +912,61 @@ export class ActionNodesRuntime {
         }
         this._changed(`act:${nodeId}`);
         return { ok: true, cleared, checkSent, learned, wait };
+    }
+
+    /**
+     * AN-EXITS-1: take exit `exitId` once (the caller has paid): the clock moves by its price and the loop stands in
+     * its `to`. Logged as a step `{exit, start, end}`; in a typed mystery world noted as a MOVE (`{move: <region id>,
+     * at}` in the record), never a visit. Never a check.
+     * @returns {{ok: true, to: string} | {ok: false, code: string, text: string}}
+     */
+    move(exitId) {
+        const why = this.whyNotMove(exitId);
+        if (why) {
+            this._log('warn', `[actionNodes] ${exitId}: not moved — ${why.text}`);
+            return { ok: false, ...why };
+        }
+        const first = !this._progressed();
+        const e = this.exitIndex(exitId);
+        const x = this.model.exits[e];
+        const start = this.clock;
+        this.clock = start + this._liveExitPrice(e);
+        this.at = x.to;
+        appendStep(this.loopRecords, this.loopNumber, { exit: exitId, start, end: this.clock });
+        const typed = this.model.mysteryDay != null;
+        if (typed) {
+            const k = this.mysteryVisits[this.loopNumber]?.length ?? 0;
+            appendMysteryMove(this.mysteryMoves, this.loopNumber, this.model.regions[x.to].id, start, k);
+        }
+        if (typed || first) this._saveHistory();
+        this._changed(`move:${exitId}`);
+        return { ok: true, to: this.model.regions[x.to].id };
+    }
+
+    /**
+     * Outside Loop mode, AN-EXITS-1: take exit `exitId` at once, charging the shared pool its live price as `actNow`
+     * charges an act (short: what is left is spent and the loop ends, ⚖ Q1).
+     * @returns {{ok: boolean, completed: boolean, code?: string, text?: string, price?: number}}
+     */
+    moveNow(exitId) {
+        const why = this.whyNotMove(exitId);
+        if (why) return { ok: false, completed: false, ...why };
+        const e = this.exitIndex(exitId);
+        const x = this.model.exits[e];
+        const gs = this.env.gameState?.();
+        const price = this._liveExitPrice(e);
+        const have = gs?.getCurrentMana?.() ?? Number.POSITIVE_INFINITY;
+        if (have + 1e-9 < price) {
+            if (have > 0) this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: have, regionId: exitId });
+            this.env.fireReset?.();
+            const pool = this.poolName().toLowerCase();
+            return { ok: false, completed: false, code: 'mana', text: `short of ${pool}: ${x.label} costs ${this.formatAmount(price)}, ${this.formatAmount(have)} left — the loop ends`, price };
+        }
+        const charged = this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: price, regionId: exitId }) ?? { depleted: false };
+        const result = this.move(exitId);
+        const empty = (gs?.getCurrentMana?.() ?? 1) <= 0 && !gs?.noManaDepletionReset;
+        if (charged?.depleted && empty) this.env.fireReset?.();
+        return { ...result, completed: result.ok, price };
     }
 
     _livePrice(i) {
@@ -915,6 +1010,9 @@ export class ActionNodesRuntime {
             return { ok: true, waited: waitUnitsOf({ params }) };
         }
         if (actionName !== ACT_ACTION) return null;
+        // AN-EXITS-1: a move (an `act` on an exit node).
+        const exitId = params?.exit ?? (this.exitIndex(regionName) !== undefined ? regionName : null);
+        if (exitId != null) return this.move(exitId);
         return this.perform(params?.nodeId ?? regionName, { fromLoop: true });
     }
 
@@ -929,9 +1027,7 @@ export class ActionNodesRuntime {
         const node = this.node(nodeId);
         const gs = this.env.gameState?.();
         // E2: an early start waits for the window and pays the wait (no region-XP discount on it).
-        // AN-REGIONS-1: the way there too, undiscounted, inside the one performance.
-        const price = (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(node.time, nodeId) : node.time) + this.waitBefore(nodeId)
-            + this.travelBefore(nodeId);
+        const price = (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(node.time, nodeId) : node.time) + this.waitBefore(nodeId);
         const have = gs?.getCurrentMana?.() ?? Number.POSITIVE_INFINITY;
         if (have + 1e-9 < price) {
             if (have > 0) this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: have, regionId: nodeId });

@@ -89,13 +89,12 @@ import { LOCAL_HOST } from './gateRoster.js';
 
 import { argvHelp } from './argvHelp.js';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 failOnCrash();
 takeBoxLockOrExit({ name: 'check-omsi-mana-leg.mjs', kind: 'browser' });
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const URL = `${arg('host', LOCAL_HOST)}/frontend/?game=omsi_substrate_test&seed=1`;
 const OMSI_REGION = 'region_1_1';
 /**

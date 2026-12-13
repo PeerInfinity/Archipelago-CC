@@ -113,12 +113,11 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-wasm-pages.mjs', kind: 'browser' });
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(n.length + 3);
 const ROOT = arg('root', '').replace(/\/+$/, '');
 const LABEL = arg('label', ROOT);
 const EXPECT_MISSING = process.argv.includes('--expect-missing');

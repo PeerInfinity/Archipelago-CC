@@ -124,12 +124,14 @@ describe('testBatches', () => {
         expect(categoryInBatch('Seedling JS runtime', 'seedling-lab')).toBe(false);
         expect(listOnPushBatches()).toContain('seedling-lab');
         expect(batchNeedsWebgpu('seedling-lab')).toBe(false);
-        // The 11 rows moved (⚖ Robert 2026-12-08), by name, and only they.
+        // The 11 rows moved (⚖ Robert 2026-12-08), by name, and only they — plus the rows added to the category
+        // since: lab-edit-level-picker's (⚖ Robert 2026-12-10 f9883018).
         const rows = substrateRows();
         expect(rows.filter((r) => testInBatch(r, 'seedling-lab')).map((r) => r.id).sort()).toEqual([
             'seedling-js-runtime-lab-apworld-door-after-bundle-measured',
             'seedling-js-runtime-lab-apworld-door-set-plays-held-rooms',
             'seedling-js-runtime-lab-apworld-door-set-starts-no-game',
+            'seedling-js-runtime-lab-edit-level-picker',
             'seedling-js-runtime-lab-edit-play-it',
             'seedling-js-runtime-lab-edit-version-lineage',
             'seedling-js-runtime-lab-editor-folds-documents',

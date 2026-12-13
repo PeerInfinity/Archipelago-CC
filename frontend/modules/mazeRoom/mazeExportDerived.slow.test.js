@@ -192,8 +192,10 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
             }
         }
         // ⛔ non-vacuity: the sweep really read the corpus
-        expect(presets.size).toBe(38);
-        expect(rooms).toBe(1192);
+        // ⛓ nes-maze-rom S4 concept_maze (2026-12-10): +1 preset, its 5 rooms all export: 38 -> 39 presets, 1,192 -> 1,197 rooms; compile ok 1102 -> 1107, derived 658 -> 662 (its four
+        //   gated rooms), one-room saves version 747 -> 752; no refusal moved
+        expect(presets.size).toBe(39);
+        expect(rooms).toBe(1197);
         // ⛓ the decision
         expect(refusedPer).toEqual(REFUSED_PER_PRESET);
         expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(72); // ⛓ tile-k-bprime-lure: 71 -> 72, L98
@@ -201,12 +203,12 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         // ⛓ the REAL compile. ⛓ tile-k-bprime-lure: ok 1103 -> 1102, other 80 -> 81 — L98's split (K-b′): the one-room
         //   level_98 compiled (and derived); its sidecar is level_98__r2c4 now, a floor of two components (shared_world), which
         //   the compile refuses by its own sentence, not SAYS. Measured per room, base 4ff463e955 vs tip: the only compile move.
-        expect(compiled).toEqual({ ok: 1102, refused: 9, other: 81 });
+        expect(compiled).toEqual({ ok: 1107, refused: 9, other: 81 });
         // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
-        expect(derivedRooms).toBe(658); // ⛓ tile-k-bprime-lure: 659 -> 658, the same L98 room (above)
+        expect(derivedRooms).toBe(662); // ⛓ tile-k-bprime-lure: 659 -> 658, the same L98 room (above)
         expect(weaker).toEqual([]);
         // ⛓ ⚖ 5be4aa6b: one-room saves
-        expect(saved).toEqual({ version: 747, refusedDraft: 5, otherDraft: 440 });
+        expect(saved).toEqual({ version: 752, refusedDraft: 5, otherDraft: 440 });
         // ⛓ ⚖ a96041c3: the whole-preset saves whose draft names a refused room
         expect(wholeRefused.sort()).toEqual([...WHOLE_SET_REFUSED].sort());
         expect(wholeCompiled.length).toBeGreaterThanOrEqual(20);

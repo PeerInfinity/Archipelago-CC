@@ -28,12 +28,15 @@ const stacks = (preset) => preset.root.content.map((s) => [s.width, s.id, s.cont
 const types = (preset) => preset.root.content.flatMap((s) => s.content.map((c) => c.componentType));
 
 // The ruling's list names 10 panels (the design check's 11th, Dungeons "only if the game has dungeons", is a later
-// slice).
-const DEFAULT_TAB_COUNT = 10;
-// The ruling's panels, in its own order (Left: QL, Inventory, Tutorial; Middle: Console, Region Graph, Presets, Options;
-// Right: Regions, Locations, Exits). The first tab of each column is the one visible today.
+// slice). ⛓ frontend-mobile-layout-panel (⚖ Robert 3822ab60: "the last panel in the first column, in the default
+// layout"): Mobile Layout makes 11. It is not in `full` (the pre-S4 list, unchanged).
+const DEFAULT_TAB_COUNT = 11;
+const NOT_IN_FULL = ['mobileLayoutPanel'];
+// The ruling's panels, in its own order (Left: QL, Inventory, Tutorial, then Mobile Layout; Middle: Console, Region
+// Graph, Presets, Options; Right: Regions, Locations, Exits). The first tab of each column is the one visible today.
 const DEFAULT_PANELS = [
-    [20, 'left-stack', [['quickLaunchPanel', 'Quick Launch'], ['inventoryPanel', 'Inventory'], ['tutorialPanel', 'Tutorial']]],
+    [20, 'left-stack', [['quickLaunchPanel', 'Quick Launch'], ['inventoryPanel', 'Inventory'], ['tutorialPanel', 'Tutorial'],
+        ['mobileLayoutPanel', 'Mobile Layout']]],
     [35, 'middle-stack', [['clientPanel', 'Console'], ['regionGraphPanel', 'Region Graph'], ['presetsPanel', 'Presets'],
         ['optionsPanel', 'Options']]],
     [45, 'right-stack', [['regionsPanel', 'Regions'], ['locationsPanel', 'Locations'], ['exitsPanel', 'Exits']]],
@@ -65,7 +68,7 @@ const FULL_BEFORE_S4 = [
 
 // The module that owns each default panel (the boot maps componentType → moduleId through the registry).
 const OWNER_OF_DEFAULT = {
-    quickLaunchPanel: 'quickLaunch', inventoryPanel: 'inventory', tutorialPanel: 'tutorials',
+    quickLaunchPanel: 'quickLaunch', inventoryPanel: 'inventory', tutorialPanel: 'tutorials', mobileLayoutPanel: 'mobileLayout',
     clientPanel: 'client', regionGraphPanel: 'regionGraph', presetsPanel: 'presets', optionsPanel: 'optionsPanel',
     regionsPanel: 'regions', locationsPanel: 'locations', exitsPanel: 'exits',
 };
@@ -107,12 +110,16 @@ describe('S4 layout presets', () => {
         expect(presets[FULL_LAYOUT_PRESET].root.type).toBe('row');
     });
 
-    it('`default` is a subset of `full`, in the same columns', () => {
+    it('`default` is a subset of `full`, in the same columns (but Mobile Layout, which `full` does not list)', () => {
         const full = presets[FULL_LAYOUT_PRESET].root.content;
         presets[DEFAULT_LAYOUT_PRESET].root.content.forEach((s, i) => {
             const fullTypes = full[i].content.map((c) => c.componentType);
-            for (const c of s.content) expect(fullTypes).toContain(c.componentType);
+            for (const c of s.content) {
+                if (NOT_IN_FULL.includes(c.componentType)) expect(fullTypes).not.toContain(c.componentType);
+                else expect(fullTypes).toContain(c.componentType);
+            }
         });
+        expect(types(presets[DEFAULT_LAYOUT_PRESET])).toEqual(expect.arrayContaining(NOT_IN_FULL));
     });
 
     it('every panel type in either preset is one a module in the frontend registers', () => {
@@ -186,12 +193,26 @@ describe('S4 the preset each boot resolves', () => {
             .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
     });
 
-    it('⚖ the mobile layout keeps `full`, as today (it creates every panel and takes only their order from the preset)', () => {
+    it('⚖ the mobile layout resolves exactly as the desktop (frontend-mobile-basics: the small set + mode extras; tests and automation keep `full`)', () => {
+        expect(LAYOUT_PRESET_REASONS.MOBILE).toBeUndefined();
         expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'default', mobile: true, presets }))
-            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.MOBILE });
+            .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
         expect(resolveLayoutPresetId({ settingId: 'metamath', activeMode: 'default', mobile: true, presets: null }).id).toBe('metamath');
         expect(resolveLayoutPresetId({ settingId: 'default', mobile: true, search: `?${LAYOUT_PRESET_PARAM}=default`, presets }).id)
             .toBe(DEFAULT_LAYOUT_PRESET);
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'test', mobile: true, presets }))
+            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.TEST_MODE });
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'default', webdriver: true, mobile: true, presets }))
+            .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION });
+        // Every input: the mobile flag never changes the answer.
+        for (const mode of ['default', 'test', 'test-substrates', ...Object.keys(MODE_EXTRAS)]) {
+            for (const webdriver of [false, true]) {
+                for (const settingId of ['default', 'full', 'metamath']) {
+                    const input = { settingId, activeMode: mode, webdriver, presets };
+                    expect(resolveLayoutPresetId({ ...input, mobile: true })).toEqual(resolveLayoutPresetId({ ...input, mobile: false }));
+                }
+            }
+        }
     });
 
     it('⚖ automation (navigator.webdriver) keeps `full` on the plain address; ?layoutPreset=default still shows the small set', () => {
@@ -270,16 +291,17 @@ describe('S4 the named modes: the small set plus what each mode needs', () => {
             .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
     });
 
-    it('a mode preset is a small set: automation, a test mode and mobile replace it with `full`', () => {
+    it('a mode preset is a small set: automation and a test mode replace it with `full`; mobile keeps it', () => {
         for (const mode of Object.keys(MODE_EXTRAS)) {
             expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, webdriver: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
-            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, mobile: true, presets }))
+                .toEqual({ id: `${MODE_PRESET_PREFIX}${mode}`, reason: LAYOUT_PRESET_REASONS.MODE });
             const id = `${MODE_PRESET_PREFIX}${mode}`;
             expect(isSmallPreset(id)).toBe(true);
             expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, webdriver: true, presets }))
                 .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION });
             expect(resolveLayoutPresetId({ settingId: id, activeMode: 'test', presets }).id).toBe(FULL_LAYOUT_PRESET);
-            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, mobile: true, presets }).id).toBe(id);
         }
         expect(isSmallPreset('full')).toBe(false);
         expect(isSmallPreset('metamath')).toBe(false);

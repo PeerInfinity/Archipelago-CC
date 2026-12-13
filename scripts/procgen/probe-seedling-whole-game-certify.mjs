@@ -43,6 +43,12 @@ const OLD_CERT = T('frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.o
 const VANILLA_ATLAS = T('frontend/modules/flashPanel/atlases/seedling-playthrough.json');
 /** The ER arm's own baseline (`--source=er`). */
 export const ER_EXPECTED_FILE = T('scripts/procgen/seedling-er-whole-game-certify-expected.json');
+/**
+ * tile-k-dstar-flag: with Rule K's D* term ON (`SEEDLING_RULE_K_DSTAR=on`, the nightly `rule-k-dstar-on` job, after an ON
+ * regen) the run is held against the sibling `*.rule-k-dstar-on.json` pin instead, the counts the term moves; OFF (the
+ * default, every other run) against this one.
+ */
+export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTAR === 'on' ? file.replace(/\.json$/, '.rule-k-dstar-on.json') : file);
 /** The sources a run certifies. */
 export const SOURCES = Object.freeze(['vanilla', 'er']);
 /** Where the old arm forces `internalOnly` false. */
@@ -207,11 +213,12 @@ async function main() {
     if (er) unlinkSync(atlasFile);
     let failed = 0;
     if (er && result.new) {
-        const expected = JSON.parse(readFileSync(ER_EXPECTED_FILE, 'utf8'));
+        const pin = pinFileFor(ER_EXPECTED_FILE);
+        const expected = JSON.parse(readFileSync(pin, 'utf8'));
         const { drift } = baselineDrift(result.new, expected);
         for (const d of drift) console.log(`  DRIFT ${d}`);
-        if (drift.length) { failed += 1; console.log(`FAIL: the ER arm drifted from ${ER_EXPECTED_FILE.slice(REPO.length + 1)} (${drift.length} line(s))`); }
-        else console.log(`PASS: the ER arm matches ${ER_EXPECTED_FILE.slice(REPO.length + 1)} (${result.new.problems.length} / ${result.new.accepted.length} / ${result.new.threw.length})`);
+        if (drift.length) { failed += 1; console.log(`FAIL: the ER arm drifted from ${pin.slice(REPO.length + 1)} (${drift.length} line(s))`); }
+        else console.log(`PASS: the ER arm matches ${pin.slice(REPO.length + 1)} (${result.new.problems.length} / ${result.new.accepted.length} / ${result.new.threw.length})`);
     }
     if (er && (result.new?.threw.length || result.old?.threw.length)) { failed += 1; console.log('FAIL: a shard threw'); }
     console.log(failed ? `${failed} CHECK(S) FAILED` : 'ALL CHECKS PASSED');

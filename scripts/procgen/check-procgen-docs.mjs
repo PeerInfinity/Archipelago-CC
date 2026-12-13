@@ -67,6 +67,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-procgen-docs.mjs', kind: 'browser' });
@@ -79,9 +80,6 @@ const SIBLING_PAGES = [
     '/frontend/modules/procgenDocs/demos.html',
     '/frontend/modules/procgenDocs/reference.html',
 ];
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 let failed = 0;
 const check = (ok, what, detail) => {
@@ -143,8 +141,8 @@ const onDisk = readdirSync(join(REPO, DOC_DIR)).filter((f) => f.endsWith('.md'))
  * `localhost:8000` while every href read out of those pages is
  * `http://localhost:8000/…`).
  *
- * ⛓ `arg('host')` is defined a few lines up and read exactly ONCE — here — so
- * this is the whole parser: `rg -a -- "--host"` over this file finds the usage
+ * ⛓ `arg('host')` is imported from `./reference/lib.mjs` and read exactly
+ * ONCE — here — so this is the whole parser: `rg -a -- "--host"` over this file finds the usage
  * lines, this read, and the `origin` it feeds. There is no wrapper and no
  * spawned second script.
  *

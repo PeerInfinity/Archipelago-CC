@@ -20,7 +20,7 @@
   },
   "name": "procgen_maze/AP_3 sphere walk",
   "description": "Sphere-order walk (sphere_log) recorded by scripts/nesrom/record-nes-tapes.mjs; replay: nesMazeDiff.runTape.",
-  "engine": "ap-nes-maze-engine 0.4.0",
+  "engine": "ap-nes-maze-engine 0.5.0",
   "inputs": [
     {"key":"up","from":18,"to":19},
     {"key":"left","from":20,"to":21},

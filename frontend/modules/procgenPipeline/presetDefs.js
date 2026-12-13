@@ -372,6 +372,36 @@ export const META_TRIAL_STATE = Object.freeze({
 });
 
 /**
+ * ⛓⛓ NES MAZE ROM S4 — **THE FIRST MAZE-ONLY WORLD THAT NAMES CONCEPTS, SPELLED ONCE.** Seed 1, a MAZE start,
+ * 5 spheres, no filler, quotas maze 5, over the sword, the swim, two coloured keys and victory, with the concept list
+ * `[sword, guardian, swim, water]`: every region is a maze room, so the whole world converts to an NES ROM
+ * (`scripts/nesrom/make-nes-maze-rom.mjs`). Both concept gates are the maze's: the sword's rule is realised as
+ * `guardian_gate_<n>`, the swim's as `water_gate_<n>`, each painted in the look the maze's content set gives it; the
+ * keys' rules stay plain `logic_gate_<n>`s (a coloured key or door is a PARAMETERISED concept, which selection never
+ * picks — concepts.md § Selection), and the keys are drawn in their shared-library row colours. Measured before it was
+ * written: with a maze start (T2c closed the back-exit gap), seeds 1–8 of this state all realise both concept gates;
+ * seed 1's is one chain, each room one gate on its exit. Its readers: `procgenPipeline/conceptMazeWorld.test.js`, the
+ * committed preset `concept_maze` (`make-seedling-spiral-room-preset.mjs --state=concept-maze`), its box gate
+ * `check-concept-maze-play.mjs` and the NES ROM test `nesRom/romConceptMaze.test.js`.
+ */
+export const CONCEPT_MAZE_STATE = Object.freeze({
+    mode: 'sphereGrowth',
+    params: Object.freeze({
+        seed: 1, startSubstrate: 'maze', sphereCount: 5, fillerCount: 0,
+        concepts: Object.freeze(['sword', 'guardian', 'swim', 'water']),
+    }),
+    scenario: Object.freeze({
+        items: Object.freeze({
+            'Progressive Sword': 1, 'Progressive Swim': 1, key_red: 1, key_blue: 1, victory: 1,
+        }),
+        obstacles: Object.freeze({}),
+    }),
+    substrateQuotas: Object.freeze({ maze: 5 }),
+    substrateMix: Object.freeze({}),
+    substrateMode: 'quotas',
+});
+
+/**
  * ⛓⛓ CONTENT SETS GEN-2 — **THE "RANDOMLY PLACED TILES" DEMO, SPELLED ONCE.** A top-down world (the LOADED source;
  * the committed preset realises Adventure seed 1, what a plain page load has loaded) whose every region is a maze
  * room, sized 16×12 so the open top-down rooms (`maxIterations: 0`) have room for pillars. It names the pack

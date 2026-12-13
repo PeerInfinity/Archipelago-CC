@@ -51,11 +51,11 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
-import { firstLoopMismatches, firstLoopsFromBus, foreignStates } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
-import { travelUnits } from '../../actionNodes/fixtures/travelUnits.js';
+import { caseDataForHost, firstLoopMismatches, firstLoopsFromBus, foreignStates, pageForHost } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { exitPath } from '../../actionNodes/fixtures/exitPath.js';
 import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
-import { travelCardText, whereYouAreText } from '../../actionNodes/regionWords.js';
-import { unitAmountOf } from '../../actionNodes/actionModel.js';
+import { whereYouAreText } from '../../actionNodes/regionWords.js';
+import { poolAmountOf } from '../../actionNodes/actionModel.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -628,7 +628,9 @@ const pageWindow = () => {
 function watchLoops(tc) {
     const loops = [[]];
     const onDone = (d) => {
-        if (d?.actionName === ACT_ACTION) last(loops).push({ act: d.params?.nodeId ?? d.regionName, maxMana: gs()?.getMaxMana?.() });
+        // AN-EXITS-1: a move is an act on its exit node (`params.exit`), kept apart from the visits.
+        if (d?.actionName === ACT_ACTION && d.params?.exit) last(loops).push({ move: d.params.exit, maxMana: gs()?.getMaxMana?.() });
+        else if (d?.actionName === ACT_ACTION) last(loops).push({ act: d.params?.nodeId ?? d.regionName, maxMana: gs()?.getMaxMana?.() });
         else if (d?.actionName === WAIT_ACTION) last(loops).push({ wait: Number(d.params?.units ?? 0) });
     };
     const onReset = () => { if (last(loops).length) loops.push([]); };
@@ -655,20 +657,22 @@ function watchLoops(tc) {
 }
 
 /**
- * The record the world says those loops make: `[{loop, actions: [{visit, at}]}]`, from the nodes' `time` and
- * (AN-REGIONS-2) the world's `travel`: an act in another region than the last act's (the loop starts at
- * `travel.start`) pays the way there before it begins (`fixtures/travelUnits.js`, the game's rule). No travel: as before.
+ * The record the world says those loops make: `[{loop, actions: [{visit, at} | {move, at}]}]`, from the nodes' `time`
+ * and (AN-EXITS-1) each move the bot made, an act of its own on its exit node: recorded `{move: <its region>, at}` as
+ * the game records one, for the exit's cost. No travel: as before.
  */
-function expectedRecordOf(loops, payloadOf, travel = undefined) {
+function expectedRecordOf(loops, payloadOf) {
     return loops.map((steps, i) => {
         let spent = 0;
-        let at = travel?.start;
         const actions = [];
         for (const st of steps) {
             if (st.wait !== undefined) { spent += st.wait; continue; }
-            const region = payloadOf.get(st.act)?.region;
-            spent += travelUnits(travel, at, region);
-            if (region !== undefined) at = region;
+            if (st.move !== undefined) {
+                const x = payloadOf.get(st.move);
+                actions.push({ move: x?.to, at: spent });
+                spent += x?.time ?? NaN;
+                continue;
+            }
             actions.push({ visit: st.act, at: spent });
             spent += payloadOf.get(st.act)?.time ?? NaN;
         }
@@ -677,15 +681,39 @@ function expectedRecordOf(loops, payloadOf, travel = undefined) {
 }
 
 /**
+ * AN-EXITS-1: every move of the record is a move of the cheapest path to the next visit's region (`fixtures/exitPath.js`,
+ * the game's rule restated): the bot goes nowhere else. → the moves that are not, as text (none: []).
+ */
+function strayMoves(record, payloadOf, travel) {
+    const stray = [];
+    for (const r of record ?? []) {
+        let at = travel.start;
+        let pending = [];
+        for (const a of r.actions) {
+            if (a.move !== undefined) { pending.push(a.move); continue; }
+            const region = payloadOf.get(a.visit)?.region;
+            const want = (exitPath(travel, at, region) ?? []).map((m) => m.to);
+            if (JSON.stringify(pending) !== JSON.stringify(want)) stray.push(`L${r.loop} before ${a.visit}: ${pending.join('>') || '-'} (want ${want.join('>') || '-'})`);
+            if (region !== undefined) at = region;
+            pending = [];
+        }
+    }
+    return stray;
+}
+
+/**
  * AN-REGIONS-2: what AN-REGIONS-1 built, on a hosted world with regions, after the run: the Resources panel says where
- * the loop stands (the region of the present loop's last act, else `travel.start`); a node's card in another region
- * gives the way there; and the Region Graph draws each AN region as a box holding its nodes (per group). Every word
- * is regionWords.js's, every name and count the world's.
+ * the loop stands (AN-EXITS-1: where the present loop's last move left it, else `travel.start`); a node's card in
+ * another region gives its own price and no way there, and an exit node's card is its label and its cost; and the
+ * Region Graph draws each AN region as a box holding its nodes and the exit nodes that leave it (per group). Every
+ * word is regionWords.js's, every name and count the world's.
  */
 async function regionsOnThePage(t, { block, payloadOf, record }) {
     const regionName = (id) => block.regions?.[id]?.name;
     const present = last(record ?? [])?.actions ?? [];
-    const here = present.length ? payloadOf.get(last(present).visit)?.region : block.travel.start;
+    // AN-EXITS-1: where the last move left the loop (a visit does not move it)
+    const lastMove = last(present.filter((a) => a.move !== undefined));
+    const here = lastMove ? lastMove.move : block.travel.start;
     t.reportCondition(`the world has regions (${Object.keys(block.regions).length}) and the loop stands in one (${here})`, !!regionName(here));
 
     // Resources: "You are at …". The panel is opened for the check when the layout has none, and closed again.
@@ -722,15 +750,27 @@ async function regionsOnThePage(t, { block, payloadOf, record }) {
     t.reportCondition(`Region Graph: ${boxes.length} AN region box(es) for ${wantBoxes.size} region(s) of the world, each holding its nodes (${
         boxes.map((b) => `${b.label}: ${b.members.join(', ')}`).join('; ')})`, wantBoxes.size === Object.keys(block.regions).length && same(boxes));
 
-    // A card in another region: "+<way> to get to <region>". The way is the world's, from where the loop stands.
-    const elsewhere = [...payloadOf.values()].find((pl) => pl.kind !== 'start' && pl.region !== undefined && pl.region !== here);
+    // AN-EXITS-1: a card in another region gives its own price only (no way there: no price includes a move); an
+    // exit node's card is its label and its cost.
+    const cardOf = (id) => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')].find((c) => c.dataset.nodeId === id) ?? null;
+    const elsewhere = [...payloadOf.values()].find((pl) => pl.kind !== 'start' && pl.kind !== 'exit' && pl.region !== undefined && pl.region !== here);
     t.reportCondition(`some node is in another region than ${here} (${elsewhere?.node_id})`, !!elsewhere);
     if (!elsewhere) return;
-    const wantTravel = travelCardText(unitAmountOf(block, travelUnits(block.travel, here, elsewhere.region)), regionName(elsewhere.region));
-    const cardTravel = () => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')]
-        .find((c) => c.dataset.nodeId === elsewhere.node_id)?.querySelector('.an-card__travel')?.textContent ?? null;
-    await t.pollForCondition(() => cardTravel() === wantTravel, `${elsewhere.node_id}'s card gives the way there`, TIMEOUT_MS, POLL_MS);
-    t.reportCondition(`the card of ${elsewhere.node_id} says "${cardTravel() ?? '(no travel line)'}" (want "${wantTravel}")`, cardTravel() === wantTravel);
+    const wantPrice = poolAmountOf(block, elsewhere.time);
+    const priceOf = (id) => cardOf(id)?.querySelector('.an-card__mana')?.textContent ?? null;
+    await t.pollForCondition(() => priceOf(elsewhere.node_id) === wantPrice, `${elsewhere.node_id}'s card gives its own price`, TIMEOUT_MS, POLL_MS);
+    t.reportCondition(`the card of ${elsewhere.node_id} says "${priceOf(elsewhere.node_id)}" (want "${wantPrice}") and no way there (${
+        cardOf(elsewhere.node_id)?.querySelector('.an-card__travel') ? 'a travel line' : 'none'})`,
+    priceOf(elsewhere.node_id) === wantPrice && !cardOf(elsewhere.node_id)?.querySelector('.an-card__travel'));
+    const exit = [...payloadOf.values()].find((pl) => pl.kind === 'exit');
+    t.reportCondition(`the world has exit nodes (${[...payloadOf.values()].filter((pl) => pl.kind === 'exit').length})`, !!exit);
+    if (!exit) return;
+    const titleOf = (id) => cardOf(id)?.querySelector('.an-card__title')?.textContent ?? null;
+    const wantExit = [exit.name, poolAmountOf(block, exit.time)];
+    await t.pollForCondition(() => JSON.stringify([titleOf(exit.node_id), priceOf(exit.node_id)]) === JSON.stringify(wantExit),
+        `${exit.node_id}'s card is its label and its cost`, TIMEOUT_MS, POLL_MS);
+    t.reportCondition(`the exit card ${exit.node_id}: ${JSON.stringify([titleOf(exit.node_id), priceOf(exit.node_id)])} (want ${JSON.stringify(wantExit)})`,
+        JSON.stringify([titleOf(exit.node_id), priceOf(exit.node_id)]) === JSON.stringify(wantExit));
 }
 
 /**
@@ -751,20 +791,31 @@ const solvedBrackets = (watch) => new Map([
         .map(([q, from]) => [q, { from, to: runtime().loopNumber, pending: true }]),
 ]);
 
-/** The case's own data the first loops are derived from (its world/ files, and the game's own present entries). */
+/**
+ * The data the first loops are derived from, in the HOST's ids (AN-ROLES-1): the case's own world/ files and the game's
+ * own present entries, read at run time from the game, each id taken out through the case's export forms
+ * (`caseDataForHost`; the game's `engine/export-ids.js`). `forHost` carries those forms, for the page's answers, which
+ * are in the case's own ids (`pageForHost`).
+ */
 async function caseDataOf(mystery) {
     const W = `./modules/mystery-clue-game/${mystery?.case}/world`;
     const get = (f) => fetch(`${W}/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const [header, facts, obs] = await Promise.all([get('case.json'), get('facts.json'), get('observations.json')]);
+    const [header, facts, obs, entities, exportIds] = await Promise.all(['case.json', 'facts.json', 'observations.json', 'entities.json', 'export-ids.json'].map(get));
     const appUrl = (rel) => new URL(rel, document.baseURI).href;
     const { presentEntries } = await import(/* @vite-ignore */ appUrl('./modules/mystery-clue-game/engine/present.js'));
-    return {
+    const { makeExport, hostPresent, bridgeIds } = await import(/* @vite-ignore */ appUrl('./modules/mystery-clue-game/engine/export-ids.js'));
+    const X = makeExport(entities?.entities ?? [], exportIds);
+    const own = {
         caseFiles: header?.files ?? [],
         facts: facts?.facts ?? [],
         presentFacts: header ? presentEntries(header, facts?.facts ?? []).facts : [],
         observations: obs?.observations ?? [],
     };
+    return { ...caseDataForHost(own, X, hostPresent), forHost: { X, bridgeIds } };
 }
+
+/** The page's `__loops`, its answers in the host's ids (`pageForHost`). */
+const pageLoops = (caseData) => pageForHost(pageWindow()?.__loops, caseData?.forHost?.X ?? null, caseData?.forHost?.bridgeIds);
 
 /**
  * AN-REC-6: the page's `__loops.visit(id)` for every visit the case has, and `__loops.observations()` for every
@@ -788,9 +839,9 @@ async function pinFirstLoops(t, label, { caseData, seen, watch, story }) {
     let judged = fromHost();
     const read = () => {
         judged = fromHost();
-        const w = pageWindow();
-        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(judged.record)) return null;
-        return firstLoopMismatches(judged.expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
+        const page = pageLoops(caseData);
+        if (!page || JSON.stringify(page.record()) !== JSON.stringify(judged.record)) return null;
+        return firstLoopMismatches(judged.expected, page);
     };
     await t.pollForCondition(() => read()?.length === 0, `${label}: the page's first loops are the record's`, TIMEOUT_MS, POLL_MS);
     const bad = read();
@@ -842,7 +893,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             // The record: every loop played, 1..present, ascending, each act at its start.
             const rt = runtime();
             const record = rt.mysteryRecord();
-            const want = expectedRecordOf(watch.loops, payloadOf, block.travel);
+            const want = expectedRecordOf(watch.loops, payloadOf);
             t.reportCondition(`at least two loops were played (${rt.loopNumber})`, rt.loopNumber >= 2);
             t.reportCondition(`the runtime's record has every loop, 1..${rt.loopNumber}, in order (${JSON.stringify(record?.map((r) => r.loop))})`,
                 Array.isArray(record) && record.length === rt.loopNumber && record.every((r, i) => r.loop === i + 1));
@@ -854,9 +905,9 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             // ⛔ The typed day is the world's: no act starts at or after its end, and no item received (a `Solved:`
             // event included) lengthens it — the loop's starting mana stays the day (AN-REC-3, the AN-MYST-3 fix).
             const day = block.mystery?.present?.day;
-            const late = want.flatMap((r) => r.actions.filter((a) => !(a.at < day)).map((a) => `loop ${r.loop} ${a.visit}@${a.at}`));
+            const late = want.flatMap((r) => r.actions.filter((a) => !(a.at < day)).map((a) => `loop ${r.loop} ${a.visit ?? `>${a.move}`}@${a.at}`));
             t.reportCondition(`⛔ no act began at or after the end of the ${day}-unit day${late.length ? `: ${late.join(', ')}` : ''}`, late.length === 0);
-            const pools = watch.loops.map((steps) => steps.filter((st) => st.act).map((st) => st.maxMana));
+            const pools = watch.loops.map((steps) => steps.filter((st) => st.act || st.move).map((st) => st.maxMana));
             t.reportCondition(`⛔ the loop's starting mana stayed ${block.loop?.mana} at every act (${pools.map((l) => `[${l.join(',')}]`).join(' ')})`,
                 pools.flat().length > 0 && pools.flat().every((m) => m === block.loop?.mana));
             t.reportCondition(`⛔ every act began inside its window${outside.length ? `: ${outside.join(', ')}` : ''}`, outside.length === 0);
@@ -864,48 +915,45 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             // waits only when it must; a wait is pinned in actionNoonBell.test.js).
             t.reportCondition(`some act began after the first unit (waits seen: ${JSON.stringify(watch.loops.flat().filter((st) => st.wait))})`,
                 (record ?? []).some((r) => r.actions.some((a) => a.at > 0)));
-            // AN-REGIONS-2, not vacuous: in a world with travel, some act paid a way to another region first.
+            // AN-EXITS-1, not vacuous: in a world with travel, some loop made a move; each move is one of the cheapest
+            // path to the next visit's region; and no move is a visit (the page's papers and first loops are visits only).
             if (block.travel) {
-                const paid = (record ?? []).flatMap((r) => {
-                    let at = block.travel.start;
-                    return r.actions.filter((a) => {
-                        const region = payloadOf.get(a.visit)?.region;
-                        const way = travelUnits(block.travel, at, region);
-                        if (region !== undefined) at = region;
-                        return way > 0;
-                    }).map((a) => `L${r.loop} ${a.visit}@${a.at}`);
-                });
-                t.reportCondition(`some act paid a way to another region first (${paid.join(', ') || 'none'})`, paid.length > 0);
+                const moves = (record ?? []).flatMap((r) => r.actions.filter((a) => a.move !== undefined).map((a) => `L${r.loop} >${a.move}@${a.at}`));
+                t.reportCondition(`some loop made a move (${moves.join(', ') || 'none'})`, moves.length > 0);
+                const stray = strayMoves(record, payloadOf, block.travel);
+                t.reportCondition(`⛔ every move is on the cheapest path to the next visit${stray.length ? `: ${stray.join('; ')}` : ''}`, stray.length === 0);
+                const asVisit = (record ?? []).flatMap((r) => r.actions.filter((a) => a.move !== undefined && a.visit !== undefined));
+                t.reportCondition(`⛔ no move is recorded as a visit (${asVisit.length})`, asVisit.length === 0);
             }
             const sent = last(seen.states)?.record;
             t.assertEqual('the last state sent the page that record', JSON.stringify(record), JSON.stringify(sent));
 
             // The page: its record is the host's; its tabs; its observations' first loops.
+            caseData = caseData ?? await caseDataOf(mystery);
             const pageRecord = await t.pollForValue(() => {
-                const w = pageWindow();
-                const got = w?.__loops?.record?.();
+                const got = pageLoops(caseData)?.record();
                 return got && JSON.stringify(got) === JSON.stringify(record) ? got : null;
             }, 'the page\'s __loops.record() is the record sent', TIMEOUT_MS, POLL_MS);
-            t.reportCondition(`the page's __loops.record() is the record sent (${JSON.stringify(pageWindow()?.__loops?.record?.())})`, !!pageRecord);
+            t.reportCondition(`the page's __loops.record() is the record sent (${JSON.stringify(pageLoops(caseData)?.record())})`, !!pageRecord);
             const w = pageWindow();
             const kept = w?.__loops?.kept?.() ?? [];
             const firsts = new Map();
-            for (const r of record ?? []) for (const a of r.actions) if (!firsts.has(a.visit)) firsts.set(a.visit, r.loop);
+            for (const r of record ?? []) for (const a of r.actions) if (a.visit !== undefined && !firsts.has(a.visit)) firsts.set(a.visit, r.loop);
             const firstLoops = [...new Set([...firsts.values()].filter((l) => l < rt.loopNumber))];
             t.reportCondition(`the page's tabs ${JSON.stringify(kept)}: ascending, end at the present loop ${rt.loopNumber}, and hold each loop a visit was first made in ${JSON.stringify(firstLoops)}`,
                 kept.length >= 1 && kept.every((l, i) => i === 0 || l > kept[i - 1]) && last(kept) === rt.loopNumber
                 && firstLoops.every((l) => kept.includes(l)));
             const tabs = [...(w?.document?.querySelectorAll('.loop-tabs [data-loop]') ?? [])].map((b) => Number(b.dataset.loop));
             t.assertEqual('the loop tabs drawn are the kept loops', JSON.stringify(kept.length >= 2 ? kept : []), JSON.stringify(tabs));
-            const obs = w?.__loops?.observations?.() ?? {};
+            const obs = pageLoops(caseData)?.observations ?? {};
             const placed = Object.entries(obs).filter(([, l]) => l != null);
             t.reportCondition(`the page places observations in a loop (${placed.length} of ${Object.keys(obs).length}: ${placed.map(([id, l]) => `${id}@${l}`).join(' ')})`,
                 placed.length > 0 && placed.every(([, l]) => Number.isInteger(l) && l >= 1 && l <= rt.loopNumber));
             // AN-REC-4: EVERY observation the case declares is placed once the run is over (the count is the case's
-            // world/observations.json, read here apart from the page; a doubted statement's observation takes the loop
-            // the statement was heard in — game pin ≥ 94bbfca, Robert's finding 185: trust decisions carry no loop).
-            const declared = await fetch(`./modules/mystery-clue-game/${mystery?.case}/world/observations.json`, { cache: 'no-store' })
-                .then((r) => (r.ok ? r.json() : null)).then((x) => (x?.observations ?? []).map((o) => o.id)).catch(() => []);
+            // world/observations.json, read apart from the page by caseDataOf and taken into the host's ids; a doubted
+            // statement's observation takes the loop the statement was heard in — game pin ≥ 94bbfca, Robert's finding
+            // 185: trust decisions carry no loop).
+            const declared = (caseData?.observations ?? []).map((o) => o.id);
             t.reportCondition(`the case declares observations (${declared.length} in ${mystery?.case}/world/observations.json)`, declared.length > 0);
             t.assertEqual('the page\'s observations are the case\'s, by id', JSON.stringify([...declared].sort()), JSON.stringify(Object.keys(obs).sort()));
             const unplaced = declared.filter((id) => !(Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber));
@@ -915,7 +963,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
             t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
                 watch.solvedIn.size > 0 && unasked.length === 0);
-            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), seen, watch, story: mystery.story });
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData, seen, watch, story: mystery.story });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
@@ -929,7 +977,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
                 return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
             };
-            t.log(`record: ${(record ?? []).map((r) => `L${r.loop}[${r.actions.map((a) => `${a.visit}@${hourOf(a.at)}`).join(' ')}]`).join(' ')}; tabs ${JSON.stringify(kept)}; story ${mystery.story}`);
+            t.log(`record: ${(record ?? []).map((r) => `L${r.loop}[${r.actions.map((a) => `${a.visit ?? `>${a.move}`}@${hourOf(a.at)}`).join(' ')}]`).join(' ')}; tabs ${JSON.stringify(kept)}; story ${mystery.story}`);
             if (block.regions) await regionsOnThePage(t, { block, payloadOf, record });
         });
     } finally {

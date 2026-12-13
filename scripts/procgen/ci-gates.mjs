@@ -89,8 +89,14 @@ import { headlineOf, runRow } from './standingValues.js';
 
 
 import { argvHelp } from './argvHelp.js';
+import { refuseUnknownFlags } from './argvStrict.js';
 
 argvHelp(import.meta.url);
+/** ⛓ HOST-CLEANUP-1 — an argument this file does not read is REFUSED here, by
+ *  name, before the plan is computed or the box lock taken (`--list` once ran
+ *  the whole browser battery). The known set is derived from this file's own
+ *  reads (`argvStrict.knownFlagsOf`), never typed. */
+refuseUnknownFlags(import.meta.url);
 const run = promisify(execFile);
 const ARGV = process.argv.slice(2);
 const flag = (name) => ARGV.includes(`--${name}`);

@@ -173,6 +173,29 @@ body.mobile-layout-active .mobile-tab.active .mobile-tab-label {
   font-weight: 500;
 }
 
+/* The close control on every tab (frontend-mobile-basics): a corner button, big enough to tap. */
+body.mobile-layout-active .mobile-tab-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #9a9a9a;
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+}
+
+body.mobile-layout-active .mobile-tab-close:active {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
 /* When desktop layout is active, hide mobile elements */
 body.desktop-layout-active .mobile-layout-container,
 body.desktop-layout-active .mobile-tab-bar {

@@ -51,7 +51,7 @@
  *   +4 u16 off_walls     1 bit per cell, cell i = y*width + x is byte i>>3, bit i&7 (LSB first); 1 = wall
  *   +6 u16 off_overlay   u8 n, then n × 6-byte entries sorted by (cell, kind)
  * Overlay entry (6 bytes): u8 cell, u8 kind, u16 arg, u16 arg2
- *   kind 1 GATE      arg = gate id                         arg2 = the gate's look (v2; 0 = none: a plain logic gate)
+ *   kind 1 GATE      arg = gate id                         arg2 = the gate's look (v2; 0 = none: a plain logic gate off an exit; on an exit, the exit-blocked look, S4b)
  *   kind 2 LOCATION  arg = location id                     arg2 = vanilla item id (0 = another player's)
  *   kind 3 EXIT      arg = exit id                         arg2 = vanilla entrance id
  *   One cell may carry several entries (a door on a key's cell: procgen_maze AP_3 region_1_1 (2,3)).
