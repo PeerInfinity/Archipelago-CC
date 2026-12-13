@@ -37,7 +37,7 @@
  * Node only (the adapter imports jsnes); no browser, no box lock.
  */
 import { createHash } from 'node:crypto';
-import { createNesEmulator, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
+import { createNesEmulator, loadJsnes, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import {
@@ -53,6 +53,9 @@ import {
 } from './jsReference.mjs';
 import { planLeg, sphereOrder } from './sphereWalk.mjs';
 import { nesArtSourcesSync } from './nesArt.mjs';
+
+// jsnes is loaded once, asynchronously (nesEmulator.js: no static import, so a page can use the vendored copy).
+await loadJsnes();
 
 export const TAPE_GAME = 'apnes-maze';
 export const TAPE_VERSION = 1;

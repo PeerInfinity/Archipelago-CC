@@ -6,9 +6,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BUTTONS, createNesEmulator, SPACE_CONSOLE_RAM, SPACE_PRG_RAM } from './nesEmulator.js';
+import { BUTTONS, createNesEmulator, loadJsnes, SPACE_CONSOLE_RAM, SPACE_PRG_RAM } from './nesEmulator.js';
 import { buildRomImage } from '../nesRom/romImage.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+// jsnes is loaded once, asynchronously (nesEmulator.js: no static import, so a page can use the vendored copy).
+await loadJsnes();
 
 const ENGINE = fileURLToPath(new URL('../nesRom/engine/', import.meta.url));
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
