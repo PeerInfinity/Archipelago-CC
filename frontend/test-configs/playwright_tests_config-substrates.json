@@ -2639,6 +2639,12 @@
             "_comment": "TUTORIAL CATALOGUE C3 (2026-10-10): the walk row of the in-progress draft start-saving-your-setup; the ratchet grades it against its recorded firstFailingStep. Manual batch tutorials."
         },
         {
+            "id": "tutorial-walk-start-mobile-layout",
+            "enabled": true,
+            "category": "Tutorial walks",
+            "_comment": "frontend-mobile-layout-tutorial (2026-12-13): the walk row of the READY tutorial start-mobile-layout (the Mobile Layout panel: groups, moves, the close (\u00d7) option, Reset); every step must work. The row starts from no saved mobile arrangement and puts the saved value back after (re-applied to a live phone layout); the walk itself ends at the default. Manual batch tutorials."
+        },
+        {
             "id": "tutorial-walk-tracker-track-a-game",
             "enabled": true,
             "category": "Tutorial walks: tracker",

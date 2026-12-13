@@ -1230,6 +1230,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "*Seedling* is a Flash game. Flash is gone from browsers, so this project recompiles the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app…"
     },
     {
+        "path": "docs/json/user/tutorials/start-mobile-layout.md",
+        "title": "Arranging the mobile layout",
+        "section": "user/tutorials",
+        "summary": "On a phone (or with ?layout=mobile) the app shows one panel at a time, with its tabs in groups; ◀ and ▶ step between the groups. The Mobile Layout panel chooses those groups. On a phone each change…"
+    },
+    {
         "path": "docs/json/user/tutorials/tracker-region-map.md",
         "title": "Tracking: the Region Map",
         "section": "user/tutorials",
@@ -1358,6 +1364,7 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/seedling-bot.md",
                     "docs/json/user/tutorials/seedling-multiworld.md",
                     "docs/json/user/tutorials/seedling-recompile.md",
+                    "docs/json/user/tutorials/start-mobile-layout.md",
                     "docs/json/user/tutorials/tracker-region-map.md",
                     "docs/json/user/tutorials/tracker-track-a-game.md"
                 ],
