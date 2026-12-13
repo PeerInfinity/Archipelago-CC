@@ -421,6 +421,19 @@ describe('positionals, derived', () => {
             + "    for (let i = 0; i < argv.length; i++) { if (argv[i] === '--x') { const v = argv[++i]; } }\n}\n";
         expect(positionalReadsIn(src).map((p) => p.form)).toContain('value');
     });
+    /** Defect (8), found by the trial merge: verify-hand-rules.mjs (lab slice F7) declares its
+     *  collection as a DEFAULT PARAMETER whose default is a call; the parameter list stopped at
+     *  `slice(2`'s paren, and its fixture path was refused. */
+    it.each([
+        ['a call', 'function main(argv = process.argv.slice(2)) {\n'],
+        ['bare', 'function main(argv = process.argv) {\n'],
+        ['an arrow, a call', 'const main = (argv = process.argv.slice(2)) => {\n'],
+    ])('a default-parameter collection (%s) is a collection: its pick is a positional', (_, head) => {
+        const src = `${head}    const paths = argv.filter((a) => !a.startsWith('--'));\n    return paths;\n}\n`;
+        expect(positionalReadsIn(src).map((p) => p.form)).toContain('pick');
+        expect(readsPositionalsIn(src, {})).toBe(true);
+        expect(ctxOf(`${head}    const i = argv.indexOf('--out');\n}\n`)).toEqual(['--out']);
+    });
 
     it('a file that reads none refuses a positional; one that reads one does not', () => {
         expect(unknownArgsOf(['foo'], ['json'])).toEqual(['foo']);

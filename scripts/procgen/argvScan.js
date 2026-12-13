@@ -272,9 +272,15 @@ export function argvDeclarationsIn(code) {
         }
         push(m[1], m.index, 'of', { init: code.slice(m.index + m[0].length, j - 1) });
     }
+    /* ⛓ A parameter list may hold ONE level of parentheses, so a default that is
+     *  a call, `function main(argv = process.argv.slice(2))` (verify-hand-rules),
+     *  is read whole. `[^)]*` stopped at `slice(2`'s `)`: the parameter got a
+     *  truncated default, so no role, and as the nearest declaration it
+     *  shadowed the right one — defect (8), found by the trial merge. */
+    const PARAMS = '((?:[^()]|\\([^()]*\\))*)';
     const paramLists = [
-        new RegExp(`\\b(export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(${IDENT})?\\s*\\(([^)]*)\\)`, 'g'),
-        new RegExp(`\\b(export\\s+)?(?:const|let|var)\\s+(${IDENT})\\s*=\\s*(?:async\\s*)?\\(([^)]*)\\)\\s*=>`, 'g'),
+        new RegExp(`\\b(export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(${IDENT})?\\s*\\(${PARAMS}\\)`, 'g'),
+        new RegExp(`\\b(export\\s+)?(?:const|let|var)\\s+(${IDENT})\\s*=\\s*(?:async\\s*)?\\(${PARAMS}\\)\\s*=>`, 'g'),
         new RegExp(`\\b(export\\s+)?(?:const|let|var)\\s+(${IDENT})\\s*=\\s*(?:async\\s+)?(${IDENT})\\s*=>`, 'g'),
         new RegExp(`()()\\(([^()]*)\\)\\s*=>`, 'g'),
         new RegExp(`()()(?<![\\w$.])(${IDENT})\\s*=>`, 'g'),
