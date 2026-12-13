@@ -314,12 +314,39 @@ export class NesMazeView {
         }
         for (const b of [this.pauseButton, this.resetButton, this.saveButton]) b.disabled = false;
         this.loadButton.disabled = !this.saved;
+        this._mirrorState(s);
         const m = this.rom.built.manifest;
         const locs = m.locations.filter((l) => !l.retired).length;
         this.statusEl.textContent = [
             `${m.game}  rom_id ${m.rom_id}  ${this.running ? 'running' : 'paused'}  frame ${s.frames}`,
             `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${s.itemsProcessed()}/${s.host.received.length}${s.goal() ? '  GOAL' : ''}`,
         ].join('\n');
+    }
+
+    /**
+     * data-* mirrors of the console on the view's root (nes-maze-rom S6): what a scripted walk (the "NES maze view"
+     * feature check) reads, since content files import nothing from the app. Nothing is drawn from them.
+     * data-room / data-x / data-y: the player's place (mailbox); data-rom-state; data-menu-open: the pause menu is up
+     * (debug mirror menu_open, engine 0.6.0); data-held-kinds: item ids with a count ≥ 1 in the ROM's inventory.
+     */
+    _mirrorState(s) {
+        const d = this.rootElement.dataset;
+        const p = s.place();
+        d.romState = String(s.romState());
+        d.room = p.region ?? '';
+        d.x = String(p.x);
+        d.y = String(p.y);
+        const L = this.release?.layout;
+        const f = L?.debug_mirror?.fields;
+        if (f?.menu_open !== undefined) {
+            const base = parseInt(L.debug_mirror.offset, 16);
+            const dbg = (k) => s.emu.readMem(L.debug_mirror.space, base + parseInt(f[k], 16));
+            d.menuOpen = String(dbg('menu_open'));
+            let kinds = 0;
+            const items = dbg('item_count');
+            for (let id = 1; id <= items; id++) if (s.emu.readMem(L.debug_mirror.space, base + parseInt(f.inventory, 16) + id) > 0) kinds += 1;
+            d.heldKinds = String(kinds);
+        }
     }
 
     destroy() {

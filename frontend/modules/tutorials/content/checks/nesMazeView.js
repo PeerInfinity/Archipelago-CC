@@ -1,0 +1,173 @@
+/**
+ * Feature check: the Maze panel's NES view and its pause menu (nes-maze-rom S6; ⚖ the maintainer 2026-12-13
+ * b5a31623, "Also add a feature check tutorial that loads a NES maze world", and 6fe6f0b0 Q3 "topdown AP_1").
+ *
+ * procgen_topdown AP_1 in the Maze panel's NES view: the view setting set to nes (for this session only), the world
+ * loaded (the region load builds the ROM in the browser and starts it), the player walked in the emulator to the
+ * nearest item of the room it starts in, Enter (Start) opens the pause menu with the held item kinds, Enter closes
+ * it, and the Build ROM button and the .nes download are pointed at. The last step puts the view setting back.
+ *
+ * ⛔ The walk READS and PLAYS; it changes no world. The room, the player's cell, the menu state and the held kinds
+ * are read off the view's data-* mirrors (nesMazeView `_mirrorState`); the item it walks to is the nearest location
+ * cell of that room in the loaded rules (never named here); the path avoids walls, gates and exits.
+ * ⛔ Imports only content files.
+ */
+import { MAZE } from '../steps/procgen.js';
+
+const VIEW_SETTING = 'moduleSettings.mazeRoom.view';
+const GAME = 'procgen_topdown';
+const SEED = 1;
+const PLAYING = '3';
+const view = { ...MAZE, selector: '.nes-maze-view' };
+const buildButton = { ...MAZE, selector: '.nes-maze-view .nes-maze-build' };
+const download = { ...MAZE, selector: '.nes-maze-view a.nes-maze-download' };
+/** A frame is ~17 ms; a press is held for a few frames and released for a few (the ROM reads a press as an edge). */
+const HOLD_MS = 80;
+const KEYS = Object.freeze({ N: 'ArrowUp', E: 'ArrowRight', S: 'ArrowDown', W: 'ArrowLeft' });
+const STEP = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const mirror = (ctx) => ctx.query(view)?.dataset ?? {};
+const playing = (ctx) => mirror(ctx).romState === PLAYING && Boolean(mirror(ctx).room);
+
+/** One press of `key` on the view (keydown, held, keyup, released). */
+async function press(ctx, key) {
+    const el = ctx.query(view);
+    if (!el) throw new Error('the NES view is not on the page');
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    await sleep(HOLD_MS);
+    el.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
+    await sleep(HOLD_MS);
+}
+
+/**
+ * The shortest path (N/E/S/W letters) in a maze payload from (x, y) to the nearest location cell, through floor
+ * cells only (no wall, gate or exit on the way; a gate or exit on the target cell is not taken either). null: none.
+ */
+export function pathToNearestItem(payload, x, y) {
+    const { width: w, height: h, tiles } = payload;
+    const at = (cx, cy) => cy * w + cx;
+    const blocked = new Set([...(payload.obstacles ?? []), ...(payload.exits ?? [])].map((o) => at(o.x, o.y)));
+    const items = new Set((payload.items ?? []).filter((i) => !blocked.has(at(i.x, i.y))).map((i) => at(i.x, i.y)));
+    const prev = new Map([[at(x, y), null]]);
+    let frontier = [[x, y]];
+    while (frontier.length) {
+        const next = [];
+        for (const [cx, cy] of frontier) {
+            for (const [d, [dx, dy]] of Object.entries(STEP)) {
+                const nx = cx + dx, ny = cy + dy, c = at(nx, ny);
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h || prev.has(c) || tiles[c] === 1 || blocked.has(c)) continue;
+                prev.set(c, [at(cx, cy), d]);
+                if (items.has(c)) {
+                    const path = [];
+                    for (let k = c; prev.get(k); k = prev.get(k)[0]) path.unshift(prev.get(k)[1]);
+                    return path;
+                }
+                next.push([nx, ny]);
+            }
+        }
+        frontier = next;
+    }
+    return null;
+}
+
+/** Walk the player to the nearest item of its room, one press at a time, each checked on the view's mirror. */
+async function walkToItem(ctx) {
+    const res = await fetch(ctx.rulesSource());
+    const rules = await res.json();
+    const m = mirror(ctx);
+    const payload = rules.preset_sidecars?.['1']?.[m.room]?.playable_payload;
+    if (!payload) throw new Error(`no maze payload for room ${m.room}`);
+    let x = Number(m.x), y = Number(m.y);
+    const path = pathToNearestItem(payload, x, y);
+    if (!path) throw new Error(`no item reachable on foot in ${m.room} from (${x},${y})`);
+    for (const d of path) {
+        const [dx, dy] = STEP[d];
+        await press(ctx, KEYS[d]);
+        x += dx; y += dy;
+        const ok = await ctx.waitFor(() => Number(mirror(ctx).x) === x && Number(mirror(ctx).y) === y, 2000);
+        if (!ok) throw new Error(`the player did not reach (${x},${y}) after ${KEYS[d]} (it is at ${mirror(ctx).x},${mirror(ctx).y})`);
+    }
+}
+
+export const CHECK_NES_MAZE_VIEW = Object.freeze({
+    id: 'nes-maze-view',
+    title: 'NES maze view: play a maze world as an NES ROM, and its pause menu',
+    summary: 'Switch the Maze panel to its NES view, load procgen_topdown AP_1 (the ROM is built in the browser), walk to an item in the emulator, open and close the pause menu, and find the Build ROM button and the .nes download.',
+    status: 'ready',
+    doc: null,
+    intro: [
+        { prose: 'The **Maze panel** can show a maze world as an **NES ROM** running in an emulator, instead of its own canvas. The ROM is built in the browser from the loaded world; its moves, checks and items go through the app as the maze\'s own do. Pressing **Start** (the **Enter** key) opens a **pause menu** that shows every item kind you hold. Press **Do it** one step at a time to see each view.' },
+    ],
+    sections: [
+        {
+            id: 'play',
+            title: 'The NES view of procgen_topdown AP_1',
+            blocks: [
+                {
+                    step: {
+                        id: 'view-nes',
+                        text: 'Set the Maze panel\'s **view** to **NES** (Settings ▸ `moduleSettings.mazeRoom.view` = `nes`). **Do it** sets it for this session only; the last step puts it back. The view changes at the next world load.',
+                        run: (ctx) => ctx.setSetting(VIEW_SETTING, 'nes'),
+                        done: async (ctx) => (await ctx.getSetting(VIEW_SETTING, 'js')) === 'nes',
+                    },
+                },
+                {
+                    step: {
+                        id: 'load',
+                        text: `Load **procgen_topdown AP_1**: open the page with \`?game=${GAME}&seed=${SEED}\` (**Do it** loads it for you), then open the **Maze Room** tab. The panel builds the world's NES ROM in the browser and starts it: the emulator's screen replaces the maze canvas, and you stand in the world's first maze room.`,
+                        run: (ctx) => ctx.loadPreset(GAME, SEED),
+                        actions: [{ activate: MAZE }],
+                        done: async (ctx) => ctx.rulesLoadedSinceStep() && await ctx.isPresetLoaded(GAME, SEED)
+                            && ctx.isPanelShowing(MAZE) && playing(ctx),
+                        doneTimeoutMs: 45000,
+                    },
+                },
+                {
+                    step: {
+                        id: 'walk',
+                        text: 'Click the NES screen, then walk with the **arrow keys** to the nearest item (a coloured square with a letter): stepping onto it checks that location, and the item it holds is sent to you. **Do it** walks the shortest way there.',
+                        run: (ctx) => walkToItem(ctx),
+                        done: (ctx) => playing(ctx) && Number(mirror(ctx).heldKinds) >= 1,
+                        doneTimeoutMs: 20000,
+                    },
+                },
+                {
+                    step: {
+                        id: 'menu-open',
+                        text: 'Press **Enter** (the NES **Start** button): the **pause menu** fills the screen with every item kind you hold, one picture each, in item order, no counts. The arrows do nothing while it is open; items that arrive meanwhile still appear in it.',
+                        run: (ctx) => press(ctx, 'Enter'),
+                        done: (ctx) => mirror(ctx).menuOpen === '1' && Number(mirror(ctx).heldKinds) >= 1,
+                        doneTimeoutMs: 10000,
+                    },
+                },
+                {
+                    step: {
+                        id: 'menu-close',
+                        text: 'Press **Enter** again: the menu closes and the room comes back as it was.',
+                        run: (ctx) => press(ctx, 'Enter'),
+                        done: (ctx) => mirror(ctx).menuOpen === '0' && playing(ctx),
+                        doneTimeoutMs: 10000,
+                    },
+                },
+                {
+                    step: {
+                        id: 'download',
+                        text: 'Above the screen: **Build ROM** builds the ROM again from the loaded world (and restarts it), and **Download .nes** saves the ROM file, named after the game and its ROM id, to play in any NES emulator.',
+                        done: (ctx) => ctx.exists(buildButton) && ctx.query(download)?.hidden === false
+                            && /\.nes$/.test(ctx.query(download)?.getAttribute('download') ?? ''),
+                    },
+                },
+                {
+                    step: {
+                        id: 'restore',
+                        text: 'Put the view setting back (**Do it**). The Maze panel shows its own canvas again from the next world load.',
+                        run: (ctx) => ctx.restoreSettings(),
+                        done: (ctx) => ctx.settingsRestored(),
+                    },
+                },
+            ],
+        },
+    ],
+    outro: null,
+});

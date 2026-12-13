@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkWorldFeatures, ENGINE_FEATURES_V1, featureSet, worldFeatures } from './features.js';
+import { checkWorldFeatures, ENGINE_FEATURES_V1, featureSet, SCREEN_CELLS, worldFeatures } from './features.js';
 import { packWorld } from './packWorld.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -22,13 +22,37 @@ describe('nesRom features (acceptance 4)', () => {
         let err;
         try { checkWorldFeatures(sidecars('seedling_atlas_maze/AP_1')); } catch (e) { err = e; }
         expect(err).toBeDefined();
-        expect(err.message).toMatch(/room overworld_start__r1c6 uses scrolling \(20×20 is over one screen \(16×15\)\)/);
+        expect(err.message).toMatch(/room overworld_start__r1c6 uses scrolling \(20×20 is over one screen \(15×15\); a room that needs scrolling is not supported on the NES\)/);
         expect(err.message).toMatch(/room starting_house uses atlas_art \(payload key "atlas_region"/);
         expect(new Set(err.missing.map((m) => m.feature))).toEqual(new Set(['atlas_art', 'scrolling']));
         // every room is named, not just the first
         expect(new Set(err.missing.map((m) => m.room)).size).toBe(Object.keys(sidecars('seedling_atlas_maze/AP_1')).length);
         expect(() => packWorld(load('seedling_atlas_maze/AP_1'))).toThrow(/uses scrolling/);
         expect(featureSet(sidecars('seedling_atlas_maze/AP_1'))).toContain('atlas_art');
+    });
+
+    it(`a room wider than ${SCREEN_CELLS.width} cells is refused by name as not supported on the NES; that width passes (S6, ⚖ the maintainer 469f982b)`, () => {
+        // constructed here, never committed: procgen_maze/AP_3 with one room widened (each row padded with walls)
+        const widened = (w) => {
+            const rules = load('procgen_maze/AP_3');
+            const sc = sidecars('procgen_maze/AP_3');
+            const room = Object.keys(sc)[0];
+            const p = sc[room].playable_payload;
+            const rows = Array.from({ length: p.height }, (_, y) => [...p.tiles.slice(y * p.width, (y + 1) * p.width), ...Array(w - p.width).fill(1)]);
+            const out = structuredClone(rules);
+            Object.assign(out.preset_sidecars['1'][room].playable_payload, { width: w, tiles: rows.flat() });
+            return { rules: out, sc: out.preset_sidecars['1'], room, height: p.height };
+        };
+        expect(SCREEN_CELLS.width).toBe(15);
+        const ok = widened(SCREEN_CELLS.width);
+        expect(() => checkWorldFeatures(ok.sc)).not.toThrow();
+        const wide = widened(SCREEN_CELLS.width + 1);
+        let err;
+        try { checkWorldFeatures(wide.sc); } catch (e) { err = e; }
+        expect(err).toBeDefined();
+        expect(err.missing).toEqual([{ room: wide.room, feature: 'scrolling', detail: expect.stringContaining('not supported on the NES') }]);
+        expect(err.message).toContain(`room ${wide.room} uses scrolling (${SCREEN_CELLS.width + 1}×${wide.height} is over one screen`);
+        expect(() => packWorld(wide.rules)).toThrow(/uses scrolling/);
     });
 
     it('names each maze mechanism the v1 engine lacks; an empty list is no mechanism', () => {
