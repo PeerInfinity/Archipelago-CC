@@ -22,11 +22,13 @@ const view = { ...MAZE, selector: '.nes-maze-view' };
 const buildButton = { ...MAZE, selector: '.nes-maze-view .nes-maze-build' };
 const download = { ...MAZE, selector: '.nes-maze-view a.nes-maze-download' };
 /**
- * A press is held for FRAMES, never wall time: the ROM steps on a pad EDGE that it polls in a frame, and a page that
- * gets few animation frames (after a heavy predecessor row in a batch) can run no frame inside a fixed wall-clock
- * hold, which loses the press (found in the feature-checks batch at S6's first tip; solo it passed). So a key is
- * held until the console shows what it does, then released for RELEASE_FRAMES console frames, so that the next
- * press is a new edge.
+ * When a press counts. The ROM steps on a pad EDGE it polls in a frame, and a press made while it draws a room is no
+ * input: its ARRIVE writes PLAYING to the mailbox, THEN draws the room with rendering off and re-reads the pad at the
+ * end. The first tip read "playing" off the mailbox, so the walk could press during that draw; the held key never
+ * became an edge (feature-checks batch, about 1 run in 4; measured in node: a key held from any of the first 6 frames
+ * after the mailbox's PLAYING never steps, one held from the 7th on does). So a press waits until the ROM has
+ * FINISHED a frame in PLAYING (the view's data-rom-ready, the debug mirror's rom_state), is held until the console
+ * shows what it does, and is released for RELEASE_FRAMES console frames so the next press is a new edge.
  */
 const PRESS_TIMEOUT_MS = 5000;
 const RELEASE_FRAMES = 3;
@@ -35,7 +37,11 @@ const STEP = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
 
 const mirror = (ctx) => ctx.query(view)?.dataset ?? {};
 const frames = (ctx) => Number(mirror(ctx).frames);
-const playing = (ctx) => mirror(ctx).romState === PLAYING && Boolean(mirror(ctx).room) && mirror(ctx).running === '1';
+/** The ROM is in a room and takes input: PLAYING in the mailbox AND at the end of its last frame (data-rom-ready). */
+const playing = (ctx) => {
+    const m = mirror(ctx);
+    return m.romState === PLAYING && m.romReady === PLAYING && Boolean(m.room) && m.running === '1';
+};
 /** Where the keys go: the Maze panel's focusable root that hosts the view (what a click on the NES screen focuses). */
 const keyTarget = (ctx) => { const v = ctx.query(view); return v?.closest('[tabindex]') ?? v; };
 const describe = (el) => (el ? `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}` : 'none');
@@ -64,9 +70,14 @@ function focusKeys(ctx) {
 async function press(ctx, key, until, what) {
     const t = keyTarget(ctx);
     if (!t) throw new Error('the NES view is not on the page');
+    if (!(await ctx.waitFor(() => playing(ctx), PRESS_TIMEOUT_MS))) {
+        const m = mirror(ctx);
+        throw new Error(`${what}: the ROM did not take input within ${PRESS_TIMEOUT_MS} ms (romState ${m.romState}, romReady ${m.romReady}, running ${m.running})`);
+    }
     let blurs = 0;
     const onBlur = () => { blurs += 1; };
     t.addEventListener('blur', onBlur);
+    const before = `${mirror(ctx).cycles}, ${mirror(ctx).romInputs}`;
     const from = frames(ctx);
     const t0 = performance.now();
     t.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
@@ -79,10 +90,11 @@ async function press(ctx, key, until, what) {
     }
     const held = `${key} held=${frames(ctx) - from}f/${Math.round(performance.now() - t0)}ms`;
     if (!ok) {
-        pressLog.push(`${held} NOT SHOWN`);
+        pressLog.push(`${held} NOT SHOWN (before: ${before})`);
         const m = mirror(ctx);
         throw new Error(`${what}: not shown while ${key} was held for ${frames(ctx) - from} frames (${PRESS_TIMEOUT_MS} ms; `
-            + `romState ${m.romState}, running ${m.running}, menu ${m.menuOpen}, held ${m.held || 'none'}, room ${m.room}, at ${m.x},${m.y}, `
+            + `romState ${m.romState}, romReady ${m.romReady}, running ${m.running}, menu ${m.menuOpen}, held ${m.held || 'none'}, room ${m.room}, at ${m.x},${m.y}, `
+            + `${m.cycles}, ${m.romInputs}, `
             + `views ${document.querySelectorAll('.nes-maze-view').length}, target ${describe(t)} hosts the view ${t.contains(ctx.query(view))}, `
             + `focus ${describe(document.activeElement)}, blurs ${blurs})`);
     }

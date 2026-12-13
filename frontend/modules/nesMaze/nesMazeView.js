@@ -326,10 +326,16 @@ export class NesMazeView {
     /**
      * data-* mirrors of the console on the view's root (nes-maze-rom S6): what a scripted walk (the "NES maze view"
      * feature check) reads, since content files import nothing from the app. Nothing is drawn from them.
-     * data-room / data-x / data-y: the player's place (mailbox); data-rom-state; data-frames: the console's frame count and
- * data-running: the frame loop is on (a scripted press is held for FRAMES, not wall time); data-held: the pad
- * buttons this view holds; data-menu-open: the pause menu is up
-     * (debug mirror menu_open, engine 0.6.0); data-held-kinds: item ids with a count ≥ 1 in the ROM's inventory.
+     *   data-room / data-x / data-y: the player's place (mailbox); data-rom-state: the mailbox's rom_state;
+     *   data-frames: the console's frame count; data-running: the frame loop is on; data-held: the pad buttons held;
+     *   data-cycles: the session's resyncs / resets / arrivals (a failure message names them).
+     * From the debug mirror (its offset and fields read off the release's engine.layout.json, never a literal):
+     *   data-rom-ready: the debug mirror's rom_state, written at the END of each ROM main-loop frame. The mailbox
+     *     says PLAYING before ARRIVE's room draw; a press made during that draw is no input (draw_room re-reads the
+     *     pad), so a script presses only once this says PLAYING too (measured: a key held from the first 6 frames
+     *     after the mailbox's PLAYING never steps);
+     *   data-menu-open: the pause menu is up (menu_open, engine 0.6.0); data-held-kinds: item ids with a count ≥ 1
+     *     in the ROM's inventory; data-rom-inputs: the ROM's input / refusal / command counters.
      */
     _mirrorState(s) {
         const d = this.rootElement.dataset;
@@ -338,19 +344,24 @@ export class NesMazeView {
         d.frames = String(s.frames);
         d.running = this.running ? '1' : '0';
         d.held = [...this.held].join('+');
+        d.cycles = `resyncs ${s.resyncs} resets ${s.resets} arrivals ${s.arrivals}`;
         d.room = p.region ?? '';
         d.x = String(p.x);
         d.y = String(p.y);
         const L = this.release?.layout;
         const f = L?.debug_mirror?.fields;
         if (f?.menu_open !== undefined) {
+            // A read-only test hook: these data-* fields are the app's only reads of the debug mirror.
             const base = parseInt(L.debug_mirror.offset, 16);
-            const dbg = (k) => s.emu.readMem(L.debug_mirror.space, base + parseInt(f[k], 16));
-            d.menuOpen = String(dbg('menu_open'));
+            const at = (k, i = 0) => s.emu.readMem(L.debug_mirror.space, base + parseInt(f[k], 16) + i);
+            const dbg16 = (k) => at(k) | (at(k, 1) << 8);
+            d.romReady = String(at('rom_state'));
+            d.menuOpen = String(at('menu_open'));
             let kinds = 0;
-            const items = dbg('item_count');
-            for (let id = 1; id <= items; id++) if (s.emu.readMem(L.debug_mirror.space, base + parseInt(f.inventory, 16) + id) > 0) kinds += 1;
+            const items = at('item_count');
+            for (let id = 1; id <= items; id++) if (at('inventory', id) > 0) kinds += 1;
             d.heldKinds = String(kinds);
+            d.romInputs = `inputs ${dbg16('inputs')} refusals ${dbg16('refusals')} last_refused ${at('last_refused')} cmds ${dbg16('cmds')} last_cmd ${at('last_cmd')}`;
         }
     }
 
