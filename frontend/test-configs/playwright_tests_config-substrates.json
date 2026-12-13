@@ -3268,6 +3268,16 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "firstload-loops-mode-plain-default",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "firstload-dungeons-follow-world",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "mobile-small-default-boot",
             "enabled": true,
             "category": "Panel open on demand"

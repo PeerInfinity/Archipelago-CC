@@ -671,6 +671,76 @@ async function loopsModeSmallLayoutBoot(tc) {
 }
 
 
+// ---- frontend-firstload-fixes (⚖ the maintainer 2026-12-13, relayed by js-41: "One small fix slice. Also, the
+// dungeons panel is only for alttp worlds"; Q1–Q4): `?mode=loops` reaches loop mode on a layout without the Loops tab
+// (the loops module opens it), and the Dungeons tab follows the loaded world on a small preset. Each row boots an
+// off-screen iframe and puts both storages back, as the S4 rows do.
+
+async function loopsModePlainDefaultBoot(tc) {
+    hostIsFull(tc);
+    const loopOn = (w) => w.centralRegistry?.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+    const tabs = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
+    await withChildApp(tc, 'mode=loops&reset=true&layoutPreset=default',
+        (w) => tabs(w).length >= SMALL_DEFAULT_TYPES.flat().length,
+        async (w) => {
+            tc.reportCondition(`the iframe resolved ?layoutPreset=default, which has no Loops tab (${JSON.stringify(w.G_layoutPresetChoice)})`,
+                w.G_layoutPresetChoice.id === 'default' && w.G_layoutPresetChoice.reason === 'param');
+            const opened = await tc.pollForCondition(() => tabs(w).filter((x) => x === 'loopsPanel').length === 1,
+                'the loops module to open the Loops tab', ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('the Loops tab was opened (one tab)', opened);
+            const on = await tc.pollForCondition(() => loopOn(w), 'loop mode to be active in the iframe',
+                ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('?mode=loops entered loop mode on the plain default (isLoopModeActive === true)', on);
+            const rest = tabs(w).filter((x) => x !== 'loopsPanel');
+            tc.reportCondition(`only Loops was added: the other tabs are the default panels (${rest.length})`,
+                JSON.stringify([...rest].sort()) === JSON.stringify([...SMALL_DEFAULT_TYPES.flat()].sort()));
+        });
+    return tc.getOverallResult();
+}
+
+const DUNGEONS_TYPE = 'dungeonsPanel';
+const ALTTP_RULES = './presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const ADVENTURE_RULES = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+
+async function dungeonsFollowWorld(tc) {
+    hostIsFull(tc);
+    const tabs = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
+    const hasDungeons = (w) => tabs(w).includes(DUNGEONS_TYPE);
+    async function load(w, path, label) {
+        const rules = await (await fetch(path)).json();
+        const before = w.stateManagerProxy.getStaticData?.() ?? null;
+        await w.stateManagerProxy.loadRules(rules, { playerId: '1', playerName: 'Player1' }, `firstload-fixes ${label}`);
+        const loaded = await tc.pollForCondition(() => {
+            const now = w.stateManagerProxy.getStaticData?.() ?? null;
+            return now && now !== before && now.game_name === rules.game_name;
+        }, `the iframe to load ${label}`, ACTION_TIMEOUT_MS * 2, POLL_MS);
+        tc.reportCondition(`the iframe loaded ${label}`, loaded);
+    }
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=default',
+        (w) => tabs(w).length >= SMALL_DEFAULT_TYPES.flat().length && Boolean(w.stateManagerProxy?.getStaticData?.()),
+        async (w) => {
+            await load(w, ADVENTURE_RULES, 'Adventure');
+            const absent = await tc.pollForCondition(() => !hasDungeons(w), 'Dungeons to have no tab on Adventure',
+                ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Adventure (no dungeons in its rules): Dungeons has no tab', absent);
+            const frontBefore = layoutShape(w.goldenLayoutInstance).front;
+            await load(w, ALTTP_RULES, 'A Link to the Past');
+            const present = await tc.pollForCondition(() => tabs(w).filter((x) => x === DUNGEONS_TYPE).length === 1,
+                'Dungeons to get a tab on ALttP', ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('A Link to the Past (dungeons in its rules): Dungeons has one tab', present);
+            const frontAfter = layoutShape(w.goldenLayoutInstance).front;
+            tc.reportCondition(`no focus steal: the visible tabs are unchanged (${frontAfter.join(' / ')})`,
+                JSON.stringify(frontAfter) === JSON.stringify(frontBefore));
+            await load(w, ADVENTURE_RULES, 'Adventure again');
+            const closed = await tc.pollForCondition(() => !hasDungeons(w), 'Dungeons to be closed on Adventure again',
+                ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('back on Adventure: Dungeons has no tab', closed);
+            const enabled = w.moduleManagerApi?.getAllModuleStates?.()?.dungeons?.enabled === true;
+            tc.reportCondition('closing the tab left the dungeons module on (close ≠ disable)', enabled);
+        });
+    return tc.getOverallResult();
+}
+
 // ---- frontend-mobile-basics: the mobile layout starts small and opens/closes panels on demand ---------------------
 // ⚖ Robert 2026-12-10 (liaison-12 uuids cbab8746, fb863981, 457ffd2f), js-39's rulings: a phone opens the small set
 // (plus a mode's extras); the rest open on demand; a × on every tab closes it (keep and hide: the module runs on, one
@@ -1080,6 +1150,15 @@ const TESTS = [
         'Boots ?mode=loops&layoutPreset=default+loops in an off-screen iframe: the small set plus Loop Stats (left), Loops '
         + 'and Menu (right), front tabs unchanged, and isLoopModeActive becomes true. Host layout and storages unchanged.',
         loopsModeSmallLayoutBoot],
+    ['firstload-loops-mode-plain-default', 'First load: ?mode=loops on the plain default opens Loops and enters loop mode',
+        'Boots ?mode=loops&layoutPreset=default (no Loops tab) in an off-screen iframe: the loops module opens the Loops '
+        + 'tab, and only it, and isLoopModeActive becomes true. Host layout and storages unchanged.',
+        loopsModePlainDefaultBoot],
+    ['firstload-dungeons-follow-world', 'First load: the Dungeons tab follows the world (ALttP only)',
+        'Boots ?layoutPreset=default in an off-screen iframe and loads Adventure (no Dungeons tab), A Link to the Past '
+        + '(Dungeons opens, the visible tabs unchanged) and Adventure again (Dungeons closed, the module still on). Host '
+        + 'layout and storages unchanged.',
+        dungeonsFollowWorld],
     ['mobile-small-default-boot', 'Mobile: the phone opens the default panels; Quick Launch adds one late',
         'Boots ?layout=mobile&layoutPreset=default in a phone-sized off-screen iframe: exactly the default panels have a '
         + 'tab (and an instance), per column and in order, the Console shows first, each tab has its ×. Quick Launch '
