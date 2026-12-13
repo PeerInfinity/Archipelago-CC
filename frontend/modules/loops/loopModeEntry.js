@@ -23,3 +23,23 @@ export function shouldAutoEnterLoopMode({ search = '', loopModeEnabled = false }
         return false;
     }
 }
+
+export const LOOPS_PANEL = 'loopsPanel';
+
+/**
+ * At boot: when loop mode is asked for and the layout has no Loops tab, open it (no focus steal); LoopUI's own init
+ * then enters loop mode, as it does in a layout that has the tab. ⚖ the maintainer 2026-12-13 (Q4): "Auto-open the
+ * Loops tab", Loops only.
+ * @param {object} input
+ * @param {string} [input.search]
+ * @param {boolean} [input.loopModeEnabled]
+ * @param {object|null} input.opener - the panel manager (panelOpener.getPanelOpener()).
+ * @returns {Promise<'not-asked'|'no-layout'|'has-tab'|'opened'>}
+ */
+export async function openLoopsPanelForLoopMode({ search = '', loopModeEnabled = false, opener = null } = {}) {
+    if (!shouldAutoEnterLoopMode({ search, loopModeEnabled })) return 'not-asked';
+    if (!opener) return 'no-layout';
+    if (opener.hasPanel(LOOPS_PANEL)) return 'has-tab';
+    await opener.ensurePanel(LOOPS_PANEL, { focus: false });
+    return 'opened';
+}

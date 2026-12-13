@@ -21,3 +21,28 @@ describe('shouldAutoEnterLoopMode', () => {
         expect(shouldAutoEnterLoopMode({ search: '', loopModeEnabled: 'yes' })).toBe(false);
     });
 });
+
+describe('openLoopsPanelForLoopMode', async () => {
+    const { openLoopsPanelForLoopMode, LOOPS_PANEL } = await import('./loopModeEntry.js');
+    const opener = (open) => {
+        const o = { open, calls: [], hasPanel: (id) => { expect(id).toBe(LOOPS_PANEL); return o.open; },
+            ensurePanel: async (id, opts) => { o.calls.push([id, opts]); o.open = true; } };
+        return o;
+    };
+
+    it('opens the Loops tab, without focus, when ?mode=loops has none', async () => {
+        const o = opener(false);
+        expect(await openLoopsPanelForLoopMode({ search: '?layoutPreset=default&mode=loops', opener: o })).toBe('opened');
+        expect(o.calls).toEqual([[LOOPS_PANEL, { focus: false }]]);
+    });
+
+    it('leaves a layout that has the tab, an address that does not ask, and no layout alone', async () => {
+        const has = opener(true);
+        expect(await openLoopsPanelForLoopMode({ search: '?mode=loops', opener: has })).toBe('has-tab');
+        const not = opener(false);
+        expect(await openLoopsPanelForLoopMode({ search: '', opener: not })).toBe('not-asked');
+        expect(await openLoopsPanelForLoopMode({ search: '?mode=loops', opener: null })).toBe('no-layout');
+        expect(has.calls).toEqual([]);
+        expect(not.calls).toEqual([]);
+    });
+});
