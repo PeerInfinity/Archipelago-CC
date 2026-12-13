@@ -208,6 +208,10 @@ import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.
 import { tentacleWeaponArm } from './tbWeaponArms.js';
 // ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, ON by default).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
+// ⛓ hammer-phase WBA VERB HOLD: a walk keeps a pending verb's selected item (`WALK_BLADE_ARM_VERB_HOLD`, a family file, OFF).
+import {
+    WALK_BLADE_ARM_VERB_HOLD, WALK_BLADE_ARM_VERB_HOLD_COUNTS, verbHoldSlot, walkBladeArmHeld,
+} from './walkBladeArm.js';
 // ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, ON by default).
 import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
@@ -13672,8 +13676,11 @@ function execCorpseWeigh(run, perTick, resolved, ctx, armed) {
         const stance = { x: (at.tx - c.dir.dx) * TILE_SIZE + 8, y: (at.ty - c.dir.dy) * TILE_SIZE + 8 };
         const to = { tx: at.tx + c.dir.dx, ty: at.ty + c.dir.dy };
         if (!hasArrived(run.state, stance, DEFAULT_TOLERANCE)) {
+            // ⛓ WBA VERB HOLD: this walk is to a press's stance, so the Fire it may already hold is still needed
             ctx.walkTo(ctx.goal, stance, { what: `${ctx.what} -> corpse bump ${i + 1} stance (${stance.x},${stance.y})`,
-                contactsOverride: exempt });
+                contactsOverride: exempt,
+                ...(WALK_BLADE_ARM_VERB_HOLD.enabled
+                    ? { verbHold: run.progress('inventorySlots').indexOf(INVENTORY_ITEM_IDS.fire) } : {}) });
         }
         for (let w = 0; run.state.vx !== 0 || run.state.vy !== 0; w += 1) {
             if (w > CORPSE_SETTLE_MAX) refuseHere(`the walk to corpse bump ${i + 1}'s stance never came to rest`);
@@ -37248,12 +37255,38 @@ function solveSegmentUnder({
         const from = run.progress('primaryWeapon');
         const slot = walkBladeArmSlot(run.progress('inventory'), run.progress('inventorySlots'), from);
         if (slot < 0 || run.progress('primary') === slot) return;
+        if (WALK_BLADE_ARM_VERB_HOLD.enabled && walkBladeArmHeld(verbHolds, run.progress('primary'))) {
+            walkBladeArmVerbHoldRow();
+            return;
+        }
         equip(slot);
         WALK_BLADE_ARM_COUNTS.equips += 1;
         WALK_BLADE_ARM_COUNTS.rows.push({ t: run.ticksCompleted, level: run.level, from: from ?? null, slot });
         if (WALK_BLADE_ARM_COUNTS.rows.length > 64) WALK_BLADE_ARM_COUNTS.rows.shift();
     };
+    /**
+     * ⛓ hammer-phase WBA VERB HOLD (`WALK_BLADE_ARM_VERB_HOLD` ON only) — the slots a pending verb still needs, one per
+     * walk that asked (`opts.verbHold`), for that walk and every walk nested in it; `walkBladeArmEquip` keeps a held
+     * selection. See `walkBladeArm.js`.
+     */
+    const verbHolds = [];
+    const walkBladeArmVerbHoldRow = () => {
+        WALK_BLADE_ARM_VERB_HOLD_COUNTS.held += 1;
+        WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.push({ t: run.ticksCompleted, level: run.level,
+            held: run.progress('primaryWeapon') ?? null, slot: run.progress('primary') });
+        if (WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.length > 64) WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.shift();
+    };
     const walkTo = (goal, aim, opts) => {
+        const hold = WALK_BLADE_ARM_VERB_HOLD.enabled ? verbHoldSlot(opts) : -1;
+        if (hold < 0) return walkToArmed(goal, aim, opts);
+        verbHolds.push(hold);
+        try {
+            return walkToArmed(goal, aim, opts);
+        } finally {
+            verbHolds.pop();
+        }
+    };
+    const walkToArmed = (goal, aim, opts) => {
         spearArmEquip();
         walkBladeArmEquip();
         if (AWAKE_BOSS_FIRST.enabled && !bossFirstActive) fightAwakeBossFirst(goal, aim, opts);
