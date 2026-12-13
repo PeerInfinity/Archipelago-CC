@@ -146,21 +146,34 @@ describe('the contract', () => {
     });
 });
 
+/** ⛓ Declared, absent from the census: the features' two (C0) + the base's `hand_rules` (F7). */
+const ABSENT = [...MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS, ...MAZE_BASE_PAYLOAD_FIELDS.absentFromCensus];
+
 describe('the census: the record keys of the committed Seedling-derived rooms, exactly', () => {
     it('reads the Seedling-derived rooms from the committed presets', () => expect(ROOMS.length).toBe(126));
 
     it('declared == carried, both directions', () => {
-        expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS))
+        expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, ABSENT))
             .toEqual({ undeclared: [], unwritten: [] });
+    });
+
+    it('⛓ F7: `hand_rules` is declared and absent from every preset; a preset carrying one is named (mutation)', () => {
+        expect(MAZE_BASE_PAYLOAD_FIELDS.absentFromCensus).toEqual(['hand_rules']);
+        expect(MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS).not.toContain('hand_rules');
+        const carrying = [{ ...ROOMS[0], hand_rules: [{ id: 'h', at: { x: 0, y: 0 }, opens_from: null, covers: [], rule: { rule: 'True_' } }] }, ...ROOMS.slice(1)];
+        expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, carrying, ABSENT).unwritten)
+            .toEqual(['field:hand_rules is declared absent from the census and IS carried']);
     });
 
     it('fails both ways under mutation', () => {
         const dropped = { ...MAZE_FEATURE_REALISATIONS, lava_pull: { ...MAZE_FEATURE_REALISATIONS.lava_pull, fields: [{ field: 'pulls', keys: ['x', 'y', 'from', 'gate', 'passes', 'range'] }, MAZE_FEATURE_REALISATIONS.lava_pull.fields[1]] } };
-        expect(censusDiff(dropped, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS).undeclared).toEqual(['field:pulls.yields']);
+        expect(censusDiff(dropped, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, ABSENT).undeclared).toEqual(['field:pulls.yields']);
         const added = { ...MAZE_FEATURE_REALISATIONS, block_sink: { ...MAZE_FEATURE_REALISATIONS.block_sink, fields: [{ field: 'block_sinks', keys: ['x', 'y', 'depth'] }] } };
-        expect(censusDiff(added, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS).unwritten).toEqual(['field:block_sinks.depth']);
+        expect(censusDiff(added, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, ABSENT).unwritten).toEqual(['field:block_sinks.depth']);
         expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, []).unwritten)
-            .toEqual(['field:hazards.cycleLength', 'field:hazards.length', 'field:hazards.shape', 'field:hazards.tiles',
+            .toEqual(['field:hand_rules.at', 'field:hand_rules.checked', 'field:hand_rules.covers', 'field:hand_rules.id',
+                'field:hand_rules.opens_from', 'field:hand_rules.rule',
+                'field:hazards.cycleLength', 'field:hazards.length', 'field:hazards.shape', 'field:hazards.tiles',
                 'field:pulsers.reach', 'field:pulsers.token', 'field:pulsers.x', 'field:pulsers.y']);
     });
 
