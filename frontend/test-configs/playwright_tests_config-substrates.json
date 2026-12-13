@@ -730,6 +730,30 @@
             "_comment": "maze-panel-bot-link-reopen: closes the Playback Bot tab, clicks the Maze Room's \"Whole world: Playback Bot ▸\" link, and finds the bot enabled with its tab open and focused; restores the fold, the bot tab and the Maze Room. No batch claims this category, so it rides `fast`."
         },
         {
+            "id": "nes-maze-ap3-tape-victory",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5 (⚖ the maintainer c62a4131, \"View of maze, in S5\"): view = nes; the Maze panel builds procgen_maze AP_3's ROM in the browser and replays the committed sphere tape, each grant taken from the AP state; green when the AP state holds every location and meets the completion condition. No batch claims the category, so it rides `fast`."
+        },
+        {
+            "id": "nes-maze-build-rom-smoke",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: view = nes builds procgen_maze AP_1's ROM at the region load, names the download <game>-<rom_id>.nes, reaches PLAYING and draws frames. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-fallback-notice",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: view = nes on meta_trial AP_1 (refused by the NES feature check) gives the JS view and a notice naming the room and the feature. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-view-switch",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: in the NES view the keys reach the pad only (the JS player stays put); view = js shows the JS canvas at the next region load. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

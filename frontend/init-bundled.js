@@ -181,6 +181,7 @@ import './modules/tests/testCases/cloudberrySubstrateTests.js';
 import './modules/tests/testCases/cloudberryLoopModeTests.js';
 import './modules/tests/testCases/cloudberryBuildTests.js';
 import './modules/tests/testCases/noiz2saSubstrateTests.js';
+import './modules/tests/testCases/nesMazePanelTests.js';
 import './modules/tests/testCases/jtaSubstrateWrapperTests.js';
 import './modules/tests/testCases/omsiSubstrateWrapperTests.js';
 import './modules/tests/testCases/jtaBalanceTests.js';

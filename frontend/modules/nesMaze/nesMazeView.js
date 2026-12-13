@@ -1,0 +1,332 @@
+/**
+ * nesMazeView — the Maze panel's NES VIEW (slice S5; ⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"):
+ * a maze world played as an NES ROM against the AP state, and a Build ROM button (⚖ 53308e3a Q2) that builds the
+ * ROM in the browser for the loaded world, plays it, and offers the `.nes` as a download. The Maze panel
+ * (`mazeRoom/mazeRoomUI.js`) shows it in place of its JS canvas when its setting `view` is 'nes'.
+ *
+ *   Build ROM   the loaded rules.json (`stateManager:rawJsonDataLoaded`, or getLastRawJsonData() for a panel
+ *               opened later) → nesMazeRom.buildNesRom; a refusal is shown by name (room + feature); else the
+ *               session starts and the download link is set (`<game>-<rom_id>.nes`)
+ *   canvas      256×240, scaled, the emulator's frame buffer at 60 Hz (requestAnimationFrame, a fixed step)
+ *   keys        only while the panel has the keyboard: arrows / WASD = the pad, Space or Z = A (the maze's wait),
+ *               X = B, Enter = Start, Shift = Select. Standalone (`ownKeys`) the view listens on its own root; hosted
+ *               by the Maze panel, the panel's key handler hands every key to `handleKey` and the JS engine gets none
+ *   AP bridge   nesMazeSession: checks → `system:locationCheck` (as the maze's own keyboard play publishes them),
+ *               EXIT_TAKEN → `user:regionMove`, answered from the app's answer (gameState's region afterwards), the
+ *               AP snapshot (`stateManager:snapshotUpdated`) → the ring and loc_known
+ *   Reset / Save state / Load state   spec §7 (nesMazeSession)
+ *
+ * `NesMazeView` is ONE self-contained component (its root element, canvas, buttons, session and subscriptions;
+ * `destroy()` releases them): no Golden Layout container, no panel of its own. The AP adapter reaches the
+ * dispatcher through `getDispatcher` (the host panel's).
+ */
+import { loadJsnes } from '../nesEmulator/nesEmulator.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
+import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
+import { getGameStateSingleton } from '../gameState/singleton.js';
+import eventBus from '../../app/core/eventBus.js';
+import { buildNesRom, fetchEngineRelease, NesRomRefusal } from './nesMazeRom.js';
+import { createNesMazeSession } from './nesMazeSession.js';
+
+export const NES_W = 256;
+export const NES_H = 240;
+const FRAME_MS = 1000 / 60;
+const STATE_NAMES = ['BOOTING', 'BOOT_WAIT', 'AWAIT_ARRIVAL', 'PLAYING', 'EXIT_PENDING', 'PARKED', 'MENU', 'VANILLA'];
+
+/** Keyboard → NES pad buttons (KeyboardEvent.key, lower-cased for letters). */
+export const NES_KEY_MAP = Object.freeze({
+    ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+    w: 'UP', s: 'DOWN', a: 'LEFT', d: 'RIGHT',
+    ' ': 'A', z: 'A', x: 'B', Enter: 'START', Shift: 'SELECT',
+});
+export const keyButton = (key) => NES_KEY_MAP[key] ?? NES_KEY_MAP[String(key).toLowerCase()] ?? null;
+
+export class NesMazeView {
+    /** @param {{ getDispatcher: () => object|null, ownKeys?: boolean }} opts */
+    constructor(opts = {}) {
+        if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
+        this.getDispatcher = opts.getDispatcher;
+        this.ownKeys = opts.ownKeys !== false;
+        this.lastRefusal = null;
+        this.session = null;
+        this.rom = null; // { bytes, built, fileName }
+        this.release = null;
+        this.rulesPayload = getLastRawJsonData();
+        this.held = new Set();
+        this.running = false;
+        this.raf = null;
+        this.lastTime = 0;
+        this.acc = 0;
+        this.saved = null;
+        this.fb = null;
+        this.downloadUrl = null;
+        this.message = '';
+        this.refusal = false;
+        this.building = false;
+        this._unsubs = [];
+        this._build();
+        this._subscribe();
+        this._renderStatus();
+    }
+
+    _btn(label, cls, fn, title) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.className = cls;
+        if (title) b.title = title;
+        b.addEventListener('click', fn);
+        return b;
+    }
+
+    _build() {
+        const root = document.createElement('div');
+        root.className = 'nes-maze-view';
+        if (this.ownKeys) {
+            root.tabIndex = 0;
+            root.addEventListener('keydown', (e) => this.handleKey(e, true));
+            root.addEventListener('keyup', (e) => this.handleKey(e, false));
+        }
+        root.addEventListener('blur', () => this.releaseKeys());
+        const bar = document.createElement('div');
+        bar.className = 'nes-maze-bar';
+        this.buildButton = this._btn('Build ROM', 'nes-maze-build', () => this.buildRom(), 'Build an NES ROM of the loaded world and play it');
+        this.download = document.createElement('a');
+        this.download.className = 'nes-maze-download';
+        this.download.textContent = 'Download .nes';
+        this.download.hidden = true;
+        this.pauseButton = this._btn('Pause', 'nes-maze-pause', () => (this.running ? this.stop() : this.start()));
+        this.resetButton = this._btn('Reset', 'nes-maze-reset', () => this.reset(), 'Reset the console: the ROM restarts and gets its items again');
+        this.saveButton = this._btn('Save state', 'nes-maze-save', () => this.saveState());
+        this.loadButton = this._btn('Load state', 'nes-maze-load', () => this.loadState());
+        bar.append(this.buildButton, this.download, this.pauseButton, this.resetButton, this.saveButton, this.loadButton);
+        this.canvas = document.createElement('canvas');
+        this.canvas.className = 'nes-maze-screen';
+        this.canvas.width = NES_W;
+        this.canvas.height = NES_H;
+        this.ctx = this.canvas.getContext('2d');
+        this.image = this.ctx.createImageData(NES_W, NES_H);
+        this.pixels = new Uint32Array(this.image.data.buffer);
+        this.statusEl = document.createElement('div');
+        this.statusEl.className = 'nes-maze-status';
+        this.messageEl = document.createElement('div');
+        this.messageEl.className = 'nes-maze-message';
+        const keys = document.createElement('div');
+        keys.className = 'nes-maze-keys';
+        keys.textContent = 'Click the screen, then: arrows / WASD move, Space or Z = A (wait), X = B, Enter = Start, Shift = Select.';
+        root.append(bar, this.canvas, this.statusEl, this.messageEl, keys);
+        this.canvas.addEventListener('click', () => (this.ownKeys ? root : root.closest('[tabindex]') ?? root).focus?.());
+        this.rootElement = root;
+    }
+
+    _subscribe() {
+        const on = (event, fn) => {
+            eventBus.subscribe(event, fn, 'mazeRoom');
+            this._unsubs.push(() => eventBus.unsubscribe(event, fn, 'mazeRoom'));
+        };
+        on('stateManager:rawJsonDataLoaded', (payload) => {
+            this.rulesPayload = payload;
+            if (this.session) {
+                this._endSession();
+                this._say('A new world was loaded: press Build ROM to play it.');
+            }
+        });
+        on('stateManager:snapshotUpdated', (data) => {
+            if (data?.snapshot) this.session?.applySnapshot(data.snapshot);
+        });
+    }
+
+    _say(text, refusal = false) {
+        this.message = text;
+        this.refusal = refusal;
+        this.messageEl.textContent = text;
+        this.messageEl.classList.toggle('nes-maze-refusal', refusal);
+    }
+
+    /** The app adapter the session talks to (the dispatcher and gameState). */
+    _app() {
+        const dispatcher = this.getDispatcher();
+        return {
+            checkLocation: ({ locationName, regionName }) => {
+                dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
+            },
+            moveRegion: ({ sourceRegion, targetRegion, exitName }) => {
+                dispatcher?.publish?.('user:regionMove', { sourceRegion, targetRegion, exitName }, { initialTarget: 'bottom' });
+                // the dispatcher chain runs synchronously: the app's answer is where it has the player now
+                return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
+            },
+            goal: () => this._say('Goal reached.'),
+        };
+    }
+
+    /**
+     * Build the ROM of the loaded world and start it. `{ grantMode: 'held', autoplay: false }` is the tape row's:
+     * a fresh console that does not run until the tape drives it. Resolves to the session, or null when refused.
+     */
+    async buildRom({ grantMode = 'live', autoplay = true } = {}) {
+        if (this.building) return null;
+        this.building = true;
+        this.buildButton.disabled = true;
+        this._endSession();
+        this.lastRefusal = null;
+        this._say('Building the ROM…');
+        try {
+            const payload = this.rulesPayload ?? getLastRawJsonData();
+            const rules = payload?.rawJsonData;
+            if (!rules) throw new NesRomRefusal('no world is loaded: load a maze world first');
+            const player = String(payload.selectedPlayerInfo?.playerId ?? '1');
+            this.release = this.release ?? await fetchEngineRelease();
+            const rom = await buildNesRom({ rules, player, release: this.release });
+            await loadJsnes();
+            this.rom = rom;
+            this.session = createNesMazeSession({
+                rom: rom.bytes, built: rom.built, app: this._app(), grantMode, layout: this.release.layout,
+                onFrame: (b) => { this.fb = b; },
+            });
+            const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
+            if (snap) this.session.applySnapshot(snap);
+            this._setDownload(rom);
+            this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).`);
+            if (autoplay) this.start();
+            return this.session;
+        } catch (e) {
+            if (e instanceof NesRomRefusal) this.lastRefusal = e;
+            this._say(e instanceof NesRomRefusal ? `Cannot build: ${e.message}` : `Build failed: ${e.message}`, true);
+            if (!(e instanceof NesRomRefusal)) console.error('[nesMaze] build failed', e);
+            return null;
+        } finally {
+            this.building = false;
+            this.buildButton.disabled = false;
+            this._renderStatus();
+        }
+    }
+
+    _setDownload(rom) {
+        if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
+        this.downloadUrl = URL.createObjectURL(new Blob([rom.bytes], { type: 'application/octet-stream' }));
+        this.download.href = this.downloadUrl;
+        this.download.download = rom.fileName;
+        this.download.hidden = false;
+    }
+
+    _endSession() {
+        this.stop();
+        this.session = null;
+        this.saved = null;
+        this.fb = null;
+    }
+
+    start() {
+        if (!this.session || this.running) return;
+        this.running = true;
+        this.pauseButton.textContent = 'Pause';
+        this.lastTime = 0;
+        this.acc = 0;
+        const tick = (t) => {
+            if (!this.running) return;
+            if (this.lastTime) this.acc = Math.min(this.acc + (t - this.lastTime), FRAME_MS * 4);
+            else this.acc = FRAME_MS;
+            this.lastTime = t;
+            let n = 0;
+            while (this.acc >= FRAME_MS && n < 4) { this.session.frame(); this.acc -= FRAME_MS; n += 1; }
+            if (n) { this.draw(); this._renderStatus(); }
+            this.raf = requestAnimationFrame(tick);
+        };
+        this.raf = requestAnimationFrame(tick);
+    }
+
+    stop() {
+        this.running = false;
+        if (this.raf) cancelAnimationFrame(this.raf);
+        this.raf = null;
+        this.pauseButton.textContent = 'Play';
+        this._renderStatus();
+    }
+
+    draw() {
+        const b = this.fb;
+        if (!b) return;
+        for (let i = 0; i < NES_W * NES_H; i++) this.pixels[i] = 0xFF000000 | b[i];
+        this.ctx.putImageData(this.image, 0, 0);
+    }
+
+    reset() { if (this.session) { this.session.reset(); this._say('Reset.'); this._renderStatus(); } }
+    saveState() {
+        if (!this.session) return;
+        this.saved = this.session.saveState();
+        this._say(`State saved at frame ${this.saved.frames}.`);
+    }
+    loadState() {
+        if (!this.session || !this.saved) return;
+        this.session.loadState(this.saved);
+        this.draw();
+        this._say(`State loaded (frame ${this.saved.frames}).`);
+        this._renderStatus();
+    }
+
+    /** Release every held pad button (the keyboard left the panel). */
+    releaseKeys() { this.held.clear(); this.session?.setButtons([]); }
+
+    /** A key event for the pad. Returns true when it was one of the pad's keys (and it is consumed). */
+    handleKey(e, down) {
+        const button = keyButton(e.key);
+        if (!button) return false;
+        e.preventDefault();
+        e.stopPropagation();
+        if (down) this.held.add(button); else this.held.delete(button);
+        this.session?.setButtons([...this.held]);
+        return true;
+    }
+
+    /**
+     * Replay a tape through the panel (the in-app row): a fresh console in grantMode 'held', the tape's presses at
+     * their frames and each grant released when the AP state has given that item (polled; frames wait meanwhile).
+     */
+    async playTape(tape, { grantTimeoutMs = 10000, pollMs = 25 } = {}) {
+        const s = await this.buildRom({ grantMode: 'held', autoplay: false });
+        if (!s) return null;
+        const waitGrant = async (item) => {
+            const end = Date.now() + grantTimeoutMs;
+            while (Date.now() < end) {
+                if (s.heldGrants.includes(item)) return true;
+                this.draw();
+                this._renderStatus();
+                await new Promise((r) => setTimeout(r, pollMs));
+            }
+            return false;
+        };
+        const result = await s.playTape(tape, { waitGrant });
+        // after the tape: back to live play, with whatever the AP state gave that the tape never named
+        s.grantMode = 'live';
+        for (const id of [...s.heldGrants]) s.releaseGrant(id);
+        this.draw();
+        this._renderStatus();
+        return result;
+    }
+
+    _renderStatus() {
+        const s = this.session;
+        if (!s) {
+            const loaded = (this.rulesPayload ?? getLastRawJsonData())?.rawJsonData?.game_name;
+            this.statusEl.textContent = loaded ? `Loaded world: ${loaded}. Press Build ROM to play it as an NES ROM.` : 'No world loaded.';
+            for (const b of [this.pauseButton, this.resetButton, this.saveButton, this.loadButton]) b.disabled = true;
+            return;
+        }
+        for (const b of [this.pauseButton, this.resetButton, this.saveButton]) b.disabled = false;
+        this.loadButton.disabled = !this.saved;
+        const m = this.rom.built.manifest;
+        const locs = m.locations.filter((l) => !l.retired).length;
+        this.statusEl.textContent = [
+            `${m.game}  rom_id ${m.rom_id}  ${this.running ? 'running' : 'paused'}  frame ${s.frames}`,
+            `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${s.itemsProcessed()}/${s.host.received.length}${s.goal() ? '  GOAL' : ''}`,
+        ].join('\n');
+    }
+
+    destroy() {
+        this.stop();
+        for (const u of this._unsubs) u();
+        this._unsubs = [];
+        if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
+        this.downloadUrl = null;
+    }
+}

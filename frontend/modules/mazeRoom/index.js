@@ -142,6 +142,26 @@ export function register(registrationApi) {
         registrationApi.registerDispatcherSender('user:regionMove', 'bottom', 'first');
     }
 
+    // ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's view.
+    // Read at each region load (mazeRoomUI's syncView), so a switch takes effect at the next load, no restart.
+    if (typeof registrationApi.registerSettingsSchema === 'function') {
+        registrationApi.registerSettingsSchema({
+            type: 'object',
+            properties: {
+                view: {
+                    type: 'string',
+                    default: 'js',
+                    enum: ['js', 'nes'],
+                    label: 'View',
+                    description: "'js' (default) plays the maze in the panel's own canvas | 'nes' plays the loaded "
+                        + 'world as an NES ROM built in the browser (an emulator in place of the canvas, with Build '
+                        + 'ROM and a .nes download). A world the ROM cannot hold falls back to the JS view with a '
+                        + 'notice naming the room and the feature. Takes effect at the next region load.',
+                },
+            },
+        });
+    }
+
     // Make the maze discoverable by the substrate registry.
     if (!substrateRegistry.has(substrateRegistryEntry.id)) {
         substrateRegistry.register(substrateRegistryEntry);

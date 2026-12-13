@@ -93,6 +93,7 @@ import {
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
+import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
 import { placedTileKindDrift, placedTileKindRefusals } from './mazeTileKinds.js';
 import { drawMazeThings, mazeThingLines, thingAt } from './mazeThingOverlay.js';
@@ -156,6 +157,25 @@ const RETIRED_PARAMS_KEY = 'mazeRoom_params';
  * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
  */
 export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
+/**
+ * ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's VIEW setting.
+ * 'js' (the default) is the maze's own canvas and engine; 'nes' plays the loaded world as an NES ROM
+ * (`nesMaze/nesMazeView.js`) in place of the canvas. Read at each region load, so a switch takes effect at the
+ * next load with no panel restart. A world the NES feature check refuses falls back to 'js' with a notice naming
+ * the room and the feature (`MAZE_NES_FALLBACK_CLASS`).
+ */
+export const MAZE_VIEW_SETTING = 'moduleSettings.mazeRoom.view';
+export const MAZE_VIEWS = Object.freeze(['js', 'nes']);
+export const MAZE_NES_FALLBACK_CLASS = 'maze-room-nes-fallback';
+/** The one-line fallback notice for a refused NES build (`NesRomRefusal`, whose `missing` names room + feature). */
+export function nesFallbackNotice(refusal) {
+    const missing = Array.isArray(refusal?.missing) ? refusal.missing : [];
+    if (!missing.length) return `NES view unavailable (${refusal?.message ?? 'the ROM did not build'}); showing the JS view.`;
+    const first = missing[0];
+    const rooms = new Set(missing.map((m) => `${m.room}/${m.feature}`)).size;
+    return `NES view unavailable: room ${first.room} uses ${first.feature}`
+        + `${rooms > 1 ? ` (and ${rooms - 1} more room/feature pair${rooms > 2 ? 's' : ''})` : ''}; showing the JS view.`;
+}
 // Display / view settings: the view row's toggles, Edit mode and the
 // sections' folds.
 const LS_VIEW_KEY = 'mazeRoom_view';
@@ -230,6 +250,11 @@ export class MazeRoomUI {
         // continues to maintain in that mode (see mazeRoomEngine.js
         // step's inventoryOverride contract).
         this.externalInventory = null;
+        // ⛓ nes-maze-rom S5: the NES view while the `view` setting is 'nes' (null = the JS view), and the
+        // fallback notice when the NES build was refused.
+        this._nesView = null;
+        this._nesNotice = null;
+        this._viewSync = null;
         // Per-location pickup truth in playback mode. Tracks which
         // AP-canonical location names have been checked, so the
         // renderer can hide the item sprite for THIS tile when it's
@@ -439,6 +464,9 @@ export class MazeRoomUI {
             this.rootElement.className = 'maze-room-panel';
             this.rootElement.tabIndex = 0;
             this.rootElement.addEventListener('keydown', (e) => this._handleKeydown(e));
+            // ⛓ S5: the NES view's pad needs releases too; the JS engine has no keyup.
+            this.rootElement.addEventListener('keyup', (e) => { if (this._nesView) this._nesView.handleKey(e, false); });
+            this.rootElement.addEventListener('blur', () => this._nesView?.releaseKeys());
             this.outerWrapper.appendChild(this.rootElement);
 
             this._inactiveOverlay = new SubstrateInactiveOverlay({
@@ -480,6 +508,7 @@ export class MazeRoomUI {
         }
 
         this.render();
+        if (pending) this.syncView();
     }
 
     _subscribeToSnapshotUpdates() {
@@ -1827,6 +1856,52 @@ export class MazeRoomUI {
      */
     applyLoadedRegion(payload) {
         this._adoptLoadedRegion(payload);
+        this.syncView();
+    }
+
+    /**
+     * ⛓ S5: apply the `view` setting at a region load. 'nes': open the NES view (once; a region load the ROM's own
+     * exit caused keeps it) and build the loaded world's ROM if it has none; a refused build closes it again and
+     * leaves the fallback notice. 'js': close the NES view if open. Renders only when the view changed.
+     * Returns a promise (the in-app rows await it); concurrent calls share one run.
+     */
+    syncView() {
+        if (this._viewSync) return this._viewSync;
+        this._viewSync = (async () => {
+            let want = 'js';
+            try { want = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+            if (want !== 'nes') {
+                if (this._nesView || this._nesNotice) {
+                    this._closeNesView();
+                    this._nesNotice = null;
+                    this.render();
+                }
+                return;
+            }
+            if (!this._nesView) {
+                // loaded on first use: the JS view (and every node importer of this file) never pulls the emulator in
+                const { NesMazeView } = await import('../nesMaze/nesMazeView.js');
+                if (this._nesView || this._destroyed) return;
+                this._nesView = new NesMazeView({ getDispatcher: () => this.apis?.dispatcher ?? null, ownKeys: false });
+                this._nesNotice = null;
+                this.render();
+            }
+            const v = this._nesView;
+            if (v.session || v.building) return;
+            const session = await v.buildRom();
+            if (!session && v.lastRefusal && this._nesView === v) {
+                this._nesNotice = nesFallbackNotice(v.lastRefusal);
+                this._closeNesView();
+                this.render();
+            }
+        })().finally(() => { this._viewSync = null; });
+        return this._viewSync;
+    }
+
+    _closeNesView() {
+        if (!this._nesView) return;
+        this._nesView.destroy();
+        this._nesView = null;
     }
 
     _adoptLoadedRegion(payload, { skipRender = false } = {}) {
@@ -1969,6 +2044,8 @@ export class MazeRoomUI {
 
     getRootElement() { return this.outerWrapper ?? this.rootElement; }
     destroy() {
+        this._destroyed = true;
+        this._closeNesView();
         if (this._unsubSnapshot) { this._unsubSnapshot(); this._unsubSnapshot = null; }
         if (this._unsubPlaybackSnapshot) { this._unsubPlaybackSnapshot(); this._unsubPlaybackSnapshot = null; }
         if (this._unsubDiscoveryMode) { this._unsubDiscoveryMode(); this._unsubDiscoveryMode = null; }
@@ -2045,6 +2122,17 @@ export class MazeRoomUI {
     _renderNow() {
         if (!this.rootElement) return;
         this.rootElement.innerHTML = '';
+        // ⛓ S5: the NES view replaces the map and the JS engine's controls (one view at a time).
+        if (this._nesView) {
+            this.rootElement.appendChild(this._nesView.rootElement);
+            return;
+        }
+        if (this._nesNotice) {
+            const notice = document.createElement('div');
+            notice.className = MAZE_NES_FALLBACK_CLASS;
+            notice.textContent = this._nesNotice;
+            this.rootElement.appendChild(notice);
+        }
         // ⛓ maze-panel-s1-relayout — the map first, never folded; under it
         // the view row, the status line, the thing reading and Mana; then
         // the folding sections. A folded section's content is NOT built
@@ -2607,6 +2695,7 @@ export class MazeRoomUI {
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
     _onVisualizerRegionCross(crossing) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         this.currentRegionId = crossing.targetRegion;
         const fromLoop = this._loopsDrivenAction != null;
         this.apis?.dispatcher?.publish?.('user:regionMove', {
@@ -2618,6 +2707,7 @@ export class MazeRoomUI {
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         if (!exit?.targetRegion) return;
@@ -2666,6 +2756,7 @@ export class MazeRoomUI {
      * benign no-op.
      */
     _onVisualizerLocationCheck(locationName, itemId, regionId) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         if (!locationName) return;
@@ -4396,6 +4487,8 @@ export class MazeRoomUI {
     // --- Play ---
 
     _handleKeydown(e) {
+        // ⛓ S5: in the NES view every key is the pad's; the JS engine takes none (one view active at a time).
+        if (this._nesView) { this._nesView.handleKey(e, true); return; }
         if (!this.world || !this.state) return;
         // sdc-maze-cover-input: the covered maze takes no key. The GAME keys are still swallowed (the root has focus
         // here by construction), so an arrow does not scroll the panel under the notice instead.
@@ -5132,6 +5225,7 @@ export class MazeRoomUI {
      * No-ops outside playback mode (no AP snapshot to claim against).
      */
     _executeLocationCheckAction(locationName) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         if (!locationName) return;
         if (this.externalInventory === null) return;
         const dispatcher = this.apis?.dispatcher;
@@ -5151,6 +5245,7 @@ export class MazeRoomUI {
      * them, e.g. unstitched grid-edge exits).
      */
     _publishPlaybackEvents(oldPos, newPos) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         const events = detectStepEvents(this.world, oldPos, newPos, this.externalInventory);

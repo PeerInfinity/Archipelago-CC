@@ -79,8 +79,21 @@ In a world built with **Enable loop mode**, a **Mana** line appears: every step 
 
 The panel remembers fog, Seedling art, edit mode, and which sections you opened or folded.
 
+## The NES view
+
+The setting **Maze Room › View** (`js` by default) can be set to **nes**. At the next region load, the panel then plays the loaded world as an NES ROM, built in your browser, in place of its own canvas. Nothing else changes: checks, items, exits and the goal go to and from the same AP state as the JS view, and only one view plays at a time.
+
+- **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
+- **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
+- **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only).
+- Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
+- A world the ROM cannot hold (for example a room bigger than one screen, or one drawn with Seedling atlas art or using a mechanism the ROM does not have yet) shows the JS view instead, with one line naming the room and the feature.
+- When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
+
+To go back, set **View** to **js**. The canvas returns at the next region load.
+
 ## Learn more
 
 - Tutorials: [the Guided Tour](../guided-tour.md) and [Procgen: Sphere growth](../tutorials/procgen-sphere-growth.md).
 - [The procgen substrates](../../features/procgen-substrates.md).
-- For developers: [the maze substrate](../../developer/procgen/maze.md).
+- For developers: [the maze substrate](../../developer/procgen/maze.md); the NES view and the ROM: `frontend/modules/nesRom/README.md`.
