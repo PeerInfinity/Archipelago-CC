@@ -75,13 +75,19 @@ async function testMazeLabExportWorker(tc) {
       return tc.pollForCondition(() => lastRow() === compileRow(want), `${label}: the REPORT ran`, WAIT, 50);
     };
 
+    const paste = async (label) => {
+      const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+      doc().getElementById('labSetLoadNote').textContent = '';
+      doc().getElementById('labSetText').value = json(library);
+      doc().getElementById('labSetLoad').click();
+      const ok = await tc.pollForCondition(() => note() !== '' && S()?.library_id === library.library_id && S()?.mounted === true,
+        label, 30000, 50);
+      tc.reportCondition(label, !!ok);
+      return !!ok;
+    };
+
     // ── paste: the run starts at once ──
-    doc().getElementById('labSetText').value = json(library);
-    doc().getElementById('labSetLoad').click();
-    const held = await tc.pollForCondition(() => S()?.library_id === library.library_id && S()?.mounted === true,
-      'the SET arm holds the heavy one-room library', 30000, 50);
-    tc.reportCondition('the SET arm holds the heavy one-room library', !!held);
-    if (!held) return tc.getOverallResult();
+    if (!await paste('the SET arm holds the heavy one-room library')) return tc.getOverallResult();
     const running = await tc.pollForCondition(() => X()?.running, 'the export run started', WAIT, 20);
     tc.reportCondition(`the export run started in the worker (${json(X())})`, !!running);
 
@@ -128,6 +134,9 @@ async function testMazeLabExportWorker(tc) {
     doc().getElementById('editRoomClose').click();
     const closed = await tc.pollForCondition(() => S()?.openRoom === null, 'after Cancel: room 0 closes', WAIT, 50);
     tc.reportCondition('after Cancel: the page is usable (room 0 opens and closes)', !!opened && !!closed);
+    // ⛓ the close captures the room (`mazeLabCapture`), which may re-spell the payload and so move the atlas id's rooms
+    //   hash; the file is pasted again, so the record the lab holds is exactly the one rebuilt below for the CLI side
+    if (!await paste('the file pasted again (the record is the file\'s)')) return tc.getOverallResult();
 
     // ── 3. REPORT restarts; the settle re-runs REPORT by itself, once, and starts no new run ──
     const t0 = performance.now();
@@ -162,7 +171,13 @@ async function testMazeLabExportWorker(tc) {
     const door = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => record });
     const cli = derivation.rulesJsonOf({ record: () => record, ops: () => [] }, {}, { compileRegionAtlas: door.compileRegionAtlas });
     tc.reportCondition('rules.json equals the export\'s own function (the CLI\'s path, through the lab\'s atlas door), byte for byte', json(rules) === json(cli.rules));
-    if (json(rules) !== json(cli.rules)) tc.log(`lab ${json(rules).length} B vs cli ${json(cli.rules).length} B`, 'warn');
+    if (json(rules) !== json(cli.rules)) {
+      const a = json(rules);
+      const b = json(cli.rules);
+      let k = 0;
+      while (k < a.length && a[k] === b[k]) k += 1;
+      tc.log(`lab ${a.length} B vs cli ${b.length} B; first difference at ${k}: lab "${a.slice(Math.max(0, k - 60), k + 60)}" · cli "${b.slice(Math.max(0, k - 60), k + 60)}"`, 'warn');
+    }
     const verdicts = (rules?.provenance?.['1']?.hand_rules ?? []).map((h) => h.verdict);
     tc.assertEqual('the nine hand rules are verified (no clock: never "unverified: time")', json(Array(9).fill('verified')), json(verdicts));
   } catch (e) {
