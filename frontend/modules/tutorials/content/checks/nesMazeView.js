@@ -21,23 +21,61 @@ const PLAYING = '3';
 const view = { ...MAZE, selector: '.nes-maze-view' };
 const buildButton = { ...MAZE, selector: '.nes-maze-view .nes-maze-build' };
 const download = { ...MAZE, selector: '.nes-maze-view a.nes-maze-download' };
-/** A frame is ~17 ms; a press is held for a few frames and released for a few (the ROM reads a press as an edge). */
-const HOLD_MS = 80;
+/**
+ * A press is held for FRAMES, never wall time: the ROM steps on a pad EDGE that it polls in a frame, and a page that
+ * gets few animation frames (after a heavy predecessor row in a batch) can run no frame inside a fixed wall-clock
+ * hold, which loses the press (found in the feature-checks batch at S6's first tip; solo it passed). So a key is
+ * held until the console shows what it does, then released for RELEASE_FRAMES console frames, so that the next
+ * press is a new edge.
+ */
+const PRESS_TIMEOUT_MS = 5000;
+const RELEASE_FRAMES = 3;
 const KEYS = Object.freeze({ N: 'ArrowUp', E: 'ArrowRight', S: 'ArrowDown', W: 'ArrowLeft' });
 const STEP = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mirror = (ctx) => ctx.query(view)?.dataset ?? {};
-const playing = (ctx) => mirror(ctx).romState === PLAYING && Boolean(mirror(ctx).room);
+const frames = (ctx) => Number(mirror(ctx).frames);
+const playing = (ctx) => mirror(ctx).romState === PLAYING && Boolean(mirror(ctx).room) && mirror(ctx).running === '1';
+/** Where the keys go: the Maze panel's focusable root that hosts the view (what a click on the NES screen focuses). */
+const keyTarget = (ctx) => { const v = ctx.query(view); return v?.closest('[tabindex]') ?? v; };
+const describe = (el) => (el ? `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}` : 'none');
 
-/** One press of `key` on the view (keydown, held, keyup, released). */
-async function press(ctx, key) {
-    const el = ctx.query(view);
-    if (!el) throw new Error('the NES view is not on the page');
-    el.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
-    await sleep(HOLD_MS);
-    el.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
-    await sleep(HOLD_MS);
+/** Give the Maze panel the key focus, as a click on the NES screen does: the row's own state, never inherited. */
+function focusKeys(ctx) {
+    const t = keyTarget(ctx);
+    if (!t) throw new Error('the NES view is not on the page');
+    t.focus?.();
+}
+
+/**
+ * One press of `key`: keydown, held until `until()` holds (the console shows the press), keyup, then released for
+ * RELEASE_FRAMES console frames. A press the console never shows fails, naming the frames it was held, the focus
+ * and how many times the key target lost the focus meanwhile (a blur releases every held button).
+ */
+async function press(ctx, key, until, what) {
+    const t = keyTarget(ctx);
+    if (!t) throw new Error('the NES view is not on the page');
+    let blurs = 0;
+    const onBlur = () => { blurs += 1; };
+    t.addEventListener('blur', onBlur);
+    const from = frames(ctx);
+    t.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    let ok;
+    try {
+        ok = await ctx.waitFor(until, PRESS_TIMEOUT_MS);
+    } finally {
+        t.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
+        t.removeEventListener('blur', onBlur);
+    }
+    if (!ok) {
+        const m = mirror(ctx);
+        throw new Error(`${what}: not shown while ${key} was held for ${frames(ctx) - from} frames (${PRESS_TIMEOUT_MS} ms; `
+            + `romState ${m.romState}, running ${m.running}, at ${m.x},${m.y}, focus ${describe(document.activeElement)}, blurs ${blurs})`);
+    }
+    const released = frames(ctx);
+    if (!(await ctx.waitFor(() => frames(ctx) >= released + RELEASE_FRAMES, PRESS_TIMEOUT_MS))) {
+        throw new Error(`${key} released: the console ran ${frames(ctx) - released} of ${RELEASE_FRAMES} frames in ${PRESS_TIMEOUT_MS} ms`);
+    }
 }
 
 /**
@@ -81,12 +119,12 @@ async function walkToItem(ctx) {
     let x = Number(m.x), y = Number(m.y);
     const path = pathToNearestItem(payload, x, y);
     if (!path) throw new Error(`no item reachable on foot in ${m.room} from (${x},${y})`);
+    focusKeys(ctx);
     for (const d of path) {
         const [dx, dy] = STEP[d];
-        await press(ctx, KEYS[d]);
-        x += dx; y += dy;
-        const ok = await ctx.waitFor(() => Number(mirror(ctx).x) === x && Number(mirror(ctx).y) === y, 2000);
-        if (!ok) throw new Error(`the player did not reach (${x},${y}) after ${KEYS[d]} (it is at ${mirror(ctx).x},${mirror(ctx).y})`);
+        const tx = x + dx, ty = y + dy;
+        await press(ctx, KEYS[d], () => Number(mirror(ctx).x) === tx && Number(mirror(ctx).y) === ty, `the step to (${tx},${ty})`);
+        x = tx; y = ty;
     }
 }
 
@@ -136,7 +174,7 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                     step: {
                         id: 'menu-open',
                         text: 'Press **Enter** (the NES **Start** button): the **pause menu** fills the screen with every item kind you hold, one picture each, in item order, no counts. The arrows do nothing while it is open; items that arrive meanwhile still appear in it.',
-                        run: (ctx) => press(ctx, 'Enter'),
+                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '1', 'the menu opening'); },
                         done: (ctx) => mirror(ctx).menuOpen === '1' && Number(mirror(ctx).heldKinds) >= 1,
                         doneTimeoutMs: 10000,
                     },
@@ -145,7 +183,7 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                     step: {
                         id: 'menu-close',
                         text: 'Press **Enter** again: the menu closes and the room comes back as it was.',
-                        run: (ctx) => press(ctx, 'Enter'),
+                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '0', 'the menu closing'); },
                         done: (ctx) => mirror(ctx).menuOpen === '0' && playing(ctx),
                         doneTimeoutMs: 10000,
                     },

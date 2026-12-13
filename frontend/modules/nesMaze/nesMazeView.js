@@ -326,13 +326,16 @@ export class NesMazeView {
     /**
      * data-* mirrors of the console on the view's root (nes-maze-rom S6): what a scripted walk (the "NES maze view"
      * feature check) reads, since content files import nothing from the app. Nothing is drawn from them.
-     * data-room / data-x / data-y: the player's place (mailbox); data-rom-state; data-menu-open: the pause menu is up
+     * data-room / data-x / data-y: the player's place (mailbox); data-rom-state; data-frames: the console's frame count and
+ * data-running: the frame loop is on (a scripted press is held for FRAMES, not wall time); data-menu-open: the pause menu is up
      * (debug mirror menu_open, engine 0.6.0); data-held-kinds: item ids with a count ≥ 1 in the ROM's inventory.
      */
     _mirrorState(s) {
         const d = this.rootElement.dataset;
         const p = s.place();
         d.romState = String(s.romState());
+        d.frames = String(s.frames);
+        d.running = this.running ? '1' : '0';
         d.room = p.region ?? '';
         d.x = String(p.x);
         d.y = String(p.y);
