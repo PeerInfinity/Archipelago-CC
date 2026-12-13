@@ -139,6 +139,35 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
     });
 });
 
+describe('AN-SKIPOBS-1: the visits each observation rests on (observationVisits)', () => {
+    const want = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD });
+    it('per `from` entry, by the same resolution as its loop: a present entry, a fact in a visit file, {any}, {doubted}; the story and {solved} none', () => {
+        const on = (id) => want.observationVisits.get(id);
+        expect(on('o.found')).toEqual([['watch']]);
+        expect(on('o.empty')).toEqual([['foyer']]);
+        expect(on('o.card')).toEqual([['office', 'booth'], ['office'], ['office']]);
+        expect(on('o.two_ways')).toEqual([null]);
+        expect(on('o.who_how')).toEqual([null]);
+        const doubted = closingFilm.observations.find((o) => list1(o.from).some((e) => e?.doubted));
+        expect(on(doubted.id)).toHaveLength(1);
+        expect(on(doubted.id)[0]).toHaveLength(1);
+        expect([...want.observationVisits.keys()].sort()).toEqual(closingFilm.observations.map((o) => o.id).sort());
+    });
+    it('{reasoned}: every premise and `of` part; null when any part rests on no visit', () => {
+        const caseFiles = [{ id: 'a', visit: {} }, { id: 'b', visit: {} }];
+        const facts = [{ id: 'f.a', para: 'a:1' }, { id: 'f.b', para: 'b:1' }, { id: 'f.main', para: 2 }];
+        const got = expectedFirstLoops({ caseFiles, facts, observations: [
+            { id: 'o.r', from: [{ reasoned: true, premises: ['f.a'], of: ['f.b'] }] },
+            { id: 'o.rs', from: [{ reasoned: true, premises: ['f.a', { solved: 'q.x' }], of: ['f.b'] }] },
+            { id: 'o.rm', from: [{ reasoned: true, premises: ['f.main'], of: ['f.b'] }] },
+        ] }).observationVisits;
+        expect(got.get('o.r')).toEqual([['a', 'b']]);
+        expect(got.get('o.rs')).toEqual([null]);
+        expect(got.get('o.rm')).toEqual([null]);
+    });
+});
+const list1 = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
 describe('AN-REC-6: the source kinds and the mismatch text', () => {
     const caseFiles = [{ id: 'a', visit: {} }, { id: 'b', visit: {} }, { id: 'plain' }];
     const facts = [
