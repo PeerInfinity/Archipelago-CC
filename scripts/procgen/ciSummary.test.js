@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import {
     batteryCompleteness, CI_DONE_MARK, CI_PLANNED_MARK, decideAlreadyGreen, GATE_JOB, GUARD_JOB, gateVerdicts, parseGateLines, parseGateMsLines, pickGateRuns,
     pickSuiteRun, pickVitestJob, shardNoteIn, SUITE_SHARD_JOB, SUITE_SLOW_JOB, suiteJobs,
-    sumSummaries, suitePassed, TRAIN_SHARD_JOB, trainTierPassed, VITEST_JOB,
+    EXIT_NO_ANSWER, skippedSuiteRefusal, sumSummaries, suitePassed, TRAIN_SHARD_JOB, trainTierPassed, VITEST_JOB,
 } from './ciSummary.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -711,5 +711,37 @@ describe('unittests_frontend.yml — every gate battery is checked complete', ()
             expect(c).toContain("grep -aq '^## CI-DONE |' /tmp/gates.log");
             expect(c).toContain('exit 1');
         }
+    });
+});
+
+describe('skippedSuiteRefusal — `--run=` naming a run whose suite was SKIPPED', () => {
+    const job = (name, conclusion) => ({ id: name, name, status: 'completed', conclusion });
+    const SKIPPED_FAMILY = [job('Same SHA already green?', 'skipped'),
+        job('Train-tier Vitest (shard 1/3)', 'success'),
+        job('JavaScript Unit Tests (Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped'),
+        job('JavaScript Unit Tests (slow Vitest)', 'skipped')];
+    const SHA = 'c'.repeat(40);
+    const run = (event, headBranch) => ({ databaseId: 123, headSha: SHA, status: 'completed',
+        conclusion: 'success', event, headBranch });
+
+    it('⛔ a train_only workflow_dispatch: exit 4, named by its event, pointing at the by-SHA reader', () => {
+        const r = skippedSuiteRefusal(run('workflow_dispatch', 'some-slice'), suiteJobs(SKIPPED_FAMILY));
+        expect(EXIT_NO_ANSWER).toBe(4);
+        expect(r.exit).toBe(4);
+        expect(r.message).toContain('run 123 (workflow_dispatch on some-slice, success)');
+        expect(r.message).toContain('SKIPPED');
+        expect(r.message).toContain(`node scripts/procgen/ci-vitest-summary.mjs ${SHA}`);
+    });
+
+    it('⛔ a main push the same-SHA guard skipped: the same refusal, its own event', () => {
+        const jobs = SKIPPED_FAMILY.map((j) => (j.name.startsWith('Same SHA') ? { ...j, conclusion: 'success' } : j));
+        const r = skippedSuiteRefusal(run('push', 'main'), suiteJobs(jobs));
+        expect(r.exit).toBe(4);
+        expect(r.message).toContain('(push on main, success)');
+    });
+
+    it('a run whose suite RAN is not refused here (its numbers are read)', () => {
+        const ran = [job('JavaScript Unit Tests (Vitest shard 1/1)', 'success'), job('JavaScript Unit Tests (slow Vitest)', 'success')];
+        expect(skippedSuiteRefusal(run('push', 'main'), suiteJobs(ran))).toBeNull();
     });
 });
