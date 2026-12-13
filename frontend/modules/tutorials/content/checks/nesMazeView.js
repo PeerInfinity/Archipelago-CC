@@ -40,6 +40,15 @@ const playing = (ctx) => mirror(ctx).romState === PLAYING && Boolean(mirror(ctx)
 const keyTarget = (ctx) => { const v = ctx.query(view); return v?.closest('[tabindex]') ?? v; };
 const describe = (el) => (el ? `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}` : 'none');
 
+/**
+ * Each press's record, for the cause of a lost press (nes-3 ask at S6's fix): `key held=<frames>f/<ms>ms
+ * release=<frames>f/<ms>ms`, one `[nes-maze-press]` console line per step (the run log carries the page console).
+ */
+const pressLog = [];
+const flushPresses = (step) => {
+    if (pressLog.length) console.log(`[nes-maze-press] ${step}: ${pressLog.splice(0).join(', ')}`);
+};
+
 /** Give the Maze panel the key focus, as a click on the NES screen does: the row's own state, never inherited. */
 function focusKeys(ctx) {
     const t = keyTarget(ctx);
@@ -59,6 +68,7 @@ async function press(ctx, key, until, what) {
     const onBlur = () => { blurs += 1; };
     t.addEventListener('blur', onBlur);
     const from = frames(ctx);
+    const t0 = performance.now();
     t.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
     let ok;
     try {
@@ -67,13 +77,18 @@ async function press(ctx, key, until, what) {
         t.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, cancelable: true }));
         t.removeEventListener('blur', onBlur);
     }
+    const held = `${key} held=${frames(ctx) - from}f/${Math.round(performance.now() - t0)}ms`;
     if (!ok) {
+        pressLog.push(`${held} NOT SHOWN`);
         const m = mirror(ctx);
         throw new Error(`${what}: not shown while ${key} was held for ${frames(ctx) - from} frames (${PRESS_TIMEOUT_MS} ms; `
             + `romState ${m.romState}, running ${m.running}, at ${m.x},${m.y}, focus ${describe(document.activeElement)}, blurs ${blurs})`);
     }
     const released = frames(ctx);
-    if (!(await ctx.waitFor(() => frames(ctx) >= released + RELEASE_FRAMES, PRESS_TIMEOUT_MS))) {
+    const t1 = performance.now();
+    const rel = await ctx.waitFor(() => frames(ctx) >= released + RELEASE_FRAMES, PRESS_TIMEOUT_MS);
+    pressLog.push(`${held} release=${frames(ctx) - released}f/${Math.round(performance.now() - t1)}ms`);
+    if (!rel) {
         throw new Error(`${key} released: the console ran ${frames(ctx) - released} of ${RELEASE_FRAMES} frames in ${PRESS_TIMEOUT_MS} ms`);
     }
 }
@@ -116,10 +131,18 @@ async function walkToItem(ctx) {
     const m = mirror(ctx);
     const payload = rules.preset_sidecars?.['1']?.[m.room]?.playable_payload;
     if (!payload) throw new Error(`no maze payload for room ${m.room}`);
-    let x = Number(m.x), y = Number(m.y);
+    const x = Number(m.x), y = Number(m.y);
     const path = pathToNearestItem(payload, x, y);
     if (!path) throw new Error(`no item reachable on foot in ${m.room} from (${x},${y})`);
     focusKeys(ctx);
+    try {
+        await walkPath(ctx, path, x, y);
+    } finally {
+        flushPresses('walk');
+    }
+}
+
+async function walkPath(ctx, path, x, y) {
     for (const d of path) {
         const [dx, dy] = STEP[d];
         const tx = x + dx, ty = y + dy;
@@ -174,7 +197,7 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                     step: {
                         id: 'menu-open',
                         text: 'Press **Enter** (the NES **Start** button): the **pause menu** fills the screen with every item kind you hold, one picture each, in item order, no counts. The arrows do nothing while it is open; items that arrive meanwhile still appear in it.',
-                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '1', 'the menu opening'); },
+                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '1', 'the menu opening').finally(() => flushPresses('menu-open')); },
                         done: (ctx) => mirror(ctx).menuOpen === '1' && Number(mirror(ctx).heldKinds) >= 1,
                         doneTimeoutMs: 10000,
                     },
@@ -183,7 +206,7 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                     step: {
                         id: 'menu-close',
                         text: 'Press **Enter** again: the menu closes and the room comes back as it was.',
-                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '0', 'the menu closing'); },
+                        run: (ctx) => { focusKeys(ctx); return press(ctx, 'Enter', () => mirror(ctx).menuOpen === '0', 'the menu closing').finally(() => flushPresses('menu-close')); },
                         done: (ctx) => mirror(ctx).menuOpen === '0' && playing(ctx),
                         doneTimeoutMs: 10000,
                     },
