@@ -83,10 +83,15 @@ import { CONTACT_FIDELITY, contactFidelityStamp, normalizeContactFidelity, withC
 import { axeDodgeAskStamp, withAxeDodgeAsk } from './axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, dashOnlyWindowStamp, withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { dashShapeRead, dashShapeStamp, withDashShape } from './dashShapeHook.js';
+// ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not read): the arm's cut series
+import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, WALL_LANE_LEASH_STALL_SELECT,
+    leashCutBudget, leashSeriesAsks, withWallLaneLeashSelect } from './wallLaneLeashStall.js';
 // ⛓ seedling-js-held-retry — the wasm page's held-retry policy, IMPORTED (never copied): the factor, the "once" bound
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
 export const MAX_REFUTATIONS = 3;
@@ -344,7 +349,7 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
         // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
-        return (site) => {
+        return withUnitsLeft((site) => {
             const n = work.tick();
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
@@ -352,14 +357,25 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
-        };
+        }, () => budgetWork - work.units);
     }
-    return (site) => {
+    return withUnitsLeft((site) => {
         const n = work.tick();
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
-    };
+    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units);
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`) — a pass deadline's READ of what it has left:
+ * `shouldStop.unitsLeft()` = the units before its nearest work bound trips (the budget, or the window when it counts
+ * every ask). Asking it spends nothing and decides nothing here; the solver reads it only inside `PIT_LANDING_PICK`
+ * (OFF) to give each sibling pit attempt a share (`pitLandingPick.pitSiblingShare`).
+ */
+function withUnitsLeft(shouldStop, left) {
+    Object.defineProperty(shouldStop, 'unitsLeft', { value: () => Math.max(0, left()) });
+    return shouldStop;
 }
 
 /** ⛓ SHOULD-STOP — the deadline a pass's answer tripped (`solveSegment`'s `deadline`), or null. */
@@ -575,7 +591,8 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
     const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
     const stopAt = budgeted ? Math.min(budgetWork, w0 + upgradeWindowWork(budgetWork, windowWork)) : null;
     let cut = null;
-    const shouldStop = budgeted ? () => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; } : null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; },
+        () => stopAt - work.units) : null;
     const { live: _live, ...rest } = tape;
     const run = replayTape({ staging: rest.staging, perTick: rest.perTick, levelSource: rest.levelSource,
         scratchPersistence: rest.scratchPersistence ?? false, equips: rest.equips ?? null, holds: rest.holds ?? null,
@@ -686,7 +703,8 @@ export function standBombsPass({ tape, pass, budgetWork = null, work = createWor
     const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
     if (PRESS_KILL_STRIKE_BOMBS.enabled) return { answer: null, row: { pass: 'stand-bombs', ok: false, kind: 'skipped', ticks: null, ms: 0 } };
     let cut = null;
-    const shouldStop = budgeted ? () => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; } : null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; },
+        () => budgetWork - work.units) : null;
     const one = withPressKillStrikeBombs(true, () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode,
         adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS })));
     const hitless = one.ok && !one.plan.deadline && planTakesHit(one.plan) === false;
@@ -851,6 +869,10 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
+    if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
+        return leashCutSeries(request, { passes, onPass, clock });
+    }
     let best = null;
     let last = null;
     const rows = [];
@@ -873,13 +895,24 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
         // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
+        const starved0 = PIT_LANDING_PICK_COUNTS.starved;
         const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
         answer.pass = p.pass;
+        // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
+        // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget
+        // (`budgetCut`), and the answer says why (`pitStarved`: the page's held retry runs this pass again).
+        const pitStarved = shouldStop !== null && answer.ok && PIT_LANDING_PICK.enabled
+            && PIT_LANDING_PICK_COUNTS.starved !== starved0;
+        if (pitStarved) {
+            answer.pitStarved = true;
+            limit.first ??= 'budget';
+        }
         if (answer.ok) answer.plan.pass = p.pass;
         const tripped = deadlineOf(answer);
         rows.push({ pass: p.pass, ok: answer.ok, kind: answer.kind ?? null, ticks: answer.ok ? answer.plan.solution.length : null,
             ms: Math.round(clock() - t0), ...(shouldStop ? { work: work.units - w0 } : {}),
             ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}),
+            ...(pitStarved ? { pitStarved: true, limit: limit.first } : {}),
             ...(answer.ok && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) });
         last = answer;
         if (betterAnswer(best, answer)) best = answer;
@@ -943,6 +976,47 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     best ??= last ?? { ok: false, kind: 'refusal', message: 'no solver pass ran' };
     const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, ON only; `wallLaneLeashStall.js` § L102 CLOCK) — the request
+ * solved with the arm disarmed; a refusal whose ladder reached the arm then asks the arm's cuts in order (`skip` 0, 1,
+ * … `cuts`-1), each a whole `solveAnytime` of the request, all on one more budget the request's size
+ * (`leashCutBudget`). The first plan is the answer; a try whose arm kept no cut ends the series. Every row carries `leash` (`off`, or the cut's index); `onPass` hears the first solve
+ * only (the page's provisional plan and its held-retry pass count are that solve's).
+ */
+function leashCutSeries(request, { passes, onPass, clock }) {
+    const counts = WALL_LANE_LEASH_STALL_COUNTS;
+    const reachable0 = counts.reachable;
+    const off = withWallLaneLeashSelect({ armed: false }, () => solveAnytime(request, { passes, onPass, clock }));
+    counts.solves += 1;
+    if (!leashSeriesAsks(off, counts.reachable - reachable0)) return off;
+    const rows = (off.passes ?? []).map((r) => ({ ...r, leash: 'off' }));
+    const budgetWork = request.budgetWork ?? null;
+    let spent = 0;
+    for (let skip = 0; skip < WALL_LANE_LEASH_STALL_RUNG.cuts; skip += 1) {
+        const left = leashCutBudget(budgetWork, spent, skip, WALL_LANE_LEASH_STALL_RUNG.cuts);
+        if (left === 0) break;
+        const kept0 = counts.kept;
+        const on = withWallLaneLeashSelect({ armed: true, skip },
+            () => solveAnytime(left === null ? request : { ...request, budgetWork: left }, { passes, clock }));
+        counts.solves += 1;
+        const work = on.work ?? on.plan?.work ?? 0;
+        spent += work;
+        counts.work += work;
+        // a try's budget cut is the series' own (`leashLimit`), not the ladder's: the held retry reads the ladder's alone
+        rows.push(...(on.passes ?? on.plan?.passes ?? []).map(({ limit, ...r }) => ({ ...r, leash: skip,
+            ...(limit !== undefined ? { leashLimit: limit } : {}) })));
+        if (counts.kept === kept0) break; // the arm kept no cut: there is no next one
+        counts.cutTried += 1;
+        if (on.ok) {
+            counts.cutSolved += 1;
+            const total = (off.work ?? 0) + spent;
+            return { ...on, passes: rows, ...(budgetWork !== null ? { work: total } : {}),
+                plan: { ...on.plan, passes: rows, leashCut: skip, ...(budgetWork !== null ? { work: total } : {}) } };
+        }
+    }
+    return { ...off, passes: rows, ...(budgetWork !== null ? { work: (off.work ?? 0) + spent } : {}) };
 }
 
 /**

@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { ANYTIME_PASSES, betterAnswer, budgetCut, passesAfter, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { expiryAction, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
 import { hitPlanHeldOpen } from './hitPlanRetry.js';
+import { pitStarvedHeldOpen } from './pitLandingPick.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
@@ -35,6 +36,7 @@ export function answeredOf(res, passes) {
     for (const r of (res.passes ?? []).slice(0, passes.length)) {
         if (!r.ok && r.deadline) break;
         if (hitPlanHeldOpen({ ok: r.ok, plan: { modelHits: r.modelHits } })) break;
+        if (pitStarvedHeldOpen({ ok: r.ok, pitStarved: r.pitStarved === true })) break; // ⛓ PIT HITLESS COST
         n += 1;
     }
     return n;
