@@ -208,7 +208,7 @@ import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.
 import { tentacleWeaponArm } from './tbWeaponArms.js';
 // ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, OFF).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
-// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, OFF).
+// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, ON by default).
 import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
