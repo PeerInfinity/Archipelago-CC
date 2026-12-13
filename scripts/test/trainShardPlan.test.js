@@ -56,6 +56,11 @@ describe('the committed train tier', () => {
         for (const f of shards.flatMap((s) => s.unpriced)) console.log(`::warning title=train shard plan::no cost row in scripts/test/train-shard-costs.json: ${f}`);
     });
 
+    // ⚖ the maintainer 2026-12-13, "Refresh + 5 shards" (was three, ⚖ 2026-11-08).
+    it('the workflow runs the train tier as five shards', () => {
+        expect(matrixLength()).toBe(5);
+    });
+
     it('the workflow runs the planner with the matrix-derived k/N, and stays out of the suite family', () => {
         const job = trainJob();
         expect(job).toContain('node scripts/test/run-train-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
