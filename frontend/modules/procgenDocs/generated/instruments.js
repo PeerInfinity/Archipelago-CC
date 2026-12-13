@@ -25092,7 +25092,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
+            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TRUSTED STAMP** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
             "path": "scripts/procgen/verify-hand-rules.mjs"
         },
         {

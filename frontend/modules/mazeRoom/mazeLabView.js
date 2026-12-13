@@ -97,6 +97,9 @@ import {
     handRuleDraftAt, handRuleReasonText, handRuleRowsOf, provenanceHandRulesOf, roomVerdictOf, runHandRuleCheck,
     withHandRule, withoutHandRule,
 } from './mazeHandRuleTool.js';
+import {
+    EXPORT_CANCEL_LABEL, EXPORT_PENDING_TEXT, createExportDerivations, exportProgressText, handRuleVerdictsOfResult,
+} from './mazeExportDerivations.js';
 import RuleTreeEditor from '../apworldEditor/ruleTreeEditor.js';
 import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
@@ -553,7 +556,13 @@ export function main() {
      * Declared here, before any render can read them.
      */
     const handTool = { armed: false, room: null, draft: null, isNew: false, editor: null, refusal: null, key: null };
-    const handCheck = { run: null, record: null, result: null, checking: false, error: null };
+    const handCheck = { record: null, result: null, checking: false, error: null };
+    /**
+     * ⛓⛓ lab-maze-export-worker — **THE SET'S EXPORT, IN ONE WARM WORKER** (`mazeExportDerivations.js`). Created with the
+     * first SET-arm mount; every set change starts a run, the set binding reads the result (REPORT, the doors, the rule
+     * targets), and the hand badges read the SAME result. Nothing derives the export on this thread.
+     */
+    let exportRuns = null;
     const handFull = new Map();
     let handListKey = null;
     let handDownloadNote = null;
@@ -3023,6 +3032,7 @@ export function main() {
                 })
                 : mazeSetBindings({
                     rulesSchema,
+                    exportDerivations: ensureExportRuns(),
                     drawRoomStill: makeDrawRoomStill(),
                     blankSize: () => ({
                         width: Number($('editSetNewW').value),
@@ -3068,7 +3078,7 @@ export function main() {
              * fires once per applied op, and `render()` fires on every hover.
              */
             onSetChange: ({ why } = {}) => {
-                enableSetControls(); fillDoorSelects(); scheduleHandVerify(); render(); libraryChanged(why);
+                enableSetControls(); fillDoorSelects(); scheduleExport(); render(); libraryChanged(why);
             },
             /**
              * ⛓⛓ MAZE WORLD MAP (step A) — **THE MAP, FOR A LIBRARY; THE STRIP, FOR A WORLD.** One provider per
@@ -3089,7 +3099,7 @@ export function main() {
         // ⛓ F7: a new document — the old one's checks are dropped, this one's hand rules are checked, S15 is wired.
         cancelHandFull();
         handDownloadNote = null;
-        scheduleHandVerify();
+        scheduleExport();
         installHandDownloadNote();
         /**
          * ⛔ AND THE PAGE'S READOUT IS REDRAWN AFTER THE MOUNT, not only before
@@ -3696,34 +3706,93 @@ export function main() {
     const handPayloadOf = (room) => (heldWorld || !setSession || room === null ? null
         : setSession.record()?.library?.entries?.[room]?.payload ?? null);
 
+    /** ⛓ lab-maze-export-worker: the page's export runs (one warm worker), made once, on the first SET-arm mount. */
+    function ensureExportRuns() {
+        exportRuns ??= createExportDerivations({
+            workerUrl: new URL('./mazeExportWorker.js', import.meta.url),
+            onSettled: exportSettled,
+            onProgress: showExportProgress,
+        });
+        return exportRuns;
+    }
+
     /**
-     * ⛓ VERIFY-ON-SAVE: every change of the set record that holds a hand rule re-runs the export's check IN THE WORKER
-     * (default options: the export's own budget; a trusted stamp is trusted). A newer record cancels the older run.
+     * ⛓ The progress line (⚖ the maintainer 5ba9428d): written from the worker's posts and once a second while a run
+     * goes (the seconds keep moving through a long single step). Touches only its own span — no render, no focus.
      */
-    function scheduleHandVerify() {
-        const record = !heldWorld && setSession ? setSession.record() : null;
-        if (record === handCheck.record) return;
-        handCheck.record = record;
-        handCheck.run?.cancel();
-        handCheck.run = null;
+    let progressTimer = null;
+    function showExportProgress() {
+        const span = $('editSetExportProgress');
+        const now = params.source === SOURCES.SET ? exportRuns?.progress() : null;
+        const text = now ? exportProgressText(now.progress, now.seconds) : '';
+        if (span) {
+            span.textContent = text;
+            span.hidden = text === '';
+        }
+        if (now && progressTimer === null) {
+            progressTimer = setTimeout(() => { progressTimer = null; showExportProgress(); }, 1000);
+        }
+    }
+
+    /** ⛓ REPORT again (counted: `autoReports` in the readout), as its button does (the mount's own `runReport` + `render`), without a set-change event. */
+    let autoReports = 0;
+    const rerunReport = () => {
+        if (!setUi) return;
+        autoReports += 1;
+        setUi.runReport();
+        setUi.render();
+    };
+
+    /** Does the visible REPORT show the export still being worked out? */
+    const reportIsPending = () => (setUi?.report()?.rows ?? [])
+        .some((r) => r.kind === 'compile' && r.text === EXPORT_PENDING_TEXT);
+
+    /** ⛓ The hand badges, off the export run's result for the held record (the SAME run the report reads). */
+    function syncHandFromExport() {
+        const record = handCheck.record;
         const any = (record?.library?.entries ?? []).some((e) => handRulesOf(e?.payload).length > 0);
-        if (!any) {
+        if (!record || !exportRuns || !any) {
             handCheck.result = null;
             handCheck.checking = false;
             handCheck.error = null;
             return;
         }
-        handCheck.checking = true;
-        const run = runHandRuleCheck(record, {}, { workerUrl: HAND_WORKER_URL() });
-        handCheck.run = run;
-        run.promise.then((answer) => {
-            if (handCheck.run !== run || answer?.cancelled) return;
-            handCheck.run = null;
-            handCheck.checking = false;
-            handCheck.error = answer?.error ?? null;
-            handCheck.result = answer?.error ? null : answer;
-            render();
-        });
+        const status = exportRuns.statusOf(record);
+        handCheck.checking = status === 'running' || status === 'none';
+        handCheck.error = status === 'failed' ? exportRuns.failureOf(record) : null;
+        handCheck.result = status === 'done' ? handRuleVerdictsOfResult(exportRuns.peek(record)) : null;
+    }
+
+    /**
+     * ⛓ EVERY CHANGE OF THE SET RECORD starts its export run (a newer record terminates an older run). The hand-rule
+     * badges and the REPORT both read that run: one derivation per change, never two.
+     */
+    function scheduleExport() {
+        const record = !heldWorld && setSession ? setSession.record() : null;
+        if (record === handCheck.record) return;
+        handCheck.record = record;
+        if (record && !heldWorld) ensureExportRuns().request(record);
+        syncHandFromExport();
+    }
+
+    /**
+     * ⛓ A run settled. For the held record: the badges follow, and a REPORT that showed "working out" is run again so the
+     * reader sees the finished report (lab-18 note 2: the re-run writes only the report box; no focus, no scroll).
+     */
+    function exportSettled({ key, status }) {
+        const record = handCheck.record;
+        if (!record || !exportRuns || exportRuns.keyOf(record) !== key) return;
+        syncHandFromExport();
+        if (status !== 'cancelled' && reportIsPending()) rerunReport();
+        render();
+    }
+
+    /** ⛓ Cancel (⚖ 49d38b7b line 3): the worker is terminated; the REPORT says "Stopped" once (line 4). */
+    function cancelExport() {
+        if (!exportRuns?.cancel()) return;
+        syncHandFromExport();
+        if (reportIsPending()) rerunReport();
+        render();
     }
 
     const cancelHandFull = () => {
@@ -3735,7 +3804,7 @@ export function main() {
     const afterHandWrite = () => {
         setUi?.render();
         enableSetControls();
-        scheduleHandVerify();
+        scheduleExport();
         render();
         libraryChanged('close');
     };
@@ -3829,7 +3898,7 @@ export function main() {
     const handBadgeFor = (row) => handRuleBadgeOf(row, { checking: handCheck.checking || handFull.has(row?.room) });
 
     /**
-     * ⛓ FULL CHECK (S16): the same worker with `{handBudgetMs: Infinity, ignoreStamps: true}`. Its room's verdict is
+     * ⛓ FULL CHECK (S16): the hand-rule worker with `{ignoreStamps: true}` (the export has no clock). Its room's verdict is
      * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
      * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
      */
@@ -4122,6 +4191,8 @@ export function main() {
      */
     let lastBanner = null;
     let lastCopy = null;
+    /** ⛓ lab-maze-export-worker: how the last copy was filed ("worker" | "in-process"), for the readout. */
+    let lastCopyVia = null;
     const renderDerivedBanner = () => {
         const box = $('labDerivedBanner');
         if (!box) return null;
@@ -4162,35 +4233,30 @@ export function main() {
     };
 
     /**
-     * ⛓ F2 — FILE ONE RECORD AS A NEW LAB SET, beside the arm's own writer and never through it: a fresh engine over
-     * the same library (`mazeLibraryEngine`, the writer's member builder), started on a NULL lineage, so the copy is a
-     * lineage of its own and the held session's lineage, parent and pending draft are untouched (⚖ design-13 b1). A
-     * copy has interior exits, so it is filed as a WON'T-PLAY draft (its export stays refused, D13-2).
+     * ⛓ F2 — FILE ONE RECORD AS A NEW LAB SET, beside the arm's own writer and never through it, started on a NULL
+     * lineage, so the copy is a lineage of its own and the held session's lineage, parent and pending draft are untouched
+     * (⚖ design-13 b1). A copy has interior exits, so it is filed as a WON'T-PLAY draft (its export stays refused, D13-2).
+     * ⛓ lab-maze-export-worker (lab-18 option (a)): the save runs in a short-lived library worker of its own
+     * (`mazeLabCopyFiling.js`), never on this thread — a version save derives the export, which has no time limit now.
      */
     const fileAsNewLabSet = async (library) => {
-        const [{ createLibraryEngine }, { MAZE_LIBRARY_PAGE }, { libraryDbName }, { newTabId }] = await Promise.all([
-            import('./mazeLibraryEngine.js'), import('./mazeLibrary.js'), import('../seedlingDemo/watchLibrary.js'),
+        const [{ fileCopyAsNewLineage }, { MAZE_LIBRARY_PAGE, MAZE_LIBRARY_PROFILE }, { libraryDbName }, { newTabId }] = await Promise.all([
+            import('./mazeLabCopyFiling.js'), import('./mazeLibrary.js'), import('../seedlingDemo/watchLibrary.js'),
             import('../seedlingDemo/watchLibraryCore.js'),
         ]);
         await ensureSetSchemas();
         // ⛓ THE PAGE'S OWN DATABASE, the one its writer and "Recent sets" use (`libraryDbName`, fixed at first use)
         const dbName = libraryDbName();
-        const engine = createLibraryEngine({
-            dbName, schemas: { rulesSchema, atlasSchema },
+        const answer = await fileCopyAsNewLineage({
+            record: setRecord(library, emptyMazeOverlay()), dbName, schemas: { rulesSchema, atlasSchema },
             source: { page: MAZE_LIBRARY_PAGE, tab_id: newTabId() },
+            workerUrl: MAZE_LIBRARY_PROFILE.workerUrl, engine: MAZE_LIBRARY_PROFILE.engine,
         });
-        try {
-            await engine.start({ lineageId: null, parent: null });
-            const answer = await engine.save({
-                record: setRecord(library, emptyMazeOverlay()), kind: 'version', savedBecause: 'room-close',
-            });
-            return answer.status === 'saved'
-                ? { ok: true, lineageId: answer.lineage_id, entryId: answer.entry_id, draft: answer.draft,
-                    wontPlay: answer.wontPlay ?? null, dbName }
-                : { ok: false, why: answer.why ?? answer.status };
-        } finally {
-            engine.close?.();
-        }
+        lastCopyVia = answer.via;
+        return answer.status === 'saved'
+            ? { ok: true, lineageId: answer.lineage_id, entryId: answer.entry_id, draft: answer.draft,
+                wontPlay: answer.wontPlay ?? null, dbName }
+            : { ok: false, why: answer.why ?? answer.status };
     };
 
     /**
@@ -4275,6 +4341,13 @@ export function main() {
         $('manualPanel').hidden = src !== SOURCES.MANUAL;
         $('replayPanel').hidden = src !== SOURCES.SOLVE && src !== SOURCES.MANUAL;
         $('source').value = src;
+        // ⛓ lab-maze-export-worker: Cancel shows only while the export's rules are being worked out (⚖ 49d38b7b line 3)
+        const cancelBtn = $('editSetExportCancel');
+        if (cancelBtn) {
+            cancelBtn.hidden = !(src === SOURCES.SET && exportRuns?.running());
+            cancelBtn.textContent = EXPORT_CANCEL_LABEL;
+        }
+        showExportProgress();
         fillForm();
         draw();
         renderTrace();
@@ -4633,6 +4706,8 @@ export function main() {
                  * error, the export's refusal), the list rows with their verdicts, the rooms under a Full check, the
                  * S15 note of the last rules download, and the hand-rule notes of the last REPORT's compile.
                  */
+                /** ⛓ lab-maze-export-worker: the export runs' counts (runs, hits, misses, cancels, stale keys, failures). */
+                exportWorker: exportRuns ? { ...exportRuns.readout(), autoReports } : null,
                 handRules: heldWorld ? null : {
                     tool: {
                         armed: handTool.armed, room: handTool.room, id: handTool.draft?.id ?? null,
@@ -4664,6 +4739,7 @@ export function main() {
                 derivedBanner: lastBanner,
                 heldOriginal: heldOriginal ? { region_id: heldOriginal.region_id } : null,
                 copy: lastCopy,
+                copyVia: lastCopyVia,
                 /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE THIRD SESSION.** A world
                  * strip can have a maze room open HERE and a Seedling room open
@@ -4934,6 +5010,8 @@ export function main() {
          */
         // ⛓ F2 — the banner's "Make an editable copy"
         lt.on($('labDerivedCopy'), 'click', () => { void pressEditableCopy(); });
+        // ⛓ lab-maze-export-worker: Cancel stops the export's background run (⚖ the maintainer 49d38b7b line 3)
+        lt.on($('editSetExportCancel'), 'click', cancelExport);
         lt.on($('labSetRecent'), 'click', async () => {
             const m = await import('./mazeLibrary.js');
             if (!lt.alive()) return;

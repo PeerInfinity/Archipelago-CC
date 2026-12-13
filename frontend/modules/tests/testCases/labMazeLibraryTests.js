@@ -775,6 +775,9 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
     const two = await press(2);
     tc.reportCondition('press 2 filed a SECOND copy, in its own lineage', two?.ok === true && !!two.lineageId
       && two.lineageId !== one?.lineageId);
+    // ⛓ lab-maze-export-worker (lab-18 option (a)): the copy is saved in a library worker of its own, never on the
+    //   page's thread (a version save derives the export, which has no time limit now) — and never silently in-process
+    tc.assertEqual('the copies were filed through a library worker', 'worker', S()?.copyVia ?? null);
 
     // ── the unedited close is "No change"; nothing in the document or the preset moved ──
     d.getElementById('editRoomClose').click();
