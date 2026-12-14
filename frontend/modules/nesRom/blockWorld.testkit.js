@@ -13,6 +13,12 @@
  *   S  the spear (an item)           W  the swim (an item)          k  a key (an item)   R  door ([[key]])
  */
 import { oneRoomRules } from './itemActionWorld.testkit.js';
+import { NO_CELL } from './packWorld.js';
+import { posKey } from '../mazeRoom/mazeRoomEngine.js';
+
+/** The engine features S8 plays (engine 0.8.0's list, the world half). */
+export const S8_FEATURES = ['walls', 'moves', 'rule_gates', 'items_locations', 'exits', 'item_actions', 'blocks', 'block_sinks', 'buttons'];
+
 
 export const SPEAR = 'Ghost Spear';
 export const SWIM = 'Progressive Swim';
@@ -202,3 +208,24 @@ export function twoRoomRules(rows = LATCH_SHOVE_EXIT, name = 'two_rooms') {
     };
     return rules;
 }
+
+const keyOf = (room, c) => posKey(c % room.width, Math.floor(c / room.width));
+
+/** The maze's view of a packed S8 state: blocks (sorted posKeys), blockKinds (posKey → kind), latched (sorted posKeys). */
+export function mazeView(world, room, s) {
+    // the packed block i is the world's block on the room's laid cell i (kinds move with their block)
+    const kinds = room.blocks.map((b) => world.blocks.get(keyOf(room, b.cell)));
+    const blocks = [], blockKinds = {};
+    for (let i = 0; i < room.blocks.length; i++) {
+        if (s.blocks[i] === NO_CELL) continue;
+        const k = keyOf(room, s.blocks[i]);
+        blocks.push(k);
+        blockKinds[k] = kinds[i];
+    }
+    const latched = [];
+    room.buttons.forEach((b, i) => { if ((s.latched[i >> 3] >> (i & 7)) & 1) latched.push(keyOf(room, b.cell)); });
+    const broken = [];
+    room.rocks.forEach((r, i) => { if ((s.broken[i >> 3] >> (i & 7)) & 1) broken.push(keyOf(room, r.atCell)); });
+    return { blocks: blocks.sort(), blockKinds, latched: latched.sort(), broken: broken.sort() };
+}
+

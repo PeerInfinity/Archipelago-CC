@@ -58,6 +58,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     trapLib: 'arrow_traps',
     pulls: 'pulls',
     pulsers: 'pulsers',
+    // S9 (engine 0.9.0): a shared level world (the carrier's `shared_world`: members, owner map, links) and entry gates
     shared_world: 'shared_world',
     hazards: 'hazards',
     consumableTiles: 'consumables',
@@ -109,7 +110,18 @@ const BLOCK_KIND_KEYS = new Set(['walk', 'struck_by']);
  * Q-S8-1 "Per-visit now": latches last one visit; the event moves to S9). Any other key is refused as `button:<key>`.
  */
 const BUTTON_KEYS = new Set(['kind', 'holds', 'latch']);
-export const LATCH_EVENT_PLAYED = false;
+/**
+ * S9 (engine 0.9.0; ⚖ the maintainer 2026-12-14 31a25dc5 moved it here, planner ruling 2026-12-14 Q2 (a)): a latch's
+ * `event` is played as the maze plays it: the button is down while the event item is carried (the AP state carries it
+ * by name; the host sends it through the ring as a local item, manifest `event`). It needs the engine's `latch_event`.
+ */
+export const LATCH_EVENT_PLAYED = true;
+
+/**
+ * S9: obstacle kinds that are a plain gate for the ROM: a `door` (the atlas lock a button's token opens) is a
+ * clear_set gate like any other; `step` never reads its kind.
+ */
+export const GATE_KINDS = Object.freeze(['door']);
 
 /**
  * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
@@ -133,7 +145,13 @@ export function worldFeatures(sidecars) {
     for (const [room, sidecar] of Object.entries(sidecars)) {
         const add = (feature, detail) => out.push({ room, feature, detail });
         if (sidecar?.substrate !== 'maze') { add(`substrate:${sidecar?.substrate}`, 'not a maze room'); continue; }
-        for (const k of Object.keys(sidecar)) if (!SIDECAR_KEYS.has(k)) add(`sidecar:${k}`, `sidecar key "${k}"`);
+        for (const k of Object.keys(sidecar)) {
+            if (SIDECAR_KEYS.has(k)) continue;
+            // S9: a member of a shared level world (`shared_world: <key>`, no payload of its own) plays in its carrier's
+            if (k === 'shared_world' && typeof sidecar.shared_world === 'string') { add('shared_world', `member of shared world "${sidecar.shared_world}"`); continue; }
+            add(`sidecar:${k}`, `sidecar key "${k}"`);
+        }
+        if (sidecar.playable_payload === undefined && typeof sidecar.shared_world === 'string') continue;
         const p = sidecar.playable_payload ?? {};
         for (const k of Object.keys(p)) {
             if (!Object.hasOwn(PAYLOAD_FEATURES, k)) { add(`payload:${k}`, `unclassified payload key "${k}"`); continue; }
@@ -156,6 +174,7 @@ export function worldFeatures(sidecars) {
                 if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
                 if (k === 'kind') {
                     if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);
+                    else if (GATE_KINDS.includes(entry.kind)) add('rule_gates', `obstacle ${id} kind "${entry.kind}"`);
                     else add(`obstacle:kind=${entry.kind}`, `obstacle ${id} kind "${entry.kind}"`);
                     continue;
                 }
@@ -180,8 +199,9 @@ export function worldFeatures(sidecars) {
         for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
                 if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }
-                if (k === 'latch' && entry.latch?.event !== undefined && !LATCH_EVENT_PLAYED) {
-                    add('buttons:latch_event', `button ${id} latch event "${entry.latch.event}" (a press carried from an earlier visit)`);
+                if (k === 'latch' && entry.latch?.event !== undefined) {
+                    if (LATCH_EVENT_PLAYED) add('latch_event', `button ${id} latch event "${entry.latch.event}"`);
+                    else add('buttons:latch_event', `button ${id} latch event "${entry.latch.event}" (a press carried from an earlier visit)`);
                 }
             }
         }

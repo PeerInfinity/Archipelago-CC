@@ -37,6 +37,7 @@
 import { canonicalJson, crc32, sha1, utf8 } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
 import { buildExitTable } from './exitTable.js';
+import { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';
 
 export const SPEC_VERSION = '1.0';
 export const ID_TABLES = Object.freeze(['regions', 'locations', 'exits', 'entrances', 'items', 'gates']);
@@ -111,6 +112,20 @@ export function worldTokens(rooms, items) {
     return [...out].sort();
 }
 
+/**
+ * S9: the latch EVENT names of a world (`buttonLib[id].latch.event` of a placed button), sorted.
+ */
+export function latchEvents(rooms) {
+    const out = new Set();
+    for (const world of rooms.values()) {
+        for (const id of world.buttons?.values() ?? []) {
+            const ev = world.buttonLib?.[id]?.latch?.event;
+            if (typeof ev === 'string' && ev !== '') out.add(ev);
+        }
+    }
+    return [...out].sort();
+}
+
 export const hex32 = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
 
 /**
@@ -138,7 +153,9 @@ export function buildManifest(input, opts = {}) {
     const prev = opts.previous ?? null;
     const { rooms, regions, items, itempoolCounts } = input;
 
-    const regionTable = assignIds([...rooms.keys()], prev?.regions);
+    // S9: every region (a shared world's members included), in sidecar order
+    const carrierOf = (r) => input.carrier?.get(r) ?? r;
+    const regionTable = assignIds(input.regionOrder ?? [...rooms.keys()], prev?.regions);
     const regionIds = idMap(regionTable);
 
     // locations: AP's list, each found on exactly one room cell
@@ -154,8 +171,16 @@ export function buildManifest(input, opts = {}) {
     for (const [region, r] of Object.entries(regions)) {
         for (const l of r.locations ?? []) {
             const cell = cells.get(l.name);
+            // S9: an AP EVENT location (id null) on NO cell (a latch's event) is not a ROM location: the AP state carries its
+            // event item, which the host sends through the ring (manifest `event`). One ON a cell is an event pickup, a
+            // location with no AP id as before (topdown's "Chalice Home").
+            if (!cell && (l.id === null || l.id === undefined)) continue;
             if (!cell) throw new Error(`nesRom manifest: AP location ${l.name} (region ${region}) has no cell in any room`);
-            if (cell.room !== region) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
+            if (carrierOf(region) !== cell.room) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
+            // S9: in a shared world the cell's owner (when it names one) is the location's region
+            const owner = sharedWorldOwnerAt(rooms.get(cell.room), cell.x, cell.y);
+            if (owner !== null && owner !== region) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell ${owner} owns`);
+            cell.region = region;
             apLocations.set(l.name, { region, ap_id: l.id, item: l.item?.name ?? null, player: l.item?.player });
         }
     }
@@ -164,10 +189,15 @@ export function buildManifest(input, opts = {}) {
     }
     const locationTable = assignIds([...apLocations.keys()], prev?.locations);
 
-    const itemTable = assignIds(Object.keys(items), prev?.items);
+    // S9: the latch EVENTS (a press carried from an earlier visit, ⚖ the maintainer 2026-12-14 31a25dc5; planner ruling
+    // Q2 (a)) are local items after the AP items: the AP snapshot carries the event by name, as it carries an item, and
+    // the host sends it through the ring. Never an AP item, a location, a loc bit or a menu entry (manifest `event`).
+    const events = latchEvents(rooms).filter((n) => !Object.hasOwn(items, n));
+    const itemTable = assignIds([...Object.keys(items), ...events], prev?.items);
+    const eventSet = new Set(events);
     const itemIds = idMap(itemTable);
 
-    const exitTable = buildExitTable(rooms, regions);
+    const exitTable = buildExitTable(rooms, regions, input.carrier);
     const exitTableNames = assignIds(exitTable.exits.map((e) => e.name), prev?.exits);
     const entranceTable = assignIds(exitTable.entrances.map((e) => e.name), prev?.entrances);
     const entranceIds = idMap(entranceTable);
@@ -175,6 +205,15 @@ export function buildManifest(input, opts = {}) {
     const gatesByRoom = obstacleGates(rooms);
     const ruleByKey = new Map();
     for (const list of gatesByRoom.values()) for (const g of list) ruleByKey.set(g.key, g.rule);
+    // S9: an entry gate's clearance is a gate too (an obstacle that may be placed on no cell)
+    for (const [room, world] of rooms) {
+        for (const gate of world.entryGates?.values() ?? []) {
+            if (gate === null) continue;
+            const rule = clearanceRule(world.obstacleLib?.[gate], `room ${room} entry gate ${gate}`);
+            const key = canonicalJson(rule);
+            if (!ruleByKey.has(key)) ruleByKey.set(key, rule);
+        }
+    }
     const prevGates = prev?.gates?.map((g) => ({ id: g.id, name: canonicalJson(g.rule) }));
     const gateTable = assignIds([...ruleByKey.keys()], prevGates);
     const prevGateRule = new Map((prev?.gates ?? []).map((g) => [g.id, g.rule]));
@@ -210,6 +249,7 @@ export function buildManifest(input, opts = {}) {
         items: itemTable.map((e) => (e.retired ? e : {
             ...e,
             max_count: Number.isInteger(itempoolCounts[e.name]) && itempoolCounts[e.name] > 0 ? itempoolCounts[e.name] : 1,
+            ...(eventSet.has(e.name) ? { event: true } : {}),
         })),
         gates: gateTable.map((e) => (e.retired ? { id: e.id, rule: prevGateRule.get(e.id), retired: true }
             : { id: e.id, rule: ruleByKey.get(e.name) })),
@@ -239,7 +279,7 @@ export function buildManifest(input, opts = {}) {
         }
         const vanilla = own ? itemIds.get(cell.item) : 0;
         if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${cell.item} is not an AP item`);
-        locationCells.set(name, { ...cell, id: ids.locations.get(name), vanillaItem: vanilla });
+        locationCells.set(name, { ...cell, room: cell.region ?? cell.room, id: ids.locations.get(name), vanillaItem: vanilla });
     }
     return { manifest, ids, exitTable, gatesByRoom, locationCells };
 }

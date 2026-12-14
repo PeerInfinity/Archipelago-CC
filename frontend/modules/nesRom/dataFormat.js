@@ -1,5 +1,5 @@
 /**
- * nesRom/dataFormat — the constants of the packed data layout (format version 4),
+ * nesRom/dataFormat — the constants of the packed data layout (format version 5),
  * in a leaf module so the packed stepper needs no import of the maze engine.
  * The layout itself is documented in packWorld.js.
  *
@@ -20,10 +20,17 @@
  * rule bytecode, never an AP item); and which gates name a token (always evaluated by the ROM, whatever gate_mode
  * says: the host cannot see the world's stance). A world without any packs as version 3 did, with the version byte 4
  * and the new header fields 0.
+ *
+ * Version 5 (slice S9) adds the SHARED LEVEL WORLD and ENTRY GATES. The header grows to 72 bytes: 0x40 off_shared (0 =
+ * no shared world): per room a world index, then each world's members (region ids) and its owner map (the member that
+ * owns each cell, 0 = no news); every member's room record, item-action record and block record point at the same
+ * bytes (one world, one visit). An ENTRY overlay entry (kind 5) refuses entering its cell by a move its arg2 names
+ * unless its gate is open (arg 0: never). A latch button's event item (v4's byte, 0 until now) names a local item
+ * after the AP items (manifest `event`), carried from the AP state through the ring.
  */
 export const DATA_MAGIC = 'APMZ';
-export const DATA_FORMAT_VERSION = 4;
-export const HEADER_BYTES = 64;
+export const DATA_FORMAT_VERSION = 5;
+export const HEADER_BYTES = 72; // v5: 64 + off_shared (0x40) + 6 reserved
 export const ROOM_ENTRY_BYTES = 8;
 export const OVERLAY_ENTRY_BYTES = 6;
 export const ENTRANCE_ENTRY_BYTES = 4;
@@ -36,6 +43,8 @@ export const KIND_LOCATION = 2;
 export const KIND_EXIT = 3;
 /** v3: a cell of a struck obstacle (a rock): arg = the rock's index in its room's rock list, arg2 = 0. */
 export const KIND_ROCK = 4;
+/** v5 (S9): an ENTRY GATE on entering the cell: arg = the gate id (0 = no entry at all), arg2 = the moves it stands on (bit d: moving d, 0 N .. 3 W). */
+export const KIND_ENTRY = 5;
 
 /** v3: the per-room item-action record (header 0x34 off_room_ext): u8 start_facing, u8 n_actions, u16 off_actions, u16 off_rocks. */
 export const ROOM_EXT_BYTES = 6;
