@@ -1,0 +1,307 @@
+[
+ {
+  "tape": "idle-conch",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [
+   41,
+   68,
+   129,
+   156
+  ],
+  "gameRestarts": [
+   88,
+   176
+  ],
+  "modelHits": [
+   41,
+   68,
+   88,
+   129,
+   156,
+   176
+  ],
+  "modelDeaths": [
+   88,
+   176
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "idle-route",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [
+   41,
+   68,
+   129,
+   156
+  ],
+  "gameRestarts": [
+   88,
+   176
+  ],
+  "modelHits": [
+   41,
+   68,
+   88,
+   129,
+   156,
+   176
+  ],
+  "modelDeaths": [
+   88,
+   176
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "held-up-conch",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [
+   10,
+   49,
+   93,
+   140,
+   178
+  ],
+  "gameRestarts": [
+   16,
+   30,
+   128,
+   145,
+   159
+  ],
+  "modelHits": [
+   10,
+   49,
+   93,
+   128,
+   140,
+   178
+  ],
+  "modelDeaths": [
+   128
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "held-down-conch",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [],
+  "gameRestarts": [
+   7
+  ],
+  "modelHits": [],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "held-left-conch",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [
+   68,
+   88
+  ],
+  "gameRestarts": [
+   173
+  ],
+  "modelHits": [
+   68,
+   88,
+   173
+  ],
+  "modelDeaths": [
+   173
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "held-right-conch",
+  "ticks": 200,
+  "arrival": 0,
+  "gameHits": [
+   22
+  ],
+  "gameRestarts": [
+   26
+  ],
+  "modelHits": [
+   22
+  ],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "nb-112-432-conch",
+  "ticks": 120,
+  "arrival": 0,
+  "gameHits": [
+   84,
+   104
+  ],
+  "gameRestarts": [],
+  "modelHits": [
+   84,
+   104
+  ],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 120
+ },
+ {
+  "tape": "nb-144-432-conch",
+  "ticks": 120,
+  "arrival": 0,
+  "gameHits": [
+   1,
+   24
+  ],
+  "gameRestarts": [
+   28
+  ],
+  "modelHits": [
+   1,
+   24
+  ],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 120
+ },
+ {
+  "tape": "nb-112-448-conch",
+  "ticks": 120,
+  "arrival": 0,
+  "gameHits": [
+   64,
+   84
+  ],
+  "gameRestarts": [
+   106
+  ],
+  "modelHits": [
+   64,
+   84,
+   106
+  ],
+  "modelDeaths": [
+   106
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 120
+ },
+ {
+  "tape": "nb-144-448-conch",
+  "ticks": 120,
+  "arrival": 0,
+  "gameHits": [
+   20
+  ],
+  "gameRestarts": [
+   25
+  ],
+  "modelHits": [
+   20
+  ],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 120
+ },
+ {
+  "tape": "nb-128-464-conch",
+  "ticks": 120,
+  "arrival": 0,
+  "gameHits": [
+   43
+  ],
+  "gameRestarts": [],
+  "modelHits": [
+   43
+  ],
+  "modelDeaths": [],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 120
+ },
+ {
+  "tape": "cross-d0-conch",
+  "ticks": 200,
+  "arrival": 8,
+  "gameHits": [
+   49,
+   76,
+   137,
+   164
+  ],
+  "gameRestarts": [
+   8,
+   96,
+   184
+  ],
+  "modelHits": [
+   49,
+   76,
+   96,
+   137,
+   164,
+   184
+  ],
+  "modelDeaths": [
+   96,
+   184
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 200
+ },
+ {
+  "tape": "cross-d37-conch",
+  "ticks": 237,
+  "arrival": 45,
+  "gameHits": [
+   86,
+   113,
+   174,
+   201
+  ],
+  "gameRestarts": [
+   45,
+   133,
+   221
+  ],
+  "modelHits": [
+   86,
+   113,
+   133,
+   174,
+   201,
+   221
+  ],
+  "modelDeaths": [
+   133,
+   221
+  ],
+  "modelError": null,
+  "firstXYDiff": null,
+  "matchedXYTicks": 237
+ }
+]
