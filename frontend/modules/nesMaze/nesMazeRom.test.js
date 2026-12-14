@@ -21,6 +21,7 @@ import { nesArtSources } from '../../../scripts/nesrom/nesArt.mjs';
 import { packsBaseUrl } from '../contentPacks/contentPacks.js';
 import { loadNesArtSources } from './nesMazeArt.js';
 import { strikeFixtureRules } from '../nesRom/itemActionWorld.testkit.js';
+import { blockFixtureRules } from '../nesRom/blockWorld.testkit.js';
 import { SCREEN_CELLS } from '../nesRom/features.js';
 import { buildNesRom, checkNesBuildable, fetchEngineRelease, NesRomRefusal, romFileName } from './nesMazeRom.js';
 
@@ -90,6 +91,23 @@ describe('browser build = CLI build', () => {
         const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });
         const rom = await buildNesRom({ rules, player: '1', release, artIo: nodeArtIo });
         expect(rom.built.manifest.actions.length).toBeGreaterThan(0);
+        expect(Buffer.from(rom.bytes).equals(readFileSync(out))).toBe(true);
+        expect(rom.built.manifest.rom_id).toBe(summary.rom_id);
+    });
+    // S8: a world with blocks, sinks and buttons (the gadget fixture: walk and spear blocks, a pit and water that
+    // sink, hold and latch buttons, token doors), the same way
+    it('the gadget fixture (blocks, sinks, buttons): the page\'s ROM is byte-identical to make-nes-maze-rom.mjs\'s', async () => {
+        const rules = blockFixtureRules().gadget;
+        const dir = join(tmp, 'gadget');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'AP_0_rules.json'), JSON.stringify(rules));
+        const out = join(tmp, 'gadget.nes');
+        const cli = spawnSync(process.execPath, ['scripts/nesrom/make-nes-maze-rom.mjs', dir, '--out', out, '--json'], { cwd: REPO, encoding: 'utf8' });
+        expect(cli.status, cli.stderr).toBe(0);
+        const summary = JSON.parse(cli.stdout);
+        const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });
+        const rom = await buildNesRom({ rules, player: '1', release, artIo: nodeArtIo });
+        expect(rom.built.manifest.tokens?.length).toBeGreaterThan(0);
         expect(Buffer.from(rom.bytes).equals(readFileSync(out))).toBe(true);
         expect(rom.built.manifest.rom_id).toBe(summary.rom_id);
     });
