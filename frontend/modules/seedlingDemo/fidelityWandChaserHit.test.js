@@ -85,8 +85,8 @@ function unmatched(w, r) {
 const hitsOf = (r) => r.run.wandChaserHits.map((h) => `t${h.t} ${h.id} ${h.landed ? (h.killed ? 'KILL' : 'hit') : 'refused'} h${h.hits} ht${h.hitsTimer}`);
 
 describe('fidelity WANDCHASERHIT — the key', () => {
-    it('is followed only by the WANDSWINGDRILL and WANDKILL keys, OFF by default, with its env name in the worker table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill']); // ⛓ wave 70 (WANDSWINGDRILL), wave 71 (WANDKILL)
+    it('is followed only by the WANDSWINGDRILL, WANDKILL and WANDKILLBLAST keys, OFF by default, with its env name in the worker table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies']); // ⛓ wave 70 (WANDSWINGDRILL), wave 71 (WANDKILL), wave 73 (WANDKILLBLAST)
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_CHASER_HIT');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
