@@ -888,6 +888,78 @@
       ]
     }
   },
+  "mystery": {
+    "settings": {
+      "showPopoutIcon": false,
+      "reorderEnabled": true
+    },
+    "root": {
+      "type": "row",
+      "content": [
+        {
+          "type": "stack",
+          "width": 20,
+          "id": "left-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 40,
+          "id": "middle-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "regionGraphPanel",
+              "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "actionNodesPanel",
+              "title": "Action Nodes"
+            },
+            {
+              "type": "component",
+              "componentType": "clientPanel",
+              "title": "Console"
+            },
+            {
+              "type": "component",
+              "componentType": "playbackBotPanel",
+              "title": "Playback Bot"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 40,
+          "id": "right-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "mysteryPanel",
+              "title": "Mystery Game"
+            },
+            {
+              "type": "component",
+              "componentType": "loopsPanel",
+              "title": "Loops"
+            },
+            {
+              "type": "component",
+              "componentType": "locationsPanel",
+              "title": "Locations"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "vibecoding": {
     "settings": {
       "showPopoutIcon": false,
