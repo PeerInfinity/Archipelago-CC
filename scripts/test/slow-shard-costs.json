@@ -1,5 +1,5 @@
 {
-  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers. fidelityWandKillBlast.slow.test.js (new in W73, train 409) is the median of four serial slow-tier samples from runs 49272428312 (train 409 at 3a6b0d905a), 49205899104, 49014551076 and 49010098516: 47.0, 89.4, 43.9 and 51.8 s.",
+  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers.",
   "measuredFrom": {
     "runs": [
       49081705081,
@@ -72,5 +72,22 @@
     "frontend/modules/procgenPipeline/oneWayTileKindsWorld.slow.test.js": 0,
     "frontend/modules/procgenPipeline/sphereAtlas.slow.test.js": 0,
     "frontend/modules/procgenPipeline/topDownBounce.slow.test.js": 0
+  },
+  "addedRows": {
+    "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": {
+      "runs": [
+        49272428312,
+        49205899104,
+        49014551076,
+        49010098516
+      ],
+      "samplesSeconds": [
+        47,
+        89.4,
+        43.9,
+        51.8
+      ],
+      "note": "new in W73 (train 409, 3a6b0d905a); the median of four serial slow-tier per-file lines"
+    }
   }
 }
