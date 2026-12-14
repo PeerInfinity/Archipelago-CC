@@ -1,0 +1,4 @@
+{"key":"level_41__r4c3 <- in_L40_944_96 -> exit:out_teleporter_0_160","b":640,"ok":true,"work":2,"ticks":7,"hits":0,"answer":"e8047d949554"}
+{"key":"level_42 <- in_L40_848_0 -> exit:out_teleporter_240_336","b":640,"ok":true,"work":2,"ticks":6,"hits":0,"answer":"98acb3a037fd"}
+{"key":"level_42 <- in_L40_848_0 -> location:Level 042 - Totem Part 184,152","b":640,"ok":true,"work":169,"ticks":1558,"hits":0,"answer":"ed86edfdf443"}
+{"key":"level_41__r7c15 <- in_L40_944_96 ~> level_41__r4c3 ~> level_41__r4c15 -> location:Level 041 - Totem Part 240,144","b":2560,"ok":false,"work":785,"why":"solverBot(wasm-location-41) apitem (240,144) contact -> bait (crusher@240,64): s"}

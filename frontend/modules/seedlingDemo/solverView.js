@@ -218,6 +218,8 @@ export { PLACED_GRENADE, blastReaches, createPlacedGrenade, stepPlacedGrenade } 
 export { DESTROYING_TILE_TYPES, newPushable } from './pushables.js';
 // ⛓ fidelity FIREMOVE: the Fire press's push (the absolute arm, `Player.as:1125`).
 export { hitPushableFromPoint } from './pushables.js';
+// ⛓ fidelity CRUSHERJAM (`crusherJamAware`): a block's glide speed, the bound on how far a jam's blocker moves in a window.
+export { PUSHABLE_SPEED } from './pushables.js';
 // shieldBossFight.js — solverBot · seedling 4
 export { SHIELD_BOSS, shieldBossBandRect, shieldBossBodyRect, shieldBossDeathSchedule } from './shieldBossFight.js';
 // ⛓⛓⛓ seedling-fidelity-wand D2: the `wand` verb's own transcriptions — the switch, the window, the spawn, the

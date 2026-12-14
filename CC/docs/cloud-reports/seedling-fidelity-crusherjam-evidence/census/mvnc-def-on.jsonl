@@ -1,0 +1,4 @@
+{"key":"level_79__r0c4 <- in_L80_32_304 -> exit:out_teleporter_64_0","b":640,"ok":true,"work":2,"ticks":7,"hits":0,"answer":"2bb8280968fc"}
+{"key":"level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144","b":2560,"ok":false,"work":1558,"why":"hazard:spinningaxe@112,144"}
+{"key":"level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64","b":2560,"ok":false,"work":38,"why":"solverBot(wasm-exit-105): no corridor for goal reach-exit toward (232,72) in lev"}
+{"key":"level_108__r14c8 <- in_L109_0_112 -> exit:out_teleporter_224_224","b":640,"ok":true,"work":2,"ticks":7,"hits":0,"answer":"16dad74c65d1"}
