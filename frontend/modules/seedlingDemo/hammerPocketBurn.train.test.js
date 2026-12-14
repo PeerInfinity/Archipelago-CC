@@ -22,7 +22,6 @@ import {
     CHOOSER_PAIR, withApproachDoor, withFifthOrder, withLatchWeighFirst, withStanceBurn, withTurretApproach,
 } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
-import { withWalkBladeArm } from './walkBladeArm.js';
 
 const TREE = 'burnabletree@872,784';
 
@@ -82,9 +81,7 @@ describe('hammer-phase POCKET-BURN on the latch boot, south of the door (slow)',
             sources: ['chaser:bobsoldier@880,832'] });
     }), 900000);
 
-    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: no burn, Boss Key 2
-    // hitless with no death at t4824 (not 4812) on a fresh run.
-    it('pocket open, ON: SOUTHDOOR\'s solve unchanged — Boss Key 2 hitless at t4812 on a fresh run', async () => withL40Flip(false, () => withWalkBladeArm(false, async () => {
+    it('pocket open, ON: SOUTHDOOR\'s solve unchanged — Boss Key 2 hitless at t4812 on a fresh run', async () => withL40Flip(false, async () => {
         const boot = await southBoot(false);
         const r = await arm(boot, true);
         expect(r.refusal).toBeNull();
@@ -95,5 +92,5 @@ describe('hammer-phase POCKET-BURN on the latch boot, south of the door (slow)',
         expect(seen.hits).toEqual([]);
         expect(seen.deaths).toBe(0);
         expect(seen.collected).toEqual([{ t: 4812, keyType: 2 }]);
-    })), 1200000);
+    }), 1200000);
 });
