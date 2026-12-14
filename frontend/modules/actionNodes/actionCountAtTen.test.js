@@ -17,9 +17,9 @@ describeTypedWorld({
     graphPath: 'frontend/modules/actionNodes/graphs/count-at-ten.json',
     // The one hand reading: the export's first time, and the hour it says.
     firstTimeRead: { id: 't.fri_six', label: 'Friday, six o\'clock', start: '18:00' },
-    // Two visits whose windows are open at the loop's start (ask_bell 0..2, hattie 0..1: every paper is held), so
+    // Two visits whose windows are open at the loop's start (ask_lighting_operator 0..2, stage_manager 0..1: every paper is held), so
     // order alone decides and neither waits.
-    firstLoop: ['ask_bell', 'hattie'],
+    firstLoop: ['ask_lighting_operator', 'stage_manager'],
 });
 
 // ── The two rulings of 2026-12-08 this world's text rests on ─────────────────────────────────────────────────────
@@ -30,14 +30,13 @@ const GRAPH_PATH = 'frontend/modules/actionNodes/graphs/count-at-ten.json';
 const GRAPH = JSON.parse(text(GRAPH_PATH));
 const CASE_DIR = join(GAME_SUBMODULE_PATH, GRAPH.mystery.case);
 const EXPORT = JSON.parse(text(join(CASE_DIR, 'visits.json')));
-const STRUCTURE = JSON.parse(text(join(CASE_DIR, 'structure.json')));
 const PRESET_OUT = 'frontend/presets/action_nodes_count_at_ten/AP_1/AP_1_rules.json';
 
 describe('Count at Ten: the shared labels, numbered as Robert ruled ("Yes, numbered (Recommended)")', () => {
     // The two groups exactly as they were put to Robert: each label's visits, in the case's file order.
     const RULED = [
         ['watch_safe', 'watch_warned', 'watch'],
-        ['found', 'found_locked', 'ruth_no'],
+        ['found', 'found_locked', 'treasurer_no'],
     ];
     it('the case has exactly these groups of visits sharing a label, in file order', () => {
         const byLabel = new Map();
@@ -50,19 +49,12 @@ describe('Count at Ten: the shared labels, numbered as Robert ruled ("Yes, numbe
     });
 });
 
-describe('Count at Ten: only the names Robert OK\'d ("Yes, use them (Recommended)") are published', () => {
-    // What was put to Robert: the visit labels, the paper titles, the questions' `asks` and the first time. A case
-    // name (an entity's, or a question's wrong answer) that none of those carries was not OK'd, and an effect label
-    // was not put to him at all: neither may reach the graph, the preset, the docs or the in-app row. Read from the
-    // case, so no such name is written here.
-    const shown = [
-        ...EXPORT.visits.flatMap((v) => [v.label, v.paper.title]),
-        ...STRUCTURE.questions.map((q) => q.asks),
-        EXPORT.clock[0].label,
-    ].join('\n').toLowerCase();
-    const people = EXPORT.entities.filter((e) => e.kind === 'person').map((e) => e.name);
-    const wrongPeople = STRUCTURE.questions.flatMap((q) => q.others ?? []).filter((o) => /^[A-Z]\w+ [A-Z]\w+$/.test(o));
-    const unshown = [...new Set([...people, ...wrongPeople])].filter((n) => !shown.includes(n.toLowerCase()));
+describe('Count at Ten: no effect label is published', () => {
+    // AN-COUNTTEN-1 held here that only the names Robert OK'd ("Yes, use them (Recommended)") were published. AN-ROLES-1
+    // (⚖ Robert 2026-12-10, "Roles everywhere") replaced that: no person's name may stand in our data at all, and
+    // `mysteryArchipelago/noPersonNamesInOurData.test.js` holds it for every hosted case, by the game's own rule. What
+    // stays here: an effect label was never put to Robert, so none may reach the graph, the preset, the docs or the
+    // in-app row. Read from the case, so no such label is written here.
     const effectLabels = (EXPORT.effects ?? []).map((e) => e.label);
     const FILES = [
         GRAPH_PATH,
@@ -73,18 +65,11 @@ describe('Count at Ten: only the names Robert OK\'d ("Yes, use them (Recommended
         'frontend/modules/tests/testCases/actionNodesMysteryTests.js',
         'frontend/test-configs/playwright_tests_config-substrates.json',
     ];
-    it('the case has names that were not OK\'d, and effect labels (the pin is not vacuous)', () => {
-        expect(unshown.length).toBeGreaterThan(0);
+    it('the case has effect labels (the pin is not vacuous)', () => {
         expect(effectLabels.length).toBeGreaterThan(0);
-        // Every person the graph names was shown (the OK'd ones are in it: the check reads them, not around them).
-        expect(people.filter((n) => text(GRAPH_PATH).includes(n)).length).toBeGreaterThan(0);
     });
-    it.each(FILES)('%s carries no name that was not OK\'d (nor its surname) and no effect label', (rel) => {
+    it.each(FILES)('%s carries no effect label', (rel) => {
         const t = text(rel).toLowerCase();
-        for (const n of unshown) {
-            expect(t.includes(n.toLowerCase()), `a name not OK'd`).toBe(false);
-            expect(t.includes(n.split(' ').pop().toLowerCase()), `a surname not OK'd`).toBe(false);
-        }
         for (const l of effectLabels) expect(t.includes(l.toLowerCase()), `an effect label`).toBe(false);
     });
 });

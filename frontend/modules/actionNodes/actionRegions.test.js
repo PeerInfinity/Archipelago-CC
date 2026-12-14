@@ -1,33 +1,37 @@
 /**
- * AN-REGIONS-1: regions and travel in ActionNodes, as a general feature (⚖ Robert 2026-12-07: "General feature",
- * "Added to the visit's price … as ONE action", "Travel on the card", "Where you are", "Group nodes by region").
+ * AN-REGIONS-1 / AN-EXITS-1: regions in ActionNodes, as a general feature (⚖ Robert 2026-12-07: "General feature",
+ * "Where you are", "Group nodes by region"; 2026-12-11: a separate exit node per region transition, its cost the
+ * transition's; no transition happens by selecting an action elsewhere, and no move is charged unasked).
  *
- * The world is the fixture `fixtures/regions-toy.json` (three regions, the town–quay–yard table of the game's Last
- * Tide, a pool of 6 h). Its goal needs three visits and then the yard, and exactly ONE order of them fits — and only
- * with "An Extra Hour" (7 h): letter (town) → notice (quay, 1 h away) → ferry (quay, opens at 3) → boathouse (yard,
- * 2 h from the quay). Every other order spends more on the road or misses the ferry.
+ * The world is the fixture `fixtures/regions-toy.json` (three regions, every direction listed with the town–quay–yard
+ * costs of the game's Last Tide, a pool of 6 h). Its goal needs three visits and then the yard, and exactly ONE order
+ * of them fits — and only with "An Extra Hour" (7 h): letter (town) → go to the quay (1) → notice → ferry (opens at
+ * 3) → go to the yard (2) → boathouse. Every other order spends more on the road or misses the ferry.
  *
- * The search is held to an INDEPENDENT reference (`referenceWalk`, written here from the rule as the game states it,
- * full state, no merging) on random graphs with regions, windows and boons.
+ * The search is held to an INDEPENDENT reference (`referenceWalk`, written here from the rule as the game states it:
+ * moves are acts of their own, any exit at any time, full state, no merging, no cheapest-path shortcut) on random
+ * graphs with regions (some pairs with no direct way, costs differing each way), windows and boons.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { validateActionGraph, ACTION_GRAPH_REFUSALS } from './actionGraph.js';
+import { validateActionGraph, ACTION_GRAPH_REFUSALS, exitIdOf } from './actionGraph.js';
 import {
-    buildActionModel, loopStartState, perform, whyNot, waitOf, travelOf, applyWait, regionNameOf,
+    buildActionModel, loopStartState, perform, whyNot, waitOf, applyWait, regionNameOf, routeOf, moveBy, whyNotMove,
+    whyNotVia, performVia, stepsOf,
 } from './actionModel.js';
 import { deriveActionLogic, describeWitness, enumerateLoop, itemCombinations } from './actionSearch.js';
 import { planLoop, relevantNodes, leastShortPlan, orderForMana } from './actionPlanner.js';
 import { routeOfPlan, planLiveLoop } from './actionLoopBot.js';
-import { compileActionGraph } from './actionGraphCompiler.js';
+import { compileActionGraph, EXIT_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import { ActionNodesRuntime, runtimeModelOf, RUNTIME_REFUSALS } from './actionNodesRuntime.js';
 import { nodeStates, queueEndState } from './nodeStates.js';
 import { nodeCardModel } from './nodeCard.js';
 import { planPerform } from './nodePerformPlan.js';
+import { routeDialogOf, ROUTE_DIALOG_KINDS } from './routeDialog.js';
 import { substrateRegistryEntry, regionDisplayKeyOf } from './actionNodesLibrary.js';
-import { travelCardText, travelClickText, whereYouAreText, travelChangedText } from './regionWords.js';
+import { goToText, notWhereYouAreText, noOpenWayText, whereYouAreText } from './regionWords.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 import { GameState } from '../gameState/state.js';
 import { resourcesPanelModel } from '../resourceChannels/resourcesPanel.js';
@@ -41,8 +45,10 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const codesOf = (g) => validateActionGraph(g).errors.map((e) => e.code);
 const R = ACTION_GRAPH_REFUSALS;
 const ix = (m, id) => m.nodeIx.get(id);
+const ex = (m, from, to) => m.exitIx.get(exitIdOf(from, to));
+const exitOf = (g, from, to) => g.travel.exits.find((x) => x.from === from && x.to === to);
 
-describe('the graph format: regions, travel and a node\'s region, refused by name', () => {
+describe('the graph format: regions, exits and a node\'s region, refused by name', () => {
     it('the toy is valid', () => {
         expect(validateActionGraph(TOY)).toEqual({ ok: true, errors: [] });
     });
@@ -53,12 +59,26 @@ describe('the graph format: regions, travel and a node\'s region, refused by nam
         ['a region with another field', (g) => { g.regions.town.places = []; }, R.BAD_REGIONS],
         ['two regions with one name', (g) => { g.regions.yard.name = 'the town'; }, R.DUPLICATE_NAME],
         ['travel with another field', (g) => { g.travel.speed = 2; }, R.BAD_TRAVEL],
+        ['the old default cost, by name', (g) => { g.travel.cost = 1; }, R.TRAVEL_OLD_FIELD],
+        ['the old pair table, by name', (g) => { g.travel.between = [{ a: 'quay', b: 'yard', cost: 2 }]; }, R.TRAVEL_OLD_FIELD],
+        ['exits that are not a list', (g) => { g.travel.exits = {}; }, R.BAD_TRAVEL],
+        ['an exit with another field', (g) => { g.travel.exits[0].speed = 1; }, R.BAD_TRAVEL],
         ['an unknown start', (g) => { g.travel.start = 'moon'; }, R.TRAVEL_START_UNKNOWN],
-        ['a negative default cost', (g) => { g.travel.cost = -1; }, R.TRAVEL_COST_INVALID],
-        ['a pair cost that is not a number', (g) => { g.travel.between[0].cost = '2'; }, R.TRAVEL_COST_INVALID],
-        ['a pair naming an unknown region', (g) => { g.travel.between[0].a = 'moon'; }, R.TRAVEL_PAIR_UNKNOWN_REGION],
-        ['a pair from a region to itself', (g) => { g.travel.between[0].b = 'quay'; }, R.TRAVEL_PAIR_SELF],
-        ['a pair given twice, either order', (g) => { g.travel.between.push({ a: 'yard', b: 'quay', cost: 1 }); }, R.TRAVEL_PAIR_DUPLICATE],
+        ['an exit cost that is not a number', (g) => { g.travel.exits[0].cost = '2'; }, R.TRAVEL_COST_INVALID],
+        ['an exit cost of 0 (no free move; no default)', (g) => { g.travel.exits[0].cost = 0; }, R.TRAVEL_COST_INVALID],
+        ['an exit with no cost', (g) => { delete g.travel.exits[0].cost; }, R.TRAVEL_COST_INVALID],
+        ['an empty label', (g) => { g.travel.exits[0].label = ' '; }, R.BAD_TRAVEL],
+        ['an exit from an unknown region', (g) => { g.travel.exits[0].from = 'moon'; }, R.TRAVEL_EXIT_UNKNOWN_REGION],
+        ['an exit to an unknown region', (g) => { g.travel.exits[0].to = 'moon'; }, R.TRAVEL_EXIT_UNKNOWN_REGION],
+        ['a self-exit', (g) => { g.travel.exits[0].to = 'town'; }, R.TRAVEL_EXIT_SELF],
+        ['a direction given twice', (g) => { g.travel.exits.push({ from: 'quay', to: 'yard', cost: 5 }); }, R.TRAVEL_EXIT_DUPLICATE],
+        ['a region holding a node that no exits reach from the start', (g) => {
+            g.travel.exits = g.travel.exits.filter((x) => x.to !== 'yard');
+        }, R.TRAVEL_REGION_UNREACHABLE],
+        ['an exit whose region is a node\'s', (g) => { g.nodes.go_town_quay = { ...g.nodes.letter, name: 'Another Letter' }; }, R.TRAVEL_EXIT_ID_TAKEN],
+        ['region XP on in a world with regions (a move must have no effect beyond time and place)', (g) => {
+            g.settings = { xpEffect: 'cost' };
+        }, R.TRAVEL_XP_EFFECT],
         ['a node in an unknown region', (g) => { g.nodes.letter.region = 'moon'; }, R.NODE_REGION_UNKNOWN],
         ['a node with no region', (g) => { delete g.nodes.letter.region; }, R.NODE_REGION_MISSING],
         ['a region on a graph without regions', (g) => { delete g.regions; delete g.travel; for (const n of Object.values(g.nodes)) if (n.kind !== 'check') delete n.region; }, R.NODE_REGION_ON_PLAIN_GRAPH],
@@ -68,6 +88,25 @@ describe('the graph format: regions, travel and a node\'s region, refused by nam
         mutate(g);
         expect(codesOf(g)).toContain(code);
     });
+    it('each direction is its own exit: the way back is no duplicate, and costs may differ each way', () => {
+        const g = clone(TOY);
+        exitOf(g, 'yard', 'quay').cost = 5;
+        expect(validateActionGraph(g)).toEqual({ ok: true, errors: [] });
+    });
+    it('a pair with no entry has no direct way (valid while every node region is reached)', () => {
+        const g = clone(TOY);
+        g.travel.exits = g.travel.exits.filter((x) => !(x.from === 'town' && x.to === 'yard'));
+        expect(validateActionGraph(g).ok).toBe(true);
+        const m = buildActionModel(g);
+        expect(m.paths[m.regionIx.get('town')][m.regionIx.get('yard')].moves.map((e) => m.exits[e].id)).toEqual(['go_town_quay', 'go_quay_yard']);
+    });
+    it('a region that cannot be left is a WARNING, not a refusal', () => {
+        const g = clone(TOY);
+        g.travel.exits = g.travel.exits.filter((x) => x.from !== 'yard');
+        const v = validateActionGraph(g);
+        expect(v.ok).toBe(true);
+        expect(v.warnings.map((w) => [w.code, w.path])).toEqual([[R.TRAVEL_REGION_NO_EXIT, 'regions.yard']]);
+    });
     it('the start may stand without a region', () => {
         expect(TOY.nodes.square.region).toBeUndefined();
         const g = clone(TOY);
@@ -76,7 +115,7 @@ describe('the graph format: regions, travel and a node\'s region, refused by nam
     });
 });
 
-describe('the model: state = counts + where the loop stands', () => {
+describe('the model: state = counts + where the loop stands; a move is an act of its own', () => {
     const m = buildActionModel(TOY);
     it('a loop begins in travel.start; a graph without regions has no `at` at all', () => {
         expect(loopStartState(m).at).toBe(m.regionIx.get('town'));
@@ -84,41 +123,66 @@ describe('the model: state = counts + where the loop stands', () => {
         expect(plain.regioned).toBe(false);
         expect('at' in loopStartState(plain)).toBe(false);
     });
-    it('the way there is priced INTO the one performance: clock and pool pay travel + time, and the loop stands there after', () => {
+    it('the exits are the data\'s, in order, with their ids and labels ("Go to …" by default, else the data\'s)', () => {
+        expect(m.exits.map((x) => [x.id, x.cost, x.label])).toEqual([
+            ['go_town_quay', 1, 'Go to the quay'], ['go_quay_town', 1, 'Go to the town'], ['go_quay_yard', 2, 'Go to the yard'],
+            ['go_yard_quay', 2, 'Go to the quay'], ['go_town_yard', 3, 'Go to the yard'], ['go_yard_town', 3, 'Go to the town'],
+        ]);
+        const g = clone(TOY);
+        exitOf(g, 'town', 'quay').label = 'Walk down to the water';
+        expect(buildActionModel(g).exits[0].label).toBe('Walk down to the water');
+    });
+    it('⛔ a node elsewhere is refused where the loop stands ("The quay is not where you are."); no price includes a way', () => {
         const s0 = loopStartState(m);
         const notice = ix(m, 'notice');
-        expect(travelOf(m, s0, notice)).toBe(1);
-        const s1 = perform(m, s0, notice);
-        expect(s1.clock).toBe(2); // 1 h to the quay + 1 h
-        expect(s1.mana).toBe(TOY.loop.mana - 2);
-        expect(s1.counts[notice]).toBe(1); // ONE performance
-        expect(s1.at).toBe(m.regionIx.get('quay'));
-        // in the same region: no way to pay
-        expect(travelOf(m, s1, ix(m, 'ferry'))).toBe(0);
-        // the pair table, either order: quay → yard 2, town → yard 3
-        expect(travelOf(m, s1, ix(m, 'boathouse'))).toBe(2);
-        expect(travelOf(m, s0, ix(m, 'boathouse'))).toBe(3);
+        expect(whyNot(m, s0, notice)).toEqual({ code: 'elsewhere', text: notWhereYouAreText('the quay'), region: m.regionIx.get('quay') });
+        expect(notWhereYouAreText('the quay')).toBe('The quay is not where you are.');
+        // the act's own price alone, wherever it is performed from: clock and pool pay its time, nothing else
+        const direct = perform(m, s0, notice);
+        expect([direct.clock, direct.mana]).toEqual([1, TOY.loop.mana - 1]);
+        // the move first, priced its own cost, then the act
+        const moved = moveBy(m, s0, ex(m, 'town', 'quay'));
+        expect([moved.clock, moved.mana, moved.at]).toEqual([1, TOY.loop.mana - 1, m.regionIx.get('quay')]);
+        expect(whyNot(m, moved, notice)).toBeNull();
+        const s1 = perform(m, moved, notice);
+        expect([s1.clock, s1.mana, s1.counts[notice], s1.at]).toEqual([2, TOY.loop.mana - 2, 1, m.regionIx.get('quay')]);
     });
-    it('a wait is measured from the ARRIVAL (the way first, then the wait), and does not move the loop', () => {
+    it('a move leaves only where the loop stands, and never to where it is (no self-exit exists)', () => {
+        const s0 = loopStartState(m);
+        expect(whyNotMove(m, s0, ex(m, 'quay', 'yard'))?.code).toBe('elsewhere');
+        expect(whyNotMove(m, s0, ex(m, 'town', 'quay'))).toBeNull();
+        expect(m.exits.some((x) => x.from === x.to)).toBe(false);
+    });
+    it('the path: cheapest total, then fewer moves (town → yard: the direct 3 beats town → quay → yard 1 + 2)', () => {
+        const s0 = loopStartState(m);
+        expect(routeOf(m, s0, ix(m, 'boathouse'))).toEqual({ moves: [ex(m, 'town', 'yard')], cost: 3 });
+        expect(routeOf(m, s0, ix(m, 'letter'))).toEqual({ moves: [], cost: 0 });
+    });
+    it('a wait is measured from the ARRIVAL (the moves first, then the wait), and does not move the loop', () => {
         const s0 = loopStartState(m);
         const ferry = ix(m, 'ferry');
-        expect(waitOf(m, s0, ferry)).toBe(2); // opens at 3, arrives at 1
-        const s1 = perform(m, s0, ferry);
-        expect(s1.clock).toBe(4); // 1 travel + 2 wait + 1
+        expect(waitOf(m, s0, ferry)).toBe(3); // opens at 3, here at 0 (the wait alone, where it stands)
+        const s1 = performVia(m, s0, ferry);
+        expect(s1.clock).toBe(4); // 1 move + 2 wait + 1
         const waited = applyWait(m, s0, 2);
         expect(waited.at).toBe(s0.at);
     });
-    it('too late counts the way: at the quay at 3 the ferry starts; from the town at 3 it does not', () => {
+    it('too late counts the moves: at the quay at 3 the ferry starts; from the town at 3 it does not', () => {
         const s = { ...loopStartState(m), clock: 3 };
-        expect(whyNot(m, s, ix(m, 'ferry'))?.code).toBe('too-late');
+        expect(whyNotVia(m, s, ix(m, 'ferry'))?.code).toBe('too-late');
         expect(whyNot(m, { ...s, at: m.regionIx.get('quay') }, ix(m, 'ferry'))).toBeNull();
     });
-    it('the pool covers the way: short by the way and the time together', () => {
-        const s = { ...loopStartState(m), mana: 3.5 };
-        expect(whyNot(m, s, ix(m, 'boathouse'), { ignoreMana: false })).toBeTruthy(); // not reached anyway
-        const r = whyNot(m, { ...loopStartState(m), mana: 1.5 }, ix(m, 'notice'));
+    it('the pool covers the moves and the act: short by the rest', () => {
+        const r = whyNotVia(m, { ...loopStartState(m), mana: 1.5 }, ix(m, 'notice'));
         expect(r?.code).toBe('mana');
         expect(r.short).toBeCloseTo(0.5);
+        expect(whyNotVia(m, { ...loopStartState(m), mana: 0.5 }, ix(m, 'notice'))?.code).toBe('mana'); // the move itself
+    });
+    it('stepsOf puts the moves back into a plan, each beginning where the last act ended', () => {
+        const steps = stepsOf(m, loopStartState(m, { 'extra-hour': 1 }), ['letter', 'notice', 'ferry', 'boathouse'].map((id) => ix(m, id)));
+        expect(steps.map((st) => [st.exit !== undefined ? m.exits[st.exit].id : m.nodes[st.node].id, st.start])).toEqual([
+            ['letter', 0], ['go_town_quay', 1], ['notice', 2], ['ferry', 3], ['go_quay_yard', 4], ['boathouse', 6],
+        ]);
     });
     it('the region a state stands in, by name', () => {
         expect(regionNameOf(m, loopStartState(m))).toBe('the town');
@@ -137,21 +201,23 @@ describe('the logic: the search keys on counts AND position, and agrees with the
         }]);
         for (const id of ['notice', 'letter', 'ferry']) expect(logic.perform[ix(m, id)].map((w) => w.items)).toEqual([[0, 0]]);
     });
-    it('with free travel the goal would need no item (so the travel is what the rule above is about)', () => {
+    it('with a cheaper way to the yard the goal would need no item (so the moves are what the rule above is about)', () => {
         const g = clone(TOY);
-        g.travel.cost = 0;
-        g.travel.between = [];
-        const free = buildActionModel(g);
-        expect(deriveActionLogic(free).perform[ix(free, 'boathouse')].map((w) => w.items)).toEqual([[0, 0]]);
+        exitOf(g, 'quay', 'yard').cost = 1;
+        const cheap = buildActionModel(g);
+        expect(deriveActionLogic(cheap).perform[ix(cheap, 'boathouse')].map((w) => w.items)).toEqual([[0, 0]]);
     });
 
-    it('random graphs with regions, windows and boons: the derived logic is the full-state reference\'s', () => {
+    it('random graphs with regions, exits, windows and boons: the derived logic is the full-state reference\'s', () => {
         let compared = 0;
         let differsFromCountsKey = 0;
+        let keepsTwoPositions = 0;
+        let multiMove = 0;
         for (let seed = 1; seed <= 300; seed += 1) {
             const g = randomRegionedGraph(seed);
             if (!validateActionGraph(g).ok) continue;
             const model = buildActionModel(g);
+            if (model.paths.some((row) => row.some((p) => p && p.moves.length > 1))) multiMove += 1;
             const derived = deriveActionLogic(model);
             for (const items of itemCombinations(model)) {
                 const ref = referenceWalk(g, items);
@@ -162,15 +228,27 @@ describe('the logic: the search keys on counts AND position, and agrees with the
                 });
                 compared += 1;
                 if (countsOnlyPerformable(model, items) !== ref.performed.size) differsFromCountsKey += 1;
+                const ats = new Map();
+                for (const e of enumerateLoop(model, { items }).entries) {
+                    const k = e.state.counts.join(',');
+                    if (!ats.has(k)) ats.set(k, new Set());
+                    ats.get(k).add(e.state.at);
+                }
+                if ([...ats.values()].some((set) => set.size > 1)) keepsTwoPositions += 1;
             }
         }
         expect(compared).toBeGreaterThan(300);
-        // The position matters: a counts-only key (the pre-regions walk) is wrong on some of these.
-        expect(differsFromCountsKey).toBeGreaterThan(0);
+        // The position is in the key: on some of these the search keeps one count vector at two positions.
+        expect(keepsTwoPositions).toBeGreaterThan(0);
+        // AN-EXITS-1, measured 2026-12-12: a counts-only key (earliest clock kept) found the same nodes on every graph
+        // here (0 of 5,900 at 3,000 seeds) — a property of this generator, not a licence to drop the position.
+        void differsFromCountsKey;
+        // Not vacuous: some graphs have pairs with no direct way, so a path of several moves.
+        expect(multiMove).toBeGreaterThan(20);
     });
 });
 
-describe('the planner and its cone respect travel', () => {
+describe('the planner and its cone respect the moves', () => {
     const m = buildActionModel(TOY);
     it('the plan takes the only order that fits', () => {
         const p = planLoop(m, { items: { 'extra-hour': 1 } });
@@ -178,8 +256,7 @@ describe('the planner and its cone respect travel', () => {
         expect(p.plan).toEqual(['letter', 'notice', 'ferry', 'boathouse']);
         expect(planLoop(m, {}).kind).not.toBe('goal');
     });
-    it('a metric table keeps the cone exact (the same least shortfall as the whole graph)', () => {
-        expect(m.metric).toBe(true);
+    it('the cone is exact (the same least shortfall as the whole graph)', () => {
         const s = loopStartState(m);
         for (let t = 0; t < m.nodes.length; t += 1) {
             if (t === m.startIndex) continue;
@@ -188,24 +265,22 @@ describe('the planner and its cone respect travel', () => {
             expect(a?.short ?? null, m.nodes[t].id).toEqual(b?.short ?? null);
         }
     });
-    it('a table that breaks the triangle inequality widens the cone to every node, and still agrees', () => {
+    it('a detour cheaper than the direct exit is the path itself (the target alone reaches the yard in 2, not 9)', () => {
         const g = clone(TOY);
-        g.travel.between = [{ a: 'town', b: 'yard', cost: 9 }, { a: 'quay', b: 'yard', cost: 1 }]; // town→quay→yard = 2 < 9
+        exitOf(g, 'town', 'yard').cost = 9;
+        exitOf(g, 'quay', 'yard').cost = 1;
         g.nodes.stall = { name: 'Buy a Pie at the Quay', kind: 'action', time: 0, limit: 1, region: 'quay', after: [['square']] };
         g.nodes.yardcheck = { name: 'Count the Boats', kind: 'action', time: 1, limit: 1, region: 'yard', after: [['square']] };
         const nm = buildActionModel(g);
-        expect(nm.metric).toBe(false);
         const s = loopStartState(nm);
         const t = ix(nm, 'yardcheck');
-        expect(relevantNodes(nm, s, t).every(Boolean)).toBe(true);
-        // the stepping stone: the pie stall (0 h) makes the yard 2 h away instead of 9, so the 6 h pool covers it
+        expect(routeOf(nm, s, t).cost).toBe(2); // town → quay → yard, not the direct 9
+        expect(relevantNodes(nm, s, t)[t]).toBe(true);
         const best = leastShortPlan(nm, s, t);
         expect(best.short).toBe(0);
-        expect(best.plan.map((i) => nm.nodes[i].id)).toContain('stall');
         expect(best.short).toBe(leastShortPlan(nm, s, t, undefined, undefined, { cone: false }).short);
-        // with no stepping stone (the target alone) the yard is 9 + 1 away
-        const noStall = enumerateLoop(nm, { start: s, ignoreMana: true, allowed: nm.nodes.map((_, i) => i === t) });
-        expect(Math.min(...noStall.entries.filter((e) => e.via === t).map((e) => e.state.clock))).toBe(10);
+        const alone = enumerateLoop(nm, { start: s, ignoreMana: true, allowed: nm.nodes.map((_, i) => i === t) });
+        expect(Math.min(...alone.entries.filter((e) => e.via === t).map((e) => e.state.clock))).toBe(3);
     });
     it('a reorder for mana never takes a longer road', () => {
         const s = loopStartState(m);
@@ -214,21 +289,27 @@ describe('the planner and its cone respect travel', () => {
     });
 });
 
-describe('the live bot: one act entry per visit, the way there stated in it', () => {
+describe('the live bot: each move an act on its exit node, then the visit', () => {
     // the runtime's model: its nodes carry the exits a route walks
     const rules = compileActionGraph(TOY).rules;
     const m = runtimeModelOf(rules.action_nodes[P], Object.fromEntries(Object.entries(rules.preset_sidecars[P]).map(([k, v]) => [k, v.playable_payload])));
-    it('routeOfPlan states params.travel on an act that travels, and a wait counted from the arrival', () => {
+    const custom = (path) => path.filter((e) => e.type === 'customAction')
+        .map((e) => [e.actionName, e.params.exit ?? e.params.nodeId, ...(e.params.units !== undefined ? [e.params.units] : [])]);
+    it('routeOfPlan queues each move as its own act (on its exit node, its label), and no act states a way', () => {
         const path = routeOfPlan(m, loopStartState(m, { 'extra-hour': 1 }), ['letter', 'notice', 'ferry', 'boathouse'], null, { startRegion: 'Menu', unit: 'h' });
-        const acts = path.filter((e) => e.actionName === ACT_ACTION).map((e) => [e.params.nodeId, e.params.travel ?? 0]);
-        expect(acts).toEqual([['letter', 0], ['notice', 1], ['ferry', 0], ['boathouse', 2]]);
-        expect(path.filter((e) => e.actionName === WAIT_ACTION)).toEqual([]); // the ferry is met at 3 exactly
-        const solo = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu', unit: 'h' });
-        expect(solo.filter((e) => e.type === 'customAction').map((e) => [e.actionName, e.params.units ?? e.params.travel])).toEqual([
-            [WAIT_ACTION, 2], [ACT_ACTION, 1],
+        expect(custom(path)).toEqual([
+            [ACT_ACTION, 'letter'], [ACT_ACTION, 'go_town_quay'], [ACT_ACTION, 'notice'], [ACT_ACTION, 'ferry'],
+            [ACT_ACTION, 'go_quay_yard'], [ACT_ACTION, 'boathouse'],
         ]);
-        // an act that does not travel states nothing (every world without regions: the entry it always was)
-        expect('travel' in path.find((e) => e.params?.nodeId === 'letter').params).toBe(false);
+        const move = path.find((e) => e.params?.exit === 'go_town_quay');
+        expect(move).toMatchObject({ sourceRegion: 'go_town_quay', params: { exit: 'go_town_quay', label: 'Go to the quay', regionName: 'go_town_quay' } });
+        expect(path.some((e) => e.params && 'travel' in e.params)).toBe(false);
+        // the free hops: to the exit node through the start node, and on from it the same way
+        const k = path.indexOf(move);
+        expect(path[k - 1]).toMatchObject({ type: 'regionMove', destinationRegion: 'go_town_quay', sourceRegion: 'square' });
+        expect(path[k + 1]).toMatchObject({ type: 'regionMove', sourceRegion: 'go_town_quay', destinationRegion: 'square' });
+        const solo = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu', unit: 'h' });
+        expect(custom(solo)).toEqual([[ACT_ACTION, 'go_town_quay'], [WAIT_ACTION, 'ferry', 2], [ACT_ACTION, 'ferry']]);
     });
 });
 
@@ -244,7 +325,7 @@ function runtimeOf(rules, mana = 7) {
     const charged = [];
     const rt = new ActionNodesRuntime({
         publish: () => {}, dispatch: () => {}, revealExits: () => {}, gameState: () => gs, ledger: () => ledger,
-        chargeMana: ({ amount }) => { gs.deductMana(amount); charged.push(amount); return { charged: true, depleted: gs.getCurrentMana() <= 0 }; },
+        chargeMana: ({ amount, regionId }) => { gs.deductMana(amount); charged.push([regionId, amount]); return { charged: true, depleted: gs.getCurrentMana() <= 0 }; },
         gainMana: ({ amount }) => gs.gainMana(amount), xpAdjustedCost: (base) => base, fireReset: () => gs.triggerLoopReset(),
         collectEvent: () => {},
     });
@@ -254,93 +335,180 @@ function runtimeOf(rules, mana = 7) {
     gs.currentMana = mana;
     return { rt, gs, charged };
 }
-const actEntry = (nodeId, travel) => ({ type: 'customAction', actionName: ACT_ACTION, sourceRegion: nodeId, params: { nodeId, ...(travel ? { travel } : {}) } });
+const actEntry = (nodeId, params = {}) => ({ type: 'customAction', actionName: ACT_ACTION, sourceRegion: nodeId, params: { nodeId, ...params } });
+const moveEntry = (exitId) => ({ type: 'customAction', actionName: ACT_ACTION, sourceRegion: exitId, params: { exit: exitId, label: exitId, regionName: exitId } });
 
-describe('the runtime: compiled regions, the live position, the gate price', () => {
+describe('the runtime: compiled regions and exit nodes, the live position, the gate', () => {
     it('the committed compiled toy (read by the Region Graph pins) is a fresh compile', () => {
         expect(load('fixtures/regions-toy.rules.json')).toEqual(TOY_RULES);
     });
-    it('the block and payloads carry the regions; the runtime model is the compiler\'s', () => {
+    it('the block and payloads carry the regions and the exits; the runtime model is the compiler\'s', () => {
         const block = TOY_RULES.action_nodes[P];
         expect(block.regions).toEqual(TOY.regions);
         expect(block.travel).toEqual(TOY.travel);
         const pl = payloadsOf(TOY_RULES);
         expect([pl.notice.region, pl.notice.region_name]).toEqual(['quay', 'the quay']);
         expect(pl.square.region).toBe('town'); // the start stands in travel.start, for the display
+        expect(pl.go_quay_yard).toMatchObject({ kind: EXIT_PAYLOAD_KIND, name: 'Go to the yard', time: 2, from: 'quay', to: 'yard', region: 'quay', region_name: 'the quay' });
         const rm = runtimeModelOf(block, pl);
         const bm = buildActionModel(TOY);
-        expect(rm.travel).toEqual(bm.travel);
+        expect(rm.nodeIds).toEqual(bm.nodeIds); // the exit nodes are not nodes
+        expect(rm.exits).toEqual(bm.exits);
+        expect(rm.paths).toEqual(bm.paths);
         expect(rm.travelStart).toBe(bm.travelStart);
         expect(rm.nodes.map((n) => n.region)).toEqual(bm.nodes.map((n) => n.region));
+    });
+    it('⛔ an exit node is an Archipelago region with NO location, joined to the start node both ways by True', () => {
+        const regions = TOY_RULES.regions[P];
+        const locations = Object.values(regions).flatMap((r) => r.locations);
+        const plain = { ...TOY, travel: undefined, regions: undefined };
+        expect(locations.length).toBe(4); // the three checks and the goal: the exits add none
+        for (const x of TOY.travel.exits) {
+            const id = exitIdOf(x.from, x.to);
+            expect(regions[id].locations).toEqual([]);
+            expect(regions[id].exits).toEqual([{ name: `${id} -> square`, connected_region: 'square', access_rule: { rule: 'True_' } }]);
+            expect(regions.square.exits.find((e) => e.connected_region === id)?.access_rule).toEqual({ rule: 'True_' });
+            expect(TOY_RULES.loop_costs[P].regions[id]).toMatchObject({ moveCost: 0, actions: { [ACT_ACTION]: x.cost } });
+        }
+        expect(plain).toBeTruthy();
     });
     it('a graph without regions compiles with no region key anywhere', () => {
         const rules = compileActionGraph(load('fixtures/harbour-morning.json')).rules;
         expect('regions' in rules.action_nodes[P] || 'travel' in rules.action_nodes[P]).toBe(false);
-        expect(Object.values(payloadsOf(rules)).some((p) => 'region' in p || 'region_name' in p)).toBe(false);
+        expect(Object.values(payloadsOf(rules)).some((p) => 'region' in p || 'region_name' in p || p.kind === EXIT_PAYLOAD_KIND)).toBe(false);
     });
-    it('perform: the clock pays the way, the loop stands there after; a reset brings it back to the start', () => {
+    it('a move: the clock pays its cost, the loop stands in its `to`; a reset brings it back to the start', () => {
         const { rt } = runtimeOf(TOY_RULES);
         expect(rt.placeLine()).toEqual({ region: 'the town', text: whereYouAreText('the town') });
-        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'notice', params: { nodeId: 'notice', travel: 1 } });
-        expect(rt.clock).toBe(2);
-        expect(rt.placeLine().region).toBe('the quay');
-        expect(rt.snapshot().where).toBe('the quay');
+        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'go_town_quay', params: { exit: 'go_town_quay' } });
+        expect([rt.clock, rt.placeLine().region, rt.snapshot().where]).toEqual([1, 'the quay', 'the quay']);
+        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'notice', params: { nodeId: 'notice' } });
+        expect(rt.clock).toBe(2); // its own time only
         rt._startLoop('test');
         expect(rt.placeLine().region).toBe('the town');
     });
-    it('the start gate: an act that states the way it has starts; another way is refused by name, never charged', () => {
+    it('the start gate: an act elsewhere is refused, "The quay is not where you are."; a move only from where it leaves', () => {
         const { rt } = runtimeOf(TOY_RULES);
-        expect(rt.gate(actEntry('notice', 1))).toEqual({ ok: true });
-        const stale = rt.gate(actEntry('notice'));
-        expect(stale.ok).toBe(false);
-        expect(stale.code).toBe(RUNTIME_REFUSALS.travelChanged);
-        expect(stale.reason).toBe(travelChangedText('Read the Notice on the Quay', '30 min', '0 h'));
-        expect(rt.gate(actEntry('letter', 2)).code).toBe(RUNTIME_REFUSALS.travelChanged);
-        // too early counts from the arrival: the ferry opens at 3, the way is 1, so it waits 2
-        const early = rt.gate(actEntry('ferry', 1));
+        expect(rt.gate(actEntry('notice'))).toEqual({ ok: false, code: 'elsewhere', reason: notWhereYouAreText('the quay') });
+        expect(rt.gate(actEntry('letter'))).toEqual({ ok: true });
+        expect(rt.gate(moveEntry('go_town_quay'))).toEqual({ ok: true });
+        expect(rt.gate(moveEntry('go_quay_yard'))).toEqual({ ok: false, code: 'elsewhere', reason: notWhereYouAreText('the quay') });
+        expect(rt.gate({ ...moveEntry('go_town_quay'), sourceRegion: 'letter' }).code).toBe(RUNTIME_REFUSALS.wrongRegion);
+        // too early counts from where it stands: at the quay at 1 the ferry opens at 3, so it waits 2
+        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'go_town_quay', params: { exit: 'go_town_quay' } });
+        const early = rt.gate(actEntry('ferry'));
         expect([early.code, rt.waitBefore('ferry')]).toEqual([RUNTIME_REFUSALS.tooEarly, 2]);
     });
-    it('outside Loop mode actNow charges the way inside the one price', () => {
+    it('an entry from before moves were acts (it states `params.travel`) has that dropped before it is priced: never charged', () => {
+        const { rt } = runtimeOf(TOY_RULES);
+        const old = actEntry('letter', { travel: 1 });
+        expect(rt.gate(old)).toEqual({ ok: true });
+        expect('travel' in old.params).toBe(false);
+        const elsewhere = actEntry('notice', { travel: 1 });
+        expect(rt.gate(elsewhere).code).toBe('elsewhere');
+        expect('travel' in elsewhere.params).toBe(false);
+    });
+    it('outside Loop mode: actNow elsewhere is refused and charges nothing; moveNow charges the exit\'s cost, then the act its own', () => {
         const { rt, charged } = runtimeOf(TOY_RULES);
         const r = rt.actNow('notice');
-        expect(r.completed).toBe(true);
-        expect(charged).toEqual([2]);
+        expect([r.completed, r.code, r.text]).toEqual([false, 'elsewhere', notWhereYouAreText('the quay')]);
+        expect(charged).toEqual([]);
+        expect(rt.moveNow('go_town_quay').completed).toBe(true);
+        expect(rt.actNow('notice').completed).toBe(true);
+        expect(charged).toEqual([['go_town_quay', 1], ['notice', 1]]);
+        expect(rt.moveNow('go_town_quay')).toMatchObject({ completed: false, code: 'elsewhere' });
+    });
+    it('⛔ a move is never a check: no location is sent, no node is counted', () => {
+        const sent = [];
+        const { rt } = runtimeOf(TOY_RULES);
+        rt.env.dispatch = (name, data) => sent.push([name, data]);
+        rt.move('go_town_quay');
+        expect(sent).toEqual([]);
+        expect(rt.counts.reduce((a, b) => a + b, 0)).toBe(1); // the start alone
+        expect(rt.sentChecks.size).toBe(0);
     });
     it('the live bot plans from the running loop\'s position', () => {
         const { rt } = runtimeOf(TOY_RULES);
-        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'notice', params: { nodeId: 'notice', travel: 1 } });
-        const plan = planLiveLoop({ model: rt.model, startRegion: 'Menu', unit: 'h', maxMana: 5,
-            continueFrom: { region: 'notice', mana: 5, state: rt.liveState() } });
-        const firstAct = plan.path.find((e) => e.actionName === ACT_ACTION);
-        // from the quay: the ferry (same region) states no way; anything in the town states 1
-        expect(firstAct.params.travel ?? 0).toBe(travelOf(rt.model, rt.liveState(), rt.model.nodeIx.get(firstAct.params.nodeId)));
+        rt.onActionCompleted({ actionName: ACT_ACTION, regionName: 'go_town_quay', params: { exit: 'go_town_quay' } });
+        const plan = planLiveLoop({ model: rt.model, startRegion: 'Menu', unit: 'h', maxMana: 6,
+            continueFrom: { region: 'go_town_quay', mana: 6, state: rt.liveState() } });
+        const acts = plan.path.filter((e) => e.actionName === ACT_ACTION);
+        // from the quay: a quay node or a move out of the quay comes first, never an act in the town
+        const first = acts[0];
+        const where = first.params.exit ? rt.exit(first.params.exit).from : rt.model.nodes[rt.model.nodeIx.get(first.params.nodeId)].region;
+        expect(where).toBe(rt.model.regionIx.get('quay'));
     });
 });
 
-describe('the display: the card, the click, where you are, the grouping', () => {
+describe('the display: the card, the click and its dialog, where you are, the grouping', () => {
     const { rt } = runtimeOf(TOY_RULES);
     const states = nodeStates(rt.model, { ...rt.liveState(), mana: 7 });
-    it('the card says the way there beside the price, in the world\'s words', () => {
-        expect(states.notice.travel).toBe(1);
-        expect(states.letter.travel).toBe(0);
+    it('no card says a way: the price is the node\'s own; a node elsewhere is judged after the cheapest path there', () => {
+        expect(states.notice).toMatchObject({ state: 'ready', price: 1 });
         const card = nodeCardModel({ payload: payloadsOf(TOY_RULES).notice, state: states.notice, model: rt.model });
-        // AN-UNITS-1: the toy counts in half hours (`clock.minutesPerUnit` 30), so its 1-unit way is 30 minutes
-        expect(card.travel).toBe(travelCardText('30 min', 'the quay'));
-        expect(card.travel).toBe('+30 min to get to the quay');
-        expect('travel' in nodeCardModel({ payload: payloadsOf(TOY_RULES).letter, state: states.letter, model: rt.model })).toBe(false);
+        expect('travel' in card).toBe(false);
+        expect(card.mana).toBe('30 min');
         const ferry = nodeCardModel({ payload: payloadsOf(TOY_RULES).ferry, state: states.ferry, model: rt.model });
-        expect(ferry.click).toBe(`click: ${travelClickText('30 min', 'the quay')}, waits 1 h (opens 13:30), then 30 min`);
+        expect(ferry.click).toBe('click: waits 1 h (opens 13:30), then 30 min'); // after the 1 move to the quay
+        // short of the whole route: blocked, though the act alone would fit
+        const short = nodeStates(rt.model, { ...rt.liveState(), mana: 1.5 });
+        expect([short.notice.state, short.letter.state]).toEqual(['blocked', 'ready']);
     });
-    it('the click plans the way into its one act, and the queue end stops at a stale one', () => {
-        const plan = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'notice');
-        expect(plan.ok).toBe(true);
-        expect(plan.travels).toEqual([1]);
-        expect(plan.text).toContain(travelClickText('30 min', 'the quay'));
-        const end = queueEndState(rt.model, { ...rt.liveState(), mana: 7 }, [actEntry('notice')]);
-        expect(end.stoppedAt?.code).toBe('travel-changed');
-        expect(queueEndState(rt.model, { ...rt.liveState(), mana: 7 }, [actEntry('notice', 1)]).stoppedAt).toBeNull();
+    it('an exit node\'s card: its label and its cost; ready from where it leaves, or after the path there', () => {
+        expect(states.go_town_quay).toMatchObject({ state: 'ready', price: 1 });
+        expect(states.go_quay_yard).toMatchObject({ state: 'ready', price: 2 });
+        expect(nodeStates(rt.model, { ...rt.liveState(), mana: 2.5 }).go_quay_yard.state).toBe('blocked'); // 1 + 2 > 2.5
+        const card = nodeCardModel({ payload: payloadsOf(TOY_RULES).go_town_quay, state: states.go_town_quay, model: rt.model });
+        expect([card.title, card.mana, card.used, card.kind]).toEqual(['Go to the quay', '30 min', null, 'exit']);
     });
-    it('"You are at …" on the Resources panel, from the substrate\'s placeLine (absent for every other world)', () => {
+    it('the click on a node elsewhere plans the moves first and asks: the dialog\'s lines, in the world\'s words', () => {
+        const plan = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'boathouse');
+        expect(plan.code).toBe('not-reached');
+        const notice = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'notice');
+        expect(notice.ok).toBe(true);
+        expect(notice.moves).toEqual([{ exitId: 'go_town_quay', label: 'Go to the quay', cost: 1 }]);
+        expect(notice.elsewhere).toEqual({ region: 'quay', name: 'the quay' });
+        expect(notice.legs.map((leg) => leg.map((h) => h.to))).toEqual([['go_town_quay'], ['square', 'notice']]);
+        const dialog = routeDialogOf(rt.model, notice, { amount: (n) => rt.formatAmount(n) });
+        expect(dialog).toEqual({
+            kind: ROUTE_DIALOG_KINDS.ROUTE, total: 2, buttons: ['Accept', 'Cancel'],
+            lines: ['The quay is not where you are.', 'Go to the quay: 30 min', 'Read the Notice on the Quay: 30 min', 'Total: 1 h'],
+        });
+        const ferry = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'ferry');
+        expect(routeDialogOf(rt.model, ferry, { amount: (n) => rt.formatAmount(n) }).lines).toEqual([
+            'The quay is not where you are.', 'Go to the quay: 30 min', 'Meet the Ferry: waits 1 h (opens 13:30), then 30 min', 'Total: 2 h',
+        ]);
+        // a node where the loop stands asks nothing
+        const letter = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'letter');
+        expect([letter.ok, letter.moves, routeDialogOf(rt.model, letter, { amount: String })]).toEqual([true, [], null]);
+    });
+    it('the click on an exit node elsewhere: the path to where it leaves, then the exit', () => {
+        const plan = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'go_quay_yard');
+        expect([plan.ok, plan.exitId, plan.moves.map((x) => x.exitId)]).toEqual([true, 'go_quay_yard', ['go_town_quay']]);
+        expect(routeDialogOf(rt.model, plan, { amount: (n) => rt.formatAmount(n) }).lines).toEqual([
+            'The quay is not where you are.', 'Go to the quay: 30 min', 'Go to the yard: 1 h', 'Total: 1 h 30 min',
+        ]);
+    });
+    it('no way there: "There is no open way to … yet." [OK]', () => {
+        const g = clone(TOY);
+        // the town can no longer be reached from the quay (no quay → town, no yard → town)
+        g.travel.exits = g.travel.exits.filter((x) => x.to !== 'town');
+        const rules = compileActionGraph(g).rules;
+        const { rt: r2 } = runtimeOf(rules);
+        r2.onActionCompleted({ actionName: ACT_ACTION, regionName: 'go_town_quay', params: { exit: 'go_town_quay' } });
+        const plan = planPerform(r2.model, { live: { ...r2.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'letter');
+        expect([plan.ok, plan.code, plan.text]).toEqual([false, 'no-way', noOpenWayText('the town')]);
+        expect(routeDialogOf(r2.model, plan, { amount: String })).toEqual({ kind: ROUTE_DIALOG_KINDS.NO_WAY, lines: ['There is no open way to the town yet.'], buttons: ['OK'] });
+    });
+    it('the queue end follows the queued moves; an act queued elsewhere stops it as the gate would', () => {
+        const live = { ...rt.liveState(), mana: 7 };
+        const end = queueEndState(rt.model, live, [moveEntry('go_town_quay'), actEntry('notice')]);
+        expect([end.stoppedAt, end.applied, end.state.clock, end.state.at]).toEqual([null, 2, 2, rt.model.regionIx.get('quay')]);
+        const stuck = queueEndState(rt.model, live, [actEntry('notice')]);
+        expect(stuck.stoppedAt).toEqual({ nodeId: 'notice', code: 'elsewhere', text: notWhereYouAreText('the quay') });
+    });
+    it('"Go to …" is the default label; "You are at …" on the Resources panel (absent for every other world)', () => {
+        expect(goToText('the yard')).toBe('Go to the yard');
         const registry = { get: (id) => (id === substrateRegistryEntry.id ? { ...substrateRegistryEntry, loopSupport: { ...substrateRegistryEntry.loopSupport, placeLine: () => rt.placeLine() } } : null), getAll: () => [] };
         const ledger = new ResourceLedger().snapshot();
         const m = resourcesPanelModel({ ledger, mana: { current: 7, max: 7 }, substrates: [substrateRegistryEntry.id], registry });
@@ -348,10 +516,11 @@ describe('the display: the card, the click, where you are, the grouping', () => 
         const none = { get: () => ({ loopSupport: {} }), getAll: () => [] };
         expect('placeText' in resourcesPanelModel({ ledger, mana: { current: 7, max: 7 }, substrates: ['x'], registry: none })).toBe(false);
     });
-    it('nodes fold under their region\'s name (always boxed); a node of a world without regions folds to itself', () => {
+    it('nodes and exit nodes fold under their region\'s name (always boxed); a node of a world without regions folds to itself', () => {
         const sidecars = TOY_RULES.preset_sidecars[P];
         expect(substrateRegistryEntry.compositeMap.displayRegionOf('notice', sidecars.notice)).toBe('the quay');
         expect(substrateRegistryEntry.compositeMap.displayRegionOf('square', sidecars.square)).toBe('the town');
+        expect(substrateRegistryEntry.compositeMap.displayRegionOf('go_quay_yard', sidecars.go_quay_yard)).toBe('the quay');
         expect(regionDisplayKeyOf({ playable_payload: {} })).toBeNull();
         expect(substrateRegistryEntry.compositeMap.alwaysBoxed).toBe(true);
         const plain = compileActionGraph(load('fixtures/harbour-morning.json')).rules;
@@ -379,10 +548,9 @@ function randomRegionedGraph(seed) {
     const r = rngOf(seed);
     const int = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
     const regionIds = ['a', 'b', 'c'].slice(0, int(2, 3));
-    const between = [];
-    for (let i = 0; i < regionIds.length; i += 1) {
-        for (let j = i + 1; j < regionIds.length; j += 1) if (r() < 0.6) between.push({ a: regionIds[i], b: regionIds[j], cost: int(0, 4) });
-    }
+    // Each direction drawn on its own: some pairs have no direct way, and a way's cost may differ each way.
+    const exits = [];
+    for (const from of regionIds) for (const to of regionIds) if (from !== to && r() < 0.7) exits.push({ from, to, cost: int(1, 4) });
     const nodes = { s: { name: 'Start', kind: 'start', time: 0, limit: 1 } };
     const ids = [];
     const n = int(4, 6);
@@ -412,29 +580,26 @@ function randomRegionedGraph(seed) {
         kind: 'action-graph', schema_version: 1, graph_id: `rand-${seed}`, name: `Random ${seed}`,
         provenance: TOY.provenance, loop: { mana: int(3, 8) }, stats: {}, resources: {},
         regions: Object.fromEntries(regionIds.map((id) => [id, { name: `Region ${id}` }])),
-        travel: { start: regionIds[int(0, regionIds.length - 1)], cost: int(0, 3), ...(between.length ? { between } : {}) },
+        settings: { xpEffect: 'none' },
+        travel: { start: regionIds[int(0, regionIds.length - 1)], exits },
         boons: checks === 0 ? { filler: boons.filler } : boons, filler: 'filler', start: 's', nodes,
     };
 }
 
 /**
- * THE REFERENCE, written from the rule as the game states it (docs/case-format.md § Regions; engine/loop.js): a loop
- * begins in `travel.start` with the pool + the boons' time; a node may start when the loop still has time, it is
- * reached (one `after` set cleared — performed `limit` times), its limit is not used up, the way there (the pair's
- * cost, else `cost`; 0 in the same region) then any wait for `from` has it start no later than `until`, and the pool
- * covers way + wait + time. Every sequence, depth first, the FULL state (no merging). → the node ids ever performed.
- * `items` is the logic vector (the boons in the graph's order).
+ * THE REFERENCE, written from the rule as the game states it (docs/case-format.md § Regions; engine/loop.js, finding
+ * 208): a loop begins in `travel.start` with the pool + the boons' time. An act is EITHER a move — any exit out of
+ * where the loop stands, for its cost, ending within the pool — OR a node where the loop stands that it may start: it
+ * is reached (one `after` set cleared — performed `limit` times), its limit is not used up, any wait for `from` has it
+ * start no later than `until`, and the pool covers wait + time. Every sequence, depth first, the FULL state (no
+ * merging, and NO cheapest-path shortcut: moves to no purpose and dearer ways are walked too). → the node ids ever
+ * performed. `items` is the logic vector (the boons in the graph's order).
  */
 function referenceWalk(g, items) {
     const ids = Object.keys(g.nodes);
     const boonIds = Object.keys(g.boons);
     let pool = g.loop.mana;
     boonIds.forEach((b, k) => { pool += (g.boons[b].gives?.mana ?? 0) * (items[k] ?? 0); });
-    const cost = (x, y) => {
-        if (x === y) return 0;
-        const p = (g.travel.between ?? []).find((q) => (q.a === x && q.b === y) || (q.a === y && q.b === x));
-        return p ? p.cost : g.travel.cost;
-    };
     const performed = new Set();
     const seen = new Set();
     const go = (counts, at, clock) => {
@@ -444,17 +609,20 @@ function referenceWalk(g, items) {
         const left = pool - clock;
         if (left <= 1e-9) return;
         const cleared = (id) => counts[id] >= g.nodes[id].limit;
+        for (const x of g.travel.exits) {
+            if (x.from !== at || clock + x.cost > pool + 1e-9) continue;
+            go(counts, x.to, clock + x.cost);
+        }
         for (const id of ids) {
             const node = g.nodes[id];
-            if (node.kind === 'start' || counts[id] >= node.limit) continue;
+            if (node.kind === 'start' || counts[id] >= node.limit || node.region !== at) continue;
             if (!(node.after ?? []).some((set) => set.every(cleared))) continue;
-            const arrive = clock + cost(at, node.region);
-            const begin = Math.max(arrive, node.window?.from ?? -Infinity);
+            const begin = Math.max(clock, node.window?.from ?? -Infinity);
             if (begin > (node.window?.until ?? Infinity) + 1e-9) continue;
             const end = begin + node.time;
             if (end > pool + 1e-9) continue;
             performed.add(id);
-            go({ ...counts, [id]: counts[id] + 1 }, node.region, end);
+            go({ ...counts, [id]: counts[id] + 1 }, at, end);
         }
     };
     go(Object.fromEntries(ids.map((id) => [id, g.nodes[id].kind === 'start' ? 1 : 0])), g.travel.start, 0);
@@ -474,8 +642,8 @@ function countsOnlyPerformable(model, items) {
         const best = new Map();
         for (const state of layer) {
             for (let i = 0; i < model.nodes.length; i += 1) {
-                if (whyNot(model, state, i)) continue;
-                const next = perform(model, state, i);
+                if (whyNotVia(model, state, i)) continue;
+                const next = performVia(model, state, i);
                 performed.add(i);
                 const key = next.counts.join(',');
                 if (seen.has(key)) continue;

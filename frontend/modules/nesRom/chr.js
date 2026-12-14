@@ -14,7 +14,8 @@
  * ── The steps ──────────────────────────────────────────────────────────────
  *   1. `lookRecipes(input, built, frames)`: which looks the packed world needs and where each comes from.
  *      Fixed looks: floor, wall, exit, entrance (background) and player (sprite). Then one per gate overlay
- *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none), one per AP item
+ *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none, except on an exit or a
+ *      location cell: the blocked fill, S4b), one per AP item
  *      and one per location (the item its cell shows). Items, locations and the player are SPRITES; the rest
  *      are background. Equal recipes share one look.
  *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
@@ -28,8 +29,11 @@
  * `NES_MASTER_RGB` is the 64-entry NTSC table the emulator renders with (jsnes 3.1.0,
  * `src/ppu/palette-table.js` `loadNTSCPalette`, Apache-2.0, stored there as 0xBBGGRR and written here as
  * 0xRRGGBB); `chr.test.js` holds the two equal, so a different emulator table is a red test, not a drift.
- * The quantiser picks from `NES_CANDIDATES`, 54 colours: the ten blacks collapse to 0x0F (0x0D is the
+ * The quantiser picks from `NES_CANDIDATES`, 52 colours: the ten blacks collapse to 0x0F (0x0D is the
  * "blacker than black" level that upsets some TVs), and 0x20 is left out (on hardware it is 0x30's white).
+ * S7: the greys 0x2D and 0x3D are left out too. The engine's palette upload (neslib, normal brightness) writes them
+ * to the PPU as 0x10 and 0x20 (measured: romTallRoom.test.js runs every candidate through the ROM's upload), so
+ * a look quantised to them showed another colour (S7's rock, #7a6a55 → 0x2D, drawn as 0x10).
  * Distance = CIE76: the squared Euclidean distance in CIELAB (sRGB, D65 white). Ties go to the lower NES
  * index, so the answer does not depend on the candidates' order.
  *
@@ -48,8 +52,10 @@
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { MAZE_ART_KEYS } from '../mazeRoom/mazeTileArt.js';
 import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
+import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
 import { getItemRenderHints } from '../shared/procgen/library.js';
 import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
+import { SCREEN_CELLS } from './features.js';
 
 export class NesArtError extends Error {
     constructor(message, details = null) {
@@ -74,7 +80,7 @@ export const NES_MASTER_RGB = Object.freeze([
 const BLACKS = new Set([0x0D, 0x0E, 0x0F, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F]);
 /** The quantiser's 54 colours (see the header), ascending NES index. */
 export const NES_CANDIDATES = Object.freeze(
-    Array.from({ length: 64 }, (_, i) => i).filter((i) => i === 0x0F || (!BLACKS.has(i) && i !== 0x20)),
+    Array.from({ length: 64 }, (_, i) => i).filter((i) => i === 0x0F || (!BLACKS.has(i) && i !== 0x20 && i !== 0x2D && i !== 0x3D)),
 );
 
 /** A pixel with no colour (a see-through frame pixel). Background: the backdrop shows; sprite: index 0. */
@@ -195,7 +201,7 @@ function colourRecipe(layer, colour, letter, what, hashed = false) {
 function artRecipe(layer, artKey, frame, what) {
     return { layer, source: 'art', colour: null, letter: null, artKey, frame, what };
 }
-const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed]);
+const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null]);
 
 /** An item's look: its concept's art frame, else its row's colour + the first letter of its label. */
 function itemRecipe(itemId, itemLib, frames, what) {
@@ -207,14 +213,44 @@ function itemRecipe(itemId, itemLib, frames, what) {
     return colourRecipe('sprite', hints.color, firstLetter(hints.label), what, !hasRow);
 }
 
-/** A gate's look, or null for a plain logic gate (the maze paints no tile for one; mazeRoomRender §5). */
-function gateRecipe(def, frames, what) {
+/**
+ * The look of a CLOSED plain logic gate that sits on an exit or a location cell (slice S4b). Both are flat fills in a
+ * `COLORS` state signal, no letter, no art key (⚖ Q6: a flat fill; the maze draws neither from art either).
+ * - On an exit (⚖ Robert ad072db1 Q-A): mazeRoomRender drawWorld fills such an exit with `COLORS.exitBlocked` while
+ *   the gate is closed and draws the exit once it is cleared (the `isExit && exitVisible && isLogicGate && gateClosed`
+ *   branch).
+ * - On a location cell (⚖ Robert a319ab15, "Red letter, fold into S4b"): drawWorld draws a 2 px
+ *   `COLORS.locationBlocked` border there. The NES does NOT draw an outline (a drawn shape); the cell is a flat fill in
+ *   that colour UNDER the location's sprite, so it shows through the sprite's cut-out letter (a red letter), and as the
+ *   whole cell once the location's sprite is hidden (checked) while the gate is still closed.
+ * Being a gate look, the engine draws it only while the gate is closed and the cell beneath (exit, entrance or floor)
+ * once it opens, redrawn in the next vblank (engine 0.4.0 `cell_look` / `redraw_gates`). Today the two colours are
+ * the same hex, so the two uses share one look id.
+ */
+export const EXIT_BLOCKED_THING = 'exitBlocked';
+export const LOCATION_BLOCKED_THING = 'locationBlocked';
+export function exitBlockedRecipe(what) {
+    return colourRecipe('bg', COLORS[EXIT_BLOCKED_THING], null, what);
+}
+export function locationBlockedRecipe(what) {
+    return colourRecipe('bg', COLORS[LOCATION_BLOCKED_THING], null, what);
+}
+
+/**
+ * A gate's look. A plain logic gate has none (the maze paints no tile for one; mazeRoomRender §5), unless it is on an
+ * exit (`on === 'exit'`) or a location cell (`on === 'location'`): then the blocked fills above.
+ */
+function gateRecipe(def, frames, what, on = null) {
     if (isConceptGate(def)) {
         const art = frames?.gate?.get(def.concept);
         if (art) return artRecipe('bg', art.key, art.frame, what);
         return colourRecipe('bg', def.color ?? DEFAULT_CONCEPT_GATE_COLOUR, firstLetter(def.symbol), what);
     }
-    if (def?.clear_set_type === 'rule') return null;
+    if (def?.clear_set_type === 'rule') {
+        if (on === 'exit') return exitBlockedRecipe(what);
+        if (on === 'location') return locationBlockedRecipe(what);
+        return null;
+    }
     return colourRecipe('bg', def?.color ?? DEFAULT_DOOR_COLOUR, firstLetter(def?.symbol), what);
 }
 
@@ -250,11 +286,38 @@ export function lookRecipes(input, built, frames = null) {
             : colourRecipe(f.layer, colour, null, f.name), f.name);
     }
 
+    // ⛓ S7 (⚖ the maintainer 2026-12-14 4f7f35ae Q-C, "Square tick like JS maze"): on a world with item actions the
+    // player has a look per facing, the player look with the JS painter's facing tick (`facingTickPixels`)
+    const facingLook = [0, 0, 0, 0];
+    if ([...input.rooms.values()].some((w) => hasItemActions(w))) {
+        const base = looks[fixed.player - 1];
+        FACING_TICK_DIRS.forEach((d, f) => {
+            const { id: _id, uses: _uses, ...recipe } = base;
+            facingLook[f] = add({ ...recipe, tick: d, what: `player facing ${d}` }, `player facing ${d}`);
+        });
+    }
+
+    // ⛓ S7 the pause menu's own looks in an item-action world (⚖ the maintainer 2026-12-14 c99a6f27): Wait = a grey
+    // square with the font's "W" (Q-K); the selection marker = the font's ">" (bdd7c58b), in the player's colour, in
+    // the right half of its 16 px cell (the cell is the 2-tile gap left of an entry). Sprite looks: the menu draws
+    // with the sprite palettes.
+    let waitLook = 0, markerLook = 0;
+    if (facingLook[0]) {
+        waitLook = add(colourRecipe('sprite', WAIT_ICON_COLOUR, 'W', 'menu Wait'), 'menu Wait');
+        markerLook = add({ layer: 'sprite', source: 'glyph', colour: COLORS.player, letter: '>', artKey: null, what: 'menu marker' }, 'menu marker');
+    }
+
+    // the exit and location cells, from the tables packWorld writes the EXIT / LOCATION overlays from (so the engine
+    // sees the same cells); an exit wins, as in drawWorld (its location border is skipped on an exit)
+    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
+    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${c.room}|${c.x},${c.y}`));
     const gateLook = new Map();
     for (const [room, list] of built.gatesByRoom) {
         const world = input.rooms.get(room);
         for (const g of list) {
-            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`);
+            const at = `${room}|${g.x},${g.y}`;
+            const on = exitCells.has(at) ? 'exit' : locationCells.has(at) ? 'location' : null;
+            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`, on);
             gateLook.set(`${room}|${g.x},${g.y}|${g.obstacleId}`, r ? add(r, `${room} (${g.x},${g.y}) ${g.obstacleId}`) : 0);
         }
     }
@@ -279,7 +342,32 @@ export function lookRecipes(input, built, frames = null) {
         const lib = input.rooms.get(cell.room)?.itemLib;
         locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
     }
-    return { looks, fixed, gateLook, itemLook, locationLook };
+    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook };
+}
+
+/** The Wait entry's square (⚖ the maintainer 2026-12-14 c99a6f27 Q-K: "a grey square"): mid grey. */
+export const WAIT_ICON_COLOUR = '#808080';
+
+/**
+ * ⛓ THE FACING TICK (S7, ⚖ the maintainer 2026-12-14 4f7f35ae Q-C "Square tick like JS maze"): the maze painter's own
+ * tick (`mazeRoomRender.drawMazePlayer`: a square of side 0.16 tile, centred 0.38 tile from the cell's centre on the
+ * facing side, in `COLORS.wall`) at the look's 16 px: every pixel whose centre lies inside that square. No pixel is
+ * placed by hand; `chr.test.js` holds these constants equal to the painter's (it records drawMazePlayer's fillRect).
+ */
+export const FACING_TICK = Object.freeze({ offset: 0.38, size: 0.16 });
+export const FACING_TICK_DIRS = Object.freeze(['N', 'E', 'S', 'W']);
+const TICK_DELTA = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+export function facingTickPixels(dir, px = LOOK_PX) {
+    const [dx, dy] = TICK_DELTA[dir];
+    const cx = px / 2 + dx * px * FACING_TICK.offset, cy = px / 2 + dy * px * FACING_TICK.offset;
+    const h = (px * FACING_TICK.size) / 2;
+    const out = [];
+    for (let y = 0; y < px; y++) {
+        for (let x = 0; x < px; x++) {
+            if (x + 0.5 >= cx - h && x + 0.5 < cx + h && y + 0.5 >= cy - h && y + 0.5 < cy + h) out.push([x, y]);
+        }
+    }
+    return out;
 }
 
 // ── step 2: pixels ───────────────────────────────────────────────────────
@@ -311,8 +399,30 @@ export function glyphInk(font, ch, where = 'letter') {
 }
 
 /** A look's 16×16 pixels as NES colour indices (or TRANSPARENT), row-major. */
-export function renderLook(recipe, font, flat) {
+export function renderLook(recipe, font, flat, tickColour = null) {
+    const px = renderLookBase(recipe, font, flat);
+    if (recipe.tick) {
+        // the painter's tick is COLORS.wall: here the wall look's own NES colour (the backdrop), so art walls agree too
+        if (tickColour === null) throw new NesArtError(`nesRom chr: ${recipe.what}: no wall colour for the facing tick`);
+        for (const [x, y] of facingTickPixels(recipe.tick)) px[y * LOOK_PX + x] = tickColour;
+    }
+    return px;
+}
+
+function renderLookBase(recipe, font, flat) {
     const px = new Int16Array(LOOK_PX * LOOK_PX);
+    if (recipe.source === 'glyph') {
+        // a font glyph alone (the menu marker): its ink in the colour, at LETTER_SCALE, right-aligned, the rest clear
+        px.fill(TRANSPARENT);
+        const c = flatOf(flat, recipe.colour, recipe.what);
+        const ink = glyphInk(font, recipe.letter, recipe.what);
+        const x0 = LOOK_PX - FONT_CELL.w * LETTER_SCALE, y0 = (LOOK_PX - FONT_CELL.h * LETTER_SCALE) >> 1;
+        for (let gy = 0; gy < FONT_CELL.h; gy++) for (let gx = 0; gx < FONT_CELL.w; gx++) {
+            if (!ink[gy][gx]) continue;
+            for (let dy = 0; dy < LETTER_SCALE; dy++) for (let dx = 0; dx < LETTER_SCALE; dx++) px[(y0 + gy * LETTER_SCALE + dy) * LOOK_PX + x0 + gx * LETTER_SCALE + dx] = c;
+        }
+        return px;
+    }
     if (recipe.source === 'art') {
         const { width, height, rgba } = recipe.frame;
         for (let y = 0; y < LOOK_PX; y++) {
@@ -509,20 +619,54 @@ export function checkSpriteBudget(cells) {
     if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
 }
 
-// ── the hud strip (S3d) ─────────────────────────────────────────────────
+// ── the room height limit (S3d) and the pause menu (S6) ────────────────
 
 /**
- * Engine 0.4.0 draws the held items (the hud) as sprites in a strip below the room, from tile row 24
- * (engine.layout.json `hud.tile_y`); the room's top-left cell is at tile (2, 2) and a cell is 2 tiles,
- * so a room may be at most (24 − 2) / 2 = 11 cells tall, and then no room sprite shares a scanline
- * with the strip. romDoorsHud.test.js holds this equal to the release's layout.
+ * The tallest room the NES screen shows, in cells (⚖ the maintainer 2026-12-14 181d7db6 Q3, "Raise to 14 in S7":
+ * (30 − 2) / 2; features.js `SCREEN_CELLS` refuses a taller room as `scrolling` first). Until S7 this was
+ * HUD_ROOM_MAX_HEIGHT = 11, for the S3d hud strip the S6 pause menu replaced.
  */
-export const HUD_ROOM_MAX_HEIGHT = 11;
+export const ROOM_MAX_HEIGHT = SCREEN_CELLS.height;
 
-/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT (it would reach the hud strip). @param rooms `Map<room, {height}>` */
-export function checkHudStrip(rooms) {
-    const bad = [...rooms].filter(([, w]) => w.height > HUD_ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room reaches the hud strip (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+/** Refuses, by name, a room taller than ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
+export function checkRoomHeight(rooms) {
+    const bad = [...rooms].filter(([, w]) => w.height > ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
+    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES screen (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+}
+
+/**
+ * Engine 0.6.0's pause menu (engine.layout.json `menu`: rows × per_row slots) shows one look per held item id. A
+ * world with more item ids that have a look than the menu has slots is refused by name (the menu would drop
+ * kinds). romMenu.test.js holds MENU_SLOTS equal to the release's layout.
+ */
+export const MENU_SLOTS = 6 * 7;
+export const MENU_ROWS = 6;
+export const MENU_PER_ROW = 7;
+
+/**
+ * @param itemLook `Uint8Array` by item id (lookRecipes) @param names `Map<id, name>` or null
+ * @param actionCount S7: the world's item actions (0 = none). With actions the menu is grouped (⚖ the maintainer
+ *   2026-12-14 bdd7c58b, c99a6f27): ceil(actions / 7) rows of actions, a row for Wait, then the other held items
+ *   from a fresh row. Checked as if every item with a look could be among the others (an action that is not usable
+ *   in a room shows its item there); no menu scrolling (Q-I): a world that does not fit is refused by name.
+ */
+export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
+    const ids = [];
+    for (let id = 1; id < itemLook.length; id++) if (itemLook[id]) ids.push(id);
+    if (actionCount > 0) {
+        const rows = Math.ceil(actionCount / MENU_PER_ROW) + 1 + Math.ceil(ids.length / MENU_PER_ROW);
+        if (rows > MENU_ROWS) {
+            throw new NesArtError(`nesRom chr: the pause menu cannot show this world's actions and items: ${actionCount} actions `
+                + `(${Math.ceil(actionCount / MENU_PER_ROW)} rows) + Wait (1 row) + ${ids.length} items with a look `
+                + `(${Math.ceil(ids.length / MENU_PER_ROW)} rows) = ${rows} rows, the menu has ${MENU_ROWS}`, { rows, menuRows: MENU_ROWS });
+        }
+        return;
+    }
+    if (ids.length > MENU_SLOTS) {
+        const over = ids.slice(MENU_SLOTS).map((id) => names?.get(id) ?? `item ${id}`);
+        throw new NesArtError(`nesRom chr: the pause menu cannot show every item kind: ${ids.length} items have a look, `
+            + `the menu has ${MENU_SLOTS} slots. Would not show (${over.length}): ${over.join(', ')}`, { items: ids.length, slots: MENU_SLOTS });
+    }
 }
 
 // ── all together ─────────────────────────────────────────────────────────
@@ -541,10 +685,14 @@ export function buildArt(input, built, sources) {
         located.get(cell.room).push({ x: cell.x, y: cell.y });
     }
     checkSpriteBudget(located);
-    checkHudStrip(input.rooms);
+    checkRoomHeight(input.rooms);
+    const actionCount = new Set([...input.rooms.values()].flatMap((w) => (hasItemActions(w) ? Object.keys(w.actionLib) : []))).size;
+    checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
-    const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
-    for (const look of r.looks) look.pixels = renderLook(look, sources.font, flat);
+    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph') && !l.hashed).map((l) => l.colour)]);
+    for (const look of r.looks) if (!look.tick) look.pixels = renderLook(look, sources.font, flat);
+    const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
+    for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);
     const palettes = allocatePalettes(r.looks, r.fixed.wall);
     const { chr, tileCount, metatiles } = writeChr(r.looks, palettes);
     const report = r.looks.map((l) => ({

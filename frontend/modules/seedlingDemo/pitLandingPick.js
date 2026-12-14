@@ -61,6 +61,19 @@ export const PIT_LANDING_PICK = {
     maxSiblings: 8,
     /** the landing's look-ahead: idle ticks after the landing, on a fork, whose hits rank a sibling LAST */
     settleTicks: 60,
+    /** ⛓ PIT RUNG BUDGET: each sibling attempt runs on a share of the units its pass has left (`pitSiblingShare`) */
+    siblingBudget: true,
+    /**
+     * ⛓ PIT HITLESS COST (slice `seedling-hammer-pit-cost`): the picked sibling's try is KEPT and replayed key for key
+     * (`run.advance`, no search) instead of searched again, so no share is kept back for a second search.
+     */
+    reuseTry: true,
+    /**
+     * ⛓ PIT HITLESS COST: a rung that found no acceptable sibling while a sibling ran over its share (`starved`) marks its
+     * pass's answer `pitStarved` and the pass row `limit: 'budget'`: the page takes the held retry (`pitStarvedRetryAsks`)
+     * instead of playing the hit plan provisionally.
+     */
+    starvedRetry: true,
 };
 export const PIT_LANDING_PICK_DEFAULT = false;
 
@@ -69,13 +82,15 @@ export const PIT_LANDING_PICK_DEFAULT = false;
  * tiles the source guard dropped: another source sub-region or target, or a goal with no `pitSiblings`), and the last
  * 32 rows.
  */
-export const PIT_LANDING_PICK_COUNTS = { asked: 0, tried: 0, picked: 0, sourceRefused: 0, rows: [] };
+export const PIT_LANDING_PICK_COUNTS = { asked: 0, tried: 0, picked: 0, sourceRefused: 0, starved: 0, replayed: 0, rows: [] };
 
 export function resetPitLandingPickCounts() {
     PIT_LANDING_PICK_COUNTS.sourceRefused = 0;
     PIT_LANDING_PICK_COUNTS.asked = 0;
     PIT_LANDING_PICK_COUNTS.tried = 0;
     PIT_LANDING_PICK_COUNTS.picked = 0;
+    PIT_LANDING_PICK_COUNTS.starved = 0;
+    PIT_LANDING_PICK_COUNTS.replayed = 0;
     PIT_LANDING_PICK_COUNTS.rows.length = 0;
 }
 
@@ -137,6 +152,47 @@ export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PIC
         .sort((a, b) => a.d - b.d || a.ty - b.ty || a.tx - b.tx)
         .slice(0, Math.max(0, max | 0))
         .map(({ tx, ty, cx, cy }) => ({ tx, ty, cx, cy }));
+}
+
+/**
+ * ⛓⛓ PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`, inside this switch) — the units ONE sibling attempt may spend:
+ * an equal share of `left` (what the pass's deadline has left, `shouldStop.unitsLeft()`) among the `remaining` siblings
+ * (this one included) plus ONE share kept back, so the redrive of whichever sibling is picked fits what is left after the
+ * last try (a try that fits its share never shrinks the next one, and the redrive replays a try that fit its own share;
+ * a try cut at its share overruns it only by the one ask each deadline site makes before it latches). A sibling over
+ * its share is a failed try; the goal's own attempt stands. `left === null` (no deadline, or one that does not say: the
+ * in-place service, node, every committed solve) → `null`, uncapped — the rung exactly as before. So is
+ * `siblingBudget: false` (a row's mutant). A count, never the clock.
+ */
+export function pitSiblingShare(left, remaining) {
+    if (!PIT_LANDING_PICK.siblingBudget || left === null || left === undefined || !Number.isFinite(left)) return null;
+    // ⛓ PIT HITLESS COST (`reuseTry`): the pick replays its kept try (no second search), so no share is kept back for
+    // it; the pass's LAST unit is never shared out, so a share's cut (one ask past it) is never the caller's own trip
+    if (PIT_LANDING_PICK.reuseTry) return Math.floor(Math.max(0, left - 1) / Math.max(1, remaining | 0));
+    return Math.floor(Math.max(0, left) / (Math.max(1, remaining | 0) + 1));
+}
+
+/**
+ * ⛓⛓ PIT HITLESS COST (slice `seedling-hammer-pit-cost`, inside this switch) — was this rung STARVED: no sibling was
+ * picked (or the pick's replay failed) while at least one try ran over its share (`overShare`)? Then the hit plan in
+ * hand is what the budget left, not the rung's answer. `tries` are the rung's note rows.
+ */
+export function pitRungStarved(tries) {
+    return PIT_LANDING_PICK.starvedRetry && (tries ?? []).some((r) => r.overShare === true);
+}
+
+/**
+ * ⛓ PIT HITLESS COST — a pass answer the rung marked starved (`pitStarved`) is not a final word: the held retry runs that
+ * pass again (`jsRuntimeSolveService`'s `answered`, `hammerHitPlanRetryRows.answeredOf`). Read on the page's MAIN thread
+ * (the switch through `pitLandingPickMapperOn`: `pageSolverEnvSwitchOn`, YETI-TALK's pattern). OFF → false.
+ */
+export function pitStarvedHeldOpen(answer, scope = globalThis) {
+    return answer?.ok === true && answer.pitStarved === true && PIT_LANDING_PICK.starvedRetry && pitLandingPickMapperOn(scope);
+}
+
+/** ⛓ PIT HITLESS COST — `wasmPlayback.expiryAction`: a budget-cut plan the rung marked starved asks the held retry. MAIN thread. */
+export function pitStarvedRetryAsks(answer, scope = globalThis) {
+    return pitStarvedHeldOpen(answer, scope) && answer.kind !== 'divergence';
 }
 
 /**

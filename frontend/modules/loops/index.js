@@ -7,6 +7,9 @@ import panelManagerInstance from '../../app/core/panelManager.js';
 // Cost generation and management
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
+import { openLoopsPanelForLoopMode } from './loopModeEntry.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 
 // --- Module Info ---
 export const moduleInfo = {
@@ -738,6 +741,20 @@ loops.queue          - Current action queue
       '[Loops Module] EventBus not available during initialization.'
     );
   }
+
+  // ?mode=loops (or the loopModeEnabled setting) asks for loop mode. Loop mode is entered by LoopUI, the Loops panel,
+  // so a layout without its tab opens it here, once panels can be opened (frontend-firstload-fixes; ⚖ the maintainer
+  // 2026-12-13, Q4 "Auto-open the Loops tab").
+  const bootBus = _moduleEventBus;
+  whenPanelsCanOpen(() => {
+    openLoopsPanelForLoopMode({
+      search: typeof window !== 'undefined' ? window.location?.search ?? '' : '',
+      loopModeEnabled: moduleSettings?.loopModeEnabled === true,
+      opener: getPanelOpener(),
+    }).then((outcome) => {
+      if (outcome === 'opened') log('info', '[Loops Module] Loop mode asked for and the layout had no Loops tab: opened it');
+    }, (error) => log('warn', '[Loops Module] Could not open the Loops tab for loop mode:', error));
+  }, (handler) => subscribeWithReplay(bootBus, 'app:readyForUiDataLoad', handler));
 
   log('info', '[Loops Module] Initialization complete.');
 

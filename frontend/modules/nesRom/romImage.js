@@ -50,7 +50,18 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.4.0 (S3d): the HUD (the held items' looks, from the data's off_item_looks, layout "hud")
     // and an open door drawn as the cell beneath it, redrawn when its gate opens or closes. Same
     // data format 2; the mirror gains hud_slots. A 0.3.0 release draws no HUD and is refused.
-    engine_version: ['0.4.0'],
+    // 0.5.0 (S4b): at most one ring slot applied a frame and one door cell repainted a frame, so a
+    // burst of items (a reconnect's refill) no longer overruns the frame and loses a press. Same data
+    // format and mirror. A 0.4.0 release overruns on a burst and is refused.
+    // 0.6.0 (S6): the hud strip is gone; Start opens a pause menu with every held item kind (layout "menu",
+    // ⚖ the maintainer 2026-12-13 6fe6f0b0); the mirror's hud_slots byte (0x153) is menu_open now. Same data
+    // format. A 0.5.0 release draws the strip and has no menu: refused.
+    // 0.7.0 (S7, ⚖ the maintainer 2026-12-14 181d7db6 + 4f7f35ae): ITEM ACTIONS, data format 3: the facing (mailbox
+    // 0x28; the player's look per facing with the maze's tick), TURN (B + d-pad), USE (A: the selected action;
+    // Select: the next usable one), rocks a use breaks (per visit), a refused move turns the player; a 14-tall room
+    // scrolled up 8 px. The mirror gains facing, sel_action, broken and room_actions (0x154..0x15A). A 0.6.0 release
+    // reads data format 2 and has no item actions: refused.
+    engine_version: ['0.7.0'],
     mapper: [4],
 });
 
@@ -66,7 +77,7 @@ export function checkEngineLayout(layout) {
         if (!K[f].includes(layout[f])) throw new Error(`${who}: unknown ${f} ${JSON.stringify(layout[f])} (known: ${K[f].join(', ')})`);
     }
     if (!K.mapper.includes(layout.board?.mapper)) throw new Error(`${who}: unknown board mapper ${layout.board?.mapper}`);
-    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board']) {
+    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board', 'menu']) {
         if (!layout[f]) throw new Error(`${who}: layout has no ${f} (not a BUILT engine.layout.json?)`);
     }
     for (const f of ['file_size', 'data_slot_file_offset', 'header_slot_file_offset', 'sha256']) {

@@ -65,7 +65,7 @@ function exitTarget(exit) {
 
 /**
  * The page's `waiting` list in words: each question with the papers (and questions) each of its ways still lacks,
- * e.g. `q.bell (papers rowe)`. Entries may be bare question ids (an older page).
+ * e.g. `q.bell (papers sextons_wife_told)`. Entries may be bare question ids (an older page).
  */
 export function describeWaiting(waiting) {
     if (!Array.isArray(waiting) || waiting.length === 0) return undefined;

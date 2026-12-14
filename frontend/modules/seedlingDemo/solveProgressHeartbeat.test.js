@@ -51,7 +51,7 @@ import { createProgressTap } from './solveProgressTap.js';
 const SOURCE = atlasLevelSource();
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** A fixture's staging, honest, the persistence rows without an `at`, no equips (`solveProgress.test.js`'s shape). */
+/** A fixture's staging, honest, the persistence rows without an `at`, no equips (`solveProgress.slow.test.js`'s shape). */
 function stagingOf(name, residue = null) {
     const base = stagingFromTape(loadTape(name));
     let seam = base.seam;
@@ -86,7 +86,7 @@ const digest = (r) => (r.ok
 
 /**
  * One `twoPassSolve` of `s` under a deadline that never trips (fine checkpoints on: the page's budgeted pass), with
- * `hook` installed or none. Synchronous inside its installs (`solveProgress.test.js`'s note). Returns the settled
+ * `hook` installed or none. Synchronous inside its installs (`solveProgress.slow.test.js`'s note). Returns the settled
  * answer and the caller's `shouldStop` count.
  */
 async function solve(s, hook = null) {

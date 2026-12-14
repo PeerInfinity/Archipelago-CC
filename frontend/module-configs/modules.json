@@ -8,6 +8,10 @@
       "path": "./modules/quickLaunch/index.js",
       "enabled": true
     },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": true
+    },
     "miniPanels": {
       "path": "./modules/miniPanels/index.js",
       "enabled": true
@@ -344,6 +348,7 @@
   "loadPriority": [
     "modules",
     "quickLaunch",
+    "mobileLayout",
     "miniPanels",
     "checksPanel",
     "tutorials",

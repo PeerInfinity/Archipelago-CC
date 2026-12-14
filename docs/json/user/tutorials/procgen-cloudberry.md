@@ -15,6 +15,7 @@ You need a **Cloudberry Kingdom build** first: nothing of the game comes with th
 1. Load **Cloudberry Sphere WorldGen** (seed 1) — in the **Presets** panel, or by opening the page with `?game=cloudberry_sphere_worldgen&seed=1`. **Do it** loads it for you.
 2. Open the **Cloudberry Kingdom** tab: the first level. Click into it and use the **arrow keys** to run and jump yourself; **Up** at a door opens its menu.
 3. Open the **Playback Bot** tab. It says "Sphere log loaded" — it has the world's solution path, sphere by sphere.
-4. Press **▶** (Play), then open the **Cloudberry Kingdom** tab to watch the bot play each level to its check coins, then out by the end door, collect each sphere's items and finish.
+4. Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.
+5. Press **▶** (Play) in the bot's mini row, then open the **Cloudberry Kingdom** tab to watch the bot play each level to its check coins, then out by the end door, collect each sphere's items and finish.
 
 <!-- GENERATED from frontend/modules/tutorials/content/procgen/cloudberry.js by scripts/tutorials/generate-tutorial-docs.mjs — edit the tutorial, then run the generator; a hand edit here fails the pin. -->
