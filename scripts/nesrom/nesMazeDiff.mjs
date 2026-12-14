@@ -823,7 +823,9 @@ export function runExhaustivePad(world, o = {}) {
     if (actions) events.push(...[0, 1, 2, 3].map((dir) => ({ dir, bHeld: true })), { a: true }, { select: true });
     const cap = o.cap ?? 20000;
     const out = { subsets: 0, states: 0, presses: 0, capped: 0, divergences: [], pushes: 0, sinks: 0, latches: 0, refused: 0, exits: 0 };
-    const subsets = o.subsets ?? [...Array(1 << items.length).keys()].map((m) => items.filter((_, i) => (m >> i) & 1));
+    // o.subsets: the inventories to walk (each a list of item ids); 'ends' = none and all; default every subset
+    const subsets = o.subsets === 'ends' ? [[], items]
+        : o.subsets ?? [...Array(1 << items.length).keys()].map((m) => items.filter((_, i) => (m >> i) & 1));
     subsets.forEach((held, si) => {
         const rig = createRig(world, { exits: 'manual', gateMode: o.gateMode ?? (si & 1), maxDivergences: 3 });
         rig.boot();
