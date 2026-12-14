@@ -181,6 +181,12 @@ export function encounterCheckAddress(goal) {
  * The pins every JS-runtime run carries. ⛔ `sound` is not optional: without
  * it the first wet tick throws (J0(a)), and `dead_frames` is the census pin.
  */
+/**
+ * ⛓ THE ARRIVAL HOLD (`createJsRuntime`'s `arrivalHold`) — a hold that passes this writes ONE log line, naming the
+ * room; it does NOT release (⚖ the maintainer 2026-12-14 dca3ce85: no limit, like wasm; a log line past 10 s).
+ */
+export const ARRIVAL_HOLD_WARN_MS = 10000;
+
 export const JS_RUNTIME_PINS = Object.freeze(['dead_frames', 'sound']);
 
 /**
@@ -555,7 +561,8 @@ export function composeBootStaging({ boot, flags, time, rngSeed, persistence, ke
 }
 
 export function createJsRuntime({ onStateChanged = null, log = () => {}, solveService = null, solverBudgetWork = undefined,
-    solverUpgradeWindowWork = undefined, solverBackstopMs = undefined } = {}) {
+    solverUpgradeWindowWork = undefined, solverBackstopMs = undefined,
+    now = () => (globalThis.performance?.now?.() ?? Date.now()) } = {}) {
     let config = null;
     /** alias -> AS3 class name, from `configure`'s `classes`. */
     let aliases = new Map();
@@ -638,6 +645,31 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
      * them, because it stages the ledgers they are already in.
      */
     let pendingDeliveries = [];
+    /**
+     * ⛓⛓ THE ARRIVAL HOLD (slice `seedling-arrival-seam-fix`, ⚖ the maintainer 2026-12-14 dca3ce85, "No limit, like wasm").
+     * Under the region glue the bot's exit leg ends on its crossing (the walker settles DONE) and the host re-boots the
+     * arrived room on the next tick (k = 0). The bot's next goal reaches the page by wall clock, and the page kept
+     * ticking meanwhile (0–9 ticks, measured), so the next room's first ask came k ticks late and solve-ahead's
+     * prediction (always tick 0) was thrown away. Now that room is HELD from its arrival boot until the bot's next goal
+     * (`walkTo`), as the wasm engine holds an arrival (`seedlingWasmPlayback.holdArrival`): it steps nothing, the
+     * host's queue is still drained and the reports still flush. NO time limit. It ends on the next `walkTo`, on
+     * stop / reset, or on any other boot (another room change, a death, a re-arrival, a restore), and a hold that
+     * passes ARRIVAL_HOLD_WARN_MS writes ONE log line (it does not release). Armed only when the walker was PLAYING
+     * a bot goal that settled DONE on that very crossing: with no bot (no goal) nothing ever holds.
+     *   arrivalHoldArm  `{tick}` — the crossing tick a bot exit goal settled DONE on; consumed by the next boot
+     *   arrivalHold     `{level, since, warned}` — the room held now, or null
+     */
+    let arrivalHoldArm = null;
+    let arrivalHold = null;
+    const arrivalHoldStats = { held: 0, endedBy: {}, longestMs: 0, warned: 0 };
+    function endArrivalHold(by) {
+        arrivalHoldArm = null;
+        if (!arrivalHold) return;
+        const ms = now() - arrivalHold.since;
+        arrivalHold = null;
+        arrivalHoldStats.endedBy[by] = (arrivalHoldStats.endedBy[by] ?? 0) + 1;
+        if (ms > arrivalHoldStats.longestMs) arrivalHoldStats.longestMs = ms;
+    }
     /** ⛓ RE2 — a restored save's slot order, staged by the next non-tape boot (then null). */
     let restoredSlots = null;
     /** ⛓ sdc-js-save-day-clock — a restored save's day clock (`Main.time`), staged by the next non-tape boot (then null). */
@@ -848,6 +880,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     const slotsHeld = heldSlotOrder;
 
     function boot({ level, x, y }, why, { playerDamage = null, declared = null } = {}) {
+        // ⛓ THE ARRIVAL HOLD — any boot ends a hold (the arrival boot that starts one sets it after this).
+        endArrivalHold('boot');
         const src = roomSource();
         if (!src) throw new Error('jsRuntimeCore: no level set is mounted and no vanilla map is loaded — nothing to boot');
         if (!src.records.has(level)) {
@@ -955,7 +989,14 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             return;
         }
         arrival = { level, x, y };
+        // ⛓ THE ARRIVAL HOLD — the host's arrival boot right after a bot exit goal's crossing (no tick between them).
+        const arm = arrivalHoldArm !== null && arrivalHoldArm.tick === ticks
+            && walker.state === WALK_STATES.DONE && walker.playing;
         boot(arrival, 'teleport (new Game)');
+        if (arm) {
+            arrivalHold = { level, since: now(), warned: false };
+            arrivalHoldStats.held += 1;
+        }
     }
 
     /** The teleporter of `world` the box stood in, preferring one that goes to `to`. */
@@ -1110,6 +1151,21 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // it): it lands at the boundary of the first tick after the tape finishes.
         applyDeliveries();
         if (!session || halted) { flush(); return { stepped: false }; }
+        // ⛓ THE ARRIVAL HOLD — an arming not taken by THIS tick's boot is spent (one tick, k = 0, never later).
+        arrivalHoldArm = null;
+        if (arrivalHold && tape.armed) endArrivalHold('tape');
+        if (arrivalHold) {
+            const ms = now() - arrivalHold.since;
+            if (!arrivalHold.warned && ms > ARRIVAL_HOLD_WARN_MS) {
+                arrivalHold.warned = true;
+                arrivalHoldStats.warned += 1;
+                note({ type: 'arrival-hold', level: arrivalHold.level, ms: Math.round(ms), message: `[js runtime] the arrival `
+                    + `in level ${arrivalHold.level} has been held ${Math.round(ms / 1000)} s waiting for the bot's next goal `
+                    + '(still held: it ends on the next goal, Stop or reset)' });
+            }
+            flush();
+            return { stepped: false, held: true, arrivalHold: true };
+        }
         const run = session.run;
         // ⛓ PHASE B — the tape's keys for this tick, or null: no tape armed (every tick before Phase B), or the tape
         // finished on THIS frame (the game's frame still updates — `Bot.as:3330-3333` returns to `super.update()`).
@@ -1201,7 +1257,11 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ seedling-js-inventory-menu: the frame's tail, `inventory.update()` — after the step, as the game runs it.
         if (manual) menuLiveTail(run, released);
         reportClears(run);
-        if (!tapeHeld) walker.observe({ crossing });
+        if (!tapeHeld) {
+            walker.observe({ crossing });
+            // ⛓ THE ARRIVAL HOLD — a bot exit goal that settled DONE on this crossing arms the hold for the host's boot.
+            if (crossing && walker.state === WALK_STATES.DONE && walker.playing) arrivalHoldArm = { tick: ticks };
+        }
         flush();
         return { stepped: true, crossing };
     }
@@ -2088,12 +2148,13 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
                 return v;
             }
             walker.setGoal(goal);
+            endArrivalHold('walkTo');
             return v;
         },
         play() { instant = false; walker.play(); },
-        stop() { instant = false; walker.stop(); },
+        stop() { instant = false; walker.stop(); endArrivalHold('stop'); },
         step() { walker.step(); },
-        reset() { instant = false; walker.reset(); },
+        reset() { instant = false; walker.reset(); endArrivalHold('reset'); },
         /** ⛓ S1 — play; with the solver mode on, a solved plan plays in one burst. */
         instant() { instant = true; walker.play(); },
         /** ⛓ S1 — the solver mode (`flashPanel.seedlingSolverWalk`). */
@@ -2125,6 +2186,9 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         setSolveService(service) { solver.setSolveService(service); },
         get solveService() { return solver.solveService; },
         get state() { return walker.state; },
+        /** ⛓ THE ARRIVAL HOLD — the room held now (`{level, ms}`) or null, and the counts (`held`, `endedBy`, `longestMs`). */
+        get arrivalHold() { return arrivalHold ? { level: arrivalHold.level, ms: now() - arrivalHold.since } : null; },
+        get arrivalHoldStats() { return { ...arrivalHoldStats, endedBy: { ...arrivalHoldStats.endedBy } }; },
         get reason() { return walker.reason; },
         get goal() { return walker.goal; },
         get playing() { return walker.playing; },
