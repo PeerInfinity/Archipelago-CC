@@ -5,7 +5,7 @@
  * an open run calls `onResume` with its run and #, and the open state survives a re-render and the note.
  */
 import { describe, expect, it } from 'vitest';
-import { buildCheckpointsSection, runHeaderText, runToggleText } from './seedlingCheckpointsSection.js';
+import { RUNS_OPEN_STORAGE_KEY, buildCheckpointsSection, readOpenRuns, runHeaderText, runToggleText } from './seedlingCheckpointsSection.js';
 
 /** Just enough of a DOM for the section: elements by class, append / textContent, click listeners, closest. */
 class FakeEl {
@@ -63,6 +63,12 @@ const fakeDocument = () => {
     return doc;
 };
 
+/** A Storage over a Map (getItem / setItem), with its writes counted. */
+function fakeStorage(init = {}) {
+    const map = new Map(Object.entries(init));
+    return { map, writes: 0, getItem: (k) => (map.has(k) ? map.get(k) : null), setItem(k, v) { this.writes++; map.set(k, String(v)); } };
+}
+
 const entry = (n) => ({ record: { ap: { regionId: `r${n}` }, cp: { ctor: { level: n } } }, info: { level: n, region: `r${n}`, checks: n, total: 9, clock: 100 + n } });
 const runs = [
     { id: 3000, startedAt: '2026-12-10T10:00:03.000Z', entries: [entry(1), entry(2)] },
@@ -72,7 +78,7 @@ const runs = [
 describe('the Checkpoints section: each run is its own collapsible section', () => {
     const build = () => {
         const resumed = [];
-        const s = buildCheckpointsSection(fakeDocument(), { onResume: (runId, k, play) => resumed.push([runId, k, play]) });
+        const s = buildCheckpointsSection(fakeDocument(), { onResume: (runId, k, play) => resumed.push([runId, k, play]) }, { storage: fakeStorage() });
         s.render({ supported: true, state: { runs, recording: true, current: 3000 } });
         return { s, resumed, heads: () => s.el.tbody.all('flash-panel-ckpt-run'), rows: () => s.el.tbody.all('flash-panel-ckpt-row') };
     };
@@ -115,5 +121,61 @@ describe('the Checkpoints section: each run is its own collapsible section', () 
         s.render({ supported: true, state: { runs: [runs[1]], recording: true } });
         expect(s.isRunOpen(3000)).toBe(false);
         expect(s.el.message.textContent).toBe('1 older run deleted (limit 3)'); // a render without a message keeps it
+    });
+});
+
+/**
+ * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — the open runs are STORED: a new section (a reload,
+ * a remounted panel) over the same storage shows the same runs open; no key = all collapsed; a render before the room's
+ * stored runs are read never prunes the key.
+ */
+describe('the Checkpoints section: which runs are open is stored', () => {
+    const build = (storage) => {
+        const s = buildCheckpointsSection(fakeDocument(), {}, { storage });
+        const heads = () => s.el.tbody.all('flash-panel-ckpt-run');
+        return { s, heads, opens: () => heads().map((h) => h.dataset.open) };
+    };
+    it('no stored key: every run is collapsed, and building or rendering writes nothing', () => {
+        const st = fakeStorage();
+        const { s, opens } = build(st);
+        s.render({ supported: true, state: { runs, loaded: true } });
+        expect(opens()).toEqual(['false', 'false']);
+        expect(st.writes).toBe(0);
+        expect(st.map.has(RUNS_OPEN_STORAGE_KEY)).toBe(false);
+    });
+    it('a header toggle writes the key; a NEW section over the same storage (a remount, a reload) shows the same run open', () => {
+        const st = fakeStorage();
+        const a = build(st);
+        a.s.render({ supported: true, state: { runs, loaded: true } });
+        a.heads()[1].click();
+        expect(JSON.parse(st.map.get(RUNS_OPEN_STORAGE_KEY))).toEqual([2000]);
+        const b = build(st);
+        b.s.render({ supported: true, state: { runs, loaded: true } });
+        expect(b.opens()).toEqual(['false', 'true']);
+        expect(b.s.isRunOpen(2000)).toBe(true);
+        b.heads()[1].click(); // collapsing is stored too
+        expect(JSON.parse(st.map.get(RUNS_OPEN_STORAGE_KEY))).toEqual([]);
+        expect(build(st).s.isRunOpen(2000)).toBe(false);
+    });
+    it('a render BEFORE the stored runs are read (loaded false, or no state) keeps the key; once read, a deleted run is pruned', () => {
+        const st = fakeStorage({ [RUNS_OPEN_STORAGE_KEY]: JSON.stringify([2000, 3000]) });
+        const { s } = build(st);
+        s.render({ supported: true, state: null });
+        s.render({ supported: true, state: { runs: [], loaded: false } }); // the live run alone, the store not read yet
+        expect(readOpenRuns(st)).toEqual([2000, 3000]);
+        expect(st.writes).toBe(0);
+        s.render({ supported: true, state: { runs: [runs[1]], loaded: true } }); // run 3000 was deleted
+        expect(readOpenRuns(st)).toEqual([2000]);
+        expect(s.isRunOpen(3000)).toBe(false);
+    });
+    it('a junk stored value reads as none open; a storage that throws keeps the state for the page only', () => {
+        expect(readOpenRuns(fakeStorage({ [RUNS_OPEN_STORAGE_KEY]: '{not json' }))).toEqual([]);
+        expect(readOpenRuns(fakeStorage({ [RUNS_OPEN_STORAGE_KEY]: '{"a":1}' }))).toEqual([]);
+        expect(readOpenRuns(fakeStorage({ [RUNS_OPEN_STORAGE_KEY]: '[2000,"x",1.5]' }))).toEqual([2000]);
+        const throwing = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+        const { s, heads } = build(throwing);
+        s.render({ supported: true, state: { runs, loaded: true } });
+        heads()[0].click();
+        expect(s.isRunOpen(3000)).toBe(true);
     });
 });

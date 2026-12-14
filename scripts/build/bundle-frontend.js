@@ -70,7 +70,10 @@ const buildOptions = {
   // path). esbuild resolves even dynamic literal specifiers at build time;
   // marking them external leaves the import in place, where the browser
   // path never executes it.
-  external: ['node:fs'],
+  // `jsnes`: nesEmulator.js's NODE branch (`import('jsnes')`, the npm package). A page loads the
+  // vendored frontend/libs/jsnes/jsnes.min.js instead (a <script>, nesEmulator.loadJsnes), so the
+  // bundle must not pull node_modules/jsnes in: external leaves that import as an unexecuted string.
+  external: ['node:fs', 'jsnes'],
 
   // Log level
   logLevel: 'info',

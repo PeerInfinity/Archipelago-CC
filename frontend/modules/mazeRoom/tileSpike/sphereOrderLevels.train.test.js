@@ -1,8 +1,8 @@
 /**
  * ⛓ SPHERE ORDER, L40 — the MUTANT that holds the corpse's ruling. The door (32,30) and L40's crossing cells take Fire AND a weapon
- * (`sphereOrderLevels.test.js`, which keeps the positive row on push: the cells as laid, L37–L40 certify clean). Put those cells back
+ * (`sphereOrderLevels.slow.test.js`, which keeps the positive row on push: the cells as laid, L37–L40 certify clean). Put those cells back
  * at Fire alone and the certifier must catch the world LOOSER than the atlas, as before the ruling.
- * TRAIN tier: moved from `sphereOrderLevels.test.js` (default tier, on push) by tile-k-bprime-main (⚖ rules-16, "T"), unchanged:
+ * TRAIN tier: moved from `sphereOrderLevels.test.js` (default tier, on push; that file is now `sphereOrderLevels.slow.test.js`) by tile-k-bprime-main (⚖ rules-16, "T"), unchanged:
  * under K-b′'s 12-region L40 it took 84–86 s of CI, the row that kept that file over 1.5× main. This file compiles L37–L40 itself
  * (the push file's compile is shared with its positive row), so its row pays the compile too.
  *

@@ -101,9 +101,16 @@ function defaultShape(ruleName) {
 }
 
 export default class RuleTreeEditor {
-  constructor(parentObj, key, nameProviders = {}) {
+  /**
+   * ⛓ `options.ruleTypes` (lab-maze-hand-rules F7, ADDITIVE): the types the type picker offers, a subset of
+   * `KNOWN_TYPES` (default: all of them, so every existing caller is unchanged). A node of another type still renders
+   * and is still listed as its own option, exactly as an unknown type is today.
+   */
+  constructor(parentObj, key, nameProviders = {}, options = {}) {
     this.parentObj = parentObj;
     this.key = key;
+    this.ruleTypes = Array.isArray(options.ruleTypes)
+      ? KNOWN_TYPES.filter((t) => options.ruleTypes.includes(t)) : KNOWN_TYPES;
     this.nameProviders = {
       getItemNames: () => [],
       getRegionNames: () => [],
@@ -614,7 +621,7 @@ export default class RuleTreeEditor {
   _makeTypeSelect(currentType, inRawView) {
     const select = document.createElement('select');
     this._styleInput(select);
-    const all = KNOWN_TYPES.slice();
+    const all = this.ruleTypes.slice();
     if (!all.includes(currentType)) all.push(currentType);
     for (const t of all) {
       const opt = document.createElement('option');

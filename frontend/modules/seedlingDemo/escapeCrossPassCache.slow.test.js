@@ -48,7 +48,7 @@ const L18 = { tape: 'r9-solve-18', goals: [{ kind: 'reach-exit', exit: { x: 176,
 const L18_WALK = parseTape(readFileSync(new URL('./fixtures/witness-bases/r9-solve-18.flip14.json', import.meta.url),
     'utf8'));
 
-/** A fixture's staging, honest, the persistence rows without an `at`, no equips (solveProgress.test.js's shape). */
+/** A fixture's staging, honest, the persistence rows without an `at`, no equips (solveProgress.slow.test.js's shape). */
 function stagingOf(name, residue = null, shift = 0) {
     const base = stagingFromTape(loadTape(name));
     let seam = base.seam;

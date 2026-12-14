@@ -246,6 +246,15 @@ function followHandle(src, entry) {
 }
 
 /**
+ * ⛓ UI HANDOVER — what an event names for the Solver section: the AHEAD service's solve id (its progress notes'
+ * `solveId`; an adopted handle's id is `ahead-<that id>`) and the room the bot was in when that solve started.
+ * Display only: no solve reads either.
+ */
+function handover(handle, fromLevel) {
+    return { solveId: Number.isInteger(handle?.id) ? handle.id : null, fromLevel: Number.isInteger(fromLevel) ? fromLevel : null };
+}
+
+/**
  * @param {object} o
  * @param {object} o.live   the runtime's own solve service (`createWorkerSolveService`)
  * @param {object} o.ahead  a SECOND service (its own worker)
@@ -262,6 +271,12 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     clock = () => Date.now(), pollMs = 50 } = {}) {
     if (!live || typeof live.start !== 'function') throw new Error('createSolveAhead: `live` must be a solve service');
     if (!ahead || typeof ahead.start !== 'function') throw new Error('createSolveAhead: `ahead` must be a solve service');
+    // ⛓ SOLVE-AHEAD UI HANDOVER (slice `seedling-solve-ahead-ui-handover`, ⚖ the maintainer 2026-12-14 Q5) — the AHEAD
+    // service is MARKED, read-only, so every progress feed tags its notes `ahead` (`seedlingSolveProgress.js`
+    // `createSolveProgressFeed`): the route store keeps its routes apart, and the Solver section switches to one on
+    // adoption. Before this slice nothing set the mark, so ahead routes were filed as a level's final route. It decides
+    // nothing: no solve reads it.
+    try { ahead.isAhead = true; } catch { /* a frozen test double: its notes stay untagged */ }
     /** The route in hand (goals), and its chain: one entry per goal from index 1 on. */
     let goals = [];
     let entries = [];
@@ -337,7 +352,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 return;
             }
             if (solving.status === 'solving') solving.status = 'ready';
-            emit({ type: 'ready', index: solving.index, level: solving.goal.level, ticks: r.plan.solution?.length ?? null,
+            emit({ type: 'ready', index: solving.index, level: solving.goal.level, ...handover(solving.handle, solving.fromLevel),
+                ticks: r.plan.solution?.length ?? null,
                 keysDigest: keysDigest(r.plan.solution), keys: planKeys(r.plan.solution) });
         }
         const next = entries.length === 0 ? 1 : entries[entries.length - 1].index + 1;
@@ -354,8 +370,10 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         if (!predicted?.request) { stopChain(`hop ${next} (level ${goals[next]?.level}): ${predicted?.stop ?? 'no prediction'}`); return; }
         stats.aheadSolves += 1;
         const handle = ahead.start(predicted.request, { attempt: { retry: 0, budgets: Number.isFinite(predicted.request.budgetWork) && predicted.request.budgetWork > 0 ? [predicted.request.budgetWork] : [] } });
-        entries.push({ index: next, goal: goals[next], request: predicted.request, handle, status: 'solving' });
-        emit({ type: 'solving', index: next, level: goals[next].level });
+        // ⛓ UI HANDOVER — `fromLevel`: the room the bot is in while this ahead solve starts (goals[0], the live head)
+        const fromLevel = goals[0]?.level ?? null;
+        entries.push({ index: next, goal: goals[next], request: predicted.request, handle, status: 'solving', fromLevel });
+        emit({ type: 'solving', index: next, level: goals[next].level, ...handover(handle, fromLevel) });
         schedule();
     }
 
@@ -422,7 +440,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
             stats.reasked += 1;
             const inFlight = !again.entry.handle.settled;
             const h = inFlight ? followHandle(again.entry.handle, again.entry) : adoptedHandle(again.entry.handle, clock, again.entry);
-            emit({ type: 'reasked', index: again.entry.index, level: again.entry.goal.level, inFlight });
+            emit({ type: 'reasked', index: again.entry.index, level: again.entry.goal.level, inFlight,
+                ...handover(again.entry.handle, again.entry.fromLevel) });
             lastLive = { request: snapshotRequest(request), handle: h, level: requestLevel(request) };
             if (chainState !== 'stopped' && chainState !== 'done') schedule();
             return h;
@@ -442,6 +461,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 const h = inFlight ? followHandle(entry.handle, entry) : adoptedHandle(entry.handle, clock, entry);
                 const adoptedPlan = inFlight ? null : entry.handle.result?.plan ?? null;
                 emit({ type: 'adopted', index: entry.index, level: entry.goal.level, inFlight, ignored: [...ignore],
+                    ...handover(entry.handle, entry.fromLevel),
                     ...(adoptedPlan ? { ticks: adoptedPlan.solution?.length ?? null, keysDigest: keysDigest(adoptedPlan.solution),
                         keys: planKeys(adoptedPlan.solution) } : {}),
                     ...(ignore.length ? { seedIgnored: ignore.includes('staging.rng.seed') } : {}) });
@@ -453,6 +473,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 stats.mismatched += 1;
                 for (const f of fields) stats.mismatchFields[f] = (stats.mismatchFields[f] ?? 0) + 1;
                 emit({ type: 'mismatch', index: entry.index, level: entry.goal.level, fields,
+                    ...handover(entry.handle, entry.fromLevel),
                     values: mismatchValues(entry.request, request, fields) });
             } else {
                 stats.notReady += 1;

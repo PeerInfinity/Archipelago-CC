@@ -74,10 +74,10 @@ describe('resolveLabel', () => {
 
 describe('coerceNumber', () => {
   it('parses a plain number', () => {
-    expect(coerceNumber({ type: 'number' }, '12.5')).toEqual({ ok: true, value: 12.5 });
+    expect(coerceNumber({ type: 'number' }, '12.5')).toEqual({ ok: true, value: 12.5, clamped: false });
   });
   it('truncates for integer', () => {
-    expect(coerceNumber({ type: 'integer' }, '7.9')).toEqual({ ok: true, value: 7 });
+    expect(coerceNumber({ type: 'integer' }, '7.9')).toEqual({ ok: true, value: 7, clamped: false });
   });
   it('rejects empty string', () => {
     expect(coerceNumber({ type: 'number' }, '')).toEqual({ ok: false });
@@ -88,6 +88,37 @@ describe('coerceNumber', () => {
   });
   it('does not coerce empty to 0', () => {
     expect(coerceNumber({ type: 'number' }, '').ok).toBe(false);
+  });
+});
+
+// ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — the schema's minimum / maximum are ENFORCED: clamped.
+describe('coerceNumber clamps to the schema bounds', () => {
+  const spec = { type: 'integer', minimum: 0, maximum: 8 };
+  it('below the minimum stores the minimum; above the maximum stores the maximum; both say clamped', () => {
+    expect(coerceNumber(spec, '-1')).toEqual({ ok: true, value: 0, clamped: true });
+    expect(coerceNumber(spec, '99')).toEqual({ ok: true, value: 8, clamped: true });
+  });
+  it('a value at a bound, or between, is kept as it is', () => {
+    expect(coerceNumber(spec, '0')).toEqual({ ok: true, value: 0, clamped: false });
+    expect(coerceNumber(spec, '8')).toEqual({ ok: true, value: 8, clamped: false });
+    expect(coerceNumber(spec, '5')).toEqual({ ok: true, value: 5, clamped: false });
+  });
+  it('an integer is truncated first, then clamped (0.5 with minimum 1 → 1; 8.9 with maximum 8 → 8, unclamped)', () => {
+    expect(coerceNumber({ type: 'integer', minimum: 1 }, '0.5')).toEqual({ ok: true, value: 1, clamped: true });
+    expect(coerceNumber(spec, '8.9')).toEqual({ ok: true, value: 8, clamped: false });
+  });
+  it('a fractional bound on a number: 0.05 with minimum 0.1 → 0.1', () => {
+    expect(coerceNumber({ type: 'number', minimum: 0.1 }, '0.05')).toEqual({ ok: true, value: 0.1, clamped: true });
+  });
+  it('only one bound, or none, or a bound that is not a finite number: the other side is unbounded', () => {
+    expect(coerceNumber({ type: 'number', minimum: 1 }, '1e9')).toEqual({ ok: true, value: 1e9, clamped: false });
+    expect(coerceNumber({ type: 'number', maximum: 1 }, '-1e9')).toEqual({ ok: true, value: -1e9, clamped: false });
+    expect(coerceNumber({ type: 'number', minimum: '3' }, '-2')).toEqual({ ok: true, value: -2, clamped: false });
+    expect(coerceNumber({ type: 'number' }, '-2')).toEqual({ ok: true, value: -2, clamped: false });
+  });
+  it('empty and NaN are still refused, never clamped', () => {
+    expect(coerceNumber(spec, '')).toEqual({ ok: false });
+    expect(coerceNumber(spec, 'abc')).toEqual({ ok: false });
   });
 });
 

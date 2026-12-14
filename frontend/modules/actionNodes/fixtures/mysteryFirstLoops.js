@@ -17,6 +17,7 @@
  * - an observation: the latest of its `from`, null if any is null or `from` is empty.
  *
  * Every value carries `why`, the place its loop came from, for a failed condition to name.
+ * Beside them, `observationVisits` (AN-SKIPOBS-1): what each observation's sources rest on, for `exemptObservations`.
  */
 
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
@@ -40,8 +41,9 @@ function refStory(x) {
 const givenAt = (f) => f.given_at ?? ((f.basis ?? 'stated') === 'inferable' ? null : f.para);
 
 /**
- * `{visits: Map(id → {loop, why}), facts: (id) → {loop, why}, observations: Map(id → {loop, why})}`.
- * - `record`: the host's `[{loop, actions: [{visit, at}]}]`.
+ * `{visits: Map(id → {loop, why}), facts: (id) → {loop, why}, observations: Map(id → {loop, why}),
+ *  observationVisits: Map(id → per `from` entry, [visit id] or null)}`.
+ * - `record`: the host's `[{loop, actions: [{visit, at} | {move, at}]}]` (a move is skipped: it is no visit).
  * - `paperLoops`: Map(visit id → the loop of the first host state whose papers held it), for visits the record lacks.
  * - `solvedLoops`: Map(question id → the loop the page solved it in, or `{from, to, how?}` when only a bracket is known,
  *   or `{from, to, pending: true}` for a question asked in `from` whose questionSolved had not come by `to`: the page
@@ -56,6 +58,7 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
     const heldAt = new Map();
     for (const r of [...record].sort((a, b) => a.loop - b.loop)) {
         for (const a of r.actions ?? []) {
+            if (a.visit === undefined) continue; // AN-EXITS-1: a move (`{move, at}`) is no visit
             if (!recordFirst.has(a.visit)) recordFirst.set(a.visit, r.loop);
             if (!heldAt.has(`${a.visit}@${a.at}`)) heldAt.set(`${a.visit}@${a.at}`, r.loop);
         }
@@ -106,7 +109,26 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
         return { loop: null, why: `a source of no known kind (${JSON.stringify(e)})` };
     };
     const observationsOut = new Map(observations.map((o) => [o.id, latest(list(o.from).map(sourceLoop), o.id)]));
-    return { visits, facts: factLoop, observations: observationsOut };
+    // AN-SKIPOBS-1: the visits each observation rests on, by the same resolution as its loop: per `from` entry, the
+    // visits its source resolves to (a present entry's `present.visit`; a fact in a visit's file, that visit; `{any}`,
+    // `{doubted}`, `{reasoned}` every part's), or null when some part rests on no visit (the story, a `{solved}`).
+    const factVisit = (id) => {
+        const f = factById.get(id);
+        if (!f) return null;
+        if (f.present) return visitIds.has(f.present.visit) ? f.present.visit : null;
+        const story = refStory(givenAt(f));
+        return story && visitIds.has(story) ? story : null;
+    };
+    const allOf = (parts) => (parts.length && parts.every((v) => v != null) ? parts.flat() : null);
+    const sourceVisits = (e) => {
+        if (typeof e === 'string') return allOf([factVisit(e)]);
+        if (e?.any) return allOf(list(e.any).map(factVisit));
+        if (e?.doubted) return allOf([factVisit(e.doubted)]);
+        if (e?.reasoned) return allOf([...list(e.premises).map(sourceVisits), ...list(e.of).map(factVisit)]);
+        return null;
+    };
+    const observationVisits = new Map(observations.map((o) => [o.id, list(o.from).map(sourceVisits)]));
+    return { visits, facts: factLoop, observations: observationsOut, observationVisits };
 }
 
 /**

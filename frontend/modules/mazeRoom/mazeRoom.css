@@ -778,3 +778,24 @@
 .maze-room-thing-line {
     margin: 2px 0;
 }
+
+/* ⛓ nes-maze-rom S5: the panel's NES view (nesMaze/nesMazeView.js), shown in place of the canvas when the view setting is 'nes'. */
+.nes-maze-view { display: flex; flex-direction: column; gap: 6px; padding: 6px; box-sizing: border-box; outline: none; }
+.nes-maze-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nes-maze-bar button, .nes-maze-bar a.nes-maze-download { font-size: 12px; padding: 2px 8px; }
+.nes-maze-bar a.nes-maze-download { color: inherit; border: 1px solid currentColor; border-radius: 3px; text-decoration: none; }
+.nes-maze-bar a.nes-maze-download[hidden] { display: none; }
+.nes-maze-screen { width: 512px; max-width: 100%; aspect-ratio: 256 / 240; image-rendering: pixelated; background: #000; }
+.nes-maze-status { font-size: 12px; font-family: monospace; white-space: pre-wrap; }
+.nes-maze-message { font-size: 12px; white-space: pre-wrap; }
+.nes-maze-message.nes-maze-refusal { color: #e06060; }
+.nes-maze-keys { font-size: 11px; opacity: 0.8; }
+.maze-room-nes-fallback { font-size: 12px; padding: 2px 6px; margin-bottom: 4px; border-left: 3px solid #c9a24a; }
+/* ⛓ nes-maze-rom S6b: the Runtime chooser (both views), the pending-view notice and the NES view's section bodies. */
+.maze-room-runtime { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #aaa; font-size: 12px; }
+.maze-room-runtime-select { background: #333; color: #e0e0e0; border: 1px solid #555; padding: 2px 4px; border-radius: 3px; max-width: 100%; }
+.maze-room-view-pending { font-size: 12px; padding: 2px 6px; margin: 2px 0 4px; border-left: 3px solid #4a8cc9; }
+.nes-maze-controls { display: flex; flex-direction: column; gap: 6px; }
+.maze-room-collapsible-body > .nes-maze-controls,
+.maze-room-collapsible-body > .nes-maze-keys,
+.maze-room-collapsible-body > .maze-room-runtime { padding: 6px 8px; }

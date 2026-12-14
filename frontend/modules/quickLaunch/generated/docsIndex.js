@@ -918,6 +918,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The MetaGame panel lets you load and manage scripted scenarios (MetaGame configurations) that orchestrate automated sequences of events, progress bars, and other interactive experiences."
     },
     {
+        "path": "docs/json/user/modules/mobileLayout.md",
+        "title": "Mobile Layout Panel",
+        "section": "user/modules",
+        "summary": "The Mobile Layout panel arranges the tabs of the mobile layout (the layout a phone gets, or any page opened with ?layout=mobile). The mobile layout shows one panel at a time, with a bar of tabs at…"
+    },
+    {
         "path": "docs/json/user/modules/modules.md",
         "title": "Modules Panel",
         "section": "user/modules",
@@ -1224,6 +1230,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "*Seedling* is a Flash game. Flash is gone from browsers, so this project recompiles the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app…"
     },
     {
+        "path": "docs/json/user/tutorials/start-mobile-layout.md",
+        "title": "Arranging the mobile layout",
+        "section": "user/tutorials",
+        "summary": "On a phone (or with ?layout=mobile) the app shows one panel at a time, with its tabs in groups; ◀ and ▶ step between the groups. The Mobile Layout panel chooses those groups. On a phone each change…"
+    },
+    {
         "path": "docs/json/user/tutorials/tracker-region-map.md",
         "title": "Tracking: the Region Map",
         "section": "user/tutorials",
@@ -1271,6 +1283,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/loops.md",
             "docs/json/user/modules/mazeRoom.md",
             "docs/json/user/modules/metaGamePanel.md",
+            "docs/json/user/modules/mobileLayout.md",
             "docs/json/user/modules/modules.md",
             "docs/json/user/modules/mysteryArchipelago.md",
             "docs/json/user/modules/noiz2sa.md",
@@ -1351,6 +1364,7 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/seedling-bot.md",
                     "docs/json/user/tutorials/seedling-multiworld.md",
                     "docs/json/user/tutorials/seedling-recompile.md",
+                    "docs/json/user/tutorials/start-mobile-layout.md",
                     "docs/json/user/tutorials/tracker-region-map.md",
                     "docs/json/user/tutorials/tracker-track-a-game.md"
                 ],

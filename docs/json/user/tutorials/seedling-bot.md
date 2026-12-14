@@ -12,7 +12,8 @@ Seedling rooms play in the **wasm** build of the original game by default. The *
 4. Open the **Flash Panel** tab and wait for the game page: the panel's status reads *click ▶ Start in the game*, or, on the JS runtime, *JS runtime loaded* or *configured* (the first time, the browser fetches the game's runtime).
 5. Press **▶ Start** in the game, if the game shows one. The panel's status moves on to *configured*, and it loads the world's Seedling rooms into the game.
 6. Open the **Playback Bot** tab. It says "Sphere log loaded" — the world's solution, sphere by sphere.
-7. Press **▶** (Play) and open the **Flash Panel** tab: the bot walks the player to the first sphere's chests. Watch it make its first check.
-8. Back in the **Playback Bot** tab, press **⏹** (Stop): the bot pauses where it is, and **▶** would resume it. The *Seedling: the bot through the whole game* tutorial lets it run to the end.
+7. Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.
+8. Press **▶** (Play) in the bot's mini row, then open the **Flash Panel** tab: the bot walks the player to the first sphere's chests. Watch it make its first check.
+9. In the bot's mini row, press **⏹** (Stop): the bot pauses where it is, and **▶** would resume it. The *Seedling: the bot through the whole game* tutorial lets it run to the end.
 
 <!-- GENERATED from frontend/modules/tutorials/content/seedling/seedling.js by scripts/tutorials/generate-tutorial-docs.mjs — edit the tutorial, then run the generator; a hand edit here fails the pin. -->

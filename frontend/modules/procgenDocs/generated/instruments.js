@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 164,
-            "count": 217,
+            "browser": 165,
+            "count": 218,
             "id": "probe"
         },
         {
@@ -250,6 +250,11 @@ export const INSTRUMENTS = frz({
         {
             "browser": 0,
             "count": 1,
+            "id": "verify"
+        },
+        {
+            "browser": 0,
+            "count": 1,
             "id": "walk"
         },
         {
@@ -259,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 548,
-        "browser": 236,
-        "cited": 300,
-        "files": 570,
+        "blockStyle": 550,
+        "browser": 237,
+        "cited": 301,
+        "files": 572,
         "lineStyle": 22,
-        "withDocblock": 570,
-        "withFlags": 495
+        "withDocblock": 572,
+        "withFlags": 497
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -20666,6 +20671,56 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "near"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandkillblast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandkillblast — ⛓ SEEDLING FIDELITY WANDKILLBLAST (wave 73): THE WAND KILL'S EXPLOSION, ITS TWO UNWITNESSED HALVES, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandkillblast.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
@@ -25060,6 +25115,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "sweep-yield-table — **THE YIELD TABLE**: what pass 2 actually yields over a carved room, per skeleton kind, per room size, per seed, on BOTH substrates.",
             "path": "scripts/procgen/sweep-yield-table.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "verify",
+            "citedBy": [
+                "docs/json/developer/procgen/maze-lab.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures"
+            ],
+            "file": "verify-hand-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
+            "path": "scripts/procgen/verify-hand-rules.mjs"
         },
         {
             "argvHelpers": [],

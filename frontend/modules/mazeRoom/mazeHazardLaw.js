@@ -75,6 +75,20 @@ function libEntryItems(entry, out) {
 }
 
 /**
+ * ⛓ The SIGNALS the room derives for itself (a held button's, an obstacle's `activates`, a pulser's token, a trap's
+ * `active`): never an AP item, so never on the axis. Exported for the lab's hand-rule check (F7), which reads the
+ * same set rather than a second spelling of it.
+ */
+export function lawHeldSignals(world) {
+    const lib = world.obstacleLib ?? {};
+    const held = new Set(Object.values(world.buttonLib ?? {}).map((b) => b?.holds).filter(Boolean));
+    for (const e of Object.values(lib)) if (e?.activates) held.add(e.activates);
+    for (const p of world.pulsers ?? []) if (p?.token) held.add(p.token);
+    for (const t of Object.values(world.trapLib ?? {})) if (t?.active) held.add(t.active);
+    return held;
+}
+
+/**
  * **THE ROOM'S ITEM AXIS**, sorted: `{ items }`, or `{ skip }` (a `HAZARD_ROOM_SKIPS` reason) when the law cannot
  * enumerate it.
  */
@@ -84,10 +98,7 @@ export function hazardLawAxis(world) {
     const ids = new Set(world.obstacles?.values() ?? []);
     for (const g of world.entryGates?.values() ?? []) if (g) ids.add(g);
     for (const id of ids) if (!libEntryItems(lib[id], out)) return { skip: HAZARD_ROOM_SKIPS.axisUnreadable };
-    const held = new Set(Object.values(world.buttonLib ?? {}).map((b) => b?.holds).filter(Boolean));
-    for (const e of Object.values(lib)) if (e?.activates) held.add(e.activates);
-    for (const p of world.pulsers ?? []) if (p?.token) held.add(p.token);
-    for (const t of Object.values(world.trapLib ?? {})) if (t?.active) held.add(t.active);
+    const held = lawHeldSignals(world);
     const items = [...out].filter((i) => !held.has(i)).sort();
     if (items.length > HAZARD_LAW_MAX_AXIS) return { skip: HAZARD_ROOM_SKIPS.axisTooLarge, size: items.length };
     return { items };

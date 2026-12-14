@@ -46,6 +46,48 @@
       "access_rule": {
        "rule": "True_"
       }
+     },
+     {
+      "name": "square -> go_town_quay",
+      "connected_region": "go_town_quay",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> go_quay_town",
+      "connected_region": "go_quay_town",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> go_quay_yard",
+      "connected_region": "go_quay_yard",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> go_yard_quay",
+      "connected_region": "go_yard_quay",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> go_town_yard",
+      "connected_region": "go_town_yard",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> go_yard_town",
+      "connected_region": "go_yard_town",
+      "access_rule": {
+       "rule": "True_"
+      }
      }
     ],
     "locations": []
@@ -196,6 +238,84 @@
       "locked": true
      }
     ]
+   },
+   "go_town_quay": {
+    "name": "go_town_quay",
+    "exits": [
+     {
+      "name": "go_town_quay -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "go_quay_town": {
+    "name": "go_quay_town",
+    "exits": [
+     {
+      "name": "go_quay_town -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "go_quay_yard": {
+    "name": "go_quay_yard",
+    "exits": [
+     {
+      "name": "go_quay_yard -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "go_yard_quay": {
+    "name": "go_yard_quay",
+    "exits": [
+     {
+      "name": "go_yard_quay -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "go_town_yard": {
+    "name": "go_town_yard",
+    "exits": [
+     {
+      "name": "go_town_yard -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "go_yard_town": {
+    "name": "go_yard_town",
+    "exits": [
+     {
+      "name": "go_yard_town -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
    }
   }
  },
@@ -312,6 +432,36 @@
        "exit_id": "ferry",
        "exitName": "square -> ferry",
        "targetRegion": "ferry"
+      },
+      {
+       "exit_id": "go_town_quay",
+       "exitName": "square -> go_town_quay",
+       "targetRegion": "go_town_quay"
+      },
+      {
+       "exit_id": "go_quay_town",
+       "exitName": "square -> go_quay_town",
+       "targetRegion": "go_quay_town"
+      },
+      {
+       "exit_id": "go_quay_yard",
+       "exitName": "square -> go_quay_yard",
+       "targetRegion": "go_quay_yard"
+      },
+      {
+       "exit_id": "go_yard_quay",
+       "exitName": "square -> go_yard_quay",
+       "targetRegion": "go_yard_quay"
+      },
+      {
+       "exit_id": "go_town_yard",
+       "exitName": "square -> go_town_yard",
+       "targetRegion": "go_town_yard"
+      },
+      {
+       "exit_id": "go_yard_town",
+       "exitName": "square -> go_yard_town",
+       "targetRegion": "go_yard_town"
       }
      ],
      "region": "town",
@@ -494,6 +644,210 @@
      "region": "yard",
      "region_name": "the yard"
     }
+   },
+   "go_town_quay": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_town_quay",
+     "name": "Go to the quay",
+     "kind": "exit",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "town",
+     "to": "quay",
+     "to_name": "the quay",
+     "region": "town",
+     "region_name": "the town",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_town_quay -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
+   },
+   "go_quay_town": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_quay_town",
+     "name": "Go to the town",
+     "kind": "exit",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "quay",
+     "to": "town",
+     "to_name": "the town",
+     "region": "quay",
+     "region_name": "the quay",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_quay_town -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
+   },
+   "go_quay_yard": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_quay_yard",
+     "name": "Go to the yard",
+     "kind": "exit",
+     "time": 2,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "quay",
+     "to": "yard",
+     "to_name": "the yard",
+     "region": "quay",
+     "region_name": "the quay",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_quay_yard -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
+   },
+   "go_yard_quay": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_yard_quay",
+     "name": "Go to the quay",
+     "kind": "exit",
+     "time": 2,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "yard",
+     "to": "quay",
+     "to_name": "the quay",
+     "region": "yard",
+     "region_name": "the yard",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_yard_quay -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
+   },
+   "go_town_yard": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_town_yard",
+     "name": "Go to the yard",
+     "kind": "exit",
+     "time": 3,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "town",
+     "to": "yard",
+     "to_name": "the yard",
+     "region": "town",
+     "region_name": "the town",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_town_yard -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
+   },
+   "go_yard_town": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "go_yard_town",
+     "name": "Go to the town",
+     "kind": "exit",
+     "time": 3,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "from": "yard",
+     "to": "town",
+     "to_name": "the town",
+     "region": "yard",
+     "region_name": "the yard",
+     "exits": [
+      {
+       "exit_id": "square",
+       "exitName": "go_yard_town -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ]
+    }
    }
   }
  },
@@ -550,16 +904,35 @@
    },
    "travel": {
     "start": "town",
-    "cost": 1,
-    "between": [
+    "exits": [
      {
-      "a": "quay",
-      "b": "yard",
+      "from": "town",
+      "to": "quay",
+      "cost": 1
+     },
+     {
+      "from": "quay",
+      "to": "town",
+      "cost": 1
+     },
+     {
+      "from": "quay",
+      "to": "yard",
       "cost": 2
      },
      {
-      "a": "town",
-      "b": "yard",
+      "from": "yard",
+      "to": "quay",
+      "cost": 2
+     },
+     {
+      "from": "town",
+      "to": "yard",
+      "cost": 3
+     },
+     {
+      "from": "yard",
+      "to": "town",
       "cost": 3
      }
     ]
@@ -591,6 +964,12 @@
      "new_accessible_regions": [
       "boathouse",
       "ferry",
+      "go_quay_town",
+      "go_quay_yard",
+      "go_town_quay",
+      "go_town_yard",
+      "go_yard_quay",
+      "go_yard_town",
       "letter",
       "Menu",
       "notice",
@@ -649,7 +1028,7 @@
   "1": {
    "driver": "action-graph-compiler",
    "graph_id": "regions-toy",
-   "region_count": 6,
+   "region_count": 12,
    "action_logic": {
     "search": {
      "item_combinations": 4,
@@ -834,6 +1213,54 @@
      "xpGainScale": 1,
      "actions": {
       "act": 1
+     }
+    },
+    "go_town_quay": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    },
+    "go_quay_town": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    },
+    "go_quay_yard": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 2
+     }
+    },
+    "go_yard_quay": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 2
+     }
+    },
+    "go_town_yard": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 3
+     }
+    },
+    "go_yard_town": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 3
      }
     }
    },

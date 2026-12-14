@@ -58,6 +58,8 @@ on:
       - 'scripts/procgen/ci-arm-costs.json'
       # The train-tier shard plan's prices: a costs-only commit moves the partition.
       - 'scripts/test/train-shard-costs.json'
+      # The slow-tier shard plan's prices, the same reason (⚖ the maintainer 2026-12-13).
+      - 'scripts/test/slow-shard-costs.json'
       # ⛓ 2026-09-13 (the sixth time, for the BANK): `standingValues.test.js`
       # and the bank-reading gate rows READ standing-values.json, so a
       # bank-only commit owes this suite a run — a bank push at d4f7a31e43
@@ -121,6 +123,8 @@ on:
       - 'scripts/procgen/ci-arm-costs.json'
       # The train-tier shard plan's prices: a costs-only commit moves the partition.
       - 'scripts/test/train-shard-costs.json'
+      # The slow-tier shard plan's prices, the same reason (⚖ the maintainer 2026-12-13).
+      - 'scripts/test/slow-shard-costs.json'
       # ⛓ 2026-09-13 (the sixth time, for the BANK): `standingValues.test.js`
       # and the bank-reading gate rows READ standing-values.json, so a
       # bank-only commit owes this suite a run — a bank push at d4f7a31e43
@@ -218,7 +222,8 @@ jobs:
   # back as `strategy.job-total`. `ciSummary.suiteJobs` reads `k/N` off the job
   # NAMES, so a shard missing from a run is named, never summed away.
   # ⛔ THE NAMES ARE READ — `JavaScript Unit Tests (Vitest shard k/N)` and
-  # `JavaScript Unit Tests (slow Vitest)` (`SUITE_SHARD_JOB` / `SUITE_SLOW_JOB`).
+  # `JavaScript Unit Tests (slow Vitest shard k/N)` (`SUITE_SHARD_JOB` /
+  # `SUITE_SLOW_SHARD_JOB`; `SUITE_SLOW_JOB`, the single slow job, reads pre-2026-12-13 runs).
   # ⛔ `fail-fast: false`: a red shard must not cancel its siblings, or the
   # reader could only say "incomplete" where it can say "red, in shard 2".
   # ══════════════════════════════════════════════════════════════════════
@@ -271,16 +276,29 @@ jobs:
       - name: Run Vitest tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: npm run test:unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # ⛓ ci-jsut-split — the slow tier, alone and UNSHARDED: it runs serially
+  # ⛓ ci-jsut-split — the slow tier, in its own jobs: each runs serially
   # (`fileParallelism: false`, vitest.slow.config.js) because its synchronous
-  # CPU-bound suites flake under contention, and at 351–591 s it is already
-  # shorter than a headless shard — splitting it would buy a runner, not wall.
+  # CPU-bound suites flake under contention.
+  # ⚖ the maintainer 2026-12-13 ("Maybe 4"): FOUR SERIAL JOBS. Unsharded it had
+  # grown to 1881–3321 s (60 files, trains 381–392), the slice push's critical
+  # path (it read 351–591 s when this job was split off). The partition is the
+  # train tier's: `scripts/test/run-slow-shard.mjs`, longest-first off
+  # `scripts/test/slow-shard-costs.json`, recomputed by each shard; a new
+  # `*.slow.test.js` with no row runs in the lightest shard (a warning).
+  # ⛔ THE NAME IS READ: `JavaScript Unit Tests (slow Vitest shard k/N)`
+  # (`SUITE_SLOW_SHARD_JOB`, ciSummary.js) — every k/N is owed, like the
+  # default shards; N is the matrix length, typed once.
   javascript-tests-slow:
-    name: JavaScript Unit Tests (slow Vitest)
+    name: JavaScript Unit Tests (slow Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     # ⛓ RULE 1 — the same guard as the suite's.
     needs: already-green
     if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
+    strategy:
+      # ⛔ A red shard must not cancel its siblings: the reader names the red one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout repository
@@ -310,8 +328,8 @@ jobs:
 
       # Heavy generate-and-test suites (*.slow.test.js), run serially so they
       # don't flake under parallel CPU contention. See vitest.slow.config.js.
-      - name: Run slow Vitest tests
-        run: npm run test:unit:slow
+      - name: Run slow Vitest tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: node scripts/test/run-slow-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # ══════════════════════════════════════════════════════════════════════
   # ⚖ Robert 2026-11-02 CI manual-only P1, P2, P3, P5 — THE TRAIN TIER
@@ -325,7 +343,8 @@ jobs:
   # It SKIPS on every other push (slice branches), PRs and plain dispatches.
   # ⛔ What a slice push no longer catches: a behaviour change those pins hold,
   # caught at the train (js-16's packet rule asks the slice to dispatch first).
-  # ⚖ Robert 2026-11-08: THREE SERIAL JOBS. N is the matrix length, typed once; the
+  # ⚖ Robert 2026-11-08: serial jobs, planned; ⚖ the maintainer 2026-12-13: FIVE ("Refresh + 5
+  # shards", was three). N is the matrix length, typed once; the
   # partition is `scripts/test/trainShardPlan.js`, longest-first off the committed
   # cost table, recomputed by each shard. The guard's `train_green` needs every k/N.
   # ⛔ THE NAME MUST NOT MATCH `/JavaScript Unit Tests/` (`VITEST_JOB`,
@@ -343,7 +362,7 @@ jobs:
       # ⛔ A red shard must not cancel its siblings: the reader names the red one.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout repository

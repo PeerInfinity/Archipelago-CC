@@ -14,7 +14,8 @@
  * comparison against packedStepper / the ROM is between two independent derivations.
  */
 import {
-    createState, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
+    createState, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
+    TURN_PREFIX, USE_PREFIX,
 } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { resolveMazeArrival } from '../../frontend/modules/mazeRoom/mazeArrival.js';
 import { entranceName, exitName } from '../../frontend/modules/nesRom/exitTable.js';
@@ -23,6 +24,25 @@ import { entranceName, exitName } from '../../frontend/modules/nesRom/exitTable.
 export const JS_INPUTS = [INPUT_N, INPUT_E, INPUT_S, INPUT_W, INPUT_WAIT];
 export const INPUT_NAMES = ['N', 'E', 'S', 'W', 'WAIT'];
 export const INPUT_OF = { N: 0, E: 1, S: 2, W: 3, WAIT: 4 };
+/** S7: packedStepper's TURN_<d> = 5 + d and USE k = 9 + k (k = the room's action, in id order). */
+export const IN_TURN = 5;
+export const IN_USE = 9;
+const DIR_NAMES = ['N', 'E', 'S', 'W'];
+/** A name for any packed input (S7's TURN/USE included). */
+export function inputName(input) {
+    if (input < IN_TURN) return INPUT_NAMES[input];
+    if (input < IN_USE) return `TURN_${DIR_NAMES[input - IN_TURN]}`;
+    return `USE ${input - IN_USE}`;
+}
+
+/** The maze's input for packed input `input` in room world `world` (USE k: the room's k-th action id, sorted). */
+function mazeInput(world, input) {
+    if (input < IN_TURN) return JS_INPUTS[input];
+    if (input < IN_USE) return `${TURN_PREFIX}${JS_INPUTS[input - IN_TURN]}`;
+    const ids = Object.keys(world.actionLib ?? {}).sort();
+    const id = ids[input - IN_USE];
+    return id === undefined ? null : `${USE_PREFIX}${id}`;
+}
 
 /** Where an exit tile of `room` lands: `{ room, x, y, entrance }` (entrance = the manifest's entrance NAME). */
 export function exitArrival(rooms, room, exitEntry) {
@@ -72,12 +92,17 @@ export function jsHeld(w) {
  */
 export function jsInput(w, input) {
     const world = w.rooms.get(w.room);
-    const next = step(world, w.state, JS_INPUTS[input], w.vanilla ? undefined : w.override);
-    if (next === null) return null;
+    const mi = mazeInput(world, input);
+    const next = mi === null ? null : step(world, w.state, mi, w.vanilla ? undefined : w.override);
+    if (next === null) {
+        // the maze's facingAfterBump (mazeQueueExecutor): a refused MOVE still turns a player who has a facing
+        if (input < INPUT_OF.WAIT) w.state = facingAfterBump(w.state, mi) ?? w.state;
+        return null;
+    }
     const prev = w.state.player_pos;
     w.prev = { x: prev.x, y: prev.y };
     w.state = next;
-    if (input === INPUT_OF.WAIT) return { loc: null, exit: null };
+    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null };
     const p = next.player_pos;
     const locName = world.itemLocationNames?.get(posKey(p.x, p.y)) ?? null;
     let loc = null;

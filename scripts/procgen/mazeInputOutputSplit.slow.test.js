@@ -10,7 +10,7 @@
  * Expectations are the overlay's own tables (counted from them, never from this code). Default tier, on purpose
  * (rules-4): a later rules slice that composes onto a guarded location is caught here.
  * ⛓ tile-k-bprime-main (⚖ rules-17, a named companion): moved to the SLOW tier, which also runs on every push
- * (`JavaScript Unit Tests (slow Vitest)`), so rules-4's reason holds. Its first compile pays the producer's per-process
+ * (`JavaScript Unit Tests (slow Vitest shard k/N)`), so rules-4's reason holds. Its first compile pays the producer's per-process
  * whole-atlas build (the staleness guard in `wholeEventLayer`), 83% of the row's 60 s on main and over it under K-b′'s
  * lure walks; run serially, it has the CPU to itself. The 60 s limit is kept (the slow tier's default is 120 s).
  */

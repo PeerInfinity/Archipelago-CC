@@ -24,9 +24,10 @@ import { FEATURE_CHECKS } from '../../tutorials/content/checks/index.js';
 import { DEFAULT_DONE_TIMEOUT_MS, TRACKS, panelSteps, terminalStep, validateTutorial } from '../../tutorials/tutorialShape.js';
 import { ratchetVerdict, walkTutorial } from '../../tutorials/tutorialWalk.js';
 import {
-    COMPONENT_TYPE, CONTROLS, DEFAULTS, MODULE_ID, TutorialUI, sectionPath,
+    COMPONENT_TYPE, CONTROLS, DEFAULTS, MODULE_ID, TEXT, TutorialUI, sectionPath,
 } from '../../tutorials/tutorialUI.js';
 import { TUTORIAL_STACK_ID, componentItems, isSplit, mergeBack } from '../../tutorials/tutorialLayout.js';
+import { COMPACT_EXIT_LABEL } from '../../tutorials/tutorialHeader.js';
 import {
     CURSOR_CLASS, OUTLINE_CLASS, hideCursor, performAction, setOutline, waitFor,
 } from '../../tutorials/tutorialExecutor.js';
@@ -38,6 +39,7 @@ import { panelInstances as regionMapPanels } from '../../regionMap/regionMapSett
 import { LOCATION_CLICKED, REGION_CLICKED, defaultClickActions, withInitialValues } from '../../regionView/clickActions.js';
 import { ensureCloudberryTestBuild } from '../cloudberryTestBuild.js';
 import { recordedStepWaitMs } from '../tutorialRecordedWaits.js';
+import { ARRANGEMENT_STORAGE_KEY, getLiveMobileLayout, loadArrangement } from '../../../app/layout/mobileArrangement.js';
 
 const CATEGORY = 'Tutorials';
 const WALK_CATEGORY = 'Tutorial walks';
@@ -289,16 +291,23 @@ async function tutorialStartSplitsAndMergeRestores(tc) {
             bottom.id === TUTORIAL_STACK_ID && column?.isColumn
             && column.contentItems.indexOf(home) === column.contentItems.indexOf(bottom) - 1);
         tc.reportCondition('the stack it came from keeps its other tabs', home.contentItems.length >= 1 && !home.contentItems.includes(ui.item()));
+        const run = () => ui.root.querySelector('.tut-run');
+        tc.reportCondition('split, the header is compact: ✕, no Quick Launch button, two rows',
+            run()?.classList.contains(CONTROLS.compact) && ui.root.querySelector(`.${CONTROLS.exit}`)?.textContent === COMPACT_EXIT_LABEL
+            && !ui.root.querySelector(`.tut-run .${CONTROLS.quickLaunch}`) && ui.root.querySelectorAll('.tut-head .tut-toolbar').length === 2);
 
         ui.root.querySelector(`.${CONTROLS.layout}`)?.click();
         tc.reportCondition('Merge puts the panel back into the stack it came from', ui.item()?.parentItem === home);
         tc.reportCondition('… and the column is gone (that stack is a child of the row again)', home.parent?.isRow === true);
+        tc.reportCondition('merged, the full header is back: All tutorials and Quick Launch',
+            !run()?.classList.contains(CONTROLS.compact) && ui.root.querySelector(`.${CONTROLS.exit}`)?.textContent === TEXT.exit
+            && Boolean(ui.root.querySelector(`.tut-run .${CONTROLS.quickLaunch}`)));
 
         ui.root.querySelector(`.${CONTROLS.layout}`)?.click();
         tc.reportCondition('Split splits it again', isSplit(ui.item()));
 
         ui.root.querySelector(`.${CONTROLS.exit}`)?.click();
-        tc.reportCondition('All tutorials goes back to the list and merges', ui.item()?.parentItem === home && !ui.tutorial
+        tc.reportCondition('✕ (All tutorials) goes back to the list and merges', ui.item()?.parentItem === home && !ui.tutorial
             && Boolean(ui.root.querySelector('.tut-card')));
     } finally {
         await restore(ui, settings);
@@ -395,8 +404,10 @@ async function tutorialUrlRequestStartsTheTutorial(tc) {
         if (sibling) item.parentItem.setActiveComponentItem(sibling, false);
         const started = await ui.startRequest({ id: TOUR_ID, index: step - 1 });
         tc.reportCondition(`?tutorial=${TOUR_ID}&tutorialStep=${step} starts the tutorial`, started && ui.tutorial?.id === TOUR_ID);
-        tc.reportCondition(`… at step ${step} (the panel reads "Step ${step} of ${n}")`,
-            ui.root.querySelector(`.${CONTROLS.position}`)?.textContent === `Step ${step} of ${n}`);
+        // Split, the header is compact (tutorialHeader.js): the counter reads "4/12", its tooltip "Step 4 of 12".
+        const position = ui.root.querySelector(`.${CONTROLS.position}`);
+        tc.reportCondition(`… at step ${step} (the split panel reads "${step}/${n}", tooltip "Step ${step} of ${n}")`,
+            position?.textContent === `${step}/${n}` && position?.title === `Step ${step} of ${n}`);
         tc.reportCondition('… with the panel forward, in a stack of its own', isSplit(ui.item())
             && ui.item().parentItem.getActiveComponentItem() === ui.item());
         ui.exit();
@@ -427,6 +438,34 @@ const canonical = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object'
     ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
 
 const WALK_HOOKS = Object.freeze({
+    // frontend-mobile-layout-tutorial: the walk edits the saved mobile arrangement (one localStorage key). The row
+    // starts it from the default (no key) and puts the person's value back however the walk ends; on a live phone
+    // layout it re-applies it, so the tabs go back too.
+    'start-mobile-layout': {
+        async before() {
+            const read = () => { try { return localStorage.getItem(ARRANGEMENT_STORAGE_KEY); } catch { return null; } };
+            const saved = read();
+            const applyLive = () => getLiveMobileLayout()?.applyArrangement?.(loadArrangement());
+            try { localStorage.removeItem(ARRANGEMENT_STORAGE_KEY); } catch { /* no storage: the default already */ }
+            applyLive();
+            return {
+                read,
+                dispose: () => {
+                    try {
+                        if (saved === null) localStorage.removeItem(ARRANGEMENT_STORAGE_KEY);
+                        else localStorage.setItem(ARRANGEMENT_STORAGE_KEY, saved);
+                    } catch { /* nothing to put back */ }
+                    applyLive();
+                },
+            };
+        },
+        async after(tc, { read }) {
+            // ⛓ The tutorial's last steps put the arrangement back: no saved groups, the × hidden.
+            const now = loadArrangement();
+            tc.reportCondition(`the walk left the mobile arrangement at the default (saved ${read()})`,
+                now.groups === null && now.showClose === false);
+        },
+    },
     'tracker-region-map': {
         async before(tc, ctx) {
             // The Map's click actions at their defaults (with the panel actions' first values, all off), and Follow on.
@@ -478,6 +517,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
     const pipelineSetup = readPipelineSetup();
     const modulesBefore = moduleStates();
     const loopModeBefore = loopModeActive();
+    const botMiniBefore = botMiniWish();
     const ui = await freshPanel(tc, { autoAdvance: false, animateCursor: false, showOutline: false });
     if (!ui) return tc.getOverallResult();
     const hook = WALK_HOOKS[tutorial.id] ?? null;
@@ -545,6 +585,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
         await restore(ui, settings);
         restoreActiveTabs(tabs);
         restorePipelineSetup(pipelineSetup, tc);
+        await restoreBotMini(botMiniBefore, tc);
         await restoreModules(modulesBefore, tc);
         await restoreLoopMode(loopModeBefore, tc);
         if (typeof before === 'string' && before.startsWith('./presets/') && ctx.rulesSource() !== before) {
@@ -792,6 +833,21 @@ async function restoreModules(before, tc) {
     }
 }
 
+// The playback tutorials put the Playback Bot in its mini view and leave it there (⚖ the maintainer 2026-12-14):
+// a row puts the miniPanels wish back as it found it, before restoreModules closes a bot it opened.
+function botMiniWish() {
+    try { return centralRegistry.getPublicFunction('miniPanels', 'getState')?.()?.botMini ?? null; } catch { return null; }
+}
+
+async function restoreBotMini(before, tc) {
+    if (before === null || botMiniWish() === before) return;
+    try {
+        await centralRegistry.getPublicFunction('miniPanels', 'setBotMini')?.(before);
+    } catch (e) {
+        tc.log?.(`could not put the Playback Bot's mini view back: ${e.message}`);
+    }
+}
+
 // The Loop-mode tutorial enters Loop mode and leaves it at its end — a walk
 // that stops early leaves it on, and the next row's world plays under it.
 function loopModeActive() {
@@ -839,7 +895,8 @@ const TESTS = [
         tutorialSectionsCollapse],
     ['tutorial-start-splits-and-merge-restores', 'Tutorial: Start splits the column, Merge restores it',
         'The panel shares its stack until a tutorial starts; Start moves it into tutorial-stack under the stack it came '
-        + 'from; Merge puts it back and the column collapses; Split splits again; All tutorials merges and shows the list.',
+        + 'from, with the compact header (✕, no Quick Launch, two rows); Merge puts it back, the column collapses and the full '
+        + 'header returns; Split splits again; ✕ merges and shows the list.',
         tutorialStartSplitsAndMergeRestores],
     ['tutorial-cursor-and-outline-reach-tabs', 'Tutorial: the cursor reaches an overflowed tab; the outline follows its target',
         'Activates a tab that sits in its stack\'s ▾ overflow list with the animated cursor (the cursor appears, the tab '

@@ -730,6 +730,48 @@
             "_comment": "maze-panel-bot-link-reopen: closes the Playback Bot tab, clicks the Maze Room's \"Whole world: Playback Bot ▸\" link, and finds the bot enabled with its tab open and focused; restores the fold, the bot tab and the Maze Room. No batch claims this category, so it rides `fast`."
         },
         {
+            "id": "nes-maze-ap3-tape-victory",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5 (⚖ the maintainer c62a4131, \"View of maze, in S5\"): view = nes; the Maze panel builds procgen_maze AP_3's ROM in the browser and replays the committed sphere tape, each grant taken from the AP state; green when the AP state holds every location and meets the completion condition. No batch claims the category, so it rides `fast`."
+        },
+        {
+            "id": "nes-maze-build-rom-smoke",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: view = nes builds procgen_maze AP_1's ROM at the region load, names the download <game>-<rom_id>.nes, reaches PLAYING and draws frames. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-fallback-notice",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: view = nes on meta_trial AP_1 (refused by the NES feature check) gives the JS view and a notice naming the room and the feature. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-view-switch",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S5: in the NES view the keys reach the pad only (the JS player stays put); view = js shows the JS canvas at the next region load. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-runtime-chooser",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b (\u2696 the maintainer 2026-12-14 f8763ea4, dba091b1): the Maze panel's Runtime chooser in both views. JS view: Runtime is the first section under the status line; picking NES shows 'NES view starts at the next region' and does not switch; the next load switches. NES view: picking JS shows 'NES view ends at the next region'; the next load brings the JS view back. Puts 'js' back saved. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-nes-layout",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b (\u2696 dba091b1 Q2): in the NES view the screen is the panel's first child and every other child is a section: NES ROM (open, Build ROM + download), Keys and Runtime (folded), at their default folds (restored after). Rides `fast`."
+        },
+        {
+            "id": "nes-maze-runtime-notice-settings",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b: a saved settingsManager write of the view setting (what the Settings panel does) shows the notice and switches nothing; writing js back removes it. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -1190,6 +1232,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "lab-maze-capture-complete (⚖ Robert 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-hand-rule-trap",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F7 lab-maze-hand-rules (⚖ the maintainer R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-set-gated-room-derived",
@@ -2267,6 +2315,12 @@
             "_comment": "AN-MYST-4 (Robert 2026-11-30 'Yes, ask mystery-template-forms'; the walk is 'Load + bot plays to Victory'). The walk row of feature check an-mystery-before-the-poll, the mystery walk form (mysteryWalkCheck; written for the Same Monday check, dropped by test audit c3, Robert 2026-12-03 Q5 'Keep only before the poll', its on-push instant twin an-mystery-goal-by-page staying) over Before the Poll: three questions in a requires chain, which the bot asks the page for one at a time at the visible pace, the two before the goal bringing items, the last holding Victory. Manual batch feature-checks."
         },
         {
+            "id": "feature-check-nes-maze-view",
+            "enabled": true,
+            "category": "Feature checks",
+            "_comment": "NES MAZE VIEW (nes-maze-rom S6; \u2696 the maintainer 2026-12-13 b5a31623 'add a feature check tutorial that loads a NES maze world', 6fe6f0b0 Q3 'topdown AP_1'). The walk row of feature check nes-maze-view: the view setting set to nes (session only, restored), procgen_topdown AP_1 loaded (the ROM built in the browser and started), the player walked in the emulator to the nearest item of its start room (read off the loaded rules, keys pressed on the view), Enter opens the pause menu (the view's data-menu-open, held kinds \u2265 1), Enter closes it, Build ROM and the .nes download pointed at. Manual batch feature-checks."
+        },
+        {
             "id": "tutorial-walk-guided-tour",
             "enabled": true,
             "category": "Tutorial walks",
@@ -2609,6 +2663,12 @@
             "_comment": "TUTORIAL CATALOGUE C3 (2026-10-10): the walk row of the in-progress draft start-saving-your-setup; the ratchet grades it against its recorded firstFailingStep. Manual batch tutorials."
         },
         {
+            "id": "tutorial-walk-start-mobile-layout",
+            "enabled": true,
+            "category": "Tutorial walks",
+            "_comment": "frontend-mobile-layout-tutorial (2026-12-13): the walk row of the READY tutorial start-mobile-layout (the Mobile Layout panel: groups, moves, the close (\u00d7) option, Reset); every step must work. The row starts from no saved mobile arrangement and puts the saved value back after (re-applied to a live phone layout); the walk itself ends at the default. Manual batch tutorials."
+        },
+        {
             "id": "tutorial-walk-tracker-track-a-game",
             "enabled": true,
             "category": "Tutorial walks: tracker",
@@ -2859,7 +2919,7 @@
             "id": "an-mystery-last-tide-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REGIONS-2 (⚖ Robert 2026-12-07 'Also host Last Tide', 'Two steps (Recommended)'; names 'Yes, use them (Recommended)'): the committed The Last Tide preset, the third typed mystery world and the first with regions, played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset). Each act's `at` includes the way to its region (fixtures/travelUnits.js, the game's rule), and some act paid one; every observation the case declares is placed, in 1..present; then on the page: Resources' 'You are at …', a card's way to another region, and the Region Graph's AN region boxes (per group), every word regionWords.js's."
+            "_comment": "AN-REGIONS-2 (⚖ Robert 2026-12-07 'Also host Last Tide', 'Two steps (Recommended)'; names 'Yes, use them (Recommended)'): the committed The Last Tide preset, the third typed mystery world and the first with regions, played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset). AN-EXITS-1: each move is an act of its own on its exit node, recorded {move, at} as the game records one; some loop made a move, every move is on the cheapest path to the next visit (fixtures/exitPath.js, the game's rule), and no move is a visit; every observation the case declares is placed, in 1..present; then on the page: Resources' 'You are at …', a card in another region at its own price with no way there, an exit node's card (its label and its cost), and the Region Graph's AN region boxes (per group, exit nodes in the box they leave), every word regionWords.js's."
         },
         {
             "id": "an-mystery-count-at-ten-record",
@@ -2914,6 +2974,12 @@
             "enabled": true,
             "category": "Mini Panels",
             "_comment": "Mini panels (2026-10-20): the mini row above the middle column (modules/miniPanels) and its Quick Launch section. Here, not the regression roster: test-regression loads modules-nograph.json, which has no Playback Bot or Tutorial. Category Mini Panels is claimed by no batch, so it runs in fast (on push). Each row sets its own state (all wishes off, locked) and puts it back."
+        },
+        {
+            "id": "mini-panels-bot-button",
+            "enabled": true,
+            "category": "Mini Panels",
+            "_comment": "Mini panels (2026-12-14, slice playback-tutorials-mini-mode): the full Playback Bot panel's own ⤡ Mini button, the full view's way into the mini row (before it, only Quick Launch's Make mini). Category Mini Panels runs in fast (on push). Sets its own state (all wishes off, locked) and puts it back; a bot it opened is closed again."
         },
         {
             "id": "rule-converter-exact-mode-round-trips",
@@ -3126,6 +3192,12 @@
             "_comment": "seedling-checkpoints-limits (Robert 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-open-state",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-leftovers (the maintainer 2026-12-13: the runs list remembers which runs are open). seedling_atlas on js, the key flashPanel_checkpointRunsOpen cleared then restored: one recorded arrival + an import = two runs, collapsed, nothing stored; a header click stores that run; the Flash panel is closed and reopened, and the new panel shows that run open and the other collapsed, the key unchanged. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -3238,12 +3310,47 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "firstload-loops-mode-plain-default",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "firstload-dungeons-follow-world",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "mobile-small-default-boot",
             "enabled": true,
             "category": "Panel open on demand"
         },
         {
             "id": "mobile-close-reopen-modules-off",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-panel-opens",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-move-reflected",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-close-option",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-reset",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-desktop-edit",
             "enabled": true,
             "category": "Panel open on demand"
         },
