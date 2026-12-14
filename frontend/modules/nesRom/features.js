@@ -18,10 +18,12 @@ export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates',
  * The largest room the NES engine shows, in 16 px cells, with no scrolling. The screen is 16 cells wide, but the
  * engine draws a room from tile x = 2 and an emulator or TV crops the outer 8 px, so the 16th column would be lost:
  * a room is at most 15 cells wide (⚖ the maintainer 2026-12-13 469f982b, "Cap at 15; wider waits for scrolling";
- * before S6 this allowed 16 and the engine clipped the last column). A wider or taller room is refused as needing
- * `scrolling`, which the NES engine does not support yet. (chr.js `checkHudStrip` keeps rooms to 11 cells tall.)
+ * before S6 this allowed 16 and the engine clipped the last column). At most 14 tall (⚖ the maintainer 2026-12-14
+ * 181d7db6 Q3 "Raise to 14 in S7": (30 − 2) / 2; until S7 chr.js kept rooms to 11, for the S3d hud strip). The
+ * engine draws a 14-tall room 8 px higher (a vertical scroll), so all 14 rows show inside the TV crop. A wider or
+ * taller room is refused as needing `scrolling`, which the NES engine does not support yet.
  */
-export const SCREEN_CELLS = Object.freeze({ width: 15, height: 15 });
+export const SCREEN_CELLS = Object.freeze({ width: 15, height: 14 });
 
 /**
  * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
@@ -61,13 +63,32 @@ export const PAYLOAD_FEATURES = Object.freeze({
     manaEnabled: 'mana',
     entry_gates: 'entry_gates',
     things: 'things',
-    // the atlas provenance a Seedling maze carries: its room is painted from Seedling art
-    level: 'atlas_art',
-    tile_size: 'atlas_art',
-    origin: 'atlas_art',
-    atlas_region: 'atlas_art',
-    atlas_sub_region: 'atlas_art',
+    // the atlas provenance a Seedling maze carries (its room is painted from Seedling art in the JS view). Inert for
+    // the ROM: ⚖ the maintainer 2026-12-14 181d7db6 Q2 "Plain look for now": a Seedling room converts with the plain
+    // look (colour + letter, as a procgen maze room); Seedling art and CHR banking come later. Until S7: `atlas_art`.
+    level: null,
+    tile_size: null,
+    origin: null,
+    atlas_region: null,
+    atlas_sub_region: null,
 });
+
+/**
+ * ⛓ ITEM ACTIONS (S7, engine 0.7.0): the obstacle library keys of a STRUCK obstacle. `struck_by`, `struck_from` and
+ * `at` are the strike (the maze's `strikeTargets`); `kind` is read only as `rock`, the one struck kind the engine
+ * plays (a rope `activates` a token, a pole kills dark traps, a door or a pull is another mechanism): any other kind is
+ * refused as `obstacle:kind=<kind>`.
+ */
+const OBSTACLE_ITEM_ACTION_KEYS = new Set(['struck_by', 'struck_from', 'at']);
+export const STRUCK_KINDS = Object.freeze(['rock']);
+
+/**
+ * The `action_lib` entry keys the engine reads (packWorld `roomItemActions`): `item` / `rule` (what the use needs),
+ * `primitive` (`strike`, the only one the maze models), `footprint`. `condition` names the scripted step's helper and
+ * `key` the JS panel's keyboard key: neither changes `step`. Any other key (`push`: a strike that moves a block, S8)
+ * is refused as `action:<key>`.
+ */
+const ACTION_KEYS = new Set(['item', 'rule', 'primitive', 'condition', 'key', 'footprint']);
 
 /**
  * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
@@ -106,11 +127,23 @@ export function worldFeatures(sidecars) {
         }
         if (Number.isInteger(p.width) && Number.isInteger(p.height)
             && (p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height)) {
-            add('scrolling', `${p.width}×${p.height} is over one screen (${SCREEN_CELLS.width}×${SCREEN_CELLS.height}); a room that needs scrolling is not supported on the NES`);
+            add('scrolling', `${p.width}×${p.height} is over one screen (at most ${SCREEN_CELLS.width} wide and ${SCREEN_CELLS.height} tall); a room that needs scrolling is not supported on the NES`);
         }
         for (const [id, entry] of Object.entries(p.obstacleLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
-                if (!OBSTACLE_KEYS_V1.has(k)) add(`obstacle:${k}`, `obstacle ${id} key "${k}"`);
+                if (OBSTACLE_KEYS_V1.has(k)) continue;
+                if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
+                if (k === 'kind') {
+                    if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);
+                    else add(`obstacle:kind=${entry.kind}`, `obstacle ${id} kind "${entry.kind}"`);
+                    continue;
+                }
+                add(`obstacle:${k}`, `obstacle ${id} key "${k}"`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.action_lib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (!ACTION_KEYS.has(k)) add(`action:${k}`, `action ${id} key "${k}"`);
             }
         }
     }

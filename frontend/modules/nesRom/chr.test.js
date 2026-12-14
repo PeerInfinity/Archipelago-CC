@@ -6,11 +6,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SCREEN_CELLS } from './features.js';
 import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
-    HUD_ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
+    ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkRoomHeight, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
     parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
@@ -303,10 +304,12 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkHudStrip refuses, by name, a room taller than the kept limit (S3d; kept by ruling in S6)', () => {
-        expect(() => checkHudStrip(new Map([['ok', { height: HUD_ROOM_MAX_HEIGHT }]]))).not.toThrow();
-        expect(() => checkHudStrip(new Map([['ok', { height: 1 }], ['tall', { height: HUD_ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room is too tall for the NES screen layout \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+    it('checkRoomHeight refuses, by name, a room taller than the screen (14 cells: ⚖ the maintainer 2026-12-14 181d7db6 Q3)', () => {
+        expect(ROOM_MAX_HEIGHT).toBe(SCREEN_CELLS.height);
+        expect(ROOM_MAX_HEIGHT).toBe(14);
+        expect(() => checkRoomHeight(new Map([['ok', { height: ROOM_MAX_HEIGHT }]]))).not.toThrow();
+        expect(() => checkRoomHeight(new Map([['ok', { height: 1 }], ['tall', { height: ROOM_MAX_HEIGHT + 1 }]])))
+            .toThrow(new RegExp(`a room is too tall for the NES screen \\(at most ${ROOM_MAX_HEIGHT} cells tall\\): tall: ${ROOM_MAX_HEIGHT + 1} cells tall`));
     });
 
     it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {

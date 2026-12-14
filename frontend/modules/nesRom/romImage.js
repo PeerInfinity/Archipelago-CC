@@ -56,7 +56,12 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.6.0 (S6): the hud strip is gone; Start opens a pause menu with every held item kind (layout "menu",
     // ⚖ the maintainer 2026-12-13 6fe6f0b0); the mirror's hud_slots byte (0x153) is menu_open now. Same data
     // format. A 0.5.0 release draws the strip and has no menu: refused.
-    engine_version: ['0.6.0'],
+    // 0.7.0 (S7, ⚖ the maintainer 2026-12-14 181d7db6 + 4f7f35ae): ITEM ACTIONS, data format 3: the facing (mailbox
+    // 0x28; the player's look per facing with the maze's tick), TURN (B + d-pad), USE (A: the selected action;
+    // Select: the next usable one), rocks a use breaks (per visit), a refused move turns the player; a 14-tall room
+    // scrolled up 8 px. The mirror gains facing, sel_action, broken and room_actions (0x154..0x15A). A 0.6.0 release
+    // reads data format 2 and has no item actions: refused.
+    engine_version: ['0.7.0'],
     mapper: [4],
 });
 
