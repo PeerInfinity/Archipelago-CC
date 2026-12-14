@@ -243,7 +243,8 @@ if (!run) {
 const suiteArm = !GATE && !ALL_GATES;
 /**
  * ⛓⛓ ci-jsut-split — **THE SUITE IS A FAMILY OF JOBS, AND `--wait` WAITS ON
- * EVERY MEMBER.** Three `Vitest shard k/3` jobs and the `slow Vitest` job; the
+ * EVERY MEMBER.** The `Vitest shard k/N` jobs and the `slow Vitest shard k/N` jobs
+ * (one `slow Vitest` job before ⚖ the maintainer 2026-12-13); the
  * answer exists when ALL of them have concluded, and until then the reader
  * names the ones it is waiting on (fidelity-9's ask: never "pending", always
  * "pending ON WHAT").
@@ -429,8 +430,9 @@ if (suite.layout === 'single') {
 } else {
     const read = (job) => ({ job, summary: parseSummaries(jobLogById(job.id))[0] });
     const shardRows = suite.shards.map((s) => read(s.job));
-    const slowRow = read(suite.slow);
-    const blank = [...shardRows, slowRow].filter((r) => !r.summary);
+    /** ⚖ the maintainer 2026-12-13: the slow tier is k/N shards now; a pre-B run has the one job. */
+    const slowRows = suite.slowShards.length ? suite.slowShards.map((s) => read(s.job)) : [read(suite.slow)];
+    const blank = [...shardRows, ...slowRows].filter((r) => !r.summary);
     if (blank.length) {
         console.error(`run ${run.databaseId} (${run.conclusion}) — no vitest summary in the log of `
             + `${blank.map((r) => `"${r.job.name}" (${r.job.conclusion ?? r.job.status})`).join(', ')}`
@@ -439,8 +441,8 @@ if (suite.layout === 'single') {
         process.exit(4);
     }
     unit = sumSummaries(shardRows.map((r) => r.summary));
-    slow = slowRow.summary;
-    members = [...shardRows, slowRow].map((r) => ({ name: r.job.name, status: r.job.status,
+    slow = sumSummaries(slowRows.map((r) => r.summary));
+    members = [...shardRows, ...slowRows].map((r) => ({ name: r.job.name, status: r.job.status,
         conclusion: r.job.conclusion, files: r.summary.files, tests: r.summary.tests }));
 }
 /** ⛓ The family's worst conclusion — `success` only when every member's is. */
@@ -448,7 +450,7 @@ const RANK = ['success', 'neutral', null, 'skipped', 'cancelled', 'timed_out', '
 const worst = suite.family.map((j) => j.conclusion)
     .reduce((w, c) => (RANK.indexOf(c) > RANK.indexOf(w) ? c : w), 'success');
 const unitJob = { name: suite.layout === 'single' ? suite.single.name
-    : `JavaScript Unit Tests (${suite.shards.length} Vitest shards + slow)`,
+    : `JavaScript Unit Tests (${suite.shards.length} Vitest shards + ${suite.slowShards.length ? `${suite.slowShards.length} slow shards` : 'slow'})`,
 status: suite.pending.length ? 'in_progress' : 'completed',
 conclusion: suite.pending.length ? null : worst };
 
