@@ -98,6 +98,7 @@ import {
 } from './seedlingSolveProgressView.js';
 import { SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
 import { SOLVE_PROGRESS_POLL_MS } from './seedlingSolveProgress.js';
+import { SolveWatchView } from './seedlingSolveWatchView.js';
 
 /** A recording DOM: elements with parent links, canvases that count resizes and record their `fillRect`s. */
 function recordingDocument() {
@@ -1536,6 +1537,106 @@ describe('⛓ PANEL LAYOUT — the progress line under the game', () => {
             expect([t.view.mode, t.view.isListening, t.view.isOpen]).toEqual(['listen', true, false]);
             t.emit({ solveId: 1, snapshot: snap(1), final: false });
             expect(t.view.isOpen).toBe(false);
+        } finally { t.restore(); }
+    });
+});
+
+// ── ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`; ⚖ the maintainer 2026-12-14, Q1–Q5) — the view and the
+// Solver section's default view, wired as the panel wires them: the feed hears a live AND an ahead service; the chain's
+// events reach `onAheadEvent`. Before the slice an adoption left the previous room's solve shown.
+describe('⛓ UI HANDOVER — the view at a crossing', () => {
+    function handoverSetup({ room = { level: 39 } } = {}) {
+        const { doc } = recordingDocument();
+        const prev = globalThis.document;
+        globalThis.document = doc;
+        const frames = [];
+        const make = (isAhead) => {
+            const fns = new Set();
+            const svc = { subscribeProgress(fn) { fns.add(fn); return () => fns.delete(fn); }, emit: (n) => { for (const fn of [...fns]) fn(n); } };
+            if (isAhead) svc.isAhead = true;
+            return svc;
+        };
+        const live = make(false);
+        const ahead = make(true);
+        let services = [live, ahead];
+        const watch = new SolveWatchView({ now: () => 0, frame: (fn) => frames.push(fn), getRoomLevel: () => room.level });
+        const view = new SolveProgressView({ getServices: () => services, now: () => 0, frame: (fn) => frames.push(fn),
+            onState: (state, handover) => watch.update(state, handover), onTick: () => watch.tick() });
+        view.setMode('always');
+        watch.setVisible(true);
+        const run = () => { while (frames.length) frames.shift()(); };
+        const snap = (level, seq, final) => ({ seq, request: { level, name: `js-runtime-L${level}-exit` },
+            segment: { index: 0, pass: 'dashless', outcome: final ? 'solved' : 'running' },
+            ...(final ? { best: { ok: true, ticks: 508, pass: 'dashless' } } : {}) });
+        return {
+            view, watch, live, ahead, room, run, snap,
+            setServices(list) { services = list; },
+            restore() { view.close(); globalThis.document = prev; },
+        };
+    }
+
+    it('ADOPTED: the section switches to the ahead solve, with the line above the headline; the old behaviour (keep the live solve) is refused', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 1, false), final: false });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 2, true), final: true });
+            t.run();
+            expect(t.view.state.request.level).toBe(39);   // an ahead note alone changes nothing shown
+            expect(t.watch.source.style.display).toBe('none');
+            t.room.level = 40;
+            t.view.onAheadEvent({ type: 'adopted', level: 40, solveId: 5, fromLevel: 39, inFlight: false, ticks: 508 });
+            t.run();
+            expect(t.view.state.request.level).toBe(40);
+            expect(t.watch.state.request.level).toBe(40);
+            expect(t.watch.source.textContent).toBe('Solved ahead while the bot was in level 39.');
+            expect(t.watch.source.style.display).toBe('');
+            expect(t.watch.headline.textContent).toMatch(/^✓ Solved/);
+        } finally { t.restore(); }
+    });
+
+    it('NONE: the room moved on with no new solve → "This is level 39\'s solve. Level 40 has no solve yet." on the next tick', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
+            t.room.level = 40;
+            t.watch.tick();
+            expect(t.watch.source.textContent).toBe('This is level 39\'s solve. Level 40 has no solve yet.');
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 1, false), final: false });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
+        } finally { t.restore(); }
+    });
+
+    it('RACE: an ahead service that came up since the last poll is subscribed AT ONCE by the chain\'s `route` event (no poll needed)', () => {
+        const t = handoverSetup();
+        try {
+            const late = { subs: 0, subscribeProgress() { late.subs += 1; return () => {}; }, isAhead: true };
+            t.setServices([t.live, late]);
+            expect(late.subs).toBe(0);   // the view opened before it existed; its once-a-second poll has not run
+            t.view.onAheadEvent({ type: 'route', hops: 2, levels: [39, 40, 41] });
+            expect(late.subs).toBe(1);
+            t.view.onAheadEvent({ type: 'solving', index: 1, level: 40, solveId: 0, fromLevel: 39 });
+            expect(late.subs).toBe(1);   // subscribed once
+            // that solve started while the view listened: adopted before its first note, it reads as being solved
+            t.view.onAheadEvent({ type: 'adopted', index: 1, level: 40, solveId: 0, fromLevel: 39, inFlight: true });
+            expect(t.view.handoverInfo.follow).toMatchObject({ solveId: 0, recorded: false, asked: true });
+        } finally { t.restore(); }
+    });
+
+    it('DISCARDED: the discard line over the in-room solve until it ends', () => {
+        const t = handoverSetup({ room: { level: 40 } });
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.view.onAheadEvent({ type: 'mismatch', level: 40, solveId: 5, fromLevel: 39, fields: ['live.digest'] });
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 1, false), final: false });
+            t.run();
+            expect(t.watch.source.textContent).toBe('The plan solved ahead for level 40 did not match the game (differs at: live.digest), so it is being solved again here.');
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 2, true), final: true });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
         } finally { t.restore(); }
     });
 });

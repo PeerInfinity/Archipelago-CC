@@ -79,12 +79,13 @@
  */
 
 import {
-    activePath, applyProgress, asksBySite, bestText, clampText, createSolveProgressFeed, emptyProgress,
+    activePath, asksBySite, bestText, clampText, createSolveProgressFeed, emptyProgress,
     cachesText, churnText, etaText, formatMs, kindChips, kindTotals, lastWhyText, meterOf, noLimitMeterText, reasonsText, requestText, SOLVE_PROGRESS_TREE_CAP,
     SOLVE_PROGRESS_MODES, tileIndex, tileShade, treeRows, wallBySiteRows, workCounters,
 } from './seedlingSolveProgress.js';
 import { progressIntervalMs, SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
 import { emptyWatch, headlineOf, observeWatch } from './seedlingSolveWatch.js';
+import { createSolveHandover } from './seedlingSolveHandover.js';
 
 /** The show/hide transitions `lifecycle` keeps. */
 const LIFECYCLE_CAP = 64;
@@ -229,7 +230,8 @@ const nextFrame = (fn) => (typeof globalThis.requestAnimationFrame === 'function
  * @param {() => object[]} o.getServices  the solve services the panel can reach now
  * @param {() => number} [o.now]
  * @param {(fn: () => void) => void} [o.frame]  schedules a render (default: the next animation frame)
- * @param {(state: object) => void} [o.onState]  hears every accepted note's state (⛓ PANEL LAYOUT: the progress line)
+ * @param {(state: object, handover: object) => void} [o.onState]  hears every accepted note's state (⛓ PANEL LAYOUT: the
+ *        progress line); ⛓ UI HANDOVER — and the handover's `info` (`seedlingSolveHandover.js`: which solve is shown, and why)
  */
 export class SolveProgressView {
     constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null, onTick = null }) {
@@ -268,6 +270,11 @@ export class SolveProgressView {
         this.marks = null;
         this._marksKey = null;
         this.state = emptyProgress();
+        /**
+         * ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — which solve is shown: the live services' newest, or
+         * the AHEAD solve the room adopted (`onAheadEvent`). The feed hears the ahead services too (`getServices`).
+         */
+        this.handover = createSolveHandover({ now: () => this.now() });
         this.expanded = new Set();
         this.mode = 'off';
         this.visible = false;
@@ -391,6 +398,7 @@ export class SolveProgressView {
         }
         if (was === 'off') {
             this.state = emptyProgress();
+            this.handover.reset();
             this.expanded = new Set();
         }
         this.feed.open();
@@ -437,15 +445,41 @@ export class SolveProgressView {
     }
 
     receive(note) {
-        const next = applyProgress(this.state, note, this.now());
-        if (next === this.state) return;
-        if (next.segmentChanged) this.expanded = new Set();
+        // ⛓ UI HANDOVER — the handover orders the notes (`applyProgress`, per live / per ahead service) and says what to show
+        const next = this.handover.note(note);
+        if (next === null) return;
+        if (note?.snapshot?.frame) this.stats.framesReceived += 1;
+        this._show(next);
+    }
+
+    /**
+     * ⛓ UI HANDOVER — the solve-ahead chain's event (`seedlingSolve:ahead`, relayed by `flashPanel/index.js`): an adoption
+     * shows the ahead solve; a mismatch puts up the discard line. Display only.
+     */
+    onAheadEvent(e) {
+        // ⚖ the maintainer 2026-12-14 ("Close race; keep text") — re-check the services NOW: the chain's `route` comes before
+        // its first ahead solve starts, and that solve's progress is asked at its start, so a service that came up since
+        // the last once-a-second poll (a new page, a new wasm engine) is subscribed in time
+        // ⛓ UI HANDOVER — listening already (the refresh subscribed nothing new): an ahead solve starting now asked for progress
+        let before = -1;
+        try { before = this.feed.isOpen ? this.feed.subscribed : -1; this.feed.refresh(); } catch { before = -1; }
+        const listening = before >= 0 && this.feed.subscribed === before;
+        const next = this.handover.aheadEvent(e, { listening });
+        if (next === null) return;
+        this._show(next);
+    }
+
+    /** ⛓ UI HANDOVER — what the line above the headline reads (`seedlingSolveHandover.handoverLine`'s `info`). */
+    get handoverInfo() { return this.handover.info; }
+
+    _show(next) {
+        const other = next.service !== this.state.service || next.solveId !== this.state.solveId;
+        if (next.segmentChanged || other) this.expanded = new Set();
         this.state = next;
         this.stats.notes += 1;
-        if (note?.snapshot?.frame) this.stats.framesReceived += 1;
         this._mirror();
         this._invalidate();
-        this.onState?.(this.state);
+        this.onState?.(this.state, this.handover.info);
     }
 
     /** ⛓ INCREMENTAL — the state changed: render it at the next frame (once, however many notes arrive first). */

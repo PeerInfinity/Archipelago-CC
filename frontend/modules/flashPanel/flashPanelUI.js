@@ -5,6 +5,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
   getDispatcher, getModuleEventBus, setActivePanelInstance, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
+  getSeedlingWasmAheadServices, getSeedlingWasmLiveLevel,
 } from './index.js';
 // ⛓ SOLVE PROGRESS — DOM + model only (it imports no solver: the stream arrives as plain snapshots).
 import { SolveProgressLine, SolveProgressView } from './seedlingSolveProgressView.js';
@@ -862,6 +863,37 @@ export class FlashPanelUI {
   }
 
   /** ⛓ SOLVE PROGRESS — the solve services the view listens to: the JS page's worker service, the wasm engines'. */
+  /**
+   * ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — what the Solver section LISTENS to: `_solveServices()`
+   * and each runtime's AHEAD service (the JS page's chain's, each wasm engine's; marked `isAhead`). Listening only:
+   * Stop and "a solve in flight" still read `_solveServices()` alone.
+   */
+  _solveFeedServices() {
+    const out = this._solveServices();
+    try {
+      const a = this.seedlingPlaybackSurface?.()?.jsRuntime?.solveAhead?.aheadService ?? null;
+      if (a) out.push(a);
+    } catch { /* the page is not up */ }
+    try { out.push(...getSeedlingWasmAheadServices()); } catch { /* the module is not initialized */ }
+    return out;
+  }
+
+  /** ⛓ UI HANDOVER — the level the bot is in now (the JS page's run, else the wasm game's), or null. */
+  _roomLevel() {
+    let s = null;
+    try { s = this.seedlingPlaybackSurface?.() ?? null; } catch { return null; }
+    try {
+      if (s?.transport === 'js') { const l = s.jsRuntime?.run?.level; return Number.isInteger(l) ? l : null; }
+      if (s?.transport === 'wasm') return getSeedlingWasmLiveLevel();
+    } catch { /* gone */ }
+    return null;
+  }
+
+  /** ⛓ UI HANDOVER — a solve-ahead chain's event (`flashPanel/index.js` relays it): the Solver section's handover. */
+  onSolveAheadEvent(e) {
+    try { this._solveProgressView?.onAheadEvent(e); } catch { /* display only: never the walk's failure */ }
+  }
+
   _solveServices() {
     const out = [];
     try {
@@ -1225,10 +1257,13 @@ export class FlashPanelUI {
     // `always`, closed = `listen`), and the progress line under the game hears every note either way.
     this._solveProgressLine = new SolveProgressLine();
     this._solveProgressView = new SolveProgressView({
-      getServices: () => this._solveServices(),
-      onState: (state) => { this._solveProgressLine.update(state); this._solveWatchView?.update(state); },
-      // ⛓ SHOW THE HOLD — the progress line's "last update N s ago" advances between the solver's checkpoints
-      onTick: () => this._solveProgressLine.tick(),
+      // ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — the live services AND the ahead ones: an ahead solve's
+      // progress is asked at its start, so the section listens before the room is reached (Stop still reads `_solveServices`)
+      getServices: () => this._solveFeedServices(),
+      onState: (state, handover) => { this._solveProgressLine.update(state); this._solveWatchView?.update(state, handover); },
+      // ⛓ SHOW THE HOLD — the progress line's "last update N s ago" advances between the solver's checkpoints;
+      // ⛓ UI HANDOVER — and the line above the headline follows the room the bot is in
+      onTick: () => { this._solveProgressLine.tick(); this._solveWatchView?.tick(); },
     });
     // ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11) — the section's default view: plain
     // sentences, the pass stepper, the effort bar and the map over the room's tiles (the JS runtime page's world on
@@ -1239,6 +1274,7 @@ export class FlashPanelUI {
         const v = this.seedlingPlaybackSurface?.()?.jsRuntime?.view?.() ?? null;
         return v && v.level === level ? v.world ?? null : null;
       },
+      getRoomLevel: () => this._roomLevel(),
     });
     this.stageElement.after(this._solveProgressLine.element);
     // ⛓ SOLVER LIMIT OFF — the Solver section's first row: Stop (enabled only while a solve is in flight), "No work
