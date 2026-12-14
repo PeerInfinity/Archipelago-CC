@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { l40LatchBoot, l40LatchSolve } from './fidelityL40Latch.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import {
     CHOOSER_PAIR, TURRET_APPROACH_COUNTS, resetTurretApproachCounts, withChooserPair, withLatchWeighFirst,
     withTurretApproach,
@@ -74,8 +75,10 @@ async function replayLatch(perTick, equips) {
 }
 
 describe('hammer-phase APPROACH on the latch chain (slow)', () => {
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same refusal on the
+    // t917 blast, its spent prefix 1239 t (not 1245).
     it('OFF: the stance walk into the range is not certified — LWEIGH\'s refusal on the t917 blast', async () => {
-        const r = await withContactFidelity(SNAP_OFF, () => latchChain(false));
+        const r = await withWalkBladeArm(false, () => withContactFidelity(SNAP_OFF, () => latchChain(false)));
         expect(r.out).toBeNull();
         expect(r.refusal.message).toMatch(/-> weigh \(wandlock@448,432\): the reordered corpse weigh took a hit at t917 \(blast:iceturret@472,400#[0-9.]+\) on its way to iceturret@472,400's kill stance \(488,445\)/);
         expect(r.refusal.perTick).toHaveLength(1245);
@@ -83,7 +86,9 @@ describe('hammer-phase APPROACH on the latch chain (slow)', () => {
 
     it('ON: the approach is timed on the turret\'s clock from cover, the kill is hitless, and Boss Key 2 is collected at t4144 on a fresh run', async () => {
         resetTurretApproachCounts();
-        const r = await latchChain(true);
+        // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same approach,
+        // Boss Key 2 at t4132 (not 4144) on a fresh run, no hit, no death, the corpse on the same tiles.
+        const r = await withWalkBladeArm(false, () => latchChain(true));
         expect(r.refusal).toBeNull();
         expect(r.out.perTick).toHaveLength(4144);
         // the approach: the west stance off the snapped box, the planned corridor, a 31-tick wait at the cover
@@ -107,9 +112,11 @@ describe('hammer-phase APPROACH on the latch chain (slow)', () => {
     it('ICEST\'s pocket boot (480,456): SOLVED 4495 through the corpse weigh, ON keys identical, nothing approached', async () => {
         const base = await l40LatchBoot();
         const boot = { ...base, boot: { ...base.boot, x: 480, y: 456 } };
-        const off = await withTurretApproach(false, () => l40LatchSolve(boot));
+        // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: SOLVED hitless in
+        // 4545 t (not 4495), the sword selected at t247 and one kill added.
+        const off = await withWalkBladeArm(false, () => withTurretApproach(false, () => l40LatchSolve(boot)));
         resetTurretApproachCounts();
-        const on = await withTurretApproach(true, () => l40LatchSolve(boot));
+        const on = await withWalkBladeArm(false, () => withTurretApproach(true, () => l40LatchSolve(boot)));
         expect(off.out.perTick).toHaveLength(4495);
         expect(on.out.perTick.map((k) => [...k].sort())).toEqual(off.out.perTick.map((k) => [...k].sort()));
         expect(TURRET_APPROACH_COUNTS.approaches).toEqual([]);

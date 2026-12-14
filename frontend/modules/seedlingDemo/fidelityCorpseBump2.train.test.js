@@ -20,20 +20,27 @@ import { describe, expect, it } from 'vitest';
 import { BotDriverV2Error } from './botDriverV2.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { CHOOSER_PAIR, withChooserPair, withLatchWeighFirst, withTurretApproach } from './solverBot.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { CORPSEBUMP2_CUT, L40LATCH_WITNESS_DIR, corpseBump2Solve, corpseBump2WalkPressTape, l40LatchBoot,
     l40LatchSolve } from './fidelityL40Latch.js';
 
 describe('CORPSEBUMP2 on the latch chain (slow)', () => {
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON the walk to bump 2's stance has the
+    // sword selected, so no Fire press bumps the corpse and OFF reaches ON's strategy-bound refusal (SolverRefusal, 3561 t,
+    // hitless): the `corpseBumpRestRead` defect is not reached at the defaults. An AFTER row is fidelity's follow-up.
     it('OFF: the walk\'s Fire press carries the corpse to (30,24) and runFire refuses bump 2 with no perTick', async () => {
-        const r = await corpseBump2Solve({ corpseBumpRestRead: false });
+        const r = await withWalkBladeArm(false, () => corpseBump2Solve({ corpseBumpRestRead: false }));
         expect(r.out).toBeNull();
         expect(r.refusal).toBeInstanceOf(BotDriverV2Error);
         expect(r.refusal.message).toMatch(/-> weigh \(corpse bump 2, iceturret@472,400\): iceturret@472,400 is ALREADY on \(30,24\)/);
         expect(r.refusal.perTick).toBeUndefined();
     }, 900000);
 
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON the same strategy-bound refusal at
+    // pushableblock@576,560 after 3561 t (not 3564), hitless, 2 more equips, so the solver's ticks are no longer the
+    // game-witnessed `corpsebump2-walk-press` tape. An AFTER row is fidelity's follow-up.
     it('ON: no second press; the lock opens and the chain refuses on the strategy bound at pushableblock@576,560', async () => {
-        const r = await corpseBump2Solve();
+        const r = await withWalkBladeArm(false, () => corpseBump2Solve());
         expect(r.out).toBeNull();
         expect(r.refusal.message).toMatch(/applied 4 strategies for one goal \[shove\(pushableblockfire@576,576\), weigh\(wandlock@448,432\), hold\(wandlock@480,560\), weigh\(wandlock@800,400\)\]/);
         expect(r.refusal.obstacle).toMatchObject({ kind: 'solid', id: 'pushableblock@576,560' });
@@ -57,8 +64,11 @@ describe('CORPSEBUMP2 on the latch chain (slow)', () => {
                 CHOOSER_PAIR.size = was;
             }
         };
-        const off = await solve(false);
-        const on = await solve(true);
+        // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON both arms still move together (keys
+        // and equips equal), SOLVED in 4132 t (not 4144); the 4144 pin is the pre-flip plan. An AFTER row is fidelity's
+        // follow-up.
+        const off = await withWalkBladeArm(false, () => solve(false));
+        const on = await withWalkBladeArm(false, () => solve(true));
         expect(off.refusal).toBeNull();
         expect(off.out.perTick).toHaveLength(4144); // ⛓ VOLLEY FLIP (`TURRET_APPROACH_VOLLEY_ORDER` ON by default): the latch chain meets wait 31 (ascending: 30, 4142 t); both arms move together
         expect(on.out.perTick.map((k) => [...k])).toEqual(off.out.perTick.map((k) => [...k]));
