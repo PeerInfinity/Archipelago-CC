@@ -2952,6 +2952,12 @@
             "_comment": "Mini panels (2026-10-20): the mini row above the middle column (modules/miniPanels) and its Quick Launch section. Here, not the regression roster: test-regression loads modules-nograph.json, which has no Playback Bot or Tutorial. Category Mini Panels is claimed by no batch, so it runs in fast (on push). Each row sets its own state (all wishes off, locked) and puts it back."
         },
         {
+            "id": "mini-panels-bot-button",
+            "enabled": true,
+            "category": "Mini Panels",
+            "_comment": "Mini panels (2026-12-14, slice playback-tutorials-mini-mode): the full Playback Bot panel's own ⤡ Mini button, the full view's way into the mini row (before it, only Quick Launch's Make mini). Category Mini Panels runs in fast (on push). Sets its own state (all wishes off, locked) and puts it back; a bot it opened is closed again."
+        },
+        {
             "id": "rule-converter-exact-mode-round-trips",
             "enabled": true,
             "category": "Rule Converter",
