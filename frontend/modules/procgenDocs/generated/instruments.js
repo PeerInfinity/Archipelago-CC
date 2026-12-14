@@ -144,7 +144,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 166,
-            "count": 219,
+            "count": 221,
             "id": "probe"
         },
         {
@@ -261,16 +261,21 @@ export const INSTRUMENTS = frz({
             "browser": 0,
             "count": 3,
             "id": "witness"
+        },
+        {
+            "browser": 0,
+            "count": 1,
+            "id": "zz"
         }
     ],
     "counts": {
-        "blockStyle": 551,
+        "blockStyle": 554,
         "browser": 238,
         "cited": 301,
-        "files": 573,
+        "files": 576,
         "lineStyle": 22,
-        "withDocblock": 573,
-        "withFlags": 498
+        "withDocblock": 576,
+        "withFlags": 500
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -11905,6 +11910,142 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-cloudberry-touch-up — **THE ON-SCREEN ↑ AT A CLOUDBERRY DOOR, TAPPED MANY TIMES, MISSES COUNTED** (cloudberry P3a; P1b's one unexplained live miss: a touch ↑ at the end door that did not open the exit menu).",
             "path": "scripts/procgen/probe-cloudberry-touch-up.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "tilesOf"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "part",
+                "repo",
+                "tag"
+            ],
+            "file": "probe-l54axe-routes.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "beam"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "idle-prefix"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "max-ticks"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "part"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repo"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "stagings"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "step"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "suffix"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tag"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "targets"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "MEASURE-ONLY (slice `seedling-fidelity-l54axe`, planner `seedling-fidelity-planning-35`).",
+            "path": "scripts/procgen/probe-l54axe-routes.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "part"
+            ],
+            "file": "probe-l54axe-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "part"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "MEASURE-ONLY (slice `seedling-fidelity-l54axe`, planner `seedling-fidelity-planning-35`).",
+            "path": "scripts/procgen/probe-l54axe-witness.mjs"
         },
         {
             "argvHelpers": [],
@@ -25507,6 +25648,24 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "witness-seedling-profile — per physics-profile key, does perturbing it move any committed replay? (engine-prep A3; RWK's check_profile_live.py, restated).",
             "path": "scripts/procgen/witness-seedling-profile.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "zz",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "zz-l54axe-sweep-grid.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "MEASURE-ONLY (slice `seedling-fidelity-l54axe`): the spinning axe `spinningaxe@128,432` (rate −2)'s sweep, per tile of L54 rows 22–29: the first update u (1..180) at which `spinningAxe.axeHitsPlayer` hits a player STANDING on the tile (the box of a `new Game` boot there: spawn = tile + (8, 8)), and the blade line pe…",
+            "path": "scripts/procgen/zz-l54axe-sweep-grid.mjs"
         }
     ],
     "terms": [
