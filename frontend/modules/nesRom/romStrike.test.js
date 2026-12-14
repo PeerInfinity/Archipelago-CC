@@ -25,10 +25,16 @@ function padWalk(world, seed, steps, { vanilla = false } = {}) {
     for (let i = 0; i < steps && rig.divergences.length === 0; i++) {
         if (!vanilla && grantAt.has(i)) rig.grant(grantAt.get(i));
         const p = r();
-        if (p < 0.5) rig.pad({ dir: Math.floor(r() * 4) });
-        else if (p < 0.65) rig.pad({ dir: Math.floor(r() * 4), bHeld: true });
-        else if (p < 0.9) rig.pad({ a: true });
-        else rig.pad({ select: true });
+        if (rig.menuOpen) {
+            // in the pause menu: the d-pad / Select move the marker (the selection); Start closes
+            if (p < 0.3) rig.pad({ start: true });
+            else if (p < 0.85) rig.pad({ dir: Math.floor(r() * 4) });
+            else rig.pad({ select: true });
+        } else if (p < 0.45) rig.pad({ dir: Math.floor(r() * 4) });
+        else if (p < 0.6) rig.pad({ dir: Math.floor(r() * 4), bHeld: true });
+        else if (p < 0.85) rig.pad({ a: true });
+        else if (p < 0.93) rig.pad({ select: true });
+        else rig.pad({ start: true });
     }
     return rig.result();
 }
@@ -38,11 +44,11 @@ describe('the strike fixtures on the ROM: the pad layer, facing, TURN, USE, rock
         it(`${name}: seeded pad walks with grants (hosted), and the vanilla walk`, () => {
             const world = buildWorld({ engine: rel.engine, layout: rel.layout, rules });
             expect(world.built.packed.manifest.actions.length).toBeGreaterThan(0);
-            let pad = 0, refused = 0, noInput = 0;
+            let pad = 0, refused = 0, noInput = 0, menu = 0, waits = 0;
             for (const seed of [1, 2, 3]) {
                 const res = padWalk(world, seed, 150);
                 expect(res.divergences).toEqual([]);
-                pad += res.pad_actions ?? 0; refused += res.refused; noInput += res.no_input ?? 0;
+                pad += res.pad_actions ?? 0; refused += res.refused; noInput += res.no_input ?? 0; menu += res.menu_presses ?? 0; waits += res.waits;
             }
             const v = padWalk(world, 7, 150, { vanilla: true });
             expect(v.divergences).toEqual([]);
@@ -50,6 +56,8 @@ describe('the strike fixtures on the ROM: the pad layer, facing, TURN, USE, rock
             expect(pad).toBeGreaterThan(0);
             expect(refused).toBeGreaterThan(0);
             expect(noInput).toBeGreaterThan(0);
+            expect(menu).toBeGreaterThan(0); // the menu's marker moved the selection, and A then used it
+            expect(waits).toBeGreaterThan(0); // the Wait entry was selected and used (turn + 1 only: compared each press)
         }, 60_000);
     }
 });

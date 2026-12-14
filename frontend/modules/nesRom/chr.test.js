@@ -41,11 +41,11 @@ describe('the NES palette and the quantiser', () => {
         expect(NES_MASTER_RGB.map((v) => ((v & 0xFF) << 16) | (v & 0xFF00) | (v >> 16))).toEqual(bgr);
     });
 
-    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20; each quantises to itself`, () => {
+    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20, no 0x2D / 0x3D (S7: neslib's upload changes them); each quantises to itself`, () => {
         const dupBlacks = [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F];
-        expect(NES_CANDIDATES.length + dupBlacks.length + 1).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30)
+        expect(NES_CANDIDATES.length + dupBlacks.length + 3).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30), 0x2D, 0x3D
         expect(NES_CANDIDATES).toContain(0x0F);
-        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20]) expect(NES_CANDIDATES).not.toContain(i);
+        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20, 0x2D, 0x3D]) expect(NES_CANDIDATES).not.toContain(i);
         const rgbs = NES_CANDIDATES.map((i) => NES_MASTER_RGB[i]);
         expect(new Set(rgbs).size).toBe(NES_CANDIDATES.length);
         for (const i of NES_CANDIDATES) expect(quantise(rgbOfNes(i))).toBe(i);
@@ -81,7 +81,7 @@ describe('the NES palette and the quantiser', () => {
         // a colour nobody contests gets its plain nearest
         expect(flatColourMap(['#3aa85a']).get('#3aa85a')).toBe(quantise([0x3a, 0xa8, 0x5a]));
         const many = Array.from({ length: 55 }, (_, i) => `#${(i * 4).toString(16).padStart(2, '0')}2040`);
-        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 54/);
+        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 52/);
     });
 });
 

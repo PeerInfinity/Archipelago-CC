@@ -51,7 +51,12 @@
  *                           +0 u8 start_facing (0 N, 1 E, 2 S, 3 W; 0xFF = the room has no item actions: no facing)
  *                           +1 u8 n_actions   +2 u16 off_actions   +4 u16 off_rocks (0 = none)
  *   0x36 4  look_facing     the player's look facing N, E, S, W (0 = the plain player look; chr.js)
- *   0x3A 6  reserved        0
+ *   0x3A 2  off_action_menu the pause menu's action entries (0 = no item actions): action_names × u16 icon item id
+ *                           (1-based name order), then u8 wait_look, u8 marker_look (chr.js). ⚖ the maintainer 2026-12-14
+ *                           bdd7c58b / 58f0a8b1 / c99a6f27: an action shows as its item's look; an action of several
+ *                           items as the first of them no one-item action shows (Seedling's ghost sword: the Fusion);
+ *                           Wait is an entry of its own (wait_look); '>' marks the selection (marker_look)
+ *   0x3C 4  reserved        0
  *
  *
  * Room table: room_count × 8 bytes, room id r at index r-1:
@@ -112,6 +117,28 @@ export {
  * `actions`: `[{ id, rule, footprint: [[dx, dy]…] ×4 (N, E, S, W) }]`, sorted by id (the maze's `worldInputs` order).
  * `rocks`: `[{ at: "x,y", cells: ["x,y"…], throughMask, stances: [{ x, y, facing, k }] }]`, sorted by `at`'s cell.
  */
+/**
+ * Each action's icon item in the pause menu (⚖ the maintainer 2026-12-14 c99a6f27 Q-J), by name (1-based order):
+ * an action of one item shows that item; an action of several shows the first of them (sorted) that no one-item
+ * action shows (Seedling's ghost sword: the Ghost Sword Fusion), else the first. An action of no item is refused.
+ */
+export function actionIconItems(itemActions, actionNames) {
+    const itemsOf = new Map();
+    for (const [room, ia] of itemActions) {
+        for (const a of ia?.actions ?? []) {
+            const prev = itemsOf.get(a.id);
+            if (prev && prev.join('|') !== a.items.join('|')) throw new Error(`packWorld: action ${a.id} needs different items in different rooms (${room})`);
+            itemsOf.set(a.id, a.items);
+        }
+    }
+    const single = new Set([...itemsOf.values()].filter((it) => it.length === 1).map((it) => it[0]));
+    return actionNames.map((id) => {
+        const items = itemsOf.get(id);
+        if (!items?.length) throw new Error(`packWorld: action ${id} needs no item, so it has no item look for the pause menu (not packed yet)`);
+        return items.length === 1 ? items[0] : (items.find((n) => !single.has(n)) ?? items[0]);
+    });
+}
+
 export function roomItemActions(world, room = 'room') {
     if (!hasItemActions(world)) return null;
     const ids = Object.keys(world.actionLib).sort();
@@ -129,7 +156,7 @@ export function roomItemActions(world, room = 'room') {
             : items.length === 1 ? { rule: 'Has', args: { item_name: items[0] } }
                 : { rule: 'And', children: items.map((n) => ({ rule: 'Has', args: { item_name: n } })) };
         const footprint = FACING_NAMES.map((f) => (entry.footprint?.[f] ?? [DIR[f]]).map(([dx, dy]) => [dx, dy]));
-        return { id, rule, footprint };
+        return { id, rule, footprint, items };
     });
     const cellOf = (pk) => pk.split(',').map(Number);
     const byAt = new Map();
@@ -201,8 +228,9 @@ export function packWorld(rules, opts = {}) {
     // v3: each room's item actions and rocks; the world's distinct action ids name the actions (sorted)
     const itemActions = new Map(roomNames.map((r) => [r.name, roomItemActions(input.rooms.get(r.name), r.name)]));
     const actionNames = [...new Set([...itemActions.values()].flatMap((ia) => ia?.actions.map((a) => a.id) ?? []))].sort();
-    if (actionNames.length > 255) throw new Error(`packWorld: ${actionNames.length} action ids, over 255`);
+    if (actionNames.length > 254) throw new Error(`packWorld: ${actionNames.length} action ids, over 254 (name n+1 is Wait)`);
     manifest.actions = actionNames;
+    const iconItems = actionIconItems(itemActions, actionNames);
 
     const w = new Writer();
     // header, offsets patched below
@@ -228,6 +256,8 @@ export function packWorld(rules, opts = {}) {
     const roomExtAt = w.at; // 0x34
     w.u16(0);
     for (let f = 0; f < 4; f++) w.u8(art.facingLook?.[f] ?? 0); // 0x36
+    const actionMenuAt = w.at; // 0x3A
+    w.u16(0);
     while (w.at < HEADER_BYTES) w.u8(0);
 
     const sizes = { header: HEADER_BYTES };
@@ -374,6 +404,11 @@ export function packWorld(rules, opts = {}) {
             w.patch16(e + 4, offRocks);
         }
         w.patch16(roomExtAt, extAt);
+        // the pause menu's action entries: each action's icon item, then the Wait and marker looks
+        w.patch16(actionMenuAt, w.at);
+        for (const name of iconItems) w.u16(itemIdOf(name));
+        w.u8(art.waitLook); w.u8(art.markerLook);
+        if (!art.waitLook || !art.markerLook) throw new Error('packWorld: an item-action world needs the Wait and marker looks (chr.js)');
         sizes.item_actions = w.at - extAt;
     }
 
@@ -452,6 +487,16 @@ export function unpackWorld(bytes) {
         locationLook: Uint8Array.from([0, ...bytes.subarray(offLocLooks, offLocLooks + t.locationCount)]),
         facingLook: Uint8Array.from(bytes.subarray(0x36, 0x3A)),
     };
+    // v3: the menu's action entries (an item-action world only)
+    const offActionMenu = u16(0x3A);
+    t.actionMenu = null;
+    if (bytes[0x32] > 0 && offActionMenu) {
+        const n = bytes[0x32];
+        t.actionMenu = {
+            iconItem: Uint16Array.from({ length: n + 1 }, (_, i) => (i === 0 ? 0 : u16(offActionMenu + (i - 1) * 2))),
+            waitLook: bytes[offActionMenu + n * 2], markerLook: bytes[offActionMenu + n * 2 + 1],
+        };
+    }
     // v3: the item actions. Each room gets { startFacing, actions: [{ name, offCode, footprint: [[dx, dy]…] ×4 }],
     // rocks: [{ atCell, throughMask, stances: [{ cell, facing, k }] }] } (startFacing NO_FACING and empty lists when none)
     t.data = bytes;

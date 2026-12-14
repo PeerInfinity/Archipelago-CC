@@ -29,8 +29,11 @@
  * `NES_MASTER_RGB` is the 64-entry NTSC table the emulator renders with (jsnes 3.1.0,
  * `src/ppu/palette-table.js` `loadNTSCPalette`, Apache-2.0, stored there as 0xBBGGRR and written here as
  * 0xRRGGBB); `chr.test.js` holds the two equal, so a different emulator table is a red test, not a drift.
- * The quantiser picks from `NES_CANDIDATES`, 54 colours: the ten blacks collapse to 0x0F (0x0D is the
+ * The quantiser picks from `NES_CANDIDATES`, 52 colours: the ten blacks collapse to 0x0F (0x0D is the
  * "blacker than black" level that upsets some TVs), and 0x20 is left out (on hardware it is 0x30's white).
+ * S7: the greys 0x2D and 0x3D are left out too. The engine's palette upload (neslib, normal brightness) writes them
+ * to the PPU as 0x10 and 0x20 (measured: romTallRoom.test.js runs every candidate through the ROM's upload), so
+ * a look quantised to them showed another colour (S7's rock, #7a6a55 → 0x2D, drawn as 0x10).
  * Distance = CIE76: the squared Euclidean distance in CIELAB (sRGB, D65 white). Ties go to the lower NES
  * index, so the answer does not depend on the candidates' order.
  *
@@ -77,7 +80,7 @@ export const NES_MASTER_RGB = Object.freeze([
 const BLACKS = new Set([0x0D, 0x0E, 0x0F, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F]);
 /** The quantiser's 54 colours (see the header), ascending NES index. */
 export const NES_CANDIDATES = Object.freeze(
-    Array.from({ length: 64 }, (_, i) => i).filter((i) => i === 0x0F || (!BLACKS.has(i) && i !== 0x20)),
+    Array.from({ length: 64 }, (_, i) => i).filter((i) => i === 0x0F || (!BLACKS.has(i) && i !== 0x20 && i !== 0x2D && i !== 0x3D)),
 );
 
 /** A pixel with no colour (a see-through frame pixel). Background: the backdrop shows; sprite: index 0. */
@@ -294,6 +297,16 @@ export function lookRecipes(input, built, frames = null) {
         });
     }
 
+    // ⛓ S7 the pause menu's own looks in an item-action world (⚖ the maintainer 2026-12-14 c99a6f27): Wait = a grey
+    // square with the font's "W" (Q-K); the selection marker = the font's ">" (bdd7c58b), in the player's colour, in
+    // the right half of its 16 px cell (the cell is the 2-tile gap left of an entry). Sprite looks: the menu draws
+    // with the sprite palettes.
+    let waitLook = 0, markerLook = 0;
+    if (facingLook[0]) {
+        waitLook = add(colourRecipe('sprite', WAIT_ICON_COLOUR, 'W', 'menu Wait'), 'menu Wait');
+        markerLook = add({ layer: 'sprite', source: 'glyph', colour: COLORS.player, letter: '>', artKey: null, what: 'menu marker' }, 'menu marker');
+    }
+
     // the exit and location cells, from the tables packWorld writes the EXIT / LOCATION overlays from (so the engine
     // sees the same cells); an exit wins, as in drawWorld (its location border is skipped on an exit)
     const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
@@ -329,8 +342,11 @@ export function lookRecipes(input, built, frames = null) {
         const lib = input.rooms.get(cell.room)?.itemLib;
         locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
     }
-    return { looks, fixed, facingLook, gateLook, itemLook, locationLook };
+    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook };
 }
+
+/** The Wait entry's square (⚖ the maintainer 2026-12-14 c99a6f27 Q-K: "a grey square"): mid grey. */
+export const WAIT_ICON_COLOUR = '#808080';
 
 /**
  * ⛓ THE FACING TICK (S7, ⚖ the maintainer 2026-12-14 4f7f35ae Q-C "Square tick like JS maze"): the maze painter's own
@@ -395,6 +411,18 @@ export function renderLook(recipe, font, flat, tickColour = null) {
 
 function renderLookBase(recipe, font, flat) {
     const px = new Int16Array(LOOK_PX * LOOK_PX);
+    if (recipe.source === 'glyph') {
+        // a font glyph alone (the menu marker): its ink in the colour, at LETTER_SCALE, right-aligned, the rest clear
+        px.fill(TRANSPARENT);
+        const c = flatOf(flat, recipe.colour, recipe.what);
+        const ink = glyphInk(font, recipe.letter, recipe.what);
+        const x0 = LOOK_PX - FONT_CELL.w * LETTER_SCALE, y0 = (LOOK_PX - FONT_CELL.h * LETTER_SCALE) >> 1;
+        for (let gy = 0; gy < FONT_CELL.h; gy++) for (let gx = 0; gx < FONT_CELL.w; gx++) {
+            if (!ink[gy][gx]) continue;
+            for (let dy = 0; dy < LETTER_SCALE; dy++) for (let dx = 0; dx < LETTER_SCALE; dx++) px[(y0 + gy * LETTER_SCALE + dy) * LOOK_PX + x0 + gx * LETTER_SCALE + dx] = c;
+        }
+        return px;
+    }
     if (recipe.source === 'art') {
         const { width, height, rgba } = recipe.frame;
         for (let y = 0; y < LOOK_PX; y++) {
@@ -612,11 +640,28 @@ export function checkRoomHeight(rooms) {
  * kinds). romMenu.test.js holds MENU_SLOTS equal to the release's layout.
  */
 export const MENU_SLOTS = 6 * 7;
+export const MENU_ROWS = 6;
+export const MENU_PER_ROW = 7;
 
-/** @param itemLook `Uint8Array` by item id (lookRecipes) @param names `Map<id, name>` or null */
-export function checkMenuCapacity(itemLook, names = null) {
+/**
+ * @param itemLook `Uint8Array` by item id (lookRecipes) @param names `Map<id, name>` or null
+ * @param actionCount S7: the world's item actions (0 = none). With actions the menu is grouped (⚖ the maintainer
+ *   2026-12-14 bdd7c58b, c99a6f27): ceil(actions / 7) rows of actions, a row for Wait, then the other held items
+ *   from a fresh row. Checked as if every item with a look could be among the others (an action that is not usable
+ *   in a room shows its item there); no menu scrolling (Q-I): a world that does not fit is refused by name.
+ */
+export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
     const ids = [];
     for (let id = 1; id < itemLook.length; id++) if (itemLook[id]) ids.push(id);
+    if (actionCount > 0) {
+        const rows = Math.ceil(actionCount / MENU_PER_ROW) + 1 + Math.ceil(ids.length / MENU_PER_ROW);
+        if (rows > MENU_ROWS) {
+            throw new NesArtError(`nesRom chr: the pause menu cannot show this world's actions and items: ${actionCount} actions `
+                + `(${Math.ceil(actionCount / MENU_PER_ROW)} rows) + Wait (1 row) + ${ids.length} items with a look `
+                + `(${Math.ceil(ids.length / MENU_PER_ROW)} rows) = ${rows} rows, the menu has ${MENU_ROWS}`, { rows, menuRows: MENU_ROWS });
+        }
+        return;
+    }
     if (ids.length > MENU_SLOTS) {
         const over = ids.slice(MENU_SLOTS).map((id) => names?.get(id) ?? `item ${id}`);
         throw new NesArtError(`nesRom chr: the pause menu cannot show every item kind: ${ids.length} items have a look, `
@@ -641,9 +686,10 @@ export function buildArt(input, built, sources) {
     }
     checkSpriteBudget(located);
     checkRoomHeight(input.rooms);
-    checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])));
+    const actionCount = new Set([...input.rooms.values()].flatMap((w) => (hasItemActions(w) ? Object.keys(w.actionLib) : []))).size;
+    checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
-    const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
+    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph') && !l.hashed).map((l) => l.colour)]);
     for (const look of r.looks) if (!look.tick) look.pixels = renderLook(look, sources.font, flat);
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);

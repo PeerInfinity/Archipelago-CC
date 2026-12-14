@@ -42,7 +42,7 @@ import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import {
     CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
-    enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
+    engineMenuMove, enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
 } from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
 import { KIND_GATE } from '../../frontend/modules/nesRom/dataFormat.js';
@@ -402,9 +402,26 @@ export function createRig(world, o = {}) {
      * `{dir: 0..3, bHeld}`, `{a: true}` or `{select: true}`. The model chooses the input (selecting an action on A
      * or Select as the ROM does); no input (Select, or A with nothing usable) is a press the ROM must not count.
      */
+    rig.menuOpen = false;
     rig.pad = (ev) => {
         const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-        const buttons = ev.select ? ['SELECT'] : ev.a ? ['A'] : [...(ev.bHeld ? ['B'] : []), DIRS[ev.dir]];
+        const buttons = ev.start ? ['START'] : ev.select ? ['SELECT'] : ev.a ? ['A'] : [...(ev.bHeld ? ['B'] : []), DIRS[ev.dir]];
+        // the pause menu (S6; S7: its marker): Start toggles it; while open a press moves the selection, never an input
+        if (ev.start || rig.menuOpen) {
+            if (!enginePlayable(model)) throw new Error('rig.pad: the menu outside PLAYING / VANILLA is not driven here');
+            if (ev.start) rig.menuOpen = !rig.menuOpen;
+            else engineMenuMove(t, model, ev);
+            const before = dbg16(DBF.inputs);
+            rig.tape.inputs.push({ key: buttons.join('+').toLowerCase(), from: emu.frames, to: emu.frames + 1 });
+            emu.setButtons(buttons); rig.frame();
+            emu.setButtons([]); rig.frame();
+            rig.until(() => stableMirror() && dbg(DBF.menu_open) === (rig.menuOpen ? 1 : 0), 10, `menu ${buttons.join('+')}`);
+            for (let i = 0; i < 4; i++) rig.frame(); // the marker: two cells, one a frame
+            rig.tally.menu_presses = (rig.tally.menu_presses ?? 0) + 1;
+            if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${buttons.join('+')} (menu)`, fields: ['inputs'] });
+            rig.compare(`${buttons.join('+')} (menu)`);
+            return 'menu';
+        }
         if (!enginePlayable(model)) return rig.press(ev.dir ?? IN_WAIT, buttons);
         const input = enginePad(t, model, ev);
         if (input >= 0) {

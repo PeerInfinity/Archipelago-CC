@@ -255,6 +255,7 @@ export function engineArrive(t, e, entranceId) {
     e.broken = s.broken;
     e.pendingExit = 0;
     e.romState = e.vanilla ? RS_VANILLA : RS_PLAYING;
+    engineSelectOnArrive(t, e); // S7: the selection at a room load (the pad layer, below)
     return 1;
 }
 
@@ -330,19 +331,25 @@ export function engineCommand(t, e, cmd, arg) {
 }
 
 /*
- * ── THE PAD LAYER (S7): which input a press makes in a room with item actions ──
+ * ── THE PAD LAYER AND THE SELECTION (S7): which input a press makes in a room with item actions ──
  *
- * ⚠ PLAYER-VISIBLE and separable: the step above takes TURN_<d> / USE k whatever the buttons are. The mapping here is
- * the one proposed to the maintainer (S7 report, Q-B); a ruling that changes it changes only this layer and the C's
- * handle_input. In a room WITHOUT item actions nothing changes from 0.6.0 (the d-pad moves, A = WAIT).
+ * ⚠ PLAYER-VISIBLE (⚖ the maintainer 2026-12-14 4f7f35ae, bdd7c58b, 58f0a8b1, c99a6f27). The step above takes
+ * TURN_<d> / USE k / WAIT whatever the buttons are; this layer and the C's handle_input / menu_input map the pad.
+ * In a room WITHOUT item actions nothing changes from 0.6.0 (the d-pad moves, A = WAIT).
+ *   The ENTRIES (`engineEntries`): the actions this room has and can use now, in name order, then Wait (name n+1),
+ *   always usable. `e.sel` is the selected entry's name (0 = none yet), world-wide.
+ *   Room load (`engineArrive`): the selection stays if it is still an entry, else it becomes the first entry.
  *   d-pad           → move (a refused move still turns: engineInput)
  *   B held + d-pad  → TURN_<d>
- *   A               → USE the selected action (`e.sel`, a name index, world-wide). When none is chosen yet or the room
- *                     has no action of that name, A first selects the room's first USABLE action (needed items held);
- *                     none usable → no input. A selected action the room has but cannot use now → USE (refused).
- *   Select          → select the next action, cyclically in name order, that this room has and can use now; none → no
- *                     change. Never an input.
+ *   A               → the selected entry: Wait → WAIT; an action of this room → USE k (refused if it cannot be used);
+ *                     anything else (none selected yet) → the first entry is selected and used.
+ *   Select          → the next entry (cyclic). Never an input.
+ *   The pause menu (`engineMenuMove`): the d-pad moves the marker over the entries, and moving it IS the selection
+ *   (left/up = previous, right/down = next, cyclic); Select = next; A does nothing; Start closes.
  */
+
+/** The Wait entry's name: one past the world's actions. */
+export const waitName = (t) => t.actionNames + 1;
 
 /** The room's action index of name `name`, or -1. */
 function roomActionIndex(room, name) {
@@ -354,27 +361,46 @@ function actionUsable(t, room, k, counts) {
     return evalBytecode(t.data, room.actions[k].offCode, counts);
 }
 
-/** Select: the next usable action of this room after `e.sel` (cyclic over the world's names). */
-export function engineSelectNext(t, e) {
+/** The selectable entries now (names): this room's usable actions in name order, then Wait. [] without facing. */
+export function engineEntries(t, e) {
     const room = t.rooms[e.room - 1];
-    if (!room || e.facing === NO_FACING) return;
-    const n = t.actionNames;
-    for (let i = 1; i <= n; i++) {
-        const cand = ((e.sel + i - 1) % n) + 1;
-        const k = roomActionIndex(room, cand);
-        if (k >= 0 && actionUsable(t, room, k, e.counts)) { e.sel = cand; return; }
+    if (!room || e.facing === NO_FACING) return [];
+    const out = [];
+    for (let name = 1; name <= t.actionNames; name++) {
+        const k = roomActionIndex(room, name);
+        if (k >= 0 && actionUsable(t, room, k, e.counts)) out.push(name);
     }
+    out.push(waitName(t));
+    return out;
 }
 
-/** A: the USE input for the selected action (selecting the room's first usable one if needed), or -1 = no input. */
+/** Room load: keep the selection if it is still an entry, else the first entry. */
+export function engineSelectOnArrive(t, e) {
+    const list = engineEntries(t, e);
+    if (list.length && !list.includes(e.sel)) e.sel = list[0];
+}
+
+/** Move the selection `delta` entries (cyclic); a selection not listed moves from before the first. */
+export function engineSelectStep(t, e, delta) {
+    const list = engineEntries(t, e);
+    if (!list.length) return;
+    const i = list.indexOf(e.sel);
+    const at = i < 0 ? (delta > 0 ? -1 : 0) : i;
+    e.sel = list[(((at + delta) % list.length) + list.length) % list.length];
+}
+export const engineSelectNext = (t, e) => engineSelectStep(t, e, 1);
+
+/** A: the input for the selected entry, or -1 = no input. */
 export function enginePadA(t, e) {
     const room = t.rooms[e.room - 1];
     if (!room || e.facing === NO_FACING) return IN_WAIT;
+    if (e.sel === waitName(t)) return IN_WAIT;
     let k = e.sel === 0 ? -1 : roomActionIndex(room, e.sel);
     if (k < 0) {
-        for (k = 0; k < room.actions.length; k++) if (actionUsable(t, room, k, e.counts)) break;
-        if (k === room.actions.length) return -1;
-        e.sel = room.actions[k].name;
+        const list = engineEntries(t, e);
+        e.sel = list[0];
+        if (e.sel === waitName(t)) return IN_WAIT;
+        k = roomActionIndex(room, e.sel);
     }
     return IN_USE + k;
 }
@@ -389,4 +415,11 @@ export function enginePad(t, e, { dir = -1, a = false, select = false, bHeld = f
     if (dir >= 0) return bHeld ? IN_TURN + dir : dir;
     if (a) return enginePadA(t, e);
     return -1;
+}
+
+/** A press while the pause menu is open (never an input): the d-pad / Select move the selection. */
+export function engineMenuMove(t, e, { dir = -1, select = false }) {
+    if (select) engineSelectStep(t, e, 1);
+    else if (dir === IN_N || dir === IN_W) engineSelectStep(t, e, -1);
+    else if (dir === IN_E || dir === IN_S) engineSelectStep(t, e, 1);
 }
