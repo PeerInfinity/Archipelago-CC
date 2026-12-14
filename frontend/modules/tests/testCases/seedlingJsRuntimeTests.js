@@ -32,6 +32,7 @@ const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSave
 /** A row played at the test game speed (⚖ Q1, 4×). */
 const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
+import { stateLevel } from '../../flashPanel/seedlingSolveHandover.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 // ⛓ seedling-checkpoint-resume — light: the resume module imports nothing statically.
 import { apStateAtArrival, makeCheckpointRecord, resumeSeedlingCheckpoint, solveRequestIdentity } from '../../flashPanel/seedlingCheckpointResume.js';
@@ -7021,7 +7022,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 const st = v?.state ?? null;
                 handovers.push({ level: e.level, solveId: e.solveId ?? null, fromLevel: e.fromLevel ?? null, inFlight: e.inFlight === true,
                     follow: f ? { solveId: f.solveId, recorded: f.recorded, fromLevel: f.fromLevel } : null,
-                    shownLevel: st?.request?.level ?? null, line: w?.sourceText?.() ?? null });
+                    shownLevel: stateLevel(st), line: w?.sourceText?.() ?? null });
             }, 0);
         };
         const plans = [];
@@ -7112,9 +7113,11 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 // ⛓ UI HANDOVER — each adoption: the Solver section follows THAT ahead solve (not the previous room's), shows
                 // its room when its progress was recorded, and says so in the line above the headline
                 tc.log(`${tag} UI HANDOVER per adoption ${JSON.stringify(handovers)}`);
+                // the panel listens from the start (and re-checks its services on the chain's `route`): every adopted solve's
+                // progress was recorded, so none reads "not recorded"
                 const handedOver = handovers.filter((h) => Number.isInteger(h.solveId) && h.follow?.solveId === h.solveId
-                    && (!h.follow.recorded || h.shownLevel === h.level) && typeof h.line === 'string' && h.line.startsWith('Solv'));
-                tc.assertEqual(`${tag} UI HANDOVER: the Solver section showed every adopted ahead solve (followed, its room, the line)`,
+                    && h.follow.recorded === true && h.shownLevel === h.level && typeof h.line === 'string' && h.line.startsWith('Solv'));
+                tc.assertEqual(`${tag} UI HANDOVER: the Solver section showed every adopted ahead solve (followed, recorded, its room, the line)`,
                     `${adopted.length}/${adopted.length}`, `${handedOver.length}/${adopted.length}`);
                 if (runtime === 'js') {
                     // the page's own boots and crossings (a crossing the HOST re-boots is an arrival, not a continuation)

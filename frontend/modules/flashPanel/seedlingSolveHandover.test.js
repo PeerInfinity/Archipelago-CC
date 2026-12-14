@@ -82,6 +82,19 @@ describe('⛓ UI HANDOVER — the model', () => {
         expect(h.info.follow.recorded).toBe(false);
     });
 
+    it('a CONTINUATION solve (request.level = the boot room, an earlier one): its room is what it searched, so it is followed', () => {
+        const h = createSolveHandover({ now: () => 0 });
+        h.note(note(LIVE, 7, 3, 1, { final: true }));
+        // the ahead solve of room 2, asked as a continuation of the session that booted in room 3
+        const cont = note(AHEAD, 1, 3, 1, { ahead: true });
+        cont.snapshot.tiles = { level: 2, cols: 1, rows: 1 };
+        h.note(cont);
+        h.aheadEvent(adopted(2, 1, 3, { inFlight: true }));
+        expect(h.info.follow.recorded).toBe(true);
+        expect(stateLevel(h.shown)).toBe(2);
+        expect(handoverLine(h.info, h.shown, 2)).toBe('Solving ahead (started while the bot was in level 3). The bot waits for this solve.');
+    });
+
     it('a NEW live solve ends the follow (a held retry or a refusal after the adoption): the in-room solve is shown', () => {
         const h = crossingRig({ aheadFinal: false });
         h.aheadEvent(adopted(40, 5, 39, { inFlight: true }));

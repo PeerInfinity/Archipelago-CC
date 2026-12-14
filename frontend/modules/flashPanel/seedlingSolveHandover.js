@@ -53,10 +53,18 @@ export const HANDOVER_TEXTS = Object.freeze({
 /** How many ended ahead solves are kept (an adoption names one solved a few rooms back at most). */
 export const HANDOVER_AHEAD_KEEP = 16;
 
-/** A state's room: the request's level (`seedlingSolveWatch.levelOf`'s order), or null. */
+/**
+ * A state's ROOM, or null: the level its search covers (`tiles.level`), else its plan's arrival level
+ * (`best.route.level`), else the request's level. ⛔ Not the request's level first: that is the session's BOOT level
+ * (`solveProgressTap.js` `requestIdentity`), which for a continuation (the JS page with no host re-boot) is an earlier
+ * room — measured on the in-app adopt row, where it made a followed ahead solve read as never recorded.
+ */
 export function stateLevel(state) {
-    const l = state?.request?.level ?? state?.snapshot?.request?.level ?? state?.snapshot?.segment?.level ?? null;
-    return Number.isInteger(l) ? l : null;
+    const snap = state?.snapshot;
+    for (const l of [snap?.tiles?.level, snap?.best?.route?.level, state?.request?.level, snap?.request?.level]) {
+        if (Number.isInteger(l)) return l;
+    }
+    return null;
 }
 
 export function createSolveHandover({ now = () => Date.now() } = {}) {
