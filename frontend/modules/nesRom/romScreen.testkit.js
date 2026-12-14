@@ -22,6 +22,13 @@ await loadJsnes();
 /** the engine's room origin (src/engine.c ROOM_OX/ROOM_OY, in tiles): every cell is one 16×16 attribute quadrant */
 export const ROOM_OX = 2;
 export const ROOM_OY = 2;
+/**
+ * S7 (⚖ the maintainer 2026-12-14 181d7db6 Q3, the 8 px scroll the planner agreed): a 14-cell-tall room keeps its origin
+ * (tile rows 2..29) and is shown scrolled up 8 px, its sprites with it, so it lands on screen rows 1..28, inside the
+ * TV crop. Every shorter room is not scrolled. Stated here from the ruling, not read from the engine.
+ */
+export const TALL_ROOM_HEIGHT = 14;
+export const roomScrollY = (room) => (room.height === TALL_ROOM_HEIGHT ? 8 : 0);
 export const rgb = (nesIndex) => NES_MASTER_RGB[nesIndex & 0x3F];
 /** jsnes's framebuffer is 0xBBGGRR */
 export const fbRgb = (v) => ((v & 0xFF) << 16) | (v & 0xFF00) | ((v >> 16) & 0xFF);
@@ -43,7 +50,9 @@ export function decodeRomArt(rom, layout) {
     const offPal = u16(0x20), offMeta = u16(0x22), offChr = u16(0x24), chrTiles = u16(0x26);
     const offItemLooks = u16(0x28), offLocLooks = u16(0x2A), lookCount = rom[slot + 0x2C];
     const palettes = Array.from(rom.subarray(slot + offPal, slot + offPal + 32));
-    const fixed = { floor: rom[slot + 0x2D], wall: rom[slot + 0x2E], exit: rom[slot + 0x2F], entrance: rom[slot + 0x30], player: rom[slot + 0x31] };
+    const fixed = { floor: rom[slot + 0x2D], wall: rom[slot + 0x2E], exit: rom[slot + 0x2F], entrance: rom[slot + 0x30], player: rom[slot + 0x31],
+        // v3 (S7): the player's look per facing N E S W (0 = the plain player look)
+        facing: [0, 1, 2, 3].map((f) => rom[slot + 0x36 + f]) };
     /** a look's 16×16 2bpp values (0..3) and its sub-palette */
     const cache = new Map();
     const look = (id) => cache.get(id) ?? cache.set(id, readLook(id)).get(id);
@@ -73,7 +82,7 @@ export function decodeRomArt(rom, layout) {
  * `gates()` = { counts, gateMode, gateBits } for packedStepper.gateOpen: the model's inventory, not the ROM's.
  */
 export function romScreen({ fb, mb, t, art, H, gates }) {
-    const MB_REGION = 0x22, MB_X = 0x25, MB_Y = 0x26;
+    const MB_REGION = 0x22, MB_X = 0x25, MB_Y = 0x26, MB_FACING = 0x28;
     const locDone = (id) => ((mb(H.off_loc_checked + ((id - 1) >> 3)) | mb(H.off_loc_known + ((id - 1) >> 3))) >> ((id - 1) & 7)) & 1;
     const roomId = () => mb(MB_REGION) | (mb(MB_REGION + 1) << 8);
 
@@ -90,11 +99,15 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
             for (let cx = 0; cx < room.width; cx++) {
                 const c = cy * room.width + cx;
                 const doors = all(c, KIND_GATE).filter((i) => ov.arg2[i]);
-                const closed = doors.find((i) => !gateOpen(t, ov.arg[i], g.counts, g.gateMode ?? 0, g.gateBits ?? null));
+                // S7: a rock broken this visit is open (`g.broken`: its cells, from the model)
+                const closed = g.broken?.has(c) ? undefined : doors.find((i) => !gateOpen(t, ov.arg[i], g.counts, g.gateMode ?? 0, g.gateBits ?? null));
                 let bg = art.fixed.floor, why = 'floor';
                 if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
                 const sprites = [];
-                if (cx === px.x && cy === px.y) sprites.push(art.fixed.player);
+                if (cx === px.x && cy === px.y) {
+                    const f = mb(MB_FACING);
+                    sprites.push(f < 4 && art.fixed.facing?.[f] ? art.fixed.facing[f] : art.fixed.player);
+                }
                 for (const l of all(c, KIND_LOCATION)) if (art.locationLook(ov.arg[l]) && !locDone(ov.arg[l])) sprites.push(art.locationLook(ov.arg[l]));
                 cells.push({ cx, cy, c, bg, why, sprites, doors: doors.map((i) => ({ gate: ov.arg[i], look: ov.arg2[i] })), gate: why === 'gate' ? bg : 0 });
             }
@@ -112,15 +125,17 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
         return B.v[i] ? art.palettes[B.sub * 4 + B.v[i]] : art.palettes[0];
     };
     /** pixel i of the 16×16 block whose top-left tile is (tx, ty) */
-    const at = (tx, ty, i) => fbRgb(fb()[(ty * 8 + (i >> 4)) * 256 + tx * 8 + (i & 15)]);
+    const scroll = () => { const r = t.rooms[roomId() - 1]; return r ? roomScrollY(r) : 0; };
+    const at = (tx, ty, i, sy = scroll()) => fbRgb(fb()[(ty * 8 - sy + (i >> 4)) * 256 + tx * 8 + (i & 15)]);
     const cellTile = (cell) => [ROOM_OX + cell.cx * 2, ROOM_OY + cell.cy * 2];
-    const shown = (tx, ty) => Array.from({ length: 256 }, (_, i) => at(tx, ty, i));
+    const shown = (tx, ty) => { const sy = scroll(); return Array.from({ length: 256 }, (_, i) => at(tx, ty, i, sy)); };
     /** how many of the block's 256 pixels differ from (bg look, sprite looks); and the first few */
     const mismatches = (tx, ty, bg, sprites) => {
         let bad = 0;
         const first = [];
+        const sy = scroll();
         for (let i = 0; i < 256; i++) {
-            if (at(tx, ty, i) !== rgb(expectPixel(bg, sprites, i))) { bad += 1; if (first.length < 3) first.push(i); }
+            if (at(tx, ty, i, sy) !== rgb(expectPixel(bg, sprites, i))) { bad += 1; if (first.length < 3) first.push(i); }
         }
         return { bad, first };
     };

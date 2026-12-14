@@ -6,11 +6,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SCREEN_CELLS } from './features.js';
 import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
-    HUD_ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
+    ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkRoomHeight, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
     parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
@@ -40,11 +41,11 @@ describe('the NES palette and the quantiser', () => {
         expect(NES_MASTER_RGB.map((v) => ((v & 0xFF) << 16) | (v & 0xFF00) | (v >> 16))).toEqual(bgr);
     });
 
-    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20; each quantises to itself`, () => {
+    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20, no 0x2D / 0x3D (S7: neslib's upload changes them); each quantises to itself`, () => {
         const dupBlacks = [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F];
-        expect(NES_CANDIDATES.length + dupBlacks.length + 1).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30)
+        expect(NES_CANDIDATES.length + dupBlacks.length + 3).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30), 0x2D, 0x3D
         expect(NES_CANDIDATES).toContain(0x0F);
-        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20]) expect(NES_CANDIDATES).not.toContain(i);
+        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20, 0x2D, 0x3D]) expect(NES_CANDIDATES).not.toContain(i);
         const rgbs = NES_CANDIDATES.map((i) => NES_MASTER_RGB[i]);
         expect(new Set(rgbs).size).toBe(NES_CANDIDATES.length);
         for (const i of NES_CANDIDATES) expect(quantise(rgbOfNes(i))).toBe(i);
@@ -80,7 +81,7 @@ describe('the NES palette and the quantiser', () => {
         // a colour nobody contests gets its plain nearest
         expect(flatColourMap(['#3aa85a']).get('#3aa85a')).toBe(quantise([0x3a, 0xa8, 0x5a]));
         const many = Array.from({ length: 55 }, (_, i) => `#${(i * 4).toString(16).padStart(2, '0')}2040`);
-        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 54/);
+        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 52/);
     });
 });
 
@@ -303,10 +304,12 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkHudStrip refuses, by name, a room taller than the kept limit (S3d; kept by ruling in S6)', () => {
-        expect(() => checkHudStrip(new Map([['ok', { height: HUD_ROOM_MAX_HEIGHT }]]))).not.toThrow();
-        expect(() => checkHudStrip(new Map([['ok', { height: 1 }], ['tall', { height: HUD_ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room is too tall for the NES screen layout \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+    it('checkRoomHeight refuses, by name, a room taller than the screen (14 cells: ⚖ the maintainer 2026-12-14 181d7db6 Q3)', () => {
+        expect(ROOM_MAX_HEIGHT).toBe(SCREEN_CELLS.height);
+        expect(ROOM_MAX_HEIGHT).toBe(14);
+        expect(() => checkRoomHeight(new Map([['ok', { height: ROOM_MAX_HEIGHT }]]))).not.toThrow();
+        expect(() => checkRoomHeight(new Map([['ok', { height: 1 }], ['tall', { height: ROOM_MAX_HEIGHT + 1 }]])))
+            .toThrow(new RegExp(`a room is too tall for the NES screen \\(at most ${ROOM_MAX_HEIGHT} cells tall\\): tall: ${ROOM_MAX_HEIGHT + 1} cells tall`));
     });
 
     it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {

@@ -22,13 +22,21 @@ describe('nesRom features (acceptance 4)', () => {
         let err;
         try { checkWorldFeatures(sidecars('seedling_atlas_maze/AP_1')); } catch (e) { err = e; }
         expect(err).toBeDefined();
-        expect(err.message).toMatch(/room overworld_start__r1c6 uses scrolling \(20×20 is over one screen \(15×15\); a room that needs scrolling is not supported on the NES\)/);
-        expect(err.message).toMatch(/room starting_house uses atlas_art \(payload key "atlas_region"/);
-        expect(new Set(err.missing.map((m) => m.feature))).toEqual(new Set(['atlas_art', 'scrolling']));
-        // every room is named, not just the first
-        expect(new Set(err.missing.map((m) => m.room)).size).toBe(Object.keys(sidecars('seedling_atlas_maze/AP_1')).length);
+        expect(err.message).toMatch(/room overworld_start__r1c6 uses scrolling \(20×20 is over one screen \(at most 15 wide and 14 tall\); a room that needs scrolling is not supported on the NES\)/);
+        // S7 (⚖ the maintainer 2026-12-14 181d7db6 Q2): the atlas provenance keys are inert in the plain look, so
+        // the rooms that fit one screen are no longer refused; the world still is, by its scrolling rooms
+        expect(err.message).not.toMatch(/atlas_art/);
+        expect(new Set(err.missing.map((m) => m.feature))).toEqual(new Set(['scrolling']));
+        // every room over one screen is named, not just the first, and only those
+        const over = Object.entries(sidecars('seedling_atlas_maze/AP_1')).filter(([, sc]) => {
+            const p = sc.playable_payload;
+            return p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height;
+        }).map(([n]) => n);
+        expect(over.length).toBeGreaterThan(0);
+        expect(over.length).toBeLessThan(Object.keys(sidecars('seedling_atlas_maze/AP_1')).length);
+        expect(new Set(err.missing.map((m) => m.room))).toEqual(new Set(over));
         expect(() => packWorld(load('seedling_atlas_maze/AP_1'))).toThrow(/uses scrolling/);
-        expect(featureSet(sidecars('seedling_atlas_maze/AP_1'))).toContain('atlas_art');
+        expect(featureSet(sidecars('seedling_atlas_maze/AP_1'))).not.toContain('atlas_art');
     });
 
     it(`a room wider than ${SCREEN_CELLS.width} cells is refused by name as not supported on the NES; that width passes (S6, ⚖ the maintainer 469f982b)`, () => {
@@ -70,10 +78,13 @@ describe('nesRom features (acceptance 4)', () => {
             [{ entry_gates: [{}] }, 'entry_gates'],
             [{ block_sinks: [{}] }, 'block_sinks'],
             [{ brandNewThing: 1 }, 'payload:brandNewThing'],
-            [{ obstacleLib: { rock: { id: 'rock', struck_by: ['sword'] } } }, 'obstacle:struck_by'],
+            // S7: a struck obstacle is an item action (the rock), any other obstacle kind is refused by its kind
+            [{ obstacleLib: { rock: { id: 'rock', struck_by: ['sword'] } } }, 'item_actions'],
+            [{ obstacleLib: { rope: { id: 'rope', kind: 'rope' } } }, 'obstacle:kind=rope'],
+            [{ action_lib: { sword: { item: 'Sword', push: 1 } } }, 'action:push'],
         ];
         for (const [payload, feature] of cases) {
-            expect(() => checkWorldFeatures(room(payload)), feature).toThrow(new RegExp(`room r uses ${feature.replace(/[:]/g, '.')}`));
+            expect(() => checkWorldFeatures(room(payload)), feature).toThrow(new RegExp(`room r uses ${feature.replace(/[:=]/g, '.')}`));
         }
         expect(worldFeatures(room({ blocks: [], hazards: [] })).map((f) => f.feature)).toEqual(['walls', 'walls', 'walls']);
         expect(() => checkWorldFeatures({ r: { substrate: 'textAdventure' } })).toThrow(/uses substrate:textAdventure/);

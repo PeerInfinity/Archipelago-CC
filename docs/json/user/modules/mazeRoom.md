@@ -92,9 +92,21 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only).
-- **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. While it is open the arrows and A do nothing; items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
+- **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. Items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
+- **Item actions** (in a room where items can be used, such as a Seedling room with rocks):
+  - You face a direction. Your picture has a small square on that side, as in the JS view.
+  - The arrows move you and turn you; a blocked move still turns you. Hold **B** (X) and press an arrow to turn without moving.
+  - **A** uses the selected action toward the way you face. A sword, for example, breaks the rocks it reaches. A broken rock stays open until you leave the room.
+  - **Select** (Shift) picks the next action. The actions you can choose are the ones you can use now, plus **Wait**, which only lets a turn pass. In a room you enter, your choice stays if you can still use it; otherwise the first one is chosen.
+  - The pause menu then has rows:
+    - the actions you can use now, each as its item's picture (an action that needs several items shows the one item only it needs);
+    - Wait, a grey square with a W;
+    - the other items you hold.
+  - A **>** marks the selected action in the menu. The arrows move it, and moving it selects. A does nothing in the menu.
+  - In a room without item actions, A waits, as before.
 - Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
-- A world the ROM cannot hold (for example a room bigger than one screen, 15 by 15 cells, or one drawn with Seedling atlas art or using a mechanism the ROM does not have yet) shows the JS view instead, with one line naming the room and the feature.
+- A room up to 15 cells wide and 14 tall fits. A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
+- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room bigger than one screen, or a mechanism the ROM does not have yet, such as blocks, buttons or a world shared between levels.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.
