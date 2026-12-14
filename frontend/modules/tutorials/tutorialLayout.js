@@ -23,8 +23,8 @@ import mobileLayoutManager from '../../app/core/mobileLayoutManager.js';
 
 /** The id of the stack the split creates; the merge looks for it. */
 export const TUTORIAL_STACK_ID = 'tutorial-stack';
-/** The share of the column the tutorial's stack takes, in percent. */
-export const TUTORIAL_STACK_SIZE = 40;
+/** The share of the column the tutorial's stack takes, in percent: HALF (⚖ the maintainer 2026-12-14, slice tutorial-split-roomier; it was 40). */
+export const TUTORIAL_STACK_SIZE = 50;
 
 function layout() {
     return typeof window !== 'undefined' ? window.goldenLayoutInstance ?? null : null;

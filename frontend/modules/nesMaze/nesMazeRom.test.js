@@ -9,7 +9,7 @@
  * Properties only: the bytes and ids are compared with their producers, never pinned.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,6 +20,8 @@ import { ENGINE_DIR, readPresetRules } from '../../../scripts/nesrom/engineRelea
 import { nesArtSources } from '../../../scripts/nesrom/nesArt.mjs';
 import { packsBaseUrl } from '../contentPacks/contentPacks.js';
 import { loadNesArtSources } from './nesMazeArt.js';
+import { strikeFixtureRules } from '../nesRom/itemActionWorld.testkit.js';
+import { SCREEN_CELLS } from '../nesRom/features.js';
 import { buildNesRom, checkNesBuildable, fetchEngineRelease, NesRomRefusal, romFileName } from './nesMazeRom.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -74,6 +76,23 @@ describe('browser build = CLI build', () => {
             expect(rom.fileName).toBe(romFileName(summary.game, summary.rom_id));
         });
     }
+    // S7: a world with item actions (the footprint fixture: rocks, four actions, the menu table), written to a temp
+    // dir as a preset (made in memory; nothing committed)
+    it('the footprint fixture (item actions): the page\'s ROM is byte-identical to make-nes-maze-rom.mjs\'s', async () => {
+        const rules = strikeFixtureRules().footprint_rocks;
+        const dir = join(tmp, 'footprint_rocks');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'AP_0_rules.json'), JSON.stringify(rules));
+        const out = join(tmp, 'footprint_rocks.nes');
+        const cli = spawnSync(process.execPath, ['scripts/nesrom/make-nes-maze-rom.mjs', dir, '--out', out, '--json'], { cwd: REPO, encoding: 'utf8' });
+        expect(cli.status, cli.stderr).toBe(0);
+        const summary = JSON.parse(cli.stdout);
+        const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });
+        const rom = await buildNesRom({ rules, player: '1', release, artIo: nodeArtIo });
+        expect(rom.built.manifest.actions.length).toBeGreaterThan(0);
+        expect(Buffer.from(rom.bytes).equals(readFileSync(out))).toBe(true);
+        expect(rom.built.manifest.rom_id).toBe(summary.rom_id);
+    });
     it('(cleanup)', () => rmSync(tmp, { recursive: true, force: true }));
 });
 
@@ -86,11 +105,14 @@ describe('refusals and names', () => {
         try { await buildNesRom({ rules, player: '1', release, artIo }); } catch (e) { err = e; }
         expect(err).toBeInstanceOf(NesRomRefusal);
         expect(err.message).toMatch(/cannot be an NES ROM/);
-        expect(err.message).toMatch(/room starting_house uses atlas_art/);
+        // S7 (⚖ the maintainer 2026-12-14 181d7db6 Q2): the atlas keys are inert in the plain look; the world is refused
+        // by its rooms over one screen, every one named
+        expect(err.message).not.toMatch(/atlas_art/);
         expect(err.message).toMatch(/uses scrolling/);
         expect(err.message).toContain(`${release.layout.engine} ${release.layout.engine_version}`);
-        const sidecarRooms = Object.keys(rules.preset_sidecars['1']);
-        expect(new Set(err.missing.map((m) => m.room)).size).toBe(sidecarRooms.length);
+        const over = Object.entries(rules.preset_sidecars['1'])
+            .filter(([, sc]) => sc.playable_payload.width > SCREEN_CELLS.width || sc.playable_payload.height > SCREEN_CELLS.height).map(([n]) => n);
+        expect(new Set(err.missing.map((m) => m.room))).toEqual(new Set(over));
         for (const m of err.missing) expect(err.message).toContain(`room ${m.room} uses ${m.feature}`);
     });
 

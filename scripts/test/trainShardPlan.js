@@ -12,11 +12,17 @@
  * (a NEW `*.train.test.js`) is placed afterwards, in path order, into the lightest
  * shard at the median price, so adding one never moves a priced file.
  *
+ * The slow tier (`*.slow.test.js`) uses the same planner off slow-shard-costs.json
+ * (run-slow-shard.mjs, ⚖ the maintainer 2026-12-13); the runner body both share is
+ * runTierShard.mjs.
+ *
  * Pure apart from `loadTrainCosts`; no dependency beyond node.
  */
 import { readFileSync } from 'node:fs';
 
 export const TRAIN_COSTS_URL = new URL('./train-shard-costs.json', import.meta.url);
+/** ⚖ the maintainer 2026-12-13: the slow tier is planned the same way, off its own table (run-slow-shard.mjs). */
+export const SLOW_COSTS_URL = new URL('./slow-shard-costs.json', import.meta.url);
 
 export function loadTrainCosts(url = TRAIN_COSTS_URL) {
     return JSON.parse(readFileSync(url, 'utf8')).seconds;

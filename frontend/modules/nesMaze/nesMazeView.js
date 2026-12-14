@@ -16,8 +16,10 @@
  *               AP snapshot (`stateManager:snapshotUpdated`) → the ring and loc_known
  *   Reset / Save state / Load state   spec §7 (nesMazeSession)
  *
- * `NesMazeView` is ONE self-contained component (its root element, canvas, buttons, session and subscriptions;
- * `destroy()` releases them): no Golden Layout container, no panel of its own. The AP adapter reaches the
+ * `NesMazeView` is ONE self-contained component (its canvas, buttons, session and subscriptions; `destroy()`
+ * releases them): no Golden Layout container, no panel of its own. It hands its host three elements (S6b):
+ * `rootElement` the screen (the canvas, with the data-* mirrors), `controlsElement` the bar (Build ROM, Download .nes,
+ * Pause, Reset, Save state, Load state) with the status and message lines, and `keysElement` the key help. The AP adapter reaches the
  * dispatcher through `getDispatcher` (the host panel's).
  */
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
@@ -114,9 +116,17 @@ export class NesMazeView {
         const keys = document.createElement('div');
         keys.className = 'nes-maze-keys';
         keys.textContent = 'Click the screen, then: arrows / WASD move, Space or Z = A (wait), X = B, Enter = Start, Shift = Select.';
-        root.append(bar, this.canvas, this.statusEl, this.messageEl, keys);
+        // ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 f8763ea4): the root is the SCREEN alone (the canvas and the
+        // data-* mirrors); the host places the ROM controls (the bar, the status and message lines) and the key help
+        // in its own sections under it (the Maze panel: "NES ROM" and "Keys").
+        root.append(this.canvas);
+        const controls = document.createElement('div');
+        controls.className = 'nes-maze-controls';
+        controls.append(bar, this.statusEl, this.messageEl);
         this.canvas.addEventListener('click', () => (this.ownKeys ? root : root.closest('[tabindex]') ?? root).focus?.());
         this.rootElement = root;
+        this.controlsElement = controls;
+        this.keysElement = keys;
     }
 
     _subscribe() {
@@ -314,12 +324,55 @@ export class NesMazeView {
         }
         for (const b of [this.pauseButton, this.resetButton, this.saveButton]) b.disabled = false;
         this.loadButton.disabled = !this.saved;
+        this._mirrorState(s);
         const m = this.rom.built.manifest;
         const locs = m.locations.filter((l) => !l.retired).length;
         this.statusEl.textContent = [
             `${m.game}  rom_id ${m.rom_id}  ${this.running ? 'running' : 'paused'}  frame ${s.frames}`,
             `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${s.itemsProcessed()}/${s.host.received.length}${s.goal() ? '  GOAL' : ''}`,
         ].join('\n');
+    }
+
+    /**
+     * data-* mirrors of the console on the view's root (nes-maze-rom S6): what a scripted walk (the "NES maze view"
+     * feature check) reads, since content files import nothing from the app. Nothing is drawn from them.
+     *   data-room / data-x / data-y: the player's place (mailbox); data-rom-state: the mailbox's rom_state;
+     *   data-frames: the console's frame count; data-running: the frame loop is on; data-held: the pad buttons held;
+     *   data-cycles: the session's resyncs / resets / arrivals (a failure message names them).
+     * From the debug mirror (its offset and fields read off the release's engine.layout.json, never a literal):
+     *   data-rom-ready: the debug mirror's rom_state, written at the END of each ROM main-loop frame. The mailbox
+     *     says PLAYING before ARRIVE's room draw; a press made during that draw is no input (draw_room re-reads the
+     *     pad), so a script presses only once this says PLAYING too (measured: a key held from the first 6 frames
+     *     after the mailbox's PLAYING never steps);
+     *   data-menu-open: the pause menu is up (menu_open, engine 0.6.0); data-held-kinds: item ids with a count ≥ 1
+     *     in the ROM's inventory; data-rom-inputs: the ROM's input / refusal / command counters.
+     */
+    _mirrorState(s) {
+        const d = this.rootElement.dataset;
+        const p = s.place();
+        d.romState = String(s.romState());
+        d.frames = String(s.frames);
+        d.running = this.running ? '1' : '0';
+        d.held = [...this.held].join('+');
+        d.cycles = `resyncs ${s.resyncs} resets ${s.resets} arrivals ${s.arrivals}`;
+        d.room = p.region ?? '';
+        d.x = String(p.x);
+        d.y = String(p.y);
+        const L = this.release?.layout;
+        const f = L?.debug_mirror?.fields;
+        if (f?.menu_open !== undefined) {
+            // A read-only test hook: these data-* fields are the app's only reads of the debug mirror.
+            const base = parseInt(L.debug_mirror.offset, 16);
+            const at = (k, i = 0) => s.emu.readMem(L.debug_mirror.space, base + parseInt(f[k], 16) + i);
+            const dbg16 = (k) => at(k) | (at(k, 1) << 8);
+            d.romReady = String(at('rom_state'));
+            d.menuOpen = String(at('menu_open'));
+            let kinds = 0;
+            const items = at('item_count');
+            for (let id = 1; id <= items; id++) if (at('inventory', id) > 0) kinds += 1;
+            d.heldKinds = String(kinds);
+            d.romInputs = `inputs ${dbg16('inputs')} refusals ${dbg16('refusals')} last_refused ${at('last_refused')} cmds ${dbg16('cmds')} last_cmd ${at('last_cmd')}`;
+        }
     }
 
     destroy() {

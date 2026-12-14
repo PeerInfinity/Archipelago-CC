@@ -14,7 +14,9 @@
  *
  * ⛔ Imports only content (the guide generator imports it in node).
  */
-import { BOT, SEEDLING_RUNTIME_NOTE, botCannotFinish, botPlaysToTheEnd, loadPresetWorld, startSeedlingGame } from '../steps/procgen.js';
+import {
+    BOT, SEEDLING_RUNTIME_NOTE, botCannotFinish, botGoesMini, botPlaysToTheEnd, loadPresetWorld, startSeedlingGame,
+} from '../steps/procgen.js';
 import { localMultiworld } from '../steps/multiworld.js';
 
 const WASM_README = 'https://github.com/PeerInfinity/seedling-wasm#readme';
@@ -165,10 +167,11 @@ export const SEEDLING_BOT = seedling({
                     done: (ctx) => ctx.isPanelShowing(BOT) && ctx.text(botStatus).startsWith('Sphere log loaded'),
                 },
             },
+            ...botGoesMini('bot-mini'),
             {
                 step: {
                     id: 'first-checks',
-                    text: 'Press **▶** (Play) and open the **Flash Panel** tab: the bot walks the player to the first sphere\'s chests. Watch it make its first check.',
+                    text: 'Press **▶** (Play) in the bot\'s mini row, then open the **Flash Panel** tab: the bot walks the player to the first sphere\'s chests. Watch it make its first check.',
                     actions: [{ click: botButton('play') }, { activate: { panel: 'flashPanel' } }],
                     done: (ctx) => (ctx.snapshot()?.checkedLocations ?? []).length > 0,
                     failed: botCannotFinish,
@@ -181,7 +184,7 @@ export const SEEDLING_BOT = seedling({
             {
                 step: {
                     id: 'stop-bot',
-                    text: 'Back in the **Playback Bot** tab, press **⏹** (Stop): the bot pauses where it is, and **▶** would resume it. The *Seedling: the bot through the whole game* tutorial lets it run to the end.',
+                    text: 'In the bot\'s mini row, press **⏹** (Stop): the bot pauses where it is, and **▶** would resume it. The *Seedling: the bot through the whole game* tutorial lets it run to the end.',
                     actions: [{ activate: BOT }, { click: botButton('stop') }],
                     done: (ctx) => ctx.query(botButton('play'))?.disabled === false,
                 },

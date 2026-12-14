@@ -56,10 +56,24 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         const loops = { visit: (id) => (id === own('usher_desk') ? 2 : null), observations: () => ({ [CLOSING.X.back('observations', 'o.cafe_manager')]: 3 }),
             record: () => [{ loop: 1, actions: [{ visit: own('flatmate_door'), at: 2 }] }] };
         const page = pageForHost(loops, CLOSING.X, bridgeIds);
-        expect(own('usher_desk')).not.toBe('usher_desk');
         expect(page.visit('usher_desk')).toBe(2);
         expect(page.observations).toEqual({ 'o.cafe_manager': 3 });
         expect(page.record()).toEqual([{ loop: 1, actions: [{ visit: 'flatmate_door', at: 2 }] }]);
+    });
+
+    it('pageForHost translates where a case\'s own ids differ from its export ids (a synthetic map)', () => {
+        // Finding 209 made The Closing Film's own ids its export ids, so the real case above passes its answers through
+        // unchanged; the translation itself is proven here, on a map where the two differ (role words only, no names).
+        const entities = [{ id: 'clerk', kind: 'person', role: 'the clerk', name: 'the clerk' }, { id: 'porter', kind: 'person', role: 'the porter', name: 'the porter' }];
+        const X = makeExport(entities, { ids: { papers: { own_desk: 'desk' }, observations: { 'o.own_seen': 'o.seen' } } });
+        expect(X.problems()).toEqual([]);
+        const loops = { visit: (id) => (id === 'own_desk' ? 2 : null), observations: () => ({ 'o.own_seen': 3 }),
+            record: () => [{ loop: 1, actions: [{ visit: 'own_desk', at: 2 }] }] };
+        const page = pageForHost(loops, X, bridgeIds);
+        expect(X.back('papers', 'desk')).toBe('own_desk');
+        expect(page.visit('desk')).toBe(2);
+        expect(page.observations).toEqual({ 'o.seen': 3 });
+        expect(page.record()).toEqual([{ loop: 1, actions: [{ visit: 'desk', at: 2 }] }]);
     });
 
     it('every visit of the case has the record\'s first loop', () => {

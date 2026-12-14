@@ -42,14 +42,14 @@ import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import {
     CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
-    enginePlayable, gateOpen, IN_WAIT, RS_EXIT_PENDING,
+    engineMenuMove, enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
 } from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
 import { KIND_GATE } from '../../frontend/modules/nesRom/dataFormat.js';
 import { createApnesHost, MB as MBF } from '../../frontend/modules/nesRom/apnesHost.js';
 import { entranceName } from '../../frontend/modules/nesRom/exitTable.js';
 import {
-    createJsWalker, INPUT_NAMES, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
+    createJsWalker, IN_TURN, INPUT_NAMES, inputName, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
 } from './jsReference.mjs';
 import { planLeg, sphereOrder } from './sphereWalk.mjs';
 import { nesArtSourcesSync } from './nesArt.mjs';
@@ -154,7 +154,7 @@ export function buildWorld({ engine, layout, rules, mutant = null, art = null })
  * One boot of the ROM with its references. `exits`: 'vanilla-arrive' (answer every exit
  * with ARRIVE at resolveMazeArrival's cell), 'cycle' (ARRIVE, STAY, PARK+ARRIVE in turn)
  * or 'manual' (the caller answers). `vanilla`: no host attaches (spec §8).
- * `onFrame(frameBuffer)`: passed to the emulator (romDoorsHud.test.js reads the screen).
+ * `onFrame(frameBuffer)`: passed to the emulator (romDoorsHud.test.js reads the screen); `emu`: other emulator options.
  */
 export function createRig(world, o = {}) {
     const { built, rom, layout: L } = world;
@@ -173,7 +173,8 @@ export function createRig(world, o = {}) {
     const MBO = num(L.mailbox.offset), DBG = num(L.debug_mirror.offset);
     const H = built.scan.header;
 
-    const emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined); // onFrame: the pixel tests read the screen
+    // onFrame: the pixel tests read the screen; o.emu: more emulator options (S6: clipToTvSize)
+    const emu = createNesEmulator(rom, { ...(o.emu ?? {}), ...(o.onFrame ? { onFrame: o.onFrame } : {}) });
     const mb = (off) => emu.readMem(SPACE_PRG_RAM, MBO + off);
     const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
     const mb32 = (off) => (mb16(off) | (mb16(off + 2) << 16)) >>> 0;
@@ -256,6 +257,10 @@ export function createRig(world, o = {}) {
             loc_seq: mb(MBF.loc_seq), event_seq: mb(MBF.event_seq), event_type: mb(MBF.event_type), event_arg: mb16(MBF.event_arg),
             pending_exit: dbg16(DBF.pending_exit), from_x: dbg(DBF.from_x), from_y: dbg(DBF.from_y),
             engine_error: dbg(DBF.engine_error), vanilla: dbg(DBF.vanilla),
+            // S7 (0.7.0): the facing (mirror + mailbox 0x28), the selected action, the rocks broken this visit
+            facing: dbg(DBF.facing), mb_facing: mb(MBF.facing), sel_action: dbg(DBF.sel_action),
+            broken: [0, 1, 2, 3].map((b) => dbg(DBF.broken + b)).join(','),
+            room_actions: dbg(DBF.room_actions),
         };
         const m = model;
         const state = m.romState;
@@ -264,6 +269,8 @@ export function createRig(world, o = {}) {
             step: m.turn, mb_step: m.turn, goal: m.goal, mb_goal: m.goal, items_processed: m.itemsProcessed, mb_items_processed: m.itemsProcessed,
             loc_seq: m.locSeq, event_seq: m.eventSeq, event_type: m.eventType, event_arg: m.eventArg,
             pending_exit: m.pendingExit, from_x: m.fromX, from_y: m.fromY, engine_error: 0, vanilla: m.vanilla,
+            facing: m.facing, mb_facing: m.facing, sel_action: m.sel, broken: [...m.broken].join(','),
+            room_actions: m.room ? (t.rooms[m.room - 1].actions?.length ?? 0) : 0,
         };
         const bad = Object.keys(want).filter((f) => got[f] !== want[f]);
         for (let id = 1; id <= 255; id++) {
@@ -288,6 +295,16 @@ export function createRig(world, o = {}) {
             if (regionName.get(m.room) !== js.room) bad.push('step:room');
             if (js.state.player_pos.x !== m.x || js.state.player_pos.y !== m.y) bad.push('step:pos');
             if (js.state.turn !== m.turn) bad.push('step:turn');
+            // S7: the maze's facing and broken rocks (per visit) against the model's
+            const jsFacing = js.state.facing === undefined ? NO_FACING : 'NESW'.indexOf(js.state.facing);
+            if (jsFacing !== m.facing) bad.push('step:facing');
+            if (m.room && js.state.broken !== undefined) {
+                const rocks = t.rooms[m.room - 1].rocks ?? [];
+                const room = rooms.get(js.room);
+                const want = rocks.filter((_, i) => (m.broken[i >> 3] >> (i & 7)) & 1)
+                    .map((r) => `${r.atCell % room.width},${Math.floor(r.atCell / room.width)}`).sort();
+                if (want.join('|') !== [...js.state.broken].sort().join('|')) bad.push('step:broken');
+            }
             const held = rig.held();
             for (let id = 1; id <= t.itemCount; id++) {
                 const h = held.get(itemName.get(id)) ?? 0;
@@ -326,6 +343,7 @@ export function createRig(world, o = {}) {
         put(MBF.region_id, m.room, 2);
         bytes[MBF.goal] = m.goal;
         bytes[MBF.player_x] = m.x; bytes[MBF.player_y] = m.y;
+        if (m.room) bytes[MBF.facing] = m.facing; // S7: ROM-owned (0xFF in a room without item actions)
         for (let i = 0; i < Math.ceil(t.locationCount / 8); i++) bytes[H.off_loc_checked + i] = m.locChecked[i];
         // tick, boot_nonce and cmd_ack are the ROM's clock and handshake: not modelled, read back
         return createHash('sha256').update(bytes).digest('hex');
@@ -333,7 +351,7 @@ export function createRig(world, o = {}) {
 
     // ---- the actions (each recorded on the tape) ----
     /** One joypad press. Returns stepPacked's result, null (refused) or 'ignored' (not playable). */
-    rig.press = (input) => {
+    rig.press = (input, buttons = null) => {
         const playable = enginePlayable(model);
         const before = dbg16(DBF.inputs);
         let r = 'ignored', j = 'ignored';
@@ -342,40 +360,83 @@ export function createRig(world, o = {}) {
             r = engineInput(t, model, input, gateMode, gateBits);
             j = jsInput(rig.js, input);
             if ((r === null) !== (j === null)) {
-                if (rig.divergences.length < maxDiv) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['step:refusal'], packed: r, js: j });
+                if (rig.divergences.length < maxDiv) rig.divergences.push({ frame: emu.frames, label: inputName(input), fields: ['step:refusal'], packed: r, js: j });
             } else rig.tally.step_refusal_agree += 1;
             if (gateCell) { if (r === null) rig.tally.gate_refusals += 1; else rig.tally.gate_passes += 1; }
             if (r && r.exit) rig.lastExit = j?.exit ?? null; // before the frames: the host answers inside them
         }
-        rig.tape.inputs.push({ key: TAPE_KEYS[input], from: emu.frames, to: emu.frames + 1 });
-        emu.setButtons([L.inputs.buttons[INPUT_NAMES[input]]]); rig.frame();
+        const keys = buttons ?? [L.inputs.buttons[INPUT_NAMES[input]]];
+        rig.tape.inputs.push({ key: buttons ? keys.join('+').toLowerCase() : TAPE_KEYS[input], from: emu.frames, to: emu.frames + 1 });
+        emu.setButtons(keys); rig.frame();
         emu.setButtons([]); rig.frame();
         rig.tally.moves += 1;
         if (!playable) {
             rig.tally.ignored += 1;
             rig.until(stableMirror, 5, 'mirror');
-            if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${INPUT_NAMES[input]} (frozen)`, fields: ['inputs'] });
-            rig.compare(`${INPUT_NAMES[input]} (ignored)`);
+            if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${inputName(input)} (frozen)`, fields: ['inputs'] });
+            rig.compare(`${inputName(input)} (ignored)`);
             return 'ignored';
         }
         rig.until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 10, `input ${rig.tally.moves}`);
         if (input === IN_WAIT) rig.tally.waits += 1;
         if (r === null) {
             rig.tally.refused += 1;
-            if (dbg(DBF.last_refused) !== 1) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['refused'] });
+            if (dbg(DBF.last_refused) !== 1) rig.divergences.push({ frame: emu.frames, label: inputName(input), fields: ['refused'] });
         } else {
             rig.tally.accepted += 1;
             if (r.loc && j?.loc) rig.tally.checks += 1;
             if (r.exit) {
                 rig.tally.exits += 1;
                 const name = j?.exit?.name;
-                if (pk.ids.exits.get(name) !== r.exit) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['exit:name'], packed: r.exit, js: name });
+                if (pk.ids.exits.get(name) !== r.exit) rig.divergences.push({ frame: emu.frames, label: inputName(input), fields: ['exit:name'], packed: r.exit, js: name });
                 if (vanilla) rig.tally.rooms.add(model.room);
             }
         }
         if (rig.exitsPolicy !== 'manual') rig.settle(`settle after input ${rig.tally.moves}`);
-        rig.compare(INPUT_NAMES[input]);
+        rig.compare(inputName(input));
         return r;
+    };
+
+    /**
+     * S7: one joypad event through the PAD LAYER (packedStepper.js enginePad; the ROM's handle_input), in any room:
+     * `{dir: 0..3, bHeld}`, `{a: true}` or `{select: true}`. The model chooses the input (selecting an action on A
+     * or Select as the ROM does); no input (Select, or A with nothing usable) is a press the ROM must not count.
+     */
+    rig.menuOpen = false;
+    rig.pad = (ev) => {
+        const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
+        const buttons = ev.start ? ['START'] : ev.select ? ['SELECT'] : ev.a ? ['A'] : [...(ev.bHeld ? ['B'] : []), DIRS[ev.dir]];
+        // the pause menu (S6; S7: its marker): Start toggles it; while open a press moves the selection, never an input
+        if (ev.start || rig.menuOpen) {
+            if (!enginePlayable(model)) throw new Error('rig.pad: the menu outside PLAYING / VANILLA is not driven here');
+            if (ev.start) rig.menuOpen = !rig.menuOpen;
+            else engineMenuMove(t, model, ev);
+            const before = dbg16(DBF.inputs);
+            rig.tape.inputs.push({ key: buttons.join('+').toLowerCase(), from: emu.frames, to: emu.frames + 1 });
+            emu.setButtons(buttons); rig.frame();
+            emu.setButtons([]); rig.frame();
+            rig.until(() => stableMirror() && dbg(DBF.menu_open) === (rig.menuOpen ? 1 : 0), 10, `menu ${buttons.join('+')}`);
+            for (let i = 0; i < 4; i++) rig.frame(); // the marker: two cells, one a frame
+            rig.tally.menu_presses = (rig.tally.menu_presses ?? 0) + 1;
+            if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${buttons.join('+')} (menu)`, fields: ['inputs'] });
+            rig.compare(`${buttons.join('+')} (menu)`);
+            return 'menu';
+        }
+        if (!enginePlayable(model)) return rig.press(ev.dir ?? IN_WAIT, buttons);
+        const input = enginePad(t, model, ev);
+        if (input >= 0) {
+            if (input >= IN_TURN) rig.tally.pad_actions = (rig.tally.pad_actions ?? 0) + 1;
+            return rig.press(input, buttons);
+        }
+        const before = dbg16(DBF.inputs);
+        rig.tape.inputs.push({ key: buttons.join('+').toLowerCase(), from: emu.frames, to: emu.frames + 1 });
+        emu.setButtons(buttons); rig.frame();
+        emu.setButtons([]); rig.frame();
+        rig.until(stableMirror, 5, 'mirror');
+        rig.tally.no_input = (rig.tally.no_input ?? 0) + 1;
+        if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${buttons.join('+')} (no input)`, fields: ['inputs'] });
+        rig.compare(`${buttons.join('+')} (no input)`);
+        return 'no input';
     };
 
     /** The host grants item `id` through the ring (HOST_GATES: the gate bits first, §9). */

@@ -26,7 +26,8 @@
 import settingsManager from '../../app/core/settingsManager.js';
 import eventBus from '../../app/core/eventBus.js';
 import {
-    DATABASE_CLEARED_EVENT, blockedText, checkpointSummaryText, databaseConfirmText, deleteDatabase, listDatabases,
+    DATABASE_CLEARED_EVENT, blockedText, checkpointLimitsLine, checkpointSummaryText, databaseConfirmText,
+    deleteDatabase, listDatabases,
 } from './idbDatabases.js';
 import { LOCAL_STORAGE_QUOTA_CHARS } from '../../app/core/storageKinds.js';
 import {
@@ -88,12 +89,15 @@ export const CONTROLS = Object.freeze({
     database: 'sp-database',
     databaseStatus: 'sp-database-status',
     databaseClear: 'sp-database-clear',
+    databaseLimits: 'sp-database-limits',
 });
 
 /** The Seedling checkpoint database (flashPanel's declaration) and its reader, fetched raw like the library. */
 export const CHECKPOINT_DB_READER = Object.freeze({
     dbName: 'archipelago-cc-seedling-checkpoints',
     module: './modules/flashPanel/seedlingCheckpointIdb.js',
+    /** ⛓ seedling-checkpoints-leftovers — the limits' keys and their reader (`readLimit`), for the limits line. */
+    limits: './modules/flashPanel/seedlingCheckpointStore.js',
 });
 
 /** `[{ key, chars }]` for every key in `storage` (chars = key + value, the quota's unit). */
@@ -271,6 +275,16 @@ export class StoragePanelUI {
         const exists = listed ? !!hit : null;
         const row = { name, owner, exists, version: hit?.version ?? version, summary: null };
         this.databases.push(row);
+        // ⛓ seedling-checkpoints-leftovers — the checkpoint database's limits, saved or not yet: the settings as the
+        // trim reads them, re-read at every render
+        if (name === CHECKPOINT_DB_READER.dbName) {
+            const limits = el('div', CONTROLS.databaseLimits);
+            node.insertBefore(limits, note);
+            let store = null;
+            try { store = await import(/* @vite-ignore */ appUrl(CHECKPOINT_DB_READER.limits)); } catch (e) { limits.textContent = `Limits: not read (${e?.message ?? e})`; }
+            if (store) limits.textContent = await checkpointLimitsLine((key) => settingsManager.getSetting(key), store);
+            if (gen !== this._renderGen) return;
+        }
         if (exists === false) {
             status.textContent = `Database ${name}: nothing saved yet.`;
             return;

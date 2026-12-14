@@ -382,6 +382,28 @@
 .pb-mini-expand:hover {
     background: #3a3a3a;
 }
+/* ⤡ Mini (playbackBotPanel.js _placeMiniButton): top-right of the full view, staying in sight as it scrolls. The panel
+   leaves it out of the mini view (⤢ is there) and the mobile layout (no mini row); the rules below hold that too. */
+.playback-bot-panel > .pb-mini-collapse {
+    float: right;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 0 4px 8px;
+    padding: 2px 8px;
+    background: #2a2a2a;
+    border: 1px solid #444;
+    border-radius: 3px;
+    color: #ddd;
+    cursor: pointer;
+}
+.playback-bot-panel > .pb-mini-collapse:hover {
+    background: #3a3a3a;
+}
+.playback-bot-panel.pb-mini > .pb-mini-collapse,
+.mobile-layout-container .pb-mini-collapse {
+    display: none;
+}
 
 /* ⚖ (Robert 2026-12-04) The bot has no ⏭: Instant is the ☑ Instant box in the same row (playbackBotUI.js
    _mountInstantToggle), which only the box turns off. ⚖ (0753093c) Nor ↺ Reset: the button goes, `reset()` stays the

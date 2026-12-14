@@ -13,6 +13,7 @@
  */
 import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from '../../playbackBot/miniButton.js';
 
 const CATEGORY = 'Mini Panels';
 const TIMEOUT_MS = 20000;
@@ -166,6 +167,47 @@ async function quickLaunchSectionSwitches(testController) {
     return testController.getOverallResult();
 }
 
+/**
+ * The full Playback Bot panel's own ⤡ Mini button (⚖ the maintainer 2026-12-14): top-right in the full view, it makes
+ * the bot mini as Quick Launch's "Make mini" does; it is gone in the mini view, and ⤢ brings the full panel (and the
+ * button) back. A bot this row had to open is closed again at the end.
+ */
+async function botButtonGoesMini(testController) {
+    if (!await resetMini(testController)) return testController.getOverallResult();
+    const openedHere = state().bot === 'closed';
+    const panelRoot = () => document.querySelector('.playback-bot-panel');
+    const button = () => document.querySelector(`.playback-bot-panel > .${MINI_BUTTON_CLASS}`);
+    try {
+        if (openedHere) await window.moduleManagerApi?.enableModule?.('playbackBot');
+        const full = await testController.pollForCondition(
+            () => state().bot === 'full' && button() !== null, 'the full Playback Bot panel with its ⤡ Mini button',
+            TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('the full panel shows the ⤡ Mini button', full);
+        if (!full) return testController.getOverallResult();
+        testController.assertEqual('button label', MINI_BUTTON_TEXT, button().textContent);
+        testController.assertEqual('button tooltip', MINI_BUTTON_TITLE, button().title);
+        testController.reportCondition('the button rides first in the panel (top-right)', panelRoot().firstElementChild === button());
+
+        button().click();
+        const wentMini = await testController.pollForCondition(
+            () => state().bot === 'mini' && state().botMini === true && miniStackOf('playbackBotPanel') !== null
+                && panelRoot()?.classList.contains('pb-mini'),
+            'the bot mini after ⤡ Mini', TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('⤡ Mini puts the bot in its mini row, in its mini view', wentMini);
+        testController.reportCondition('the mini view has no ⤡ Mini button (⤢ is there)', button() === null);
+
+        document.querySelector('.pb-mini-expand')?.click();
+        const back = await testController.pollForCondition(
+            () => state().bot === 'full' && miniStackOf('playbackBotPanel') === null && button() !== null,
+            'the bot full again after ⤢, with its ⤡ Mini button', TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('⤢ brings the full panel back, and the ⤡ Mini button with it', back);
+    } finally {
+        await resetMini(testController);
+        if (openedHere) await window.moduleManagerApi?.disableModule?.('playbackBot');
+    }
+    return testController.getOverallResult();
+}
+
 const TESTS = [
     ['mini-panels-checks-then-bot-then-expand', 'Mini panels: Checks, then the bot, then ⤢',
         'Checks on: the Checks panel in a fitted mini row of its own. The bot mini too: the bot\'s fitted mini row shows the '
@@ -181,6 +223,11 @@ const TESTS = [
         + 'its buttons turn Checks on, make the bot mini (Checks then reads "in the bot\'s row") and split / merge the '
         + 'Tutorial (put back as it was).',
         quickLaunchSectionSwitches],
+    ['mini-panels-bot-button', 'Mini panels: the Playback Bot\'s own ⤡ Mini button',
+        'The full Playback Bot panel shows ⤡ Mini at its top right (its label and tooltip). Pressing it puts the bot in '
+        + 'its mini row, where the button is gone; ⤢ brings the full panel back with the button. A bot the row opened '
+        + 'is closed again.',
+        botButtonGoesMini],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

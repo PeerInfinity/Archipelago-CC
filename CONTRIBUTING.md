@@ -22,10 +22,33 @@ Unfamiliar words are in the [glossary](docs/GLOSSARY.md).
 
 ## Submodules
 
-Nine directories are git submodules, each its own repository (the list is in [`.gitmodules`](.gitmodules)). Clone with
+Eleven directories are git submodules, each its own repository (the list is in [`.gitmodules`](.gitmodules)). Clone with
 `--recurse-submodules`, or run `git submodule update --init` in an existing clone. A change inside a submodule is
 committed and pushed in that submodule first. The commit that moves this repository's pointer to it comes after, as
 a separate commit.
+
+Four pointers are more than a pointer move (moved from `CLAUDE.md`):
+
+- `frontend/modules/mystery-clue-game/` (the mystery clue game, `PeerInfinity/mystery-clue-game`, branch `main`, framed
+  by the Mystery Game panel): `mysteryArchipelago/mysteryPin.test.js` holds its `cases/custom-house-fire/rules.json`
+  equal to the committed mystery world's `slot_data.mystery`, so moving it past a case-version change is a world
+  rebuild, not a pointer bump.
+- `frontend/modules/nesRom/engine/` (the NES maze engine RELEASE, `PeerInfinity/ap-nes-maze-engine`, `branch = release`):
+  an orphan branch of built files only (`engine.nes`, `engine.layout.json`, `release.json`), one commit per engine
+  `main` commit, written by that repo's CI after its differential. `nesRom/romImage.js` writes a world into it and
+  refuses an `engine.layout.json` it does not know (`KNOWN_ENGINE_LAYOUTS`), so a pointer bump to a new engine version
+  is a converter change too.
+- `vendor/seedling/` (the Seedling AS3 source, `PeerInfinity/Seedling`) is pinned at the default build's source commit;
+  `scripts/procgen/check-seedling-source-pin.mjs` holds the two together, so a pin move there is a rebuild question.
+- `frontend/modules/flashPanel/wasm/` (the SWFRecomp Seedling builds, `PeerInfinity/seedling-wasm`): its pointer is
+  pinned by a CI gate, so a bump is a pins re-record; sessions ask the maintainer first.
+
+`frontend/modules/swfRecompilerPanel/browser/` (SWFRecomp-CC's built in-browser recompiler page,
+`PeerInfinity/swfrecomp-browser`, latest release only, ~5 MB, driven by the SWF Recompiler panel) IS a plain pointer
+bump: `check-seedling-source-pin.mjs` row (iv) holds only that its `release.json` `source.commit` names the full
+SWFRecomp-CC commit the release was built from. It need not equal the wasm builds' `source.recompiler`, which each build
+names in `builds.json` (row (iv-r)); ⚖ the maintainer 2026-11-30, slice pin-row-iv-relax. So moving it to another
+stamped release is a pointer bump, and moving the wasm build forces no re-release.
 
 ## Paths outside this repository
 
@@ -46,7 +69,7 @@ relative to its root.
 
 ## Where session records live
 
-The Claude Code sessions' plans are in [`CC/docs/plans/`](CC/docs/plans/README.md). The reports of cloud sessions
+The Claude Code sessions' active plans live in the maintainer's local, gitignored plans directory; [`CC/docs/plans/`](CC/docs/plans/README.md) is the archive of older tracked plans. The reports of cloud sessions
 are in the history repo, [`PeerInfinity/Archipelago-CC-history`](https://github.com/PeerInfinity/Archipelago-CC-history),
 at the same relative paths they had here (`CC/docs/cloud-reports/<slice>.md`); see
 [`CC/docs/cloud-reports/README.md`](CC/docs/cloud-reports/README.md) for how a report gets there. Keep a clone of it at

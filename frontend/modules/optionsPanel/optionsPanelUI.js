@@ -1105,9 +1105,12 @@ export class OptionsPanelUI {
     if (typeof entry.spec.maximum === 'number') input.max = String(entry.spec.maximum);
     input.value = value === undefined || value === null ? '' : String(value);
     input.addEventListener('change', () => {
-      const { ok, value: num } = coerceNumber(entry.spec, input.value);
+      const { ok, value: num, clamped } = coerceNumber(entry.spec, input.value);
       if (!ok) { input.classList.add('invalid'); return; }
       input.classList.remove('invalid');
+      // ⛓ seedling-checkpoints-leftovers — an entry past the schema's minimum / maximum is stored as that bound; the
+      // box shows what is stored.
+      if (clamped) input.value = String(num);
       this.handleSchemaSettingChange(entry.key, num);
     });
     group.appendChild(input);

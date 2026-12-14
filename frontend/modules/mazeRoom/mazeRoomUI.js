@@ -176,6 +176,22 @@ export function nesFallbackNotice(refusal) {
     return `NES view unavailable: room ${first.room} uses ${first.feature}`
         + `${rooms > 1 ? ` (and ${rooms - 1} more room/feature pair${rooms > 2 ? 's' : ''})` : ''}; showing the JS view.`;
 }
+/**
+ * ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 f8763ea4 Q2 "Next load + notice", dba091b1 Q1): the panel's
+ * "Runtime" chooser writes MAZE_VIEW_SETTING, and a change still takes effect at the NEXT region load. Meanwhile
+ * one line says what will happen. `setting` = the setting's value now (however it changed: the chooser, the Settings
+ * panel, a tutorial), `showing` = the view on screen ('nes' while the NES view is up, else 'js'). null when they
+ * agree, while a region load is switching (`syncing`), and when the setting says nes but the last NES build was
+ * refused (`fallback`: the fallback notice already says why the JS view shows).
+ */
+export const MAZE_VIEW_PENDING_CLASS = 'maze-room-view-pending';
+export const MAZE_VIEW_LABELS = Object.freeze({ js: 'JS', nes: 'NES' });
+export function mazeViewNotice({ setting, showing, syncing = false, fallback = false }) {
+    const want = setting === 'nes' ? 'nes' : 'js';
+    if (syncing || want === showing) return null;
+    if (want === 'nes' && fallback) return null;
+    return want === 'nes' ? 'NES view starts at the next region' : 'NES view ends at the next region';
+}
 // Display / view settings: the view row's toggles, Edit mode and the
 // sections' folds.
 const LS_VIEW_KEY = 'mazeRoom_view';
@@ -191,12 +207,19 @@ export const PLAYBACK_BOT_COMPONENT = 'playbackBotPanel';
  * (opened); an id in neither is at its default.
  */
 export const MAZE_SECTION_DEFAULT_OPEN = Object.freeze({
+    // ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 dba091b1 Q2/Q3): "Runtime" in both views, folded; in the NES
+    // view "NES ROM" open and "Keys" folded.
+    runtime: false,
+    nesRom: true,
+    nesKeys: false,
     mana: true,
     actionQueue: true,
     play: false,
     edit: false,
     rules: false,
 });
+/** ⛓ S6b: the NES view's sections under its screen, in order (the JS view's are `_renderNow`'s). */
+export const MAZE_NES_SECTIONS = Object.freeze(['nesRom', 'nesKeys', 'runtime']);
 /** ⚖ open question B (S1): the maze's markers over the Seedling art. */
 const SEEDLING_MARKER_ALPHA = 0.8;
 
@@ -255,6 +278,10 @@ export class MazeRoomUI {
         this._nesView = null;
         this._nesNotice = null;
         this._viewSync = null;
+        // ⛓ S6b: the view setting's value now (the chooser and the pending notice read it); kept by
+        // `_subscribeToViewSetting`, re-read at each syncView.
+        this._viewSetting = 'js';
+        this._unsubViewSetting = null;
         // Per-location pickup truth in playback mode. Tracks which
         // AP-canonical location names have been checked, so the
         // renderer can hide the item sprite for THIS tile when it's
@@ -497,6 +524,7 @@ export class MazeRoomUI {
         this._subscribeToActiveSubstrate();
         this._subscribeToRulesData();
         this._subscribeToRulesPending();
+        this._subscribeToViewSetting();
 
         // If a maze:loadRegion event was published before this panel
         // mounted, the index.js handler buffered the payload. Pick it
@@ -1850,6 +1878,73 @@ export class MazeRoomUI {
     }
 
     /**
+     * ⛓ S6b: follow MAZE_VIEW_SETTING however it changes (the Runtime chooser, the Settings panel, a tutorial's
+     * setSetting / restoreSettings, a session override cleared): the chooser shows it and the pending notice
+     * compares it with the view on screen. It never switches the view: that is the next region load's (syncView).
+     */
+    _subscribeToViewSetting() {
+        if (!eventBus?.subscribe) return;
+        const handler = (data) => {
+            if (data?.key !== MAZE_VIEW_SETTING && data?.key !== '*') return;
+            this._refreshViewSetting();
+        };
+        eventBus.subscribe('settings:changed', handler, 'mazeRoom');
+        this._unsubViewSetting = () => eventBus.unsubscribe?.('settings:changed', handler, 'mazeRoom');
+        this._refreshViewSetting();
+    }
+
+    /** Re-read the effective view setting; re-render when it moved. Resolves when done (the in-app rows await it). */
+    async _refreshViewSetting() {
+        let v = 'js';
+        try { v = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+        v = v === 'nes' ? 'nes' : 'js';
+        if (this._destroyed || v === this._viewSetting) return;
+        this._viewSetting = v;
+        this.render();
+    }
+
+    /** The pending notice for what is on screen now (mazeViewNotice). */
+    _viewPendingNotice() {
+        return mazeViewNotice({
+            setting: this._viewSetting,
+            showing: this._nesView ? 'nes' : 'js',
+            syncing: !!this._viewSync,
+            fallback: !!this._nesNotice,
+        });
+    }
+
+    /**
+     * ⛓ S6b: the "Runtime" section's content: a JS / NES select bound to MAZE_VIEW_SETTING (saved, like the Settings
+     * panel's entry; the Seedling panel's Runtime row is the look). Picking one writes the setting and nothing else.
+     */
+    _renderRuntimeChooser() {
+        const row = document.createElement('label');
+        row.className = 'maze-room-runtime';
+        const name = document.createElement('span');
+        name.textContent = 'Runtime';
+        const select = document.createElement('select');
+        select.className = 'maze-room-runtime-select';
+        for (const v of MAZE_VIEWS) {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = MAZE_VIEW_LABELS[v];
+            select.appendChild(opt);
+        }
+        select.value = this._viewSetting;
+        select.addEventListener('change', () => this._chooseView(select.value));
+        row.appendChild(name);
+        row.appendChild(select);
+        return row;
+    }
+
+    /** Write the chosen view (saved). A persistent write clears a session override of the same value without an
+     *  event, so the effective value is re-read here too. */
+    async _chooseView(view) {
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view === 'nes' ? 'nes' : 'js'); } catch { /* keep */ }
+        await this._refreshViewSetting();
+    }
+
+    /**
      * Apply a region payload published via maze:loadRegion. Called by
      * the module-level handler when this panel is already mounted, and
      * (via constructor) on initial mount with any buffered payload.
@@ -1870,6 +1965,7 @@ export class MazeRoomUI {
         this._viewSync = (async () => {
             let want = 'js';
             try { want = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+            this._viewSetting = want === 'nes' ? 'nes' : 'js';
             if (want !== 'nes') {
                 if (this._nesView || this._nesNotice) {
                     this._closeNesView();
@@ -1894,7 +1990,11 @@ export class MazeRoomUI {
                 this._closeNesView();
                 this.render();
             }
-        })().finally(() => { this._viewSync = null; });
+        })().finally(() => {
+            this._viewSync = null;
+            // ⛓ S6b: the pending notice is hidden while a load switches; show what holds now.
+            if (!this._destroyed && this._viewPendingNotice()) this.render();
+        });
         return this._viewSync;
     }
 
@@ -2046,6 +2146,7 @@ export class MazeRoomUI {
     destroy() {
         this._destroyed = true;
         this._closeNesView();
+        if (this._unsubViewSetting) { this._unsubViewSetting(); this._unsubViewSetting = null; }
         if (this._unsubSnapshot) { this._unsubSnapshot(); this._unsubSnapshot = null; }
         if (this._unsubPlaybackSnapshot) { this._unsubPlaybackSnapshot(); this._unsubPlaybackSnapshot = null; }
         if (this._unsubDiscoveryMode) { this._unsubDiscoveryMode(); this._unsubDiscoveryMode = null; }
@@ -2122,9 +2223,28 @@ export class MazeRoomUI {
     _renderNow() {
         if (!this.rootElement) return;
         this.rootElement.innerHTML = '';
+        const pending = this._viewPendingNotice();
+        const pendingEl = () => {
+            const el = document.createElement('div');
+            el.className = MAZE_VIEW_PENDING_CLASS;
+            el.textContent = pending;
+            return el;
+        };
         // ⛓ S5: the NES view replaces the map and the JS engine's controls (one view at a time).
+        // ⛓ S6b (⚖ the maintainer 2026-12-14 f8763ea4, dba091b1 Q2): the NES screen first; under it the pending notice
+        // and the sections MAZE_NES_SECTIONS: "NES ROM" (the bar, status and message lines), "Keys", "Runtime".
         if (this._nesView) {
-            this.rootElement.appendChild(this._nesView.rootElement);
+            const v = this._nesView;
+            this.rootElement.appendChild(v.rootElement);
+            if (pending) this.rootElement.appendChild(pendingEl());
+            const content = {
+                nesRom: ['NES ROM', v.controlsElement],
+                nesKeys: ['Keys', v.keysElement],
+                runtime: ['Runtime', () => this._renderRuntimeChooser()],
+            };
+            for (const id of MAZE_NES_SECTIONS) {
+                this.rootElement.appendChild(this._renderCollapsibleSection(id, content[id][0], content[id][1]));
+            }
             return;
         }
         if (this._nesNotice) {
@@ -2141,6 +2261,11 @@ export class MazeRoomUI {
         this.rootElement.appendChild(this._renderMaze());
         this.rootElement.appendChild(this._renderViewToggles());
         this.rootElement.appendChild(this._renderStatusLine());
+        // ⛓ S6b (⚖ dba091b1 Q3): the pending notice, then "Runtime", the first section, right under the status line.
+        if (pending) this.rootElement.appendChild(pendingEl());
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'runtime', 'Runtime', () => this._renderRuntimeChooser(),
+        ));
         const thingEl = this._renderThingReading();
         if (thingEl) this.rootElement.appendChild(thingEl);
         const manaEl = this._renderManaDisplay();
