@@ -486,6 +486,19 @@ export function getSeedlingWasmSolveServices() {
   return seedlingPlaybackControllers.map((c) => c?.wasmSolveService?.() ?? null).filter(Boolean);
 }
 
+/** ⛓ UI HANDOVER (slice seedling-solve-ahead-ui-handover) — each wasm engine's AHEAD service (marked `isAhead`). */
+export function getSeedlingWasmAheadServices() {
+  return seedlingPlaybackControllers.map((c) => c?.wasmAheadService?.() ?? null).filter(Boolean);
+}
+
+/** ⛓ UI HANDOVER — the level the wasm game is in (the first engine that knows), or null. */
+export function getSeedlingWasmLiveLevel() {
+  for (const c of seedlingPlaybackControllers) {
+    try { const l = c?._wasmEngine?.liveLevel?.(); if (Number.isInteger(l)) return l; } catch { /* not built */ }
+  }
+  return null;
+}
+
 /** ⛓ SOLVE AHEAD — the wasm engines' ahead chains with their engines' stats (rows and diagnostics; read-only). */
 export function getSeedlingWasmAheadChains() {
   return seedlingPlaybackControllers.map((c) => {
@@ -641,7 +654,11 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     // ⛓ S2 — "solving…" (and a decline / a retry) reaches the bot's status line.
     onWalkNote: (e) => getModuleEventBus()?.publish?.(PLAYBACK_WALK_NOTE_EVENT, e),
     // ⛓ SOLVE AHEAD — the chain's events, on the bus (rows and the panel read them).
-    onAheadEvent: (e) => getModuleEventBus()?.publish?.(SOLVE_AHEAD_EVENT, e),
+    onAheadEvent: (e) => {
+      getModuleEventBus()?.publish?.(SOLVE_AHEAD_EVENT, e);
+      // ⛓ UI HANDOVER (slice seedling-solve-ahead-ui-handover) — and the Solver section switches to an adopted ahead solve
+      try { activePanelInstance?.onSolveAheadEvent?.(e); } catch { /* display only */ }
+    },
     // ⛓ SOLVE AHEAD — the bot's last route, for a runtime that comes up after it was published.
     getLastPlan: () => lastBotPlan,
     // ⛓ SOLVE AHEAD — the region glue re-boots the JS page on every arrival it owns (`_beginArrival`'s teleport).
