@@ -32,7 +32,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_location("Question 06", player),
-        Has('What Sam Tully told me', 1)
+        Has('What the fisherman told me', 1)
     )
 
     world.set_rule(
@@ -42,12 +42,12 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_location("Question 08", player),
-        HasAll('What Mr. Prout told me', 'What the landlord of the Anchor told me', 'What the potboy told me')
+        HasAll("What the Collector's clerk told me", 'What the landlord of the Anchor told me', 'What the potboy told me')
     )
 
     world.set_rule(
         multiworld.get_location("Question 09", player),
-        Has("Dr. Hume's note", 1)
+        Has("The physician's note", 1)
     )
 
     world.set_rule(
@@ -87,22 +87,22 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_location("Question 17", player),
-        Has('What Mrs. Finch told me', 1)
+        Has("What the Collector's housekeeper told me", 1)
     )
 
     world.set_rule(
         multiworld.get_location("Question 19", player),
-        HasAll('What Mr. Odell told me', 'What the potboy told me')
+        HasAll('What the harbour-master told me', 'What the potboy told me')
     )
 
     world.set_rule(
         multiworld.get_location("Question 20", player),
-        HasAll('The harbour log, Tuesday night', 'What Mr. Prout told me', 'What the landlord of the Anchor told me', 'What the potboy told me')
+        HasAll('The harbour log, Tuesday night', "What the Collector's clerk told me", 'What the landlord of the Anchor told me', 'What the potboy told me')
     )
 
     world.set_rule(
         multiworld.get_location("Question 21", player),
-        HasAll("Dr. Hume's note", 'The harbour log, Tuesday night', 'The night watch book', 'What Mr. Prout told me', 'What Mrs. Finch told me', 'What the baker told me', 'What the landlord of the Anchor told me', 'What the potboy told me')
+        HasAll('The harbour log, Tuesday night', 'The night watch book', "The physician's note", "What the Collector's clerk told me", "What the Collector's housekeeper told me", 'What the baker told me', 'What the landlord of the Anchor told me', 'What the potboy told me')
     )
 
     world.set_rule(

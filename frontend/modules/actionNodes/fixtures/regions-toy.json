@@ -27,8 +27,11 @@
   },
   "travel": {
     "start": "town",
-    "cost": 1,
-    "between": [ { "a": "quay", "b": "yard", "cost": 2 }, { "a": "town", "b": "yard", "cost": 3 } ]
+    "exits": [
+      { "from": "town", "to": "quay", "cost": 1 }, { "from": "quay", "to": "town", "cost": 1 },
+      { "from": "quay", "to": "yard", "cost": 2 }, { "from": "yard", "to": "quay", "cost": 2 },
+      { "from": "town", "to": "yard", "cost": 3 }, { "from": "yard", "to": "town", "cost": 3 }
+    ]
   },
   "boons": {
     "extra-hour": { "name": "An Extra Hour", "count": 1, "gives": { "mana": 1 } },

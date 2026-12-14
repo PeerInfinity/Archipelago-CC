@@ -14,7 +14,8 @@
  * ── The steps ──────────────────────────────────────────────────────────────
  *   1. `lookRecipes(input, built, frames)`: which looks the packed world needs and where each comes from.
  *      Fixed looks: floor, wall, exit, entrance (background) and player (sprite). Then one per gate overlay
- *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none), one per AP item
+ *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none, except on an exit or a
+ *      location cell: the blocked fill, S4b), one per AP item
  *      and one per location (the item its cell shows). Items, locations and the player are SPRITES; the rest
  *      are background. Equal recipes share one look.
  *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
@@ -207,14 +208,44 @@ function itemRecipe(itemId, itemLib, frames, what) {
     return colourRecipe('sprite', hints.color, firstLetter(hints.label), what, !hasRow);
 }
 
-/** A gate's look, or null for a plain logic gate (the maze paints no tile for one; mazeRoomRender §5). */
-function gateRecipe(def, frames, what) {
+/**
+ * The look of a CLOSED plain logic gate that sits on an exit or a location cell (slice S4b). Both are flat fills in a
+ * `COLORS` state signal, no letter, no art key (⚖ Q6: a flat fill; the maze draws neither from art either).
+ * - On an exit (⚖ Robert ad072db1 Q-A): mazeRoomRender drawWorld fills such an exit with `COLORS.exitBlocked` while
+ *   the gate is closed and draws the exit once it is cleared (the `isExit && exitVisible && isLogicGate && gateClosed`
+ *   branch).
+ * - On a location cell (⚖ Robert a319ab15, "Red letter, fold into S4b"): drawWorld draws a 2 px
+ *   `COLORS.locationBlocked` border there. The NES does NOT draw an outline (a drawn shape); the cell is a flat fill in
+ *   that colour UNDER the location's sprite, so it shows through the sprite's cut-out letter (a red letter), and as the
+ *   whole cell once the location's sprite is hidden (checked) while the gate is still closed.
+ * Being a gate look, the engine draws it only while the gate is closed and the cell beneath (exit, entrance or floor)
+ * once it opens, redrawn in the next vblank (engine 0.4.0 `cell_look` / `redraw_gates`). Today the two colours are
+ * the same hex, so the two uses share one look id.
+ */
+export const EXIT_BLOCKED_THING = 'exitBlocked';
+export const LOCATION_BLOCKED_THING = 'locationBlocked';
+export function exitBlockedRecipe(what) {
+    return colourRecipe('bg', COLORS[EXIT_BLOCKED_THING], null, what);
+}
+export function locationBlockedRecipe(what) {
+    return colourRecipe('bg', COLORS[LOCATION_BLOCKED_THING], null, what);
+}
+
+/**
+ * A gate's look. A plain logic gate has none (the maze paints no tile for one; mazeRoomRender §5), unless it is on an
+ * exit (`on === 'exit'`) or a location cell (`on === 'location'`): then the blocked fills above.
+ */
+function gateRecipe(def, frames, what, on = null) {
     if (isConceptGate(def)) {
         const art = frames?.gate?.get(def.concept);
         if (art) return artRecipe('bg', art.key, art.frame, what);
         return colourRecipe('bg', def.color ?? DEFAULT_CONCEPT_GATE_COLOUR, firstLetter(def.symbol), what);
     }
-    if (def?.clear_set_type === 'rule') return null;
+    if (def?.clear_set_type === 'rule') {
+        if (on === 'exit') return exitBlockedRecipe(what);
+        if (on === 'location') return locationBlockedRecipe(what);
+        return null;
+    }
     return colourRecipe('bg', def?.color ?? DEFAULT_DOOR_COLOUR, firstLetter(def?.symbol), what);
 }
 
@@ -250,11 +281,17 @@ export function lookRecipes(input, built, frames = null) {
             : colourRecipe(f.layer, colour, null, f.name), f.name);
     }
 
+    // the exit and location cells, from the tables packWorld writes the EXIT / LOCATION overlays from (so the engine
+    // sees the same cells); an exit wins, as in drawWorld (its location border is skipped on an exit)
+    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
+    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${c.room}|${c.x},${c.y}`));
     const gateLook = new Map();
     for (const [room, list] of built.gatesByRoom) {
         const world = input.rooms.get(room);
         for (const g of list) {
-            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`);
+            const at = `${room}|${g.x},${g.y}`;
+            const on = exitCells.has(at) ? 'exit' : locationCells.has(at) ? 'location' : null;
+            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`, on);
             gateLook.set(`${room}|${g.x},${g.y}|${g.obstacleId}`, r ? add(r, `${room} (${g.x},${g.y}) ${g.obstacleId}`) : 0);
         }
     }
@@ -509,20 +546,38 @@ export function checkSpriteBudget(cells) {
     if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
 }
 
-// ── the hud strip (S3d) ─────────────────────────────────────────────────
+// ── the room height limit (S3d) and the pause menu (S6) ────────────────
 
 /**
- * Engine 0.4.0 draws the held items (the hud) as sprites in a strip below the room, from tile row 24
- * (engine.layout.json `hud.tile_y`); the room's top-left cell is at tile (2, 2) and a cell is 2 tiles,
- * so a room may be at most (24 − 2) / 2 = 11 cells tall, and then no room sprite shares a scanline
- * with the strip. romDoorsHud.test.js holds this equal to the release's layout.
+ * Engine 0.4.0 drew the held items as sprites in a strip below the room, from tile row 24; the room's top-left cell
+ * is at tile (2, 2) and a cell is 2 tiles, so a room was limited to (24 − 2) / 2 = 11 cells tall. Engine 0.6.0
+ * removed the strip (the pause menu replaced it, ⚖ the maintainer 2026-12-13 6fe6f0b0 Q2), and the limit is KEPT
+ * as it is by that ruling: relaxing it would be a change of its own (the screen would take 14).
  */
 export const HUD_ROOM_MAX_HEIGHT = 11;
 
-/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT (it would reach the hud strip). @param rooms `Map<room, {height}>` */
+/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
 export function checkHudStrip(rooms) {
     const bad = [...rooms].filter(([, w]) => w.height > HUD_ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room reaches the hud strip (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES screen layout (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+}
+
+/**
+ * Engine 0.6.0's pause menu (engine.layout.json `menu`: rows × per_row slots) shows one look per held item id. A
+ * world with more item ids that have a look than the menu has slots is refused by name (the menu would drop
+ * kinds). romMenu.test.js holds MENU_SLOTS equal to the release's layout.
+ */
+export const MENU_SLOTS = 6 * 7;
+
+/** @param itemLook `Uint8Array` by item id (lookRecipes) @param names `Map<id, name>` or null */
+export function checkMenuCapacity(itemLook, names = null) {
+    const ids = [];
+    for (let id = 1; id < itemLook.length; id++) if (itemLook[id]) ids.push(id);
+    if (ids.length > MENU_SLOTS) {
+        const over = ids.slice(MENU_SLOTS).map((id) => names?.get(id) ?? `item ${id}`);
+        throw new NesArtError(`nesRom chr: the pause menu cannot show every item kind: ${ids.length} items have a look, `
+            + `the menu has ${MENU_SLOTS} slots. Would not show (${over.length}): ${over.join(', ')}`, { items: ids.length, slots: MENU_SLOTS });
+    }
 }
 
 // ── all together ─────────────────────────────────────────────────────────
@@ -542,6 +597,7 @@ export function buildArt(input, built, sources) {
     }
     checkSpriteBudget(located);
     checkHudStrip(input.rooms);
+    checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])));
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
     for (const look of r.looks) look.pixels = renderLook(look, sources.font, flat);

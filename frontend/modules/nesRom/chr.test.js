@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
-    HUD_ROOM_MAX_HEIGHT, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
+    HUD_ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
     parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
@@ -154,6 +154,41 @@ describe('the looks (⚖ Q6: art key, else colour + letter)', () => {
         expect(doorColours.size).toBe(doorRows.size);
     });
 
+    it('a plain logic gate on an exit (COLORS.exitBlocked) or a location cell (COLORS.locationBlocked) has a flat blocked look, no letter; elsewhere none (S4b)', () => {
+        const flatHex = (c) => `#${parseCssColour(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        const seen = { onExit: 0, onLocation: 0, elsewhere: 0, worldsWithOne: 0 };
+        for (const p of [...WORLDS, 'concept_maze/AP_1']) {
+            const { input, built, art } = artOf(load(p));
+            const byId = new Map(art.looks.map((l) => [l.id, l]));
+            const exits = new Set(built.exitTable.exits.map((e) => `${e.region}|${e.x},${e.y}`));
+            const locations = new Set([...built.locationCells.values()].map((c) => `${c.room}|${c.x},${c.y}`));
+            const flat = flatColourMap(art.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour));
+            let here = 0;
+            for (const [room, list] of built.gatesByRoom) {
+                for (const g of list) {
+                    const row = input.rooms.get(room).obstacleLib?.[g.obstacleId];
+                    if (row?.clear_set_type !== 'rule' || row.concept) continue;
+                    const id = art.gateLook.get(`${room}|${g.x},${g.y}|${g.obstacleId}`);
+                    const where = `${p} ${room} (${g.x},${g.y}) ${g.obstacleId}`;
+                    const at = `${room}|${g.x},${g.y}`;
+                    const colour = exits.has(at) ? COLORS.exitBlocked : locations.has(at) ? COLORS.locationBlocked : null;
+                    if (!colour) { expect(id, where).toBe(0); seen.elsewhere += 1; continue; }
+                    const look = byId.get(id);
+                    expect([look?.layer, look?.source, look?.colour, look?.letter], where).toEqual(['bg', 'colour', colour, null]);
+                    expect([art.fixed.exit, art.fixed.floor], `${where}: not the exit's or the floor's own look`).not.toContain(id);
+                    // a flat fill of the quantised colour: every pixel, no cut-out
+                    expect(new Set(look.pixels), where).toEqual(new Set([flat.get(flatHex(colour))]));
+                    seen[exits.has(at) ? 'onExit' : 'onLocation'] += 1; here += 1;
+                }
+            }
+            if (here) seen.worldsWithOne += 1;
+        }
+        // both cases are exercised (topdown carries both, concept_maze exits); the counts are in the as-built
+        expect(seen.onExit).toBeGreaterThan(0);
+        expect(seen.onLocation).toBeGreaterThan(0);
+        expect(seen.worldsWithOne).toBeGreaterThan(1);
+    });
+
     it('an art frame is used for a look whose art key it is: 16×16, nearest-scaled, quantised; alpha < 128 is see-through', () => {
         const rules = load('procgen_maze/AP_1');
         const input = readMazeRules(rules, '1');
@@ -268,9 +303,18 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkHudStrip refuses, by name, a room that reaches the hud strip (S3d)', () => {
+    it('checkHudStrip refuses, by name, a room taller than the kept limit (S3d; kept by ruling in S6)', () => {
         expect(() => checkHudStrip(new Map([['ok', { height: HUD_ROOM_MAX_HEIGHT }]]))).not.toThrow();
         expect(() => checkHudStrip(new Map([['ok', { height: 1 }], ['tall', { height: HUD_ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room reaches the hud strip \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+            .toThrow(new RegExp(`a room is too tall for the NES screen layout \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+    });
+
+    it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {
+        const fits = new Uint8Array(MENU_SLOTS + 1).fill(1); fits[0] = 0;
+        expect(() => checkMenuCapacity(fits)).not.toThrow();
+        const over = new Uint8Array(MENU_SLOTS + 3).fill(1); over[0] = 0; over[1] = 0; // id 1 has no look: not counted
+        const names = new Map(Array.from({ length: MENU_SLOTS + 2 }, (_, i) => [i + 1, `it${i + 1}`]));
+        expect(() => checkMenuCapacity(over, names))
+            .toThrow(new RegExp(`${MENU_SLOTS + 1} items have a look, the menu has ${MENU_SLOTS} slots\\. Would not show \\(1\\): it${MENU_SLOTS + 2}$`));
     });
 });

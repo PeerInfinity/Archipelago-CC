@@ -83,7 +83,7 @@ import { REPO, gateRoster } from './gateRoster.js';
 import { browserShardsRan } from './ciDocsOnly.js';
 import {
     findRun, gateLogs, gateVerdicts, jobLogById, parseGateLines, parseSummaries, runById,
-    runJobs, suiteJobs, sumSummaries,
+    runJobs, skippedSuiteRefusal, suiteJobs, sumSummaries,
 } from './ciSummary.js';
 import { readStandingValues } from './standingValues.js';
 
@@ -270,7 +270,8 @@ while (run.status !== 'completed' && !jobDone()) {
         process.exit(3);
     }
     await new Promise((r) => setTimeout(r, 30_000));
-    run = findRun(sha);
+    /** ⛔ A NAMED run is re-read by its id: `findRun` would swap in the SHA's newest. */
+    run = RUN_ID ? runById(RUN_ID) : findRun(sha);
     if (suiteArm) suite = suiteJobs(runJobs(run));
 }
 /**
@@ -409,6 +410,10 @@ if (GATE) {
 if (suite.layout === 'none') {
     console.error(`run ${run.databaseId} (${run.conclusion}) has no JavaScript Unit Tests job at all`);
     process.exit(4);
+}
+{
+    const refusal = skippedSuiteRefusal(run, suite);
+    if (refusal) { console.error(refusal.message); process.exit(refusal.exit); }
 }
 if (suite.missing.length) {
     console.error(`run ${run.databaseId} (${run.conclusion}) — the suite is INCOMPLETE, so no sum is `

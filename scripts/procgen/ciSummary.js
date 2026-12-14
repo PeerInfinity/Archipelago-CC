@@ -45,7 +45,35 @@ export const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 export function runById(id) {
     const r = JSON.parse(ghApi(`repos/${CI_REPO}/actions/runs/${id}`));
     return { databaseId: r.id, headSha: r.head_sha, status: r.status,
-        conclusion: r.conclusion, createdAt: r.created_at };
+        conclusion: r.conclusion, createdAt: r.created_at, event: r.event,
+        headBranch: r.head_branch };
+}
+
+/** ⛓ The suite reader's exit code for "this run carries no such answer". */
+export const EXIT_NO_ANSWER = 4;
+
+/**
+ * ⛓ js-tool-fixes-d2-summary — **A NAMED RUN WHOSE SUITE WAS SKIPPED.** `--run=`
+ * may name a run whose whole `JavaScript Unit Tests` family was skipped: a
+ * `train_only` dispatch, or a main push the same-SHA guard found already green.
+ * Such a run carries no suite numbers, so the reader refuses BY NAME (exit 4)
+ * and points at the by-SHA reader, which passes such runs over (`pickSuiteRun`).
+ * Before this, the split arm read `suite.slow` (null) and crashed.
+ * Pure. `null` when the suite was not skipped.
+ *
+ * @param {object} run  `runById`'s shape (event, headBranch may be absent)
+ * @param {{skipped: boolean}} suite  `suiteJobs`' answer for that run
+ * @returns {{exit: number, message: string}|null}
+ */
+export function skippedSuiteRefusal(run, suite) {
+    if (!suite?.skipped) return null;
+    const where = [run.event ?? 'unknown event', run.headBranch ? `on ${run.headBranch}` : null]
+        .filter(Boolean).join(' ');
+    return { exit: EXIT_NO_ANSWER,
+        message: `run ${run.databaseId} (${where}, ${run.conclusion ?? run.status}): its JavaScript `
+            + 'Unit Tests jobs were SKIPPED (a train_only dispatch, or a main push the same-SHA '
+            + 'guard found already green), so it carries no suite numbers; the suite answer at '
+            + `this SHA: node scripts/procgen/ci-vitest-summary.mjs ${run.headSha}` };
 }
 
 /**

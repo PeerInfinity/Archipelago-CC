@@ -37,7 +37,7 @@
  * Node only (the adapter imports jsnes); no browser, no box lock.
  */
 import { createHash } from 'node:crypto';
-import { createNesEmulator, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
+import { createNesEmulator, loadJsnes, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import {
@@ -53,6 +53,9 @@ import {
 } from './jsReference.mjs';
 import { planLeg, sphereOrder } from './sphereWalk.mjs';
 import { nesArtSourcesSync } from './nesArt.mjs';
+
+// jsnes is loaded once, asynchronously (nesEmulator.js: no static import, so a page can use the vendored copy).
+await loadJsnes();
 
 export const TAPE_GAME = 'apnes-maze';
 export const TAPE_VERSION = 1;
@@ -151,7 +154,7 @@ export function buildWorld({ engine, layout, rules, mutant = null, art = null })
  * One boot of the ROM with its references. `exits`: 'vanilla-arrive' (answer every exit
  * with ARRIVE at resolveMazeArrival's cell), 'cycle' (ARRIVE, STAY, PARK+ARRIVE in turn)
  * or 'manual' (the caller answers). `vanilla`: no host attaches (spec §8).
- * `onFrame(frameBuffer)`: passed to the emulator (romDoorsHud.test.js reads the screen).
+ * `onFrame(frameBuffer)`: passed to the emulator (romDoorsHud.test.js reads the screen); `emu`: other emulator options.
  */
 export function createRig(world, o = {}) {
     const { built, rom, layout: L } = world;
@@ -170,7 +173,8 @@ export function createRig(world, o = {}) {
     const MBO = num(L.mailbox.offset), DBG = num(L.debug_mirror.offset);
     const H = built.scan.header;
 
-    const emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined); // onFrame: the pixel tests read the screen
+    // onFrame: the pixel tests read the screen; o.emu: more emulator options (S6: clipToTvSize)
+    const emu = createNesEmulator(rom, { ...(o.emu ?? {}), ...(o.onFrame ? { onFrame: o.onFrame } : {}) });
     const mb = (off) => emu.readMem(SPACE_PRG_RAM, MBO + off);
     const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
     const mb32 = (off) => (mb16(off) | (mb16(off + 2) << 16)) >>> 0;

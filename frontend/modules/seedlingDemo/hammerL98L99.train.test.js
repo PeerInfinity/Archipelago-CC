@@ -36,6 +36,7 @@ import {
 } from './solverBot.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
+import { withPhasePartialPrefix } from './phasePartialPrefix.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -131,7 +132,10 @@ describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the 
 });
 
 describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () => {
-    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', async () => {
+    // ⛓ BEFORE pin: recorded with `PHASE_PARTIAL_PREFIX` OFF (it ships ON since the PHASE_PARTIAL_PREFIX flip). OFF, the
+    // PHASE arm keeps a partial stall that walks into `lavachain@80,64` and the run dies at t484; ON, that stall is refused
+    // before it is driven (the next row). The flip's own effect is measured by its sweeps and survey.
+    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', () => withPhasePartialPrefix(false, async () => {
         const off = await solveStep(228);
         expect(off.ok).toBe(false);
         expect(off.message).toMatch(/whether lavarunner lavarunner@176,64 is on screen at tick 496 depends on where inside/);
@@ -141,6 +145,14 @@ describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () =
             + 'lavachain@80,64 at t394, lavachain@80,64 at t414, lavachain@80,64 at t484)');
         expect(death.obstacle).toEqual({ kind: 'death', id: 'lavachain@80,64' });
         expect(death.deaths).toHaveLength(1);
+    }), 120000);
+
+    it('LINE_STANCE OFF at the defaults (PHASE_PARTIAL_PREFIX ON): the lavachain stall is refused before it is driven, '
+        + 'so the ladder refuses by name with no death', async () => {
+        const off = await solveStep(228);
+        expect(off.ok).toBe(false);
+        expect(off.message).toMatch(/the combat ladder is EXHAUSTED\. The corridor passes through danger at \(88\.4,86\.5\) — hazard:lavachain@80,64/);
+        expect(off.message).not.toMatch(/the player DIED/);
     }, 120000);
 
     it('LINE_STANCE ON: solved hitless, and the same plan with both new switches on', async () => {

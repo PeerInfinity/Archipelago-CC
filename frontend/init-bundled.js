@@ -65,6 +65,7 @@ import { incrementFileCounter, addFileError } from './app/initialization/fileLoa
 // ============================================================================
 import * as modulesModule from './modules/modules/index.js';
 import * as quickLaunchModule from './modules/quickLaunch/index.js';
+import * as mobileLayoutModule from './modules/mobileLayout/index.js';
 import * as miniPanelsModule from './modules/miniPanels/index.js';
 import * as checksPanelModule from './modules/checksPanel/index.js';
 import * as tutorialsModule from './modules/tutorials/index.js';
@@ -180,6 +181,7 @@ import './modules/tests/testCases/cloudberrySubstrateTests.js';
 import './modules/tests/testCases/cloudberryLoopModeTests.js';
 import './modules/tests/testCases/cloudberryBuildTests.js';
 import './modules/tests/testCases/noiz2saSubstrateTests.js';
+import './modules/tests/testCases/nesMazePanelTests.js';
 import './modules/tests/testCases/jtaSubstrateWrapperTests.js';
 import './modules/tests/testCases/omsiSubstrateWrapperTests.js';
 import './modules/tests/testCases/jtaBalanceTests.js';
@@ -218,6 +220,7 @@ import './modules/tests/testCases/labSetsListTests.js';
 import './modules/tests/testCases/labSelfContainedTests.js';
 import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/labMazeLibraryTests.js';
+import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';
 import './modules/tests/testCases/labEditLevelPickerTests.js';
@@ -230,6 +233,7 @@ window.__BUNDLED_TEST_CASES__ = true;
 const BUNDLED_MODULES = {
   modules: modulesModule,
   quickLaunch: quickLaunchModule,
+  mobileLayout: mobileLayoutModule,
   miniPanels: miniPanelsModule,
   checksPanel: checksPanelModule,
   tutorials: tutorialsModule,

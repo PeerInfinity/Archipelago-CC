@@ -14,8 +14,14 @@
 /** S1's placeholder engine feature list: the v1 features (plan §4). S2's layout JSON replaces it. */
 export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates', 'items_locations', 'exits']);
 
-/** The largest room the v1 engine shows: one NES screen of 16 px cells, no scrolling. */
-export const SCREEN_CELLS = Object.freeze({ width: 16, height: 15 });
+/**
+ * The largest room the NES engine shows, in 16 px cells, with no scrolling. The screen is 16 cells wide, but the
+ * engine draws a room from tile x = 2 and an emulator or TV crops the outer 8 px, so the 16th column would be lost:
+ * a room is at most 15 cells wide (⚖ the maintainer 2026-12-13 469f982b, "Cap at 15; wider waits for scrolling";
+ * before S6 this allowed 16 and the engine clipped the last column). A wider or taller room is refused as needing
+ * `scrolling`, which the NES engine does not support yet. (chr.js `checkHudStrip` keeps rooms to 11 cells tall.)
+ */
+export const SCREEN_CELLS = Object.freeze({ width: 15, height: 15 });
 
 /**
  * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
@@ -100,7 +106,7 @@ export function worldFeatures(sidecars) {
         }
         if (Number.isInteger(p.width) && Number.isInteger(p.height)
             && (p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height)) {
-            add('scrolling', `${p.width}×${p.height} is over one screen (${SCREEN_CELLS.width}×${SCREEN_CELLS.height})`);
+            add('scrolling', `${p.width}×${p.height} is over one screen (${SCREEN_CELLS.width}×${SCREEN_CELLS.height}); a room that needs scrolling is not supported on the NES`);
         }
         for (const [id, entry] of Object.entries(p.obstacleLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {

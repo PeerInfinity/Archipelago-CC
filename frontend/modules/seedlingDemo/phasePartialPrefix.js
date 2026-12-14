@@ -1,6 +1,6 @@
 /**
  * phasePartialPrefix — ⛓⛓⛓ SEEDLING HAMMER-PHASE L72→L73 LAVACHAIN: THE PHASE ARM'S `partial` STALL IS CERTIFIED ON
- * EVERY SAMPLE BEFORE THE DANGER IT STOPS AT (`PHASE_PARTIAL_PREFIX`, OFF).
+ * EVERY SAMPLE BEFORE THE DANGER IT STOPS AT (`PHASE_PARTIAL_PREFIX`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-04 (*"L72→L73 lavachain (Recommended)"*): the whole-game walk's next wall
  * after the axe-arc re-route, request `wasm-exit-72` `reach-exit (176,0)->L73` (re-measure-14 entries 39:3 / 39:4).
@@ -27,10 +27,11 @@
  * ⚖ No single-game constant: the rule reads the walk's own samples and the segment's own probe only.
  */
 
+/** ⚖ ON by default since the PHASE_PARTIAL_PREFIX flip (user, 2026-12-11: *"PHASE_PARTIAL_PREFIX flip prep"*, after the phase-partial-audit slice); `SEEDLING_PHASE_PARTIAL_PREFIX=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
 export const PHASE_PARTIAL_PREFIX = {
-    enabled: globalThis.process?.env?.SEEDLING_PHASE_PARTIAL_PREFIX === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PHASE_PARTIAL_PREFIX !== '0',
 };
-export const PHASE_PARTIAL_PREFIX_DEFAULT = false;
+export const PHASE_PARTIAL_PREFIX_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asked` partial candidates the prefix check ran on, `refused` those whose prefix billed a

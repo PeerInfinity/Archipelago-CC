@@ -14,7 +14,10 @@ import { NES_MASTER_RGB } from './chr.js';
 import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
 import { createEngine, engineArrive, engineInput, gateOpen } from './packedStepper.js';
 import { MB, ROM_STATE } from './apnesHost.js';
-import { createNesEmulator } from '../nesEmulator/nesEmulator.js';
+import { createNesEmulator, loadJsnes } from '../nesEmulator/nesEmulator.js';
+
+// jsnes is loaded once, asynchronously (nesEmulator.js: no static import, so a page can use the vendored copy).
+await loadJsnes();
 
 /** the engine's room origin (src/engine.c ROOM_OX/ROOM_OY, in tiles): every cell is one 16×16 attribute quadrant */
 export const ROOM_OX = 2;

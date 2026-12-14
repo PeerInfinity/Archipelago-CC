@@ -144,7 +144,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 165,
-            "count": 217,
+            "count": 218,
             "id": "probe"
         },
         {
@@ -250,6 +250,11 @@ export const INSTRUMENTS = frz({
         {
             "browser": 0,
             "count": 1,
+            "id": "verify"
+        },
+        {
+            "browser": 0,
+            "count": 1,
             "id": "walk"
         },
         {
@@ -259,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 548,
+        "blockStyle": 550,
         "browser": 237,
-        "cited": 299,
-        "files": 570,
+        "cited": 301,
+        "files": 572,
         "lineStyle": 22,
-        "withDocblock": 570,
-        "withFlags": 495
+        "withDocblock": 572,
+        "withFlags": 497
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -1078,6 +1083,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES rules-block-stoppers — DO KILLABLE OR MOBILE ENEMIES STOP A PUSHED BLOCK WHERE THE RULES LET THE CROSSING THROUGH?",
@@ -1767,6 +1776,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES offgrid-blockers — DOES A BLOCKER PLACED OFF THE 16 px GRID SPLIT WHAT THE CELL GRID CALLS ONE ROOM?",
@@ -1956,6 +1969,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES weapon-reach-census — ONCE THE GHOST SWORD IS HELD THE SPEAR CANNOT BE THRUST: WHICH \"SPEAR\" TARGET DOES THE SWING NOT REACH FROM WHERE THE THRUST DID?",
@@ -8109,6 +8126,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "seedlingDerivedRuleTable.js",
                     "name": "print-engine-closure"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "The `seedling_playthrough_maze` preset: Seedling's PLAYTHROUGH atlas, restricted to a growing list of levels, projected into the MAZE substrate (tile-primitives Stage 2, session tile-primitives-stage2-l15).",
@@ -8120,6 +8141,7 @@ export const INSTRUMENTS = frz({
             "category": "make",
             "citedBy": [
                 "docs/json/developer/procgen/gotchas.md",
+                "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
                 "docs/json/developer/procgen/seedling-derived-rules.md",
                 "docs/json/developer/procgen/seedling-editor.md"
@@ -8151,6 +8173,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "quiet"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
                 }
             ],
             "inheritedFlags": [
@@ -11877,6 +11905,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-cloudberry-touch-up — **THE ON-SCREEN ↑ AT A CLOUDBERRY DOOR, TAPPED MANY TIMES, MISSES COUNTED** (cloudberry P3a; P1b's one unexplained live miss: a touch ↑ at the end door that did not open the exit menu).",
             "path": "scripts/procgen/probe-cloudberry-touch-up.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "probe-rule-k-dstar-on.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
+            "path": "scripts/procgen/probe-rule-k-dstar-on.mjs"
         },
         {
             "argvHelpers": [
@@ -22695,6 +22752,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "regen",
             "citedBy": [
+                "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
                 "docs/json/developer/procgen/seedling-derived-rules.md"
             ],
@@ -22704,6 +22762,7 @@ export const INSTRUMENTS = frz({
                 "from",
                 "list",
                 "only",
+                "rule-k-dstar",
                 "write"
             ],
             "file": "regen-seedling.mjs",
@@ -22731,6 +22790,12 @@ export const INSTRUMENTS = frz({
                         "startsWith"
                     ],
                     "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
                 },
                 {
                     "how": [
@@ -25050,6 +25115,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "sweep-yield-table — **THE YIELD TABLE**: what pass 2 actually yields over a carved room, per skeleton kind, per room size, per seed, on BOTH substrates.",
             "path": "scripts/procgen/sweep-yield-table.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "verify",
+            "citedBy": [
+                "docs/json/developer/procgen/maze-lab.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures"
+            ],
+            "file": "verify-hand-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
+            "path": "scripts/procgen/verify-hand-rules.mjs"
         },
         {
             "argvHelpers": [],

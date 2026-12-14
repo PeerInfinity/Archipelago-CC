@@ -49,7 +49,7 @@ The sets you make in the Procgen Lab are kept in a separate browser database, `a
 
 The panel also lists the site's other IndexedDB databases, each with a **Clear** that deletes the whole database after it asks first:
 
-- **Seedling checkpoints** (`archipelago-cc-seedling-checkpoints`) are under **Your data**, in the *Flash Panel* group. The line counts the rooms, runs and checkpoints it holds, and its size. Clearing it empties the Flash Panel's Checkpoints table too. To clear only one room's checkpoints, use **Clear checkpoints** in the Flash Panel.
+- **Seedling checkpoints** (`archipelago-cc-seedling-checkpoints`) are under **Your data**, in the *Flash Panel* group. The line counts the rooms, runs and checkpoints it holds, and its size. The line under it shows the two limits from the Options panel, for example *Limits: keeps 3 runs per room and 3 rooms (Options: checkpoint runs kept per room, checkpoint rooms kept).* A limit of 0 reads *every run per room* or *every room*. If the settings cannot be read, the line says *Limits: not read (…)* with the reason. Clearing it empties the Flash Panel's Checkpoints table too. To clear only one room's checkpoints, use **Clear checkpoints** in the Flash Panel.
 - A database that no module declares is listed under **Unknown**, as *No owner declared*.
 
 If another tab or panel has the database open, the browser does not delete it yet. The panel says so, and the delete finishes once that connection closes.
