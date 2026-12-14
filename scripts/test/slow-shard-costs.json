@@ -78,6 +78,7 @@
     "frontend/modules/seedlingDemo/seedlingGenBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenNewBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js": 12,
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 10,
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
     "frontend/modules/bounceDemo/generator.slow.test.js": 5,
@@ -133,6 +134,15 @@
         41
       ],
       "note": "new in nes-maze-rom S8 (train 414, af56609ee0); one serial slow-tier per-file line, from the S8 tip af56609ee0 push run"
+    },
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": {
+      "runs": [
+        49400403509
+      ],
+      "samplesSeconds": [
+        10.1
+      ],
+      "note": "new in nes-maze-rom S9; one serial slow-tier per-file line, from the S9 push run at a02d973e51"
     }
   }
 }

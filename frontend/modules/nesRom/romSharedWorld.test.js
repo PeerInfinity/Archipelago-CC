@@ -158,6 +158,38 @@ describe('S9 on the ROM: the crossing round trip and the held press (⚖ 2400afb
         expect(rig.compare('applied once')).toBe(true);
     });
 
+    it('a save state taken while a crossing waits: after the load the host resends its ARRIVE(0) (spec §7), or answers anew', () => {
+        for (const answered of [true, false]) {
+            const s = hosted(GADGET, { exits: 'manual' });
+            const { rig } = s;
+            s.go(E, E, E, E, E); // over the latch to the door cell (6,1)
+            expect(rig.press(E).cross).toBe(s.ids.regions.get('B')); // CROSS_TAKEN, pending
+            for (let i = 0; i < 3; i++) rig.frame();
+            expect(rig.host.pendingCross).toBe(s.ids.regions.get('B'));
+            const saved = { emu: rig.emu.saveState(), model: structuredClone(rig.model), js: structuredClone({ ...rig.js, rooms: null }) };
+            if (answered) {
+                // answered and played on: the host's last answer is this crossing's, so the load resends it
+                rig.host.arrive(0);
+                engineCommand(s.t, rig.model, CMD_ARRIVE, 0);
+                jsCross(rig.js, 'B');
+                for (let i = 0; i < 6; i++) rig.frame();
+                expect(s.region()).toBe('B');
+            }
+            rig.emu.loadState(saved.emu);
+            Object.assign(rig.model, structuredClone(saved.model));
+            rig.js = { ...structuredClone(saved.js), rooms: rig.rooms };
+            rig.host.afterLoadState();
+            if (answered) expect(rig.host.resent, 'the answer resent').toBeGreaterThan(0);
+            else { expect(rig.host.pendingCross, 'the crossing asked again').toBe(s.ids.regions.get('B')); rig.host.arrive(0); }
+            engineCommand(s.t, rig.model, CMD_ARRIVE, 0);
+            jsCross(rig.js, 'B');
+            for (let i = 0; i < 8; i++) rig.frame();
+            expect(rig.compare(`after the load (${answered ? 'resent' : 'asked again'})`)).toBe(true);
+            expect(s.region()).toBe('B');
+            expect(rig.host.pendingCross).toBe(0);
+        }
+    });
+
     it('STAY answers a crossing: back on the from-cell, the region unchanged; the exit a crossing landed on comes after', () => {
         const s = hosted(GADGET, { exits: 'cycle' });
         const { rig } = s;
