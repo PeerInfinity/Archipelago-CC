@@ -49,6 +49,7 @@
     "frontend/modules/seedlingDemo/fidelityWandKill.slow.test.js": 50,
     "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": 49,
     "frontend/modules/seedlingDemo/fidelityLights.slow.test.js": 47,
+    "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": 43,
     "frontend/modules/seedlingDemo/hammerW58ApChest.slow.test.js": 38,
     "frontend/modules/seedlingDemo/hammerDashShape.slow.test.js": 36,
     "frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js": 36,
@@ -113,6 +114,15 @@
         51.8
       ],
       "note": "new in W73 (train 409, 3a6b0d905a); the median of four serial slow-tier per-file lines"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": {
+      "runs": [
+        49014551076
+      ],
+      "samplesSeconds": [
+        43.2
+      ],
+      "note": "new in W75; one serial slow-tier per-file line, from the W75 harvest tip 5465d9f6f2 push run"
     }
   }
 }
