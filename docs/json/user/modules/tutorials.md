@@ -15,6 +15,8 @@ Each step shows its section of the tutorial, with the current step marked. You c
 - **Quick Launch** — bring the [Quick Launch panel](quickLaunch.md) forward, from which every other panel can be opened.
 - **All tutorials** — stop the tutorial and go back to the list. This also merges the panel back.
 
+While the panel has a stack of its own, the stack takes half of its column and the header is compact, so more of the tutorial text shows: **✕** (All tutorials), the title, the step counter (`2/16`) and **Merge ⇧** on the first row, **◀ Back**, **Next ▶**, **Do it** and **▶ Play** on the second. There is no **Quick Launch** button then: its tab is in the stack just above.
+
 A step whose result the panel can check is ticked (✓) once it is done — whether the panel did it or you did it yourself. With *Auto-advance* on, the panel then moves to the next step on its own.
 
 Some steps happen **outside the app**, such as starting a local Archipelago server. Their command is shown in a box with a **Copy** button. The panel cannot do these for you, so **Do it** is off; **Play** waits until the app can see the step is done (for example, the Console connecting), or stops so you can do the step and press **Next ▶**.
