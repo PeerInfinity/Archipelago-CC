@@ -10,11 +10,11 @@
  * names back, only so the round-trip test can hold the result equal to the
  * maze's own world.
  *
- * ── Data layout, format version 3 (all multi-byte fields little-endian) ──
+ * ── Data layout, format version 4 (all multi-byte fields little-endian) ──
  *
  * Header, 64 bytes at offset 0:
  *   0x00 4  magic           ASCII "APMZ"
- *   0x04 1  format_version  3 (the engine refuses any other at boot)
+ *   0x04 1  format_version  4 (the engine refuses any other at boot)
  *   0x05 1  reserved        0
  *   0x06 2  room_count      rooms = regions, ids 1..room_count
  *   0x08 2  item_count      local item ids 1..item_count
@@ -56,7 +56,19 @@
  *                           bdd7c58b / 58f0a8b1 / c99a6f27: an action shows as its item's look; an action of several
  *                           items as the first of them no one-item action shows (Seedling's ghost sword: the Fusion);
  *                           Wait is an entry of its own (wait_look); '>' marks the selection (marker_look)
- *   0x3C 4  reserved        0
+ *   ── v4, blocks, sinks and buttons (S8) ──
+ *   0x3C 2  off_room_blocks 0 = no room has a block, a sink or a button; else 4 looks (u8 walk block, u8 struck block,
+ *                           u8 button up, u8 button down; chr.js, 0 = none of that kind), then room_count × 6 bytes
+ *                           (ROOM_BLOCKS_BYTES), room id r at index r-1: +0 u16 off_blocks (u8 n, n × 3: u8 cell, u8 flags (bit 0 walk-pushed),
+ *                           u8 push_mask (bit k: the room's action k pushes it the way the player faces)), +2 u16
+ *                           off_buttons (u8 n, n × 4: u8 cell, u8 token (1-based; 0 = holds none), u8 flags (bit 0
+ *                           latch), u8 latch event item id (0 = none)), +4 u16 off_sinks (a cell bitset as the walls';
+ *                           0 = none); each offset 0 when the room has none. Right after the room records:
+ *                           ceil(gate_count / 8) bytes, bit id-1 = the gate's rule names a token (the ROM evaluates it
+ *                           whatever gate_mode says: the host cannot see which buttons are pressed)
+ *   0x3E 1  token_count     the world's tokens (manifest `tokens`), ids item_count + 1 .. item_count + token_count in
+ *                           the rule bytecode; item_count + token_count ≤ 255
+ *   0x3F 1  reserved        0
  *
  *
  * Room table: room_count × 8 bytes, room id r at index r-1:
@@ -86,6 +98,9 @@
  * u8 through_mask (bit k: the room's action k strikes it through its cells: struck_by and not named in struck_from),
  * u8 n_stances, n_stances × (u8 cell, u8 facing, u8 action index k): the struck_from stances.
  *
+ * v4, after the item actions, only when a room has a block, a sink or a button: the room block records, the token
+ * gate bits, then per room its block list, button list and sink bitset.
+ *
  * The art is part of the world data, so it is inside rom_id (manifest.js): a colour change gives a new id.
  * It is not in data_version (the id tables), which only moves when an id's meaning does.
  */
@@ -102,14 +117,59 @@ import {
     CHR_TILE_BYTES, DATA_FORMAT_VERSION, DATA_MAGIC, ENTRANCE_ENTRY_BYTES, HEADER_BYTES,
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
+    ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
+    NO_CELL,
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
+import { LATCH_EVENT_PLAYED } from './features.js';
 
 export {
     CHR_TILE_BYTES, DATA_FORMAT_VERSION, DATA_MAGIC, ENTRANCE_ENTRY_BYTES, HEADER_BYTES,
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
+    ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
+    NO_CELL,
 };
+
+/**
+ * v4: one room's blocks, buttons and sinks, read off the maze world (`deserializeMazeWorld`'s `blocks`, `blockLib`,
+ * `buttons`, `buttonLib`, `blockSinks`), in cell order. `null` when the room has none of them.
+ * `blocks`: `[{ cell, walk, pushMask }]` (pushMask bit k = the room's action k, `roomItemActions`' sorted ids, moves it);
+ * `buttons`: `[{ cell, token, latch, event }]` (token = the manifest token's name, event = the latch event item's name or
+ * null); `sinks`: sorted cells.
+ */
+export function roomBlocks(world, room = 'room') {
+    const blockCount = world.blocks?.size ?? 0, buttonCount = world.buttons?.size ?? 0, sinkCount = world.blockSinks?.size ?? 0;
+    if (blockCount + buttonCount + sinkCount === 0) return null;
+    if (world.width * world.height >= NO_CELL) throw new Error(`packWorld: room ${room} has ${world.width * world.height} cells; a room with blocks, sinks or buttons has fewer than ${NO_CELL}`);
+    const ci = (pk) => { const [x, y] = pk.split(',').map(Number); return y * world.width + x; };
+    if (world.pulsers?.length) throw new Error(`packWorld: room ${room} has pulsers (not packed)`);
+    const actionIds = hasItemActions(world) ? Object.keys(world.actionLib).sort() : [];
+    const blocks = [...(world.blocks ?? new Map())].map(([pk, kind]) => {
+        const e = world.blockLib ? world.blockLib[kind] : { walk: true, struckBy: [], pulsed: false, wake: null };
+        if (!e) throw new Error(`packWorld: room ${room} block at ${pk} has no kind entry`);
+        if (e.pulsed || e.wake) throw new Error(`packWorld: room ${room} block kind ${kind} is ${e.pulsed ? 'pulsed' : 'woken'} (not packed)`);
+        let pushMask = 0;
+        for (const id of e.struckBy) {
+            const k = actionIds.indexOf(id);
+            if (k < 0) throw new Error(`packWorld: room ${room} block kind ${kind} is struck by ${id}, not an action of the room`);
+            const push = world.actionLib[id].push ?? 'facing';
+            if (push !== 'facing') throw new Error(`packWorld: room ${room} action ${id} pushes "${push}" (not packed)`);
+            pushMask |= 1 << k;
+        }
+        return { cell: ci(pk), walk: e.walk, pushMask };
+    }).sort((a, b) => a.cell - b.cell);
+    const buttons = [...(world.buttons ?? new Map())].map(([pk, id]) => {
+        const e = world.buttonLib?.[id] ?? {};
+        const event = e.latch?.event ?? null;
+        if (event !== null && !LATCH_EVENT_PLAYED) throw new Error(`packWorld: room ${room} button ${id} latches by an event "${event}" (not packed: buttons:latch_event)`);
+        return { cell: ci(pk), token: typeof e.holds === 'string' && e.holds !== '' ? e.holds : null, latch: !!e.latch, event };
+    }).sort((a, b) => a.cell - b.cell);
+    const sinks = [...(world.blockSinks ?? new Set())].map(ci).sort((a, b) => a - b);
+    if (blocks.length > MAX_ROOM_BLOCKS) throw new Error(`packWorld: room ${room} has ${blocks.length} blocks, over ${MAX_ROOM_BLOCKS}`);
+    if (buttons.length > MAX_ROOM_BUTTONS) throw new Error(`packWorld: room ${room} has ${buttons.length} buttons, over ${MAX_ROOM_BUTTONS}`);
+    return { blocks, buttons, sinks };
+}
 
 /**
  * v3: one room's item actions and rocks, read off the maze world (`deserializeMazeWorld`'s `actionLib`, obstacles and
@@ -218,8 +278,19 @@ export function packWorld(rules, opts = {}) {
     const input = readMazeRules(rules, player);
     const built = buildManifest(input, { previous: opts.previous ?? null });
     const { manifest, ids, exitTable, gatesByRoom, locationCells } = built;
-    const itemIdOf = (name) => ids.items.get(name);
+    // v4: a token's id in the bytecode is item_count + its token id (never an AP item: the engine derives it)
+    const tokenCount = manifest.tokens?.length ?? 0;
+    if (manifest.items.length + tokenCount > 255) throw new Error(`packWorld: ${manifest.items.length} items + ${tokenCount} tokens, over 255 ids`);
+    const itemIdOf = (name) => ids.items.get(name) ?? (ids.tokens.has(name) ? manifest.items.length + ids.tokens.get(name) : undefined);
     const gateCode = compileGateTable(manifest.gates, itemIdOf);
+    // v4: the gates whose rule names a token (compiled again with a recording lookup: the one walk of the vocabulary)
+    const tokenGates = new Uint8Array((manifest.gates.length + 7) >> 3);
+    for (const g of manifest.gates) {
+        if (g.retired || !tokenCount) continue;
+        let names = false;
+        compileRule(g.rule, (n) => { if (ids.tokens.has(n)) names = true; return itemIdOf(n); }, `gate ${g.id}`);
+        if (names) tokenGates[(g.id - 1) >> 3] |= 1 << ((g.id - 1) & 7);
+    }
     if (!opts.art) throw new Error('packWorld: no art sources (opts.art = { font, frames }: nesArt.mjs nesArtSources); format 2 carries the art');
     const art = buildArt(input, built, opts.art);
 
@@ -258,6 +329,9 @@ export function packWorld(rules, opts = {}) {
     for (let f = 0; f < 4; f++) w.u8(art.facingLook?.[f] ?? 0); // 0x36
     const actionMenuAt = w.at; // 0x3A
     w.u16(0);
+    const roomBlocksAt = w.at; // 0x3C
+    w.u16(0);
+    w.u8(tokenCount); // 0x3E
     while (w.at < HEADER_BYTES) w.u8(0);
 
     const sizes = { header: HEADER_BYTES };
@@ -412,6 +486,44 @@ export function packWorld(rules, opts = {}) {
         sizes.item_actions = w.at - extAt;
     }
 
+    // v4: blocks, buttons, sinks, after the item actions, only on a world that has any
+    sizes.blocks = 0;
+    const blocksOf = new Map(roomNames.map((r) => [r.name, roomBlocks(input.rooms.get(r.name), r.name)]));
+    if ([...blocksOf.values()].some((b) => b !== null)) {
+        const looksAt = w.at;
+        for (const k of ['walk', 'struck', 'up', 'down']) w.u8(art.blockLooks?.[k] ?? 0);
+        const recAt = w.at;
+        for (let i = 0; i < roomNames.length * ROOM_BLOCKS_BYTES; i++) w.u8(0);
+        w.raw(tokenGates);
+        for (const r of roomNames) {
+            const b = blocksOf.get(r.name);
+            if (!b) continue;
+            const e = recAt + (r.id - 1) * ROOM_BLOCKS_BYTES;
+            if (b.blocks.length) {
+                w.patch16(e, w.at);
+                w.u8(b.blocks.length);
+                for (const k of b.blocks) { w.u8(k.cell); w.u8(k.walk ? BLOCK_WALK : 0); w.u8(k.pushMask); }
+            }
+            if (b.buttons.length) {
+                w.patch16(e + 2, w.at);
+                w.u8(b.buttons.length);
+                for (const k of b.buttons) {
+                    w.u8(k.cell); w.u8(k.token === null ? 0 : ids.tokens.get(k.token)); w.u8(k.latch ? BUTTON_LATCH : 0);
+                    w.u8(k.event === null ? 0 : itemIdOf(k.event));
+                }
+            }
+            if (b.sinks.length) {
+                const world = input.rooms.get(r.name);
+                const bits = new Uint8Array((world.width * world.height + 7) >> 3);
+                for (const c of b.sinks) bits[c >> 3] |= 1 << (c & 7);
+                w.patch16(e + 4, w.at);
+                w.raw(bits);
+            }
+        }
+        w.patch16(roomBlocksAt, looksAt);
+        sizes.blocks = w.at - looksAt;
+    }
+
     if (w.at > 0xFFFF) throw new Error(`packWorld: data is ${w.at} bytes, over 64 KB`);
     [offRooms, offItems, offEntrances, offGates, offBytecode].forEach((o, i) => w.patch16(offAt + i * 2, o));
     [offPalettes, offMetatiles, offChr, art.tileCount, offItemLooks, offLocLooks].forEach((o, i) => w.patch16(artAt + i * 2, o));
@@ -501,6 +613,7 @@ export function unpackWorld(bytes) {
     // rocks: [{ atCell, throughMask, stances: [{ cell, facing, k }] }] } (startFacing NO_FACING and empty lists when none)
     t.data = bytes;
     t.actionNames = bytes[0x32];
+    t.tokenCount = bytes[0x3E];
     const offRoomExt = u16(0x34);
     const s8 = (v) => (v > 127 ? v - 256 : v);
     t.rooms.forEach((room, r) => {
@@ -532,6 +645,38 @@ export function unpackWorld(bytes) {
                 for (let j = 0; j < m; j++) { rock.stances.push({ cell: bytes[p], facing: bytes[p + 1], k: bytes[p + 2] }); p += 3; }
                 room.rocks.push(rock);
             }
+        }
+    });
+    // v4: blocks, buttons, sinks. Each room gets { blocks: [{ cell, walk, pushMask }], buttons: [{ cell, token, latch,
+    // event }], sinks: Uint8Array(cells) (1 = sinks a block) } (empty lists and null sinks when none); t.tokenGate =
+    // Uint8Array(gate_count + 1), 1 = the gate names a token.
+    const offBlockLooks = u16(0x3C);
+    const offRoomBlocks = offBlockLooks ? offBlockLooks + 4 : 0;
+    t.art.blockLooks = { walk: offBlockLooks ? bytes[offBlockLooks] : 0, struck: offBlockLooks ? bytes[offBlockLooks + 1] : 0,
+        up: offBlockLooks ? bytes[offBlockLooks + 2] : 0, down: offBlockLooks ? bytes[offBlockLooks + 3] : 0 };
+    t.tokenGate = new Uint8Array(t.gateCount + 1);
+    if (offRoomBlocks) {
+        const tg = offRoomBlocks + t.roomCount * ROOM_BLOCKS_BYTES;
+        for (let g = 1; g <= t.gateCount; g++) t.tokenGate[g] = (bytes[tg + ((g - 1) >> 3)] >> ((g - 1) & 7)) & 1;
+    }
+    t.rooms.forEach((room, r) => {
+        room.blocks = [];
+        room.buttons = [];
+        room.sinks = null;
+        if (!offRoomBlocks) return;
+        const e = offRoomBlocks + r * ROOM_BLOCKS_BYTES;
+        const ob = u16(e), on = u16(e + 2), os = u16(e + 4);
+        if (ob) for (let i = 0; i < bytes[ob]; i++) {
+            const o = ob + 1 + i * BLOCK_ENTRY_BYTES;
+            room.blocks.push({ cell: bytes[o], walk: (bytes[o + 1] & BLOCK_WALK) !== 0, pushMask: bytes[o + 2] });
+        }
+        if (on) for (let i = 0; i < bytes[on]; i++) {
+            const o = on + 1 + i * BUTTON_ENTRY_BYTES;
+            room.buttons.push({ cell: bytes[o], token: bytes[o + 1], latch: (bytes[o + 2] & BUTTON_LATCH) !== 0, event: bytes[o + 3] });
+        }
+        if (os) {
+            room.sinks = new Uint8Array(room.width * room.height);
+            for (let i = 0; i < room.sinks.length; i++) room.sinks[i] = (bytes[os + (i >> 3)] >> (i & 7)) & 1;
         }
     });
     return t;
