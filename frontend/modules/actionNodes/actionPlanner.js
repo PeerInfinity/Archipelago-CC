@@ -30,8 +30,8 @@
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { resolvedSettingsOf } from './actionGraph.js';
 import {
-    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, travelOf,
-    waitNote, waitOf, whyNot,
+    applyBoost, costVia, describePlan, exitPriceOf, formatMana, loopStartState, moveBy, performVia, poolAmountOf, poolWordOf,
+    priceOf, questionReady, routeOf, routeThen, waitNote, whyNotVia,
 } from './actionModel.js';
 import { DEFAULT_STATE_BUDGET, enumerateLoop, planTo } from './actionSearch.js';
 import { NOT_NOW } from './knownHours.js';
@@ -44,10 +44,11 @@ export const PLAN_KINDS = Object.freeze({
 });
 
 /**
- * What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window, plus
- * (AN-REGIONS-1) the way there from where `s` stands.
+ * What going to node `i` and performing it once takes from the pool at `s`: (AN-EXITS-1) the moves of the cheapest
+ * path to its region, each an act of its own, then any wait for its window, then its price. The planner weighs the
+ * whole; no single act's price includes another's.
  */
-const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i) + travelOf(model, s, i);
+const costAt = (model, s, i, costs) => costVia(model, s, i, { costs });
 
 /**
  * The waits along `plan` from `state`, as a reasoning-line suffix ("; Watch the Ferry waits 2 (opens 12:00)"), or ''
@@ -59,9 +60,9 @@ function waitsAlong(model, state, plan, costs, hiddenWindow = () => false) {
     let s = state;
     for (const i of plan) {
         // AN-HOURS-1: a window the case keeps back gets no wait note (it would say when it opens).
-        const note = hiddenWindow(i) ? null : waitNote(model, s, i);
+        const note = hiddenWindow(i) ? null : waitNote(model, routeThen(model, s, i, { ignoreMana: true }) ?? s, i);
         if (note) notes.push(`${model.nodes[i].name} ${note}`);
-        s = perform(model, s, i, { costs });
+        s = performVia(model, s, i, { costs });
     }
     return notes.length ? `; ${notes.join('; ')}` : '';
 }
@@ -80,7 +81,7 @@ export function manaShortfall(model, state, plan, costs) {
     let worst = 0;
     for (const i of plan) {
         worst = Math.max(worst, costAt(model, s, i, costs) - s.mana);
-        s = perform(model, s, i, { costs });
+        s = performVia(model, s, i, { costs });
     }
     return worst;
 }
@@ -98,7 +99,7 @@ export function orderForMana(model, state, plan, costs) {
     const out = [];
     let s = state;
     while (left.length) {
-        const legal = left.map((i, k) => ({ i, k })).filter(({ i }) => !whyNot(model, s, i, { costs, ignoreMana: true }));
+        const legal = left.map((i, k) => ({ i, k })).filter(({ i }) => !whyNotVia(model, s, i, { costs, ignoreMana: true }));
         if (!legal.length) return plan;
         const net = ({ i }) => model.nodes[i].addMana - costAt(model, s, i, costs);
         const affordable = legal.filter(({ i }) => s.mana > 1e-9 && s.mana + 1e-9 >= costAt(model, s, i, costs));
@@ -107,13 +108,13 @@ export function orderForMana(model, state, plan, costs) {
             : (costAt(model, s, b.i, costs) < costAt(model, s, a.i, costs) ? b : a)));
         out.push(pick.i);
         left.splice(pick.k, 1);
-        s = perform(model, s, pick.i, { costs });
+        s = performVia(model, s, pick.i, { costs });
     }
     // ⛓ AN-TIME-1: the target is checked too. A reorder ends at the same counts, so without windows the target is
     // exactly as legal as in `plan`; with an `until` window a reorder can bring it too late — keep `plan` then.
-    if (whyNot(model, s, last, { costs, ignoreMana: true })) return plan;
+    if (whyNotVia(model, s, last, { costs, ignoreMana: true })) return plan;
     const reordered = [...out, last];
-    // ⛓ AN-REGIONS-1: a reorder changes the route, so its travel; keep it only when it is short by no more.
+    // ⛓ AN-REGIONS-1: a reorder changes the route, so its moves; keep it only when it is short by no more.
     if (model.regioned && manaShortfall(model, state, reordered, costs) > manaShortfall(model, state, plan, costs) + 1e-9) return plan;
     return reordered;
 }
@@ -124,7 +125,7 @@ export function affordablePrefix(model, state, plan, costs) {
     let n = 0;
     for (const i of plan) {
         if (s.mana <= 1e-9 || s.mana + 1e-9 < costAt(model, s, i, costs)) break;
-        s = perform(model, s, i, { costs });
+        s = performVia(model, s, i, { costs });
         n += 1;
     }
     return n;
@@ -161,16 +162,14 @@ export function affordablePrefix(model, state, plan, costs) {
  *     plans padded with any affordable node; the cone returns the unpadded plan. No caller reads that plan: an
  *     affordable target is earned by the main search, and the reasoning lines read only the shortfall there.
  *
- * Regions (AN-REGIONS-1). Dropping a node from a route replaces the way P→D→Q with P→Q, which is no longer when the
- * travel table keeps the triangle inequality (`model.metric`); a dropped node still cost its own time, so the argument
- * holds unchanged. A table that breaks it (a detour cheaper than the direct way) lets an unrelated visit SAVE time as
- * a stepping stone, so there the cone is every node.
+ * Regions (AN-REGIONS-1, AN-EXITS-1). Dropping a node from a route replaces the way P→D→Q with P→Q, which is no
+ * longer: the way between two regions is the cheapest path over the exits (`routeOf`), and a shortest path keeps the
+ * triangle inequality, so a dropped node never saved time as a stepping stone and the argument holds unchanged.
  *
  * @returns {boolean[]} by node index
  */
 export function relevantNodes(model, state, target, costs) {
     const n = model.nodes.length;
-    if (model.regioned && !model.metric) return new Array(n).fill(true);
     const statProducers = model.statIds.map(() => []);
     const resProducers = model.resourceIds.map(() => []);
     model.nodes.forEach((node, i) => {
@@ -344,10 +343,10 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         const plan = [];
         let attempt = null;
         for (const i of closest.plan) {
-            const refusal = whyNot(model, state, i, { costs });
+            const refusal = whyNotVia(model, state, i, { costs });
             if (!refusal) {
                 plan.push(i);
-                state = perform(model, state, i, { costs });
+                state = performVia(model, state, i, { costs });
                 continue;
             }
             if (refusal.code === 'mana' && state.mana > 0) attempt = i;
@@ -395,9 +394,9 @@ function notThisLoop(model, start, t, costs, budget, hiddenWindow = () => false)
     // Not even with unlimited mana: name the first requirement the node itself fails at its best state.
     const allowed = relevantNodes(model, start, t, costs);
     const { entries } = enumerateLoop(model, { start, costs, ignoreMana: true, budget, allowed });
-    const reached = entries.filter(({ state }) => whyNot(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
+    const reached = entries.filter(({ state }) => whyNotVia(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
     if (!reached.length) return 'not reached this loop with what is held';
-    const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
+    const refusal = whyNotVia(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
     // AN-HOURS-1: too late for a window the case keeps back is "not now" (the time would say when it shuts).
     if (refusal?.code === 'too-late' && hiddenWindow(t)) return NOT_NOW.text;
     // AN-EFFECTS-1: a node shut this loop is said as the model says it (no item would open it).
@@ -468,11 +467,16 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
             let gotItem = false;
             for (const id of p.plan) {
                 const i = model.nodeIx.get(id);
-                const refusal = whyNot(model, state, i, { costs });
+                const refusal = whyNotVia(model, state, i, { costs });
                 if (refusal) { row.lines.push(`  ✗ ${model.nodes[i].name}: ${refusal.text} (plan abandoned)`); break; }
-                // AN-REGIONS-1: the way there is part of what the node is paid (Loops charges it in the act), so it earns XP too.
-                const price = priceOf(model, i, costs) + travelOf(model, state, i);
-                state = perform(model, state, i, { costs });
+                // AN-EXITS-1: the moves there are acts of their own, each earning its exit's region XP like any act.
+                for (const e of routeOf(model, state, i).moves) {
+                    const x = model.exits[e];
+                    xp[x.id] = (xp[x.id] ?? 0) + exitPriceOf(model, e) * scale;
+                    state = moveBy(model, state, e);
+                }
+                const price = priceOf(model, i, costs);
+                state = performVia(model, state, i, { costs });
                 xp[id] = (xp[id] ?? 0) + price * scale;
                 row.performed.push(id);
                 const node = model.nodes[i];

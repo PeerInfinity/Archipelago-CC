@@ -11156,11 +11156,12 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "17 keys",
+                    "short": "20 keys",
                     "type": "object",
                     "value": [
                         "after",
                         "exits",
+                        "from",
                         "kind",
                         "limit",
                         "location",
@@ -11175,6 +11176,8 @@ export const REGISTRY = frz({
                         "shuts",
                         "story",
                         "time",
+                        "to",
+                        "to_name",
                         "window"
                     ]
                 },

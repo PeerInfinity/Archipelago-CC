@@ -12,12 +12,15 @@
  *                               AN-TIME-3: a role=button tag opening what led to it (`.an-card__loop-record`, height capped)
  * available 12:00–13:00       ← AN-TIME-2, a windowed world only: the node's window ("any time" without one)
  * 5 mana                      ← the live price (region-XP discounted), in the world's pool name ("1 h")
- * +2 h to get to the boatyard ← AN-REGIONS-1: the way there from where the loop stands (only when it costs something)
  * click: waits 1 h (opens 12:00), then 1 h   ← AN-TIME-2: what a click queues when the node is early
  * needs  –                    ← minimums; the unmet line is marked when the node is blocked
  * gives  Gold +3
  * [perform all remaining]     ← AN-3b: `.an-card__actions[data-slot="perform-all-remaining"]`, on a node whose limit > 1
  * ```
+ *
+ * AN-EXITS-1: no card gives a way there (no price includes a move); a node in another region is judged after the
+ * cheapest path there (its state), and an exit node's card (payload kind `exit`) is its label and its cost, with no
+ * used/limit and no window.
  *
  * and takes its state's styling (`data-state` = `nodeStates.js`'s state; the border colour). The state is the one
  * `runtime.nodeStates` computes: for the END of the Loops queue while it is planned, the live state while it runs.
@@ -41,7 +44,6 @@ import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
 import { prefixLines } from './loopRecord.js';
 import { NOT_NOW, SHOWN } from './knownHours.js';
-import { travelCardText, travelClickText } from './regionWords.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ Robert's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
@@ -61,7 +63,8 @@ export const RECORD_BOX_MAX_PX = 96;
  */
 export function loopRecordView(model, record, fallbackLoop = null) {
     if (!model || (!record && fallbackLoop === null)) return null;
-    const names = new Map(model.nodes.map((n) => [n.id, n.name]));
+    // AN-EXITS-1: a move step names its exit node (its label).
+    const names = new Map([...model.nodes.map((n) => [n.id, n.name]), ...(model.exits ?? []).map((x) => [x.id, x.label])]);
     const timed = !!(model.clock || model.windowed);
     const fmt = {
         nameOf: (id) => names.get(id) ?? id,
@@ -168,20 +171,17 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
         return { nodeId, placeholder: true, state: NODE_STATES.UNDISCOVERED, title: PLACEHOLDER_TEXT };
     }
     const isStart = payload.kind === 'start';
+    // AN-EXITS-1: an exit node — a move: its label, its cost; no count, window, needs or gives.
+    const isExit = payload.kind === 'exit';
     const unmetCode = state.unmet?.code ?? null;
-    const windowed = !!model?.windowed && !isStart && !hidden?.window;
+    const windowed = !!model?.windowed && !isStart && !isExit && !hidden?.window;
     const wait = state.wait ?? 0;
-    // AN-REGIONS-1: the way there (a world with regions; 0 in the region the loop stands in).
-    const travel = isStart ? 0 : (state.travel ?? 0);
-    const regionName = payload.region_name ?? '';
     const time = {};
     if (windowed) time.window = windowText(model, payload.window);
-    if (travel > 0 && model) time.travel = travelCardText(unitAmountOf(model, travel), regionName);
     if (windowed && wait > 0 && state.state === NODE_STATES.READY) {
-        const way = travel > 0 ? `${travelClickText(unitAmountOf(model, travel), regionName)}, ` : '';
-        time.click = `click: ${way}waits ${unitAmountOf(model, wait)} (opens ${formatClock(model, payload.window.from)}), then ${poolAmountOf(model, state.price)}`;
+        time.click = `click: waits ${unitAmountOf(model, wait)} (opens ${formatClock(model, payload.window.from)}), then ${poolAmountOf(model, state.price)}`;
     }
-    if (completedBefore !== null && completedBefore !== undefined && !isStart) {
+    if (completedBefore !== null && completedBefore !== undefined && !isStart && !isExit) {
         time.completedBefore = completedBeforeText(completedBefore);
         time.recordOpen = !!recordOpen;
         if (recordOpen) time.record = loopRecordView(model, loopRecord, completedBefore);
@@ -198,7 +198,7 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
         goal: payload.kind === 'goal',
         location: payload.location ?? null,
         checked: !!payload.location && !!checked,
-        used: isStart ? null : `${state.count}/${state.limit}`,
+        used: isStart || isExit ? null : `${state.count}/${state.limit}`,
         repeatable: payload.limit > 1,
         message: message ?? null,
         mana: isStart ? null : (model ? poolAmountOf(model, state.price) : `${manaText(state.price)} mana`),
@@ -288,7 +288,6 @@ export function updateNodeCard(el, card, { onPerformAll = null, onToggleRecord =
     };
     if (card.window) el.appendChild(mark('window', line(doc, 'an-card__window', card.window)));
     if (card.mana) el.appendChild(mark('mana', line(doc, 'an-card__mana', card.mana)));
-    if (card.travel) el.appendChild(line(doc, 'an-card__travel', card.travel));
     el.appendChild(mark('needs', line(doc, 'an-card__needs', `needs  ${card.needs}`)));
     el.appendChild(mark('gives', line(doc, 'an-card__gives', `gives  ${card.gives}`)));
     if (card.click) el.appendChild(line(doc, 'an-card__click', card.click));

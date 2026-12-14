@@ -32,7 +32,7 @@ export const moduleInfo = {
     title: 'Region Marking Tool',
     componentType: REGION_MARKING_COMPONENT_TYPE,
     icon: '🧭',
-    column: 2,
+    column: 3,
     category: 'Procgen Infrastructure Panels',
     description: "Marks regions, exits and locations on Seedling's level maps, then saves the atlas or exports a rules.json.",
     requires: [],

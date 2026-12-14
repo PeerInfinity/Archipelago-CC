@@ -148,10 +148,10 @@ describe('`record`: every loop played, for a case with a typed present', () => {
     env.fire(ACTION_NODES_STATE_EVENT, { source: 'act', loaded: true });
     expect(env.states()).toHaveLength(sent);
     env.record = twoLoops();
-    env.record[1].actions.push({ visit: 'dace', at: 2 });
+    env.record[1].actions.push({ visit: 'landlady_door', at: 2 });
     env.fire(ACTION_NODES_STATE_EVENT, { source: 'act', loaded: true });
     expect(env.states()).toHaveLength(sent + 1);
-    expect(env.states().at(-1).record[1]).toEqual({ loop: 2, actions: [{ visit: 'dace', at: 2 }] });
+    expect(env.states().at(-1).record[1]).toEqual({ loop: 2, actions: [{ visit: 'landlady_door', at: 2 }] });
   });
 
   it('anything but an array is no record', () => {

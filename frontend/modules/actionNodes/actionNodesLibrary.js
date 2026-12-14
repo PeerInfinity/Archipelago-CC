@@ -43,7 +43,7 @@ import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
 import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
 import { envelopeExitNames, REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { ACTION_NODE_KINDS, knowledgeLocationNameOf } from './actionGraph.js';
-import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
+import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND, EXIT_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import { poolAmountOf } from './actionModel.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
@@ -82,8 +82,8 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
         description: 'The node\'s display name ("Do Chores"); the queue row and the node card show it. Written by `compileActionGraph`.',
     }),
     kind: Object.freeze({
-        type: 'string', required: true, derived: true, enum: Object.freeze([...ACTION_NODE_KINDS, CASE_PAYLOAD_KIND]),
-        description: 'start | action | check | use | goal (design §1), or `case`: the region holding a linked mystery case\'s question locations (AN-MYST-2), which is not a node. Written by `compileActionGraph`.',
+        type: 'string', required: true, derived: true, enum: Object.freeze([...ACTION_NODE_KINDS, CASE_PAYLOAD_KIND, EXIT_PAYLOAD_KIND]),
+        description: 'start | action | check | use | goal (design §1), or `case`: the region holding a linked mystery case\'s question locations (AN-MYST-2), or (AN-EXITS-1) `exit`: an exit node, one move between two regions; neither is a node. Written by `compileActionGraph`.',
     }),
     time: Object.freeze({
         type: 'integer', required: true, derived: true,
@@ -130,7 +130,19 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     region: Object.freeze({
         type: 'string', derived: true,
-        description: 'AN-REGIONS-1: the id of the region the node is in (the graph\'s `region`; the start\'s is `travel.start`); an act in another region than the last act\'s pays the way there first. Absent in a world without regions. Written by `compileActionGraph`.',
+        description: 'AN-REGIONS-1: the id of the region the node is in (the graph\'s `region`; the start\'s is `travel.start`; an exit node\'s is the region it leaves). AN-EXITS-1: a node elsewhere is reached only by moves (exit nodes) first. Absent in a world without regions. Written by `compileActionGraph`.',
+    }),
+    from: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-EXITS-1, on an `exit` payload only: the region id the move leaves (its `travel.exits` entry\'s `from`). Written by `compileActionGraph`.',
+    }),
+    to: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-EXITS-1, on an `exit` payload only: the region id the move goes to. Written by `compileActionGraph`.',
+    }),
+    to_name: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-EXITS-1, on an `exit` payload only: that region\'s name (`regions[<to>].name`). Written by `compileActionGraph`.',
     }),
     region_name: Object.freeze({
         type: 'string', derived: true,

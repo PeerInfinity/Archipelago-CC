@@ -15,6 +15,8 @@
  *   node scripts/procgen/regen-seedling.mjs --list             # the steps, their commands, inputs and outputs
  *   node scripts/procgen/regen-seedling.mjs --from=<step>      # that step and every later one (with --check or --write)
  *   node scripts/procgen/regen-seedling.mjs --only=<step>[,<step>]   # just those steps, in chain order
+ *   node scripts/procgen/regen-seedling.mjs --write --rule-k-dstar   # Rule K's D* term ON for every step (SEEDLING_RULE_K_DSTAR=on;
+ *                                                                  # default OFF; the committed artifacts are built OFF)
  *
  * One line per step: `OK` / `STALE: <what>` / `REFUSED: <quoted reason>` / `SKIPPED: <why>` (`--check`), or
  * `WROTE` / `FAILED: <what>` / `REFUSED: …` (`--write`). Each step's full output goes to `.cache/regen-seedling/`.
@@ -173,7 +175,7 @@ export function buildSteps({ recipe, seedId }) {
     ];
 }
 
-const KNOWN_FLAGS = ['--check', '--write', '--list'];
+const KNOWN_FLAGS = ['--check', '--write', '--list', '--rule-k-dstar'];
 
 /**
  * The argv → `{mode, from, only}` (`mode`: 'check' | 'write' | 'list'). Throws a usage error by name.
@@ -197,7 +199,7 @@ export function parseArgs(argv, stepIds) {
     const from = fromArg === undefined ? null : known(fromArg);
     const only = onlyArg === undefined ? null : onlyArg.split(',').filter(Boolean).map(known);
     if (only && !only.length) throw new Error('--only= names no step');
-    return { mode: write ? 'write' : list ? 'list' : 'check', from, only };
+    return { mode: write ? 'write' : list ? 'list' : 'check', from, only, ruleKDStar: argv.includes('--rule-k-dstar') };
 }
 
 /** The steps a parsed argv selects, in chain order. */
@@ -404,10 +406,12 @@ async function main() {
         process.exit(2);
     }
     if (opts.mode === 'list') { listSteps(steps); return; }
+    // tile-k-dstar-flag: every step is a child process and inherits this (the producer reads SEEDLING_RULE_K_DSTAR).
+    if (opts.ruleKDStar) process.env.SEEDLING_RULE_K_DSTAR = 'on';
 
     const chosen = selectSteps(steps, opts);
     mkdirSync(join(REPO, LOG_DIR), { recursive: true });
-    console.log(`regen-seedling --${opts.mode}: ${chosen.length} step(s); python = ${python}; logs in ${LOG_DIR}/`);
+    console.log(`regen-seedling --${opts.mode}: ${chosen.length} step(s); python = ${python}; logs in ${LOG_DIR}/${process.env.SEEDLING_RULE_K_DSTAR === 'on' ? '; Rule K D* ON' : ''}`);
     const t0 = Date.now();
     let bad = 0;
     for (const step of chosen) {

@@ -9,11 +9,11 @@
         "type": "game",
         "name": "The Closing Film (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "99d556bbf5",
+        "commit": "43b6fcc",
         "files": [
           "cases/miniatures/closing-film/visits.json"
         ],
-        "note": "the 11 visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the 11 paper titles, the day of 5 hours and its first time (\"Saturday, one in the afternoon\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.afternoon), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+        "note": "the 11 visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the 11 paper titles, the day of 5 hours and its first time (\"Saturday, one in the afternoon\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.afternoon), named by each question's `ask` (visits.json). Structure, labels, titles and question names only: no story text"
       },
       "an-rec5": {
         "type": "model",
@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "closing-film",
-    "version": "ca93a4e7ffa8",
+    "version": "b665e7633c66",
     "case": "cases/miniatures/closing-film",
     "present": true,
     "questions": {
@@ -46,7 +46,7 @@
         "name": "Where is the festival drive now?"
       },
       "q.afternoon": {
-        "name": "Was Tomas Reyes at the box office between one and two this afternoon?"
+        "name": "Was the usher at the box office between one and two this afternoon?"
       }
     },
     "goal": "q.where",
@@ -58,8 +58,8 @@
       "paper-gridlock": "gridlock",
       "paper-watch": "watch",
       "paper-foyer": "foyer",
-      "paper-tomas": "tomas",
-      "paper-joss": "joss",
+      "paper-usher_desk": "usher_desk",
+      "paper-flatmate_door": "flatmate_door",
       "paper-pitches": "pitches",
       "paper-basement": "basement"
     }
@@ -104,11 +104,11 @@
       "name": "Read: The foyer",
       "src": "case"
     },
-    "tomas": {
-      "name": "Read: Tomas at the box office",
+    "usher_desk": {
+      "name": "Read: The usher at the box office",
       "src": "case"
     },
-    "joss": {
+    "flatmate_door": {
       "name": "Read: 14 Weir Street",
       "src": "case"
     },
@@ -200,23 +200,23 @@
       },
       "src": "case"
     },
-    "paper-tomas": {
-      "name": "Tomas at the box office",
+    "paper-usher_desk": {
+      "name": "The usher at the box office",
       "count": 1,
       "gives": {
         "stats": {
-          "tomas": 1
+          "usher_desk": 1
         },
         "mana": 0
       },
       "src": "case"
     },
-    "paper-joss": {
+    "paper-flatmate_door": {
       "name": "14 Weir Street",
       "count": 1,
       "gives": {
         "stats": {
-          "joss": 1
+          "flatmate_door": 1
         },
         "mana": 0
       },
@@ -286,7 +286,7 @@
       "src": "case"
     },
     "office": {
-      "name": "Ask Farida Aziz in the office about the spare card",
+      "name": "Ask the night cleaner in the office about the spare card",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -307,7 +307,7 @@
       "src": "case"
     },
     "taproom": {
-      "name": "Ask Greg Nolan at the Tap Room",
+      "name": "Ask the barman at the Tap Room",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -324,7 +324,7 @@
       "src": "case"
     },
     "gridlock": {
-      "name": "Ask Mei Tan at Gridlock",
+      "name": "Ask the receptionist at Gridlock",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -362,7 +362,7 @@
       "src": "case"
     },
     "foyer": {
-      "name": "Look for Tomas Reyes in the foyer",
+      "name": "Look for the usher in the foyer",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -382,8 +382,8 @@
       },
       "src": "case"
     },
-    "tomas": {
-      "name": "Ask Tomas Reyes at the box office where he has been today",
+    "usher_desk": {
+      "name": "Ask the usher at the box office where he has been today",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -403,8 +403,8 @@
       },
       "src": "case"
     },
-    "joss": {
-      "name": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+    "flatmate_door": {
+      "name": "Call on the usher's flatmate at 14 Weir Street",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -425,7 +425,7 @@
       "src": "case"
     },
     "pitches": {
-      "name": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+      "name": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -436,7 +436,7 @@
       ],
       "requires": {
         "stats": {
-          "joss": 1
+          "flatmate_door": 1
         }
       },
       "window": {
@@ -446,7 +446,7 @@
       "src": "case"
     },
     "basement": {
-      "name": "Bring Ruth Calder to the basement of 14 Weir Street",
+      "name": "Bring the manager to the basement of 14 Weir Street",
       "kind": "check",
       "time": 1,
       "limit": 1,

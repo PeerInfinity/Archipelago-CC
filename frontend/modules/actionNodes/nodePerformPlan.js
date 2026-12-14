@@ -25,6 +25,12 @@
  * long (`waits[k]` per performance, `wait` their sum — in practice only the first can wait) and the click queues a
  * `wait` entry before that `act` (outside Loop mode `actNow` pays it). The mana check counts the wait.
  *
+ * ⛓ Elsewhere (AN-EXITS-1, ⚖ Robert 2026-12-11). A node whose region is not where the queue ends (or the player
+ * stands) is planned with the MOVES of the cheapest path there (`moves`: each `{exitId, label, cost}`, an act of its
+ * own), then the node; `elsewhere` names the region. The click does not take them unasked: it shows the route dialog
+ * (routeDialog.js) and does them only on Accept. An exit node is planned the same way: the path to the region it
+ * leaves, then the exit itself (`exitId`). No way there: refused `no-way` ("There is no open way to … yet.").
+ *
  * ⛔ Mana. A node short ONLY of mana is `blocked` ("not enough mana") and is refused: a click never starts a
  * performance it cannot finish (⚖ Q1 lets the panel's own "Queue act" do that deliberately: it drains the pool into
  * region XP and ends the loop).
@@ -32,10 +38,12 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatPoolTime, perform, regionNameOf, travelOf, waitOf, whyNot } from './actionModel.js';
-import { travelClickText } from './regionWords.js';
+import {
+    exitPriceOf, formatClock, formatPoolTime, moveBy, perform, priceOf, standsIn, waitOf, whyNot, whyNotMove,
+} from './actionModel.js';
+import { noOpenWayText } from './regionWords.js';
 import { hopsBetween } from './actionLoopBot.js';
-import { NODE_STATES, nodeStateOf, queueEndState } from './nodeStates.js';
+import { NODE_STATES, exitStateOf, nodeStateOf, queueEndState } from './nodeStates.js';
 import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
 /** The refusal codes `planPerform` adds to the node states' own. */
@@ -49,6 +57,8 @@ export const PERFORM_REFUSALS = Object.freeze({
     blocked: 'blocked',
     queueStops: 'queue-stops',
     noRoute: 'no-route',
+    // AN-EXITS-1: no path over the exits leads to the node's region.
+    noWay: 'no-way',
     // AN-HOURS-1: the case keeps the node's window or `after` back: refused, no reason given, no wait.
     notNow: NOT_NOW.code,
 });
@@ -95,19 +105,15 @@ export function queueEndRegion(path, fallback = null) {
  */
 export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     if (!model) return { ok: false, code: PERFORM_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
+    // AN-EXITS-1: an exit node is planned as a move.
+    if (model.regioned && model.exitIx.has(nodeId)) return planMove(model, input, nodeId);
     const i = model.nodeIx.get(nodeId);
     if (i === undefined) return { ok: false, code: PERFORM_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
     const node = model.nodes[i];
-    const { live, queue = [], costs, isDiscovered = () => true, at = null, startRegions = [], unit = '', hidden = () => SHOWN } = input ?? {};
-    const amount = (n) => formatPoolTime(n, { unit, minutesPerUnit: model?.clock?.minutesPerUnit });
+    const { live, queue = [], costs, isDiscovered = () => true, hidden = () => SHOWN } = input ?? {};
+    const amount = amountOf(model, input);
     const end = queueEndState(model, live, queue, { costs, hidden });
-    if (end.stoppedAt) {
-        const stop = model.nodes[model.nodeIx.get(end.stoppedAt.nodeId)]?.name ?? end.stoppedAt.nodeId;
-        return {
-            ok: false, code: PERFORM_REFUSALS.queueStops,
-            text: `the queue already stops at ${stop} (${end.stoppedAt.text}): nothing after it would run`,
-        };
-    }
+    if (end.stoppedAt) return queueStopsRefusal(model, end);
     const state = end.state;
     const st = nodeStateOf(model, state, i, { costs, isDiscovered, hidden });
     const told = hidden(i) ?? SHOWN;
@@ -120,31 +126,21 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
         return refuse(PERFORM_REFUSALS.notReached, `${node.name} is not reached this loop: ${unclearedAfterTextOf(model, state, i)}`);
     }
     if (st.state === NODE_STATES.DONE) return refuse(PERFORM_REFUSALS.done, `${node.name} is done this loop (${st.count}/${st.limit})`);
-    if (st.state === NODE_STATES.BLOCKED) return refuse(PERFORM_REFUSALS.blocked, `${node.name}: ${st.unmet?.text ?? 'blocked'}`);
-
-    // The route, from where the queue ends.
-    const startNode = model.nodes[model.startIndex].id;
-    const hops = [];
-    let from = at;
-    if (from !== nodeId && !model.nodeIx.has(from)) {
-        if (from === null || !startRegions.includes(from)) {
-            return refuse(PERFORM_REFUSALS.noRoute, `no route to ${node.name}: the queue ends in ${from ?? 'no region'}, not on a node`);
-        }
-        hops.push({ from, to: startNode, exit: `${from} -> ${startNode}` });
-        from = startNode;
+    // AN-EXITS-1: the moves there (none where the loop stands); no way: the no-way dialog.
+    const region = model.regioned ? (node.region ?? -1) : -1;
+    const way = movesTo(model, state, region);
+    if (!way) return { ...refuse(PERFORM_REFUSALS.noWay, noOpenWayText(model.regions[region].name)), region: model.regions[region].id, regionName: model.regions[region].name };
+    if (st.state === NODE_STATES.BLOCKED) {
+        return { ...refuse(PERFORM_REFUSALS.blocked, `${node.name}: ${st.unmet?.text ?? 'blocked'}`), ...way.view };
     }
-    const rest = hopsBetween(model, state, from, nodeId);
-    if (!rest) return refuse(PERFORM_REFUSALS.noRoute, `no open route from ${from} to ${node.name}`);
-    hops.push(...rest);
 
-    // The performances, capped by what the end state allows.
+    // The performances, capped by what the state after the moves allows.
     const wanted = times === 'remaining' ? Math.max(0, node.limit - st.count) : 1;
-    let s = state;
+    let s = way.state;
     let acts = 0;
     let capped = null;
     const waits = [];
-    // AN-REGIONS-1: each performance's way there (only the first can be other than 0: after it the loop stands there).
-    const travels = [];
+    const prices = [];
     while (acts < wanted) {
         // AN-HOURS-1: a later performance that would wait for (or miss) a hidden window stops the plan, "not now".
         const why = maskWhy(whyNot(model, s, i, { costs, ignoreMana: !Number.isFinite(s.mana) }), told, waitOf(model, s, i));
@@ -153,17 +149,118 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
             break;
         }
         waits.push(waitOf(model, s, i));
-        travels.push(travelOf(model, s, i));
+        prices.push(priceOf(model, i, costs));
         s = perform(model, s, i, { costs });
         acts += 1;
     }
+    const routed = routeOfHops(model, input, state, [...way.moves.map((m) => m.exitId), nodeId]);
+    if (!routed.ok) return refuse(PERFORM_REFUSALS.noRoute, routed.text);
     const wait = waits.reduce((a, b) => a + b, 0);
-    const route = hops.length ? `${hops.length} hop(s), then ` : '';
+    const hopCount = routed.legs.reduce((n, leg) => n + leg.length, 0);
+    const route = hopCount ? `${hopCount} hop(s), then ` : '';
+    // AN-EXITS-1: each move by its exit's label (no new words: the labels are the data's, "Go to …" by default).
+    const moveText = way.moves.map((m) => `${m.label}, then `).join('');
     const waitText = wait > 0 ? `waits ${amount(wait)} (opens ${formatClock(model, node.from)}), then ` : '';
-    const travel = travels.reduce((a, b) => a + b, 0);
-    const travelText = travel > 0 ? `${travelClickText(amount(travel), regionNameOf(model, s))}, then ` : '';
     const text = capped
-        ? `${route}${travelText}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
-        : `${route}${travelText}${waitText}${node.name} ×${acts}`;
-    return { ok: true, nodeId, name: node.name, hops, acts, wanted, capped, text, waits, wait, ...(model.regioned ? { travels } : {}) };
+        ? `${route}${moveText}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
+        : `${route}${moveText}${waitText}${node.name} ×${acts}`;
+    return {
+        ok: true, nodeId, name: node.name, hops: routed.legs.flat(), legs: routed.legs, acts, wanted, capped, text, waits, wait,
+        prices, ...(model.regioned ? way.view : {}),
+    };
+}
+
+/** The pool's amount printer for a plan's texts. */
+const amountOf = (model, input) => (n) => formatPoolTime(n, { unit: input?.unit ?? '', minutesPerUnit: model?.clock?.minutesPerUnit });
+
+/** A queue that already stops early: nothing after its stop would run. */
+function queueStopsRefusal(model, end) {
+    const stop = model.nodes[model.nodeIx.get(end.stoppedAt.nodeId)]?.name
+        ?? model.exits?.[model.exitIx?.get(end.stoppedAt.nodeId)]?.label ?? end.stoppedAt.nodeId;
+    return {
+        ok: false, code: PERFORM_REFUSALS.queueStops,
+        text: `the queue already stops at ${stop} (${end.stoppedAt.text}): nothing after it would run`,
+    };
+}
+
+/**
+ * AN-EXITS-1: the moves of the cheapest path from where `state` stands to region `region` (-1: none needed), each
+ * `{exitId, label, cost}`, with the state after them (mana aside: the dialog shows the whole; the plan's own checks
+ * decide). Null: no way. `view` is what the plan carries for the dialog: `moves`, and `elsewhere` (the region's id and
+ * name) when there is any move.
+ */
+function movesTo(model, state, region) {
+    const from = standsIn(model, state);
+    if (region < 0 || from < 0 || region === from) return { moves: [], state, view: { moves: [] } };
+    const path = model.paths[from][region];
+    if (!path) return null;
+    let s = state;
+    const moves = path.moves.map((e) => {
+        const x = model.exits[e];
+        s = moveBy(model, s, e);
+        return { exitId: x.id, label: x.label, cost: exitPriceOf(model, e) };
+    });
+    const r = model.regions[region];
+    return { moves, state: s, view: { moves, elsewhere: { region: r.id, name: r.name } } };
+}
+
+/**
+ * The free hops before each act of a plan (`targets`: the exit nodes of its moves, then the node), from where the
+ * queue ends; `legs[k]` the hops to `targets[k]`. From the loop start (`Menu`, not a node) the first hop is
+ * `Menu → start`. `{ok, legs}` or `{ok: false, text}`.
+ */
+function routeOfHops(model, input, state, targets) {
+    const { at = null, startRegions = [] } = input ?? {};
+    const startNode = model.nodes[model.startIndex].id;
+    const isPlace = (id) => model.nodeIx.has(id) || !!model.exitIx?.has(id);
+    const legs = [];
+    let from = at;
+    let lead = [];
+    if (!isPlace(from) && from !== targets[0]) {
+        if (from === null || !startRegions.includes(from)) {
+            const t = targets[targets.length - 1];
+            const name = model.nodes[model.nodeIx.get(t)]?.name ?? model.exits?.[model.exitIx?.get(t)]?.label ?? t;
+            return { ok: false, text: `no route to ${name}: the queue ends in ${from ?? 'no region'}, not on a node` };
+        }
+        lead = [{ from, to: startNode, exit: `${from} -> ${startNode}` }];
+        from = startNode;
+    }
+    for (const t of targets) {
+        const hops = hopsBetween(model, state, from, t);
+        if (!hops) return { ok: false, text: `no open route from ${from} to ${t}` };
+        legs.push([...lead, ...hops]);
+        lead = [];
+        from = t;
+    }
+    return { ok: true, legs };
+}
+
+/**
+ * AN-EXITS-1: the plan of taking exit node `exitId` once: the moves to the region it leaves (none where the loop
+ * stands), then the exit itself. Refused when no way leads there, or the pool cannot cover the whole (`blocked`, "not
+ * enough …", as a node short of mana).
+ */
+function planMove(model, input, exitId) {
+    const e = model.exitIx.get(exitId);
+    const x = model.exits[e];
+    const { live, queue = [], costs, isDiscovered = () => true } = input ?? {};
+    const end = queueEndState(model, live, queue, { costs });
+    if (end.stoppedAt) return queueStopsRefusal(model, end);
+    const state = end.state;
+    const st = exitStateOf(model, state, e, { isDiscovered });
+    const refuse = (code, text) => ({ ok: false, code, text, state: st.state });
+    if (st.state === NODE_STATES.UNDISCOVERED) return refuse(PERFORM_REFUSALS.undiscovered, 'this node is not discovered yet');
+    const way = movesTo(model, state, x.from);
+    if (!way) return { ...refuse(PERFORM_REFUSALS.noWay, noOpenWayText(model.regions[x.from].name)), region: model.regions[x.from].id, regionName: model.regions[x.from].name };
+    if (st.state === NODE_STATES.BLOCKED) return { ...refuse(PERFORM_REFUSALS.blocked, `${x.label}: ${st.unmet?.text ?? 'blocked'}`), ...way.view };
+    const why = whyNotMove(model, way.state, e, { ignoreMana: !Number.isFinite(way.state.mana) });
+    if (why) return { ...refuse(PERFORM_REFUSALS.blocked, `${x.label}: ${why.text}`), ...way.view };
+    const routed = routeOfHops(model, input, state, [...way.moves.map((m) => m.exitId), exitId]);
+    if (!routed.ok) return refuse(PERFORM_REFUSALS.noRoute, routed.text);
+    const hopCount = routed.legs.reduce((n, leg) => n + leg.length, 0);
+    const text = `${hopCount ? `${hopCount} hop(s), then ` : ''}${way.moves.map((m) => `${m.label}, then `).join('')}${x.label}`;
+    return {
+        ok: true, nodeId: exitId, exitId, name: x.label, hops: routed.legs.flat(), legs: routed.legs, acts: 1, wanted: 1,
+        capped: null, text, waits: [0], wait: 0, prices: [exitPriceOf(model, e)], ...way.view,
+    };
 }

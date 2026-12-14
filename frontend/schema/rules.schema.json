@@ -774,21 +774,20 @@
             },
             "travel": {
               "type": "object",
-              "description": "AN-REGIONS-1, beside `regions`: the region a loop starts in (`start`), the default way between two regions in units (`cost`), and the pairs with their own (`between`, either order). An act in another region than the last act's pays the way first.",
+              "description": "AN-EXITS-1, beside `regions`: the region a loop starts in (`start`) and the exits between regions (`exits`), one per direction: `{from, to, cost, label?}`. Each exit is an exit node of its own; a move is an act, never charged by another act. The old `cost`/`between` are refused by the validator.",
               "properties": {
                 "start": { "type": "string" },
-                "cost": { "type": "number", "minimum": 0 },
-                "between": {
+                "exits": {
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "properties": { "a": { "type": "string" }, "b": { "type": "string" }, "cost": { "type": "number", "minimum": 0 } },
-                    "required": ["a", "b", "cost"],
+                    "properties": { "from": { "type": "string" }, "to": { "type": "string" }, "cost": { "type": "number", "minimum": 1 }, "label": { "type": "string" } },
+                    "required": ["from", "to", "cost"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": ["start", "cost"],
+              "required": ["start", "exits"],
               "additionalProperties": false
             }
           },

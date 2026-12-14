@@ -66,7 +66,11 @@ const GROUPINGS = ['none', 'soft', 'twoStep'];
 const BOX_PAD = 16;
 
 const TOY = JSON.parse(readFileSync(join(HERE, '../actionNodes/fixtures/regions-toy.rules.json'), 'utf8'));
-const AN_BOXES = { 'the town': ['letter', 'square'], 'the quay': ['ferry', 'notice'], 'the yard': ['boathouse'] };
+// AN-EXITS-1: each exit node sits in the box of the region it leaves.
+const AN_BOXES = {
+    'the town': ['go_town_quay', 'go_town_yard', 'letter', 'square'], 'the quay': ['ferry', 'go_quay_town', 'go_quay_yard', 'notice'],
+    'the yard': ['boathouse', 'go_yard_quay', 'go_yard_town'],
+};
 
 /** A world that mixes the frozen Seedling preset with the ActionNodes toy (the toy's own `Menu` dropped). */
 function mixedRules() {
@@ -173,13 +177,19 @@ describe('⛓ an-boxes-followups (A): a box\'s UNLINKED members packed tight (th
             const quay = anChecks(ui, inputs.nodes, positions).boxes.find((b) => b.label === 'the quay');
             const size = { w: Math.round(quay.x2 - quay.x1), h: Math.round(quay.y2 - quay.y1) };
             expect(size.w).toBeLessThan(BASE_QUAY.w);
-            expect(size).toEqual({ w: 94, h: 167 }); // AN_BLOCK_COMPONENT_GAP 0.4: stacked, one spacing-sized gap
-            expect(size.w * size.h).toBeLessThan(BASE_QUAY.w * BASE_QUAY.h);
-            // its two members: 0 overlaps (their node boxes apart by more than the final overlap margin)
+            // AN-EXITS-1, measured 2026-12-12: the quay now holds its two exit nodes as well (four members, two
+            // stacked pairs), so the area is no longer comparable with the two-member base; was 94 × 167.
+            expect(size).toEqual({ w: 197, h: 167 });
+            // its members: 0 overlaps, every pair (their node boxes apart by more than the final overlap margin)
             const byId = new Map(inputs.nodes.map((n) => [n.id, n]));
-            const [a, b] = quay.members.map((id) => ({ n: byId.get(id), p: positions.get(id) }));
-            const apart = Math.max(Math.abs(a.p.x - b.p.x) - (a.n.w + b.n.w) / 2, Math.abs(a.p.y - b.p.y) - (a.n.h + b.n.h) / 2);
-            expect(apart).toBeGreaterThan(4);
+            const members = quay.members.map((id) => ({ n: byId.get(id), p: positions.get(id) }));
+            expect(members.length).toBe(4);
+            for (const [k, a] of members.entries()) {
+                for (const b of members.slice(k + 1)) {
+                    const apart = Math.max(Math.abs(a.p.x - b.p.x) - (a.n.w + b.n.w) / 2, Math.abs(a.p.y - b.p.y) - (a.n.h + b.n.h) / 2);
+                    expect(apart).toBeGreaterThan(4);
+                }
+            }
             ui.mapLook.dispose();
         });
     }

@@ -7785,6 +7785,99 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ⛓⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13): which runs are open is STORED ─────────────
+const CKPT_RUNS_OPEN_KEY = 'flashPanel_checkpointRunsOpen';
+
+export async function seedlingJsRuntimeCheckpointsOpenState(tc) {
+    let savedOpen = null;
+    try { savedOpen = localStorage.getItem(CKPT_RUNS_OPEN_KEY); } catch { savedOpen = null; }
+    try {
+        return await withCheckpointSettings(tc, async () => {
+            try { localStorage.removeItem(CKPT_RUNS_OPEN_KEY); } catch { /* storage unavailable: the row fails below */ }
+            const up = await ckptAtlasUp(tc, 'open');
+            if (!up) return;
+            const { rt, panel, bot } = up;
+            const recorder = await ckptRecorderOf(tc, panel, 'open');
+            if (!recorder) return;
+            try {
+                if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[open] down the stairs' })) return;
+            } finally { bot.stop?.(); }
+            const one = await tc.pollForCondition(async () => recorder.entries.length === 1 && (await ckptRows()).length === 1,
+                '[open] one arrival recorded and stored', 10000, 100);
+            tc.reportCondition('[open] run #1 recorded', !!one);
+            if (!one) return;
+            // a second run (an import of the first), so "the others stay collapsed" has an other
+            panel.importCheckpoints(panel.exportCheckpoints());
+            await recorder.trimmed;
+            const live = recorder.state().current;
+            const other = recorder.runs.map((r) => r.id).find((id) => id !== live);
+            // (the panel may outlive earlier rows: its in-memory open runs are theirs, pruned now — the key may read [])
+            const storedOpen = () => { try { return JSON.parse(localStorage.getItem(CKPT_RUNS_OPEN_KEY) ?? '[]'); } catch { return null; } };
+            tc.assertEqual('[open] two runs, both collapsed; neither is stored as open', `2/false,false/[]`,
+                `${recorder.runs.length}/`
+                + [...panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')].map((h) => h.dataset.open).join(',')
+                + `/${JSON.stringify((storedOpen() ?? ['junk']).filter((id) => recorder.runs.some((r) => r.id === id)))}`);
+
+            panel.setSectionOpen('checkpoints', true);
+            panel._ckptSection.el.tbody.querySelector(`.flash-panel-ckpt-run[data-run="${live}"]`)?.click();
+            tc.assertEqual('[open] a header click stores the open run', JSON.stringify([live]), localStorage.getItem(CKPT_RUNS_OPEN_KEY));
+
+            // ── REMOUNT: close the Flash panel and open it again; the new panel reads the key ──
+            await panelManager.destroyPanelByComponentType('flashPanel');
+            const gone = await tc.pollForCondition(() => getActivePanelInstance() !== panel, '[open] the old Flash panel is gone', 10000, 100);
+            tc.reportCondition('[open] the Flash panel closed', !!gone);
+            await panelManager.createPanelForComponent('flashPanel', 'Flash Panel', 2);
+            const panel2 = await tc.pollForValue(() => {
+                const p2 = getActivePanelInstance();
+                return p2 && p2 !== panel ? p2 : null;
+            }, '[open] a NEW Flash panel is mounted', 20000, 100);
+            tc.reportCondition('[open] a new Flash panel instance is mounted', !!panel2);
+            if (!panel2) return;
+            const rec2 = await ckptRecorderOf(tc, panel2, 'open/remount');
+            if (!rec2) return;
+            const headIds = () => [...panel2._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')].map((h) => Number(h.dataset.run));
+            // ⛓ The remounted panel's game boots again, and its first arrival may open a NEW run before the poll (measured
+            // in CI: 3 runs, the newest the boot's). So the row judges ITS two runs by id; any other run must be collapsed.
+            const heads = await tc.pollForValue(() => {
+                const hs = [...panel2._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-run')];
+                return [live, other].every((id) => headIds().includes(id)) ? hs : null;
+            }, '[open] the remounted panel lists both runs', 20000, 100);
+            if (!heads) {
+                tc.log(`[open] remount: headers ${JSON.stringify(headIds())}; recorder runs ${JSON.stringify(rec2.runs.map((r) => r.id))} `
+                    + `loaded ${rec2.state().loaded}; section ${panel2._ckptSection.el.status.textContent}; `
+                    + `checkpoints section display "${panel2.sections.checkpoints.style.display}"; same recorder ${rec2 === recorder}`, 'error');
+            }
+            const mine = (heads ?? []).filter((h) => [live, other].includes(Number(h.dataset.run)));
+            const others = (heads ?? []).filter((h) => ![live, other].includes(Number(h.dataset.run)));
+            tc.assertEqual('[open] after the remount, that run is open (▾) and the other collapsed (▸)',
+                [`${live}:true:▾`, `${other}:false:▸`].sort().join(','),
+                mine.map((h) => `${h.dataset.run}:${h.dataset.open}:${h.textContent.slice(0, 1)}`).sort().join(','));
+            tc.assertEqual('[open] … any run the remounted game opened itself is collapsed', true, others.every((h) => h.dataset.open === 'false'));
+            const shown = [...panel2._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-row')].filter((r) => r.style.display !== 'none');
+            tc.assertEqual('[open] … and only its rows are shown', `true/true`,
+                `${shown.length > 0}/${shown.every((r) => Number(r.dataset.run) === live)}`);
+            tc.assertEqual('[open] the key is unchanged by the remount (no pre-load prune)', JSON.stringify([live]), localStorage.getItem(CKPT_RUNS_OPEN_KEY));
+            assertNoDeathNoHalt(tc, 'js', panel2.adapter?.runtime ?? rt);
+        });
+    } finally {
+        try {
+            if (savedOpen === null) localStorage.removeItem(CKPT_RUNS_OPEN_KEY); else localStorage.setItem(CKPT_RUNS_OPEN_KEY, savedOpen);
+        } catch { /* storage unavailable */ }
+    }
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-open-state',
+    name: 'Seedling checkpoints: the open runs are stored, and a remounted Flash panel shows the same run open',
+    description: 'On seedling_atlas (JS, Record on; the open-runs key cleared, then restored after): one recorded arrival and '
+        + 'an import make two runs, both collapsed, nothing stored. A header click stores that run as open. The Flash panel '
+        + 'is closed and opened again: the new panel lists both runs with that one open (▾) and the other collapsed (▸) '
+        + '(a run the remounted game opens itself is collapsed too), and the stored key is unchanged.',
+    testFunction: seedlingJsRuntimeCheckpointsOpenState,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "add indexed db to the storage panel"): THE STORAGE PANEL ──
 export async function seedlingJsRuntimeCheckpointsStoragePanelClear(tc) {
     return withCheckpointSettings(tc, async () => {

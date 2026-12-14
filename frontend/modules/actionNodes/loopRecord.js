@@ -7,7 +7,8 @@
  * inside or outside Loop mode — never the Loops queue's plan) and saves it with the "completed before" set.
  *
  *   - **A loop's log** (`logs[<loop>]` = `{steps, total}`): its steps in order. An act step is
- *     `{node, start, end, check?, learned?}`, a wait `{wait, start, end}` (clock units: the world's clock, or the pool
+ *     `{node, start, end, check?, learned?}`, a wait `{wait, start, end}`, a move (AN-EXITS-1) `{exit, start, end}`
+ *     (`exit` the exit node's id; clock units: the world's clock, or the pool
  *     spent in an untimed world). A node's results are NOT stored: they are the graph's, read at render; a step keeps
  *     only what varies (the check it sent, the flags it taught first). Each log keeps its first `LOOP_LOG_CAP` steps;
  *     `total` counts them all.
@@ -95,7 +96,7 @@ export function prune(state, currentLoop) {
 }
 
 const isStep = (s) => s && typeof s === 'object' && Number.isFinite(s.start) && Number.isFinite(s.end)
-    && (typeof s.node === 'string' || Number.isFinite(s.wait));
+    && (typeof s.node === 'string' || typeof s.exit === 'string' || Number.isFinite(s.wait));
 const isRef = (r) => r && Number.isInteger(r.loop) && r.loop > 0 && Number.isInteger(r.idx) && r.idx >= 0;
 
 /**
@@ -119,7 +120,8 @@ export function parseLoopRecords(saved, nodeIds) {
 }
 
 /**
- * A prefix as display lines: `[{kind: 'act'|'wait'|'omitted', text, time, me?, check?}]`.
+ * A prefix as display lines: `[{kind: 'act'|'move'|'wait'|'omitted', text, time, me?, check?}]` (a move's text is its
+ * exit node's name, through `nameOf`).
  * @param {object|null} prefix - `prefixOf`
  * @param {object} fmt
  * @param {(nodeId: string) => string} fmt.nameOf
@@ -135,6 +137,8 @@ export function prefixLines(prefix, { nameOf, clock, amount }) {
         if (i === last && prefix.omitted > 0) lines.push({ kind: 'omitted', text: `… ${prefix.omitted} earlier step${prefix.omitted === 1 ? '' : 's'} not kept`, time: '' });
         if (typeof s.node === 'string') {
             lines.push({ kind: 'act', text: nameOf(s.node), time: time(s), me: i === last, ...(s.check ? { check: true } : {}) });
+        } else if (typeof s.exit === 'string') {
+            lines.push({ kind: 'move', text: nameOf(s.exit), time: time(s) });
         } else {
             lines.push({ kind: 'wait', text: 'wait', time: clock ? `${time(s)} (${amount(s.wait)})` : amount(s.wait) });
         }
@@ -160,6 +164,16 @@ export function appendMysteryVisit(visits, loop, nodeId, start) {
 }
 
 /**
+ * AN-EXITS-1: note a MOVE to region `region` (its id, the case's), begun at `start`, in loop `loop`, after `k` visits
+ * of that loop: `{<loop>: [[region, at, k], …]}`, kept apart from the visits (a move is never a visit and gives no
+ * paper) and merged into the record in act order (`mysteryRecordOf`). Mutates and returns `moves`.
+ */
+export function appendMysteryMove(moves, loop, region, start, k) {
+    (moves[loop] ??= []).push([region, start, k]);
+    return moves;
+}
+
+/**
  * Read a saved visit list (`mysteryVisits` of a v2 save), keeping only well-formed pairs naming a node of this world.
  * @param {object|null} saved
  * @param {Set<string>} nodeIds
@@ -175,20 +189,46 @@ export function parseMysteryVisits(saved, nodeIds) {
 }
 
 /**
- * The record a typed mystery page takes (`mystery:state.record`): `[{loop, actions: [{visit, at}]}]`, one entry for
- * EVERY loop from 1 to `currentLoop` in ascending order, the present loop included; a loop with no visit is sent as
- * `actions: []`. An `at` that is not a whole unit of the day (`0 ≤ at < day`) is dropped: the page cannot date it.
- * Pure: fresh objects every call.
+ * Read a saved move list (`mysteryMoves`, AN-EXITS-1), keeping only well-formed triples naming a region of this world.
+ * @param {object|null} saved
+ * @param {Set<string>} regionIds
+ */
+export function parseMysteryMoves(saved, regionIds) {
+    const moves = {};
+    for (const [loop, rows] of Object.entries(saved ?? {})) {
+        if (!/^[1-9]\d*$/.test(loop) || !Array.isArray(rows)) continue;
+        const kept = rows.filter((m) => Array.isArray(m) && m.length === 3 && regionIds.has(m[0]) && Number.isFinite(m[1])
+            && Number.isInteger(m[2]) && m[2] >= 0);
+        if (kept.length) moves[loop] = kept;
+    }
+    return moves;
+}
+
+/**
+ * The record a typed mystery page takes (`mystery:state.record`): `[{loop, actions: [{visit, at} | {move, at}]}]`, one
+ * entry for EVERY loop from 1 to `currentLoop` in ascending order, the present loop included; a loop with no act is
+ * sent as `actions: []`. AN-EXITS-1: a loop's moves (`moves`, each after `k` of its visits) go in act order: before
+ * visit `k`, in the order they were made. An `at` that is not a whole unit of the day (`0 ≤ at < day`) is dropped:
+ * the page cannot date it. Pure: fresh objects every call.
  * @param {object} visits - `{<loop>: [[visit, at], …]}`
  * @param {number} currentLoop
- * @param {{day: number}} opts - the day's length in units
+ * @param {{day: number, moves?: object}} opts - the day's length in units; the moves, `{<loop>: [[region, at, k], …]}`
  */
-export function mysteryRecordOf(visits, currentLoop, { day }) {
+export function mysteryRecordOf(visits, currentLoop, { day, moves = {} }) {
+    const dated = (at) => Number.isInteger(at) && at >= 0 && at < day;
     const record = [];
     for (let loop = 1; loop <= currentLoop; loop++) {
-        const actions = (visits?.[loop] ?? [])
-            .filter(([, at]) => Number.isInteger(at) && at >= 0 && at < day)
-            .map(([visit, at]) => ({ visit, at }));
+        const vs = visits?.[loop] ?? [];
+        const ms = moves?.[loop] ?? [];
+        const actions = [];
+        const movesBefore = (k) => {
+            for (const [move, at, kk] of ms) if (kk === k && dated(at)) actions.push({ move, at });
+        };
+        vs.forEach(([visit, at], k) => {
+            movesBefore(k);
+            if (dated(at)) actions.push({ visit, at });
+        });
+        for (const [move, at, kk] of ms) if (kk >= vs.length && dated(at)) actions.push({ move, at });
         record.push({ loop, actions });
     }
     return record;

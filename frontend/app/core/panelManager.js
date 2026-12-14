@@ -1081,6 +1081,21 @@ class PanelManager {
   }
 
   /**
+   * Close `componentType`'s tab, keeping its module on (⚖ S2: close ≠ disable): the desktop removes the tab, the
+   * mobile layout hides it (its ×). For module code that closes a panel by rule, e.g. Dungeons on a world without
+   * dungeons (frontend-firstload-fixes); reached through panelOpener, never by importing this file.
+   * @param {string} componentType
+   * @returns {Promise<boolean>} whether a tab was there to close
+   */
+  async closePanel(componentType) {
+    if (!componentType) return false;
+    if (!this.goldenLayout && this.mobileLayout?.closePanel) return this.mobileLayout.closePanel(componentType) === true;
+    if (!this._findComponentItem(componentType)) return false;
+    await this.destroyPanelByComponentType(componentType);
+    return true;
+  }
+
+  /**
    * Publish PANEL_MANUALLY_CLOSED_EVENT for `componentType`'s module, as a desktop tab close does (the itemDestroyed
    * handler). The mobile layout's × and Modules-off call it; published as `panelManager`, its registered publisher.
    */
