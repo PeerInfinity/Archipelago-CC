@@ -89,8 +89,14 @@ export class MobileLayoutUI {
         this.selected = null;
         this.presets = null;
         this.groups = [[]];
+        // ⚖ the maintainer 2026-12-13 ("Yes, fix it"; slice mobile-layout-presets-wait): until the presets are loaded
+        // the panel's base is one empty group, so every control is off and nothing can be saved.
+        this.presetsReady = false;
+        this.loading = null;
         this.arrangement = loadArrangement();
         this._buildDom();
+        // Drawn at once with the controls off: they come on when refresh() has the presets.
+        this.render();
         container?.on?.('destroy', () => this.destroy());
     }
 
@@ -101,6 +107,8 @@ export class MobileLayoutUI {
     }
 
     onShow() {
+        // A failed presets fetch is tried again when the tab is shown (the controls stay off until it loads).
+        if (!this.presetsReady) return this.refresh();
         this.render();
     }
 
@@ -118,19 +126,28 @@ export class MobileLayoutUI {
         return Boolean(this.live()?.isInitialized && this.live()?.startsSmall);
     }
 
-    /** Load the presets (the live layout's on a phone; the served file on the desktop), then draw. */
+    /**
+     * Load the presets (the live layout's on a phone; the served file on the desktop), then draw. The controls are
+     * enabled only once there are presets (`presetsReady`); a failed fetch leaves them off.
+     */
     async refresh() {
         const live = this.live();
         if (live?.layoutPresets) {
             this.presets = live.layoutPresets;
         } else if (!this.presets) {
-            try {
-                const response = await fetch(PRESETS_URL);
-                this.presets = response.ok ? await response.json() : null;
-            } catch {
-                this.presets = null;
-            }
+            this.loading ??= (async () => {
+                try {
+                    const response = await fetch(PRESETS_URL);
+                    return response.ok ? await response.json() : null;
+                } catch {
+                    return null;
+                }
+            })();
+            const loaded = await this.loading;
+            this.loading = null;
+            this.presets ??= loaded;
         }
+        this.presetsReady = Boolean(this.presets);
         this.render();
     }
 
@@ -246,15 +263,18 @@ export class MobileLayoutUI {
         const live = this.live();
         this.desktopEl.hidden = Boolean(live?.isInitialized);
         this.controlsEl.hidden = !live?.isInitialized && !DESKTOP_EDITING;
+        const ready = this.presetsReady;
         this.confirmEl.hidden = !this.confirming;
-        this.resetEl.disabled = this.confirming;
+        this.resetEl.disabled = this.confirming || !ready;
+        this.countEl.disabled = !ready;
+        this.showCloseEl.disabled = !ready;
         if (typeof window !== 'undefined') this.linkEl.href = mobileViewHref(window.location.href);
         this.noticeEl.hidden = this.arrangement.readable !== false;
         this.countEl.value = String(this.groups.length);
         this.showCloseEl.checked = this.arrangement.showClose === true;
 
         for (const [move, button] of this.arrowButtons) {
-            button.disabled = !this.selected || !canMove(this.groups, this.selected, move, visible);
+            button.disabled = !ready || !this.selected || !canMove(this.groups, this.selected, move, visible);
         }
 
         this.groupsEl.replaceChildren();
@@ -292,6 +312,7 @@ export class MobileLayoutUI {
     }
 
     select(type) {
+        if (!this.presetsReady) return;
         this.selected = this.selected === type ? null : type;
         this.render();
     }
@@ -304,23 +325,26 @@ export class MobileLayoutUI {
     }
 
     move(direction) {
-        if (!this.selected) return;
+        if (!this.presetsReady || !this.selected) return;
         const visible = (t) => this.isVisible(t);
         if (!canMove(this.groups, this.selected, direction, visible)) return;
         this.save({ groups: movePanel(this.groups, this.selected, direction, visible), showClose: this.arrangement.showClose });
     }
 
     setCount(count) {
+        if (!this.presetsReady) return this.render();
         this.save({ groups: setGroupCount(this.groups, count), showClose: this.arrangement.showClose });
     }
 
     setShowClose(on) {
+        if (!this.presetsReady) return this.render();
         // The saved groups as they are (none stays none: the small default keeps deciding).
         this.save({ groups: this.arrangement.groups, showClose: on === true });
     }
 
     /** Reset asks first (⚖ Robert 5ec189a4 Q2): the confirm shows; nothing changes yet. */
     askReset() {
+        if (!this.presetsReady) return;
         this.confirming = true;
         this.render();
     }
@@ -332,7 +356,7 @@ export class MobileLayoutUI {
 
     /** The confirm's Reset: no saved groups (the small default decides again); the × option is kept. */
     reset() {
-        if (!this.confirming) return;
+        if (!this.confirming || !this.presetsReady) return;
         this.confirming = false;
         this.save({ groups: null, showClose: this.arrangement.showClose });
     }
