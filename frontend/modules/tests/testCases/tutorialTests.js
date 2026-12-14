@@ -38,6 +38,7 @@ import { panelInstances as regionMapPanels } from '../../regionMap/regionMapSett
 import { LOCATION_CLICKED, REGION_CLICKED, defaultClickActions, withInitialValues } from '../../regionView/clickActions.js';
 import { ensureCloudberryTestBuild } from '../cloudberryTestBuild.js';
 import { recordedStepWaitMs } from '../tutorialRecordedWaits.js';
+import { ARRANGEMENT_STORAGE_KEY, getLiveMobileLayout, loadArrangement } from '../../../app/layout/mobileArrangement.js';
 
 const CATEGORY = 'Tutorials';
 const WALK_CATEGORY = 'Tutorial walks';
@@ -427,6 +428,34 @@ const canonical = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object'
     ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
 
 const WALK_HOOKS = Object.freeze({
+    // frontend-mobile-layout-tutorial: the walk edits the saved mobile arrangement (one localStorage key). The row
+    // starts it from the default (no key) and puts the person's value back however the walk ends; on a live phone
+    // layout it re-applies it, so the tabs go back too.
+    'start-mobile-layout': {
+        async before() {
+            const read = () => { try { return localStorage.getItem(ARRANGEMENT_STORAGE_KEY); } catch { return null; } };
+            const saved = read();
+            const applyLive = () => getLiveMobileLayout()?.applyArrangement?.(loadArrangement());
+            try { localStorage.removeItem(ARRANGEMENT_STORAGE_KEY); } catch { /* no storage: the default already */ }
+            applyLive();
+            return {
+                read,
+                dispose: () => {
+                    try {
+                        if (saved === null) localStorage.removeItem(ARRANGEMENT_STORAGE_KEY);
+                        else localStorage.setItem(ARRANGEMENT_STORAGE_KEY, saved);
+                    } catch { /* nothing to put back */ }
+                    applyLive();
+                },
+            };
+        },
+        async after(tc, { read }) {
+            // ⛓ The tutorial's last steps put the arrangement back: no saved groups, the × hidden.
+            const now = loadArrangement();
+            tc.reportCondition(`the walk left the mobile arrangement at the default (saved ${read()})`,
+                now.groups === null && now.showClose === false);
+        },
+    },
     'tracker-region-map': {
         async before(tc, ctx) {
             // The Map's click actions at their defaults (with the panel actions' first values, all off), and Follow on.
