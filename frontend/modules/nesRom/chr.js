@@ -49,7 +49,7 @@
  * letter is what tells such items apart, as in the maze). More distinct row colours than the 54
  * candidates is refused by number.
  */
-import { COLORS } from '../mazeRoom/mazeRoomRender.js';
+import { blockLook, COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { MAZE_ART_KEYS } from '../mazeRoom/mazeTileArt.js';
 import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
 import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
@@ -201,7 +201,7 @@ function colourRecipe(layer, colour, letter, what, hashed = false) {
 function artRecipe(layer, artKey, frame, what) {
     return { layer, source: 'art', colour: null, letter: null, artKey, frame, what };
 }
-const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null]);
+const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null]);
 
 /** An item's look: its concept's art frame, else its row's colour + the first letter of its label. */
 function itemRecipe(itemId, itemLib, frames, what) {
@@ -342,7 +342,56 @@ export function lookRecipes(input, built, frames = null) {
         const lib = input.rooms.get(cell.room)?.itemLib;
         locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
     }
-    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook };
+    // ⛓ S8 (⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2 "As described"): a world with blocks / buttons gets their looks,
+    // the maze painter's own shapes (`liveMarkerPixels`) over the floor colour; 0 = the world has none of that kind.
+    const blockLooks = { walk: 0, struck: 0, up: 0, down: 0 };
+    const rooms = [...input.rooms.values()];
+    const shape = (name, colour, what) => add({ layer: 'bg', source: 'shape', shape: name, colour, letter: null, artKey: null, what }, what);
+    for (const w of rooms) {
+        for (const kind of w.blocks?.values() ?? []) {
+            const look = w.blockLib ? blockLook(w, kind) : 'walk';
+            if (look === 'walk' && !blockLooks.walk) blockLooks.walk = shape('block', COLORS.block, 'block');
+            if (look !== 'walk' && !blockLooks.struck) blockLooks.struck = shape('block', COLORS.blockStruck, 'struck block');
+        }
+        if (w.buttons?.size && !blockLooks.up) {
+            blockLooks.up = shape('button', COLORS.button, 'button up');
+            blockLooks.down = shape('buttonDown', COLORS.button, 'button down');
+        }
+    }
+    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook, blockLooks };
+}
+
+/**
+ * ⛓ THE BLOCK AND BUTTON SHAPES (S8, ⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2 "As described"): the maze painter's own
+ * (`mazeRoomRender.drawLiveMarkers`) at the look's 16 px, over `COLORS.floor`, every pixel whose centre lies inside:
+ *   block       the square inset 0.15, side 0.7, filled in its colour (`block` or `blockStruck`), then stroked with
+ *               `lineWidth` 2 in `COLORS.blockEdge`;
+ *   button      a ring of radius 0.28 stroked with `lineWidth` 2 in `COLORS.button` (up);
+ *   buttonDown  the same disc filled, then stroked (down: pressed now, or latched this visit).
+ * A sunk block is no look: the cell keeps its own. No pixel is placed by hand; `chr.test.js` holds these constants
+ * equal to the painter's (it records drawLiveMarkers' calls).
+ */
+export const LIVE_MARKER = Object.freeze({ blockInset: 0.15, blockSide: 0.7, buttonRadius: 0.28, lineWidth: 2 });
+export function liveMarkerPixels(shape, px = LOOK_PX) {
+    const out = { fill: [], edge: [] };
+    const lw = LIVE_MARKER.lineWidth / 2;
+    for (let y = 0; y < px; y++) {
+        for (let x = 0; x < px; x++) {
+            const cx = x + 0.5, cy = y + 0.5;
+            if (shape === 'block') {
+                const a = px * LIVE_MARKER.blockInset, b = a + px * LIVE_MARKER.blockSide;
+                const inOuter = cx >= a - lw && cx <= b + lw && cy >= a - lw && cy <= b + lw;
+                const inInner = cx > a + lw && cx < b - lw && cy > a + lw && cy < b - lw;
+                if (inOuter && !inInner) out.edge.push([x, y]);
+                else if (cx >= a && cx < b && cy >= a && cy < b) out.fill.push([x, y]);
+            } else {
+                const r = Math.hypot(cx - px / 2, cy - px / 2), R = px * LIVE_MARKER.buttonRadius;
+                if (Math.abs(r - R) <= lw) out.edge.push([x, y]);
+                else if (shape === 'buttonDown' && r < R) out.fill.push([x, y]);
+            }
+        }
+    }
+    return out;
 }
 
 /** The Wait entry's square (⚖ the maintainer 2026-12-14 c99a6f27 Q-K: "a grey square"): mid grey. */
@@ -411,6 +460,15 @@ export function renderLook(recipe, font, flat, tickColour = null) {
 
 function renderLookBase(recipe, font, flat) {
     const px = new Int16Array(LOOK_PX * LOOK_PX);
+    if (recipe.source === 'shape') {
+        px.fill(flatOf(flat, COLORS.floor, recipe.what));
+        const c = flatOf(flat, recipe.colour, recipe.what);
+        const edge = recipe.shape === 'block' ? flatOf(flat, COLORS.blockEdge, recipe.what) : c;
+        const { fill, edge: ring } = liveMarkerPixels(recipe.shape);
+        for (const [x, y] of fill) px[y * LOOK_PX + x] = c;
+        for (const [x, y] of ring) px[y * LOOK_PX + x] = edge;
+        return px;
+    }
     if (recipe.source === 'glyph') {
         // a font glyph alone (the menu marker): its ink in the colour, at LETTER_SCALE, right-aligned, the rest clear
         px.fill(TRANSPARENT);
@@ -689,7 +747,8 @@ export function buildArt(input, built, sources) {
     const actionCount = new Set([...input.rooms.values()].flatMap((w) => (hasItemActions(w) ? Object.keys(w.actionLib) : []))).size;
     checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
-    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph') && !l.hashed).map((l) => l.colour)]);
+    const shapeColours = r.looks.some((l) => l.source === 'shape') ? [COLORS.floor, COLORS.blockEdge] : [];
+    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape') && !l.hashed).map((l) => l.colour), ...shapeColours]);
     for (const look of r.looks) if (!look.tick) look.pixels = renderLook(look, sources.font, flat);
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);
