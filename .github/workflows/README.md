@@ -68,6 +68,8 @@ still runs at the train, so `main` never takes a head it has not passed.
 
 A `train_only` run concludes `success` with its suite and gate jobs skipped. The main-push guard (`Same SHA already green?`, `ciSummary.decideAlreadyGreen`) counts only a run whose suite jobs ran and passed, so a train-only success never lets a main push skip the suite or the gates; its train shards do count toward `train_green`, once a run with a passed suite exists at that SHA.
 
+**Train-tier shards** (moved from `CLAUDE.md`). CI runs the train tier as five serial jobs, `Train-tier Vitest (shard k/5)` in `unittests_frontend.yml` (⚖ the maintainer 2026-11-08; the name deliberately does NOT match `/JavaScript Unit Tests/`, so `ci-vitest-summary.mjs`'s suite row is the same with them present or skipped). The files are split longest-first off `scripts/test/train-shard-costs.json` (`scripts/test/trainShardPlan.js`); a new `*.train.test.js` needs no row to run: with none it takes the lightest shard, and the job warns. The tier holds the solverBot hammer/fidelity pins, the generator capacity pin, the scripted `deriveLevelWorldLogic` sample and two CLI checks in `scripts/procgen/*.train.test.js` (the wallflyer no-hit cross-check and `extract-seedling-map.mjs --check`, which the nightly's `Seedling train checks` job also runs); `hammerEscapeGenerated.slow.test.js` stays in the slow tier as the on-push smoke row. `-f train=true` runs the shards together with everything else.
+
 ## Running Workflows Manually
 
 All test workflows can be triggered manually from the GitHub Actions tab:
