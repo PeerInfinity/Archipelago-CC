@@ -1610,6 +1610,19 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
         } finally { t.restore(); }
     });
 
+    it('RACE: an ahead service that came up since the last poll is subscribed AT ONCE by the chain\'s `route` event (no poll needed)', () => {
+        const t = handoverSetup();
+        try {
+            const late = { subs: 0, subscribeProgress() { late.subs += 1; return () => {}; }, isAhead: true };
+            t.setServices([t.live, late]);
+            expect(late.subs).toBe(0);   // the view opened before it existed; its once-a-second poll has not run
+            t.view.onAheadEvent({ type: 'route', hops: 2, levels: [39, 40, 41] });
+            expect(late.subs).toBe(1);
+            t.view.onAheadEvent({ type: 'solving', index: 1, level: 40, solveId: 0, fromLevel: 39 });
+            expect(late.subs).toBe(1);   // subscribed once
+        } finally { t.restore(); }
+    });
+
     it('DISCARDED: the discard line over the in-room solve until it ends', () => {
         const t = handoverSetup({ room: { level: 40 } });
         try {

@@ -457,6 +457,10 @@ export class SolveProgressView {
      * shows the ahead solve; a mismatch puts up the discard line. Display only.
      */
     onAheadEvent(e) {
+        // ⚖ the maintainer 2026-12-14 ("Close race; keep text") — re-check the services NOW: the chain's `route` comes before
+        // its first ahead solve starts, and that solve's progress is asked at its start, so a service that came up since
+        // the last once-a-second poll (a new page, a new wasm engine) is subscribed in time
+        try { this.feed.refresh(); } catch { /* display only */ }
         const next = this.handover.aheadEvent(e);
         if (next === null) return;
         this._show(next);
