@@ -460,8 +460,11 @@ export class SolveProgressView {
         // ⚖ the maintainer 2026-12-14 ("Close race; keep text") — re-check the services NOW: the chain's `route` comes before
         // its first ahead solve starts, and that solve's progress is asked at its start, so a service that came up since
         // the last once-a-second poll (a new page, a new wasm engine) is subscribed in time
-        try { this.feed.refresh(); } catch { /* display only */ }
-        const next = this.handover.aheadEvent(e);
+        // ⛓ UI HANDOVER — listening already (the refresh subscribed nothing new): an ahead solve starting now asked for progress
+        let before = -1;
+        try { before = this.feed.isOpen ? this.feed.subscribed : -1; this.feed.refresh(); } catch { before = -1; }
+        const listening = before >= 0 && this.feed.subscribed === before;
+        const next = this.handover.aheadEvent(e, { listening });
         if (next === null) return;
         this._show(next);
     }

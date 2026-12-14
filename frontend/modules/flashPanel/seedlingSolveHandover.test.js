@@ -73,6 +73,29 @@ describe('⛓ UI HANDOVER — the model', () => {
         expect(handoverLine(g.info, g.shown, 40)).toBe(HANDOVER_TEXTS.unrecordedSolved(39, 120));
     });
 
+    it('ADOPTED IN FLIGHT before its FIRST note: asked while listening → "Solving ahead…", not "not recorded"; unasked → not recorded', () => {
+        const h = createSolveHandover({ now: () => 0 });
+        h.note(note(LIVE, 7, 3, 1, { final: true }));
+        expect(h.aheadEvent({ type: 'solving', index: 1, level: 2, solveId: 1, fromLevel: 3 }, { listening: true })).toBe(null);
+        h.aheadEvent(adopted(2, 1, 3, { inFlight: true }));
+        expect(h.info.follow.recorded).toBe(false);
+        expect(handoverLine(h.info, h.shown, 2)).toBe('Solving ahead (started while the bot was in level 3). The bot waits for this solve.');
+        // its first note arrives: shown, recorded
+        h.note(note(AHEAD, 1, 2, 1, { ahead: true }));
+        expect(h.info.follow.recorded).toBe(true);
+        expect(stateLevel(h.shown)).toBe(2);
+        // a solve that started while the view was NOT listening: the fallback
+        const g = createSolveHandover({ now: () => 0 });
+        g.aheadEvent({ type: 'solving', index: 1, level: 2, solveId: 1, fromLevel: 3 }, { listening: false });
+        g.aheadEvent(adopted(2, 1, 3, { inFlight: true }));
+        expect(handoverLine(g.info, g.shown, 2)).toBe(HANDOVER_TEXTS.unrecordedSolving(3));
+        // asked, but it ended with no note at all (it cannot, by the tap: the final is posted before the result): its ticks
+        g.reset();
+        g.aheadEvent({ type: 'solving', index: 1, level: 2, solveId: 1, fromLevel: 3 }, { listening: true });
+        g.aheadEvent(adopted(2, 1, 3, { ticks: 90 }));
+        expect(handoverLine(g.info, g.shown, 2)).toBe(HANDOVER_TEXTS.unrecordedSolved(3, 90));
+    });
+
     it('an adoption names its solve EXACTLY: an ahead state of another solve, or of the same id on another level, is not taken', () => {
         const h = crossingRig();
         h.aheadEvent(adopted(41, 5, 39));   // solve #5 is L40's: not L41's

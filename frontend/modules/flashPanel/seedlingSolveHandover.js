@@ -13,6 +13,8 @@
  *    `isAhead`) is kept per ahead solve, never shown by itself; a LIVE note is ordered by the live state's own
  *    `applyProgress`. Returns the state to show now, or null when what is shown did not change.
  *  - `aheadEvent(e)` — the chain's events (`seedlingSolve:ahead`, carrying `solveId` and `fromLevel`):
+ *      · `solving` → whether the view was already listening when that ahead solve started (`{listening}`): its
+ *        progress was asked, so until its first note it reads as being solved, not as never recorded.
  *      · `adopted` / `reasked` → FOLLOW that ahead solve: its recorded state is shown (and its later notes, while it
  *        runs); with none recorded (nobody listened when it started), the empty state, with the fallback line.
  *      · `ready` for the followed solve → its route length, for the fallback line.
@@ -78,6 +80,12 @@ export function createSolveHandover({ now = () => Date.now() } = {}) {
     let follow = null;
     /** the discarded ahead plan: `{level, fields, solve: {service, solveId} | null}` (null until the in-room solve starts) */
     let discard = null;
+    /**
+     * Ahead solves that started while this view was ALREADY listening to the ahead services (`aheadEvent(e, {listening})`
+     * on their `solving`): their progress was asked, so a follow with no note yet is waiting for its first one, not
+     * unrecorded. Bounded like the store.
+     */
+    let asked = new Set();
 
     const keep = (tag, state) => {
         const key = `${tag}:${state.solveId}`;
@@ -104,7 +112,7 @@ export function createSolveHandover({ now = () => Date.now() } = {}) {
         },
         reset() {
             live = emptyProgress(); aheadLatest = new Map(); aheadBySolve = new Map(); shown = emptyProgress();
-            follow = null; discard = null;
+            follow = null; discard = null; asked = new Set();
         },
 
         note(n) {
@@ -139,12 +147,20 @@ export function createSolveHandover({ now = () => Date.now() } = {}) {
             return next;
         },
 
-        aheadEvent(e) {
+        aheadEvent(e, { listening = false } = {}) {
             const type = e?.type;
+            if (type === 'solving' && Number.isInteger(e.solveId)) {
+                if (listening) {
+                    asked.add(e.solveId);
+                    while (asked.size > HANDOVER_AHEAD_KEEP) asked.delete(asked.values().next().value);
+                } else asked.delete(e.solveId);
+                return null;
+            }
             if ((type === 'adopted' || type === 'reasked') && Number.isInteger(e.solveId)) {
                 const hit = recordedFor(e.solveId, e.level);
                 follow = { tag: hit ? hit.tag : null, solveId: e.solveId, level: Number.isInteger(e.level) ? e.level : null,
                     fromLevel: Number.isInteger(e.fromLevel) ? e.fromLevel : null, recorded: hit !== null,
+                    asked: hit !== null || asked.has(e.solveId),
                     settled: e.inFlight === false, ticks: Number.isFinite(e.ticks) ? e.ticks : null };
                 discard = null;
                 shown = hit ? hit.state : emptyProgress();
@@ -179,6 +195,8 @@ export function handoverLine(info, shown, roomLevel) {
     const f = info?.follow;
     if (f) {
         if (f.recorded) return shown?.final ? HANDOVER_TEXTS.solvedAhead(f.fromLevel) : HANDOVER_TEXTS.solvingAhead(f.fromLevel);
+        // its progress was asked, its first note not here yet: it IS being recorded
+        if (f.asked && !f.settled) return HANDOVER_TEXTS.solvingAhead(f.fromLevel);
         return f.settled ? HANDOVER_TEXTS.unrecordedSolved(f.fromLevel, f.ticks) : HANDOVER_TEXTS.unrecordedSolving(f.fromLevel);
     }
     const s = stateLevel(shown);

@@ -7021,7 +7021,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 const f = v?.handoverInfo?.follow ?? null;
                 const st = v?.state ?? null;
                 handovers.push({ level: e.level, solveId: e.solveId ?? null, fromLevel: e.fromLevel ?? null, inFlight: e.inFlight === true,
-                    follow: f ? { solveId: f.solveId, recorded: f.recorded, fromLevel: f.fromLevel } : null,
+                    follow: f ? { solveId: f.solveId, recorded: f.recorded, asked: f.asked, fromLevel: f.fromLevel } : null,
                     shownLevel: stateLevel(st), line: w?.sourceText?.() ?? null });
             }, 0);
         };
@@ -7114,10 +7114,12 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 // its room when its progress was recorded, and says so in the line above the headline
                 tc.log(`${tag} UI HANDOVER per adoption ${JSON.stringify(handovers)}`);
                 // the panel listens from the start (and re-checks its services on the chain's `route`): every adopted solve's
-                // progress was recorded, so none reads "not recorded"
+                // progress was asked (recorded, or adopted in flight before its first note), so none reads "not recorded";
+                // a recorded one shows its own room
                 const handedOver = handovers.filter((h) => Number.isInteger(h.solveId) && h.follow?.solveId === h.solveId
-                    && h.follow.recorded === true && h.shownLevel === h.level && typeof h.line === 'string' && h.line.startsWith('Solv'));
-                tc.assertEqual(`${tag} UI HANDOVER: the Solver section showed every adopted ahead solve (followed, recorded, its room, the line)`,
+                    && (h.follow.recorded === true || h.follow.asked === true) && (!h.follow.recorded || h.shownLevel === h.level)
+                    && typeof h.line === 'string' && h.line.startsWith('Solv') && !h.line.includes('not recorded'));
+                tc.assertEqual(`${tag} UI HANDOVER: the Solver section showed every adopted ahead solve (followed, asked, its room, the line)`,
                     `${adopted.length}/${adopted.length}`, `${handedOver.length}/${adopted.length}`);
                 if (runtime === 'js') {
                     // the page's own boots and crossings (a crossing the HOST re-boots is an arrival, not a continuation)

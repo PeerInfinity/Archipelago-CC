@@ -1620,6 +1620,9 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
             expect(late.subs).toBe(1);
             t.view.onAheadEvent({ type: 'solving', index: 1, level: 40, solveId: 0, fromLevel: 39 });
             expect(late.subs).toBe(1);   // subscribed once
+            // that solve started while the view listened: adopted before its first note, it reads as being solved
+            t.view.onAheadEvent({ type: 'adopted', index: 1, level: 40, solveId: 0, fromLevel: 39, inFlight: true });
+            expect(t.view.handoverInfo.follow).toMatchObject({ solveId: 0, recorded: false, asked: true });
         } finally { t.restore(); }
     });
 
