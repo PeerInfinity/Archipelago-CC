@@ -15,12 +15,12 @@
   },
   "world": {
     "game": "Procgen Maze",
-    "rom_id": "0xf017ef0d",
+    "rom_id": "0xf3e57e9a",
     "data_version": "0x9401a3ac"
   },
   "name": "procgen_topdown/AP_1 sphere walk",
   "description": "Sphere-order walk (sphere_log) recorded by scripts/nesrom/record-nes-tapes.mjs; replay: nesMazeDiff.runTape.",
-  "engine": "ap-nes-maze-engine 0.8.0",
+  "engine": "ap-nes-maze-engine 0.9.0",
   "inputs": [
     {"key":"left","from":20,"to":21},
     {"key":"left","from":23,"to":24},
