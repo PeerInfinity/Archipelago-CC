@@ -9,6 +9,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { argvHelp, isEntryPoint } from './argvHelp.js';
+
+argvHelp(import.meta.url);
+/** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
+if (isEntryPoint(import.meta.url)) await main();
+
+async function main() {
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const { axeHitsPlayer, axeLine, axeCanReach } = await import(join(REPO, 'frontend/modules/seedlingDemo/spinningAxe.js'));
 const { playerBoxAt } = await import(join(REPO, 'frontend/modules/seedlingDemo/playerPhysicsV2.js'));
@@ -34,3 +41,4 @@ for (let u = 0; u < 180; u += 1) { const l = axeLine(axe, u); blades.push({ u, x
 writeFileSync(join(REPO, 'frontend/modules/seedlingDemo/fixtures/l54axe-evidence/sweep-grid.json'),
     `${JSON.stringify({ axe, src: 'spinningAxe.js axeHitsPlayer / axeLine (the model\'s transcription of SpinningAxe.as:49-76)', tiles, blades })}\n`);
 console.log(tiles.filter((t) => t.firstHitUpdate !== null && t.ty >= 25).map((t) => `(${t.tx},${t.ty}) ${t.label} u${t.firstHitUpdate}`).join('\n'));
+}

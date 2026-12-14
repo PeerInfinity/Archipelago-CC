@@ -24,6 +24,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { argvHelp, isEntryPoint } from './argvHelp.js';
+
+argvHelp(import.meta.url);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF = join(HERE, '..', '..');
@@ -348,7 +351,8 @@ async function partSearch() {
     writeFileSync(join(OUT, `search-${TAG}${SUF}.json`), `${JSON.stringify(cands.map(({ tape, ...c }) => ({ ...c, inputs: tape?.inputs })))}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+/** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
+if (isEntryPoint(import.meta.url)) {
     const part = arg('part', '');
     if (part === 'search') await partSearch();
     else if (part === 'solve') await partSolve();

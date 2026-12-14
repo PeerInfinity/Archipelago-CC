@@ -29,6 +29,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { argvHelp, isEntryPoint } from './argvHelp.js';
+
+argvHelp(import.meta.url);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
@@ -280,7 +283,8 @@ function partCompare() {
 }
 
 const part = arg('part', '');
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+/** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
+if (isEntryPoint(import.meta.url)) {
     if (part === 'game') await partGame();
     else if (part === 'model') await partModel();
     else if (part === 'compare') partCompare();
