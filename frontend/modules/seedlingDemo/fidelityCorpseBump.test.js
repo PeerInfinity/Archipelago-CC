@@ -25,7 +25,6 @@ import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 import { parseTape } from './tapeFormat.js';
 import { atlasLevelSource } from './levelSource.js';
 import { withIceTurretStaticKill } from './solverBot.js';
-import { withWalkBladeArm } from './walkBladeArm.js';
 
 const load = (name) => JSON.parse(readFileSync(join(CORPSEBUMP_WITNESS_DIR, `${name}.json`), 'utf8'));
 const L4 = load('corpsebump-l4-bob-wedge');
@@ -123,14 +122,11 @@ describe('CORPSEBUMP D2/D3 — the ice turret\'s corpse is L40\'s t2 holder (the
             expect(r.out.records.at(-1)).toMatchObject({ goal: 'reach-pit', to: 43 });
         });
 
-    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: the shipped solver's plan is no longer
-    // this game-witnessed tape (ON it selects the sword at t167 and back at t185: 449 t, not 462; model-hitless, into
-    // L43), so no game recording witnesses the plan the defaults ship. An AFTER row is fidelity's follow-up.
-    it('the recorded tape is the solver\'s plan, input for input', () => withWalkBladeArm(false, async () => {
+    it('the recorded tape is the solver\'s plan, input for input', async () => {
         const tape = await l40HolderTape();
         expect(tape.inputs).toEqual(L40.tape.inputs);
         expect(tape.tick_count).toBe(L40.tape.tick_count);
-    }));
+    });
 
     it('ON, the model reproduces the game at 0 px on every tick: the player, the corpse, every chaser', async () => {
         const model = await corpseBumpModelSamples(L40.tape, CORPSEBUMP_D2_SWITCHES);
