@@ -15,6 +15,8 @@ import { unpackWorld } from './packWorld.js';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import { oneRoomRules } from './itemActionWorld.testkit.js';
+import { buildWorld, createRig } from '../../../scripts/nesrom/nesMazeDiff.mjs';
+import { planLeg } from '../../../scripts/nesrom/sphereWalk.mjs';
 import { bootVanilla, decodeRomArt, romScreen } from './romScreen.testkit.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -48,5 +50,31 @@ describe('a Seedling level in the plain look (S7, Q2: atlas_art lifted)', () => 
         const report = built.packed.art.report;
         expect(report.length).toBeGreaterThan(0);
         expect(report.filter((l) => l.source === 'art')).toEqual([]);
+    });
+
+    it(`${LEVEL}: it plays to its goal on the ROM, vanilla (no host), 0 divergences vs the model and step`, () => {
+        const rules = oneRoomRules(PLAYTHROUGH.preset_sidecars['1'][LEVEL].playable_payload, { isPayload: true, game: 'Seedling level_1 one room', room: LEVEL });
+        const world = buildWorld({ engine: rel.engine, layout: rel.layout, rules });
+        const rig = createRig(world, { vanilla: true });
+        rig.boot();
+        const locations = Object.values(rules.regions['1']).flatMap((r) => r.locations.map((l) => l.name));
+        // greedily: walk to any location reachable with what is held, until none is left (the one-room wrapper has no
+        // sphere log; the goal is a location like the others)
+        for (let progress = true; progress && rig.model.goal !== 1;) {
+            progress = false;
+            for (const name of locations) {
+                if (rig.js.checked.has(name)) continue;
+                const at = { room: rig.js.room, x: rig.js.state.player_pos.x, y: rig.js.state.player_pos.y };
+                const leg = planLeg(rig.rooms, at, name, rig.held());
+                if (!leg) continue;
+                for (const input of leg.inputs) rig.press(input);
+                progress = true;
+                break;
+            }
+        }
+        const res = rig.result();
+        expect(res.divergences).toEqual([]);
+        expect(res.goal).toBe(1);
+        expect(res.checks).toBeGreaterThan(0);
     });
 });
