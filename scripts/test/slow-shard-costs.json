@@ -29,6 +29,7 @@
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
     "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
     "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": 141,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 129,
     "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
@@ -123,6 +124,15 @@
         43.2
       ],
       "note": "new in W75; one serial slow-tier per-file line, from the W75 harvest tip 5465d9f6f2 push run"
+    },
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": {
+      "runs": [
+        49021671768
+      ],
+      "samplesSeconds": [
+        141.5
+      ],
+      "note": "new in W76; one serial slow-tier per-file line, from the W76 cloud branch run (24781461)"
     }
   }
 }
