@@ -19,8 +19,12 @@ const GAME = 'procgen_topdown';
 const SEED = 1;
 const PLAYING = '3';
 const view = { ...MAZE, selector: '.nes-maze-view' };
-const buildButton = { ...MAZE, selector: '.nes-maze-view .nes-maze-build' };
-const download = { ...MAZE, selector: '.nes-maze-view a.nes-maze-download' };
+// ⛓ S6b (⚖ the maintainer 2026-12-14 f8763ea4): the screen is on top; Build ROM and the download sit in the panel's
+// "NES ROM" section under it.
+const ROM_SECTION = '.maze-room-panel > [data-section-id="nesRom"]';
+const romHeader = { ...MAZE, selector: `${ROM_SECTION} > .maze-room-collapsible-header` };
+const buildButton = { ...MAZE, selector: `${ROM_SECTION} .nes-maze-build` };
+const download = { ...MAZE, selector: `${ROM_SECTION} a.nes-maze-download` };
 /**
  * When a press counts. The ROM steps on a pad EDGE it polls in a frame, and a press made while it draws a room is no
  * input: its ARRIVE writes PLAYING to the mailbox, THEN draws the room with rendering off and re-reads the pad at the
@@ -182,7 +186,7 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                 {
                     step: {
                         id: 'view-nes',
-                        text: 'Set the Maze panel\'s **view** to **NES** (Settings ▸ `moduleSettings.mazeRoom.view` = `nes`). **Do it** sets it for this session only; the last step puts it back. The view changes at the next world load.',
+                        text: 'In the Maze panel, open the **Runtime** section (under the maze) and pick **NES** (the same setting as Settings ▸ `moduleSettings.mazeRoom.view`). The view changes at the next world load; until then a line under the panel\'s status says "NES view starts at the next region". **Do it** sets it for this session only; the last step puts it back.',
                         run: (ctx) => ctx.setSetting(VIEW_SETTING, 'nes'),
                         done: async (ctx) => (await ctx.getSetting(VIEW_SETTING, 'js')) === 'nes',
                     },
@@ -228,7 +232,8 @@ export const CHECK_NES_MAZE_VIEW = Object.freeze({
                 {
                     step: {
                         id: 'download',
-                        text: 'Above the screen: **Build ROM** builds the ROM again from the loaded world (and restarts it), and **Download .nes** saves the ROM file, named after the game and its ROM id, to play in any NES emulator.',
+                        text: 'Under the screen, in the **NES ROM** section (open unless you folded it): **Build ROM** builds the ROM again from the loaded world (and restarts it), and **Download .nes** saves the ROM file, named after the game and its ROM id, to play in any NES emulator. **Do it** opens the section if it is folded.',
+                        run: (ctx) => { if (!ctx.exists(buildButton)) ctx.query(romHeader)?.click(); },
                         done: (ctx) => ctx.exists(buildButton) && ctx.query(download)?.hidden === false
                             && /\.nes$/.test(ctx.query(download)?.getAttribute('download') ?? ''),
                     },

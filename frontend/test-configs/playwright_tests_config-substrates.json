@@ -754,6 +754,24 @@
             "_comment": "nes-maze-rom S5: in the NES view the keys reach the pad only (the JS player stays put); view = js shows the JS canvas at the next region load. Rides `fast`."
         },
         {
+            "id": "nes-maze-runtime-chooser",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b (\u2696 the maintainer 2026-12-14 f8763ea4, dba091b1): the Maze panel's Runtime chooser in both views. JS view: Runtime is the first section under the status line; picking NES shows 'NES view starts at the next region' and does not switch; the next load switches. NES view: picking JS shows 'NES view ends at the next region'; the next load brings the JS view back. Puts 'js' back saved. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-nes-layout",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b (\u2696 dba091b1 Q2): in the NES view the screen is the panel's first child and every other child is a section: NES ROM (open, Build ROM + download), Keys and Runtime (folded), at their default folds (restored after). Rides `fast`."
+        },
+        {
+            "id": "nes-maze-runtime-notice-settings",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S6b: a saved settingsManager write of the view setting (what the Settings panel does) shows the notice and switches nothing; writing js back removes it. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

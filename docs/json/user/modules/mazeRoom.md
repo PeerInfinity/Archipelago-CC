@@ -44,13 +44,17 @@ In a Seedling world, the room is drawn in the original Seedling graphics, with t
 
 ## The controls
 
-The map comes first. Under it are the view switches and a status line, then sections you can fold and unfold by clicking their titles. **Action queue** starts open; the others start folded.
+The map comes first. Under it are the view switches and a status line, then sections you can fold and unfold by clicking their titles: **Runtime** first, then the rest. **Action queue** starts open; the others start folded.
 
 ### Under the map
 
 - **Fog of war** hides what you have not seen yet. You see your own tile and its four neighbours.
 - **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. A wall you add or remove in **Edit mode** is drawn as a plain wall or floor tile. Hover the checkbox for the art's credit. A few doors, landings and items sit half a tile off Seedling's grid. With the art on, they are drawn where the game has them: the mark of such a door covers the door's own spot, an item is pictured on its spot, and when you land on such a spot you are drawn there until your first move. The tile you stand on and step onto is still the whole tile underneath, as in the plain grid, which keeps every mark on its tile.
 - The **status line** names the region you are in ("Loaded region: …"). In a world with item actions it also holds their buttons: the turn arrows and one button per action (such as **Z: sword**), then the way you face. Your inventory follows.
+
+### Runtime
+
+**Runtime** picks how the panel plays a maze: **JS** (the panel's own canvas, the default) or **NES** (the [NES view](#the-nes-view)). It is the same setting as **Maze Room › View** in the Settings panel, and it is saved. A change takes effect at the next region load; until then a line under the status line says **NES view starts at the next region** (or **ends**). The line appears however the setting changed: here, in the Settings panel, or from a tutorial.
 
 ### Action queue
 
@@ -81,7 +85,9 @@ The panel remembers fog, Seedling art, edit mode, and which sections you opened 
 
 ## The NES view
 
-The setting **Maze Room › View** (`js` by default) can be set to **nes**. At the next region load, the panel then plays the loaded world as an NES ROM, built in your browser, in place of its own canvas. Nothing else changes: checks, items, exits and the goal go to and from the same AP state as the JS view, and only one view plays at a time.
+Pick **NES** in the **Runtime** section (or set **Maze Room › View** to **nes** in the Settings panel). At the next region load, the panel then plays the loaded world as an NES ROM, built in your browser, in place of its own canvas. Nothing else changes: checks, items, exits and the goal go to and from the same AP state as the JS view, and only one view plays at a time.
+
+The NES screen is at the top of the panel. Under it are three sections you can fold: **NES ROM** (open at first: Build ROM, Download .nes, Pause, Reset, Save state, Load state, and the ROM's status and message lines), **Keys** (the key help) and **Runtime** (the same chooser as in the JS view), both folded at first. The panel remembers which you opened or folded. A line between the screen and the sections says **NES view ends at the next region** while Runtime says JS.
 
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
@@ -91,7 +97,7 @@ The setting **Maze Room › View** (`js` by default) can be set to **nes**. At t
 - A world the ROM cannot hold (for example a room bigger than one screen, 15 by 15 cells, or one drawn with Seedling atlas art or using a mechanism the ROM does not have yet) shows the JS view instead, with one line naming the room and the feature.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
-To go back, set **View** to **js**. The canvas returns at the next region load.
+To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.
 
 ## Learn more
 

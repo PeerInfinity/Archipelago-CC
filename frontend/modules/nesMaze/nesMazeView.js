@@ -16,8 +16,10 @@
  *               AP snapshot (`stateManager:snapshotUpdated`) → the ring and loc_known
  *   Reset / Save state / Load state   spec §7 (nesMazeSession)
  *
- * `NesMazeView` is ONE self-contained component (its root element, canvas, buttons, session and subscriptions;
- * `destroy()` releases them): no Golden Layout container, no panel of its own. The AP adapter reaches the
+ * `NesMazeView` is ONE self-contained component (its canvas, buttons, session and subscriptions; `destroy()`
+ * releases them): no Golden Layout container, no panel of its own. It hands its host three elements (S6b):
+ * `rootElement` the screen (the canvas, with the data-* mirrors), `controlsElement` the bar (Build ROM, Download .nes,
+ * Pause, Reset, Save state, Load state) with the status and message lines, and `keysElement` the key help. The AP adapter reaches the
  * dispatcher through `getDispatcher` (the host panel's).
  */
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
@@ -114,9 +116,17 @@ export class NesMazeView {
         const keys = document.createElement('div');
         keys.className = 'nes-maze-keys';
         keys.textContent = 'Click the screen, then: arrows / WASD move, Space or Z = A (wait), X = B, Enter = Start, Shift = Select.';
-        root.append(bar, this.canvas, this.statusEl, this.messageEl, keys);
+        // ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 f8763ea4): the root is the SCREEN alone (the canvas and the
+        // data-* mirrors); the host places the ROM controls (the bar, the status and message lines) and the key help
+        // in its own sections under it (the Maze panel: "NES ROM" and "Keys").
+        root.append(this.canvas);
+        const controls = document.createElement('div');
+        controls.className = 'nes-maze-controls';
+        controls.append(bar, this.statusEl, this.messageEl);
         this.canvas.addEventListener('click', () => (this.ownKeys ? root : root.closest('[tabindex]') ?? root).focus?.());
         this.rootElement = root;
+        this.controlsElement = controls;
+        this.keysElement = keys;
     }
 
     _subscribe() {
