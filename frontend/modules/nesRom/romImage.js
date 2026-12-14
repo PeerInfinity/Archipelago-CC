@@ -53,7 +53,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.5.0 (S4b): at most one ring slot applied a frame and one door cell repainted a frame, so a
     // burst of items (a reconnect's refill) no longer overruns the frame and loses a press. Same data
     // format and mirror. A 0.4.0 release overruns on a burst and is refused.
-    engine_version: ['0.5.0'],
+    // 0.6.0 (S6): the hud strip is gone; Start opens a pause menu with every held item kind (layout "menu",
+    // ⚖ the maintainer 2026-12-13 6fe6f0b0); the mirror's hud_slots byte (0x153) is menu_open now. Same data
+    // format. A 0.5.0 release draws the strip and has no menu: refused.
+    engine_version: ['0.6.0'],
     mapper: [4],
 });
 
@@ -69,7 +72,7 @@ export function checkEngineLayout(layout) {
         if (!K[f].includes(layout[f])) throw new Error(`${who}: unknown ${f} ${JSON.stringify(layout[f])} (known: ${K[f].join(', ')})`);
     }
     if (!K.mapper.includes(layout.board?.mapper)) throw new Error(`${who}: unknown board mapper ${layout.board?.mapper}`);
-    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board']) {
+    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board', 'menu']) {
         if (!layout[f]) throw new Error(`${who}: layout has no ${f} (not a BUILT engine.layout.json?)`);
     }
     for (const f of ['file_size', 'data_slot_file_offset', 'header_slot_file_offset', 'sha256']) {

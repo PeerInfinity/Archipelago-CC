@@ -86,8 +86,9 @@ The setting **Maze Room › View** (`js` by default) can be set to **nes**. At t
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only).
+- **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. While it is open the arrows and A do nothing; items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
 - Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
-- A world the ROM cannot hold (for example a room bigger than one screen, or one drawn with Seedling atlas art or using a mechanism the ROM does not have yet) shows the JS view instead, with one line naming the room and the feature.
+- A world the ROM cannot hold (for example a room bigger than one screen, 15 by 15 cells, or one drawn with Seedling atlas art or using a mechanism the ROM does not have yet) shows the JS view instead, with one line naming the room and the feature.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, set **View** to **js**. The canvas returns at the next region load.

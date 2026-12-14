@@ -44,6 +44,7 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 ### Getting started
 
 - **Guided Tour** ([guide](../guided-tour.md)) — Watch a generated world play itself, see the logic underneath, and generate a world of your own. `?tutorial=guided-tour`
+- **Arranging the mobile layout** ([guide](../tutorials/start-mobile-layout.md)) — Choose how the mobile layout groups its tabs: how many groups, which group each panel is in, its place there, and whether the tabs have a close (×). `?tutorial=start-mobile-layout`
 
 ### Procgen
 

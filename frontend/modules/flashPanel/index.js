@@ -84,7 +84,7 @@ export const moduleInfo = {
   componentType: 'flashPanel',
   docs: 'docs/json/user/modules/flashPanel.md',
   icon: '🎮',
-  column: 2,
+  column: 3,
   category: 'Embedding and Windows',
   description: 'Plays the preset\'s Flash game (Seedling, Robot Wants Kitty), turning pickups into checks and delivering items.',
   requires: ['stateManager'],
@@ -95,6 +95,7 @@ export const moduleInfo = {
     { prefix: 'seedlingWasmSave_', kind: STORAGE_KINDS.user, label: 'Seedling wasm runtime save, one per room (the game\'s own SharedObject, on a build that keeps it)' },
     { idb: 'archipelago-cc-seedling-checkpoints', kind: STORAGE_KINDS.user, label: 'Seedling JS checkpoints: every walk\'s runs, per room (each level arrival: the game and AP state to resume from)' },
     { key: 'flashPanel_sections', kind: STORAGE_KINDS.state, label: 'Flash panel: which sections are open (Solver, Checkpoints, Settings, Tools)' },
+    { key: 'flashPanel_checkpointRunsOpen', kind: STORAGE_KINDS.state, label: 'Flash panel: which checkpoint runs are open' },
   ],
 };
 
