@@ -24,7 +24,6 @@ import {
     withApproachDoor, withChooserPair, withFifthOrder, withLatchWeighFirst, withTurretApproach,
 } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
-import { withWalkBladeArm } from './walkBladeArm.js';
 
 const TURRET = 'iceturret@472,400';
 const DOOR = 'wandlock@480,560';
@@ -87,9 +86,7 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(APPROACH_DOOR_COUNTS.doors).toEqual([]);
     }, 900000);
 
-    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: 4824 t, Boss Key 2 at
-    // t4824 on a fresh run, hitless, no death (the walk selects the sword before it walks).
-    it('ON, south of the latched door: the door\'s hold first, the approach from the doorway, Boss Key 2 hitless at t4812 on a fresh run', async () => withL40Flip(false, () => withWalkBladeArm(false, async () => {
+    it('ON, south of the latched door: the door\'s hold first, the approach from the doorway, Boss Key 2 hitless at t4812 on a fresh run', async () => withL40Flip(false, async () => {
         resetApproachDoorCounts();
         resetTurretApproachCounts();
         const boot = await bootAt(SOUTH);
@@ -112,11 +109,9 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(seen.collected).toEqual([{ t: 4812, keyType: 2 }]);
         expect(seen.doorAt).toBeLessThan(1368);
         expect(seen.deadAt).toBeGreaterThan(1368);
-    })), 1200000);
+    }), 1200000);
 
-    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: SOLVED 4132 t, the same
-    // approach (wait 31 at anchor 31), nothing asked.
-    it('the latch staging (the near side once the latch has faded the door): SOLVED 4144 ON, nothing asked', () => withWalkBladeArm(false, async () => {
+    it('the latch staging (the near side once the latch has faded the door): SOLVED 4144 ON, nothing asked', async () => {
         resetApproachDoorCounts();
         resetTurretApproachCounts();
         const r = await arm(await bootAt(null), true);
@@ -125,11 +120,9 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(APPROACH_DOOR_COUNTS.doors).toEqual([]);
         expect(TURRET_APPROACH_COUNTS.approaches).toEqual([{ turret: TURRET, t: expect.any(Number), side: 'right',
             via: null, wait: 31, forks: expect.any(Number), order: 'volley', anchor: 31, rank: 0 }]);
-    }), 900000);
+    }, 900000);
 
-    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: SOLVED hitless in 4545 t
-    // (not 4495), the sword selected at t247 and one kill added.
-    it('ICEST\'s pocket boot (480,456): ON keys identical to OFF, nothing asked', () => withWalkBladeArm(false, async () => {
+    it('ICEST\'s pocket boot (480,456): ON keys identical to OFF, nothing asked', async () => {
         const boot = await bootAt({ x: 488, y: 464 });
         const off = await arm(boot, false);
         resetApproachDoorCounts();
@@ -137,5 +130,5 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(off.out.perTick).toHaveLength(4495);
         expect(on.out.perTick.map((k) => [...k].sort())).toEqual(off.out.perTick.map((k) => [...k].sort()));
         expect(APPROACH_DOOR_COUNTS.doors).toEqual([]);
-    }), 900000);
+    }, 900000);
 });
