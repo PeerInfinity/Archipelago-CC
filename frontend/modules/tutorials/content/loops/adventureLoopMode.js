@@ -9,6 +9,7 @@
  * ⛔ Imports only content (the guide generator imports it in node).
  */
 import { loadWorldWithLog } from '../steps/worlds.js';
+import { botGoesMini } from '../steps/procgen.js';
 
 const LOOPS = { panel: 'loopsPanel' };
 const STATS = { panel: 'loopStatsPanel' };
@@ -215,8 +216,17 @@ export const LOOPS_ADVENTURE = Object.freeze({
                 },
                 {
                     step: {
+                        id: 'bot-open',
+                        text: 'Open the **Playback Bot** tab.',
+                        actions: [{ activate: BOT }],
+                        done: (ctx) => ctx.isPanelShowing(BOT),
+                    },
+                },
+                ...botGoesMini('bot-mini'),
+                {
+                    step: {
                         id: 'bot-play',
-                        text: 'Open the **Playback Bot** tab and press **▶** (Play). Its status names each loop it plans; watch the **Loops** tab if you like. It stops by itself when every location of the solution is checked ("finished").',
+                        text: 'Press **▶** (Play) in the bot\'s mini row. Its status names each loop it plans; watch the **Loops** tab if you like. It stops by itself when every location of the solution is checked ("finished").',
                         actions: [{ activate: BOT }, { click: botPlay }],
                         done: (ctx) => ctx.seenSinceStep('running', () => !botFinished(ctx)) && botFinished(ctx),
                         failed: (ctx) => {

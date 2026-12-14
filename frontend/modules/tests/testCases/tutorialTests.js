@@ -507,6 +507,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
     const pipelineSetup = readPipelineSetup();
     const modulesBefore = moduleStates();
     const loopModeBefore = loopModeActive();
+    const botMiniBefore = botMiniWish();
     const ui = await freshPanel(tc, { autoAdvance: false, animateCursor: false, showOutline: false });
     if (!ui) return tc.getOverallResult();
     const hook = WALK_HOOKS[tutorial.id] ?? null;
@@ -574,6 +575,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
         await restore(ui, settings);
         restoreActiveTabs(tabs);
         restorePipelineSetup(pipelineSetup, tc);
+        await restoreBotMini(botMiniBefore, tc);
         await restoreModules(modulesBefore, tc);
         await restoreLoopMode(loopModeBefore, tc);
         if (typeof before === 'string' && before.startsWith('./presets/') && ctx.rulesSource() !== before) {
@@ -818,6 +820,21 @@ async function restoreModules(before, tc) {
         if (on && before[id] === false) {
             try { await window.moduleManagerApi.disableModule(id); } catch (e) { tc.log?.(`could not switch ${id} off: ${e.message}`); }
         }
+    }
+}
+
+// The playback tutorials put the Playback Bot in its mini view and leave it there (⚖ the maintainer 2026-12-14):
+// a row puts the miniPanels wish back as it found it, before restoreModules closes a bot it opened.
+function botMiniWish() {
+    try { return centralRegistry.getPublicFunction('miniPanels', 'getState')?.()?.botMini ?? null; } catch { return null; }
+}
+
+async function restoreBotMini(before, tc) {
+    if (before === null || botMiniWish() === before) return;
+    try {
+        await centralRegistry.getPublicFunction('miniPanels', 'setBotMini')?.(before);
+    } catch (e) {
+        tc.log?.(`could not put the Playback Bot's mini view back: ${e.message}`);
     }
 }
 
