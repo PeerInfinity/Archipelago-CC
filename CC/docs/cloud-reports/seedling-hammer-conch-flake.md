@@ -6,7 +6,9 @@ Slice `probe-seedling-lethal-landings`, planner `seedling-hammer-phase-planning-
 ## 1. SHAs
 
 - Start: `56fea0c176` (origin/main, "train: nes-rom-s5 fb30aacfba").
-- Fix commit: `81ada73500`. Head: the report commit on top of it.
+- Fix commit: `81ada73500`. Head: this report's commit, which sits on a draft-report commit on top of the fix.
+- Follow-ups followed: one scheduled trigger, this session's own B1-window reminder (dispatch the CI runs, within
+  the brief). Its dispatches were refused (§5). Nothing arrived from the planner.
 - Branch: `claude/l54-conch-flake-probe-fdi0ss`.
 
 ## 2. The answer
@@ -24,7 +26,8 @@ Slice `probe-seedling-lethal-landings`, planner `seedling-hammer-phase-planning-
   - CI history: 3 red of 7 first attempts.
   - Local at main: 4 red of 8 runs.
   - Local with the fix: 0 red of 20 runs, and the ROW output was byte-identical across all 20.
-  - CI dispatches in the B1 window: see §3.
+  - CI dispatches in the B1 window: **refused (HTTP 403)** for this session's token, so there are no CI
+    proof runs. See §5. The CI ×10 proof is still owed by someone who can dispatch.
 - **The one thing to know first:** the conch control at L54 (128,448) is *not* "no restart". It dies **twice in
   180 ticks on every run, fixed or not**. The game kills it with a **spinning axe** (`spinningaxe` at (128,432),
   `rate -2`, next to the landing). The conch does save it from drowning. The check passes only through its
@@ -153,7 +156,13 @@ Stability of the fix, `--only=54` × 20 local runs (`fix-1`…`fix-20`): **20/20
 (144,16) `[31…155] [] [76,151] [] [31…155]`; (128,448) `[31…155] ×2, [], [31…155] ×2`. In the debug runs the
 control (128,448) episodes were at 88 and 176.
 
-CI_SECTION
+**CI dispatches: none ran, so no run ids.** At 20:03 PT (inside B1) all 12 planned dispatches were refused:
+`POST repos/PeerInfinity/Archipelago-CC/actions/workflows/seedling-probe.yml/dispatches` returned **HTTP 403
+"Resource not accessible by integration"** (2 at `ref=main`, 10 at this branch). This cloud session's token cannot
+create workflow-dispatch events. The proof therefore rests on the brief's alternative, the local loop of ≥20
+(above: 20/20 green), plus the CI history (3/7 first attempts red at main). Whoever can dispatch: the same
+command, `gh workflow run seedling-probe.yml -R PeerInfinity/Archipelago-CC --ref claude/l54-conch-flake-probe-fdi0ss
+-f probes=probe-seedling-lethal-landings.mjs -f args='--only=54'`, ×10 in a B1 window, expecting 0 red.
 
 ## 6. Page play / game witness
 
@@ -197,5 +206,7 @@ leg, by any key, reads it.
   `botStart` does not reliably apply the tape's boot at tick 0. It is late by 3–5 ticks or skipped until the first
   death. `botStatus.checkpoint_at_load` shows it (null at tick 0–3, then `{tick: 4}`). Every other probe that runs
   several tapes on one page is exposed to the same race. Not surveyed here.
+- **CI proof owed:** the ×10 B1-window dispatch at this branch (§5). This session's token gets HTTP 403 on
+  workflow dispatch.
 - Local scratch (debug copy of the probe, `zz-*.mjs`) was created and deleted. The working tree is clean apart
   from this report.
