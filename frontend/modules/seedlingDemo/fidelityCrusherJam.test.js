@@ -2,7 +2,7 @@
  * seedlingDemo/fidelityCrusherJam.test — ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`, OFF):
  * a crusher charge whose FIRST step meets a Solid that nothing can move in the window is not a trigger.
  *
- * ⚖ Robert 2026-12-12 (planning-33): "Model the jam: W76 slice (Recommended)" — one OFF key, conservative on both open
+ * ⚖ the maintainer 2026-12-12 (planning-33): "Model the jam: W76 slice (Recommended)" — one OFF key, conservative on both open
  * questions (a pusher that can move the blocker keeps the lane; partial reach keeps the full lane — STOPPED, not
  * priced), game witnesses, the hammer's L107 leg request reused.
  *

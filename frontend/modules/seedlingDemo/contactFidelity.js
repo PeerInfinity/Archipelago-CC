@@ -2918,7 +2918,7 @@ export const CONTACT_FIDELITY = {
      */
     wandShotChaserKill: false,
     /**
-     * ⛓ fidelity CRUSHERJAM (wave 76) — A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID IS NOT A TRIGGER. ⚖ Robert,
+     * ⛓ fidelity CRUSHERJAM (wave 76) — A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID IS NOT A TRIGGER. ⚖ the maintainer,
      * 2026-12-12 (planning-33, the L107 hand-over): "Model the jam: W76 slice", conservative on both open questions.
      * The game. `Crusher.update` (`Crusher.as:63-90`; the run's `crusher.stepCrusher`): at rest it snaps to the grid,
      * scans (sight line first, the last inclusive lane wins) and sets `v`, then `moveX`/`moveY` take 1 px steps against
@@ -2937,7 +2937,7 @@ export const CONTACT_FIDELITY = {
      * own lean) moves less than its overlap with the step, at `PUSHABLE_SPEED` px per tick. The player's Fire press is
      * NOT a pusher in the window: the window is a walk's or a wait's (`dangerAt`'s modes) and a walk presses nothing —
      * the one reading looser than "every pusher", named (a caller that asks across a Fire press is a hand-over).
-     * Enemies and falling rocks push no block in the model. STRICTER choices (⚖ Robert's standing preference): a
+     * Enemies and falling rocks push no block in the model. STRICTER choices (⚖ the maintainer's standing preference): a
      * PARTIAL reach (the first step clear, a Solid k px on) keeps the FULL lane (a partial charge moves the crusher:
      * not witnessed, not priced as a swept body — STOPPED); a gliding block (`pushesSettled` false), a sinking one or
      * one on a destroying tile, a rock, another crusher, a fallen rock, a lock — anything else — can leave: full lane;
