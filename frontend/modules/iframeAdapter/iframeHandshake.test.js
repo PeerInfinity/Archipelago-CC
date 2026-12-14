@@ -4,7 +4,7 @@
  * `iframeHandshake.js` exists because two hosts answered the same child with two
  * copies of these rules and one had already drifted (plan §17.1 row F10). The
  * rows below are the rules themselves; the two hosts' rows
- * (`procgenLabPanel/labRoomEditor.test.js`, and the in-app iframe base tests plus
+ * (`procgenLab/labRoomEditor.test.js`, and the in-app iframe base tests plus
  * `check-procgen-lab-hosting.mjs` for the app adapter) assert that each host
  * APPLIES them.
  *

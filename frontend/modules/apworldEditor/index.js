@@ -53,7 +53,7 @@ let _pendingSelectRegion = null;
  * ⛓ H4c — **THE STASH IS `{jsonData, source}`, NOT THE DOCUMENT ALONE.** Every
  * intake decides its provenance (H2's rule), and the only place a hand-off's
  * provenance is known is the publisher: the pipeline, the marking tool, or —
- * new in H4c — a lab page whose reverse link `procgenLabPanel` forwarded. A
+ * new in H4c — a lab page whose reverse link a Procgen Lab panel forwarded. A
  * stash that carried the bytes and dropped the story would leave the panel
  * filing three different doors under one word.
  *

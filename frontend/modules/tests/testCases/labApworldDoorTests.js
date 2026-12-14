@@ -33,7 +33,7 @@ import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
 import { referenceOnlyRules } from '../../procgenCore/levelSetReference.testkit.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 
 const WAIT = 20000;
 const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';

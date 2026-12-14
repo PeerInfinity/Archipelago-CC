@@ -2,7 +2,7 @@
  * Feature check: the Seedling lab's level-set MAP (Seedling editor E3; ⚖ the
  * user, 2026-11-14: "How do I open the map in the Seedling lab? Can you add a
  * tutorial to the feature check list in the Tutorials panel?"). The steps'
- * text is the answer, click by click: the Procgen Lab — Seedling tab, its
+ * text is the answer, click by click: the Seedling Procgen Lab tab, its
  * Source drop-down set to EDIT, LOAD the VANILLA 116, the map view, fit, and
  * one room selected on the map.
  *
@@ -14,7 +14,7 @@
  */
 import { look } from '../steps/procgen.js';
 
-const LAB = { panel: 'procgenLabPanel', title: 'Procgen Lab — Seedling' };
+const LAB = { panel: 'seedlingProcgenLabPanel' };
 const inLab = (selector) => ({ ...LAB, frame: 'iframe', selector });
 const labStatus = { ...LAB, selector: '.procgen-lab-status' };
 
@@ -64,7 +64,7 @@ function clickRoomOnMap(ctx, room) {
 export const CHECK_SEEDLING_SET_MAP = Object.freeze({
     id: 'seedling-set-map',
     title: 'Seedling lab: open the level-set map',
-    summary: 'How to open the map in the Seedling lab: the Procgen Lab — Seedling tab, Source EDIT, LOAD the VANILLA 116 — the map shows every room, placed by its doors — then click a room to select it.',
+    summary: 'How to open the map in the Seedling lab: the Seedling Procgen Lab tab, Source EDIT, LOAD the VANILLA 116 — the map shows every room, placed by its doors — then click a room to select it.',
     status: 'ready',
     doc: null,
     intro: [
@@ -75,7 +75,7 @@ export const CHECK_SEEDLING_SET_MAP = Object.freeze({
             id: 'open',
             title: 'Open the set editor',
             blocks: [
-                ...look('open-lab', LAB, 'Open the **Procgen Lab — Seedling** tab (in Quick Launch if it is closed). Wait for its status line to say it is connected.',
+                ...look('open-lab', LAB, 'Open the **Seedling Procgen Lab** tab (in Quick Launch if it is closed). Wait for its status line to say it is connected.',
                     (ctx) => ctx.text(labStatus).includes('· connected') && Boolean(sourceSelect(ctx))),
                 {
                     step: {

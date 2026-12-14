@@ -97,8 +97,13 @@ const CSS = `
 }
 `;
 
-/** Modules whose Enabled box is always greyed: they cannot be switched off here. */
-export const CORE_MODULES = Object.freeze(new Set(['stateManager', 'modules']));
+/**
+ * Modules whose Enabled box is always greyed: they cannot be switched off here.
+ * ⚖ the maintainer 2026-12-14 (Q-C "always on, greyed", uuid 9ad7ee2c): `procgenLab`,
+ * the module the two Procgen Labs share. Its box would switch nothing off: the labs
+ * reach its code by import and its Storage group is read whether it is on or not.
+ */
+export const CORE_MODULES = Object.freeze(new Set(['stateManager', 'modules', 'procgenLab']));
 
 /**
  * Modules whose Enabled box is greyed WHILE THEY ARE ON.

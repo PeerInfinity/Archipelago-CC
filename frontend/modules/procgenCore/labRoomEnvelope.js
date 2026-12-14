@@ -12,7 +12,7 @@
  *
  * Three parties read it and none of them may import the other two: the maze
  * page's bridge BUILDS one, `watch.html`'s bridge BUILDS one, and the host's
- * `procgenLabPanel/labRoomEditor.js` READS one. A page importing the host
+ * `procgenLab/labRoomEditor.js` READS one. A page importing the host
  * module would put the app's `eventBus` into a standalone document's graph
  * (`check-maze-lab.mjs` asserts that graph), and the host importing a page's
  * bridge would put `AdapterClient` into the panel. So the vocabulary lives

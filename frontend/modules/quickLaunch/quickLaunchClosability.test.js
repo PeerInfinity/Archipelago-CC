@@ -109,7 +109,8 @@ describe('⚖ Q4: its Modules checkbox is greyed while it is on', () => {
         const set = (name) => (ui.match(new RegExp(`export const ${name} = Object\\.freeze\\(new Set\\(\\[([^\\]]*)\\]\\)\\)`))?.[1] ?? '')
             .split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
         // ⚖ 512327e7: a mode may leave Quick Launch off, so it must NOT be core (always greyed).
-        expect(set('CORE_MODULES')).toEqual(['modules', 'stateManager']);
+        // ⚖ the maintainer 2026-12-14 (9ad7ee2c): the shared Procgen Labs module is always on too.
+        expect(set('CORE_MODULES')).toEqual(['modules', 'procgenLab', 'stateManager']);
         expect(set('LOCKED_WHILE_ENABLED')).toEqual(['quickLaunch']);
         expect(ui).toMatch(/CORE_MODULES\.has\(moduleId\) \|\| \(LOCKED_WHILE_ENABLED\.has\(moduleId\) && enabled\)/);
         expect(ui).toMatch(/enableCheckbox\.disabled = enableBoxLocked\(moduleId, isEnabled\);/);

@@ -143,8 +143,8 @@ describe('labRoomEditor — it refuses by name and never throws', () => {
             page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave: () => {},
         });
         expect(r.ok).toBe(false);
-        expect(r.why).toContain('Procgen Lab');
-        expect(r.why).toContain('maze');
+        // ⛓ R1 (procgen-lab-split): the lab's own name, from `labModules.js`.
+        expect(r.why).toMatch(/^labRoomEditor: no Maze Procgen Lab panel is mounted\. Open "Maze Procgen Lab" first\. /);
     });
 
     it('⛔ a panel whose `load` THROWS is a refusal in the same call, not a hang', () => {
@@ -410,7 +410,7 @@ describe('labRoomEditor — what it is allowed to know', () => {
          * the app's `iframeAdapterCore` (plan §17.1 row F10, whose drift was a
          * docblock here describing a subscription record this file never kept).
          * `iframeAdapter` is not a substrate and is not the app edge: it is the
-         * module `procgenLabPanel`'s own `moduleInfo.requires` already names, and
+         * lab modules' own `moduleInfo.requires` already names, and
          * the helper imports `shared/communicationProtocol.js` and NOTHING else —
          * measured, because the constraint is that the two closures must not meet
          * (a lab page must not gain `gameState`, which the adapter CORE has).
@@ -419,6 +419,8 @@ describe('labRoomEditor — what it is allowed to know', () => {
         expect(specs).toEqual([
             '../procgenCore/labProtocol.js',
             '../procgenCore/labRoomEnvelope.js',
+            // ⛓ procgen-lab-split: the lab names for the refusal. Pure data, no imports (its docblock says why).
+            './labModules.js',
             '../shared/communicationProtocol.js',
             '../iframeAdapter/iframeHandshake.js',
         ]);

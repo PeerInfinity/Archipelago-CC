@@ -78,7 +78,7 @@ describe('labProtocol — the table itself', () => {
      * ⛓⛓ H4c — **THE EIGHTH IS PAGE→HOST, and that is not a detail.** It is
      * the only name a PAGE publishes that asks the app to do something rather
      * than reporting what the page shows; declaring it host→page would make
-     * `procgenLabPanel` register itself as its publisher and the pages'
+     * each lab panel register itself as its publisher and the pages'
      * subscription would then never fire.
      */
     it('⛓ the reverse link is declared PAGE → HOST', () => {
