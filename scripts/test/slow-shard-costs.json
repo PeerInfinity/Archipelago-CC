@@ -1,5 +1,5 @@
 {
-  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers.",
+  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers. fidelityWandKillBlast.slow.test.js (new in W73, train 409) is the median of four serial slow-tier samples from runs 49272428312 (train 409 at 3a6b0d905a), 49205899104, 49014551076 and 49010098516: 47.0, 89.4, 43.9 and 51.8 s.",
   "measuredFrom": {
     "runs": [
       49081705081,
@@ -22,6 +22,7 @@
     "frontend/modules/seedlingDemo/pitLandingPick.slow.test.js": 60,
     "frontend/modules/seedlingDemo/hammerEscapeGenerated.slow.test.js": 54,
     "frontend/modules/seedlingDemo/fidelityWandKill.slow.test.js": 50,
+    "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": 49,
     "frontend/modules/seedlingDemo/fidelityLights.slow.test.js": 47,
     "frontend/modules/seedlingDemo/hammerW58ApChest.slow.test.js": 38,
     "frontend/modules/seedlingDemo/hammerDashShape.slow.test.js": 36,
