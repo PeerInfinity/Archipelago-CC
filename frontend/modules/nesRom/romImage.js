@@ -61,7 +61,12 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // Select: the next usable one), rocks a use breaks (per visit), a refused move turns the player; a 14-tall room
     // scrolled up 8 px. The mirror gains facing, sel_action, broken and room_actions (0x154..0x15A). A 0.6.0 release
     // reads data format 2 and has no item actions: refused.
-    engine_version: ['0.7.0'],
+    // 0.8.0 (S8, ⚖ the maintainer 2026-12-14 31a25dc5): BLOCKS, SINKS AND BUTTONS, data format 4: walk and struck
+    // blocks, sinks that consume a block, hold and latch buttons whose tokens open gates (ROM-evaluated in both gate
+    // modes), per visit; their looks; a press during a push's redraw held and applied after the last cell. The mirror
+    // gains blocks, latched and push_hold (0x15B..0x16F); PRG-RAM gains the engine's state block. A 0.7.0 release
+    // reads data format 3 and has no blocks: refused.
+    engine_version: ['0.8.0'],
     mapper: [4],
 });
 
