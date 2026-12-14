@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { l40LatchBoot, l40LatchSolve } from './fidelityL40Latch.js';
-import { withWalkBladeArm } from './walkBladeArm.js';
 import { bootAtTile, emptyLevel, oelAtTile, withEntities, withTerrain } from './procgenLevel.js';
 import { DEFAULT_BUDGET, bootStaging, collectGoal, solve } from './procgenOracle.js';
 import { PRE_SWORD_ITEMS } from './procgenPalette.js';
@@ -113,9 +112,7 @@ describe('hammer-phase LWEIGH: LATCH_WEIGH_FIRST', () => {
         expect(LATCH_WEIGH_FIRST_COUNTS.asked).toEqual([]);
     }, 120000);
 
-    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walk selects the
-    // sword at t247 and the chain adds a kill: SOLVED hitless in 4545 t (not 4495), the same first weigh.
-    it('ICEST\'s pocket boot ((480,456), the latch persistence): ON = OFF, SOLVED through the live corpse weigh', () => withWalkBladeArm(false, async () => {
+    it('ICEST\'s pocket boot ((480,456), the latch persistence): ON = OFF, SOLVED through the live corpse weigh', async () => {
         const latch = await l40LatchBoot();
         const boot = { ...latch, boot: { ...latch.boot, x: 480, y: 456 } };
         const off = await withLatchWeighFirst(false, () => l40LatchSolve(boot));
@@ -127,5 +124,5 @@ describe('hammer-phase LWEIGH: LATCH_WEIGH_FIRST', () => {
             corpse: { turret: 'iceturret@472,400' } });
         expect(keysOf(on.out.perTick)).toEqual(keysOf(off.out.perTick));
         expect(LATCH_WEIGH_FIRST_COUNTS.asked).toEqual([]);
-    }), 180000);
+    }, 180000);
 });
