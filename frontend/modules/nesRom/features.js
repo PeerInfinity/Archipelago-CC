@@ -45,9 +45,11 @@ export const PAYLOAD_FEATURES = Object.freeze({
     longestShortestPath: null, // loop-mode cost metadata: no move reads it
     fogEnabled: null, // a drawing flag of the maze panel
     // ── maze mechanisms the v1 engine does not implement ──
+    // S8 (engine 0.8.0): blocks, sinks and buttons. Their library entries are read key by key below (`BLOCK_KIND_KEYS`,
+    // `BUTTON_KEYS`); the retired `block_strike` stays a feature of its own (deserializeMazeWorld refuses it by name).
     blocks: 'blocks',
     block_lib: 'blocks',
-    block_strike: 'blocks',
+    block_strike: 'block_strike',
     block_sinks: 'block_sinks',
     buttons: 'buttons',
     buttonLib: 'buttons',
@@ -85,10 +87,29 @@ export const STRUCK_KINDS = Object.freeze(['rock']);
 /**
  * The `action_lib` entry keys the engine reads (packWorld `roomItemActions`): `item` / `rule` (what the use needs),
  * `primitive` (`strike`, the only one the maze models), `footprint`. `condition` names the scripted step's helper and
- * `key` the JS panel's keyboard key: neither changes `step`. Any other key (`push`: a strike that moves a block, S8)
- * is refused as `action:<key>`.
+ * `key` the JS panel's keyboard key: neither changes `step`. `push` (S8): how a use moves a struck block; `'facing'`
+ * (the spear's, also the default) is played, `'away'` (Fire's `awayDelta`) is refused as `action:push=away`. Any other
+ * key is refused as `action:<key>`.
  */
 const ACTION_KEYS = new Set(['item', 'rule', 'primitive', 'condition', 'key', 'footprint']);
+export const PUSH_MODES_PLAYED = Object.freeze(['facing']);
+
+/**
+ * ⛓ BLOCKS (S8, engine 0.8.0; the planner's Q-A ruling: as S7 played kind=rock only). A `block_lib` kind's keys:
+ * `walk` (pushed by walking into it) and `struck_by` (the room actions that push it, facing) are played; `pulsed`
+ * (a pulser pushes it) and `wake` (a use turns it into another kind) are refused as `block:pulsed` / `block:wake`.
+ * A `pulsed: false` is no mechanism.
+ */
+const BLOCK_KIND_KEYS = new Set(['walk', 'struck_by']);
+
+/**
+ * ⛓ BUTTONS (S8): a `buttonLib` entry's keys. `kind` and `holds` (the token a pressed button derives) are played;
+ * `latch` is played per visit (`state.latched`). A latch's `event` (a press carried as an AP event item from an earlier
+ * visit) is refused as `buttons:latch_event` while LATCH_EVENT_PLAYED is false (⚖ the maintainer 2026-12-14 31a25dc5
+ * Q-S8-1 "Per-visit now": latches last one visit; the event moves to S9). Any other key is refused as `button:<key>`.
+ */
+const BUTTON_KEYS = new Set(['kind', 'holds', 'latch']);
+export const LATCH_EVENT_PLAYED = false;
 
 /**
  * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
@@ -143,7 +164,25 @@ export function worldFeatures(sidecars) {
         }
         for (const [id, entry] of Object.entries(p.action_lib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
+                if (k === 'push') {
+                    if (!PUSH_MODES_PLAYED.includes(entry.push)) add(`action:push=${entry.push}`, `action ${id} push "${entry.push}"`);
+                    continue;
+                }
                 if (!ACTION_KEYS.has(k)) add(`action:${k}`, `action ${id} key "${k}"`);
+            }
+        }
+        for (const [kind, entry] of Object.entries(p.block_lib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (BLOCK_KIND_KEYS.has(k) || (k === 'pulsed' && entry.pulsed === false)) continue;
+                add(`block:${k}`, `block kind ${kind} key "${k}"`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }
+                if (k === 'latch' && entry.latch?.event !== undefined && !LATCH_EVENT_PLAYED) {
+                    add('buttons:latch_event', `button ${id} latch event "${entry.latch.event}" (a press carried from an earlier visit)`);
+                }
             }
         }
     }

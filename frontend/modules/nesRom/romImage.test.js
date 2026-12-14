@@ -104,6 +104,8 @@ describe('refusals', () => {
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.5.0'; }))).toThrow(/unknown engine_version "0.5.0"/); // S4b's engine (the hud strip, no pause menu)
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.6.0'; }))).toThrow(/unknown engine_version "0.6.0"/); // S6's engine (format 2, no item actions)
         expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 2; }))).toThrow(/unknown data_format_version 2/); // S6's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.7.0'; }))).toThrow(/unknown engine_version "0.7.0"/); // S7's engine (format 3, no blocks)
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 3; }))).toThrow(/unknown data_format_version 3/); // S7's format
         expect(() => checkEngineLayout(withLayout((l) => { delete l.menu; }))).toThrow(/no menu/); // the pause menu's grid (S6) is read from the layout
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '9.9.9'; }))).toThrow(/unknown engine_version "9.9.9"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.engine = 'other'; }))).toThrow(/engine "other"/);

@@ -71,9 +71,12 @@ export function decodeRomArt(rom, layout) {
         }
         return { v, sub: rom[m + 4] };
     };
+    // v4 (S8): header 0x3C → the four block / button looks (walk block, struck block, button up, button down); 0 = none
+    const offBlocks = u16(0x3C);
+    const blockLooks = offBlocks ? { walk: rom[slot + offBlocks], struck: rom[slot + offBlocks + 1], up: rom[slot + offBlocks + 2], down: rom[slot + offBlocks + 3] } : null;
     const locationLook = (locId) => rom[slot + offLocLooks + locId - 1];
     const itemLook = (itemId) => rom[slot + offItemLooks + itemId - 1];
-    return { palettes, fixed, look, locationLook, itemLook, itemCount, lookCount };
+    return { palettes, fixed, look, locationLook, itemLook, itemCount, lookCount, blockLooks };
 }
 
 /**
@@ -102,7 +105,8 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
                 // S7: a rock broken this visit is open (`g.broken`: its cells, from the model)
                 const closed = g.broken?.has(c) ? undefined : doors.find((i) => !gateOpen(t, ov.arg[i], g.counts, g.gateMode ?? 0, g.gateBits ?? null));
                 let bg = art.fixed.floor, why = 'floor';
-                if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
+                // S8: a block or a button (`g.live`: cell → look, from the model's blocks and buttons) over all but a wall
+                if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (g.live?.has(c)) { bg = g.live.get(c); why = 'live'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
                 const sprites = [];
                 if (cx === px.x && cy === px.y) {
                     const f = mb(MB_FACING);

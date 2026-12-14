@@ -41,7 +41,7 @@ import { createNesEmulator, loadJsnes, SPACE_PRG_RAM } from '../../frontend/modu
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import {
-    CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
+    CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineEffective, engineInput,
     engineMenuMove, enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
 } from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
@@ -244,12 +244,13 @@ export function createRig(world, o = {}) {
         c.js?.();
     };
     /** Quiescent: mirror stable, commands acked and none queued, no exit pending, every ring slot applied. */
-    rig.settle = (what) => rig.until(() => stableMirror() && (!host || (host.acked() && rig.queue.length === 0 && !host.pendingExit
+    rig.settle = (what) => rig.until(() => stableMirror() && dbg(DBF.push_hold) === 0 && (!host || (host.acked() && rig.queue.length === 0 && !host.pendingExit
         && mb(MBF.rom_state) !== RS.EXIT_PENDING && (mb(MBF.rom_state) !== RS.PLAYING || mb16(MBF.items_processed) === mb16(MBF.items_sent)))), 40, what);
 
     // ---- the comparisons ----
     rig.held = () => jsHeld(rig.js);
     rig.compare = (label) => {
+        const m0 = model;
         const got = {
             rom_state: dbg(DBF.rom_state), mb_state: mb(MBF.rom_state), room: dbg16(DBF.room), mb_region: mb16(MBF.region_id),
             x: dbg(DBF.x), y: dbg(DBF.y), mb_x: mb(MBF.player_x), mb_y: mb(MBF.player_y), step: dbg32(DBF.step), mb_step: mb32(MBF.step),
@@ -261,6 +262,9 @@ export function createRig(world, o = {}) {
             facing: dbg(DBF.facing), mb_facing: mb(MBF.facing), sel_action: dbg(DBF.sel_action),
             broken: [0, 1, 2, 3].map((b) => dbg(DBF.broken + b)).join(','),
             room_actions: dbg(DBF.room_actions),
+            // S8 (0.8.0): the room's block cells and the latched buttons, per visit
+            ...(m0.room ? { blocks: [...Array(16).keys()].map((i) => dbg(DBF.blocks + i)).join(','),
+                latched: [0, 1, 2, 3].map((b) => dbg(DBF.latched + b)).join(','), push_hold: dbg(DBF.push_hold) } : {}),
         };
         const m = model;
         const state = m.romState;
@@ -271,10 +275,13 @@ export function createRig(world, o = {}) {
             pending_exit: m.pendingExit, from_x: m.fromX, from_y: m.fromY, engine_error: 0, vanilla: m.vanilla,
             facing: m.facing, mb_facing: m.facing, sel_action: m.sel, broken: [...m.broken].join(','),
             room_actions: m.room ? (t.rooms[m.room - 1].actions?.length ?? 0) : 0,
+            ...(m.room ? { blocks: [...m.blocks].join(','), latched: [...m.latched].join(','), push_hold: 0 } : {}),
         };
         const bad = Object.keys(want).filter((f) => got[f] !== want[f]);
+        // S8: a token (an id above the items) is in the ROM's inventory while its button holds it
+        const eff = m.room ? engineEffective(t, m) : m.counts;
         for (let id = 1; id <= 255; id++) {
-            const w = id <= t.itemCount ? m.counts[id] : 0;
+            const w = id <= t.itemCount + t.tokenCount ? (eff[id] ?? 0) : 0;
             if (dbg(DBF.inventory + id) !== w) { bad.push(`inventory[${id}]`); break; }
         }
         const lb = Math.ceil(t.locationCount / 8);
@@ -285,7 +292,7 @@ export function createRig(world, o = {}) {
             for (let i = 0; i < ov.n; i++) {
                 if (ov.kind[i] !== KIND_GATE) continue;
                 const id = ov.arg[i];
-                if (gateOpen(t, id, m.counts, gateMode, gateBits)) bits[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
+                if (gateOpen(t, id, eff, gateMode, gateBits)) bits[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
             }
             for (let i = 0; i < bits.length; i++) if (dbg(DBF.gate_bits + i) !== bits[i]) { bad.push(`gate_bits[${i}]`); break; }
         }
@@ -304,6 +311,15 @@ export function createRig(world, o = {}) {
                 const want = rocks.filter((_, i) => (m.broken[i >> 3] >> (i & 7)) & 1)
                     .map((r) => `${r.atCell % room.width},${Math.floor(r.atCell / room.width)}`).sort();
                 if (want.join('|') !== [...js.state.broken].sort().join('|')) bad.push('step:broken');
+            }
+            // S8: the maze's blocks and latches (per visit) against the model's
+            if (m.room && js.state.blocks !== undefined) {
+                const room = t.rooms[m.room - 1], w = rooms.get(js.room).width;
+                const key = (c) => `${c % w},${Math.floor(c / w)}`;
+                const blocks = [...m.blocks].filter((c, i) => i < room.blocks.length && c !== 0xFF).map(key).sort();
+                if (blocks.join('|') !== [...js.state.blocks].sort().join('|')) bad.push('step:blocks');
+                const latched = room.buttons.filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).map((b) => key(b.cell)).sort();
+                if (latched.join('|') !== [...(js.state.latched ?? [])].sort().join('|')) bad.push('step:latched');
             }
             const held = rig.held();
             for (let id = 1; id <= t.itemCount; id++) {
@@ -355,6 +371,7 @@ export function createRig(world, o = {}) {
         const playable = enginePlayable(model);
         const before = dbg16(DBF.inputs);
         let r = 'ignored', j = 'ignored';
+        const blocksBefore = model.room ? [...model.blocks].join(',') : null, latchedBefore = model.room ? [...model.latched].join(',') : null;
         if (playable) {
             const gateCell = rig.gateCellOf(input);
             r = engineInput(t, model, input, gateMode, gateBits);
@@ -378,6 +395,13 @@ export function createRig(world, o = {}) {
             return 'ignored';
         }
         rig.until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 10, `input ${rig.tally.moves}`);
+        // S8: a push's cells are redrawn one a frame; the next press waits for them (a press meanwhile is held: romBlocks)
+        rig.until(() => dbg(DBF.push_hold) === 0 && stableMirror(), 40, `push redraw ${rig.tally.moves}`);
+        if (r && blocksBefore !== null && blocksBefore !== [...model.blocks].join(',')) {
+            rig.tally.pushes = (rig.tally.pushes ?? 0) + 1;
+            if ([...model.blocks].filter((c) => c === 0xFF).length > blocksBefore.split(',').filter((c) => c === '255').length) rig.tally.sinks = (rig.tally.sinks ?? 0) + 1;
+        }
+        if (r && latchedBefore !== null && latchedBefore !== [...model.latched].join(',')) rig.tally.latches = (rig.tally.latches ?? 0) + 1;
         if (input === IN_WAIT) rig.tally.waits += 1;
         if (r === null) {
             rig.tally.refused += 1;
@@ -497,6 +521,24 @@ export function createRig(world, o = {}) {
         }
         rig.tally.rooms.add(model.room);
         rig.compare('start');
+    };
+
+    /**
+     * S8: the whole rig at a quiescent point (the emulator's save state, the model, the JS walker, the host's own
+     * fields) and back: a load puts every reference where the machine is. `rig.restore` is a WHOLE rewind (the host
+     * included), unlike runSaveStateLeg's load, where the host keeps its received list and refills.
+     */
+    const HOST_KEYS = ['received', 'known', 'checks', 'newChecks', 'attached', 'nonce', 'lastTick', 'cmdSeq', 'lastLocSeq', 'pendingExit', 'answer'];
+    rig.snapshot = () => ({
+        emu: emu.saveState(), model: structuredClone(model), js: rig.js && structuredClone({ ...rig.js, rooms: null }),
+        host: host && structuredClone(Object.fromEntries(HOST_KEYS.map((k) => [k, host[k]]))), menuOpen: !!rig.menuOpen,
+    });
+    rig.restore = (sv) => {
+        emu.loadState(sv.emu);
+        Object.assign(model, structuredClone(sv.model));
+        rig.js = sv.js && { ...structuredClone(sv.js), rooms };
+        if (host) Object.assign(host, structuredClone(sv.host));
+        rig.menuOpen = sv.menuOpen;
     };
 
     rig.result = (extra = {}) => {
@@ -763,6 +805,59 @@ export function runSaveStateLeg(o) {
         delete res.tape; // a load rewinds the machine: this run is not a tape
         return res;
     }, 'save-state');
+}
+
+/**
+ * S8: the EXHAUSTIVE pad leg. For every subset of the world's items (granted after boot; gate modes alternate by
+ * subset), a breadth-first walk over the ROM's reachable states: each state is an emulator save state with the model,
+ * the JS walker and the host beside it; from each, every pad event (the d-pad; with item actions also B + d-pad, A
+ * and Select) is pressed and the ROM compared with the model and the model with `step` (rig.compare). A state is the
+ * model's (room, x, y, facing, selection, blocks, latched, broken, checks, rom_state); an exit is pressed and compared,
+ * never walked through. `cap` bounds the states per subset (a cap that is reached is reported, not hidden).
+ */
+export function runExhaustivePad(world, o = {}) {
+    const t = unpackWorld(world.built.packed.bytes);
+    const items = world.built.packed.manifest.items.filter((it) => !it.retired).map((it) => it.id);
+    const actions = (world.built.packed.manifest.actions?.length ?? 0) > 0;
+    const events = [0, 1, 2, 3].map((dir) => ({ dir }));
+    if (actions) events.push(...[0, 1, 2, 3].map((dir) => ({ dir, bHeld: true })), { a: true }, { select: true });
+    const cap = o.cap ?? 20000;
+    const out = { subsets: 0, states: 0, presses: 0, capped: 0, divergences: [], pushes: 0, sinks: 0, latches: 0, refused: 0, exits: 0 };
+    // o.subsets: the inventories to walk (each a list of item ids); 'ends' = none and all; default every subset
+    const subsets = o.subsets === 'ends' ? [[], items]
+        : o.subsets ?? [...Array(1 << items.length).keys()].map((m) => items.filter((_, i) => (m >> i) & 1));
+    subsets.forEach((held, si) => {
+        const rig = createRig(world, { exits: 'manual', gateMode: o.gateMode ?? (si & 1), maxDivergences: 3 });
+        rig.boot();
+        for (const id of held) rig.grant(id);
+        const key = () => {
+            const m = rig.model;
+            return [m.romState, m.room, m.x, m.y, m.facing, m.sel, [...m.blocks].join('.'), [...m.latched].join('.'), [...m.broken].join('.'), [...m.locChecked].join('.')].join('|');
+        };
+        const snap = rig.snapshot, load = rig.restore;
+        const seen = new Set([key()]);
+        const queue = [snap()];
+        while (queue.length && rig.divergences.length === 0) {
+            const sv = queue.shift();
+            for (const ev of events) {
+                load(sv);
+                rig.pad(ev);
+                out.presses += 1;
+                if (rig.divergences.length) break;
+                if (rig.model.romState === RS_EXIT_PENDING) { out.exits += 1; continue; }
+                const k = key();
+                if (seen.has(k)) continue;
+                if (seen.size >= cap) { out.capped += 1; continue; }
+                seen.add(k);
+                queue.push(snap());
+            }
+        }
+        out.subsets += 1;
+        out.states += seen.size;
+        for (const f of ['pushes', 'sinks', 'latches', 'refused']) out[f] += rig.tally[f] ?? 0;
+        out.divergences.push(...rig.divergences.map((d) => ({ held, ...d })));
+    });
+    return out;
 }
 
 /**
