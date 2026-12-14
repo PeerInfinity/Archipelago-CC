@@ -1,5 +1,5 @@
 {
-  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers.",
+  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers. Rows listed under measuredFrom.singleRun have one sample, not a median.",
   "measuredFrom": {
     "runs": [
       49081705081,
@@ -7,7 +7,23 @@
       49179056426,
       49136004222
     ],
-    "event": "push to js-land/** (trains 392 56fea0c176, 391 6e7b2f3f62, 398 c45fb49534) and to the ci-vitest-sharding branch (50694bfdde), 2026-12-13"
+    "event": "push to js-land/** (trains 392 56fea0c176, 391 6e7b2f3f62, 398 c45fb49534) and to the ci-vitest-sharding branch (50694bfdde), 2026-12-13",
+    "singleRun": {
+      "run": 49231023788,
+      "sha": "0f8d7c1879",
+      "files": [
+        "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js",
+        "frontend/modules/seedlingDemo/dashShape.slow.test.js",
+        "frontend/modules/seedlingDemo/escapeCrossPassCache.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js",
+        "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js",
+        "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js",
+        "frontend/modules/seedlingDemo/solveProgress.slow.test.js"
+      ],
+      "note": "moved from the default tier (⚖ the maintainer 2026-12-13, \"Move them after B\"); one serial sample each, from that run's slow-shard per-file lines"
+    }
   },
   "seconds": {
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
@@ -15,11 +31,20 @@
     "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 129,
+    "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
+    "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js": 117,
+    "frontend/modules/seedlingDemo/solveProgress.slow.test.js": 98,
+    "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js": 84,
+    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js": 80,
+    "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js": 80,
+    "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js": 75,
     "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": 74,
     "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 74,
     "frontend/modules/seedlingDemo/pitRungWitness.slow.test.js": 73,
+    "frontend/modules/seedlingDemo/dashShape.slow.test.js": 64,
     "frontend/modules/seedlingDemo/fidelityWandSwingDrill.slow.test.js": 64,
     "frontend/modules/seedlingDemo/pitLandingPick.slow.test.js": 60,
+    "frontend/modules/seedlingDemo/escapeCrossPassCache.slow.test.js": 57,
     "frontend/modules/seedlingDemo/hammerEscapeGenerated.slow.test.js": 54,
     "frontend/modules/seedlingDemo/fidelityWandKill.slow.test.js": 50,
     "frontend/modules/seedlingDemo/fidelityLights.slow.test.js": 47,

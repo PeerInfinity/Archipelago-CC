@@ -8,7 +8,7 @@
  *  (ii) at an entrance cell that is a game landing, an event location is not asked holding its own event (`[own event]`).
  * Pinned on the one row it moves (L63 r6c9's lightpole), with its mutant (`entranceLandingTerms: false`, TEST-ONLY), and on
  * the soundness side: a looser rule stays a PROBLEM. The pocket round trip with both door gates stripped is pinned in
- * `sphereOrderLevels.test.js` ("PIN: entrance pricing never silences a LOOSER row").
+ * `sphereOrderLevels.slow.test.js` ("PIN: entrance pricing never silences a LOOSER row").
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';

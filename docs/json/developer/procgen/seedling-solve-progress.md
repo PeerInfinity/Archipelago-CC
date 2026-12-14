@@ -133,7 +133,7 @@ What churn measures: how often the solver abandons a path and takes another. `re
 
 Both are read after the solver computed them. The string-pull count is one line in the memo behind `activeProgress !== null`. The escape cache's counters are handed in once at the segment's start (`solveProgress.progressCaches(counts)`; the first call wins) and subtracted at each peek. Neither calls a hook, asks a `shouldStop` or counts work.
 
-**Who hands the escape counters in.** `solveSegmentUnder`, in one line beside `progressReaders`: `progressCaches(ESCAPE_CROSS_PASS_CACHE.enabled && activeEscapeScope !== null ? ESCAPE_CROSS_PASS_CACHE_COUNTS : null)`. It landed with the XC flip, once XC's "ON is OFF" rows (`escapeCrossPassCache.test.js`) compared the progress stream without `caches` (a member that reports the switch differs by design). The first call in a segment wins. An installer's hook at site `segment` runs before that line, so an installer that calls `progressCaches` there overrides the solver's hand-in.
+**Who hands the escape counters in.** `solveSegmentUnder`, in one line beside `progressReaders`: `progressCaches(ESCAPE_CROSS_PASS_CACHE.enabled && activeEscapeScope !== null ? ESCAPE_CROSS_PASS_CACHE_COUNTS : null)`. It landed with the XC flip, once XC's "ON is OFF" rows (`escapeCrossPassCache.slow.test.js`) compared the progress stream without `caches` (a member that reports the switch differs by design). The first call in a segment wins. An installer's hook at site `segment` runs before that line, so an installer that calls `progressCaches` there overrides the solver's hand-in.
 
 ### `frame`
 
@@ -344,7 +344,7 @@ Additive within `v: 2`, for the same reason as RK2's.
 
 `frontend/modules/seedlingDemo/solveProgressHeartbeat.test.js` covers the heartbeat (§3.1): `previewWalk`'s output is byte-identical with a hook and without, on solverBot.test.js's L6 room; on L18 and L40 the answer digest and the `shouldStop` count are equal with no hook and under the real tap at 1000, 100, 50 and 0 ms; `budget.asks` holds deadline sites only and sums to the unhooked `shouldStop` count; L40 beats at least 40 times; with no hook the heartbeat never runs; and every call site is one null check with a literal key. Its three mutants are named in its header.
 
-`frontend/modules/seedlingDemo/solveProgress.test.js` covers:
+`frontend/modules/seedlingDemo/solveProgress.slow.test.js` covers:
 - byte-identity with and without a hook (a peeking hook and a silent one) on the L18 hammer room, an L40 climb and a plain walk;
 - that roles are stable keys, that `tiles` counts never fall, and that `firstTick` never rises across a stream;
 - that a snapshot survives `structuredClone`, and that mutating it leaves the next snapshot unchanged.
