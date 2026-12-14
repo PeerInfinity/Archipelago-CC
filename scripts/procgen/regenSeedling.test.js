@@ -61,7 +61,9 @@ describe('the step table', () => {
 
 describe('parseArgs / selectSteps', () => {
     it('defaults to --check over the whole chain', () => {
-        expect(parseArgs([], ids)).toEqual({ mode: 'check', from: null, only: null });
+        expect(parseArgs([], ids)).toEqual({ mode: 'check', from: null, only: null, ruleKDStar: false });
+        // tile-k-dstar-flag: Rule K's D* term rides along with any mode (every step inherits SEEDLING_RULE_K_DSTAR=on)
+        expect(parseArgs(['--write', '--rule-k-dstar'], ids)).toEqual({ mode: 'write', from: null, only: null, ruleKDStar: true });
         expect(parseArgs(['--check'], ids).mode).toBe('check');
         expect(parseArgs(['--write'], ids).mode).toBe('write');
         expect(parseArgs(['--list'], ids).mode).toBe('list');

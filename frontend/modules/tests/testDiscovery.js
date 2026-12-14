@@ -54,6 +54,7 @@ export const TEST_CASE_FILES = [
   './testCases/cloudberryLoopModeTests.js',
   './testCases/cloudberryBuildTests.js',
   './testCases/noiz2saSubstrateTests.js',
+  './testCases/nesMazePanelTests.js',
   './testCases/jtaSubstrateWrapperTests.js',
   './testCases/omsiSubstrateWrapperTests.js',
   './testCases/jtaBalanceTests.js',
@@ -103,6 +104,8 @@ export const TEST_CASE_FILES = [
   './testCases/labEditorFoldTests.js',
   // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
   './testCases/labMazeLibraryTests.js',
+  // ⛓ F7 lab-maze-hand-rules: the maze lab's Hand rule tool on its own database, after the lab door-set rows, before the routes row.
+  './testCases/labMazeHandRuleTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
   './testCases/labEditPlayItTests.js',
   // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).

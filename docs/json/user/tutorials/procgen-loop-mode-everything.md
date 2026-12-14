@@ -32,7 +32,8 @@ Seedling rooms play in the **wasm** build of the original game by default. The *
 5. Open the **Flash Panel** tab and wait for the game page: the panel's status reads *click ▶ Start in the game*, or, on the JS runtime, *JS runtime loaded* or *configured* (the first time, the browser fetches the game's runtime).
 6. Press **▶ Start** in the game, if the game shows one. The panel's status moves on to *configured*, and it loads the world's Seedling rooms into the game.
 7. Open the **Playback Bot** tab. It says "Sphere log loaded" — it has the world's solution path, sphere by sphere.
-8. Press **▶** (Play), then open the **Loops** tab to watch the bot queue and run each region, collect each sphere's items and finish.
+8. Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.
+9. Press **▶** (Play) in the bot's mini row, then open the **Loops** tab to watch the bot queue and run each region, collect each sphere's items and finish.
 
 ## Tidy up
 

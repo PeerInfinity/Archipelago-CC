@@ -32,7 +32,7 @@ import { createHistoryStore } from '../historyStore.js';
 import { committedActionPresets } from '../../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../../mysteryArchipelago/mysteryPage.js';
 import { caseTravelOf, checkCaseTravel, visitLinksOf } from '../mysteryCaseLogic.js';
-import { travelUnits } from './travelUnits.js';
+import { exitPath } from './exitPath.js';
 import { ResourceLedger } from '../../resourceChannels/resourceLedger.js';
 import { GameState } from '../../gameState/state.js';
 import { WAIT_ACTION, ACT_ACTION } from '../../shared/procgen/loopCustomActions.js';
@@ -179,21 +179,36 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
 
         const travel = rules.action_nodes[P].travel;
         /**
+         * AN-EXITS-1: a loop's steps with the moves put in — before each act, the moves of the path from where the
+         * loop stands to its region (`exitPath`, the game's rule restated), each a step `{move: <exit node id>, to,
+         * cost}` of its own (the loop starts at `travel.start`).
+         */
+        const withMoves = (steps) => {
+            let at = travel?.start;
+            const out = [];
+            for (const st of steps) {
+                if (st.act !== undefined) {
+                    const r = payloads.get(st.act).region;
+                    for (const m of exitPath(travel, at, r) ?? []) out.push({ move: m.id, to: m.to, cost: m.cost });
+                    if (r !== undefined) at = r;
+                }
+                out.push(st);
+            }
+            return out;
+        };
+        /**
          * The record the world says a list of loops makes: each act at the time spent before it that loop — the waits,
-         * the acts before it, and (AN-REGIONS-2) the way to its region from the last act's (the loop starts at
-         * `travel.start`), which an act pays before it begins.
+         * the acts and (AN-EXITS-1) the moves before it; a move is recorded too, `{move: <region>, at}`, as the game
+         * records one.
          */
         const expectedOf = (loops) => loops.map((steps, i) => {
             let spent = 0;
-            let at = travel?.start;
             const actions = [];
             for (const st of steps) {
                 if (st.wait !== undefined) { spent += st.wait; continue; }
-                const pl = payloads.get(st.act);
-                spent += travelUnits(travel, at, pl.region);
-                if (pl.region !== undefined) at = pl.region;
+                if (st.move !== undefined) { actions.push({ move: st.to, at: spent }); spent += st.cost; continue; }
                 actions.push({ visit: st.act, at: spent });
-                spent += pl.time;
+                spent += payloads.get(st.act).time;
             }
             return { loop: i + 1, actions };
         });
@@ -214,36 +229,34 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
                 && JSON.stringify(pl.after ?? [[start]]) === JSON.stringify([[start]]));
             expect(late, 'a visit whose window opens after the first hour').toBeTruthy();
             const loops = [
-                firstLoop.map((act) => ({ act })),
-                [{ wait: late.window.from }, { act: late.node_id }],
+                withMoves(firstLoop.map((act) => ({ act }))),
+                withMoves([{ wait: late.window.from }, { act: late.node_id }]),
             ];
             loops.forEach((steps, i) => {
                 if (i > 0) rt.onLoopReset('loopState:loopReset');
                 for (const st of steps) {
-                    const nodeId = st.act ?? late.node_id;
+                    const nodeId = st.move ?? st.act ?? late.node_id;
                     const res = st.wait !== undefined
                         ? rt.onActionCompleted({ actionName: WAIT_ACTION, regionName: nodeId, params: { nodeId, units: st.wait } })
-                        : rt.onActionCompleted({ actionName: ACT_ACTION, regionName: nodeId, params: { nodeId } });
+                        : st.move !== undefined
+                            ? rt.onActionCompleted({ actionName: ACT_ACTION, regionName: nodeId, params: { exit: nodeId } })
+                            : rt.onActionCompleted({ actionName: ACT_ACTION, regionName: nodeId, params: { nodeId } });
                     expect(res?.ok, `${nodeId}: ${res?.text ?? ''}`).toBe(true);
                 }
             });
             const record = rt.mysteryRecord();
             expect(record).toEqual(expectedOf(loops));
             expect(record.map((r) => r.loop)).toEqual([1, 2]);
-            expect(record[1].actions[0].at).toBe(late.window.from + travelUnits(travel, travel?.start, late.region));
-            // AN-REGIONS-2: in a world with travel, some act of these loops paid a way first (the pin is not vacuous).
+            const lateAct = record[1].actions.find((x) => x.visit === late.node_id);
+            const lateMoves = exitPath(travel, travel?.start, late.region) ?? [];
+            expect(lateAct.at).toBe(late.window.from + lateMoves.reduce((n, m) => n + m.cost, 0));
+            // AN-EXITS-1: in a world with travel, some loop made a move (the pin is not vacuous), each recorded as the
+            // game records one; and no move is a visit (`mysteryVisits` and the papers stay visits-only).
             if (travel) {
-                const paid = loops.some((steps) => {
-                    let at = travel.start;
-                    return steps.some((st) => {
-                        if (st.act === undefined) return false;
-                        const r = payloads.get(st.act).region;
-                        const moved = travelUnits(travel, at, r) > 0;
-                        at = r ?? at;
-                        return moved;
-                    });
-                });
-                expect(paid, 'some act paid a way to another region first').toBe(true);
+                expect(record.some((r) => r.actions.some((x) => x.move !== undefined)), 'some loop made a move').toBe(true);
+                const moves = record.flatMap((r) => r.actions.filter((x) => x.move !== undefined));
+                expect(moves.every((x) => x.visit === undefined && Object.keys(x).sort().join() === 'at,move')).toBe(true);
+                expect(Object.values(rt.mysteryVisits ?? {}).flat().some((v) => String(v?.[0] ?? v).startsWith('go_'))).toBe(false);
             }
         });
     });

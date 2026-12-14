@@ -17,7 +17,7 @@ export const moduleInfo = {
     title: 'Vibe Coding Simulator',
     componentType: 'vibeCodingSimPanel',
     icon: '🤖',
-    column: 1,
+    column: 3,
     category: 'Non-procgen Games',
     description: 'Assign unreliable AI agents doc, code, test and review tasks per feature, and uncover their real quality.',
     requires: ['stateManager'],

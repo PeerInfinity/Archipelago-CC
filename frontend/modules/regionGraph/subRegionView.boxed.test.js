@@ -72,7 +72,11 @@ const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The toy's compiled rules (actionRegions.test.js holds them equal to a fresh compile).
 const TOY = JSON.parse(readFileSync(join(HERE, '../actionNodes/fixtures/regions-toy.rules.json'), 'utf8'));
-const AN_BOXES = { 'the town': ['square', 'letter'], 'the quay': ['notice', 'ferry'], 'the yard': ['boathouse'] };
+// AN-EXITS-1: each exit node sits in the box of the region it leaves.
+const AN_BOXES = {
+    'the town': ['square', 'letter', 'go_town_quay', 'go_town_yard'], 'the quay': ['notice', 'ferry', 'go_quay_town', 'go_quay_yard'],
+    'the yard': ['boathouse', 'go_yard_quay', 'go_yard_town'],
+};
 const SEEDLING = 'seedling_playthrough';
 
 /** A world that mixes a frozen Seedling preset with the ActionNodes toy (the toy's own `Menu` dropped). */

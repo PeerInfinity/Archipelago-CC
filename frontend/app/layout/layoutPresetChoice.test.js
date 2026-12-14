@@ -28,12 +28,15 @@ const stacks = (preset) => preset.root.content.map((s) => [s.width, s.id, s.cont
 const types = (preset) => preset.root.content.flatMap((s) => s.content.map((c) => c.componentType));
 
 // The ruling's list names 10 panels (the design check's 11th, Dungeons "only if the game has dungeons", is a later
-// slice).
-const DEFAULT_TAB_COUNT = 10;
-// The ruling's panels, in its own order (Left: QL, Inventory, Tutorial; Middle: Console, Region Graph, Presets, Options;
-// Right: Regions, Locations, Exits). The first tab of each column is the one visible today.
+// slice). ⛓ frontend-mobile-layout-panel (⚖ Robert 3822ab60: "the last panel in the first column, in the default
+// layout"): Mobile Layout makes 11. It is not in `full` (the pre-S4 list, unchanged).
+const DEFAULT_TAB_COUNT = 11;
+const NOT_IN_FULL = ['mobileLayoutPanel'];
+// The ruling's panels, in its own order (Left: QL, Inventory, Tutorial, then Mobile Layout; Middle: Console, Region
+// Graph, Presets, Options; Right: Regions, Locations, Exits). The first tab of each column is the one visible today.
 const DEFAULT_PANELS = [
-    [20, 'left-stack', [['quickLaunchPanel', 'Quick Launch'], ['inventoryPanel', 'Inventory'], ['tutorialPanel', 'Tutorial']]],
+    [20, 'left-stack', [['quickLaunchPanel', 'Quick Launch'], ['inventoryPanel', 'Inventory'], ['tutorialPanel', 'Tutorial'],
+        ['mobileLayoutPanel', 'Mobile Layout']]],
     [35, 'middle-stack', [['clientPanel', 'Console'], ['regionGraphPanel', 'Region Graph'], ['presetsPanel', 'Presets'],
         ['optionsPanel', 'Options']]],
     [45, 'right-stack', [['regionsPanel', 'Regions'], ['locationsPanel', 'Locations'], ['exitsPanel', 'Exits']]],
@@ -65,7 +68,7 @@ const FULL_BEFORE_S4 = [
 
 // The module that owns each default panel (the boot maps componentType → moduleId through the registry).
 const OWNER_OF_DEFAULT = {
-    quickLaunchPanel: 'quickLaunch', inventoryPanel: 'inventory', tutorialPanel: 'tutorials',
+    quickLaunchPanel: 'quickLaunch', inventoryPanel: 'inventory', tutorialPanel: 'tutorials', mobileLayoutPanel: 'mobileLayout',
     clientPanel: 'client', regionGraphPanel: 'regionGraph', presetsPanel: 'presets', optionsPanel: 'optionsPanel',
     regionsPanel: 'regions', locationsPanel: 'locations', exitsPanel: 'exits',
 };
@@ -107,12 +110,16 @@ describe('S4 layout presets', () => {
         expect(presets[FULL_LAYOUT_PRESET].root.type).toBe('row');
     });
 
-    it('`default` is a subset of `full`, in the same columns', () => {
+    it('`default` is a subset of `full`, in the same columns (but Mobile Layout, which `full` does not list)', () => {
         const full = presets[FULL_LAYOUT_PRESET].root.content;
         presets[DEFAULT_LAYOUT_PRESET].root.content.forEach((s, i) => {
             const fullTypes = full[i].content.map((c) => c.componentType);
-            for (const c of s.content) expect(fullTypes).toContain(c.componentType);
+            for (const c of s.content) {
+                if (NOT_IN_FULL.includes(c.componentType)) expect(fullTypes).not.toContain(c.componentType);
+                else expect(fullTypes).toContain(c.componentType);
+            }
         });
+        expect(types(presets[DEFAULT_LAYOUT_PRESET])).toEqual(expect.arrayContaining(NOT_IN_FULL));
     });
 
     it('every panel type in either preset is one a module in the frontend registers', () => {

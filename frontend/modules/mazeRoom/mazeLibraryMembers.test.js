@@ -293,7 +293,9 @@ describe('no drift: the generator and presets never see the stamp', () => {
         }
         return out.sort();
     };
-    const LAB = /^(frontend\/modules\/(mazeRoom|procgenCore|seedlingDemo)\/|scripts\/procgen\/check-maze-|scripts\/dev\/set-map-frame-dump\.mjs$)/;
+    // ⛓ F7 (lab-maze-hand-rules): `verify-hand-rules.mjs` is the lab's Full check run from the shell (the nightly's
+    //   hand-rule job): a LAB reader of the export path, never a generator — and not a gate file (gateRoster pins it).
+    const LAB = /^(frontend\/modules\/(mazeRoom|procgenCore|seedlingDemo)\/|scripts\/procgen\/check-maze-|scripts\/procgen\/verify-hand-rules\.mjs$|scripts\/dev\/set-map-frame-dump\.mjs$)/;
 
     it('`worldDerivation` (deriveWorldAtlas*, worldRulesJsonOf) and `mazeAtlasDerivation` have no importer on a generator or preset path', () => {
         for (const needle of ['worldDerivation', 'mazeAtlasDerivation']) {

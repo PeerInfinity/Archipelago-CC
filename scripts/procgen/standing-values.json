@@ -1490,27 +1490,28 @@
       "kind": "identity",
       "cheap": false,
       "quoted": true,
-      "why": "DERIVED from the parts (⚖ 70 (c)) — campaign 39 tape(s) 905/0/0 MEASURED @fcf25a376764f0c8ba87a5c545be9eb4cb7a54c4 [channel: headless] · map-walk 21 tape(s) 449/0/0 MEASURED @fcf25a376764f0c8ba87a5c545be9eb4cb7a54c4 [channel: headless] · mechanic 233 tape(s) 5120/0/0 MEASURED @a13d1302acdd6e5c79f8787f282fc888d8fda639 [channel: headless]. Each part carries its OWN head: a category is owed a drive when the tree moved under IT, not when the tree moved at all. ⛓ Carried by: run 39536515938 @fcf25a3767 (tier full, key 01d556d5e9c38979) — REUSED at fcf25a3767: the tier key at this head equals the run's (ci-skip-rules rule 3).",
-      "measuredAt": "fcf25a376764f0c8ba87a5c545be9eb4cb7a54c4",
+      "why": "DERIVED from the parts (⚖ 70 (c)) — campaign 39 tape(s) 905/0/0 MEASURED @f708249135deb138ede5d285bee02990bd6ec730 [channel: headless] · map-walk 21 tape(s) 449/0/0 MEASURED @f708249135deb138ede5d285bee02990bd6ec730 [channel: headless] · mechanic 233 tape(s) 5120/0/0 MEASURED @f708249135deb138ede5d285bee02990bd6ec730 [channel: headless]. Each part carries its OWN head: a category is owed a drive when the tree moved under IT, not when the tree moved at all. ⛓ Carried by: run 49209348424 @f708249135 (tier full, 10 shards, merge reused 293/293).",
+      "measuredAt": "f708249135deb138ede5d285bee02990bd6ec730",
       "categories": {
         "campaign": {
           "tapes": 39,
           "value": "905/0/0",
-          "measuredAt": "fcf25a376764f0c8ba87a5c545be9eb4cb7a54c4",
-          "coveredBy": "run 39536515938 @fcf25a3767 (tier full, key 01d556d5e9c38979) — REUSED at fcf25a3767: the tier key at this head equals the run's (ci-skip-rules rule 3)",
+          "measuredAt": "f708249135deb138ede5d285bee02990bd6ec730",
+          "coveredBy": "run 49209348424 @f708249135 (tier full, 10 shards, merge reused 293/293)",
           "channel": "headless"
         },
         "map-walk": {
           "tapes": 21,
           "value": "449/0/0",
-          "measuredAt": "fcf25a376764f0c8ba87a5c545be9eb4cb7a54c4",
-          "coveredBy": "run 39536515938 @fcf25a3767 (tier full, key 01d556d5e9c38979) — REUSED at fcf25a3767: the tier key at this head equals the run's (ci-skip-rules rule 3)",
+          "measuredAt": "f708249135deb138ede5d285bee02990bd6ec730",
+          "coveredBy": "run 49209348424 @f708249135 (tier full, 10 shards, merge reused 293/293)",
           "channel": "headless"
         },
         "mechanic": {
           "tapes": 233,
           "value": "5120/0/0",
-          "measuredAt": "a13d1302acdd6e5c79f8787f282fc888d8fda639",
+          "measuredAt": "f708249135deb138ede5d285bee02990bd6ec730",
+          "coveredBy": "run 49209348424 @f708249135 (tier full, 10 shards, merge reused 293/293)",
           "channel": "headless"
         }
       }

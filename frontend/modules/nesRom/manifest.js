@@ -15,7 +15,7 @@
  *   gates     = every distinct clearance rule, named by its canonical JSON
  *
  * `data_version` = CRC-32 of the canonical JSON (sorted keys, no whitespace) of
- * the six id tables.
+ * the six id tables (and S8's `tokens`, on a world with buttons).
  *
  * `rom_id` (⚖ Robert 2026-12-08, "Hash of name + world data") = the first 4
  * bytes, read big-endian, of SHA-1 over the byte string
@@ -82,11 +82,33 @@ export function romIdFor(game, packedBytes) {
     return ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
 }
 
-/** `data_version` of a manifest: CRC-32 over the canonical JSON of the six id tables. */
+/**
+ * `data_version` of a manifest: CRC-32 over the canonical JSON of the six id tables, and (S8) the `tokens` table when
+ * the world has one: a world without buttons hashes exactly as before.
+ */
 export function dataVersionOf(manifest) {
     const tables = {};
     for (const t of ID_TABLES) tables[t] = manifest[t];
+    if (manifest.tokens?.length) tables.tokens = manifest.tokens;
     return crc32(canonicalJson(tables));
+}
+
+/**
+ * S8: the TOKENS of a world, by name: every `holds` of a PLACED button (the maze's `heldTokens` derives only those).
+ * A token is never an AP item: it is the world's stance (a button pressed now, or latched this visit), so a name that
+ * is also an item is refused (the maze would add the token to the carried item; the ROM keeps them apart).
+ */
+export function worldTokens(rooms, items) {
+    const out = new Set();
+    for (const [room, world] of rooms) {
+        for (const id of world.buttons?.values() ?? []) {
+            const token = world.buttonLib?.[id]?.holds;
+            if (typeof token !== 'string' || token === '') continue;
+            if (Object.hasOwn(items, token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an AP item (not packed)`);
+            out.add(token);
+        }
+    }
+    return [...out].sort();
 }
 
 export const hex32 = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
@@ -193,6 +215,9 @@ export function buildManifest(input, opts = {}) {
             : { id: e.id, rule: ruleByKey.get(e.name) })),
         persist: [],
     };
+    // S8: the tokens (ids 1..n; in the bytecode item_count + id), only on a world that places a button
+    const tokenTable = assignIds(worldTokens(rooms, items), prev?.tokens);
+    if (tokenTable.length) manifest.tokens = tokenTable;
     manifest.data_version = hex32(dataVersionOf(manifest));
 
     const ids = {
@@ -202,6 +227,7 @@ export function buildManifest(input, opts = {}) {
         entrances: entranceIds,
         items: itemIds,
         gates: idMap(gateTable),
+        tokens: idMap(tokenTable),
     };
     // the vanilla item of each location: the AP item when it is this player's own
     const locationCells = new Map();

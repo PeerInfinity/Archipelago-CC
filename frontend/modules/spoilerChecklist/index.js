@@ -43,7 +43,7 @@ export const moduleInfo = {
   componentType: 'spoilerChecklistPanel',
   docs: 'docs/json/user/modules/spoilerChecklist.md',
   icon: '📋',
-  column: 2, // Middle column
+  column: 1, // Left column
   category: 'Tracker Panels',
   description: 'The sphere log as a checklist: each sphere\'s locations and their items, with a checkbox to check each one.',
   requires: ['stateManager', 'commonUI', 'sphereState', 'locations'],

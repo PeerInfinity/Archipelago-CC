@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "last-tide",
-    "version": "78877937a7af",
+    "version": "a3c54de0eb2a",
     "case": "cases/miniatures/last-tide",
     "present": true,
     "questions": {
@@ -122,16 +122,35 @@
   },
   "travel": {
     "start": "quay",
-    "cost": 1,
-    "between": [
+    "exits": [
       {
-        "a": "quay",
-        "b": "yard",
+        "from": "quay",
+        "to": "town",
+        "cost": 1
+      },
+      {
+        "from": "town",
+        "to": "quay",
+        "cost": 1
+      },
+      {
+        "from": "quay",
+        "to": "yard",
         "cost": 2
       },
       {
-        "a": "town",
-        "b": "yard",
+        "from": "yard",
+        "to": "quay",
+        "cost": 2
+      },
+      {
+        "from": "town",
+        "to": "yard",
+        "cost": 3
+      },
+      {
+        "from": "yard",
+        "to": "town",
         "cost": 3
       }
     ]

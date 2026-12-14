@@ -26,8 +26,12 @@
  * so a windowless graph would come out the same either way — the merge still runs only for a windowed graph.
  *
  * ⛓ REGIONS AND THE STATE KEY (AN-REGIONS-1). In a graph with regions the state is the counts AND where the loop stands
- * (`state.at`, the region of the last node performed): the way to a node costs time, so two plans to the same counts
- * can stand in different regions and have spent different time on the road. The layered walk above then runs with
+ * (`state.at`): moving costs time, so two plans to the same counts can stand in different regions and have spent
+ * different time on the road. AN-EXITS-1: a successor is "the cheapest path to node i's region (`routeThen`), then
+ * i" — one entry, one more count, so the layers stay layers of performances. Exact: a move has no effect beyond time
+ * and place (the validator refuses region XP with regions), so any plan's moves can be replaced by the cheapest path
+ * into the next node's region, never ending later nor poorer, and a move with no node after it gains nothing. The
+ * plan of an entry is node indices; `stepsOf` (actionModel.js) puts its moves back in. The layered walk above then runs with
  * the key `counts|at`, keeping per key the earliest clock (then the most mana): at one position and one count vector
  * the stats, resources, knowledge and gains are the same, so the earlier clock can do everything the later one can —
  * the windows' argument, with the position held equal. A graph without regions keys on the counts as before.
@@ -40,7 +44,7 @@
  */
 
 import {
-    describePlan, isReached, loopStartState, perform, stateKey, whyNot,
+    describePlan, isReached, loopStartState, perform, routeThen, stateKey, whyNot,
 } from './actionModel.js';
 import { knowledgeItemNameOf } from './actionGraph.js';
 
@@ -76,13 +80,14 @@ export class ActionSearchError extends Error {
  * @param {boolean} [opts.ignoreMana]       treat mana as unlimited (the bot's "short by how much" question)
  * @param {object} [opts.start]             a start state other than `loopStartState(items)`
  * @param {number} [opts.budget]
+ * @param {number[]} [opts.exitCosts]       live prices by exit index (AN-EXITS-1; the exits' `cost` when absent)
  * @param {boolean[]} [opts.allowed]       only these node indices may be performed (the planner's relevance cone,
  *                                          `actionPlanner.js` `relevantNodes`); absent = every node
  * @returns {{start: object, entries: Array<{state: object, parent: number, via: number}>}}
  *   `entries[0]` is the start; each other entry was reached from `entries[parent]` by performing node `via`.
  */
 export function enumerateLoop(model, {
-    items = {}, costs, ignoreMana = false, start, budget = DEFAULT_STATE_BUDGET, allowed,
+    items = {}, costs, exitCosts, ignoreMana = false, start, budget = DEFAULT_STATE_BUDGET, allowed,
 } = {}) {
     const first = start ?? loopStartState(model, items);
     const entries = [{ state: first, parent: -1, via: -1 }];
@@ -100,8 +105,12 @@ export function enumerateLoop(model, {
                 const { state } = entries[head];
                 for (let i = 0; i < model.nodes.length; i += 1) {
                     if (allowed && !allowed[i]) continue;
-                    if (whyNot(model, state, i, { costs, ignoreMana })) continue;
-                    const next = perform(model, state, i, { costs });
+                    // AN-EXITS-1: "the cheapest path to its region, then the node" — each move an act of its own
+                    // (`stepsOf` lists them); exact while a move has no effect beyond time and place.
+                    const there = model.regioned ? routeThen(model, state, i, { exitCosts, ignoreMana }) : state;
+                    if (!there) continue;
+                    if (whyNot(model, there, i, { costs, ignoreMana })) continue;
+                    const next = perform(model, there, i, { costs });
                     const key = keyOf(next);
                     if (seen.has(key)) continue;
                     const b = best.get(key);

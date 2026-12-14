@@ -23,8 +23,11 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { applyWait, formatClock, isReached, perform, poolWordOf, priceOf, travelOf, unitAmountOf, waitOf, whyNot } from './actionModel.js';
-import { travelChangedText } from './regionWords.js';
+import {
+    applyWait, costVia, exitPriceOf, formatClock, isReached, moveBy, perform, poolWordOf, priceOf, routeThen, waitOf, whyNot,
+    whyNotMove,
+} from './actionModel.js';
+import { noOpenWayText } from './regionWords.js';
 import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
 /** Every state, in precedence order. */
@@ -58,24 +61,50 @@ const EPSILON = 1e-9;
  *   `i` (knownHours.js). A hidden window that is early or late is `blocked` "not now" (an early one is refused, not
  *   waited for, so it is never `ready`), with no `wait`; default: nothing hidden
  * @returns {{state: string, unmet: null | {code: string, text: string}, count: number, limit: number, price: number,
- *   wait?: number, travel?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance from `state`
- *   would wait first; `travel` (AN-REGIONS-1, a world with regions only): the way there from where `state` stands
+ *   wait?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance would wait first
+ *
+ * ⛓ ELSEWHERE (AN-EXITS-1, ⚖ D4): a node in another region than where `state` stands is judged as if the loop had
+ * gone there by the cheapest path first (`routeThen`; its click asks before it goes), and is `ready` when the moves
+ * and the node together fit the pool. `price` stays the node's own: no move is in it. With no way there: `blocked`,
+ * "There is no open way to … yet."
  */
 export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true, hidden = () => SHOWN } = {}) {
     const node = model.nodes[i];
     const base = { count: state.counts[i] ?? 0, limit: node.limit, price: priceOf(model, i, costs) };
-    if (model.windowed) base.wait = waitOf(model, state, i);
-    if (model.regioned) base.travel = travelOf(model, state, i);
+    const there = model.regioned && i !== model.startIndex ? routeThen(model, state, i, { ignoreMana: true }) : state;
+    if (model.windowed) base.wait = waitOf(model, there ?? state, i);
     const out = (s, unmet = null) => ({ ...base, state: s, unmet });
     if (!isDiscovered(node.id)) return out(NODE_STATES.UNDISCOVERED);
     if (i === model.startIndex) return out(NODE_STATES.DONE);
     if (!isReached(model, state, i)) return out(NODE_STATES.NOT_REACHED);
     if (base.count >= node.limit) return out(NODE_STATES.DONE);
-    const raw = whyNot(model, state, i, { costs, ignoreMana: true });
+    if (!there) return out(NODE_STATES.BLOCKED, { code: 'no-way', text: noOpenWayText(model.regions[node.region].name) });
+    const raw = whyNot(model, there, i, { costs, ignoreMana: true });
     const why = maskWhy(raw, hidden(i) ?? SHOWN, base.wait ?? 0);
     if (why === NOT_NOW) return { ...out(NODE_STATES.BLOCKED, { ...NOT_NOW }), ...(model.windowed ? { wait: 0 } : {}) };
     if (why) return out(NODE_STATES.BLOCKED, { code: why.code, text: why.text });
-    if (state.mana <= EPSILON || state.mana + EPSILON < base.price + (base.wait ?? 0) + (base.travel ?? 0)) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
+    const whole = model.regioned ? costVia(model, state, i, { costs }) : base.price + (base.wait ?? 0);
+    if (state.mana <= EPSILON || state.mana + EPSILON < whole) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
+    return out(NODE_STATES.READY);
+}
+
+/**
+ * AN-EXITS-1: the state of exit node `e` — `ready` when the loop can take it (from where it stands, or after the
+ * cheapest path to the region it leaves, as for a node elsewhere), `blocked` when the pool cannot cover it ("not
+ * enough …") or no way leads to where it leaves from. Never `done` or `not-reached`: a move can always be made again.
+ * `{state, unmet, count: 0, limit: Infinity, price}` (the price is its own cost).
+ */
+export function exitStateOf(model, state, e, { exitCosts, isDiscovered = () => true } = {}) {
+    const x = model.exits[e];
+    const base = { count: 0, limit: Number.POSITIVE_INFINITY, price: exitPriceOf(model, e, exitCosts) };
+    const out = (s, unmet = null) => ({ ...base, state: s, unmet });
+    if (!isDiscovered(x.id)) return out(NODE_STATES.UNDISCOVERED);
+    const path = model.paths[state.at ?? model.travelStart][x.from];
+    if (!path) return out(NODE_STATES.BLOCKED, { code: 'no-way', text: noOpenWayText(model.regions[x.from].name) });
+    let s = state;
+    for (const m of path.moves) s = moveBy(model, s, m, { exitCosts });
+    const whole = (s.clock ?? 0) - (state.clock ?? 0) + base.price;
+    if (state.mana <= EPSILON || state.mana + EPSILON < whole) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
     return out(NODE_STATES.READY);
 }
 
@@ -84,13 +113,17 @@ export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true,
  * @returns {Object<string, ReturnType<typeof nodeStateOf>>}
  */
 export function nodeStates(model, state, opts = {}) {
-    // `opts.hidden` (AN-HOURS-1) is passed through to each node's `nodeStateOf`.
-    return Object.fromEntries(model.nodes.map((n, i) => [n.id, nodeStateOf(model, state, i, opts)]));
+    // `opts.hidden` (AN-HOURS-1) is passed through to each node's `nodeStateOf`. AN-EXITS-1: every exit node too.
+    return Object.fromEntries([
+        ...model.nodes.map((n, i) => [n.id, nodeStateOf(model, state, i, opts)]),
+        ...(model.regioned ? model.exits.map((x, e) => [x.id, exitStateOf(model, state, e, opts)]) : []),
+    ]);
 }
 
 /**
- * The loop state at the END of a queue: every not-yet-completed `act` entry applied, in order, from `start`. A move
- * changes nothing (free, A10). A `wait` entry (AN-TIME-2) moves the clock and pays the pool; an `act` that would
+ * The loop state at the END of a queue: every not-yet-completed `act` entry applied, in order, from `start`. A free
+ * move between nodes changes nothing (A10); a move between REGIONS (AN-EXITS-1: an `act` on an exit node) pays its
+ * cost and changes where the loop stands. A `wait` entry (AN-TIME-2) moves the clock and pays the pool; an `act` that would
  * still start before its window opens stops the walk as the start gate does (`too-early`). The walk stops where the queue would stop: at an act the start gate refuses (not
  * reached, limit, a requirement) — Loops stops the queue there — or at one the mana cannot finish (⚖ Q1: started
  * short, it does not complete and the loop ends).
@@ -115,6 +148,15 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
             continue;
         }
         if (e.actionName !== actName) continue;
+        // AN-EXITS-1: a move (an `act` on an exit node) stops the walk where the start gate would refuse it.
+        const exitIx = model.regioned ? model.exitIx.get(e.params?.exit ?? e.sourceRegion) : undefined;
+        if (exitIx !== undefined) {
+            const whyMove = whyNotMove(model, state, exitIx, { ignoreMana: !Number.isFinite(state.mana) });
+            if (whyMove) return { state, applied, stoppedAt: { nodeId: model.exits[exitIx].id, code: whyMove.code, text: whyMove.text } };
+            state = moveBy(model, state, exitIx);
+            applied += 1;
+            continue;
+        }
         const nodeId = e.params?.nodeId ?? e.sourceRegion;
         const i = model.nodeIx.get(nodeId);
         if (i === undefined) continue;
@@ -122,15 +164,6 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
         if (why) {
             const told = maskWhy(why, hidden(i) ?? SHOWN);
             return { state, applied, stoppedAt: { nodeId, code: told.code, text: told.text } };
-        }
-        // AN-REGIONS-1: an act queued with another way there than it has now stops the queue, as the start gate does.
-        if (model.regioned) {
-            const live = travelOf(model, state, i);
-            const stated = Math.max(0, Number(e.params?.travel) || 0);
-            if (Math.abs(live - stated) > EPSILON) {
-                const text = travelChangedText(model.nodes[i].name, unitAmountOf(model, live), unitAmountOf(model, stated));
-                return { state, applied, stoppedAt: { nodeId, code: 'travel-changed', text } };
-            }
         }
         if (waitOf(model, state, i) > 0) {
             if ((hidden(i) ?? SHOWN).window) return { state, applied, stoppedAt: { nodeId, ...NOT_NOW } };

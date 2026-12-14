@@ -24,15 +24,50 @@
  *     (`exit`, 0 = none) with that exit's vanilla entrance (`exitEntrance`).
  *   The caller (the engine's main loop) sets the location bit and raises
  *   EXIT_TAKEN from those (spec §6.2, §6.4); the stepper only reports them.
+ *
+ * ⛓ ITEM ACTIONS (S7, data format 3; the maze's `step` is the reference: TURN_<dir>, USE:<id>, `strikeTargets`).
+ * A room with item actions gives the state a `facing` (0 N, 1 E, 2 S, 3 W; NO_FACING in a room without) and a
+ * `broken` bit set (Uint8Array(4), bit i = the room's rock i, struck this visit). Both are per visit: ARRIVE sets
+ * the room's start facing and clears `broken`.
+ *   N/E/S/W → as above; a GATE entry on a cell whose ROCK entry is broken is open; the move turns the player.
+ *   TURN_<d> (IN_TURN + d) → facing = d, turn + 1 (refused in a room without facing).
+ *   USE k (IN_USE + k, k = the room's action index) → refused without facing, for k past the room's actions, or when
+ *     the action's needed items (its bytecode) are not held; else turn + 1, and every rock not yet broken is broken
+ *     that the action strikes through a footprint cell (the rock's through-mask has bit k) or from this stance
+ *     (cell, facing, k). A use that hits nothing is still a step (⚖ "use at air" is legal).
+ *   A REFUSED move still turns the player (the maze's `facingAfterBump`, which its queue executor applies): the
+ *   engine loop does that, the step stays refused.
+ *
+ * ⛓ BLOCKS, SINKS AND BUTTONS (S8, data format 4; the maze's `step`, `blocksAfterPush`, `strikePushes`, `heldTokens`,
+ * `noteLatches` are the reference). The state gains `blocks` (Uint8Array(MAX_ROOM_BLOCKS): the cell of the room's block
+ * i, NO_CELL = sunk this visit or no such block; a block keeps its index, so its kind moves with it) and `latched`
+ * (Uint8Array(4): bit i = the room's button i latched this visit). Both per visit: ARRIVE sets the room's own layout and
+ * then latches what stands on a latch.
+ *   TOKENS: the effective inventory (`effective`) is the carried counts plus, at id item_count + token, 1 for every
+ *     token a button derives now: the player or a block on it, or (a latch) latched this visit. Recomputed from the
+ *     state before every step, never stored (the maze's hold). A gate whose rule names a token (t.tokenGate) is
+ *     evaluated over it in both gate modes.
+ *   N/E/S/W → as above (the target's gates asked of the effective inventory); then a block on the target: refused unless
+ *     it is walk-pushed and the cell beyond is on the grid, floor or a sink, holds no block, and (unless it sinks there)
+ *     no shut gate; else the block moves there, or is gone when that cell sinks it.
+ *   USE k → as above; then every block on a footprint cell (farthest along the facing first, then y, then x) whose
+ *     push mask has bit k moves one cell the way the player faces, when that cell is on the grid, floor or a sink, holds
+ *     no block (as moved so far) and not the player, and (unless it sinks) no gate shut for the state BEFORE the use.
+ *   Every accepted step then latches each latch button the player or a block stands on.
  */
 import { evalBytecode } from './ruleBytecode.js';
-import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
+import { KIND_EXIT, KIND_GATE, KIND_LOCATION, KIND_ROCK, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
 
 export const IN_N = 0;
 export const IN_E = 1;
 export const IN_S = 2;
 export const IN_W = 3;
 export const IN_WAIT = 4;
+/** v3: TURN_<d> = IN_TURN + d (d: 0 N .. 3 W). */
+export const IN_TURN = 5;
+/** v3: USE of the room's action k = IN_USE + k (k < 8). */
+export const IN_USE = 9;
+export { NO_FACING };
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 
@@ -44,16 +79,178 @@ export const GATE_MODE_HOST_GATES = 1;
  * HOST_GATES reads bit id-1 of `gateBits` (spec §5 `gates`, LSB first).
  */
 export function gateOpen(t, gateId, counts, gateMode = GATE_MODE_ROM_RULES, gateBits = null) {
-    if (gateMode === GATE_MODE_HOST_GATES) {
+    if (gateMode === GATE_MODE_HOST_GATES && !t.tokenGate?.[gateId]) {
         const i = gateId - 1;
         return ((gateBits[i >> 3] >> (i & 7)) & 1) === 1;
     }
     return evalBytecode(t.bytecode, t.gateOffset[gateId], counts);
 }
 
-/** ARRIVE(entrance): the state the player starts in on that entrance's cell. */
+/**
+ * ARRIVE(entrance): the state the player starts in on that entrance's cell (a fresh visit: start facing, nothing
+ * broken, the blocks where the room lays them, nothing latched but what stands on a latch now).
+ */
 export function arrive(t, entranceId, turn = 0) {
-    return { room: t.entranceRoom[entranceId], x: t.entranceX[entranceId], y: t.entranceY[entranceId], turn };
+    const room = t.entranceRoom[entranceId];
+    const r = t.rooms[room - 1];
+    const s = { room, x: t.entranceX[entranceId], y: t.entranceY[entranceId], turn,
+        facing: r?.startFacing ?? NO_FACING, broken: new Uint8Array(4),
+        blocks: new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4) };
+    if (r) for (let i = 0; i < r.blocks.length; i++) s.blocks[i] = r.blocks[i].cell;
+    if (r) noteLatches(r, s);
+    return s;
+}
+
+/** The index of the block standing on `cell`, or -1. */
+export function blockAt(blocks, cell) {
+    if (!blocks) return -1;
+    for (let i = 0; i < blocks.length; i++) if (blocks[i] === cell) return i;
+    return -1;
+}
+
+function latchedBit(latched, i) {
+    return latched !== undefined && latched !== null && ((latched[i >> 3] >> (i & 7)) & 1) === 1;
+}
+
+/** Is button `b` of `room` pressed now: the player or a block on its cell. */
+function pressedNow(room, s, b) {
+    const cell = room.buttons[b].cell;
+    return cell === s.y * room.width + s.x || blockAt(s.blocks, cell) >= 0;
+}
+
+/**
+ * The effective counts: `counts` (the carried items, ids 1..item_count) and every token a button derives from the
+ * state (id item_count + token = 1). A new array of item_count + token_count + 1 (the C writes the token slots of inv[]
+ * in place). `counts` itself when the world has no token.
+ */
+export function effective(t, room, s, counts) {
+    if (!t.tokenCount) return counts;
+    const eff = new Uint8Array(t.itemCount + t.tokenCount + 1);
+    eff.set(counts.subarray(0, t.itemCount + 1));
+    for (let b = 0; b < room.buttons.length; b++) {
+        const bt = room.buttons[b];
+        if (bt.token === 0) continue;
+        if (pressedNow(room, s, b) || (bt.latch && (latchedBit(s.latched, b) || (bt.event !== 0 && counts[bt.event] >= 1)))) {
+            eff[t.itemCount + bt.token] = 1;
+        }
+    }
+    return eff;
+}
+
+/** The maze's `noteLatches` on a fresh state (mutated): every latch button the player or a block stands on is latched. */
+function noteLatches(room, s) {
+    for (let b = 0; b < room.buttons.length; b++) {
+        if (!room.buttons[b].latch || latchedBit(s.latched, b)) continue;
+        if (pressedNow(room, s, b)) s.latched[b >> 3] |= 1 << (b & 7);
+    }
+}
+
+/** Is any gate on `cell` shut (not open for `eff`, and no broken rock opening it)? */
+function cellShut(t, room, cell, eff, gateMode, gateBits, broken) {
+    const ov = room.overlay;
+    for (let i = 0; i < ov.n; i++) {
+        if (ov.cell[i] !== cell || ov.kind[i] !== KIND_GATE) continue;
+        if (!gateOpen(t, ov.arg[i], eff, gateMode, gateBits) && !rockBrokenAt(room, cell, broken)) return true;
+    }
+    return false;
+}
+
+/** May a block move onto (x, y): on the grid, floor or a sink, no block there (`blocks`), not the player, no shut gate unless it sinks. */
+function blockMayEnter(t, room, s, blocks, x, y, eff, gateMode, gateBits) {
+    if (x < 0 || y < 0 || x >= room.width || y >= room.height) return false;
+    const c = y * room.width + x;
+    const sink = room.sinks !== null && room.sinks[c] === 1;
+    if (room.walls[c] !== 0 && !sink) return false;
+    if (blockAt(blocks, c) >= 0) return false;
+    if (s.x === x && s.y === y) return false;
+    return sink || !cellShut(t, room, c, eff, gateMode, gateBits, s.broken);
+}
+
+/** Block i moves to cell `c`, or is gone when `c` sinks it (blocks mutated). */
+function moveBlock(room, blocks, i, c) {
+    blocks[i] = room.sinks !== null && room.sinks[c] === 1 ? NO_CELL : c;
+}
+
+/** The S8 state after an accepted step (copied so a refused step changes nothing). */
+function copyBlocks(s) {
+    return s.blocks ? Uint8Array.from(s.blocks) : new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL);
+}
+
+function brokenBit(broken, i) {
+    return broken !== undefined && broken !== null && ((broken[i >> 3] >> (i & 7)) & 1) === 1;
+}
+
+/** True when the cell carries a ROCK entry whose rock is broken (this visit). */
+function rockBrokenAt(room, cell, broken) {
+    const ov = room.overlay;
+    for (let i = 0; i < ov.n; i++) {
+        if (ov.cell[i] === cell && ov.kind[i] === KIND_ROCK && brokenBit(broken, ov.arg[i])) return true;
+    }
+    return false;
+}
+
+/** USE of the room's action k from (x, y, facing): the new broken bits (a copy), or null when refused. */
+function usePacked(t, room, s, k, counts) {
+    if (s.facing === NO_FACING || s.facing === undefined || k >= room.actions.length) return null;
+    const a = room.actions[k];
+    if (!evalBytecode(t.data, a.offCode, counts)) return null; // counts = the effective inventory (the maze's `inv`)
+    const broken = new Uint8Array(4);
+    if (s.broken) broken.set(s.broken);
+    const fp = a.footprint[s.facing];
+    const ov = room.overlay;
+    for (let j = 0; j < fp.length; j++) {
+        const cx = s.x + fp[j][0];
+        const cy = s.y + fp[j][1];
+        if (cx < 0 || cy < 0 || cx >= room.width || cy >= room.height) continue;
+        const cell = cy * room.width + cx;
+        for (let i = 0; i < ov.n; i++) {
+            if (ov.cell[i] !== cell || ov.kind[i] !== KIND_ROCK) continue;
+            const r = ov.arg[i];
+            if ((room.rocks[r].throughMask >> k) & 1) broken[r >> 3] |= 1 << (r & 7);
+        }
+    }
+    const here = s.y * room.width + s.x;
+    for (let r = 0; r < room.rocks.length; r++) {
+        const st = room.rocks[r].stances;
+        for (let j = 0; j < st.length; j++) {
+            if (st[j].cell === here && st[j].facing === s.facing && st[j].k === k) broken[r >> 3] |= 1 << (r & 7);
+        }
+    }
+    return broken;
+}
+
+/**
+ * USE k's block pushes from `s` (the blocks after them, a copy): the footprint cells farthest along the facing first
+ * (then y, then x); a block there that action k pushes moves one cell the way the player faces when `blockMayEnter`.
+ */
+function strikePushes(t, room, s, k, eff, gateMode, gateBits) {
+    const blocks = copyBlocks(s);
+    if (room.blocks.length === 0) return blocks;
+    const fp = room.actions[k].footprint[s.facing];
+    const dx = DX[s.facing], dy = DY[s.facing];
+    // the footprint's in-grid cells, sorted (a footprint is at most a few cells: an insertion sort, as the C)
+    const cx = [], cy = [];
+    for (let j = 0; j < fp.length; j++) {
+        const x = s.x + fp[j][0], y = s.y + fp[j][1];
+        if (x < 0 || y < 0 || x >= room.width || y >= room.height) continue;
+        let at = cx.length;
+        const far = (x - s.x) * dx + (y - s.y) * dy;
+        while (at > 0) {
+            const pf = (cx[at - 1] - s.x) * dx + (cy[at - 1] - s.y) * dy;
+            if (pf > far || (pf === far && (cy[at - 1] < y || (cy[at - 1] === y && cx[at - 1] < x)))) break;
+            at--;
+        }
+        cx.splice(at, 0, x);
+        cy.splice(at, 0, y);
+    }
+    for (let j = 0; j < cx.length; j++) {
+        const i = blockAt(blocks, cy[j] * room.width + cx[j]);
+        if (i < 0 || ((room.blocks[i].pushMask >> k) & 1) === 0) continue;
+        const nx = cx[j] + dx, ny = cy[j] + dy;
+        if (!blockMayEnter(t, room, s, blocks, nx, ny, eff, gateMode, gateBits)) continue;
+        moveBlock(room, blocks, i, ny * room.width + nx);
+    }
+    return blocks;
 }
 
 /**
@@ -62,11 +259,33 @@ export function arrive(t, entranceId, turn = 0) {
  * location's vanilla item id, overlay arg2; 0 = none or another player's).
  */
 export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, gateBits = null) {
+    const r = stepCore(t, s, input, counts, gateMode, gateBits);
+    if (r !== null && r.latched !== undefined) noteLatches(t.rooms[s.room - 1], r);
+    return r;
+}
+
+function stepCore(t, s, input, counts, gateMode, gateBits) {
+    const facing = s.facing ?? NO_FACING;
+    const room = t.rooms[s.room - 1];
+    const latched = s.latched ? Uint8Array.from(s.latched) : undefined;
+    const eff = effective(t, room, s, counts);
     if (input === IN_WAIT) {
-        return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+        return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken: s.broken, blocks: s.blocks, latched,
+            loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+    }
+    if (input >= IN_TURN && input < IN_TURN + 4) {
+        if (facing === NO_FACING) return null;
+        return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing: input - IN_TURN, broken: s.broken, blocks: s.blocks,
+            latched, loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+    }
+    if (input >= IN_USE && input < IN_USE + 8) {
+        const broken = usePacked(t, room, s, input - IN_USE, eff);
+        if (broken === null) return null;
+        const blocks = strikePushes(t, room, s, input - IN_USE, eff, gateMode, gateBits);
+        return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken, blocks, latched,
+            loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
     }
     if (input < 0 || input > 3) return null;
-    const room = t.rooms[s.room - 1];
     const nx = s.x + DX[input];
     const ny = s.y + DY[input];
     if (nx < 0 || ny < 0 || nx >= room.width || ny >= room.height) return null;
@@ -81,7 +300,7 @@ export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, 
         if (ov.cell[i] !== cell) continue;
         const kind = ov.kind[i];
         if (kind === KIND_GATE) {
-            if (!gateOpen(t, ov.arg[i], counts, gateMode, gateBits)) return null;
+            if (!gateOpen(t, ov.arg[i], eff, gateMode, gateBits) && !rockBrokenAt(room, cell, s.broken)) return null;
         } else if (kind === KIND_LOCATION) {
             loc = ov.arg[i];
             locItem = ov.arg2[i];
@@ -90,7 +309,22 @@ export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, 
             exitEntrance = ov.arg2[i];
         }
     }
-    return { room: s.room, x: nx, y: ny, turn: s.turn + 1, loc, locItem, exit, exitEntrance };
+    let blocks = s.blocks;
+    const b = blockAt(s.blocks, cell);
+    if (b >= 0) {
+        if (!room.blocks[b].walk) return null;
+        const bx = nx + DX[input], by = ny + DY[input];
+        if (bx < 0 || by < 0 || bx >= room.width || by >= room.height) return null;
+        const beyond = by * room.width + bx;
+        const sink = room.sinks !== null && room.sinks[beyond] === 1;
+        if (room.walls[beyond] !== 0 && !sink) return null;
+        if (blockAt(s.blocks, beyond) >= 0) return null;
+        if (!sink && cellShut(t, room, beyond, eff, gateMode, gateBits, s.broken)) return null;
+        blocks = copyBlocks(s);
+        moveBlock(room, blocks, b, beyond);
+    }
+    return { room: s.room, x: nx, y: ny, turn: s.turn + 1, facing: facing === NO_FACING ? NO_FACING : input, broken: s.broken,
+        blocks, latched, loc, locItem, exit, exitEntrance };
 }
 
 /*
@@ -135,6 +369,9 @@ export function createEngine(t, vanilla = false) {
         vanilla: vanilla ? 1 : 0,
         romState: vanilla ? RS_VANILLA : RS_AWAIT_ARRIVAL,
         room: 0, x: 0, y: 0, turn: 0,
+        facing: NO_FACING, broken: new Uint8Array(4),
+        blocks: new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4), // S8, per visit
+        sel: 0, // the selected action (S7 pad layer): its name index, 0 = none chosen yet; world-wide, kept across rooms
         fromX: 0, fromY: 0,
         counts: new Uint8Array(t.itemCount + 1),
         locChecked: new Uint8Array(locBytes),
@@ -175,8 +412,13 @@ export function engineArrive(t, e, entranceId) {
     e.room = s.room;
     e.x = s.x;
     e.y = s.y;
+    e.facing = s.facing;
+    e.broken = s.broken;
+    e.blocks = s.blocks;
+    e.latched = s.latched;
     e.pendingExit = 0;
     e.romState = e.vanilla ? RS_VANILLA : RS_PLAYING;
+    engineSelectOnArrive(t, e); // S7: the selection at a room load (the pad layer, below)
     return 1;
 }
 
@@ -186,13 +428,22 @@ export function engineArrive(t, e, entranceId) {
  */
 export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBits = null) {
     const mode = e.vanilla ? GATE_MODE_ROM_RULES : gateMode; // spec §8: VANILLA is ROM_RULES
-    const r = stepPacked(t, { room: e.room, x: e.x, y: e.y, turn: e.turn }, input, e.counts, mode, gateBits);
-    if (r === null) return null;
+    const r = stepPacked(t, { room: e.room, x: e.x, y: e.y, turn: e.turn, facing: e.facing, broken: e.broken, blocks: e.blocks,
+        latched: e.latched }, input, e.counts, mode, gateBits);
+    if (r === null) {
+        // the maze's facingAfterBump: a refused move still turns a player who has a facing
+        if (input >= IN_N && input <= IN_W && e.facing !== NO_FACING) e.facing = input;
+        return null;
+    }
     e.fromX = e.x;
     e.fromY = e.y;
     e.x = r.x;
     e.y = r.y;
     e.turn = r.turn;
+    e.facing = r.facing;
+    e.broken = r.broken;
+    e.blocks = r.blocks;
+    e.latched = r.latched;
     if (r.loc !== 0) {
         const i = r.loc - 1;
         const b = i >> 3;
@@ -243,4 +494,104 @@ export function engineCommand(t, e, cmd, arg) {
         return 1;
     }
     return 0;
+}
+
+/*
+ * ── THE PAD LAYER AND THE SELECTION (S7): which input a press makes in a room with item actions ──
+ *
+ * ⚠ PLAYER-VISIBLE (⚖ the maintainer 2026-12-14 4f7f35ae, bdd7c58b, 58f0a8b1, c99a6f27). The step above takes
+ * TURN_<d> / USE k / WAIT whatever the buttons are; this layer and the C's handle_input / menu_input map the pad.
+ * In a room WITHOUT item actions nothing changes from 0.6.0 (the d-pad moves, A = WAIT).
+ *   The ENTRIES (`engineEntries`): the actions this room has and can use now, in name order, then Wait (name n+1),
+ *   always usable. `e.sel` is the selected entry's name (0 = none yet), world-wide.
+ *   Room load (`engineArrive`): the selection stays if it is still an entry, else it becomes the first entry.
+ *   d-pad           → move (a refused move still turns: engineInput)
+ *   B held + d-pad  → TURN_<d>
+ *   A               → the selected entry: Wait → WAIT; an action of this room → USE k (refused if it cannot be used);
+ *                     anything else (none selected yet) → the first entry is selected and used.
+ *   Select          → the next entry (cyclic). Never an input.
+ *   The pause menu (`engineMenuMove`): the d-pad moves the marker over the entries, and moving it IS the selection
+ *   (left/up = previous, right/down = next, cyclic); Select = next; A does nothing; Start closes.
+ */
+
+/** The Wait entry's name: one past the world's actions. */
+export const waitName = (t) => t.actionNames + 1;
+
+/** The room's action index of name `name`, or -1. */
+function roomActionIndex(room, name) {
+    for (let k = 0; k < room.actions.length; k++) if (room.actions[k].name === name) return k;
+    return -1;
+}
+
+function actionUsable(t, room, k, counts) {
+    return evalBytecode(t.data, room.actions[k].offCode, counts);
+}
+
+/** The engine record's effective counts (its carried counts and the tokens its state derives). */
+export function engineEffective(t, e) {
+    const room = t.rooms[e.room - 1];
+    return room ? effective(t, room, e, e.counts) : e.counts;
+}
+
+/** The selectable entries now (names): this room's usable actions in name order, then Wait. [] without facing. */
+export function engineEntries(t, e) {
+    const room = t.rooms[e.room - 1];
+    if (!room || e.facing === NO_FACING) return [];
+    const out = [];
+    for (let name = 1; name <= t.actionNames; name++) {
+        const k = roomActionIndex(room, name);
+        if (k >= 0 && actionUsable(t, room, k, engineEffective(t, e))) out.push(name);
+    }
+    out.push(waitName(t));
+    return out;
+}
+
+/** Room load: keep the selection if it is still an entry, else the first entry. */
+export function engineSelectOnArrive(t, e) {
+    const list = engineEntries(t, e);
+    if (list.length && !list.includes(e.sel)) e.sel = list[0];
+}
+
+/** Move the selection `delta` entries (cyclic); a selection not listed moves from before the first. */
+export function engineSelectStep(t, e, delta) {
+    const list = engineEntries(t, e);
+    if (!list.length) return;
+    const i = list.indexOf(e.sel);
+    const at = i < 0 ? (delta > 0 ? -1 : 0) : i;
+    e.sel = list[(((at + delta) % list.length) + list.length) % list.length];
+}
+export const engineSelectNext = (t, e) => engineSelectStep(t, e, 1);
+
+/** A: the input for the selected entry, or -1 = no input. */
+export function enginePadA(t, e) {
+    const room = t.rooms[e.room - 1];
+    if (!room || e.facing === NO_FACING) return IN_WAIT;
+    if (e.sel === waitName(t)) return IN_WAIT;
+    let k = e.sel === 0 ? -1 : roomActionIndex(room, e.sel);
+    if (k < 0) {
+        const list = engineEntries(t, e);
+        e.sel = list[0];
+        if (e.sel === waitName(t)) return IN_WAIT;
+        k = roomActionIndex(room, e.sel);
+    }
+    return IN_USE + k;
+}
+
+/** The input a pad press makes: `dir` 0..3 or -1, `a`, `select` (new presses), `bHeld`. -1 = no input. */
+export function enginePad(t, e, { dir = -1, a = false, select = false, bHeld = false }) {
+    if (e.facing === NO_FACING) {
+        if (dir >= 0) return dir;
+        return a ? IN_WAIT : -1;
+    }
+    if (select) { engineSelectNext(t, e); return -1; }
+    if (dir >= 0) return bHeld ? IN_TURN + dir : dir;
+    if (a) return enginePadA(t, e);
+    return -1;
+}
+
+/** A press while the pause menu is open (never an input): the d-pad / Select move the selection. */
+export function engineMenuMove(t, e, { dir = -1, select = false }) {
+    if (select) engineSelectStep(t, e, 1);
+    else if (dir === IN_N || dir === IN_W) engineSelectStep(t, e, -1);
+    else if (dir === IN_E || dir === IN_S) engineSelectStep(t, e, 1);
 }

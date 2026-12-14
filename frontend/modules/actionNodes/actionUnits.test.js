@@ -1,6 +1,6 @@
 /**
  * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): a clocked world prints an amount of its pool as clock
- * time — "+30 min to get to the quay", "+1 h", "You would wait 1 h 30 min" — through ONE printer, `formatPoolTime`.
+ * time — "30 min", "+1 h", "You would wait 1 h 30 min" — through ONE printer, `formatPoolTime`.
  *
  * Four pins:
  *   (1) every committed ActionNodes world prints, byte for byte, what it printed before the printer existed. The
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { collectUnitStrings, loadedWorldPool } from './fixtures/unitStrings.js';
 import { queueProgressText } from '../resourceChannels/poolName.js';
 import { committedActionPresets } from '../../../scripts/procgen/action-nodes-compile.mjs';
-import { formatPoolTime, formatMana, unitAmountOf, poolAmountOf, loopStartState } from './actionModel.js';
+import { formatPoolTime, formatMana, unitAmountOf, poolAmountOf, loopStartState, whyNot } from './actionModel.js';
 import { routeOfPlan } from './actionLoopBot.js';
 import { runtimeModelOf } from './actionNodesRuntime.js';
 import { compileActionGraph } from './actionGraphCompiler.js';
@@ -77,11 +77,18 @@ describe('(2) a world counted in half hours prints clock time', () => {
         expect([S['queue.1'], S['queue.2'], S['queue.3']]).toEqual(['of 30 min', 'of 1 h', 'of 1 h 30 min']);
     });
 
-    it('the card, the click, the refusal and the wait a click queues', () => {
-        expect(S['card.6.notice.travel']).toBe('+30 min to get to the quay');
-        expect(S['card.6.boathouse.travel']).toBe('+1 h 30 min to get to the yard');
-        expect(S['card.6.ferry.click']).toBe('click: 30 min to get to the quay, waits 1 h (opens 13:30), then 30 min');
-        expect(S['whyNot.1.ferry']).toBe('short by 1 h 30 min (waits 1 h, opens 13:30)');
+    it('the card, the exit node\'s card, the click, the refusal and the wait a click queues', () => {
+        // AN-EXITS-1: no card says a way; an exit node's card is its label and its cost
+        expect(Object.keys(S).some((k) => k.endsWith('.travel'))).toBe(false);
+        expect([S['exit.6.go_town_quay.mana'], S['exit.6.go_quay_yard.mana'], S['exit.6.go_town_yard.mana']]).toEqual(['30 min', '1 h', '1 h 30 min']);
+        expect(S['card.6.ferry.click']).toBe('click: waits 1 h (opens 13:30), then 30 min');
+        // the refusal where the ferry is, at 1 with 1 unit left: it needs the wait (2) and the act (1), so short by 2 units
+        const TOY = JSON.parse(readFileSync(join(HERE, 'fixtures/regions-toy.json'), 'utf8'));
+        const rules = compileActionGraph(TOY).rules;
+        const m = runtimeModelOf(rules.action_nodes[P], Object.fromEntries(Object.entries(rules.preset_sidecars[P]).map(([k, v]) => [k, v.playable_payload])));
+        const atQuay = { ...loopStartState(m), at: m.regionIx.get('quay'), clock: 1, mana: 1 };
+        expect(whyNot(m, atQuay, m.nodeIx.get('ferry'))?.text).toBe('short by 1 h (waits 1 h, opens 13:30)');
+        expect(S['whyNot.1.ferry']).toBe('The quay is not where you are.');
         expect([S['wait.ferry.1'], S['wait.ferry.2'], S['wait.ferry.3']])
             .toEqual(['Wait 30 min (opens 13:30)', 'Wait 1 h (opens 13:30)', 'Wait 1 h 30 min (opens 13:30)']);
     });
@@ -91,7 +98,7 @@ describe('(2) a world counted in half hours prints clock time', () => {
         const rules = compileActionGraph(TOY).rules;
         const m = runtimeModelOf(rules.action_nodes[P], Object.fromEntries(Object.entries(rules.preset_sidecars[P]).map(([k, v]) => [k, v.playable_payload])));
         const solo = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu', unit: 'h' });
-        expect(solo.find((e) => e.actionName === WAIT_ACTION).params.label).toBe('Wait 1 h (opens 13:30)');
+        expect(solo.find((e) => e.actionName === WAIT_ACTION).params.label).toBe('Wait 1 h (opens 13:30)'); // after the 1 move
         // no unit given → the bare number, as before
         const bare = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu' });
         expect(bare.find((e) => e.actionName === WAIT_ACTION).params.label).toBe('Wait 2 (opens 13:30)');

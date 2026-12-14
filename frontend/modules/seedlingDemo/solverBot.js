@@ -208,7 +208,7 @@ import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.
 import { tentacleWeaponArm } from './tbWeaponArms.js';
 // ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, OFF).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
-// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, OFF).
+// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, ON by default).
 import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
@@ -244,18 +244,24 @@ import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js'
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
+import { AXE_DOORSTEP_KEEP, axeDoorstepCut, withCorridorPrefix } from './axeDoorstepKeep.js';
 // ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
 // ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
 // ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
+// ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF): the wall lane's wait at a leash-safe stance, steered from the doorstep.
+import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, doorstepOf, gatedSteer, leashSafe,
+    noteWallLaneLeashStall, WALL_LANE_LEASH_STALL_SELECT, leashCutKey, leashCutPassed } from './wallLaneLeashStall.js';
 // ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
+import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
-import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow } from './pitLandingPick.js';
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
+    pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
@@ -567,6 +573,77 @@ export function withModelLimitRefusal(enabled, fn) {
 function nameModelLimit(e) {
     if (!MODEL_LIMIT_REFUSAL.enabled || !(e instanceof ModelLimit)) return e;
     return nameRefusal(e, { kind: MODEL_LIMIT_KIND, limit: e.limit, level: e.level, bodies: [...e.bodies] });
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`) — the error classes
+ * that make ONE sibling attempt of `execReachPitLandingPick` a failed try (`row.ok = false`) instead of the whole
+ * leg's refusal: the goal's own attempt already SOLVED, so a sibling the solver, the driver or the model cannot do is
+ * a sibling not taken. Returns the class name (`row.error`), or `null` for anything that must propagate.
+ *   - `SolverRefusal` (and its subclasses, `PendingDeclaration`): the solver's named "no path, no strategy";
+ *   - `BotDriverV2Error`: the driver's refusals (a dwell whose condition is already true, a drive that is refuted);
+ *   - `SolverBotError`: the solver's `fail()` — an invariant of THIS attempt's preview/run (or a coded budget);
+ *   - `PhysicsV2Error`, `ModelLimit`: the model's own "cannot step / cannot model this" for the sibling's route.
+ * ⛔ Everything else propagates: a programming error (`TypeError`, `ReferenceError`, `RangeError` …) is a defect,
+ * never a failed try, and a control signal (`AncestorCrossing`) belongs to the frame that threw it.
+ */
+export function pitSiblingTryFailure(e) {
+    if (e instanceof SolverRefusal) return 'SolverRefusal';
+    if (e instanceof BotDriverV2Error) return 'BotDriverV2Error';
+    if (e instanceof SolverBotError) return 'SolverBotError';
+    if (e instanceof PhysicsV2Error) return 'PhysicsV2Error';
+    if (e instanceof ModelLimit) return 'ModelLimit';
+    return null;
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-budget`) — the units the
+ * active deadline's pass has left (`shouldStop.unitsLeft()`, a read that spends nothing), or `null`: no deadline, or a
+ * caller whose `shouldStop` does not say (the in-place service, node, every committed solve) — then nothing is capped.
+ */
+function pitDeadlineUnitsLeft() {
+    const left = activeDeadline?.shouldStop?.unitsLeft;
+    return typeof left === 'function' ? left() : null;
+}
+
+/**
+ * ⛓ PIT RUNG BUDGET — run ONE sibling attempt `fn` with at most `share` units of the active deadline. Every ask still
+ * goes to the caller's `shouldStop` first (one unit buys what it buys now); past `share` asks, every site answers
+ * "stop" for this attempt only. The deadline's latch (`first`, `tripped`, `sites`) is put back afterwards unless the
+ * CALLER's own `shouldStop` answered stop (its bound is the segment's, and stays latched). `share === null` or no
+ * deadline: `fn()` exactly. Returns `{out, units, over}` — `over` when the share (not the caller) cut the attempt; a
+ * throw carries `pitShare: {units, over}`.
+ */
+function withPitSiblingShare(share, fn) {
+    const d = activeDeadline;
+    if (share === null || d === null) return { out: fn(), units: null, over: false };
+    const ask = d.shouldStop;
+    const latch = { first: d.first, tripped: new Set(d.tripped), sites: { ...d.sites } };
+    let units = 0;
+    let over = false;
+    let outer = false;
+    d.shouldStop = (site) => {
+        units += 1;
+        if (ask(site)) {
+            outer = true;
+            return true;
+        }
+        if (units > share) over = true;
+        return over;
+    };
+    try {
+        return { out: fn(), units, over };
+    } catch (e) {
+        if (e && typeof e === 'object') e.pitShare = { units, over };
+        throw e;
+    } finally {
+        d.shouldStop = ask;
+        if (!outer) {
+            d.first = latch.first;
+            d.tripped = latch.tripped;
+            d.sites = latch.sites;
+        }
+    }
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
@@ -21593,10 +21670,11 @@ function killLockLineStanceTurn(run, perTick, resolved, ctx, { live, whys }) {
  * refuses by name, and a refused attempt is rewound and the next one tried, up to `KILLLOCK_PINNED_SPEAR_PER_BODY` a
  * body and `KILLLOCK_PINNED_SPEAR_TRIES` in all. ⚖ No-hit logic: a kill that tanks a hit is a refusal. ⚖ 30(c): the
  * attempt kept is the one the run drove. Nothing reads a level, a coordinate or a body name. OFF: nothing here is read.
- * `SEEDLING_KILLLOCK_PINNED_SPEAR=1` / `withKillLockPinnedSpear(enabled, fn)`. Decided in the solver (worker thread).
+ * ON by default; `SEEDLING_KILLLOCK_PINNED_SPEAR=0` / `withKillLockPinnedSpear(enabled, fn)`. Decided in the solver (worker thread).
  */
-export const KILLLOCK_PINNED_SPEAR = { enabled: globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR === '1' };
-export const KILLLOCK_PINNED_SPEAR_DEFAULT = false;
+/** ⚖ ON by default since the KILLLOCK_PINNED_SPEAR flip (user, 2026-12-12: *"KPS flip prep (Recommended)"*, after re-measure-16 named the L71 Chest kill-lock as the whole-game wall past L68); `SEEDLING_KILLLOCK_PINNED_SPEAR=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
+export const KILLLOCK_PINNED_SPEAR = { enabled: globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR !== '0' };
+export const KILLLOCK_PINNED_SPEAR_DEFAULT = true;
 /** The spear attempts one turn may drive, and the cells one body may offer. */
 export const KILLLOCK_PINNED_SPEAR_TRIES = 6;
 export const KILLLOCK_PINNED_SPEAR_PER_BODY = 3;
@@ -30170,6 +30248,11 @@ export function deriveChaserDetour(run, {
             };
         }
     }
+    // ⛓ DETOUR COST (`DETOUR_LAZY_VIAS`, OFF): the same search with the via set planned only as far as it is reached.
+    if (DETOUR_LAZY_VIAS.enabled) {
+        return deriveChaserDetourLazyVias(run, { aim, allowTeleporter, planOpts, certify, maxVias, maxPreviews,
+            maxPlanned, pitch, from, home });
+    }
     const legs = new Map();
     let planned = 0;
     const leg = (a, b, tele) => {
@@ -30341,6 +30424,205 @@ export function deriveChaserDetour(run, {
             + `last via, ${previews} preview(s) of the ${maxPreviews} bound spent and ${planned} `
             + `leg(s) of the ${maxPlanned} planned`
             + `${open.length > 0 ? `, ${open.length} candidate(s) left unasked` : ''}.`,
+    };
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE DETOUR COST — `deriveChaserDetour`'s search with its VIA SET PLANNED LAZILY
+ * (`DETOUR_LAZY_VIAS`, ON only; detourLazyVias.js). Called after the rung's first `detour` ask and its
+ * `DETOUR_VIA_BOUND` check.
+ *
+ * Every lattice cell (home excepted) enters the heap as a lazy ROOT whose cost is the straight line from the player
+ * plus the straight line to the aim, less `LAZY_ROOT_SLACK`: a lower bound on the planned root's cost, because the
+ * planner's corridor ends on the cell. A root is planned (one fine `detour` ask) when it reaches the top, and goes
+ * back in at its planned cost when the walk can plan to it. A 2-via extension is pushed for every cell, and when it
+ * reaches the top its last cell is asked about first; a cell the walk cannot plan to drops it unasked. The eager
+ * search pushes extensions only to plannable cells, so the nodes that remain are exactly its nodes, popped in its
+ * order (a bound never overtakes the exact cost it bounds), and each is asked `detour` and worked as there.
+ *
+ * `planned` starts at the whole via set, which the eager search plans before its loop, so `maxPlanned` binds at the
+ * same node. A refusal plans the cells it never reached before it counts, so `vias`, `unasked` and `bound` are the
+ * eager search's. Returns what `deriveChaserDetour` returns whenever no deadline trips.
+ */
+function deriveChaserDetourLazyVias(run, {
+    aim, allowTeleporter, planOpts, certify, maxVias, maxPreviews, maxPlanned, pitch, from, home,
+}) {
+    const counts = DETOUR_LAZY_VIAS.counts;
+    counts.calls += 1;
+    const cells = [];
+    const cols = Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch);
+    const rows = Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch);
+    for (let ty = 0; ty < rows; ty += 1) {
+        for (let tx = 0; tx < cols; tx += 1) {
+            if (tx === home.tx && ty === home.ty) continue;
+            cells.push(nodeCentre(tx, ty, pitch));
+        }
+    }
+    counts.cells += cells.length;
+    let planned = cells.length;
+    let previews = 0;
+    let rootLegsPlanned = 0;
+    // A root's answer: its planned leg, `null` for a cell the walk cannot plan to (eager's via-set filter).
+    const roots = new Map();
+    const cellKey = (c) => `${c.x},${c.y}`;
+    const deadlineInViaSet = () => ({ wps: null, previews, planned, bound: { name: 'deadline', site: 'detour' },
+        why: `deadline — the caller's anytime deadline (\`shouldStop\`) was reached while the DETOUR search planned `
+            + `its via cells as it reached them, after ${rootLegsPlanned} of ${cells.length} cell leg(s) and `
+            + `${previews} preview(s), so the rest of the search was not run` });
+    /** The cell's root leg, planned on first ask; `undefined` when the deadline tripped first. */
+    const resolve = (c) => {
+        const k = cellKey(c);
+        if (roots.has(k)) return roots.get(k);
+        if (fineDeadlineReached('detour')) return undefined;
+        rootLegsPlanned += 1;
+        counts.planned += 1;
+        const wps = planWaypointsOrNull(run.world, from, c, null, planOpts);
+        const ok = wps && wps.length > 0 ? wps : null;
+        roots.set(k, ok);
+        return ok;
+    };
+    const legs = new Map();
+    const leg = (a, b, tele) => {
+        const k = `${a.x},${a.y}>${b.x},${b.y}`;
+        if (!legs.has(k)) {
+            planned += 1;
+            legs.set(k, planWaypointsOrNull(run.world, a, b, tele, planOpts));
+        }
+        return legs.get(k);
+    };
+    // ⛔ `deriveChaserDetour`'s own order, heap and costs, unchanged.
+    const order = (a, b) => {
+        if (a.est !== b.est) return a.est - b.est;
+        for (let i = 0; i < Math.min(a.seq.length, b.seq.length); i += 1) {
+            if (a.seq[i].y !== b.seq[i].y) return a.seq[i].y - b.seq[i].y;
+            if (a.seq[i].x !== b.seq[i].x) return a.seq[i].x - b.seq[i].x;
+        }
+        if (a.seq.length !== b.seq.length) return a.seq.length - b.seq.length;
+        return (a.prefix ? 0 : 1) - (b.prefix ? 0 : 1);
+    };
+    const open = [];
+    const heapPush = (n) => {
+        open.push(n);
+        for (let i = open.length - 1; i > 0;) {
+            const up = (i - 1) >> 1;
+            if (order(open[i], open[up]) >= 0) break;
+            [open[i], open[up]] = [open[up], open[i]];
+            i = up;
+        }
+    };
+    const heapPop = () => {
+        const top = open[0];
+        const tail = open.pop();
+        if (open.length > 0) {
+            open[0] = tail;
+            for (let i = 0; ;) {
+                const l = 2 * i + 1;
+                const r = l + 1;
+                let m = i;
+                if (l < open.length && order(open[l], open[m]) < 0) m = l;
+                if (r < open.length && order(open[r], open[m]) < 0) m = r;
+                if (m === i) break;
+                [open[i], open[m]] = [open[m], open[i]];
+                i = m;
+            }
+        }
+        return top;
+    };
+    const toAim = (v) => Math.hypot(aim.x - v.x, aim.y - v.y);
+    const pushPlanned = (seq, prefix) => heapPush({ seq, prefix,
+        est: corridorLength(from, prefix) + toAim(seq[seq.length - 1]) });
+    const pushLazy = (seq, base, baseLength) => {
+        const a = seq[seq.length - 2];
+        const v = seq[seq.length - 1];
+        heapPush({ seq, prefix: null, base, baseLength,
+            est: baseLength + Math.hypot(v.x - a.x, v.y - a.y) + toAim(v) });
+    };
+    for (const c of cells) {
+        heapPush({ seq: [c], prefix: null, root: true,
+            est: Math.hypot(c.x - from.x, c.y - from.y) + toAim(c) - LAZY_ROOT_SLACK });
+    }
+    let candidates = 0;
+    let pruned = 0;
+    const deadlineWhy = () => `deadline — the caller's anytime deadline (\`shouldStop\`) was `
+        + `reached in the DETOUR search after ${previews} preview(s) and ${planned} leg(s), so `
+        + 'the rest of the search was not run';
+    while (open.length > 0 && previews < maxPreviews && planned < maxPlanned) {
+        const top = open[0];
+        if (top.root) {
+            heapPop();
+            const wps = resolve(top.seq[0]);
+            if (wps === undefined) return deadlineInViaSet();
+            if (wps) pushPlanned(top.seq, wps);
+            continue;
+        }
+        if (!top.prefix) {
+            const via = resolve(top.seq[top.seq.length - 1]);
+            if (via === undefined) return deadlineInViaSet();
+            if (via === null) { heapPop(); continue; }
+        }
+        // From here, `deriveChaserDetour`'s own iteration.
+        if (deadlineReached('detour')) {
+            return { wps: null, previews, planned, bound: { name: 'deadline', site: 'detour' },
+                why: deadlineWhy() };
+        }
+        const node = heapPop();
+        const last = node.seq[node.seq.length - 1];
+        if (!node.prefix) {
+            const more = leg(node.seq[node.seq.length - 2], last, null);
+            if (more && more.length > 0) pushPlanned(node.seq, [...node.base, ...more]);
+            continue;
+        }
+        const tail = leg(last, aim, allowTeleporter);
+        let prefixClear = null;
+        if (tail) {
+            const wps = [...node.prefix, ...tail];
+            candidates += 1;
+            previews += 1;
+            const r = certify(wps);
+            if (!r.hit && (!r.truncated || r.truncated.kind === 'crossed')) {
+                return { wps, vias: node.seq.map((v) => ({ x: v.x, y: v.y })), previews,
+                    candidates, planned, ticks: r.ticks, length: Math.round(corridorLength(from, wps)) };
+            }
+            if (r.hit) prefixClear = r.hitWp >= node.prefix.length;
+        }
+        if (node.seq.length >= maxVias || previews >= maxPreviews) continue;
+        if (prefixClear === null) {
+            previews += 1;
+            const p = certify(node.prefix);
+            prefixClear = !p.hit && !p.truncated;
+        }
+        if (!prefixClear) { pruned += 1; continue; }
+        const baseLength = corridorLength(from, node.prefix);
+        for (const v of cells) {
+            if (v.x === last.x && v.y === last.y) continue;
+            pushLazy([...node.seq, v], node.prefix, baseLength);
+        }
+    }
+    // ⛔ A refusal: plan the cells never reached, so the counts below are the eager search's.
+    for (const c of cells) {
+        if (roots.has(cellKey(c))) continue;
+        counts.settled += 1;
+        if (resolve(c) === undefined) return deadlineInViaSet();
+    }
+    const vias = cells.filter((c) => roots.get(cellKey(c)) !== null);
+    // The eager heap holds a root only for a plannable cell and an extension only to one.
+    const unasked = open.filter((n) => n.prefix || roots.get(cellKey(n.seq[n.seq.length - 1])) !== null).length;
+    return {
+        wps: null,
+        previews,
+        planned,
+        bound: unasked === 0 ? null : {
+            name: 'DETOUR_RUNG',
+            hit: [previews >= maxPreviews ? 'maxPreviews' : null,
+                planned >= maxPlanned ? 'maxPlanned' : null].filter(Boolean),
+            previews, maxPreviews, planned, maxPlanned, maxVias, unasked,
+        },
+        why: `no corridor bent through at most ${maxVias} via cell(s) of the ${vias.length} `
+            + `the walk can plan to probes clean: ${candidates} candidate corridor(s) previewed `
+            + `with the bodies stepped against each, ${pruned} prefix(es) dangerous before their `
+            + `last via, ${previews} preview(s) of the ${maxPreviews} bound spent and ${planned} `
+            + `leg(s) of the ${maxPlanned} planned`
+            + `${unasked > 0 ? `, ${unasked} candidate(s) left unasked` : ''}.`,
     };
 }
 
@@ -31004,6 +31286,112 @@ const deadlineClause = (d) => ` ⏱ DEADLINE: the caller's \`shouldStop\` trippe
  *            deadline?: {tripped: true, first: string, sites: object}}}
  *   `deadline` is present only when the hook tripped.
  */
+/**
+ * ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: never called) — the PHASE arm's wall-lane walk with its wait
+ * at the stance (only when no live chaser's leash holds it) and its steer OFF until the band's doorstep
+ * (`wallLaneLeashStall.js`). `probeSamples`/`dangerExcept`/`hitsPhase`/`reasonsOf`/`ask` are the arm's own; returns
+ * `{dodge, why, previews, tripped}` — `dodge` in the arm's lane shape (`leash: true`), or its progress partial.
+ */
+function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase, probeSamples,
+    dangerExcept, reasonsOf, ask }) {
+    const out = { dodge: null, why: null, previews: 0, tripped: false };
+    WALL_LANE_LEASH_STALL_COUNTS.asked += 1;
+    const stance = { x: run.state.x, y: run.state.y };
+    const safe = leashSafe(run.entities('chasers') ?? [], stance, (tag) => ENEMY_CLASSES[tag]?.aggro?.range ?? null);
+    if (!safe.safe) {
+        WALL_LANE_LEASH_STALL_COUNTS.unsafe += 1;
+        out.why = `the stance (${stance.x.toFixed(1)},${stance.y.toFixed(1)}) is inside ${safe.by}'s leash`;
+        noteWallLaneLeashStall({ tick: run.ticksCompleted, unsafe: safe.by });
+        return out;
+    }
+    const towers = roomPhase.filter((x) => x.tag === 'beamtower');
+    const sources = roomPhase.filter((ph) => hit.sources.some((s) => s.id === `${ph.tag}@${ph.x},${ph.y}`));
+    const inReachOf = (phs) => (sm) => phs.some((ph) => phaseHazardCanReach(ph, playerBoxAt(sm.x, sm.y), run.world.world));
+    if (ask()) { out.tripped = true; return out; }
+    out.previews += 1;
+    const plain = previewWalk(run, corridor, tolerance, { strike: strikePolicyFor(run, { dashMode }) });
+    const di = doorstepOf(plain.samples, inReachOf(sources.length > 0 ? sources : towers));
+    if (di === null) { out.why = 'the plain walk has no doorstep before the hit\'s phase reach'; return out; }
+    const doorSm = plain.samples[di];
+    const door = { x: doorSm.x, y: doorSm.y };
+    const k = Math.max(0, doorSm.wp ?? 0);
+    const wps = [...corridor.slice(0, k), door, ...corridor.slice(k)];
+    const planOpts = solverPlanOpts(run, new Set(), {});
+    const steer = beamWallLaneSteer(run, towers, clock, tolerance, wps,
+        (x, y) => plannerObstacleAt(run.world, x, y, null, planOpts) === null);
+    if (steer === null) { out.why = 'a tower\'s live `y` is unknown'; return out; }
+    const gated = gatedSteer(steer, wps.slice(0, k + 1), tolerance);
+    const maxTicks = WALL_LANE_LEASH_STALL_RUNG.periods * PHASE_DODGE_RUNG.period;
+    // ⛓ L102 CLOCK: the first `skip` distinct cuts are passed over (the anytime layer tried them; `leashCutPassed`)
+    const cuts = [];
+    const passed = (kind, walk, n) => {
+        if (!leashCutPassed(cuts, leashCutKey(kind, walk, n), WALL_LANE_LEASH_STALL_SELECT.skip,
+            WALL_LANE_LEASH_STALL_RUNG.near)) return false;
+        WALL_LANE_LEASH_STALL_COUNTS.passed += 1;
+        out.why = `the ${kind} cut at tick ${walk.samples[Math.max(0, n - 1)]?.tick} was tried and refused`;
+        return true;
+    };
+    for (let ticks = 0; ticks < maxTicks; ticks += WALL_LANE_LEASH_STALL_RUNG.step) {
+        if (ask()) { out.tripped = true; return out; }
+        out.previews += 1;
+        WALL_LANE_LEASH_STALL_COUNTS.previews += 1;
+        const walk = previewWalk(run, wps, tolerance, { strike: strikePolicyFor(run, { dashMode }), steer: gated,
+            ...(ticks > 0 ? { stall: { at: 0, ticks } } : {}) });
+        const crossedEarly = walk.truncated?.kind === 'crossed' && (walk.samples.at(-1)?.wp ?? -1) < wps.length - 1;
+        if (walk.truncated && (walk.truncated.kind !== 'crossed' || crossedEarly)) {
+            out.why = `the walk stopped (${walk.truncated.kind}${crossedEarly ? ' before the corridor\'s last leg' : ''})`;
+            continue;
+        }
+        // PAST THE HIT: the first sample out of the hit's own phase reach after the doorstep entered it — a walk clean up
+        // to there is driven to there (the PHASE arm's progress: the next probe meets what is left)
+        const inSrc = inReachOf(sources.length > 0 ? sources : towers);
+        const enter = walk.samples.findIndex((sm) => (sm.wp ?? 0) > k && inSrc(sm));
+        const exit = enter < 0 ? -1 : walk.samples.findIndex((sm, i) => i > enter && !inSrc(sm));
+        if (exit > 0 && exit < walk.samples.length - 1) {
+            const head = walk.samples.slice(0, exit + 1);
+            if (probeSamples(head, dangerExcept) === null && !head.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+                if (passed('past', walk, exit + 1)) continue;
+                WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
+                noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, past: exit + 1 });
+                out.dodge = { at: 0, ticks: exit + 1, walk, door: null, wps, leash: true,
+                    partial: hit.sources.map((x) => x.id) };
+                return out;
+            }
+        }
+        const met = probeSamples(walk.samples, dangerExcept);
+        if (!met) {
+            if (walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+                out.why = 'the walk is beamed at its update-exact price';
+                continue;
+            }
+            if (passed('clean', walk, walk.samples.length)) continue;
+            WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
+            noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, walked: walk.samples.length });
+            out.dodge = { at: 0, ticks: walk.samples.length, walk, door: null, wps, leash: true,
+                lane: { ticks: walk.samples.length, walked: walk.samples.length, leash: true, stall: ticks,
+                    towers: towers.map((x) => `${x.tag}@${x.x},${x.y}`) } };
+            return out;
+        }
+        // the PHASE arm's progress rule: a first danger that is no phase source, past the last sample any phase hazard
+        // can reach, with no beam on the walk before it — driven up to it, and the next probe meets it alone
+        const at = walk.samples.findIndex((sm) => sm.tick === met.tick);
+        let lastReach = -1;
+        walk.samples.forEach((sm, i) => { if (inReachOf(roomPhase)(sm)) lastReach = i; });
+        if (at > 0 && met.sources.every((x) => !x.phase) && at > lastReach
+            && !walk.samples.slice(0, at).some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+            if (passed('progress', walk, at)) continue;
+            WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
+            noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, partial: met.sources.map((x) => x.id), upto: at });
+            out.dodge = { at: 0, ticks: at, walk, door: null, wps, leash: true, partial: met.sources.map((x) => x.id) };
+            return out;
+        }
+        out.why = `the walk meets ${reasonsOf(met)} at (${met.x.toFixed(1)},${met.y.toFixed(1)}) on tick ${met.tick}`;
+    }
+    noteWallLaneLeashStall({ tick: run.ticksCompleted, kept: false, why: out.why });
+    out.why = `no stall of 0..${maxTicks - 1} at the stance clears it; the last: ${out.why}`;
+    return out;
+}
+
 export function solveSegment(o) {
     // ⛓ hammer-phase SPINNER-SHOVED-FOLLOWUP (`SHOVED_BODY_LOOKAHEAD`, OFF ⇒ not reached): one deep-step budget per solve
     if (SHOVED_BODY_LOOKAHEAD.enabled && shovedSolveBudget === null) return withShovedSolveBudget(o, () => solveSegment(o));
@@ -33359,7 +33747,8 @@ function solveSegmentUnder({
                     if (keepPartial && partial === null && walk.truncated?.kind === 'stopped') {
                         const ids = axePartialOf({ walk, at, ticks,
                             stopSources: probeSamples(walk.samples.slice(-1), dangerExcept)?.sources ?? null,
-                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))) });
+                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))),
+                            prefixDanger: () => probeSamples(walk.samples.slice(0, -1), dangerExcept) });
                         if (ids) {
                             partial = { at, ticks, walk, door, wps, partial: ids };
                             AXE_PARTIAL_STALL_COUNTS.kept += 1;
@@ -33760,10 +34149,14 @@ function solveSegmentUnder({
                     const tsAxes = hit.sources.map((s) => s.axe);
                     const tsOpts = solverPlanOpts(run, contacts, goalPlanExtra);
                     const pitch = tsOpts.lattice ?? DEFAULT_LATTICE;
-                    const cands = turnSideCandidates({ from: { x: run.state.x, y: run.state.y }, aim, corridor, axes: tsAxes,
+                    const tsAsk = (from, rest) => turnSideCandidates({ from, aim, corridor: rest, axes: tsAxes,
                         vias: viasNear(tsAxes, pitch, Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch),
                             Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch)),
                         plan: (a, b, last) => planWaypointsOrNull(run.world, a, b, last ? allowTeleporter : null, tsOpts) });
+                    // ⛓ AXE_DOORSTEP_KEEP (OFF: the ask as it stands) — the corridor's own waypoints up to the reach are kept
+                    const cands = AXE_DOORSTEP_KEEP.enabled
+                        ? withCorridorPrefix({ x: run.state.x, y: run.state.y }, corridor, tsAxes, tsAsk)
+                        : tsAsk({ x: run.state.x, y: run.state.y }, corridor);
                     AXE_TURN_SIDE_COUNTS.candidates += cands.length;
                     const before = previews;
                     const dangerous = (sm) => probeSamples([sm], dangerExcept) !== null;
@@ -34215,7 +34608,10 @@ function solveSegmentUnder({
                              * is NOT a phase source, on a walk no sample of which a beam hits (`hitsPhase`, the
                              * update-exact price), is driven up to that danger, and the next probe meets it alone.
                              */
-                            const at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
+                            let at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
+                            // ⛓ AXE_DOORSTEP_KEEP (OFF: not asked) — a cut at an axe stops short of its doorstep
+                            if (AXE_DOORSTEP_KEEP.enabled && met) at = axeDoorstepCut(walk.samples, at, met.sources,
+                                (sm, ax) => axeCanReach(ax, playerBoxAt(sm.x, sm.y)), AXE_DODGE_RUNG.step);
                             const beamFree = !walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick));
                             if (met && !(met.sources.every((x) => !x.phase) && beamFree && at > 0)) {
                                 laneWhy = `the lane walk meets ${reasonsOf(met)} at `
@@ -34284,6 +34680,21 @@ function solveSegmentUnder({
                             + `the last: ${wallWhy}`;
                     }
                 }
+                // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: skipped) — see `wallLaneLeashStall.js`
+                if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.armed && !dodge && !tripped && !axisAligned
+                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                    // ⛓ L102 CLOCK: disarmed (the ladder without the arm) — counted where the arm's stance is leash-safe
+                    if (leashSafe(run.entities('chasers') ?? [], { x: run.state.x, y: run.state.y },
+                        (tag) => ENEMY_CLASSES[tag]?.aggro?.range ?? null).safe) WALL_LANE_LEASH_STALL_COUNTS.reachable += 1;
+                } else if (WALL_LANE_LEASH_STALL.enabled && !dodge && !tripped && !axisAligned
+                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                    const got = wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase,
+                        probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge') });
+                    previews += got.previews;
+                    if (got.tripped) tripped = true;
+                    if (got.dodge) dodge = got.dodge;
+                    else if (got.why) wallWhy = `${wallWhy ? `${wallWhy}; ` : ''}the leash stall: ${got.why}`;
+                }
                 if (!dodge && !tripped) dodge = phaseStall(corridor, hit, PHASE_DODGE_RUNG.offsets);
                 if (!dodge && !tripped) {
                     const stalls = new Map();
@@ -34336,6 +34747,7 @@ function solveSegmentUnder({
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
                 const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
                 if (dodge.wall) BEAM_WALL_LANE_COUNTS.driven += 1; // ⛓ BEAM_WALL_LANE (OFF: never set)
+                if (dodge.leash) WALL_LANE_LEASH_STALL_COUNTS.driven += 1; // ⛓ WALL_LANE_LEASH_STALL (OFF: never set)
                 /**
                  * ⛓ fidelity L105 D1b (`previewBeamTowerDrift`, OFF: not asked) — THE PREVIEW IS DRIVEN ONLY WHILE THE
                  * RUN IS ON IT. The arm plays the preview's keys open-loop, so a run the game moved off the previewed
@@ -34378,6 +34790,9 @@ function solveSegmentUnder({
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
                 if (dodge.series) PHASE_SERIES_PARTIAL_COUNTS.driven += 1;
+                // ⛓ WALL_LANE_LEASH_STALL (OFF: never set): driven past the band, the walk re-plans from where it stands
+                // (the steered walk may still aim at a waypoint it has passed — the row's far end below the climb)
+                if (dodge.leash && dodge.partial) return { escalations };
                 // ⛓ fidelity SPINNINGAXE D2: a PARTIAL stall says so, so the walk re-probes (`partialDodgeReprobe`).
                 return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
                     ...(dodge.partial ? { partial: dodge.partial } : {}) };
@@ -38616,18 +39031,36 @@ function solveSegmentUnder({
             const hit = dest === null ? [] : landingHits(hitsNow(), hits0, dest);
             if (hit.length === 0 || siblings.length === 0) return;
             PIT_LANDING_PICK_COUNTS.asked += 1;
-            const attempt = (s) => {
+            // ⛓ PIT RUNG BUDGET: `share` = the sibling's units (`pitSiblingShare`), null = uncapped (the redrive; no deadline)
+            const attempt = (s, share = null) => {
                 const back = rewind.to(t0);
                 const cut = records.splice(rec0);
                 const h0 = hitsNow().length;
+                const eq0 = solverEquips.length; // ⛓ PIT HITLESS COST: a try that selected a slot is not replayed
+                let kept = null;
                 const row = { tile: [s.tx, s.ty], ok: false };
+                // ⛓ PIT RUNG CATCH: the goal's own plan exemption and rides, as the rung found them, put back by `undo`
+                const planExtra0 = goalPlanExtra;
+                const rides0 = goalRides;
                 const undo = () => {
                     records.splice(rec0);
                     records.push(...cut);
                     back.undo();
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
+                };
+                // ⛓ PIT RUNG BUDGET: a capped attempt's units, and whether its share (not the caller) cut it
+                const spent = (r) => {
+                    if (r?.units === null || r?.units === undefined) return false;
+                    row.share = share;
+                    row.units = r.units;
+                    if (r.over) row.overShare = true;
+                    return r.over === true;
                 };
                 try {
-                    execReachPit(goal, { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } });
+                    const ran = withPitSiblingShare(share, () => execReachPit(goal,
+                        { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } }));
+                    const overShare = spent(ran);
                     row.ticks = perTick.length - t0;
                     row.hits = hitsNow().length - h0;
                     row.level = run.level;
@@ -38639,43 +39072,110 @@ function solveSegmentUnder({
                         } catch { /* no static tile path: not the goal's landing place */ }
                     }
                     row.joined = joined;
-                    row.ok = joined;
-                    if (joined) {
+                    row.ok = joined && !overShare; // ⛓ PIT RUNG BUDGET: a sibling over its share is a failed try
+                    if (row.ok) {
                         // the landing's look-ahead: the rewind's fork at this tick, idle for `settleTicks`
                         const f = rewind.replay(perTick.length);
                         const fh0 = (f.playerHits ?? []).length;
                         for (let k = 0; k < PIT_LANDING_PICK.settleTicks; k += 1) f.advance(NO_HELD_PREVIEW);
                         row.settleHits = (f.playerHits ?? []).length - fh0;
+                        // ⛓ PIT HITLESS COST (`reuseTry`): the acceptable try's keys and records, for a replay instead of a search
+                        if (PIT_LANDING_PICK.reuseTry && solverEquips.length === eq0) {
+                            kept = { keys: perTick.slice(t0).map((h) => new Set(h)), records: records.slice(rec0) };
+                        }
                     }
                 } catch (e) {
-                    goalPlanExtra = {};
-                    goalRides = new Set();
-                    if (!(e instanceof SolverRefusal)) {
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
+                    // ⛓ PIT RUNG CATCH: a solver/driver/model error is a failed try; anything else is a defect
+                    const failed = pitSiblingTryFailure(e);
+                    if (failed === null) {
                         undo();
                         throw e;
                     }
+                    // a throw after `row.ok = joined` (the look-ahead's fork) is a failed try too: never picked
+                    row.ok = false;
+                    if (failed !== 'SolverRefusal') row.error = failed;
                     row.refused = String(e.message).split('\n')[0].slice(0, 200);
+                    spent(e.pitShare);
+                    kept = null;
                 }
-                return { row, undo };
+                return { row, undo, kept };
+            };
+            /**
+             * ⛓ PIT HITLESS COST (`reuseTry`) — drive the picked sibling by REPLAYING its kept try from the same rewind tick
+             * (the same keys through the same view: no search), instead of searching it again. The replay must end as
+             * the try did (its ticks, no hit, the destination level); else it is undone and `null` (the search redrive
+             * follows, as before). Its asks are the view's own (`walk` every `WALK_CHECK_TICKS`), never a search's.
+             */
+            const replayKept = (k) => {
+                const back = rewind.to(t0);
+                const cut = records.splice(rec0);
+                const h0 = hitsNow().length;
+                const planExtra0 = goalPlanExtra;
+                const rides0 = goalRides;
+                const undo = () => {
+                    records.splice(rec0);
+                    records.push(...cut);
+                    back.undo();
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
+                };
+                try {
+                    for (const h of k.keys) {
+                        perTick.push(h);
+                        run.advance(h);
+                    }
+                } catch (e) {
+                    if (pitSiblingTryFailure(e) === null) {
+                        undo();
+                        throw e;
+                    }
+                    undo();
+                    return null;
+                }
+                if (perTick.length - t0 !== k.keys.length || hitsNow().length !== h0 || run.level !== dest) {
+                    undo();
+                    return null;
+                }
+                records.push(...k.records);
+                return { undo };
             };
             const tries = [];
-            for (const s of siblings) {
+            const keptOf = new Map(); // ⛓ PIT HITLESS COST: try row → its kept keys/records (`reuseTry`)
+            for (const [i, s] of siblings.entries()) {
                 PIT_LANDING_PICK_COUNTS.tried += 1;
-                const a = attempt(s);
-                tries.push({ ...a.row, s });
+                // ⛓ PIT RUNG BUDGET: a share of what the pass has left, one share kept for the redrive (null: uncapped)
+                const a = attempt(s, pitSiblingShare(pitDeadlineUnitsLeft(), siblings.length - i));
+                const r = { ...a.row, s };
+                tries.push(r);
+                if (a.kept) keptOf.set(r, a.kept);
                 a.undo();
             }
             const best = pickPitLanding(tries);
             const note = { goal: [goal.pit.tx, goal.pit.ty], hits: hit, ownTicks: perTick.length - t0,
                 tried: tries.map(({ s, ...r }) => r) };
+            // ⛓ PIT HITLESS COST (`starvedRetry`): the hit plan stands because a sibling ran out of its share — say so
+            const starve = () => {
+                if (!pitRungStarved(note.tried)) return {};
+                PIT_LANDING_PICK_COUNTS.starved += 1;
+                return { starved: true };
+            };
             if (!best) {
-                notePitLandingPick({ ...note, picked: null });
+                notePitLandingPick({ ...note, picked: null, ...starve() });
                 return;
             }
-            const a = attempt(best.s);
-            if (!a.row.ok || a.row.ticks !== best.ticks) {
+            // ⛓ PIT HITLESS COST (`reuseTry`): the kept try replayed; a replay that does not end as the try did → the search
+            const kept = keptOf.get(best) ?? null;
+            const replayed = kept === null ? null : replayKept(kept);
+            if (replayed !== null) {
+                PIT_LANDING_PICK_COUNTS.replayed += 1;
+                note.replayed = true;
+            }
+            const a = replayed ?? attempt(best.s);
+            if (replayed === null && (!a.row.ok || a.row.ticks !== best.ticks)) {
                 a.undo();
-                notePitLandingPick({ ...note, picked: null, redrive: a.row });
+                notePitLandingPick({ ...note, picked: null, redrive: a.row, ...starve() });
                 return;
             }
             PIT_LANDING_PICK_COUNTS.picked += 1;

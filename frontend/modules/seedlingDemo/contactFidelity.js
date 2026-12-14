@@ -2842,6 +2842,81 @@ export const CONTACT_FIDELITY = {
      * ⛔ OFF by default (no flip licence).
      */
     wandShotKill: false,
+    /**
+     * ⛓ fidelity WANDKILLBLAST (wave 73) — THE WAND KILL'S EXPLOSION ON A SECOND BODY: `Explosion.added()`'s `"Enemy"`
+     * arm (`Projectiles/Explosion.as:45-68`), `(c as Enemy).hit(4, new Point(x, y), 1)` with `t` "" on every Enemy whose
+     * box meets the prefilter square and whose origin is in the disc (`FP.distance <= radius`) — wave 71's refusal by
+     * name, replaced with the game's hit where it is witnessed.
+     * The game. `added()` runs in the end-of-tick `updateLists()`, AFTER each body's own update, so a hit body reads
+     * `hitsTimer` 30 at the tick's end and 29 the next. Each class's own `hit` (`Enemies/Enemy.as:141-181`): `hits += 1`,
+     * `hitsTimer = 30`, `knockback(4, p)` — empty for a Turret, SandTrap, LavaTrap and Drill, `v = -v` for a WallFlyer.
+     * A body the blast KILLS runs `startDeath("")` → `dieEffects("")`, which adds nothing: no chain blast.
+     * MEASURED on the game (p4g, a fresh page per shape, the neighbour STAGED — one entity added to the vanilla room, or
+     * the stripped L38 — through `botLoadLevels` with its own `set_id`; `fixtures/wandkillblast-witness/`, recorded by
+     * `probe-seedling-wandkillblast.mjs`, compared at every sampled tick: the player and its `hits`/`hits_timer`, every
+     * shot, every wand-class body's `hits`/`hitsTimer`/anim and its removal, every spit, the persistence cleared): L29's
+     * `turret@80,176` killed from above with a Turret, a SandTrap, a LavaTrap or a sitting Drill staged at OEL (74,182)
+     * (8.5 px from the blast centre): each takes hits 0 → 1 and `hitsTimer` 30 on the kill tick (t173), moves nothing, and
+     * the Drill plays "hit" from t174 (`second-turret`, `-sandtrap`, `-lavatrap`, `-drill`); an IceTrap there takes nothing
+     * (`second-icetrap`: `canHit = false`, already skipped); in the stripped L38 a resting WallFlyer 1 px from a
+     * sandtrap's blast takes hits 1, `hitsTimer` 30, v stays 0 (`wallflyer-rest`); and a sandtrap pre-hit to 2 by four
+     * shots, 9.9 px from a second sandtrap's wand kill, DIES to the blast (t401: "die", hits 3, `hitsTimer` 30; removed a
+     * tick after the shot-killed one; tags 25 and 26 cleared) while a third sandtrap 9.9 px from IT and 14 px from the
+     * first blast takes nothing — no chain (`chain-sandtrap`).
+     * ON (`levelRun.drainWandKillBlastsNow` → `hitByWandKillBlast`): Turret, SandTrap → `enemyHit` on F4's row; LavaTrap →
+     * on its wand row; WallFlyer → `hitWallFlyer`; Drill → `hitDrill` (`d` 1, `t` ""); a SandTrap the hit kills →
+     * `stageWandKillBlastDeath` ("die" on F4's row, its first update the next tick, the kill-lock ledger, its tag through
+     * `fireStaticRemovals`), and no Explosion. Refused by name (WANDKILLBLAST), unwitnessed: a Turret's, LavaTrap's,
+     * WallFlyer's or Drill's death by the blast, a moving wallflyer, a drill that is not sitting; and, with wave 71's
+     * refusal text unchanged, a chaser, a spinner, any other Enemy, and a body the run holds no point for.
+     * (The PLAYER half, `Player.hit(null, 4, p, 1)`, is `wandShotKill`'s own and now witnessed — L29's `blast-above` /
+     * `blast-below`, the player walking into the disc on the kill tick — with no change.)
+     * OFF: wave 71's refusal, word for word; nothing read, byte-identical.
+     * REQUIRES `wandShotKill` (alone it reaches nothing: there is no Explosion to drain, and the kill refuses with wave
+     * 68's text); composes with every key. `SEEDLING_WAND_KILL_BLAST_BODIES=0|1`.
+     * ⛔ OFF by default (no flip licence).
+     */
+    wandKillBlastBodies: false,
+    /**
+     * ⛓ fidelity WANDCHASERKILL (wave 75) — THE WAND KILL OF A NON-BULB BRIDGED CHASER: wave 74's refusal by name
+     * (`levelRun.wandChaserKillStaging`) replaced, class by witnessed class, with the game's kill.
+     * The game. The killing `Enemy.hit(3, p, 0.5, "Wand")` (`WandShot.as:112-124`) runs the class's `startDeath("Wand")`:
+     * `play("die")` + `dieEffects` for Bob, Jellyfish and Puncher (Flyer and LavaRunner inherit Bob's), `Enemy.startDeath`
+     * (`destroy = true` at the blow) + `dieEffects` for the BobSoldier. `dieEffects("Wand")` adds `Explosion(x, y,
+     * ["Player", "Enemy"], max(width, height), 1)` (`Enemies/Enemy.as:189-209`): its centre the body's `int` point, its
+     * radius `int(max(w, h) * 0.65)` of the hitbox — Bob 5, BobSoldier 5, Flyer 6, Jellyfish 7, LavaRunner 7, Puncher 7.
+     * No class drops anything (`dropCoins()` is commented out in every `removed()`). ⛔ The ctor's `Rng.cos()` is the
+     * sprite's angle only: not modelled.
+     * MEASURED on the game (p4g, a fresh page per shape, the stripped L38 with the chaser ADDED through `botLoadLevels`
+     * under its own `set_id`; `fixtures/wandchaserkill-witness/`, recorded by `probe-seedling-wandchaserkill.mjs`, every
+     * sampled tick compared: the player, its `hits`/`hits_timer`, every shot, every chaser's position, `hits`,
+     * `hitsTimer`, "die", `destroy` and its removal): a Bob dies on t180 ("die" to `destroy` t204, removed t215)
+     * (`bob-kill`); a BobSoldier on t266 (`destroy` at the blow, removed t276) (`bobsoldier-kill`); a Flyer on t302
+     * (`destroy` t314, removed t326; it drifts on its `v` while dying) (`flyer-kill`); a Jellyfish on t266 (`destroy`
+     * t300, removed t311) (`jellyfish-kill`); a LavaRunner, four shots, on t252 (`destroy` t270, removed t281)
+     * (`lavarunner-kill`); a Puncher on t251 (`destroy` t281, removed t292) (`puncher-kill`) — 0 player hits in all six.
+     * THE PLAYER HALF: a Puncher kill the player walks into on the kill tick (the dying body's contact is gated by "die";
+     * the tick before it read the player's previous position): the player at (42, 40), 7.0 px from the centre (49, 40),
+     * r 7, takes `Player.hit(null, 4, p, 1)` — hits 0 → 1, `hits_timer` 20 — and nothing else (`puncher-blast`); a tick
+     * later it is outside the disc and takes nothing (`puncher-blast-late`).
+     * ON (`levelRun.applyWandShotToChaser` → `stageChaserKill(c, 'wand', …)` + `queueWandChaserKillBlast`): the death is
+     * the one every other chaser kill shares (the "die" anim, `endAnim`'s `destroy`, the fade and the removal ledger; the
+     * BobSoldier's corpse still swings); the Explosion joins wave 71's queue and is drained in `updateLists()`
+     * (`drainWandKillBlastsNow`) against the player's end-of-tick origin (`applyPlayerHit`). The killed body is its own
+     * disc's centre and is skipped.
+     * THE ENEMY HALF composes with `wandKillBlastBodies`, unchanged: a static body in the disc takes wave 73's arm
+     * (`hitByWandKillBlast`) under that key, and wave 71's refusal by name without it; a chaser, a spinner or any other
+     * Enemy in the disc stays wave 71's refusal by name. DERIVED, not witnessed for a chaser's blast: `Explosion.added()`
+     * reads nothing of the body that made it, and Bob, Jellyfish, LavaRunner and Puncher push "Enemy" onto their solids,
+     * so no Enemy's origin can come within their radius (the boxes' half-widths sum to 9 px or more). Only a BobSoldier
+     * (no "Enemy" solid) or a Flyer (no solids) can overlap a body; no searched stance put one there.
+     * Refused by name: as wave 71 (a drain in another room or a ceremony; a second chaser in the disc).
+     * OFF: wave 74's refusal (`wandChaserKillStaging`), word for word; nothing read, byte-identical.
+     * REQUIRES `wandShotChaserHit` and `wandShotKill` (without either it reaches nothing: the OFF behaviour); composes with
+     * `wandKillBlastBodies`. `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`.
+     * ⛔ OFF by default (no flip licence).
+     */
+    wandShotChaserKill: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3327,6 +3402,12 @@ if (globalThis.process?.env?.SEEDLING_DRILL_SIGHT_LINE_GAME === '0') CONTACT_FID
 // ⛓ fidelity WANDKILL: `SEEDLING_WAND_SHOT_KILL=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_WAND_SHOT_KILL === '1') CONTACT_FIDELITY.wandShotKill = true;
 if (globalThis.process?.env?.SEEDLING_WAND_SHOT_KILL === '0') CONTACT_FIDELITY.wandShotKill = false;
+// ⛓ fidelity WANDKILLBLAST: `SEEDLING_WAND_KILL_BLAST_BODIES=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_WAND_KILL_BLAST_BODIES === '1') CONTACT_FIDELITY.wandKillBlastBodies = true;
+if (globalThis.process?.env?.SEEDLING_WAND_KILL_BLAST_BODIES === '0') CONTACT_FIDELITY.wandKillBlastBodies = false;
+// ⛓ fidelity WANDCHASERKILL: `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '1') CONTACT_FIDELITY.wandShotChaserKill = true;
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '0') CONTACT_FIDELITY.wandShotChaserKill = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

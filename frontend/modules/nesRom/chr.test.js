@@ -6,12 +6,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SCREEN_CELLS } from './features.js';
 import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
-    HUD_ROOM_MAX_HEIGHT, TRANSPARENT, allocatePalettes, buildArt, checkHudStrip, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
-    parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
+    ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkRoomHeight, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
+    parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr, LIVE_MARKER, liveMarkerPixels,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
@@ -40,11 +41,11 @@ describe('the NES palette and the quantiser', () => {
         expect(NES_MASTER_RGB.map((v) => ((v & 0xFF) << 16) | (v & 0xFF00) | (v >> 16))).toEqual(bgr);
     });
 
-    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20; each quantises to itself`, () => {
+    it(`the candidates are the ${NES_MASTER_RGB.length} NES colours less the duplicates: one black (0x0F), no 0x0D, no 0x20, no 0x2D / 0x3D (S7: neslib's upload changes them); each quantises to itself`, () => {
         const dupBlacks = [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F];
-        expect(NES_CANDIDATES.length + dupBlacks.length + 1).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30)
+        expect(NES_CANDIDATES.length + dupBlacks.length + 3).toBe(NES_MASTER_RGB.length); // + 0x20 (= 0x30), 0x2D, 0x3D
         expect(NES_CANDIDATES).toContain(0x0F);
-        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20]) expect(NES_CANDIDATES).not.toContain(i);
+        for (const i of [0x0D, 0x0E, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F, 0x20, 0x2D, 0x3D]) expect(NES_CANDIDATES).not.toContain(i);
         const rgbs = NES_CANDIDATES.map((i) => NES_MASTER_RGB[i]);
         expect(new Set(rgbs).size).toBe(NES_CANDIDATES.length);
         for (const i of NES_CANDIDATES) expect(quantise(rgbOfNes(i))).toBe(i);
@@ -80,7 +81,7 @@ describe('the NES palette and the quantiser', () => {
         // a colour nobody contests gets its plain nearest
         expect(flatColourMap(['#3aa85a']).get('#3aa85a')).toBe(quantise([0x3a, 0xa8, 0x5a]));
         const many = Array.from({ length: 55 }, (_, i) => `#${(i * 4).toString(16).padStart(2, '0')}2040`);
-        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 54/);
+        expect(() => flatColourMap(many)).toThrow(/55 distinct flat colours; the NES has 52/);
     });
 });
 
@@ -152,6 +153,41 @@ describe('the looks (⚖ Q6: art key, else colour + letter)', () => {
         const doorColours = new Set([...art.gateLook.values()].map((id) => byId.get(id).pixels[0]));
         const doorRows = new Set([...art.gateLook.values()].map((id) => byId.get(id).colour));
         expect(doorColours.size).toBe(doorRows.size);
+    });
+
+    it('a plain logic gate on an exit (COLORS.exitBlocked) or a location cell (COLORS.locationBlocked) has a flat blocked look, no letter; elsewhere none (S4b)', () => {
+        const flatHex = (c) => `#${parseCssColour(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        const seen = { onExit: 0, onLocation: 0, elsewhere: 0, worldsWithOne: 0 };
+        for (const p of [...WORLDS, 'concept_maze/AP_1']) {
+            const { input, built, art } = artOf(load(p));
+            const byId = new Map(art.looks.map((l) => [l.id, l]));
+            const exits = new Set(built.exitTable.exits.map((e) => `${e.region}|${e.x},${e.y}`));
+            const locations = new Set([...built.locationCells.values()].map((c) => `${c.room}|${c.x},${c.y}`));
+            const flat = flatColourMap(art.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour));
+            let here = 0;
+            for (const [room, list] of built.gatesByRoom) {
+                for (const g of list) {
+                    const row = input.rooms.get(room).obstacleLib?.[g.obstacleId];
+                    if (row?.clear_set_type !== 'rule' || row.concept) continue;
+                    const id = art.gateLook.get(`${room}|${g.x},${g.y}|${g.obstacleId}`);
+                    const where = `${p} ${room} (${g.x},${g.y}) ${g.obstacleId}`;
+                    const at = `${room}|${g.x},${g.y}`;
+                    const colour = exits.has(at) ? COLORS.exitBlocked : locations.has(at) ? COLORS.locationBlocked : null;
+                    if (!colour) { expect(id, where).toBe(0); seen.elsewhere += 1; continue; }
+                    const look = byId.get(id);
+                    expect([look?.layer, look?.source, look?.colour, look?.letter], where).toEqual(['bg', 'colour', colour, null]);
+                    expect([art.fixed.exit, art.fixed.floor], `${where}: not the exit's or the floor's own look`).not.toContain(id);
+                    // a flat fill of the quantised colour: every pixel, no cut-out
+                    expect(new Set(look.pixels), where).toEqual(new Set([flat.get(flatHex(colour))]));
+                    seen[exits.has(at) ? 'onExit' : 'onLocation'] += 1; here += 1;
+                }
+            }
+            if (here) seen.worldsWithOne += 1;
+        }
+        // both cases are exercised (topdown carries both, concept_maze exits); the counts are in the as-built
+        expect(seen.onExit).toBeGreaterThan(0);
+        expect(seen.onLocation).toBeGreaterThan(0);
+        expect(seen.worldsWithOne).toBeGreaterThan(1);
     });
 
     it('an art frame is used for a look whose art key it is: 16×16, nearest-scaled, quantised; alpha < 128 is see-through', () => {
@@ -268,9 +304,64 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkHudStrip refuses, by name, a room that reaches the hud strip (S3d)', () => {
-        expect(() => checkHudStrip(new Map([['ok', { height: HUD_ROOM_MAX_HEIGHT }]]))).not.toThrow();
-        expect(() => checkHudStrip(new Map([['ok', { height: 1 }], ['tall', { height: HUD_ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room reaches the hud strip \\(at most ${HUD_ROOM_MAX_HEIGHT} cells tall\\): tall: ${HUD_ROOM_MAX_HEIGHT + 1} cells tall`));
+    it('checkRoomHeight refuses, by name, a room taller than the screen (14 cells: ⚖ the maintainer 2026-12-14 181d7db6 Q3)', () => {
+        expect(ROOM_MAX_HEIGHT).toBe(SCREEN_CELLS.height);
+        expect(ROOM_MAX_HEIGHT).toBe(14);
+        expect(() => checkRoomHeight(new Map([['ok', { height: ROOM_MAX_HEIGHT }]]))).not.toThrow();
+        expect(() => checkRoomHeight(new Map([['ok', { height: 1 }], ['tall', { height: ROOM_MAX_HEIGHT + 1 }]])))
+            .toThrow(new RegExp(`a room is too tall for the NES screen \\(at most ${ROOM_MAX_HEIGHT} cells tall\\): tall: ${ROOM_MAX_HEIGHT + 1} cells tall`));
+    });
+
+    it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {
+        const fits = new Uint8Array(MENU_SLOTS + 1).fill(1); fits[0] = 0;
+        expect(() => checkMenuCapacity(fits)).not.toThrow();
+        const over = new Uint8Array(MENU_SLOTS + 3).fill(1); over[0] = 0; over[1] = 0; // id 1 has no look: not counted
+        const names = new Map(Array.from({ length: MENU_SLOTS + 2 }, (_, i) => [i + 1, `it${i + 1}`]));
+        expect(() => checkMenuCapacity(over, names))
+            .toThrow(new RegExp(`${MENU_SLOTS + 1} items have a look, the menu has ${MENU_SLOTS} slots\\. Would not show \\(1\\): it${MENU_SLOTS + 2}$`));
+    });
+});
+
+describe('S8: the block and button looks are the maze painter\'s shapes (⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2)', () => {
+    it('LIVE_MARKER equals what drawLiveMarkers draws (its recorded ops at 16 px), and the pixels follow it', async () => {
+        const { recordingContext } = await import('../mazeRoom/drawOpRecorder.js');
+        const { drawLiveMarkers, plainView } = await import('../mazeRoom/mazeRoomRender.js');
+        const { deserializeMazeWorld } = await import('../mazeRoom/mazeRoomEngine.js');
+        const { blockPayload, GADGET } = await import('./blockWorld.testkit.js');
+        const w = deserializeMazeWorld(blockPayload(GADGET));
+        const ctx = recordingContext();
+        const px = LOOK_PX;
+        drawLiveMarkers(ctx, w, plainView({ tilePx: px, playerPos: null, inventory: new Set(), blocks: null }), null);
+        const log = ctx.__log;
+        const nums = (op) => op.slice(op.indexOf('(') + 1, -1).split(',').map(Number);
+        // every block square: inset × px from its cell's corner, side × px; filled and stroked; every ring: radius × px
+        const rects = log.filter((op) => op.startsWith('fillRect('));
+        expect(rects.length).toBe([...w.blocks.keys()].length);
+        for (const op of rects) {
+            const [x, y, sw, sh] = nums(op);
+            expect(x % px).toBeCloseTo(px * LIVE_MARKER.blockInset, 9);
+            expect(y % px).toBeCloseTo(px * LIVE_MARKER.blockInset, 9);
+            expect(sw).toBeCloseTo(px * LIVE_MARKER.blockSide, 9);
+            expect(sh).toBeCloseTo(px * LIVE_MARKER.blockSide, 9);
+            expect(log).toContain(op.replace('fillRect(', 'strokeRect('));
+        }
+        const arcs = log.filter((op) => op.startsWith('arc('));
+        expect(arcs.length).toBe(w.buttons.size);
+        for (const op of arcs) expect(nums(op)[2]).toBeCloseTo(px * LIVE_MARKER.buttonRadius, 9);
+        expect(log).toContain(`lineWidth=${LIVE_MARKER.lineWidth}`);
+        expect(log).toContain(`fillStyle="${COLORS.block}"`);
+        expect(log).toContain(`fillStyle="${COLORS.blockStruck}"`);
+        expect(log).toContain(`strokeStyle="${COLORS.blockEdge}"`);
+        expect(log).toContain(`strokeStyle="${COLORS.button}"`);
+        // the pixels: a block is its fill inside, its edge around; a ring has no fill, a down button does
+        const block = liveMarkerPixels('block'), up = liveMarkerPixels('button'), down = liveMarkerPixels('buttonDown');
+        expect(block.fill.length).toBeGreaterThan(0);
+        expect(block.edge.length).toBeGreaterThan(0);
+        expect(up.fill).toEqual([]);
+        expect(up.edge.length).toBeGreaterThan(0);
+        expect(down.edge).toEqual(up.edge);
+        expect(down.fill.length).toBeGreaterThan(0);
+        const inside = (p, [x, y]) => p.some(([a, b]) => a === x && b === y);
+        expect(block.fill.every((c) => !inside(block.edge, c))).toBe(true);
     });
 });

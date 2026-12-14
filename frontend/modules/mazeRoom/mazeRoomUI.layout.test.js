@@ -9,6 +9,9 @@
  * stored `generator` fold and the retired `mazeRoom_params` key are dropped on load; Reset Player lives in Play this
  * room, beside Explore, and still resets the room's state.
  *
+ * nes-maze-rom S6b: "Runtime" is the first section, right under the status line (its own file,
+ * mazeRoomUI.runtime.test.js, holds the chooser, the pending notice and the NES view's layout).
+ *
  * Driven on a bare panel (`Object.create`) through the REAL `_renderNow`, `_renderCollapsibleSection`,
  * `_renderStatusLine`, `_renderViewToggles`, `_renderPlaySection`, `_loadFromLocalStorage` and `_saveViewSettings`.
  *
@@ -123,7 +126,7 @@ describe('Maze Room panel layout (maze-panel-s1-relayout)', () => {
         ui._renderNow();
         expect(topLevel(ui)).toEqual([
             'stub-maze', 'maze-room-view-toggles', 'maze-room-status',
-            'actionQueue', 'play', 'edit', 'rules',
+            'runtime', 'actionQueue', 'play', 'edit', 'rules',
         ]);
         expect(byClass(ui.rootElement, 'maze-room-top-toolbar')).toHaveLength(0);
     });
@@ -137,7 +140,9 @@ describe('Maze Room panel layout (maze-panel-s1-relayout)', () => {
         for (const fn of ['_renderPlaybackBar', '_renderPlaybackLogSection', '_renderEditor', '_renderRules']) {
             expect(ui[fn], fn).not.toHaveBeenCalled();
         }
-        expect(MAZE_SECTION_DEFAULT_OPEN).toEqual({ mana: true, actionQueue: true, play: false, edit: false, rules: false });
+        expect(MAZE_SECTION_DEFAULT_OPEN).toEqual({
+            runtime: false, nesRom: true, nesKeys: false, mana: true, actionQueue: true, play: false, edit: false, rules: false,
+        });
     });
 
     it('opening a section builds it; Play this room holds Explore, Reset Player, the bot link, the bar and the step log', () => {

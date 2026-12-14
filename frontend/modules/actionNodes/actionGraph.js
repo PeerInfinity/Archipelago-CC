@@ -111,9 +111,18 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     BAD_TRAVEL: 'bad-travel',
     TRAVEL_START_UNKNOWN: 'travel-start-unknown',
     TRAVEL_COST_INVALID: 'travel-cost-invalid',
-    TRAVEL_PAIR_UNKNOWN_REGION: 'travel-pair-unknown-region',
-    TRAVEL_PAIR_SELF: 'travel-pair-self',
-    TRAVEL_PAIR_DUPLICATE: 'travel-pair-duplicate',
+    // AN-EXITS-1: `travel.exits` (one per direction) replaced `travel.cost` / `travel.between`, which are refused by name.
+    TRAVEL_OLD_FIELD: 'travel-old-field',
+    TRAVEL_EXIT_UNKNOWN_REGION: 'travel-exit-unknown-region',
+    TRAVEL_EXIT_SELF: 'travel-exit-self',
+    TRAVEL_EXIT_DUPLICATE: 'travel-exit-duplicate',
+    TRAVEL_EXIT_ID_TAKEN: 'travel-exit-id-taken',
+    TRAVEL_REGION_UNREACHABLE: 'travel-region-unreachable',
+    // A WARNING (validateActionGraph's `warnings`), not a refusal: a region no exit leaves.
+    TRAVEL_REGION_NO_EXIT: 'travel-region-no-exit',
+    // A move must have no effect beyond time and place for the cheapest-path search to be exact: region XP would make
+    // a repeated move cheaper within a loop, so a world with regions keeps `settings.xpEffect: none`.
+    TRAVEL_XP_EFFECT: 'travel-xp-effect',
     NODE_REGION_UNKNOWN: 'node-region-unknown',
     NODE_REGION_MISSING: 'node-region-missing',
     NODE_REGION_ON_PLAIN_GRAPH: 'node-region-on-plain-graph',
@@ -552,18 +561,20 @@ export function validateActionGraph(graph) {
         }
     }
 
-    // Regions and travel (AN-REGIONS-1).
-    validateRegions(graph, nodes, err);
+    // Regions and exits (AN-REGIONS-1, AN-EXITS-1). A warning does not refuse the graph.
+    const warnings = [];
+    validateRegions(graph, nodes, err, (code, path, message) => warnings.push({ code, path, message }));
 
     // Provenance (Z.7): sources, a listed default, every `src` listed, each source's type fields present.
     validateProvenance(graph, err);
 
-    return { ok: errors.length === 0, errors };
+    return { ok: errors.length === 0, errors, ...(warnings.length ? { warnings } : {}) };
 }
 
-const TRAVEL_FIELDS = Object.freeze(['start', 'cost', 'between']);
-const PAIR_FIELDS = Object.freeze(['a', 'b', 'cost']);
-const isCost = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+const TRAVEL_FIELDS = Object.freeze(['start', 'exits']);
+const TRAVEL_OLD_FIELDS = Object.freeze(['cost', 'between']);
+const EXIT_FIELDS = Object.freeze(['from', 'to', 'cost', 'label']);
+const isMoveCost = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 1;
 
 /** Does the graph declare regions (AN-REGIONS-1)? */
 export function hasRegions(graph) {
@@ -571,14 +582,27 @@ export function hasRegions(graph) {
 }
 
 /**
- * ⛓ REGIONS AND TRAVEL (AN-REGIONS-1; ⚖ Robert 2026-12-07, "General feature", "Added to the visit's price"). Any
- * graph may declare `regions: {<id>: {name}}` and `travel: {start, cost, between?: [{a, b, cost}]}`, and then every
- * node but the start names its `region`. A loop begins in `travel.start`; performing a node in a region other than
- * the one of the last node performed this loop first costs the way there (`between`'s pair, either order, else
- * `cost`) — as part of that ONE performance (actionModel.js `travelOf`). Moving between nodes stays free. Travel only
- * ever costs time a plan may choose to spend, so the logic stays monotone in the items.
+ * The Archipelago region (and runtime id) of the exit from region `from` to region `to` (AN-EXITS-1): `go_<from>_<to>`.
+ * The validator refuses a graph where it is taken (a node id, or two exits' ids that collide).
  */
-function validateRegions(graph, nodes, err) {
+export function exitIdOf(from, to) {
+    return `go_${from}_${to}`;
+}
+
+/**
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ Robert 2026-12-11: "List each direction", "No direct way" for an
+ * unlisted pair, "The cost and the label for the moves belong with each exit"). Any graph may declare
+ * `regions: {<id>: {name}}` and `travel: {start, exits: [{from, to, cost, label?}]}`, and then every node but the start
+ * names its `region`. A loop begins in `travel.start`. A node is performed only in its region; moving is an act of its
+ * own: an exit out of where the loop stands, for its `cost` (≥ 1, no default), to its `to`. One entry per direction
+ * (costs may differ each way); a pair with no entry has no direct way. `label` (optional) is the exit node's name,
+ * else "Go to <region>". Refused: the old `cost` / `between` (by name: `travel-old-field`), an exit from or to no
+ * region, to itself, a direction given twice, an exit id taken, a region holding a node that no exits reach from the
+ * start, and (`travel-xp-effect`) region XP on (a move must have no effect beyond time and place). A region that
+ * cannot be left is a WARNING, not a refusal. Moves only ever cost time a plan may choose to spend, so the logic stays
+ * monotone in the items.
+ */
+function validateRegions(graph, nodes, err, warn) {
     const R = ACTION_GRAPH_REFUSALS;
     if (!hasRegions(graph)) {
         for (const [id, node] of Object.entries(nodes)) {
@@ -588,7 +612,7 @@ function validateRegions(graph, nodes, err) {
         }
         return;
     }
-    if (graph.travel === undefined) { err(R.REGIONS_WITHOUT_TRAVEL, 'regions', '`regions` needs `travel` (its start and cost)'); return; }
+    if (graph.travel === undefined) { err(R.REGIONS_WITHOUT_TRAVEL, 'regions', '`regions` needs `travel` (its start and exits)'); return; }
     if (graph.regions === undefined) { err(R.TRAVEL_WITHOUT_REGIONS, 'travel', '`travel` needs `regions`'); return; }
     const regions = graph.regions;
     if (!isPlainObject(regions) || Object.keys(regions).length === 0
@@ -600,38 +624,63 @@ function validateRegions(graph, nodes, err) {
     // A region's name is its box's label and its display key (actionNodesLibrary.js `displayRegionOf`): one each.
     const names = Object.values(regions).map((r) => r.name.trim());
     if (new Set(names).size !== names.length) err(R.DUPLICATE_NAME, 'regions', 'two regions share a name');
+    if (resolvedSettingsOf(graph).xpEffect !== 'none') {
+        err(R.TRAVEL_XP_EFFECT, 'settings.xpEffect', 'a graph with regions needs `none`: a move must have no effect beyond time and place, and region XP would make a repeated move cheaper within a loop');
+    }
     const t = graph.travel;
-    if (!isPlainObject(t) || Object.keys(t).some((k) => !TRAVEL_FIELDS.includes(k))) {
-        err(R.BAD_TRAVEL, 'travel', '`travel` must be {start, cost, between?}');
+    if (!isPlainObject(t)) { err(R.BAD_TRAVEL, 'travel', '`travel` must be {start, exits}'); return; }
+    const old = Object.keys(t).filter((k) => TRAVEL_OLD_FIELDS.includes(k));
+    for (const k of old) err(R.TRAVEL_OLD_FIELD, `travel.${k}`, '`travel.cost` / `travel.between` are no longer read: list each direction in `travel.exits`');
+    if (Object.keys(t).some((k) => !TRAVEL_FIELDS.includes(k) && !TRAVEL_OLD_FIELDS.includes(k))) {
+        err(R.BAD_TRAVEL, 'travel', '`travel` must be {start, exits}');
         return;
     }
+    if (old.length) return;
     if (!Object.hasOwn(regions, t.start)) err(R.TRAVEL_START_UNKNOWN, 'travel.start', `no region '${t.start}'`);
-    if (!isCost(t.cost)) err(R.TRAVEL_COST_INVALID, 'travel.cost', 'a number ≥ 0');
-    if (t.between !== undefined) {
-        if (!Array.isArray(t.between)) err(R.BAD_TRAVEL, 'travel.between', 'a list of {a, b, cost}');
-        else {
-            const seen = new Set();
-            t.between.forEach((pair, k) => {
-                const path = `travel.between[${k}]`;
-                if (!isPlainObject(pair) || Object.keys(pair).some((f) => !PAIR_FIELDS.includes(f))) {
-                    err(R.BAD_TRAVEL, path, '{a, b, cost}');
-                    return;
-                }
-                for (const end of ['a', 'b']) if (!Object.hasOwn(regions, pair[end])) err(R.TRAVEL_PAIR_UNKNOWN_REGION, `${path}.${end}`, `no region '${pair[end]}'`);
-                if (pair.a === pair.b) err(R.TRAVEL_PAIR_SELF, path, 'a region to itself costs nothing');
-                if (!isCost(pair.cost)) err(R.TRAVEL_COST_INVALID, `${path}.cost`, 'a number ≥ 0');
-                const key = [String(pair.a), String(pair.b)].sort().join('\u0000');
-                if (seen.has(key)) err(R.TRAVEL_PAIR_DUPLICATE, path, `${pair.a}–${pair.b} is given twice (either order)`);
-                seen.add(key);
-            });
+    if (!Array.isArray(t.exits)) { err(R.BAD_TRAVEL, 'travel.exits', 'a list of {from, to, cost, label?}'); return; }
+    const seen = new Set();
+    const ids = new Map();
+    const good = [];
+    t.exits.forEach((x, k) => {
+        const path = `travel.exits[${k}]`;
+        if (!isPlainObject(x) || Object.keys(x).some((f) => !EXIT_FIELDS.includes(f))) {
+            err(R.BAD_TRAVEL, path, '{from, to, cost, label?}');
+            return;
         }
-    }
+        let ok = true;
+        for (const end of ['from', 'to']) {
+            if (!Object.hasOwn(regions, x[end])) { err(R.TRAVEL_EXIT_UNKNOWN_REGION, `${path}.${end}`, `no region '${x[end]}'`); ok = false; }
+        }
+        if (x.from === x.to) { err(R.TRAVEL_EXIT_SELF, path, 'an exit to where one already is'); ok = false; }
+        if (!isMoveCost(x.cost)) { err(R.TRAVEL_COST_INVALID, `${path}.cost`, 'a number ≥ 1 (there is no default)'); ok = false; }
+        if (x.label !== undefined && (typeof x.label !== 'string' || !x.label.trim())) { err(R.BAD_TRAVEL, `${path}.label`, 'a non-empty string, or absent'); ok = false; }
+        const key = `${x.from}\u0000${x.to}`;
+        if (seen.has(key)) { err(R.TRAVEL_EXIT_DUPLICATE, path, `${x.from} → ${x.to} is given twice`); ok = false; }
+        seen.add(key);
+        const id = exitIdOf(x.from, x.to);
+        if (Object.hasOwn(nodes, id) || id === MYSTERY_CASE_REGION) err(R.TRAVEL_EXIT_ID_TAKEN, path, `its region '${id}' is a node's`);
+        else if (ids.has(id) && ids.get(id) !== key) err(R.TRAVEL_EXIT_ID_TAKEN, path, `its region '${id}' is another exit's`);
+        ids.set(id, key);
+        if (ok) good.push(x);
+    });
     for (const [id, node] of Object.entries(nodes)) {
         if (!isPlainObject(node)) continue;
         const path = `nodes.${id}.region`;
         if (node.region === undefined) {
             if (node.kind !== 'start') err(R.NODE_REGION_MISSING, path, 'every node but the start names its region in a graph with regions');
         } else if (!Object.hasOwn(regions, node.region)) err(R.NODE_REGION_UNKNOWN, path, `no region '${node.region}'`);
+    }
+    if (!Object.hasOwn(regions, t.start)) return;
+    // Every region holding a node is reached from the start by the exits; a region that cannot be left is a warning.
+    const reached = new Set([t.start]);
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const x of good) if (reached.has(x.from) && !reached.has(x.to)) { reached.add(x.to); grew = true; }
+    }
+    const held = new Set(Object.values(nodes).filter((n) => isPlainObject(n) && Object.hasOwn(regions, n.region ?? '')).map((n) => n.region));
+    for (const r of Object.keys(regions)) {
+        if (held.has(r) && !reached.has(r)) err(R.TRAVEL_REGION_UNREACHABLE, `regions.${r}`, `no exits lead from '${t.start}' to '${r}', which holds nodes`);
+        if (Object.keys(regions).length > 1 && !good.some((x) => x.from === r)) warn(R.TRAVEL_REGION_NO_EXIT, `regions.${r}`, `no exit leaves '${r}'`);
     }
 }
 
