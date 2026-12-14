@@ -84,7 +84,7 @@ export const moduleInfo = {
   componentType: 'flashPanel',
   docs: 'docs/json/user/modules/flashPanel.md',
   icon: '🎮',
-  column: 2,
+  column: 3,
   category: 'Embedding and Windows',
   description: 'Plays the preset\'s Flash game (Seedling, Robot Wants Kitty), turning pickups into checks and delivering items.',
   requires: ['stateManager'],
