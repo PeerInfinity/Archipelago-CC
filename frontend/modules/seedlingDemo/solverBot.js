@@ -206,7 +206,7 @@ import { STRIKE_SLOT, STRIKE_SLOT_COUNTS, pressIsBlade } from './strikeSlot.js';
 // ⛓ hammer-phase SPEAR-ARM: a spear-only slot's strike policy (`spearStrikePolicyFor`; a family file).
 import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.js';
 import { tentacleWeaponArm } from './tbWeaponArms.js';
-// ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, OFF).
+// ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, ON by default).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
 // ⛓ hammer-phase WBA VERB HOLD: a walk keeps a pending verb's selected item (`WALK_BLADE_ARM_VERB_HOLD`, a family file, ON by default).
 import {

@@ -1,6 +1,6 @@
 /**
  * walkBladeArm — ⛓⛓⛓ SEEDLING HAMMER-PHASE L65→L68 HIT: A WALK THROUGH STRIKE BODIES SELECTS THE HELD BLADE
- * (`WALK_BLADE_ARM`, OFF).
+ * (`WALK_BLADE_ARM`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-11-27 (*"L65→L68 hit slice (Recommended)"*): past whole-game entry 37 the
  * L65 → L68 `(184,64)` plan took one model hit (`chaser:bob@208,80`, t1282, both passes) and shipped it.
@@ -32,10 +32,11 @@
 import { INVENTORY_ITEM_IDS } from './solverView.js';
 import { pressIsBlade } from './strikeSlot.js';
 
+/** ⚖ ON by default since the PHASE_PARTIAL_PREFIX + WALK_BLADE_ARM flip (user, 2026-12-11: *"Combine with PPP flip (Recommended)"*, after the l65-wba2 slice measured it clean on the WBA split flip); `SEEDLING_WALK_BLADE_ARM=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
 export const WALK_BLADE_ARM = {
-    enabled: globalThis.process?.env?.SEEDLING_WALK_BLADE_ARM === '1',
+    enabled: globalThis.process?.env?.SEEDLING_WALK_BLADE_ARM !== '0',
 };
-export const WALK_BLADE_ARM_DEFAULT = false;
+export const WALK_BLADE_ARM_DEFAULT = true;
 
 /**
  * The instrument (ON only): `equips` the walks that selected the blade, `rows` the last 64 of them
