@@ -16,11 +16,10 @@ import { FACING_NAMES, NO_CELL, NO_FACING, packWorld, unpackWorld } from './pack
 import {
     arrive, createEngine, engineArrive, engineInput, IN_E, IN_N, IN_S, IN_TURN, IN_USE, IN_W, IN_WAIT, stepPacked,
 } from './packedStepper.js';
-import { blockFixtureRules } from './blockWorld.testkit.js';
+import { blockFixtureRules, mazeView, S8_FEATURES } from './blockWorld.testkit.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import { checkWorldFeatures } from './features.js';
 
-export const S8_FEATURES = ['walls', 'moves', 'rule_gates', 'items_locations', 'exits', 'item_actions', 'blocks', 'block_sinks', 'buttons'];
 export const packBlockFixture = (rules) => packWorld(rules, { art: nesArtSourcesSync(rules), engineFeatures: S8_FEATURES });
 
 const MOVES = [[INPUT_N, IN_N], [INPUT_E, IN_E], [INPUT_S, IN_S], [INPUT_W, IN_W]];
@@ -29,26 +28,6 @@ function roomInputs(world) {
     if (!hasItemActions(world)) return [...MOVES, [INPUT_WAIT, IN_WAIT]];
     const ids = Object.keys(world.actionLib).sort();
     return [...MOVES, ...FACING_NAMES.map((f, d) => [turnInput(f), IN_TURN + d]), ...ids.map((id, k) => [useInput(id), IN_USE + k]), [INPUT_WAIT, IN_WAIT]];
-}
-
-const keyOf = (room, c) => posKey(c % room.width, Math.floor(c / room.width));
-
-/** The maze's view of a packed S8 state: blocks (sorted posKeys), blockKinds (posKey → kind), latched (sorted posKeys). */
-export function mazeView(world, room, s) {
-    // the packed block i is the world's block on the room's laid cell i (kinds move with their block)
-    const kinds = room.blocks.map((b) => world.blocks.get(keyOf(room, b.cell)));
-    const blocks = [], blockKinds = {};
-    for (let i = 0; i < room.blocks.length; i++) {
-        if (s.blocks[i] === NO_CELL) continue;
-        const k = keyOf(room, s.blocks[i]);
-        blocks.push(k);
-        blockKinds[k] = kinds[i];
-    }
-    const latched = [];
-    room.buttons.forEach((b, i) => { if ((s.latched[i >> 3] >> (i & 7)) & 1) latched.push(keyOf(room, b.cell)); });
-    const broken = [];
-    room.rocks.forEach((r, i) => { if ((s.broken[i >> 3] >> (i & 7)) & 1) broken.push(keyOf(room, r.atCell)); });
-    return { blocks: blocks.sort(), blockKinds, latched: latched.sort(), broken: broken.sort() };
 }
 
 /** The maze state of a packed state. */
@@ -235,7 +214,8 @@ describe('S8 refusals by name (features.js)', () => {
     const refused = (sc) => { try { checkWorldFeatures(sc, S8_FEATURES); return []; } catch (e) { return [...new Set(e.missing.map((m) => m.feature))]; } };
     it('a latch event, a pulsed or woken kind, a push away: each by name; the plain gadget passes', () => {
         expect(refused(payload(() => {}))).toEqual([]);
-        expect(refused(payload((p) => { p.buttonLib.button_L.latch = { event: 'L flag' }; }))).toEqual(['buttons:latch_event']);
+        // S9 plays a latch event as the feature `latch_event` (engine 0.9.0): an S8 engine's list still refuses it by name
+        expect(refused(payload((p) => { p.buttonLib.button_L.latch = { event: 'L flag' }; }))).toEqual(['latch_event']);
         expect(refused(payload((p) => { p.block_lib.plain.pulsed = true; }))).toEqual(['block:pulsed']);
         expect(refused(payload((p) => { p.block_lib.spear.wake = { struck_by: ['spear'], becomes: 'plain' }; }))).toEqual(['block:wake']);
         expect(refused(payload((p) => { p.action_lib.spear.push = 'away'; }))).toEqual(['action:push=away']);

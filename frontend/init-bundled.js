@@ -209,6 +209,7 @@ import './modules/tests/testCases/procgenPipelineTests.js';
 import './modules/tests/testCases/quickLaunchTests.js';
 import './modules/tests/testCases/panelOpenOnDemandTests.js';
 import './modules/tests/testCases/welcomeTests.js';
+import './modules/tests/testCases/mysteryModeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';

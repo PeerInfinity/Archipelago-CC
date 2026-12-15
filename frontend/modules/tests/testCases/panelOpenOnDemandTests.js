@@ -533,7 +533,7 @@ const ON_DEMAND_TYPE = 'eventsPanel';
 const CHILD_BOOT_TIMEOUT_MS = 45000;
 
 /** [[componentType…] per stack] and the front type per stack, of a GoldenLayout. */
-function layoutShape(gl) {
+export function layoutShape(gl) {
     const stacks = (gl?.getAllContentItems?.() ?? []).filter((it) => it.isStack);
     const typeOf = (it) => it.container?.componentType ?? it.componentType;
     return {
@@ -542,7 +542,7 @@ function layoutShape(gl) {
     };
 }
 
-function snapshotStorage(storage) {
+export function snapshotStorage(storage) {
     const out = new Map();
     for (let i = 0; i < storage.length; i++) {
         const k = storage.key(i);
@@ -552,7 +552,7 @@ function snapshotStorage(storage) {
 }
 
 /** Put a storage back to its snapshot; returns the keys it had to fix. */
-function restoreStorage(storage, snap) {
+export function restoreStorage(storage, snap) {
     const fixed = [];
     for (const k of Object.keys({ ...Object.fromEntries(snapshotStorage(storage)) })) {
         if (!snap.has(k)) { storage.removeItem(k); fixed.push(`-${k}`); }

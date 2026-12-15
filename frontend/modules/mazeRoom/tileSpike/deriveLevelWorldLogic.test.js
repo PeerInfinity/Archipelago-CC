@@ -89,7 +89,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
     // unreachable. Now everything is — and the gate is real: without Sword, Spear or Fire exactly that set stays cut
     // off. The completion condition is constant, so the goal is untouched. L18 (session tile-primitives-grow-l18) is
     // entered only from r4c21, so it joins that set.
-    const RESTORED_REGIONS = ['level_16__r1c9', 'level_16__r3c7', 'level_16__r4c21', 'level_16__r6c8', 'level_17',
+    const RESTORED_REGIONS = ['level_16__r1c9', 'level_16__r3c7', 'level_16__r4c21', 'level_17',
         'level_18__r1c1', 'level_18__r7c10'];
     // ⛓ Each item held at the HIGHEST count the preset's rules name (a count Map; a Set holds one of each): L0's
     // islands r1c6 / r2c13 / r4c16 are reached only by the waterfall climb, Has(Progressive Swim, 2) (session
@@ -195,14 +195,14 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_40__r32c36', 'level_40__r36c35', 'level_40__r48c54', 'level_40__r4c4', 'level_43__r13c7', 'level_43__r3c8', 'level_43__r8c7'];
         // ⛓ rules-ap-chest-solid: - level_63__r5c14 and (below) level_80__r8c1, the AP chests' own one-tile sub-regions (each chest cell
         //   is a one-sided crossing now, its location bound beside the open side); nothing else moves.
-        const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r2c6', 'level_51__r3c10', 'level_51__r3c4', 'level_52__r0c7',
-            'level_52__r2c2', 'level_52__r5c10', 'level_53__r14c9', 'level_53__r2c2', 'level_53__r9c10', 'level_54__r10c5', 'level_54__r13c9',
-            'level_54__r16c8', 'level_54__r18c15', 'level_54__r18c19', 'level_54__r19c13', 'level_54__r1c8', 'level_54__r27c8', 'level_54__r8c11',
-            'level_54__r20c6', // ⛓ tile-k-bprime-lure: K-b′ cuts L54's jellyfish cell off r18c15
+        const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r2c6', 'level_51__r3c10', 'level_52__r0c7',
+            'level_52__r2c2', 'level_52__r5c10', 'level_53__r14c9', 'level_53__r2c2', 'level_53__r9c10',
+            'level_54__r18c15', 'level_54__r1c8', 'level_54__r27c8',
+            // ⛓ tile-k-bprime-lure: K-b′ cuts L54's jellyfish cell off r18c15
             'level_55', 'level_56', 'level_61__r13c12', 'level_63__r10c2', 'level_63__r6c15', 'level_63__r6c9',
             'level_93__r10c7', 'level_93__r5c7'];
         const SPHERE8_WEAPON_GATED = ['level_41__r4c15', 'level_41__r4c3', 'level_41__r7c15', 'level_42', 'level_57', 'level_58__r1c2',
-            'level_58__r1c4', 'level_58__r2c1', 'level_58__r2c5', 'level_58__r3c3', 'level_58__r4c1', 'level_58__r6c5', 'level_65__r0c2',
+            'level_58__r1c4', 'level_58__r2c5', 'level_58__r3c3', 'level_58__r4c1', 'level_58__r6c5', 'level_65__r0c2',
             'level_65__r0c8', 'level_65__r4c11', 'level_66__r5c4', 'level_66__r9c8', 'level_68__r1c1', 'level_68__r3c1'];
         // ⛓ rules-k-pursuit-resume: rule K + (b) cuts L72, L73, L74, L75 and L80's rooted half at their lavarunners' leashes:
         //   level_72 / level_74 / level_75 split into their members, L73 gains r4c4 / r5c7 / r8c2, L80's r6c4 is r6c5 now; every new
@@ -211,22 +211,22 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         //   r10c4, r10c6) and cut L71's L72-door pocket (+ r6c16, behind the same gate); L61's new pockets r5c10 / r6c12 are
         //   entered free from r0c7, so they are reached (none freed, none newly gated but r6c16).
         const SPHERE85_WEAPON_GATED = ['level_69', 'level_70', 'level_71__r0c6', 'level_71__r11c7', 'level_71__r14c12',
-            'level_71__r16c19', 'level_71__r6c16', 'level_72__r0c11', 'level_72__r10c8', 'level_72__r11c11', 'level_72__r11c6', 'level_72__r5c4',
-            'level_72__r6c17', 'level_72__r9c10', 'level_72__r9c12', 'level_72__r9c14', 'level_73__r0c4', 'level_73__r3c7',
+            'level_71__r16c19', 'level_71__r6c16', 'level_72__r0c11', 'level_72__r11c11', 'level_72__r11c6', 'level_72__r5c4',
+            'level_72__r6c17', 'level_73__r0c4',
             'level_73__r4c4', 'level_73__r5c7', 'level_73__r8c2', 'level_74__r1c7', 'level_74__r2c11', 'level_74__r2c2',
-            'level_74__r8c18', 'level_75__r0c4', 'level_75__r11c3', 'level_75__r11c5',
+            'level_74__r8c18', 'level_75__r0c4', 'level_75__r11c3',
             'level_75__r13c3', 'level_75__r3c3', 'level_80__r0c2', 'level_80__r6c5',
             // ⛓ rules-ap-chest-solid (re-merged by rules-remerge-chest): L80's r8c1 (the chest's one-tile sub-region) goes
             // ⛓ rules-k-exempt-fix: K charges the step off an exempt cell into a leash, so the doorways split off (none freed)
-            'level_72__r16c0', 'level_72__r2c10', 'level_73__r1c6', 'level_73__r2c3', 'level_73__r2c5', 'level_74__r8c1', 'level_75__r2c5'];
+            'level_72__r16c0', 'level_72__r2c10', 'level_73__r2c3', 'level_74__r8c1'];
         // ⛓ rules-lavatrap-neck: rule T splits L77 (level_77 -> r2c0 / r12c6 / r15c6) and L78 (+ r1c10, r3c1, r3c9, r4c4, r5c6,
         //   r6c9) at their lava traps' sealing discs; every new sub-region stays behind the same weapon gate (+8, none freed).
         // ⛓ rules-k-pursuit-resume: rule K re-cuts L78 (- r3c1, r4c4; + r3c12, r4c2, r5c12, r6c11, r8c8, r8c10) and L80's L79
         //   half (- r12c3; + r9c5, r12c4, r13c3 and the trap (2,14)'s own tile r14c2); none freed.
-        const SPHERE910_WEAPON_GATED = ['level_76', 'level_77__r12c6', 'level_77__r15c6', 'level_77__r2c0', 'level_78__r0c16',
-            'level_78__r0c2', 'level_78__r3c12', // ⛓ tile-pixel-pull-disc: the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions)
-            'level_78__r3c9', 'level_78__r4c2', 'level_78__r5c12',
-            'level_78__r5c6', 'level_78__r6c11', 'level_78__r6c9', 'level_78__r8c10', 'level_78__r8c8', 'level_79__r0c4',
+        const SPHERE910_WEAPON_GATED = ['level_76', 'level_77__r15c6', 'level_77__r2c0', 'level_78__r0c16',
+            'level_78__r0c2', // ⛓ tile-pixel-pull-disc: the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions)
+            'level_78__r4c2',
+            'level_79__r0c4',
             // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's discs: r8c4 and r13c3
             //   dissolve, r16c1 -> r17c2 (none freed)
             'level_79__r8c4', 'level_80__r12c4', 'level_80__r14c2', 'level_80__r17c2',
@@ -237,12 +237,15 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         const SPHERE102_WEAPON_GATED = ['level_100__r2c3', 'level_100__r4c10', 'level_101__r0c6', 'level_101__r4c2',
             'level_101__r4c9', 'level_102__r5c3', 'level_102__r5c9', 'level_103', 'level_104', 'level_105', 'level_106', 'level_82',
             // ⛓ tile-k-bprime-lure: level_98 -> r2c4 + r3c3 (K-b′ cuts L98 at its jellyfish)
-            'level_98__r2c4', 'level_98__r3c3', 'level_99__r2c4', 'level_99__r2c7', 'level_99__r6c12', 'level_99__r7c5', 'level_99__r8c10'];
+            'level_98__r2c4', 'level_98__r3c3', 'level_99__r2c4', 'level_99__r7c5'];
         // ⛓ tile-t-every-trap: rule T gates L108's discs: r11c8 splits off r14c8 (none freed)
         const SPHERE116_WEAPON_GATED = ['level_107', 'level_108__r11c8', 'level_108__r14c8', 'level_108__r2c0', 'level_108__r5c8', 'level_108__r8c8', 'level_109',
             'level_111', 'level_112__r0c7', 'level_112__r2c2', 'level_113', 'level_114'];
-        const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r2c2', 'level_115__r4c4', 'level_115__r5c1', 'level_115__r6c7',
-            'level_115__r8c2', 'level_115__r8c7', 'level_115__r9c4'];
+        const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r2c2', 'level_115__r4c4',
+            'level_115__r9c4'];
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would
+        //   project differently without them): 35 pruned names leave these sets (186 -> 151 unreached), the names of the 59 the
+        //   sets held; no surviving name joined or left them.
         expect(reachFromStart(REAL.filter((i) => !['Progressive Sword', 'Ghost Spear', 'Fire'].includes(i))))
             .toEqual({
                 unreached: [...RESTORED_REGIONS, ...RING2_WEAPON_GATED, ...SPHERE01_WEAPON_GATED, ...SPHERE45_WEAPON_GATED,

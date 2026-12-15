@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { loadPackStack } from '../contentPacks/contentPacks.js';
 import { PACK_CONCEPT_KINDS, createPackConcepts } from '../packConcepts/packConcepts.js';
+import { describeSubstrateIdUses } from '../../../scripts/test/substrateIdUses.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { CONCEPTS, ConceptContractError, assertRealisations, realisationsOf } from './concepts.js';
 import {
@@ -120,8 +121,8 @@ describe('⛔ browser-safe and nameless (the SOURCE, read)', () => {
         const src = readFileSync(join(HERE, 'contentRoles.js'), 'utf8');
         expect(src).not.toMatch(/from\s+['"]node:/);
         expect(src).not.toMatch(/substrateRegistry|reference\/registry|procgenDocs\/generated/);
-        const named = ids.filter((id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(src));
-        expect(named).toEqual([]);
+        // ⛓ a USE of an id, not the word: substrateIdUses.js says which
+        expect(describeSubstrateIdUses(src, ids)).toEqual([]);
     });
 });
 

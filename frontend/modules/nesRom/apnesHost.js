@@ -46,14 +46,15 @@ export const ROM_STATE = Object.freeze({
     BOOTING: 0, BOOT_WAIT: 1, AWAIT_ARRIVAL: 2, PLAYING: 3, EXIT_PENDING: 4, PARKED: 5, MENU: 6, VANILLA: 7,
 });
 export const CMD = Object.freeze({ ARRIVE: 1, PARK: 2, STAY: 3 });
-export const EVENT = Object.freeze({ EXIT_TAKEN: 1 });
+/** S9 (engine 0.9.0): CROSS_TAKEN = a step crossed into another region of a shared level world (arg = that region). */
+export const EVENT = Object.freeze({ EXIT_TAKEN: 1, CROSS_TAKEN: 2 });
 
 const bitBytes = (n) => (n + 7) >> 3;
 
 /**
  * @param {{ mem: {readMem: Function, writeMem: Function}, header: object, gateMode?: number,
  *           gateBits?: Uint8Array, onLocations?: (ids: number[]) => void,
- *           onExit?: (exitId: number) => void, onReset?: () => void }} o
+ *           onExit?: (exitId: number) => void, onCross?: (regionId: number) => void, onReset?: () => void }} o
  */
 export function createApnesHost(o) {
     const { mem, header: H } = o;
@@ -86,7 +87,8 @@ export function createApnesHost(o) {
         cmdSeq: 0,
         lastLocSeq: 0,
         pendingExit: 0,
-        answer: null, // the command answering pendingExit: { exit, cmd, arg }
+        pendingCross: 0, // S9: the region a crossing in flight goes to (answer ARRIVE(0) or STAY)
+        answer: null, // the command answering pendingExit / pendingCross: { exit, cross, cmd, arg }
         resets: 0,
         attaches: 0,
         ringWrites: 0,
@@ -110,6 +112,7 @@ export function createApnesHost(o) {
                 this.attached = false; // §7: a reset. Nothing on the server is undone.
                 this.resets += 1;
                 this.pendingExit = 0;
+                this.pendingCross = 0;
                 this.answer = null;
                 o.onReset?.();
             }
@@ -157,6 +160,10 @@ export function createApnesHost(o) {
                 this.pendingExit = arg;
                 this.answer = null;
                 o.onExit?.(arg);
+            } else if (type === EVENT.CROSS_TAKEN) {
+                this.pendingCross = arg;
+                this.answer = null;
+                o.onCross?.(arg);
             }
         },
 
@@ -214,8 +221,10 @@ export function createApnesHost(o) {
             wr(MB.cmd, cmd);
             this.cmdSeq = (this.cmdSeq + 1) & 0xFF;
             wr(MB.cmd_seq, this.cmdSeq);
-            if (this.pendingExit) this.answer = { exit: this.pendingExit, cmd, arg };
+            if (this.pendingExit) this.answer = { exit: this.pendingExit, cross: 0, cmd, arg };
+            else if (this.pendingCross) this.answer = { exit: 0, cross: this.pendingCross, cmd, arg };
             this.pendingExit = 0;
+            this.pendingCross = 0;
             return this.cmdSeq;
         },
         arrive(entrance) { return this.send(CMD.ARRIVE, entrance); },
@@ -253,14 +262,14 @@ export function createApnesHost(o) {
             if (rd(MB.event_seq) !== rd(MB.event_ack)) {
                 this.readEvent();
             } else if (st === ROM_STATE.EXIT_PENDING) {
-                const exit = rd16(MB.event_arg);
-                if (this.answer && this.answer.exit === exit) {
-                    this.pendingExit = exit;
+                const arg = rd16(MB.event_arg);
+                const cross = rd(MB.event_type) === EVENT.CROSS_TAKEN; // S9: a crossing in flight
+                const answered = this.answer && (cross ? this.answer.cross === arg : this.answer.exit === arg);
+                if (cross) this.pendingCross = arg; else this.pendingExit = arg;
+                if (answered) {
                     this.send(this.answer.cmd, this.answer.arg);
                     this.resent += 1;
-                } else {
-                    this.pendingExit = exit; // never answered: the caller answers it now
-                }
+                } // else never answered: the caller answers it now
             }
             this.pumpRing();
         },

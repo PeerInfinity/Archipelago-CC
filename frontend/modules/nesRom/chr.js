@@ -309,8 +309,10 @@ export function lookRecipes(input, built, frames = null) {
 
     // the exit and location cells, from the tables packWorld writes the EXIT / LOCATION overlays from (so the engine
     // sees the same cells); an exit wins, as in drawWorld (its location border is skipped on an exit)
-    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
-    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${c.room}|${c.x},${c.y}`));
+    // S9: a shared world's exits and locations are keyed by their AP region; its gates by the carrier (the world's name)
+    const carrierOf = (r) => input.carrier?.get(r) ?? r;
+    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${carrierOf(e.region)}|${e.x},${e.y}`));
+    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${carrierOf(c.room)}|${c.x},${c.y}`));
     const gateLook = new Map();
     for (const [room, list] of built.gatesByRoom) {
         const world = input.rooms.get(room);
@@ -326,20 +328,20 @@ export function lookRecipes(input, built, frames = null) {
     const roomOrder = built.manifest.regions.filter((r) => !r.retired).map((r) => r.name);
     const libOf = (itemId) => {
         for (const room of roomOrder) {
-            const lib = input.rooms.get(room)?.itemLib;
+            const lib = input.rooms.get(carrierOf(room))?.itemLib;
             if (lib && Object.prototype.hasOwnProperty.call(lib, itemId)) return lib;
         }
         return undefined;
     };
     const itemLook = new Uint8Array(built.manifest.items.length + 1);
     for (const it of built.manifest.items) {
-        if (it.retired) continue;
+        if (it.retired || it.event) continue; // S9: a latch event is never drawn (never a menu entry: planner ruling Q2)
         itemLook[it.id] = add(itemRecipe(it.name, libOf(it.name), frames, `item ${it.name}`), `item ${it.name}`);
     }
     const locationLook = new Uint8Array(built.manifest.locations.length + 1);
     for (const [name, cell] of built.locationCells) {
         if (!cell.item) continue;
-        const lib = input.rooms.get(cell.room)?.itemLib;
+        const lib = input.rooms.get(carrierOf(cell.room))?.itemLib;
         locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
     }
     // ⛓ S8 (⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2 "As described"): a world with blocks / buttons gets their looks,

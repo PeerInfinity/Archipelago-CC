@@ -37,7 +37,7 @@ const releaseIo = (patch = {}) => ({
     bytes: async (url) => { const b = new Uint8Array(readFileSync(new URL(url))); return patch.bytes ? patch.bytes(url, b) : b; },
     json: async (url) => JSON.parse(readFileSync(new URL(url), 'utf8')),
 });
-const ENGINE_BASE = `${pathToFileURL(ENGINE_DIR).href}/`;
+const ENGINE_BASE = `${pathToFileURL(process.env.NES_ENGINE_DIR || ENGINE_DIR).href}/`; // a local engine build before its gitlink moves
 const ROM_WORLDS = ['procgen_maze/AP_3', 'procgen_topdown/AP_1', 'concept_maze/AP_1'];
 
 const frameList = (frames) => (frames ? ['thing', 'gate', 'item'].flatMap((role) => [...frames[role]]

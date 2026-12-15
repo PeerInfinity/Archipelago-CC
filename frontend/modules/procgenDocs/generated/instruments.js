@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 166,
-            "count": 219,
+            "browser": 167,
+            "count": 220,
             "id": "probe"
         },
         {
@@ -264,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 551,
-        "browser": 238,
+        "blockStyle": 552,
+        "browser": 239,
         "cited": 301,
-        "files": 573,
+        "files": 574,
         "lineStyle": 22,
-        "withDocblock": 573,
-        "withFlags": 498
+        "withDocblock": 574,
+        "withFlags": 499
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -13374,6 +13374,55 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-crusher-press — ⛓⛓⛓ seedling-fidelity-searchgaps D-A: THE SOLVER BAITS L41's CRUSHER ONTO THE COVER'S BUTTON (`CONTACT_FIDELITY.crusherBaitPressGoal`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
             "path": "scripts/procgen/probe-seedling-crusher-press.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-crusherjam.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-crusherjam — ⛓ SEEDLING FIDELITY CRUSHERJAM (wave 76): A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID, ON THE GAME, AGAINST THE MODEL (`CONTACT_FIDELITY.crusherJamAware`).",
+            "path": "scripts/procgen/probe-seedling-crusherjam.mjs"
         },
         {
             "argvHelpers": [],

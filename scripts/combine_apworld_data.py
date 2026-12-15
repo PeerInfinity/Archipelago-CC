@@ -17,11 +17,16 @@ Usage:
 
 import argparse
 import json
+import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).parent
+sys.path.insert(0, str(SCRIPT_DIR.resolve().parent))
+
+from scripts.lib.ci_apworld_list import ci_apworld_ids, load_allowlist  # noqa: E402
+
 DATA_DIR = SCRIPT_DIR / "data"
 OUTPUT_DIR = SCRIPT_DIR / "output"
 
@@ -108,6 +113,11 @@ def main():
         type=Path,
         default=Path("custom_worlds_disabled"),
         help="Path to disabled apworlds directory"
+    )
+    parser.add_argument(
+        "--allowlist",
+        action="store_true",
+        help="Set `enabled` to the set CI installs (allowlisted and Stable in the mapping) instead of the files in custom_worlds/"
     )
     args = parser.parse_args()
 
@@ -209,6 +219,11 @@ def main():
                     "apworld_metadata": get_apworld_metadata(apworld_path),
                     "enabled": directory.name == "custom_worlds",
                 }
+
+    if args.allowlist:
+        ci_ids = ci_apworld_ids(mapping, load_allowlist())
+        for apworld_id, data in combined.items():
+            data["enabled"] = apworld_id.lower() in ci_ids
 
     # Create summary statistics
     stats = {

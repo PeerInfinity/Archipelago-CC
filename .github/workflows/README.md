@@ -233,6 +233,15 @@ therefore a manual local run at main with a ZIP: `docs/json/developer/procgen/cl
 
 **Purpose:** Fuzz testing for Universal Tracker integration.
 
+**Which code it tests.** A dispatch at `main` syncs the results branch
+`test-results-ut-fuzz-{mode}` from `origin/main` and tests that. A dispatch at any
+other ref (`gh workflow run test-ut-fuzz.yml --ref <branch> …`) tests the DISPATCHED
+commit, in a results branch of its own, `test-results-ut-fuzz-{mode}-<ref>` (the ref
+with characters outside `A-Za-z0-9._-` turned into `-`), so a slice's gate run never
+tests main's code or writes main's results. `test-ut-fuzz-single-game.yml`'s
+`update_main_results` follows the same naming. The per-ref branches are bot results:
+delete them once the slice has landed.
+
 **Inputs:**
 | Input | Type | Default | Description |
 |-------|------|---------|-------------|
