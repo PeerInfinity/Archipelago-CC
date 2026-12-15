@@ -285,7 +285,9 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
         Falls back to the next mode if the current one fails.
         """
         if getattr(connected_cls, "disable_ut", False):
-            self.log_to_tab("World Author has requested UT be disabled on this world, please respect their decision")
+            disabled_label: str = "World Author has requested UT be disabled on this world, please respect their decision"
+            self.set_page(TrackerLogLine(disabled_label, "", TrackerLogLineGroup.UT_ERROR))
+            self.tracker_disabled = True
             return
 
         self._log_debug("initalize_tracker_core", {
@@ -357,7 +359,7 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
         """
         Update tracker state with extension support.
 
-        Layers the fork's testing/tracking features on top of upstream v0.2.32's
+        Layers the fork's testing/tracking features on top of upstream v0.3.9's
         TrackerLogLine logging+sorting system. The structure mirrors the base
         TrackerCoreBase.updateTracker; the fork-specific hooks are marked "[fork]":
         - lenient invalid-item handling in sphere_log_mode (warn vs. raise)
@@ -368,6 +370,8 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
         sort_log_lines / log_all_to_tab; tracking correctness (callback_list ->
         in_logic_locations, what the UT fuzz comparison uses) is unaffected by it.
         """
+        if self.tracker_disabled:
+            return CurrentTrackerState.init_empty_state() #Return nop
         if self.player_id is None or self.multiworld is None:
             self.logger.error("Player YAML not installed or Generator failed")
             error_label: str = f"Check Player YAMLs for error; Tracker {UT_VERSION} for AP version {__version__}"
