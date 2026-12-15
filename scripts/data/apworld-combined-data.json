@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "created": "2026-12-15T03:02:25.976454+00:00",
+    "created": "2026-12-15T03:46:04.336840+00:00",
     "sources": {
       "test_results": "scripts/output/spoiler-minimal/test-results.json",
       "mapping": "scripts/data/apworld-spreadsheet-mapping.json"
@@ -8,8 +8,8 @@
   },
   "statistics": {
     "total_apworlds": 789,
-    "enabled": 31,
-    "disabled": 758,
+    "enabled": 29,
+    "disabled": 760,
     "with_spreadsheet_data": 639,
     "with_test_results": 76,
     "by_status": {
@@ -2651,7 +2651,7 @@
       },
       "test_results": null,
       "apworld_metadata": null,
-      "enabled": true
+      "enabled": false
     },
     "crabchampions": {
       "apworld_id": "crabchampions",
@@ -5155,7 +5155,7 @@
       },
       "test_results": null,
       "apworld_metadata": null,
-      "enabled": true
+      "enabled": false
     },
     "gnosia": {
       "apworld_id": "gnosia",

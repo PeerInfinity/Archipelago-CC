@@ -68,15 +68,14 @@ def install_world_silent(world, repositories):
 
 
 def select_install_all(apworlds, bundled, matches_status_filter, include_after_dark, include_manuals, allowlist):
-    """The worlds --install-all installs. An allowlisted after_dark world passes because it is named on the
-    allowlist; every other one still needs --include-after-dark."""
-    allowed = allowlist or {}
+    """The worlds --install-all installs. after_dark worlds need --include-after-dark, and never install with
+    the allowlist."""
     selected = []
     for world in apworlds:
         latest = world['latest_version']
         if world['installed'] or latest is None or world['sort'] == bundled or not matches_status_filter(world):
             continue
-        if world.get('after_dark') and not include_after_dark and latest.id.lower() not in allowed:
+        if world.get('after_dark') and (allowlist is not None or not include_after_dark):
             continue
         if world['title'].lower().startswith('manual_') and not include_manuals:
             continue
@@ -231,7 +230,7 @@ def main():
     from worlds.apworld_manager import RepoWorld
 
     # Configure settings for what to show
-    if args.include_after_dark or allowlist is not None:  # listed here, filtered by select_install_all
+    if args.include_after_dark:
         RepoWorld.settings.show_after_dark = True
     if args.include_manuals:
         RepoWorld.settings.show_manuals = True

@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import csv
 import hashlib
 import io
 import json
@@ -18,6 +19,7 @@ from scripts.lib import ci_apworld_list as lists
 
 ROOT = Path(__file__).resolve().parent.parent
 MAPPING = ROOT / "scripts" / "data" / "apworld-spreadsheet-mapping.json"
+SHEET = ROOT / "docs" / "json" / "archipelago-games-sheet" / "playable_worlds.csv"
 COMBINED = ROOT / "scripts" / "data" / "apworld-combined-data.json"
 WORKFLOWS = ("test-all-sequential.yml", "test-ut-fuzz.yml", "test-spoiler-fuzz.yml")
 
@@ -36,6 +38,16 @@ class TestCommittedLists(unittest.TestCase):
     def test_every_allowlisted_apworld_is_stable_in_the_mapping(self):
         self.assertTrue(self.allowlist)
         self.assertEqual(lists.ci_apworld_ids(self.mapping, self.allowlist), set(self.allowlist))
+
+    def test_no_allowlisted_game_is_18_plus_in_the_sheet(self):
+        # The mapping does not carry the column, so this reads the sheet snapshot the mapping was made from
+        with open(SHEET, encoding="utf-8", newline="") as f:
+            rows = list(csv.reader(f))
+        header = generate_apworld_mapping.find_header_row(rows)
+        column = next(i for i, cell in enumerate(rows[header]) if cell.startswith("18+"))
+        adult = {row[0].strip(): row[column] for row in rows[header + 1:]}
+        marks = {entry["game"]: adult.get(entry["game"]) for entry in self.allowlist.values()}
+        self.assertEqual({game: mark for game, mark in marks.items() if mark != "FALSE"}, {})
 
     def test_combined_data_enables_exactly_the_ci_set(self):
         combined = json.loads(COMBINED.read_text(encoding="utf-8"))["apworlds"]
@@ -164,8 +176,9 @@ class TestInstallSelection(unittest.TestCase):
             worlds, -10, lambda w: True, include_after_dark, False, allowlist)
         return [w["latest_version"].id for w in chosen]
 
-    def test_only_an_allowlisted_after_dark_world_passes(self):
-        self.assertEqual(self.select({"listed": {}}), ["listed", "plain"])
+    def test_an_after_dark_world_never_installs_with_the_allowlist(self):
+        self.assertEqual(self.select({"listed": {}, "plain": {}}), ["plain"])
+        self.assertEqual(self.select({"listed": {}, "plain": {}}, include_after_dark=True), ["plain"])
 
     def test_without_the_allowlist_after_dark_still_needs_its_flag(self):
         self.assertEqual(self.select(None), ["plain"])

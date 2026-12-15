@@ -1,5 +1,5 @@
 {
-  "description": "Community apworlds that the CI apworld workflows install. A game is listed when the community spreadsheet marks it Stable and the game itself is free: open-licence, freeware, made for Archipelago, or non-commercial-only.",
+  "description": "Community apworlds that the CI apworld workflows install. A game is listed when the community spreadsheet marks it Stable and not 18+, and the game itself is free: open-licence, freeware, made for Archipelago, or non-commercial-only.",
   "basis_groups": {
     "open": "The game has an open licence.",
     "A": "The game is freeware; no redistribution grant was found.",
@@ -16,12 +16,10 @@
     {"game": "Build a Jetpack", "apworld_id": "build_a_jetpack", "basis": "C"},
     {"game": "Candy Box 2", "apworld_id": "candybox2", "basis": "open"},
     {"game": "ChecksMate (Chess)", "apworld_id": "checksmate", "basis": "open"},
-    {"game": "Cowtastic Cafe", "apworld_id": "cowtastic_cafe", "basis": "A"},
     {"game": "Dracomino", "apworld_id": "dracomino", "basis": "C"},
     {"game": "Door to Door Door Salesman", "apworld_id": "dtdds", "basis": "A"},
     {"game": "Elementipelago", "apworld_id": "elementipelago", "basis": "open"},
     {"game": "FNAF World", "apworld_id": "fnafw", "basis": "A"},
-    {"game": "GLYPHS", "apworld_id": "glyphs", "basis": "A"},
     {"game": "Iji", "apworld_id": "iji", "basis": "A"},
     {"game": "Isles of Trials", "apworld_id": "isles_of_trials", "basis": "C"},
     {"game": "Jigsaw Puzzle for Archipelago", "apworld_id": "jigsaw", "basis": "B"},
