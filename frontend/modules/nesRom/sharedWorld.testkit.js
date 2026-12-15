@@ -37,6 +37,20 @@ export function payloadItemNames(payload) {
     return out;
 }
 
+/** The largest count a payload's rules ask of each item (`Has` with `count`; 1 when it names none): `Map<name, count>`. */
+export function payloadItemCounts(payload) {
+    const out = new Map([...payloadItemNames(payload)].map((n) => [n, 1]));
+    const walk = (rule) => {
+        if (!rule || typeof rule !== 'object') return;
+        const name = rule.args?.item_name;
+        if (typeof name === 'string') out.set(name, Math.max(out.get(name) ?? 1, rule.args.count ?? 1));
+        for (const c of rule.children ?? []) walk(c);
+    };
+    for (const e of Object.values(payload.obstacleLib ?? {})) walk(e.clear_rule);
+    for (const a of Object.values(payload.action_lib ?? {})) walk(a.rule);
+    return out;
+}
+
 /** The regions of a level (sidecar keys `level` or `level__*`) in sidecar order, and its carrier (the one with a payload). */
 export function levelRegions(rules, level, player = '1') {
     const sc = rules.preset_sidecars[player];
