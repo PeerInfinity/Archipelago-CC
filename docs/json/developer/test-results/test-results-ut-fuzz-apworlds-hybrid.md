@@ -6,7 +6,7 @@
 
 [📖 Learn about fuzz tests](../tests/test-fuzz.md)
 
-**Generated:** 2026-06-28 18:30:50 UTC
+**Generated:** 2026-12-15 05:05:35 UTC
 
 **Source Data Created:** 2026-06-28T18:30:22.561359+00:00
 
