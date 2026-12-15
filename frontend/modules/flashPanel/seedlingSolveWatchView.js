@@ -29,7 +29,7 @@ import { tileIndex, tileShade } from './seedlingSolveProgress.js';
 import { HANDOVER_TEXTS } from './seedlingSolveHandover.js';
 
 const MAP_WIDTH = 288;
-/** How long the map keeps the tallest room's height after a smaller one is drawn (ms): short solves step room to room. */
+/** How long the map and the text rows keep their tallest height after a smaller one is drawn (ms): short solves step fast. */
 export const MAP_HEIGHT_HOLD_MS = 3000;
 const MAP_BACKGROUND = '#0a0a0a';
 const ACCENT = '#e94560';
@@ -97,6 +97,8 @@ export class SolveWatchView {
         this.held = false;
         this.memories = memories;
         this._mapHold = { height: 0, until: 0 };
+        /** text row -> `{height, until}`: the tallest it was lately (its text wraps differently from solve to solve) */
+        this._rowHold = new Map();
         this.now = now;
         this.scheduleRender = frame;
         this.state = null;
@@ -257,6 +259,24 @@ export class SolveWatchView {
         this._renderSource();
         this._renderCaption();
         this._holdMapHeight(this._mapHeight ?? 0);
+        this._holdRows();
+    }
+
+    /** Every text row keeps the tallest height it had in the last moments (one layout read for all of them). */
+    _holdRows() {
+        const rows = [this.position, this.source, this.sub, this.steps, this.nowLine, this.barCap, this.caption, this.legend];
+        const base = new Map([[this.position, '2.7em'], [this.source, '1.35em'], [this.sub, '1.35em'], [this.caption, '1.35em']]);
+        for (const r of rows) r.style.minHeight = this._steady ? base.get(r) ?? '' : r === this.position ? '2.7em' : '';
+        if (!this._steady) { this._rowHold.clear(); return; }
+        const at = this.now();
+        const heights = rows.map((r) => r.offsetHeight);
+        rows.forEach((r, i) => {
+            const height = heights[i];
+            if (!(height > 0)) return;
+            let hold = this._rowHold.get(r);
+            if (!hold || height >= hold.height || at >= hold.until) { hold = { height, until: at + MAP_HEIGHT_HOLD_MS }; this._rowHold.set(r, hold); }
+            if (hold.height > height) r.style.minHeight = `${hold.height}px`;
+        });
     }
 
     _renderSource() {
@@ -316,6 +336,7 @@ export class SolveWatchView {
         this._renderEffort(effortOf(s, this.memory), h.phase);
         this._renderMap(h.phase);
         this._renderCaption();
+        this._holdRows();
     }
 
     _renderSteps(steps) {
@@ -331,7 +352,7 @@ export class SolveWatchView {
             span.className = 'flash-panel-solve-step';
             this.steps.append(span);
         }
-        this.steps.style.display = steps.length ? 'flex' : 'none';
+        this.steps.style.display = steps.length || this._steady ? 'flex' : 'none';
     }
 
     _renderWhy(why) {

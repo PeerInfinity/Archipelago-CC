@@ -504,7 +504,12 @@ export class SolveProgressView {
         const listening = before >= 0 && this.feed.subscribed === before;
         this.handover.aheadEvent(e, { listening });
         this._sync();
-        this.onTick?.();
+        // the chain tells of a discard or a crossing BEFORE it moves its own entries: the lines are read at the next frame
+        this.scheduleRender(() => {
+            if (!this.feed.isOpen) return;
+            this._sync();
+            this.onTick?.();
+        });
     }
 
     /** ⛓ UI HANDOVER — what the line above the headline reads (`seedlingSolveHandover.handoverLine`'s `info`). */

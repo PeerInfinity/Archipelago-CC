@@ -7,7 +7,7 @@
  *
  * DOM-free, so node's rows pin it whole. `createSolveHandover()` hears every feed note (`note`), the solve-ahead chain's
  * events (`aheadEvent`) and, on every read, the FACTS of the moment (`facts`, all optional; null = not known):
- *   `{chain: {goals, entries, state, stopReason} | null, liveBusy, aheadBusy, aheadSolveId, roomLevel}`.
+ *   `{chain: {goals, entries, state, stopReason} | null, liveBusy, liveSolveId, aheadBusy, aheadSolveId, roomLevel}`.
  * It answers two selections:
  *  - **following** (the default): the solve running now, in any room; two at once = the bot's room wins; nothing running
  *    = the last solve that ended. A cancelled solve (its service is no longer busy, and no final note came) is neither.
@@ -76,8 +76,12 @@ export function stateLevel(state) {
     return null;
 }
 
-/** Is this state a solve still running? `busy` false = its service has nothing in flight (it was cancelled). */
-const running = (state, busy) => !!state?.snapshot && !state.final && busy !== false;
+/**
+ * Is this state a solve still running? `busy` false = its service has nothing in flight, and another `id` = the service
+ * went on to another solve: it was cancelled (a cancelled solve sends no final note).
+ */
+const running = (state, busy, id) => !!state?.snapshot && !state.final && busy !== false
+    && (!Number.isInteger(id) || state.solveId === id);
 
 /**
  * ⛓ THE COUNT — where the solver stands on the bot's route, off the chain's `goals` / `entries` (`solveAheadCore`):
@@ -189,10 +193,10 @@ export function createSolveHandover({ now = () => Date.now() } = {}) {
 
     /** FOLLOWING — the state to show. */
     function pick(facts) {
-        if (running(live, facts?.liveBusy)) return live;
+        if (running(live, facts?.liveBusy, facts?.liveSolveId)) return live;
         if (waits(facts) && !follow.recorded) return EMPTY;
         if (unheardFrom(facts) !== null) return EMPTY;
-        if (running(aheadNow, facts?.aheadBusy)) return aheadNow;
+        if (running(aheadNow, facts?.aheadBusy, facts?.aheadSolveId)) return aheadNow;
         return last.state;
     }
 
@@ -215,7 +219,8 @@ export function createSolveHandover({ now = () => Date.now() } = {}) {
         if (from !== null) return HANDOVER_TEXTS.unrecordedSolving(from);
         if (shown !== last.state) return '';
         if (last.unrecorded) return HANDOVER_TEXTS.unrecordedSolved(last.unrecorded.from, last.unrecorded.ticks);
-        if (facts?.liveBusy === true || facts?.aheadBusy === true) return '';
+        // `solving`: the chain starts its next solve within a poll of the last one's end (or is done): not "nothing"
+        if (facts?.liveBusy === true || facts?.aheadBusy === true || facts?.chain?.state === 'solving') return '';
         const l = stateLevel(shown);
         const room = facts?.roomLevel;
         return shown.final && l !== null && Number.isInteger(room) && l !== room ? HANDOVER_TEXTS.lastSolve(l) : '';

@@ -1604,10 +1604,10 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
             expect(t.line.text.textContent).toMatch(/^1 ahead · Planning a route on level 46 /);
             // held: a later ahead note moves the line under the game only
             t.ahead.emit({ solveId: 5, snapshot: t.snap(46, 2, true), final: true });
-            t.facts.aheadBusy = false;
+            Object.assign(t.facts, { aheadBusy: false, chain: { ...chain('ready', 'ready', 'ready'), state: 'done' } });
             t.run();
             expect(t.watch.state.request.level).toBe(39);
-            expect(t.line.text.textContent).toMatch(/^1 ahead · ✓ Solved/);
+            expect(t.line.text.textContent).toMatch(/^2 ahead · ✓ Solved/);
             t.watch.setHeld(false);
             t.run();
             expect(t.watch.state.request.level).toBe(46);
@@ -1696,6 +1696,37 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
             t.watch._invalidate();
             t.run();
             expect(t.watch.caption.textContent).toBe('');
+        } finally { t.restore(); }
+    });
+
+    it('a DISCARD is told before the chain drops its entries: the first line is read after it has', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            Object.assign(t.facts, { chain: chain('ready', 'ready', 'ready'), liveBusy: false, aheadBusy: false });
+            t.run();
+            t.room.level = 40;
+            t.view.onAheadEvent({ type: 'mismatch', level: 40, solveId: 5, fromLevel: 39, fields: ['live.digest'] });
+            Object.assign(t.facts, { chain: { goals: goals.slice(1), entries: [], state: 'waiting-live', stopReason: null }, liveBusy: true });
+            t.run();
+            expect(t.watch.position.textContent).toBe('Solving the bot\'s level (40) now. The bot is waiting.');
+            expect(t.line.text.textContent).toMatch(/^0 ahead/);
+        } finally { t.restore(); }
+    });
+
+    it('STEADY, the text rows: a row that wrapped keeps its height for a moment, then lets go', () => {
+        const t = handoverSetup();
+        try {
+            t.facts.chain = chain('ready', 'solving');
+            let tall = 40;
+            Object.defineProperty(t.watch.sub, 'offsetHeight', { configurable: true, get: () => tall });
+            t.watch.tick();
+            tall = 17;
+            t.watch.tick();
+            expect(t.watch.sub.style.minHeight).toBe('40px');
+            t.watch.now = () => 10000;
+            t.watch.tick();
+            expect(t.watch.sub.style.minHeight).toBe('1.35em');
         } finally { t.restore(); }
     });
 

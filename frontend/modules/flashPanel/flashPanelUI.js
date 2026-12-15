@@ -909,9 +909,11 @@ export class FlashPanelUI {
   /** ⛓ FOLLOW THE SOLVER — the facts the Solver section reads on every draw (`seedlingSolveHandover.js`; read only). */
   _solverFacts() {
     const a = this._aheadChain();
+    const live = this._solveServices();
     return {
       chain: a ? { goals: a.goals, entries: a.entries, state: a.state, stopReason: a.stopReason } : null,
-      liveBusy: anySolving(this._solveServices()),
+      liveBusy: anySolving(live),
+      liveSolveId: live.find((s) => s.busy === true)?.currentSolveId ?? null,
       aheadBusy: a?.aheadService?.busy === true,
       aheadSolveId: a?.aheadService?.currentSolveId ?? null,
       roomLevel: this._roomLevel(),

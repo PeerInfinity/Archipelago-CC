@@ -218,6 +218,27 @@ describe('⛓ FOLLOWING the solver — which solve is shown, and the line under 
         expect(h.shown(F()).solveId).toBe(7);
     });
 
+    it('an ahead solve CANCELLED and followed by another: the cancelled one is not shown while the new one has no note yet', () => {
+        const h = aheadRig();
+        const f = F({ aheadBusy: true, aheadSolveId: 6 });
+        h.aheadEvent(solving(50, 6, 39), { listening: true });
+        expect(h.shown(f).solveId).toBe(7);
+        expect(h.line(f)).toBe('');
+        h.note(note(AHEAD, 6, 50, 1, { ahead: true }));
+        expect(stateLevel(h.shown(f))).toBe(50);
+        h.note(note(LIVE, 8, 39, 1));   // and the same for the live service
+        expect(h.shown(F({ liveBusy: true, liveSolveId: 9, aheadBusy: false })).solveId).toBe(7);
+    });
+
+    it('between two ahead solves (the chain still solving) the line never says "Nothing is being solved now."', () => {
+        const h = aheadRig();
+        h.note(note(AHEAD, 5, 46, 2, { final: true, ahead: true }));
+        const at = (state) => h.line(F({ chain: { goals: [], entries: [], state } }));
+        expect(at('solving')).toBe('');
+        expect(at('done')).toBe('Last solve: level 46. Nothing is being solved now.');
+        expect(at('stopped')).toBe('Last solve: level 46. Nothing is being solved now.');
+    });
+
     it('adopting an ENDED ahead plan changes nothing shown, and "Solved ahead while…" is not written', () => {
         const h = aheadRig();
         h.note(note(AHEAD, 5, 46, 2, { final: true, ahead: true }));
