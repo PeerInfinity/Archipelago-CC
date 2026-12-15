@@ -25,8 +25,9 @@ from unittest import mock
 
 import worlds  # noqa: F401  (registers every world, the tracker included)
 from worlds.AutoWorld import AutoWorldRegister
-from worlds.tracker import TrackerException
+from worlds.tracker import DeferredEntranceMode, TrackerException
 from worlds.tracker.TrackerCore import TrackerCore
+from worlds.tracker.TrackerCoreBase import TrackerLogLineGroup
 
 GAME = "APQuest"  # kept registered under pytest by conftest.py
 SLOT = "Player1"
@@ -59,10 +60,21 @@ class TrackerExceptionModesTest(unittest.TestCase):
         self.core = TrackerCore(logging.getLogger("UTTest"), False, False)
         self.core.use_tracking_mode_config = False
         self.core.set_slot_params(GAME, 1, SLOT, 0)
+        # UT's host settings require an existing Players folder (CI has none): give the
+        # core its own, with every log-line group sorted, as _set_host_settings would.
+        self._players = tempfile.TemporaryDirectory()
+        self.addCleanup(self._players.cleanup)
+        priorities = {group.value: 0 for group in TrackerLogLineGroup}
+        priorities.update({"error": -1, "other": 1, "ut_status": 2})
+        host = (self._players.name, "Both", False, False, DeferredEntranceMode.default, False,
+                priorities, "location")
+        p = mock.patch.object(TrackerCore, "_set_host_settings", return_value=host)
+        p.start()
+        self.addCleanup(p.stop)
         # what run_generator would have set; tests that skip it still need it
         (_, self.core.output_format, self.core.hide_excluded, self.core.use_split,
          self.core.enforce_deferred_connections, self.core.enable_glitched_logic,
-         self.core.sorting_priorities, self.core.sorting_method) = self.core._set_host_settings()
+         self.core.sorting_priorities, self.core.sorting_method) = host
         # every mode is tried in this order unless a test says otherwise
         self._config = mock.patch.object(TrackerCore, "_load_tracking_mode_config", return_value=None)
         self._config.start()
