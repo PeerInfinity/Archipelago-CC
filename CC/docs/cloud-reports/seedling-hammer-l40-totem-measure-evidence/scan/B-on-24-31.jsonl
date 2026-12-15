@@ -1,0 +1,8 @@
+{"scan":"B","arm":"WBA-on","k":24,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":60196}
+{"scan":"B","arm":"WBA-on","k":25,"rearrival":{"ok":false,"kind":"hold-in-bomb-reach(MOVING_WAIT)","ticks":null,"hits":null,"deaths":null,"msg":"apitem (64,144) contact -> hold: the hold stands still for up to 131 tick(s) at (167.61712743059934,136.06187691922733), inside bombpusher@112,128's 256 px reach — a Bomb's Explosion at (168,135) 48 tick(s) into the wait — a player standing within 256 px of a ","work":[642,2561],"retried":true},"ms":69418}
+{"scan":"B","arm":"WBA-on","k":26,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":46740}
+{"scan":"B","arm":"WBA-on","k":27,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":47890}
+{"scan":"B","arm":"WBA-on","k":28,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":45991}
+{"scan":"B","arm":"WBA-on","k":29,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":46771}
+{"scan":"B","arm":"WBA-on","k":30,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":45876}
+{"scan":"B","arm":"WBA-on","k":31,"rearrival":{"ok":true,"kind":"solved","ticks":1889,"hits":0,"deaths":0,"msg":null,"work":[642,2008],"retried":true},"ms":46312}

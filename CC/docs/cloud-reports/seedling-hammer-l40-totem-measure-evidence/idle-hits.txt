@@ -1,0 +1,2 @@
+B (re-arrival, k from boot): standing still from k=0, first hit/death at idle tick none within 90 
+C (continuation, k from flag 7): standing still from k=0, first hit/death at idle tick 71 {"t":1506,"level":40,"source":"bomb","id":"bombpusher@112,128#5","hits":1,"hitsMax":3,"died":false,"shake":5,"knockback":{"dx":-3.867032336937227,"dy":0,"landed":{"x":true,"y":false}}}
