@@ -1,0 +1,29 @@
+ask 49: identity 0de513f8324ed3141f4075c6769c; stagingDigest 1155988abb9c95196e6792649fb0; seamTime 86420; perTick 0
+ask 50: identity 1fc1953a921edb02837e9043ff78; stagingDigest 1155988abb9c95196e6792649fb0; seamTime 86420; perTick 1439
+ask 51: identity 189a6273dd5f320c55462f18519d == firstRequestDigest; stagingDigest 04a37b1ef152ad0c235bb444bdbc == record.stagingDigest; seamTime 87880; perTick 0
+ask 52: identity 07909946cab32f0b5b1b3d10a67f; stagingDigest 04a37b1ef152ad0c235bb444bdbc == record.stagingDigest; seamTime 87880; perTick 0
+record: firstRequestDigest 189a6273dd5f320c55462f18519d stagingDigest 04a37b1ef152ad0c235bb444bdbc clock 87880
+MATCH ask 49 verdict: ok=true ticks=1449 work=2066 hits={"hits":0,"deaths":0} (recorded ok=true ticks=1449)
+MATCH ask 50 verdict: ok=false ticks=- work=204 hits=null (recorded ok=false ticks=null)
+   message[0..600] in console line 0; whole message in console line 0; len 1151
+   head: solverBot(js-runtime-L40-location) apitem (64,144) contact -> hold stance (wandlock@176,208) -> break stance (breakablerock@176,128) -> kill (spinner@192,128) by press: every key set — the plan's own and 5 alternative(s)
+MATCH ask 51 verdict: ok=false ticks=- work=642 hits=null (recorded ok=false ticks=null)
+   message[0..600] in console line -1; whole message in console line -1; len 438
+   head: solverBot(js-runtime-L40-location): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site before solverBot(js-runtime-L40-location) apitem (64,144) contact's corridor (attempt 1) — the segment's own
+MATCH ask 52 verdict: ok=false ticks=- work=2561 hits=null (recorded ok=false ticks=null)
+   message[0..600] in console line 2; whole message in console line 2; len 850
+   head: solverBot(js-runtime-L40-location) apitem (64,144) contact -> hold: the hold stands still for up to 131 tick(s) at (167.88102975116135,135.24945805128786), inside bombpusher@112,128's 256 px reach — a Bomb's Explosion at
+DIFF  ask 49 plan keys[0..n) vs ask 50 perTick: {"i":1434,"plan":"down+left","perTick":""}
+MATCH ask 49 plan equips vs ask 50 equips: [[593,1],[843,0]] vs [[593,1],[843,0]]
+MATCH staging 49 == staging 50: 
+DIFF  replay to t1439 vs ask 50 live.digest: 
+  got  {"L":40,"s":{"x":281.18887167308526,"y":214.486220659476,"vx":-0.20380592228744088,"vy":0.20380592228744088,"hitX":null,"hitY":null,"terrain":18,"hazard":{"onIce":false,"onWaterfall":false,"inWater":false,"inLava":false},"drown":{"timer":0,"drowning":false},"swim":null,"latched":{},"transition":null,"fall":null,"direction":2},"t":1439,"d":0,"p":0,"tr":0,"c":[{"id":"bob@320,112","tag":"bob","x":332
+  want {"L":40,"s":{"x":282.7888716730853,"y":212.88622065947604,"vx":-0.2038059222874409,"vy":0.2038059222874409,"hitX":null,"hitY":null,"terrain":18,"hazard":{"onIce":false,"onWaterfall":false,"inWater":false,"inLava":false},"drown":{"timer":0,"drowning":false},"swim":null,"latched":{},"transition":null,"fall":null,"direction":2},"t":1439,"d":0,"p":0,"tr":0,"c":[{"id":"bob@320,112","tag":"bob","x":332.
+row at continuation {"level":40,"x":281.18887167308526,"y":214.486220659476} recorded {"level":40,"x":282.7888716730853,"y":212.88622065947604,"deaths":0}
+MATCH ask 50 request.live.digest == ask 50 live.digest: 
+perTick tail from 1434: ["·","·","·","·","·"]; plan from there: ["left+down","left+down","right+up","left+down","right+up","left+down","·","·","·","·","right","·","·","·","·"]
+MATCH replayTape(ask 50 perTick) vs ask 50 live.digest: identical (byte-for-byte runDigest)
+flag 7 (40:7) first in earnedClears after tick 1434 [{"level":40,"tag":7,"by":"buttonroom@272,208","t":1434}] keys: scratchPersistence,scratchClears,addTimedClears,appliedTimedClears,earnedClears,stagedDamage,bankedClears
+MATCH ask 49: fresh staging run vs live.digest (seam.time 86420, boot {"level":40,"x":480,"y":896})
+MATCH ask 51: fresh staging run vs live.digest (seam.time 87880, boot {"level":40,"x":480,"y":896})
+MATCH ask 52: fresh staging run vs live.digest (seam.time 87880, boot {"level":40,"x":480,"y":896})
