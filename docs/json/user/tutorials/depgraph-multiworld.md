@@ -32,7 +32,7 @@ The next steps happen in a terminal, in your Archipelago folder (a source checko
    ```
    python MultiServer.py output/AP_<seed>.zip
    ```
-5. Open the **Console** tab, check the **Server Address** says `ws://localhost:38281`, and press **Connect**. When it asks for your slot name, type **Tutorial**. The status turns to *Connected*.
+5. Open the **Console** tab, check the **Server Address** says `ws://localhost:38281`, and press **Connect**. When it asks for your slot name, type **Tutorial**. If the browser asks to let this site reach your local network, choose **Allow**. The status turns to *Connected*.
 
 ## Play
 
