@@ -11,7 +11,8 @@
  * maze's own planner over the maze's own worlds; nothing here reads the packed bytes.
  */
 import { findPath, stepsToInputs } from '../../frontend/modules/mazeRoom/mazeAutopather.js';
-import { exitArrival, INPUT_OF } from './jsReference.mjs';
+import { exitArrival, INPUT_OF, worldOfRegion } from './jsReference.mjs';
+import { sharedWorldOwnerAt } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 
 /** `[{ location, item, sphere }]` in sphere-log order (spheres with no location are skipped). */
 export function sphereOrder(rules, player = '1') {
@@ -38,13 +39,13 @@ const key = (a) => `${a.room}@${a.x},${a.y}`;
  * Inputs (packedStepper numbers) from `at` = {room, x, y} to the cell of `locationName`.
  * Returns `{ inputs, rooms }` or null when no route exists with this inventory.
  */
-export function planLeg(rooms, at, locationName, inventory) {
+export function planLeg(rooms, at, locationName, inventory, carrier = null) {
     const opts = { inventory, excludeOtherExits: true };
     const parent = new Map([[key(at), null]]);
     const queue = [at];
     for (let head = 0; head < queue.length; head++) {
         const node = queue[head];
-        const world = rooms.get(node.room);
+        const world = worldOfRegion(rooms, carrier, node.room); // S9: a shared world's region walks its carrier's world
         const here = { x: node.x, y: node.y };
         const toLoc = findPath(world, here, { kind: 'location', locationName }, opts);
         if (toLoc) {
@@ -62,7 +63,9 @@ export function planLeg(rooms, at, locationName, inventory) {
             if (e.x === node.x && e.y === node.y) continue; // standing on it: no step, no crossing
             const p = findPath(world, here, { kind: 'exit', exitId }, opts);
             if (!p || p.length === 0) continue;
-            const a = exitArrival(rooms, node.room, e);
+            // S9: in a shared world the exit tile belongs to the region owning its cell (the walk crosses into it first)
+            const from = world.sharedWorld ? (sharedWorldOwnerAt(world, e.x, e.y) ?? node.room) : node.room;
+            const a = exitArrival(rooms, from, e, carrier);
             const k = key(a);
             if (parent.has(k)) continue;
             parent.set(k, { from: key(node), fromRoom: node.room, inputs: stepsToInputs(p.steps) });
