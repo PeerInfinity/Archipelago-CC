@@ -772,6 +772,12 @@
             "_comment": "nes-maze-rom S6b: a saved settingsManager write of the view setting (what the Settings panel does) shows the notice and switches nothing; writing js back removes it. Rides `fast`."
         },
         {
+            "id": "nes-maze-scrolling-room",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11 (owed from S10): view = nes on seedling_atlas_maze AP_1, whose start room is bigger than the screen. A walk with the panel's keys moves the view both ways; the cell the app reads is the packed stepper's after every step, and the canvas is the start's picture moved by the view's own move. Each press waits for data-rom-ready. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
