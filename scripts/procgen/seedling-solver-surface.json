@@ -1071,10 +1071,10 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 144,
+        "solverBot.js": 145,
         "wandChaserWindow.js": 2
       },
-      "sites": 202,
+      "sites": 203,
       "seen": "both",
       "via": [
         "direct",
@@ -1255,10 +1255,10 @@
         "bulbPlacement.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 195,
+        "solverBot.js": 199,
         "strikePolicy.js": 2
       },
-      "sites": 231,
+      "sites": 235,
       "seen": "both",
       "via": [
         "direct",
@@ -1296,7 +1296,7 @@
           "solverBot.js": 65
         },
         "inventorySlots": {
-          "solverBot.js": 31
+          "solverBot.js": 32
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1304,12 +1304,12 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 37
+          "solverBot.js": 39
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 32
+          "solverBot.js": 33
         },
         "saveState": {
           "director.js": 1
@@ -1572,10 +1572,10 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 169,
+        "solverBot.js": 170,
         "wandChaserWindow.js": 2
       },
-      "sites": 199,
+      "sites": 200,
       "seen": "both",
       "via": [
         "direct",
@@ -7639,13 +7639,13 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 40,
+        "solverBot.js": 41,
         "spearArm.js": 1,
         "tbWeaponArms.js": 1,
         "walkBladeArm.js": 2,
         "wandChaserWindow.js": 1
       },
-      "sites": 45,
+      "sites": 46,
       "seen": "static",
       "via": [
         "import"
