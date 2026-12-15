@@ -1,6 +1,6 @@
 from worlds.LauncherComponents import Component, components, Type, launch_subprocess, icon_paths
 from settings import Group, Bool, UserFolderPath, _world_settings_name_cache
-from typing import Any, ClassVar, NamedTuple, Callable,Optional
+from typing import Any, ClassVar, Literal, NamedTuple, Callable,Optional
 from worlds.AutoWorld import WebWorld, World
 from BaseClasses import CollectionState,Entrance
 from collections import Counter
@@ -20,7 +20,12 @@ def launch_client(*args):
     from .TrackerClient import launch as TCMain
     launch(TCMain, name="Universal Tracker client", args=args)
 
-UT_VERSION = "v0.2.32-modified"
+from Utils import tuplize_version
+
+# NO UNDERSCORES YOU IDIOT
+UT_VERSION = "v0.3.9-modified"
+
+UT_VERSION_TUPLE = tuplize_version(UT_VERSION[1:].split("-",1)[0])
 
 class CurrentTrackerState(NamedTuple):
     all_items: Counter
@@ -51,6 +56,14 @@ class DeferredEntranceMode(Enum):
     default = "default"
     disabled = "off"
 
+class TrackerException(Exception):
+
+    def __init__(self, *args: object, message:str) -> None:
+        self.message = message
+        super().__init__(*args)
+
+class HostImportException(Exception):
+    pass
 class TrackerSettings(Group):
     class EnabledBool(Bool):
         """Enable Universal Tracker. Set to false to disable the launcher component."""
@@ -89,7 +102,7 @@ class TrackerSettings(Group):
         for all values you choose not to define. If 'other' is not given a
         priority, it will default to one more than the highest number given.
         Valid category names are: default, hinted, excluded, glitched,
-        hinted_glitched, excluded_glitched, disconnected, and other."""
+        hinted_glitched, excluded_glitched, unconnected, and other."""
 
     class SortingMethod(str):
         """Defines whether locations on the tracker tab are sorted by their
@@ -120,6 +133,31 @@ class TrackerSettings(Group):
     sorting_priorities: SortingPriorties | dict[str, int] = {}
     sorting_method: SortingMethod | str = "apworld"
 
+class ItemLayoutSection:
+    name: str
+    items: list[str]
+    orientation: Literal["tb", "lr"]
+    cols: int
+    rows: int
+    item_size: tuple[int, int]
+    item_width: int
+    item_height: int
+
+    def __init__(self, name: str, items: str | list[str],
+                 orientation: Literal["tb", "lr"] = "lr",
+                 cols: int = 5, rows: int = -1,
+                 item_size: tuple[int, int] = (48,48)):
+        self.name = name
+        if isinstance(items, str):
+            self.items = [ items ]
+        else:
+            self.items = items
+        self.orientation = orientation
+        self.cols = cols
+        self.rows = rows
+        self.item_size = item_size
+        self.item_width = item_size[0]
+        self.item_height = item_size[1]
 
 class TrackerWorldWeb(WebWorld):
     tutorials = []
@@ -155,6 +193,24 @@ class UTMapTabData:
     map_page_groups: list[tuple[str, list]]
     """Map page groups. Mutually exclusive with map_page_layouts"""
 
+    item_page_items: list[str]
+    """The relative paths within the map_page_folder of the items.json"""
+
+    map_page_item_layouts_left: list[ItemLayoutSection]
+    """A list of configuration objects describing the layout of the left item panel on the map page"""
+
+    map_page_item_layouts_right: list[ItemLayoutSection]
+    """A list of configuration objects describing the layout of the right item panel on the map page"""
+
+    map_page_item_layouts_bottom: list[ItemLayoutSection]
+    """A list of configuration objects describing the layout of the bottom item panel on the map page"""
+
+    item_page_item_layouts: list[ItemLayoutSection]
+    """A list of configuration objects describing the layout of the item tracker"""
+
+    poptracker_item_mapping: dict[str, str]
+    """Mapping from [poptracker item name : datapackage item name] """
+
     map_page_setting_key: str
     """Data storage key used to determine which page should be loaded"""
 
@@ -173,27 +229,41 @@ class UTMapTabData:
     location_setting_key: str
     """Data storage key used to determine where to place the location indicator"""
 
-    location_icon_coords: Callable[[int, Any], tuple[int,int,str]|None]
+    location_icon_coords: Callable[[int, Any], tuple[int,int,str]|list[tuple[int,int,str]]|None]
     """Function used to convert between the map and the value in data storage into coords (or none to hide it) the return is [x, y, override path string]"""
 
+    nested_pack: bool
+    """Used if the external pack is nested with an extra folder matching the file name (for github source release etc)"""
+
     def __init__(
-            self, player_id, team_id, map_page_folder: str = "", map_page_maps: list[str] | str = "",
-            map_page_locations: list[str] | str = "", map_page_layouts: list[str] | str | None = None,
-            map_page_groups: list[tuple[str, list]] | None  = None,
+            self, player_id, team_id, map_page_folder: str = "", map_page_maps: list[str] | str | None = None,
+            map_page_locations: list[str] | str | None = None, map_page_layouts: list[str] | str | None = None,
+            map_page_groups: list[tuple[str, list]] | None  = None, item_page_items: list[str] | str = "", 
+            map_page_item_layouts_left: list[dict] | dict | None = None,
+            map_page_item_layouts_right: list[dict] | dict | None = None,
+            map_page_item_layouts_bottom: list[dict] | dict | None = None,
+            item_page_item_layouts: list[dict] | dict | None = None,
             map_page_setting_key: str | None = None, map_page_index: Callable[[Any], int] | None = None,
             external_pack_key: str = "", poptracker_name_mapping: dict[str, int] | None = None,
+            poptracker_item_mapping: dict[str, int] | None = None,
             location_setting_key: str|None = None,
             location_icon_coords: Callable[[int, Any], tuple[int,int]]|None= None,
-            poptracker_entrance_mapping: dict[str, str]|None = None, **kwargs):
+            poptracker_entrance_mapping: dict[str, str]|None = None,
+            nested_pack: bool=False, **kwargs):
+
         self.map_page_folder = map_page_folder
         if isinstance(map_page_maps, str):
             self.map_page_maps = [map_page_maps]
-        else:
+        elif isinstance(map_page_maps, list):
             self.map_page_maps = map_page_maps
+        else:
+            self.map_page_maps = []
         if isinstance(map_page_locations, str):
             self.map_page_locations = [map_page_locations]
-        else:
+        elif isinstance(map_page_locations, list):
             self.map_page_locations = map_page_locations
+        else:
+            self.map_page_locations = []
         if isinstance(map_page_layouts, str):
             self.map_page_layouts = [map_page_layouts]
         elif isinstance(map_page_layouts, list):
@@ -201,6 +271,34 @@ class UTMapTabData:
         else:
             self.map_page_layouts = []
         self.map_page_groups = map_page_groups
+        if isinstance(item_page_items, str):
+            self.item_page_items = [item_page_items]
+        else:
+            self.item_page_items = item_page_items
+        if isinstance(map_page_item_layouts_left, dict):
+            self.map_page_item_layouts_left = [ ItemLayoutSection(**map_page_item_layouts_left) ]
+        elif isinstance(map_page_item_layouts_left, list):
+            self.map_page_item_layouts_left = [ ItemLayoutSection(**layout) for layout in map_page_item_layouts_left ]
+        else:
+            self.map_page_item_layouts_left = []
+        if isinstance(map_page_item_layouts_right, dict):
+            self.map_page_item_layouts_right = [ ItemLayoutSection(**map_page_item_layouts_right) ]
+        elif isinstance(map_page_item_layouts_right, list):
+            self.map_page_item_layouts_right = [ ItemLayoutSection(**layout) for layout in map_page_item_layouts_right ]
+        else:
+            self.map_page_item_layouts_right = []
+        if isinstance(map_page_item_layouts_bottom, dict):
+            self.map_page_item_layouts_bottom = [ ItemLayoutSection(**map_page_item_layouts_bottom) ]
+        elif isinstance(map_page_item_layouts_bottom, list):
+            self.map_page_item_layouts_bottom = [ ItemLayoutSection(**layout) for layout in map_page_item_layouts_bottom ]
+        else:
+            self.map_page_item_layouts_bottom = []
+        if isinstance(item_page_item_layouts, dict):
+            self.item_page_item_layouts = [ ItemLayoutSection(**item_page_item_layouts) ]
+        elif isinstance(item_page_item_layouts, list):
+            self.item_page_item_layouts = [ ItemLayoutSection(**layout) for layout in item_page_item_layouts ]
+        else:
+            self.item_page_item_layouts = []
         self.map_page_setting_key = map_page_setting_key
         if isinstance(self.map_page_setting_key, str):
             self.map_page_setting_key = self.map_page_setting_key.format(player=player_id, team=team_id)
@@ -212,6 +310,10 @@ class UTMapTabData:
             self.poptracker_name_mapping = poptracker_name_mapping
         else:
             self.poptracker_name_mapping = {}
+        if poptracker_item_mapping:
+            self.poptracker_item_mapping = poptracker_item_mapping
+        else:
+            self.poptracker_item_mapping = {}
         if poptracker_entrance_mapping:
             self.poptracker_entrance_mapping = poptracker_entrance_mapping
         else:
@@ -225,6 +327,7 @@ class UTMapTabData:
             self.location_icon_coords = location_icon_coords
         else:
             self.location_icon_coords = lambda _,__: None
+        self.nested_pack = nested_pack
 
 
 def _is_enabled() -> bool:

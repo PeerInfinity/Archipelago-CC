@@ -333,6 +333,12 @@ jobs:
           # Compute the target branch name
           UT_MODE="${{ inputs.ut_version }}"
           MAIN_BRANCH="test-results-ut-fuzz-${UT_MODE//_/-}"
+          # Fork: a dispatch from a branch other than main updates that branch's own
+          # results branch (test-ut-fuzz.yml names it the same way), never main's.
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            REF_SAFE="$(printf '%s' '${{ github.ref_name }}' | tr -c 'A-Za-z0-9._-' '-')"
+            MAIN_BRANCH="${MAIN_BRANCH}-${REF_SAFE}"
+          fi
 
           # Stash any changes and fetch the main branch
           git stash push -m "stash-for-ut-fuzz-update" || true
@@ -883,6 +889,12 @@ jobs:
           # Compute the target branch name
           UT_MODE="${{ inputs.ut_version }}"
           MAIN_BRANCH="test-results-ut-fuzz-${UT_MODE//_/-}"
+          # Fork: a dispatch from a branch other than main updates that branch's own
+          # results branch (test-ut-fuzz.yml names it the same way), never main's.
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            REF_SAFE="$(printf '%s' '${{ github.ref_name }}' | tr -c 'A-Za-z0-9._-' '-')"
+            MAIN_BRANCH="${MAIN_BRANCH}-${REF_SAFE}"
+          fi
 
           # Fetch the main branch
           git fetch origin $MAIN_BRANCH || { echo "$MAIN_BRANCH branch not found"; exit 0; }

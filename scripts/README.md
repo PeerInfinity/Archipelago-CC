@@ -590,6 +590,7 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   python scripts/install_apworlds.py --install-all           # Install all matching worlds
   python scripts/install_apworlds.py --install balatro hades # Install specific worlds
   python scripts/install_apworlds.py --status Stable Unstable  # Filter by status
+  python scripts/install_apworlds.py --install-all --allowlist  # What CI installs
   ```
 
 - **`restore_apworlds.py`** - Restore APWorlds from disabled directory
@@ -604,12 +605,14 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   ```bash
   python scripts/combine_apworld_data.py                     # Create combined data file
   python scripts/combine_apworld_data.py --output path/to/output.json
+  python scripts/combine_apworld_data.py --allowlist         # `enabled` = the set CI installs
   ```
 
 - **`generate_apworld_mapping.py`** - Generate APWorld spreadsheet mapping
   ```bash
   python scripts/generate_apworld_mapping.py                 # Generate mapping
   python scripts/generate_apworld_mapping.py --fetch         # Fetch latest spreadsheet first
+  python scripts/generate_apworld_mapping.py --fetch --index # Match against the live community index
   python scripts/generate_apworld_mapping.py --dry-run       # Preview without writing
   ```
 

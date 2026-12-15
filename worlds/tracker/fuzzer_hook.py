@@ -1,4 +1,8 @@
-from fuzz import BaseHook, GenOutcome
+
+try:
+    from fuzz import BaseHook, GenOutcome
+except ImportError:
+    from worlds.fuzzer.fuzz import BaseHook, GenOutcome    
 from typing import List, Dict, Set, Any, Optional
 import collections
 import json
@@ -163,6 +167,9 @@ class Hook(BaseHook):
         # initalize_tracker_core will use pickle/worldgen-based tracking if paths are set,
         # or try original_seeded (resolving seed from seed name/rules JSON), then original
         self.ut_core.initalize_tracker_core(mw.worlds[1].__class__,slot_data)
+        if self.ut_core.tracker_disabled:
+            self.status = GenOutcome.OptionError
+            return #If core is disabled it should just be an option error (so it's ignored)
         assert self.ut_core.multiworld, self.ut_core.gen_error
 
         # Collect explain stats as soon as worldgen world is ready (before sphere comparison)
@@ -705,3 +712,9 @@ class MultiworldHook(BaseHook):
     def get_player_results(self) -> Dict[int, bool]:
         """Return dict of player_id -> passed for all tested players."""
         return self.player_results
+
+class YamllessHook(Hook):
+    def before_generate(self, args):
+        super().before_generate(args)
+        self.player_files_path = "Players" #Use default folder which won't have the correct yaml in it
+

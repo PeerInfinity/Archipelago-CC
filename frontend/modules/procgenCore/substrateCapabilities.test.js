@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
+import { describeSubstrateIdUses } from '../../../scripts/test/substrateIdUses.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import { fieldNamesOf } from '../procgenDocs/registryShape.js';
@@ -116,9 +117,10 @@ describe('the vocabulary', () => {
          * values for 'runner abilities'; S3 dropped both ability tags from the
          * wording, ⚖ plan §6′.2). */
         const src = readFileSync(join(ROOT, rel), 'utf8');
-        const named = ENTRIES.map((e) => e.id)
-            .filter((id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(src));
-        expect(named).toEqual([]);
+        const ids = ENTRIES.map((e) => e.id);
+        expect(ids.length).toBeGreaterThan(0);
+        // ⛓ a USE of an id, not the word: substrateIdUses.js says which
+        expect(describeSubstrateIdUses(src, ids)).toEqual([]);
     });
 
     it('(vi) cardOf lists exactly an entry\'s yes/partial cells, in row order', () => {

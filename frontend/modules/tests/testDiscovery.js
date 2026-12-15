@@ -82,6 +82,8 @@ export const TEST_CASE_FILES = [
   './testCases/panelOpenOnDemandTests.js',
   // S3 welcome card: after open-on-demand (its buttons open panels the same way).
   './testCases/welcomeTests.js',
+  // MYSTERY-MODE-1: child-app rows like open-on-demand's (they boot ?mode=mystery in iframes, host untouched).
+  './testCases/mysteryModeTests.js',
   './testCases/miniPanelsTests.js',
   './testCases/tutorialTests.js',
   './testCases/storagePanelTests.js',
