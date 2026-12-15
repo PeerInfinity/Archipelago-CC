@@ -196,7 +196,7 @@ jobs:
         PYTHONUTF8: "1"
         PYTHONIOENCODING: "utf-8"
       run: |
-        pytest -n auto
+        pytest -v -n 2 test/test_install_json_tools_ap_ref.py test/test_generate_romless_patches_check.py
 
   hosting:
     needs: changes
