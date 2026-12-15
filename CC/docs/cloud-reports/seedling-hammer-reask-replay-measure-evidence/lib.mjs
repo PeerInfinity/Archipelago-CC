@@ -152,7 +152,9 @@ export function arrival(staging, capabilities) {
     if (!flag7(rig.run)) return { stage, flagAt: null, planTicks: plan.solution.length };
     const flagAt = rig.session.perTick.length;
     const keys = rig.session.perTick.slice(0, flagAt).map((s) => new Set(s));
-    const equips = new Map([...(plan.equipsAt ?? new Map())].filter(([i]) => i < flagAt));
+    // the plan's equip indices are its own; on the session they sit after the ask's prefix (idle re-ask ticks, if any)
+    const prefix = rig.answers.at(-1).at;
+    const equips = new Map([...(plan.equipsAt ?? new Map())].map(([i, s]) => [i + prefix, s]).filter(([i]) => i < flagAt));
     return { stage, flagAt, keys, equips, planTicks: plan.solution.length,
         row: { x: rig.run.state.x, y: rig.run.state.y, hits: rig.run.playerHits?.length ?? null } };
 }
