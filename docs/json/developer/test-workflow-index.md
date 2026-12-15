@@ -39,6 +39,7 @@ Maps every test script and validation tool to the GitHub Actions workflow(s) tha
 | `test-multiworld-ut-fuzz.py` | `test-multiworld-ut-fuzz.yml` | Invokes `fuzz.py` internally |
 | `test-world-generator.py` | `test-world-generator.yml`, `test-world-generator-single.yml` | Invokes world generator + optionally `npm test` |
 | `combine-test-results.py` | `test-world-generator.yml` | Called in combine-results job |
+| `combine-fuzz-results.py` | `test-ut-fuzz.yml`, `test-spoiler-fuzz.yml` | Called in combine job: fails with no results, or (after saving) when a split is missing |
 | `run_multiclient_test.py` | `test-all-sequential.yml` | Called for multiclient test phase |
 | `compare_rules_json.py` | `test-world-generator.yml` | Called internally by `test-world-generator.py` |
 | `test-json-world-builder.py` | **No workflow** | JSON world builder round-trip test |
