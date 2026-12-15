@@ -3388,6 +3388,16 @@
             "id": "mystery-mode-default-and-unknown",
             "enabled": true,
             "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-bot-custom-house-fire",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-bot-same-monday",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }

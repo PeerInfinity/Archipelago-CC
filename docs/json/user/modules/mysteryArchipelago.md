@@ -34,6 +34,8 @@ While you are away from the office the game's page greys what is locked and says
 
 In loop mode the office counts only while the Loops queue is parked on it for you to play by hand. The Playback Bot can play a case's region: for each question it asks the page's own careful reader to solve it, so the timeline, links and answers are made on the page as you would make them. With Play the reader works at a pace you can watch; with Instant it solves each question in one burst.
 
+The Playback Bot also works in the `?mode=mystery` links. In the Action Nodes cases it asks the page's reader to solve the questions too. Custom House Fire opened by its link is a world of its own, not a region beside others: there the bot checks the questions' locations directly, so the papers arrive but the page does not show the questions as solved.
+
 ## Setting
 
 **Page address** (`moduleSettings.mysteryArchipelago.pageUrl`): where the game's page is. The default is the app's own copy, `./modules/mystery-clue-game/index.html`. The panel adds the case of the loaded world to it. The game is also published at `https://peerinfinity.github.io/mystery-clue-game/`; that page follows the game's newest version, so it may refuse a world this app's copy accepts.
