@@ -14,6 +14,7 @@ import pytest
 from worlds.json_tools_installer.installer import extractor
 from worlds.json_tools_installer.installer.extractor import (
     APWORLD_COMPATIBLE_VERSION,
+    APWORLD_CONTAINER_VERSION,
     COMPONENTS,
     CUSTOM_WORLDS_DIR_NAME,
     Component,
@@ -84,6 +85,7 @@ def test_frozen_packs_apworlds(tmp_path, frozen):
             assert manifest["game"] == world
             assert manifest["minimum_ap_version"] == "0.6.2"
             assert manifest["compatible_version"] == APWORLD_COMPATIBLE_VERSION
+            assert manifest["version"] == APWORLD_CONTAINER_VERSION
 
 
 def test_source_extracts_world_directories(tmp_path, frozen):
@@ -104,6 +106,7 @@ def test_source_extracts_world_directories(tmp_path, frozen):
             manifest = json.loads(
                 (dest / "worlds" / world / "archipelago.json").read_bytes())
             assert "compatible_version" not in manifest
+            assert "version" not in manifest
 
 
 @pytest.fixture
@@ -173,14 +176,16 @@ def test_stamp_container_version_injects_and_preserves():
     manifest = {"game": "X", "minimum_ap_version": "0.6.2"}
     stamped = json.loads(stamp_container_version(json.dumps(manifest).encode()))
     assert stamped["compatible_version"] == APWORLD_COMPATIBLE_VERSION
+    assert stamped["version"] == APWORLD_CONTAINER_VERSION
     assert stamped["game"] == "X"
     assert stamped["minimum_ap_version"] == "0.6.2"
 
 
 def test_stamp_container_version_keeps_existing_value():
-    manifest = {"game": "X", "compatible_version": 3}
+    manifest = {"game": "X", "compatible_version": 3, "version": 4}
     stamped = json.loads(stamp_container_version(json.dumps(manifest).encode()))
     assert stamped["compatible_version"] == 3
+    assert stamped["version"] == 4
 
 
 def test_stamp_container_version_leaves_malformed_untouched():
