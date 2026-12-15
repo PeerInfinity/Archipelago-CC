@@ -37,8 +37,8 @@ panel keeps running, and Quick Launch opens it again.
 
 - **Which panels open at start.** That is still the default layout's list (plus a mode's own panels). A panel opened
   later from Quick Launch gets its tab in its place here.
-- **A panel this arrangement does not list** (one opened later, or a mode's own panel) goes to the end of the middle
-  group, or right after the panel it belongs next to (the Region Map after the Region Graph).
+- **A panel this arrangement does not list** (one opened later, or a mode's own panel) goes to the end of the group on its
+  desktop side (a left-column panel in the first group, a right-column one in the last, any other in the middle), or right after the panel it belongs next to (the Region Map after the Region Graph).
 - **A panel this page does not have** (a mode without it) is left out, and keeps its place for when it comes back.
 
 On a phone a change applies at once. On a phone, a listed panel with no tab is marked **(no tab)**.
