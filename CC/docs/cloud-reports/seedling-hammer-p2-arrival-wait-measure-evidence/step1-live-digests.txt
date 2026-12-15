@@ -1,0 +1,3 @@
+S1 37:8 k=0 re-derived == captured: true
+C5 rebuilt == ask 50 live.digest: true
+B0 re-derived == ask 51 live.digest: true
