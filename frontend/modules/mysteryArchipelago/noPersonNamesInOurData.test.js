@@ -86,6 +86,22 @@ export function hostedPeople(game = GAME) {
     });
 }
 
+/**
+ * Whether a person's id counts as a word of their name. Before finding 209 every id was name-derived; the hosted
+ * miniatures' ids are now role slugs (`printers_apprentice`), while the Custom House keeps name-derived internal ids
+ * (finding 209, the maintainer's ruling). So an id is a name word UNLESS every part of it (split on non-letters,
+ * lowercased, through the same plain() as the role) is a word of that person's role. The role is read twice, as written
+ * and with its apostrophes dropped, so a possessive role word matches its slug (`printer's` → `printers`).
+ * keeper/gatekeeper/figure never count (as before).
+ */
+export function idCountsAsName(p) {
+    if (/^(keeper|gatekeeper|figure)$/.test(p.id)) return false;
+    const role = plain(p.role ?? '').toLowerCase();
+    const roleWords = new Set([...role.split(/[^a-z]+/), ...role.replace(/['’]/g, '').split(/[^a-z]+/)].filter(Boolean));
+    const idParts = plain(p.id).toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    return !(idParts.length > 0 && idParts.every((w) => roleWords.has(w)));
+}
+
 /** The words of each person's name (the game's rule) and each full name, with the cases they are from. */
 export function nameTokens(cases) {
     const words = new Map(); // word as written → Set(case)
@@ -98,7 +114,7 @@ export function nameTokens(cases) {
             const bare = parts.map((w) => w.replace(/\./g, ''));
             const named = bare.filter((w) => !TITLES.has(w.toLowerCase()) && !own.has(w.toLowerCase()));
             for (const w of named) add(words, w, c.name);
-            if (!own.has(p.id) && !/^(keeper|gatekeeper|figure)$/.test(p.id)) add(words, p.id, c.name);
+            if (idCountsAsName(p)) add(words, p.id, c.name);
             // A full name: as written when it has two words or more, and a title with the surname.
             if (named.length === 0) continue;
             if (bare.length >= 2) add(full, plain(p.name), c.name);
@@ -213,6 +229,19 @@ describe('AN-ROLES-1: no person\'s name in our data (⚖ Robert 2026-12-10, "Rol
             const mine = [...tokens.words].filter(([, from]) => from.has(c.name)).map(([w]) => w.toLowerCase());
             for (const w of mine) expect(X.names(`x.${w}`).length, `${c.name}: ${w}`).toBeGreaterThan(0);
         }
+    });
+
+    it('a person\'s id is a name word unless every part of it is a word of their role (finding 209)', () => {
+        const one = (p) => nameTokens([{ name: 'synthetic', people: [p] }]).words;
+        const slug = one({ id: 'printers_apprentice', role: 'printer\'s apprentice', name: 'X Y' });
+        expect(slug.has('printers_apprentice')).toBe(false);
+        const named = one({ id: 'xavier', role: 'clerk', name: 'Xavier Y' });
+        expect(named.has('xavier')).toBe(true);
+        // The Custom House keeps name-derived ids: they stay name words at the pinned game.
+        const chf = cases.find((c) => c.name === 'custom-house-fire');
+        expect(chf, 'custom-house-fire is a hosted case').toBeTruthy();
+        const chfIds = chf.people.map((p) => p.id).filter((id) => tokens.words.get(id)?.has('custom-house-fire'));
+        expect(chfIds.length).toBeGreaterThan(0);
     });
 
     it('a missing submodule or entities.json fails by name (never a skip)', () => {

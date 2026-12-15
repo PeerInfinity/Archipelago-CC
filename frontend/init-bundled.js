@@ -132,7 +132,9 @@ import * as apcalcModule from './modules/apcalc/index.js';
 import * as apcalcGeneratorModule from './modules/apcalcGenerator/index.js';
 import * as apworldEditorModule from './modules/apworldEditor/index.js';
 import * as mazeRoomModule from './modules/mazeRoom/index.js';
-import * as procgenLabPanelModule from './modules/procgenLabPanel/index.js';
+import * as procgenLabModule from './modules/procgenLab/index.js';
+import * as mazeProcgenLabPanelModule from './modules/mazeProcgenLabPanel/index.js';
+import * as seedlingProcgenLabPanelModule from './modules/seedlingProcgenLabPanel/index.js';
 import * as substrateRegistryPanelModule from './modules/substrateRegistryPanel/index.js';
 import * as procgenPipelineModule from './modules/procgenPipeline/index.js';
 import * as procgenPlayerModule from './modules/procgenPlayer/index.js';
@@ -181,6 +183,7 @@ import './modules/tests/testCases/cloudberrySubstrateTests.js';
 import './modules/tests/testCases/cloudberryLoopModeTests.js';
 import './modules/tests/testCases/cloudberryBuildTests.js';
 import './modules/tests/testCases/noiz2saSubstrateTests.js';
+import './modules/tests/testCases/nesMazePanelTests.js';
 import './modules/tests/testCases/jtaSubstrateWrapperTests.js';
 import './modules/tests/testCases/omsiSubstrateWrapperTests.js';
 import './modules/tests/testCases/jtaBalanceTests.js';
@@ -206,6 +209,7 @@ import './modules/tests/testCases/procgenPipelineTests.js';
 import './modules/tests/testCases/quickLaunchTests.js';
 import './modules/tests/testCases/panelOpenOnDemandTests.js';
 import './modules/tests/testCases/welcomeTests.js';
+import './modules/tests/testCases/mysteryModeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';
@@ -300,7 +304,9 @@ const BUNDLED_MODULES = {
   apcalcGenerator: apcalcGeneratorModule,
   apworldEditor: apworldEditorModule,
   mazeRoom: mazeRoomModule,
-  procgenLabPanel: procgenLabPanelModule,
+  procgenLab: procgenLabModule,
+  mazeProcgenLabPanel: mazeProcgenLabPanelModule,
+  seedlingProcgenLabPanel: seedlingProcgenLabPanelModule,
   substrateRegistryPanel: substrateRegistryPanelModule,
   procgenPipeline: procgenPipelineModule,
   procgenPlayer: procgenPlayerModule,

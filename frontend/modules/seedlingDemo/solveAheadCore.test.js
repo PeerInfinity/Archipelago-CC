@@ -27,6 +27,7 @@ import { arrivalSeamTime, planLevels, wasmIgnoreFor } from './solveAheadPredict.
 import { keysDigest, mismatchValues } from './solveAheadCore.js';
 import { LOAD_FADE_FRAMES } from './gameClock.js';
 import { createSolveRouteStore } from '../flashPanel/seedlingSolveRoutes.js';
+import { createSolveProgressFeed } from '../flashPanel/seedlingSolveProgress.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -548,5 +549,60 @@ describe('⛓ A WRITE OF start — the service Proxy\'s set trap (slice solve-ah
         expect(live.extra).toBe(5);
         expect(sa.service.extra).toBe(5);
         expect(sa.service.solveAhead).toBe(sa.api);
+    });
+});
+
+describe('⛓ UI HANDOVER (slice seedling-solve-ahead-ui-handover) — what the Solver section reads off the chain', () => {
+    it('Q5: the AHEAD service is marked `isAhead` (the live one is not), so a feed tags its notes `ahead` end to end', () => {
+        const { live, ahead, sa } = rig();
+        expect(ahead.isAhead).toBe(true);
+        expect(sa.api.aheadService.isAhead).toBe(true);
+        expect(live.isAhead).toBeUndefined();
+        expect(sa.service.isAhead).toBeUndefined();
+        // the real feed over both services: the ahead service's note arrives tagged, the live one's does not
+        const subs = new Map();
+        for (const svc of [sa.service, ahead]) svc.subscribeProgress = (fn) => { subs.set(svc, fn); return () => subs.delete(svc); };
+        const heard = [];
+        const feed = createSolveProgressFeed({ getServices: () => [sa.service, ahead], onNote: (n) => heard.push(n),
+            timers: { setInterval: () => 1, clearInterval: () => {} } });
+        feed.open();
+        subs.get(ahead)({ solveId: 0, snapshot: { seq: 1 }, final: false });
+        subs.get(sa.service)({ solveId: 0, snapshot: { seq: 1 }, final: false });
+        expect(heard.map((n) => n.ahead === true)).toEqual([true, false]);
+        feed.close();
+    });
+
+    it('the chain\'s events name the AHEAD solve (`solveId` = its handle id, the progress notes\' id) and the room the bot was in (`fromLevel`)', () => {
+        const { live, ahead, timers, events, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        ahead.answer(0, { ok: true, plan: plan('p2') });
+        timers.flush();
+        const of = (type, level) => events.find((e) => e.type === type && e.level === level);
+        expect(of('solving', 2)).toMatchObject({ solveId: 0, fromLevel: 0 });
+        expect(of('ready', 2)).toMatchObject({ solveId: 0, fromLevel: 0, ticks: 1 });
+        expect(of('solving', 3)).toMatchObject({ solveId: 1, fromLevel: 0 });
+        // the bot reaches room 2: adopted (ended), naming solve #0
+        const h = sa.service.start(req(2), {});
+        expect(h.id).toBe('ahead-0');
+        expect(of('adopted', 2)).toMatchObject({ solveId: 0, fromLevel: 0, inFlight: false, ticks: 1 });
+        // room 3 asked with a different request: the mismatch names solve #1, still in flight
+        sa.service.start(req(3, { name: 'other', live: { digest: 'x', row: { level: 3, x: 8, y: 8, deaths: 0 } } }), {});
+        expect(of('mismatch', 3)).toMatchObject({ solveId: 1, fromLevel: 0 });
+    });
+
+    it('an ahead solve adopted IN FLIGHT names its solve too, and its `ready` follows when it ends', () => {
+        const { live, ahead, timers, events, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        sa.service.start(req(2), {});
+        expect(events.find((e) => e.type === 'adopted')).toMatchObject({ solveId: 0, fromLevel: 0, inFlight: true });
+        ahead.answer(0, { ok: true, plan: plan('p2') });
+        timers.flush();
+        expect(events.find((e) => e.type === 'ready' && e.level === 2)).toMatchObject({ solveId: 0, ticks: 1 });
     });
 });

@@ -95,7 +95,7 @@ The last four are optional; the default stays **Sphere log, in order**. All the 
 
 ## The mini view
 
-From the [Quick Launch](quickLaunch.md) panel's **Mini panels** section, the bot can shrink into a **mini row** above the middle column: its five buttons and its status line (cut short — hover it for all of it), on one row when the column is wide enough, and **⤢**, which expands it back into the full panel. The run carries on untouched either way. With **Checks** on too, the "Checked: …" line rides in the same row.
+The full panel's **⤡ Mini** button, at its top right, shrinks the bot into a **mini row** above the middle column (so does **Make mini** in the [Quick Launch](quickLaunch.md) panel's **Mini panels** section): its five buttons and its status line (cut short — hover it for all of it), on one row when the column is wide enough, and **⤢**, which expands it back into the full panel. The run carries on untouched either way. With **Checks** on too, the "Checked: …" line rides in the same row.
 
 ## Without a generated world
 

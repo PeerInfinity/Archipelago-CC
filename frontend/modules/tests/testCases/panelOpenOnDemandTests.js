@@ -533,7 +533,7 @@ const ON_DEMAND_TYPE = 'eventsPanel';
 const CHILD_BOOT_TIMEOUT_MS = 45000;
 
 /** [[componentType…] per stack] and the front type per stack, of a GoldenLayout. */
-function layoutShape(gl) {
+export function layoutShape(gl) {
     const stacks = (gl?.getAllContentItems?.() ?? []).filter((it) => it.isStack);
     const typeOf = (it) => it.container?.componentType ?? it.componentType;
     return {
@@ -542,7 +542,7 @@ function layoutShape(gl) {
     };
 }
 
-function snapshotStorage(storage) {
+export function snapshotStorage(storage) {
     const out = new Map();
     for (let i = 0; i < storage.length; i++) {
         const k = storage.key(i);
@@ -552,7 +552,7 @@ function snapshotStorage(storage) {
 }
 
 /** Put a storage back to its snapshot; returns the keys it had to fix. */
-function restoreStorage(storage, snap) {
+export function restoreStorage(storage, snap) {
     const fixed = [];
     for (const k of Object.keys({ ...Object.fromEntries(snapshotStorage(storage)) })) {
         if (!snap.has(k)) { storage.removeItem(k); fixed.push(`-${k}`); }
@@ -670,6 +670,76 @@ async function loopsModeSmallLayoutBoot(tc) {
     return tc.getOverallResult();
 }
 
+
+// ---- frontend-firstload-fixes (⚖ the maintainer 2026-12-13, relayed by js-41: "One small fix slice. Also, the
+// dungeons panel is only for alttp worlds"; Q1–Q4): `?mode=loops` reaches loop mode on a layout without the Loops tab
+// (the loops module opens it), and the Dungeons tab follows the loaded world on a small preset. Each row boots an
+// off-screen iframe and puts both storages back, as the S4 rows do.
+
+async function loopsModePlainDefaultBoot(tc) {
+    hostIsFull(tc);
+    const loopOn = (w) => w.centralRegistry?.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+    const tabs = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
+    await withChildApp(tc, 'mode=loops&reset=true&layoutPreset=default',
+        (w) => tabs(w).length >= SMALL_DEFAULT_TYPES.flat().length,
+        async (w) => {
+            tc.reportCondition(`the iframe resolved ?layoutPreset=default, which has no Loops tab (${JSON.stringify(w.G_layoutPresetChoice)})`,
+                w.G_layoutPresetChoice.id === 'default' && w.G_layoutPresetChoice.reason === 'param');
+            const opened = await tc.pollForCondition(() => tabs(w).filter((x) => x === 'loopsPanel').length === 1,
+                'the loops module to open the Loops tab', ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('the Loops tab was opened (one tab)', opened);
+            const on = await tc.pollForCondition(() => loopOn(w), 'loop mode to be active in the iframe',
+                ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('?mode=loops entered loop mode on the plain default (isLoopModeActive === true)', on);
+            const rest = tabs(w).filter((x) => x !== 'loopsPanel');
+            tc.reportCondition(`only Loops was added: the other tabs are the default panels (${rest.length})`,
+                JSON.stringify([...rest].sort()) === JSON.stringify([...SMALL_DEFAULT_TYPES.flat()].sort()));
+        });
+    return tc.getOverallResult();
+}
+
+const DUNGEONS_TYPE = 'dungeonsPanel';
+const ALTTP_RULES = './presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const ADVENTURE_RULES = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+
+async function dungeonsFollowWorld(tc) {
+    hostIsFull(tc);
+    const tabs = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
+    const hasDungeons = (w) => tabs(w).includes(DUNGEONS_TYPE);
+    async function load(w, path, label) {
+        const rules = await (await fetch(path)).json();
+        const before = w.stateManagerProxy.getStaticData?.() ?? null;
+        await w.stateManagerProxy.loadRules(rules, { playerId: '1', playerName: 'Player1' }, `firstload-fixes ${label}`);
+        const loaded = await tc.pollForCondition(() => {
+            const now = w.stateManagerProxy.getStaticData?.() ?? null;
+            return now && now !== before && now.game_name === rules.game_name;
+        }, `the iframe to load ${label}`, ACTION_TIMEOUT_MS * 2, POLL_MS);
+        tc.reportCondition(`the iframe loaded ${label}`, loaded);
+    }
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=default',
+        (w) => tabs(w).length >= SMALL_DEFAULT_TYPES.flat().length && Boolean(w.stateManagerProxy?.getStaticData?.()),
+        async (w) => {
+            await load(w, ADVENTURE_RULES, 'Adventure');
+            const absent = await tc.pollForCondition(() => !hasDungeons(w), 'Dungeons to have no tab on Adventure',
+                ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Adventure (no dungeons in its rules): Dungeons has no tab', absent);
+            const frontBefore = layoutShape(w.goldenLayoutInstance).front;
+            await load(w, ALTTP_RULES, 'A Link to the Past');
+            const present = await tc.pollForCondition(() => tabs(w).filter((x) => x === DUNGEONS_TYPE).length === 1,
+                'Dungeons to get a tab on ALttP', ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('A Link to the Past (dungeons in its rules): Dungeons has one tab', present);
+            const frontAfter = layoutShape(w.goldenLayoutInstance).front;
+            tc.reportCondition(`no focus steal: the visible tabs are unchanged (${frontAfter.join(' / ')})`,
+                JSON.stringify(frontAfter) === JSON.stringify(frontBefore));
+            await load(w, ADVENTURE_RULES, 'Adventure again');
+            const closed = await tc.pollForCondition(() => !hasDungeons(w), 'Dungeons to be closed on Adventure again',
+                ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('back on Adventure: Dungeons has no tab', closed);
+            const enabled = w.moduleManagerApi?.getAllModuleStates?.()?.dungeons?.enabled === true;
+            tc.reportCondition('closing the tab left the dungeons module on (close ≠ disable)', enabled);
+        });
+    return tc.getOverallResult();
+}
 
 // ---- frontend-mobile-basics: the mobile layout starts small and opens/closes panels on demand ---------------------
 // ⚖ Robert 2026-12-10 (liaison-12 uuids cbab8746, fb863981, 457ffd2f), js-39's rulings: a phone opens the small set
@@ -1022,6 +1092,68 @@ async function mobileLayoutDesktopEdit(tc) {
     return tc.getOverallResult();
 }
 
+// ---- procgen-lab-split: the two Procgen Labs on a phone --------------------------------------------------------------
+// ⚖ the maintainer 2026-12-14 (uuids e5d08213, 6452452f): "Seedling Procgen Lab" and "Maze Procgen Lab" as two panels,
+// both available in the mobile layout. Before the split they were ONE panel type: the phone had one "Procgen Lab" tab
+// (the maze), Quick Launch one card, and a Seedling room's Edit ▸ could not open its lab on a phone at all.
+const PROCGEN_LABS = Object.freeze([
+    { type: 'mazeProcgenLabPanel', title: 'Maze Procgen Lab', substrate: 'maze', page: 'modules/mazeRoom/lab.html' },
+    { type: 'seedlingProcgenLabPanel', title: 'Seedling Procgen Lab', substrate: 'seedling', page: 'modules/seedlingDemo/watch.html' },
+]);
+const labRootOf = (m, type) => m.panels.get(type)?.element?.querySelector?.('.procgen-lab-root') ?? null;
+
+async function mobileProcgenLabsTwoEntries(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY,
+        (w) => Boolean(mobileOf(w)?.activePanel && PROCGEN_LABS.every((l) => qlPanelButton(w, l.type))),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.reportCondition('neither lab has a tab at boot (the small default has none)',
+                PROCGEN_LABS.every((l) => !m.isPanelOpen(l.type)));
+            tc.reportCondition('⛔ there is no single "procgenLabPanel" any more', !childModuleOf(w, 'procgenLabPanel'));
+            // Quick Launch: one card per lab, under its own name, and each opens ITS lab.
+            for (const lab of PROCGEN_LABS) {
+                const card = qlPanelButton(w, lab.type);
+                tc.reportCondition(`Quick Launch has a "${lab.title}" card`, (card?.textContent ?? '').includes(lab.title));
+                card.click();
+                const opened = await tc.pollForCondition(
+                    () => m.activePanel === lab.type && labRootOf(m, lab.type),
+                    `Quick Launch to open the ${lab.title} on the phone`, ACTION_TIMEOUT_MS, POLL_MS);
+                const root = labRootOf(m, lab.type);
+                const src = root?.querySelector('iframe')?.getAttribute('src') ?? '';
+                tc.log(`${lab.type}: substrate=${root?.dataset?.substrate} src=${src}`);
+                tc.reportCondition(`…it opened the ${lab.title}, showing the ${lab.substrate} page (${src.split('?')[0]})`,
+                    Boolean(opened) && root.dataset.substrate === lab.substrate && src.includes(lab.page));
+                tc.reportCondition(`…its tab is labelled "${lab.title}"`,
+                    (mobileTab(w, lab.type)?.querySelector('.mobile-tab-label')?.textContent ?? '') === lab.title);
+            }
+            tc.reportCondition('two lab tabs, in the middle group, each once',
+                PROCGEN_LABS.every((l) => m.columnOf(l.type) === Math.floor(m.columnCount / 2)
+                    && m.openPanelsOf(m.columnOf(l.type)).filter((t) => t === l.type).length === 1));
+            // Mobile Layout lists both, under their names.
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            for (const lab of PROCGEN_LABS) {
+                const row = mlItem(w, lab.type)?.querySelector('.mlp-item-title')?.textContent ?? null;
+                tc.reportCondition(`Mobile Layout lists the ${lab.title} (${JSON.stringify(row)})`, row === lab.title);
+            }
+            // A Seedling room's Edit ▸: `regionEditors.ensureRoomEditorHost` calls enableModule on THAT page's lab
+            // module (unit-pinned in regionEditors.test.js). The same call here, on a phone, with the lab's tab closed.
+            const seedling = PROCGEN_LABS[1];
+            const first = m.panels.get(seedling.type)?.instance;
+            m.closePanel(seedling.type); // what the tab's × does
+            tc.reportCondition('premise: the Seedling lab has no tab', !m.isPanelOpen(seedling.type));
+            await w.moduleManagerApi.enableModule(childModuleOf(w, seedling.type));
+            const back = await tc.pollForCondition(
+                () => m.isPanelOpen(seedling.type) && m.activePanel === seedling.type
+                    && labRootOf(m, seedling.type)?.dataset?.substrate === 'seedling',
+                'the Edit ▸ call to show the Seedling lab on the phone', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('⛓ the Edit ▸ call opened the SEEDLING lab on the phone, and it is the panel showing',
+                Boolean(back));
+            tc.log(`same instance as before the close: ${m.panels.get(seedling.type)?.instance === first}`);
+        }, { ...PHONE, prepare: clearArrangement });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['panel-on-demand-reopens-closed-tab', 'Open on demand: ui:activatePanel reopens a closed tab',
         'Closes Events as its × does, publishes ui:activatePanel for it, and polls until it has a tab again: '
@@ -1080,6 +1212,15 @@ const TESTS = [
         'Boots ?mode=loops&layoutPreset=default+loops in an off-screen iframe: the small set plus Loop Stats (left), Loops '
         + 'and Menu (right), front tabs unchanged, and isLoopModeActive becomes true. Host layout and storages unchanged.',
         loopsModeSmallLayoutBoot],
+    ['firstload-loops-mode-plain-default', 'First load: ?mode=loops on the plain default opens Loops and enters loop mode',
+        'Boots ?mode=loops&layoutPreset=default (no Loops tab) in an off-screen iframe: the loops module opens the Loops '
+        + 'tab, and only it, and isLoopModeActive becomes true. Host layout and storages unchanged.',
+        loopsModePlainDefaultBoot],
+    ['firstload-dungeons-follow-world', 'First load: the Dungeons tab follows the world (ALttP only)',
+        'Boots ?layoutPreset=default in an off-screen iframe and loads Adventure (no Dungeons tab), A Link to the Past '
+        + '(Dungeons opens, the visible tabs unchanged) and Adventure again (Dungeons closed, the module still on). Host '
+        + 'layout and storages unchanged.',
+        dungeonsFollowWorld],
     ['mobile-small-default-boot', 'Mobile: the phone opens the default panels; Quick Launch adds one late',
         'Boots ?layout=mobile&layoutPreset=default in a phone-sized off-screen iframe: exactly the default panels have a '
         + 'tab (and an instance), per column and in order, the Console shows first, each tab has its ×. Quick Launch '
@@ -1117,6 +1258,12 @@ const TESTS = [
         + 'moves nothing on the desktop layout; "Open mobile view" is a new-tab link with layout=mobile and the other '
         + 'parameters; booted, that address shows the mobile layout with the move. Host layout and storages unchanged.',
         mobileLayoutDesktopEdit],
+    ['mobile-procgen-labs-two-entries', 'Mobile: the Maze and Seedling Procgen Labs are two panels, each with its own entry',
+        'On a phone-sized mobile iframe (small default): Quick Launch has a "Maze Procgen Lab" and a "Seedling Procgen '
+        + 'Lab" card and each opens its own lab page under a tab of that name; Mobile Layout lists both; with the '
+        + 'Seedling lab\'s tab closed, the Edit ▸ call (enable that lab\'s module) shows the Seedling lab. Host layout '
+        + 'and storages unchanged.',
+        mobileProcgenLabsTwoEntries],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

@@ -50,6 +50,7 @@ import {
 } from './tutorialExecutor.js';
 import { TUTORIAL_PARAM, takeTutorialRequest } from './tutorialUrl.js';
 import { componentItems, isDesktopLayout, isSplit, mergeBack, splitOut } from './tutorialLayout.js';
+import { COMPACT_EXIT_LABEL, headerRows, isCompactHeader, positionText } from './tutorialHeader.js';
 
 export const MODULE_ID = 'tutorials';
 export const COMPONENT_TYPE = 'tutorialPanel';
@@ -92,6 +93,7 @@ export const CONTROLS = Object.freeze({
     blocked: 'tut-blocked',
     banner: 'tut-banner',
     checks: 'tut-checks',
+    compact: 'tut-compact',
 });
 export const TEXT = Object.freeze({
     prev: '◀ Back',
@@ -669,33 +671,52 @@ export class TutorialUI {
         const wrap = el('div', 'tut-run');
         wrap.dataset.tutorialId = t.id;
 
-        const top = el('div', 'tut-toolbar');
-        top.append(
-            button(CONTROLS.exit, TEXT.exit, 'Stop this tutorial and go back to the list', () => this.exit()),
-            el('span', 'tut-title', t.title),
-        );
-        if (isDesktopLayout()) {
-            const split = isSplit(this.item());
-            top.append(button(CONTROLS.layout, split ? TEXT.merge : TEXT.split,
-                split ? 'Put this panel back into the stack above it' : 'Give this panel a stack of its own under the one it is in',
-                () => this.toggleLayout()));
-        }
-        top.append(button(CONTROLS.quickLaunch, TEXT.quickLaunch, 'Open the Quick Launch panel', () => this.openQuickLaunch()));
-        const head = el('div', 'tut-head');
-        head.append(top);
-
-        const nav = el('div', 'tut-toolbar tut-nav');
-        const prev = button(CONTROLS.prev, TEXT.prev, 'The previous step', () => this.goTo(this.index - 1));
-        prev.disabled = this.index === 0 || this.busy;
-        const next = button(CONTROLS.next, TEXT.next, 'The next step', () => this.goTo(this.index + 1));
-        next.disabled = this.isLast() || this.busy;
+        const desktop = isDesktopLayout();
+        const split = desktop && isSplit(this.item());
+        const compact = isCompactHeader({ desktop, split });
+        if (compact) wrap.classList.add(CONTROLS.compact);
         const outside = Boolean(entry.step.outside);
-        const doIt = button(CONTROLS.doIt, TEXT.doIt,
-            outside ? 'This step happens outside the app, so the panel cannot do it' : 'Perform this step for me', () => this.doIt());
-        doIt.disabled = outside || this.busy || this.playing || this.doneSteps.has(entry.step.id);
-        const play = button(CONTROLS.play, this.playing ? TEXT.pause : TEXT.play,
-            this.playing ? 'Stop after this step' : 'Perform every step from here, one after another', () => this.togglePlay());
-        nav.append(prev, el('span', CONTROLS.position, `Step ${this.index + 1} of ${this.steps.length}`), next, doIt, play);
+        const pos = positionText(this.index, this.steps.length, { compact });
+        const title = el('span', 'tut-title', t.title);
+        if (compact) title.title = t.title;
+        const position = el('span', CONTROLS.position, pos.text);
+        if (pos.title) position.title = pos.title;
+        // One factory per control; headerRows (tutorialHeader.js) says which row each sits in.
+        const controls = {
+            exit: () => button(CONTROLS.exit, compact ? COMPACT_EXIT_LABEL : TEXT.exit,
+                'Stop this tutorial and go back to the list', () => this.exit()),
+            title: () => title,
+            layout: () => button(CONTROLS.layout, split ? TEXT.merge : TEXT.split,
+                split ? 'Put this panel back into the stack above it' : 'Give this panel a stack of its own under the one it is in',
+                () => this.toggleLayout()),
+            quickLaunch: () => button(CONTROLS.quickLaunch, TEXT.quickLaunch, 'Open the Quick Launch panel', () => this.openQuickLaunch()),
+            prev: () => {
+                const b = button(CONTROLS.prev, TEXT.prev, 'The previous step', () => this.goTo(this.index - 1));
+                b.disabled = this.index === 0 || this.busy;
+                return b;
+            },
+            position: () => position,
+            next: () => {
+                const b = button(CONTROLS.next, TEXT.next, 'The next step', () => this.goTo(this.index + 1));
+                b.disabled = this.isLast() || this.busy;
+                return b;
+            },
+            doIt: () => {
+                const b = button(CONTROLS.doIt, TEXT.doIt,
+                    outside ? 'This step happens outside the app, so the panel cannot do it' : 'Perform this step for me', () => this.doIt());
+                b.disabled = outside || this.busy || this.playing || this.doneSteps.has(entry.step.id);
+                return b;
+            },
+            play: () => button(CONTROLS.play, this.playing ? TEXT.pause : TEXT.play,
+                this.playing ? 'Stop after this step' : 'Perform every step from here, one after another', () => this.togglePlay()),
+        };
+        const head = el('div', 'tut-head');
+        const [topKeys, navKeys] = headerRows({ desktop, split });
+        const top = el('div', 'tut-toolbar');
+        top.append(...topKeys.map((k) => controls[k]()));
+        const nav = el('div', 'tut-toolbar tut-nav');
+        nav.append(...navKeys.map((k) => controls[k]()));
+        head.append(top);
         head.append(nav, el('div', CONTROLS.status, this.status));
         wrap.append(head);
         const blocked = blockedStep(t, this.steps);

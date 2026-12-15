@@ -1,9 +1,10 @@
-# Release Checklist (Autonomous)
+# Release Checklist (Agent-Assisted)
 
 A reworking of [release-checklist.md](release-checklist.md) for **Claude Code
-autonomously driving the release**: triggering and monitoring GitHub Actions
-workflows via `gh`, merging their results, and running the deterministic
-fix-up scripts — with the human approving each outward-facing step.
+running the release with the maintainer**: triggering and monitoring GitHub
+Actions workflows via `gh`, merging their results, and running the
+deterministic fix-up scripts, talked through phase by phase, with the
+maintainer approving each outward-facing step.
 
 > **Status: work in progress.** The original [release-checklist.md](release-checklist.md)
 > remains the authoritative document. This file is being written phase by
@@ -15,14 +16,23 @@ fix-up scripts — with the human approving each outward-facing step.
 
 ## Operating model
 
-This document assumes the release is run by an agent (Claude Code) with a human
-in the loop. The ground rules:
+The release is run interactively: Claude Code does the work, and the maintainer
+talks it through with it phase by phase (⚖ the maintainer 2026-12-15). It is not
+driven end to end by an agent on its own. The ground rules:
 
 - **Commit directly to `main`.** This project does *not* use feature branches
   for release work. Commit each completed step separately as you go.
-- **Push only when the human asks.** Local commits accumulate; pushing is an
-  explicit, human-gated step. (The preset workflow is the exception — it
-  operates on its own `generated-presets` branch, which it pushes itself.)
+- **Pushes go straight to `main`** (⚖ the maintainer 2026-12-15). Release work
+  does not go through slice branches or landing trains: its workflows assume
+  pushes to `main`. Push each step once it has been talked through and its local
+  gates are green, then check that the push-triggered workflows ran (a push
+  touching more than 300 files can skip path-filtered ones; dispatch them then).
+  The preset workflow is the exception: it works on its own `generated-presets`
+  branch, which it pushes itself.
+- **When the cycle runs** (⚖ the maintainer 2026-12-15). The full release
+  process runs once the Seedling work is done. Until then only the steps that
+  make sense in advance are done, through the normal slice workflow (worktree
+  branches and landing trains); the upstream merge itself waits for the cycle.
 - **Confirm before each workflow dispatch.** Triggering a GitHub Actions run is
   an outward-facing action that consumes CI time. Get explicit approval before
   **each** `gh workflow run`, naming the workflow and inputs.
@@ -125,6 +135,12 @@ fork synced to. See §1.4.
 > **One change applies:** its §1.2 `git merge upstream/main` becomes
 > `git merge <X.Y.Z>` under the §1.0 policy, and the `<NEW_COMMIT>` used for the
 > post-merge diffs is the tag's commit (`git rev-parse <X.Y.Z>^{commit}`).
+> The [merge guide](upstream-merge-guide.md) has the per-file categories, the shared-venv requirement bumps
+> (its Step 4b) and the conftest check (its Category 7).
+>
+> ⛔ `git fetch upstream --tags` brings upstream's release tags into the clone, and `.github/workflows/release.yml`
+> runs on any pushed tag matching `v?N.N.N*`. Never `git push --tags`; push the fork's own tags by name
+> (`git push origin presets-<date>`, which does not match).
 
 ### 1.4 Checking for a new release
 
@@ -300,7 +316,13 @@ which keeps them from churning every release. The cost: those files stay frozen
 at the AP version of the last run that *did* commit them.
 
 Before release, check whether the Archipelago version changed since the previous
-release's binaries were generated:
+release's binaries were generated.
+
+⚠ This check can give a false "skip". `Utils.__version__` on `main` can name the next release before upstream
+tags it: dev `main` and the frozen Spoiler header already say 0.6.8 (measured 2026-12-15), although the binaries
+were built from pre-release code and the 0.6.8 merge has not happened. So for the 0.6.8 sync the commands below
+match and say "skip". Whether to refresh the binaries anyway at that sync is a maintainer decision, not ruled as
+of 2026-12-15.
 
 ```bash
 # current code version:
@@ -488,19 +510,21 @@ you dispatch a single workflow. **Run them in the background** (pytest takes
 ```bash
 source .venv/bin/activate
 python -m pytest -q -p no:cacheprovider     # ~13 min; runs test/, test_json/, worlds/
-npm run test:unit                            # vitest; ~50 s
 ```
+
+Vitest is not run unfiltered locally (ruling 52, CLAUDE.md § *JS unit tests*): run `npx vitest run <paths>` for
+the files you touched, and take the suite number from CI at the pushed SHA
+(`node scripts/procgen/ci-vitest-summary.mjs <sha> --wait`).
 
 > **Gotcha — don't pipe these to `tail`.** `cmd | tail -6` makes the shell exit
 > code that of `tail` (always 0), masking a real failure, *and* discards the
 > failure detail you need. Capture full output to a file (`> run.log 2>&1; echo
 > $?`) and `grep` it, or read the background task's output file directly.
 
-> **Gotcha — vitest flakes under concurrency.** A full `npm run test:unit` run
-> launched *while another vitest run or the round-trip-reading suite is also
-> live* can spuriously report 1 failure (the `forwardSimulator` round-trip reads
-> a preset file from disk). Re-run it alone to confirm; a clean solo run is the
-> source of truth.
+> **Gotcha — vitest flakes under concurrency.** A vitest run launched *while
+> another vitest run or the round-trip-reading suite is also live* can
+> spuriously report 1 failure (the `forwardSimulator` round-trip reads a preset
+> file from disk). Re-run it alone to confirm.
 
 > **Gotcha — pytest leaves preset side-effects.** World tests (e.g.
 > `worlds/apquest/`) generate a preset dir under `frontend/presets/<game>/` and
@@ -733,7 +757,7 @@ merge reads from.
 | `test-ut-fuzz.yml` (apworlds) | `ut_mode=...` `-f test_apworlds=true` | 3 | `test-results-ut-fuzz-apworlds-{mode}` |
 | `test-spoiler-fuzz.yml` | (bundled) / `-f test_apworlds=true` | 2 | `test-results-spoiler-fuzz[-apworlds]` |
 | `test-world-generator.yml` | `-f test_mode=both` | 1 | `test-results-world-generator` |
-| `unittests_frontend.yml` | (none) — optional; local vitest already green | 0–1 | (none) |
+| `unittests_frontend.yml` | (none); `-f train=true` adds the train tier | 0–1 | (none) |
 
 Useful defaults/inputs:
 - `test-all-sequential`: `spoiler_mode` default **`single-seed`** (changed from
@@ -749,9 +773,10 @@ Useful defaults/inputs:
 - `test-world-generator`: `test_mode` canonical \| random \| both; `debug_mode=true`
   = Adventure only.
 
-> **`unittests.yml` is NOT manually dispatchable** — it has no `workflow_dispatch`
-> trigger (push/PR only). It runs automatically on the next push to `main`; the
-> local `pytest` from Phase 4 already covers it.
+> **`unittests.yml` is dispatchable** (`workflow_dispatch`): it runs on a push to `main` when its paths
+> match, and `gh workflow run unittests.yml --repo PeerInfinity/Archipelago-CC --ref main -f full_matrix=true`
+> adds the Windows/macOS legs. Dispatch it when the push skipped it (a push touching more than 300 files can skip
+> path-filtered workflows) or when the merge bumped requirement pins.
 
 > **A `<test-type>`-only run is viable** even though jobs declare cross-`needs`
 > (e.g. `test-multiclient` needs `combine-full-spoiler`). The `if:` guards use
@@ -938,7 +963,7 @@ else, then commit.
 ```bash
 source .venv/bin/activate
 python scripts/build/pack_json_tools_installer.py          # -> apworlds/json_tools_installer.apworld
-for g in metamath depgraph bakingadventure codingadventure spoiler_export_hook; do
+for g in metamath depgraph bakingadventure codingadventure spoiler_export_hook ut_pickle; do
   python scripts/build/pack_apworld.py "$g"                # -> apworlds/<g>.apworld
 done
 python scripts/build/pack_upstream_rules_addon.py         # -> apworlds/upstream_rules_addon.apworld (vendors exporter/)
@@ -1055,7 +1080,9 @@ WSL interop is broken after a WSL restart, the harness detects it and prints
 the re-registration command. 2026-07-07: all six scenarios green on the
 0.6.7 bench (87 checks).
 
-**CI variant** (windows-latest, ~30-45 min, ~250 MB of downloads):
+**CI variant** (windows-latest, ~250 MB of downloads). Timing is unverified: this note said ~30–45 min, but the
+only successful run (2026-07-08) took under 5 min, and its logs have expired, so which scenarios it ran is unknown.
+Re-measure at the next cycle.
 
 ```bash
 gh workflow run test-frozen-install.yml --repo PeerInfinity/Archipelago-CC

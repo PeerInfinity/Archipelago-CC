@@ -16,6 +16,7 @@
 export const PIPELINE = Object.freeze({ panel: 'procgenPipelinePanel' });
 export const BOT = Object.freeze({ panel: 'playbackBotPanel' });
 export const MAZE = Object.freeze({ panel: 'mazeRoomPanel' });
+export const REGION_GRAPH = Object.freeze({ panel: 'regionGraphPanel' });
 
 const botStatus = { ...BOT, selector: '.playback-bot .playback-bot-status' };
 const botButton = (name) => ({ ...BOT, selector: `.playback-bot .playback-control-bar-button-${name}` });
@@ -203,7 +204,31 @@ export function loadPresetWorld(id, game, seed, title) {
 }
 
 /**
- * Watch the Playback Bot play the loaded world to the end, in the Maze Room.
+ * Put the Playback Bot in its mini view (its ⤡ Mini button: one row above the middle column) and show the Region
+ * Graph in the middle column. ⚖ the maintainer 2026-12-14: the playback tutorials put the bot in mini mode so the
+ * middle column can show another panel — the Region Graph in every one of them — and the bot stays mini at the end.
+ * The mobile layout has no mini row: there the click is skipped (the ⤡ button is hidden) and the step needs only
+ * the Region Graph in front.
+ */
+export function botGoesMini(id) {
+    const miniButton = { ...BOT, selector: '.pb-mini-collapse' };
+    return [{
+        step: {
+            id,
+            text: 'Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.',
+            actions: [{ click: { ...miniButton, optional: true } }, { activate: REGION_GRAPH }],
+            done: (ctx) => {
+                const button = ctx.query(miniButton);
+                const miniAvailable = Boolean(button) && !button.closest('.mobile-layout-container');
+                return (!miniAvailable || ctx.exists({ ...BOT, selector: '.playback-bot-panel.pb-mini' }))
+                    && ctx.isPanelShowing(REGION_GRAPH);
+            },
+        },
+    }];
+}
+
+/**
+ * Watch the Playback Bot play the loaded world to the end, in the Maze Room — its mini view first (botGoesMini).
  * `doneTimeoutMs`: how long the play may take (a loop-mode world restarts its
  * loops, so it plays longer than a plain one).
  */
@@ -218,10 +243,11 @@ export function botPlaysToTheEnd(id, { watch = MAZE, watchName = 'Maze Room', ho
                 done: (ctx) => ctx.isPanelShowing(BOT) && ctx.text(botStatus).startsWith('Sphere log loaded'),
             },
         },
+        ...botGoesMini(`${id}-mini`),
         {
             step: {
                 id,
-                text: `Press **▶** (Play), then open the **${watchName}** tab to watch the bot ${how}, collect each sphere's items and finish.`,
+                text: `Press **▶** (Play) in the bot's mini row, then open the **${watchName}** tab to watch the bot ${how}, collect each sphere's items and finish.`,
                 actions: [{ click: botButton('play') }, { activate: watch }],
                 done: (ctx) => ctx.seenSinceStep('running', () => !finished(ctx)) && finished(ctx),
                 failed: botCannotFinish,

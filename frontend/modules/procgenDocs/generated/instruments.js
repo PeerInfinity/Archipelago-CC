@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 164,
-            "count": 217,
+            "browser": 167,
+            "count": 220,
             "id": "probe"
         },
         {
@@ -264,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 549,
-        "browser": 236,
+        "blockStyle": 552,
+        "browser": 239,
         "cited": 301,
-        "files": 571,
+        "files": 574,
         "lineStyle": 22,
-        "withDocblock": 571,
-        "withFlags": 496
+        "withDocblock": 574,
+        "withFlags": 499
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -13376,6 +13376,55 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-crusher-press.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-crusherjam.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-crusherjam — ⛓ SEEDLING FIDELITY CRUSHERJAM (wave 76): A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID, ON THE GAME, AGAINST THE MODEL (`CONTACT_FIDELITY.crusherJamAware`).",
+            "path": "scripts/procgen/probe-seedling-crusherjam.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
@@ -20586,6 +20635,55 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
+            "file": "probe-seedling-wandchaserkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandchaserkill — ⛓ SEEDLING FIDELITY WANDCHASERKILL (wave 75): THE WAND KILL OF A NON-BULB BRIDGED CHASER, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandchaserkill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
             "file": "probe-seedling-wandenemybodies.mjs",
             "flags": [
                 {
@@ -20668,6 +20766,56 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-wandkill — ⛓ SEEDLING FIDELITY WANDKILL (wave 71): THE PLAIN WAND'S KILL, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL WITH `wandShotKill` ON (and `wandShotEnemyBodies` beside it, which it requires).",
             "path": "scripts/procgen/probe-seedling-wandkill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "near"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandkillblast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandkillblast — ⛓ SEEDLING FIDELITY WANDKILLBLAST (wave 73): THE WAND KILL'S EXPLOSION, ITS TWO UNWITNESSED HALVES, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandkillblast.mjs"
         },
         {
             "argvHelpers": [

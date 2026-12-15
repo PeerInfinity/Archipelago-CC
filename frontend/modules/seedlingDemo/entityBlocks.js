@@ -222,7 +222,8 @@ export const FAMILY_BLOCKS = deepFreeze([
         why: 'the lock/cover ids an Activators group has opened (`levelRun.js:10577`): a channel a button publishes '
             + '(fidelity SEARCHGAPS: `crusherBait`\'s press goal asks which groups are shut).' },
     { family: 'pushables', kind: RUN_ENTITIES, blocks: ['pushable'],
-        solverReads: ['botDriverV2', 'solverBot'], strategies: ['shove'],
+        // ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): `crusherBait.crusherChargeJam` asks whether a jam's blocker can move.
+        solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: ['shove'],
         why: 'the pushed blocks\' live rects (`levelRun.js:10579`).' },
     { family: 'armedArrowTraps', kind: RUN_ENTITIES, blocks: ['stationary', 'emitter', 'channel'],
         solverReads: ['arrowLaneCrossing', 'botDriverV2', 'dangerMap', 'solverBot'], strategies: [],
@@ -258,16 +259,19 @@ export const FAMILY_BLOCKS = deepFreeze([
         why: 'broken rock ids (`levelRun.js:10580`) — a `TILE_TRIGGERS` level, not a block (fidelity SEARCHGAPS: '
             + '`crusherBait.crusherShieldOf` reads which shield rocks still stand).' },
     { family: 'crushersParked', kind: RUN_ENTITIES, blocks: ['lane-charge'],
-        solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: [],
+        // ⛓ fidelity CRUSHERJAM: `dangerMap.crusherDanger`'s rects arm asks it before the jam.
+        solverReads: ['botDriverV2', 'crusherBait', 'dangerMap', 'solverBot'], strategies: [],
         why: 'whether every crusher has stopped charging (`levelRun.js:10587`).' },
     { family: 'pushesSettled', kind: RUN_ENTITIES, blocks: ['pushable'],
         // ⛓ seedling-fidelity-pushblock: `solverBot.execSpearPress` waits on it after a thrust.
-        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
+        // ⛓ fidelity CRUSHERJAM: a gliding block is never a pinned jam (`crusherBait`).
+        solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: [],
         why: 'whether every pushed block has come to rest (`levelRun.js:10729`).' },
     { family: 'openBridges', kind: RUN_ENTITIES, blocks: [],
         // ⛓ fidelity RULESREF D2: `solverBot.resolveBridgeStrategy` asks it (the `bridge` verb, `spearBridgeVerb`; its
         // row is switch-gated, so no strategy is listed here).
-        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
+        // ⛓ fidelity CRUSHERJAM: the tile under a jam's blocker (`crusherBait`, a destroying tile is never pinned).
+        solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: [],
         why: 'opened bridge ids (`levelRun.js:10578`) — terrain state, not a block.' },
     { family: 'arrowsInFlight', kind: RUN_ENTITIES, blocks: ['emitter'],
         solverReads: ['dangerMap', 'solverBot'], strategies: [],

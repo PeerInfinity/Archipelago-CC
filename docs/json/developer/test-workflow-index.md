@@ -12,7 +12,7 @@ Maps every test script and validation tool to the GitHub Actions workflow(s) tha
 | Workflow | File | Trigger | Description |
 |----------|------|---------|-------------|
 | Unit Tests | `unittests.yml` | push, PR, dispatch | Python pytest (`pytest -n auto`); the Windows/macOS legs only on a PR or a `full_matrix` dispatch; the ubuntu 3.12/3.13 legs not on a slice-branch push (main, js-land/**, PR and dispatch only) |
-| JavaScript Unit Tests | `unittests_frontend.yml` | push, PR, dispatch (`-f train=true`) | Parallel jobs: JS Vitest (`npm run test:unit` shards + `test:unit:slow`), `Train-tier Vitest` (`test:unit:train`; js-land/** train pushes, main and a `train` dispatch only), the headless procgen gates (`ci-gates.mjs`), the browser gate shards |
+| JavaScript Unit Tests | `unittests_frontend.yml` | push, PR, dispatch (`-f train=true`) | Parallel jobs: JS Vitest (`npm run test:unit` shards + `test:unit:slow` in 4 planned shards, `scripts/test/run-slow-shard.mjs`), `Train-tier Vitest` (`test:unit:train`; js-land/** train pushes, main and a `train` dispatch only), the headless procgen gates (`ci-gates.mjs`), the browser gate shards |
 | Test ALTTP & Regression | `test-templates.yml` | push (main), PR, dispatch | Spoiler test + frontend regression (both boots) + substrate tests, one parallel job per on-push batch (`testBatches.js`) with a budget-headroom check each |
 | Substrate tests — manual batches | `test-substrates-manual.yml` | dispatch | The manual substrate batches (`bot-walks`, `noiz2sa`, `cloudberry`, the `tutorials*` batches, `feature-checks`; `manual: true` in `testBatches.js`), one or `all` |
 | Test All Templates (Sequential) | `test-all-sequential.yml` | dispatch | Comprehensive: spoilers, multiclient, multiworld (original/worldgen/apworld) |
@@ -39,6 +39,7 @@ Maps every test script and validation tool to the GitHub Actions workflow(s) tha
 | `test-multiworld-ut-fuzz.py` | `test-multiworld-ut-fuzz.yml` | Invokes `fuzz.py` internally |
 | `test-world-generator.py` | `test-world-generator.yml`, `test-world-generator-single.yml` | Invokes world generator + optionally `npm test` |
 | `combine-test-results.py` | `test-world-generator.yml` | Called in combine-results job |
+| `combine-fuzz-results.py` | `test-ut-fuzz.yml`, `test-spoiler-fuzz.yml` | Called in combine job: fails with no results, or (after saving) when a split is missing |
 | `run_multiclient_test.py` | `test-all-sequential.yml` | Called for multiclient test phase |
 | `compare_rules_json.py` | `test-world-generator.yml` | Called internally by `test-world-generator.py` |
 | `test-json-world-builder.py` | **No workflow** | JSON world builder round-trip test |

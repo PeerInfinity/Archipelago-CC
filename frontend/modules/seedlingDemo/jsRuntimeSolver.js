@@ -83,10 +83,15 @@ import { CONTACT_FIDELITY, contactFidelityStamp, normalizeContactFidelity, withC
 import { axeDodgeAskStamp, withAxeDodgeAsk } from './axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, dashOnlyWindowStamp, withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { dashShapeRead, dashShapeStamp, withDashShape } from './dashShapeHook.js';
+// ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not read): the arm's cut series
+import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, WALL_LANE_LEASH_STALL_SELECT,
+    leashCutBudget, leashSeriesAsks, withWallLaneLeashSelect } from './wallLaneLeashStall.js';
 // ⛓ seedling-js-held-retry — the wasm page's held-retry policy, IMPORTED (never copied): the factor, the "once" bound
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
 export const MAX_REFUTATIONS = 3;
@@ -344,7 +349,7 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
         // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
-        return (site) => {
+        return withUnitsLeft((site) => {
             const n = work.tick();
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
@@ -352,14 +357,25 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
-        };
+        }, () => budgetWork - work.units);
     }
-    return (site) => {
+    return withUnitsLeft((site) => {
         const n = work.tick();
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
-    };
+    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units);
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`) — a pass deadline's READ of what it has left:
+ * `shouldStop.unitsLeft()` = the units before its nearest work bound trips (the budget, or the window when it counts
+ * every ask). Asking it spends nothing and decides nothing here; the solver reads it only inside `PIT_LANDING_PICK`
+ * (OFF) to give each sibling pit attempt a share (`pitLandingPick.pitSiblingShare`).
+ */
+function withUnitsLeft(shouldStop, left) {
+    Object.defineProperty(shouldStop, 'unitsLeft', { value: () => Math.max(0, left()) });
+    return shouldStop;
 }
 
 /** ⛓ SHOULD-STOP — the deadline a pass's answer tripped (`solveSegment`'s `deadline`), or null. */
@@ -525,7 +541,7 @@ export function withHitAvoidPlanPass(enabled, fn) {
  * from `passes[0]` (or names no pass of the list); ON otherwise `[the plan's pass, passes[0]]`.
  */
 export function hitAvoidPassesFor(passes, plan, enabled = HIT_AVOID_PLAN_PASS.enabled) {
-    const first = passes[0];
+    const first = cheapestPass(passes);
     if (!enabled) return [first];
     const own = passes.find((p) => p.pass === plan?.pass) ?? null;
     return own === null || own === first ? [first] : [own, first];
@@ -575,7 +591,8 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
     const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
     const stopAt = budgeted ? Math.min(budgetWork, w0 + upgradeWindowWork(budgetWork, windowWork)) : null;
     let cut = null;
-    const shouldStop = budgeted ? () => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; } : null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; },
+        () => stopAt - work.units) : null;
     const { live: _live, ...rest } = tape;
     const run = replayTape({ staging: rest.staging, perTick: rest.perTick, levelSource: rest.levelSource,
         scratchPersistence: rest.scratchPersistence ?? false, equips: rest.equips ?? null, holds: rest.holds ?? null,
@@ -686,7 +703,8 @@ export function standBombsPass({ tape, pass, budgetWork = null, work = createWor
     const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
     if (PRESS_KILL_STRIKE_BOMBS.enabled) return { answer: null, row: { pass: 'stand-bombs', ok: false, kind: 'skipped', ticks: null, ms: 0 } };
     let cut = null;
-    const shouldStop = budgeted ? () => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; } : null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; },
+        () => budgetWork - work.units) : null;
     const one = withPressKillStrikeBombs(true, () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode,
         adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS })));
     const hitless = one.ok && !one.plan.deadline && planTakesHit(one.plan) === false;
@@ -851,6 +869,10 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
+    if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
+        return leashCutSeries(request, { passes, onPass, clock });
+    }
     let best = null;
     let last = null;
     const rows = [];
@@ -873,13 +895,24 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
         // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
+        const starved0 = PIT_LANDING_PICK_COUNTS.starved;
         const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
         answer.pass = p.pass;
+        // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
+        // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget
+        // (`budgetCut`), and the answer says why (`pitStarved`: the page's held retry runs this pass again).
+        const pitStarved = shouldStop !== null && answer.ok && PIT_LANDING_PICK.enabled
+            && PIT_LANDING_PICK_COUNTS.starved !== starved0;
+        if (pitStarved) {
+            answer.pitStarved = true;
+            limit.first ??= 'budget';
+        }
         if (answer.ok) answer.plan.pass = p.pass;
         const tripped = deadlineOf(answer);
         rows.push({ pass: p.pass, ok: answer.ok, kind: answer.kind ?? null, ticks: answer.ok ? answer.plan.solution.length : null,
             ms: Math.round(clock() - t0), ...(shouldStop ? { work: work.units - w0 } : {}),
             ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}),
+            ...(pitStarved ? { pitStarved: true, limit: limit.first } : {}),
             ...(answer.ok && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) });
         last = answer;
         if (betterAnswer(best, answer)) best = answer;
@@ -899,7 +932,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
                 }
             }
         } else {
-            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
+            const avoid = hitAvoidPass({ tape, pass: cheapestPass(passes), budgetWork, windowWork, work, clock });
             rows.push(avoid.row);
             if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
         }
@@ -907,7 +940,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     // ⛓ hammer-phase CHASER-STAND (`HIT_AVOID_STAND_BOMBS`, OFF): the plan still bills a hit — the first pass again,
     // the strike's stand asking the lobber.
     if (HIT_AVOID_STAND_BOMBS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
-        const sb = standBombsPass({ tape, pass: passes[0], budgetWork, work, clock });
+        const sb = standBombsPass({ tape, pass: cheapestPass(passes), budgetWork, work, clock });
         rows.push(sb.row);
         HIT_AVOID_STAND_BOMBS_COUNTS.tried += 1;
         if (sb.answer && betterAnswer(best, sb.answer)) {
@@ -922,7 +955,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         if (best?.ok === false && best.kind === 'refusal') REFUSAL_STAND_BOMBS_COUNTS.refusals += 1;
         if (best?.ok === false && best.kind === 'refusal' && lobberSeen === 0) REFUSAL_STAND_BOMBS_COUNTS.noLobber += 1;
         if (refusalStandBombsAsks(best, rows, lobberSeen)) {
-            const rb = refusalStandBombsPass({ tape, pass: passes[passes.length - 1], budgetWork, work, clock });
+            const rb = refusalStandBombsPass({ tape, pass: widestPass(passes), budgetWork, work, clock });
             rows.push(rb.row);
             REFUSAL_STAND_BOMBS_COUNTS.tried += 1;
             if (rb.answer && betterAnswer(best, rb.answer)) {
@@ -946,6 +979,47 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
 }
 
 /**
+ * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, ON only; `wallLaneLeashStall.js` § L102 CLOCK) — the request
+ * solved with the arm disarmed; a refusal whose ladder reached the arm then asks the arm's cuts in order (`skip` 0, 1,
+ * … `cuts`-1), each a whole `solveAnytime` of the request, all on one more budget the request's size
+ * (`leashCutBudget`). The first plan is the answer; a try whose arm kept no cut ends the series. Every row carries `leash` (`off`, or the cut's index); `onPass` hears the first solve
+ * only (the page's provisional plan and its held-retry pass count are that solve's).
+ */
+function leashCutSeries(request, { passes, onPass, clock }) {
+    const counts = WALL_LANE_LEASH_STALL_COUNTS;
+    const reachable0 = counts.reachable;
+    const off = withWallLaneLeashSelect({ armed: false }, () => solveAnytime(request, { passes, onPass, clock }));
+    counts.solves += 1;
+    if (!leashSeriesAsks(off, counts.reachable - reachable0)) return off;
+    const rows = (off.passes ?? []).map((r) => ({ ...r, leash: 'off' }));
+    const budgetWork = request.budgetWork ?? null;
+    let spent = 0;
+    for (let skip = 0; skip < WALL_LANE_LEASH_STALL_RUNG.cuts; skip += 1) {
+        const left = leashCutBudget(budgetWork, spent, skip, WALL_LANE_LEASH_STALL_RUNG.cuts);
+        if (left === 0) break;
+        const kept0 = counts.kept;
+        const on = withWallLaneLeashSelect({ armed: true, skip },
+            () => solveAnytime(left === null ? request : { ...request, budgetWork: left }, { passes, clock }));
+        counts.solves += 1;
+        const work = on.work ?? on.plan?.work ?? 0;
+        spent += work;
+        counts.work += work;
+        // a try's budget cut is the series' own (`leashLimit`), not the ladder's: the held retry reads the ladder's alone
+        rows.push(...(on.passes ?? on.plan?.passes ?? []).map(({ limit, ...r }) => ({ ...r, leash: skip,
+            ...(limit !== undefined ? { leashLimit: limit } : {}) })));
+        if (counts.kept === kept0) break; // the arm kept no cut: there is no next one
+        counts.cutTried += 1;
+        if (on.ok) {
+            counts.cutSolved += 1;
+            const total = (off.work ?? 0) + spent;
+            return { ...on, passes: rows, ...(budgetWork !== null ? { work: total } : {}),
+                plan: { ...on.plan, passes: rows, leashCut: skip, ...(budgetWork !== null ? { work: total } : {}) } };
+        }
+    }
+    return { ...off, passes: rows, ...(budgetWork !== null ? { work: (off.work ?? 0) + spent } : {}) };
+}
+
+/**
  * ⛓ DETERMINISTIC BUDGET — did any pass of this answer's attempt trip its work BUDGET (not the window)?
  * The deterministic successor of "a page expiry cut the later pass": a plan from an earlier pass is played
  * with `expired`; a refusal leaves the cut pass unanswered for a held retry.
@@ -954,6 +1028,59 @@ export const budgetCut = (answer) => (answer?.passes ?? answer?.plan?.passes ?? 
 
 /** ⛓ ANYTIME — the passes not yet answered when a solve was cut (`answered` = how many landed). */
 export const passesAfter = (passes, answered) => passes.slice(Math.max(0, answered | 0));
+
+/**
+ * ⛓⛓ seedling-js-held-retry-full-first — **THE HELD RETRY RUNS THE FULL PASS FIRST WHEN THE CHEAP ONE ATE THE BUDGET**
+ * (`HELD_RETRY_FULL_FIRST`, OFF; `SEEDLING_HELD_RETRY_FULL_FIRST=1`, `withHeldRetryFullFirst(enabled, fn)`). ⚖ The
+ * maintainer, 2026-12-15: *"P1 now, P2 measured later (Recommended)"*.
+ *
+ * MEASURED (L63's exit, S1's captured arrival after 54, 60 or 66 idle ticks): the 640 ask is cut in its dashless pass;
+ * the 2560 retry runs that pass first again, spends the whole budget on its refusal, and leaves the full pass 1 unit of
+ * the 288 it solves in (497 t, hitless).
+ *
+ * ON: when the cut attempt's FIRST pass is the one the budget cut (its row's `limit` is 'budget'), `retryHeld` sends the
+ * same passes in reverse order, the fullest first, at the same budget. Every other retry keeps today's order. What a
+ * reversed list changes inside `solveAnytime`: the full pass has no plan in hand, so no upgrade window; a tie on ticks
+ * keeps the full pass's plan; with a plan in hand the dashless pass still runs (to its end or the budget) before the
+ * page plays; `GOAL_START_WAIT`'s waits stay the LAST pass's (now the dashless one); two uncut refusals leave the
+ * dashless one's text and obstacle. The hit-avoid try still asks the cheapest pass (`cheapestPass`). ⚠ A full pass that
+ * spends the whole retry leaves the dashless pass nothing. OFF: today's request, byte for byte.
+ *
+ * ⛓ THE THREAD: `retryHeld` runs on the page's MAIN thread, which has no `process`, so the read also asks the page URL's
+ * own `?seedlingSolverEnv=` (`pageSolverEnvSwitchOn`), as `pitLandingPickMapperOn` does. The JS page only: the wasm
+ * page's `retrySolve` does not read it.
+ */
+export const HELD_RETRY_FULL_FIRST = { enabled: globalThis.process?.env?.SEEDLING_HELD_RETRY_FULL_FIRST === '1' };
+export const HELD_RETRY_FULL_FIRST_DEFAULT = false;
+
+/** Run `fn` with `HELD_RETRY_FULL_FIRST` set to `enabled`, restoring the previous value. */
+export function withHeldRetryFullFirst(enabled, fn) {
+    const was = HELD_RETRY_FULL_FIRST.enabled;
+    HELD_RETRY_FULL_FIRST.enabled = enabled === true;
+    try { return fn(); } finally { HELD_RETRY_FULL_FIRST.enabled = was; }
+}
+
+/**
+ * ⛓ `HELD_RETRY_FULL_FIRST` — the order a held retry asks `passes` in after the attempt that answered `cut`: the same
+ * list (the same array) unless the switch is ON and the budget cut that attempt's first pass.
+ */
+export function heldRetryPasses(passes, cut, scope = globalThis) {
+    if (!HELD_RETRY_FULL_FIRST.enabled && !pageSolverEnvSwitchOn('SEEDLING_HELD_RETRY_FULL_FIRST', scope)) return passes;
+    const first = (cut?.passes ?? cut?.plan?.passes ?? [])[0];
+    return first?.limit === 'budget' ? [...passes].reverse() : passes;
+}
+
+/**
+ * ⛓ seedling-js-held-retry-full-first — the CHEAPEST and the WIDEST pass of a request's list by `ANYTIME_PASSES`' own
+ * order, so the tries after the ladder ask the same search whichever order the passes ran in. A list in the ladder's
+ * order answers its first / last entry, as does a list holding a pass the ladder does not name.
+ */
+export const cheapestPass = (passes) => ladderOrder(passes)[0];
+export const widestPass = (passes) => ladderOrder(passes).at(-1);
+function ladderOrder(passes) {
+    const rank = (p) => ANYTIME_PASSES.findIndex((q) => q.pass === p?.pass);
+    return passes.some((p) => rank(p) === -1) ? passes : [...passes].sort((a, b) => rank(a) - rank(b));
+}
 
 /** ⛓ ANYTIME — how a plan's pass reads in a note: `dashless` / `full`, and why when it was not the last word. */
 export function passNote(plan, { expired = false } = {}) {
@@ -1766,7 +1893,8 @@ export function createRuntimeSolver({
      */
     function retryHeld(p, cut) {
         if (!budgetLimited(p.budget)) return false;
-        const passes = passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0);
+        // ⛓ seedling-js-held-retry-full-first (`HELD_RETRY_FULL_FIRST`, OFF ⇒ the same list): the fullest pass first
+        const passes = heldRetryPasses(passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0), cut);
         if (passes.length === 0) return false;
         const next = p.budget * SOLVE_RETRY_BUDGET_FACTOR;
         const request = { ...p.request, passes, budgetWork: next };

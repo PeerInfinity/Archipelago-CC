@@ -29,9 +29,9 @@ const bodyIn = (decl) => {
 };
 
 describe('KILLLOCK_PINNED_SPEAR (hammer-phase STEP-189)', () => {
-    it('ships OFF, read from SEEDLING_KILLLOCK_PINNED_SPEAR, and is a name the solver-env channel carries', () => {
-        expect(KILLLOCK_PINNED_SPEAR_DEFAULT).toBe(false);
-        expect(KILLLOCK_PINNED_SPEAR.enabled).toBe(globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR === '1');
+    it('ships ON (the KPS flip), read from SEEDLING_KILLLOCK_PINNED_SPEAR, and is a name the solver-env channel carries', () => {
+        expect(KILLLOCK_PINNED_SPEAR_DEFAULT).toBe(true);
+        expect(KILLLOCK_PINNED_SPEAR.enabled).toBe(globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_KILLLOCK_PINNED_SPEAR');
     });
 

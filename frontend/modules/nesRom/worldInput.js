@@ -2,28 +2,69 @@
  * nesRom/worldInput — read a rules.json (one player) into what the converter
  * needs: the rooms, each deserialized by the maze's OWN `deserializeMazeWorld`
  * (never a second reader), and the AP tables beside them.
+ *
+ * ⛓ SHARED LEVEL WORLD (S9, engine 0.9.0): a Seedling level is one maze world that several AP regions share. Its
+ * payload rides on ONE region's sidecar (the CARRIER), whose `shared_world` names every member and owns each cell; the
+ * other members carry only `shared_world: <key>`. `rooms` holds each WORLD once, under its carrier's name (so every
+ * per-world pass, the manifest's cells and gates, the art, the item actions and the blocks, sees it once); `carrier`
+ * maps every region (members included, a plain room to itself) to the name its world is under; `regionOrder` is every
+ * region in sidecar order (the manifest's region ids). A member whose key names no carrier, or a carrier whose
+ * `shared_world.regions` leaves out a member, is refused by name.
  */
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 
 /**
- * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<room, world>, regions, items, itempoolCounts, completion }}
+ * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<carrier, world>, carrier: Map<region, carrier>,
+ *   regionOrder: string[], regions, items, itempoolCounts, completion }}
  */
 export function readMazeRules(rules, player = '1') {
     const p = String(player);
     const sidecars = rules?.preset_sidecars?.[p];
     if (!sidecars || typeof sidecars !== 'object') throw new Error(`nesRom: rules carry no preset_sidecars for player ${p}`);
     const rooms = new Map();
+    const carrier = new Map();
+    const byKey = new Map(); // shared_world key → carrier name
+    const members = [];
     for (const [name, sidecar] of Object.entries(sidecars)) {
-        rooms.set(name, deserializeMazeWorld(sidecar.playable_payload));
+        if (sidecar?.playable_payload === undefined && typeof sidecar?.shared_world === 'string') { members.push([name, sidecar.shared_world]); continue; }
+        const world = deserializeMazeWorld(sidecar.playable_payload);
+        rooms.set(name, world);
+        carrier.set(name, name);
+        if (world.sharedWorld) {
+            if (!world.sharedWorld.regions.includes(name)) throw new Error(`nesRom: room ${name} carries shared world "${world.sharedWorld.key}" but is not one of its regions`);
+            if (byKey.has(world.sharedWorld.key)) throw new Error(`nesRom: shared world "${world.sharedWorld.key}" is carried by ${byKey.get(world.sharedWorld.key)} and ${name}`);
+            byKey.set(world.sharedWorld.key, name);
+        }
+    }
+    for (const [name, key] of members) {
+        const c = byKey.get(key);
+        if (c === undefined) throw new Error(`nesRom: region ${name} names shared world "${key}", which no sidecar carries`);
+        if (!rooms.get(c).sharedWorld.regions.includes(name)) throw new Error(`nesRom: region ${name} names shared world "${key}", whose regions leave it out`);
+        carrier.set(name, c);
+    }
+    for (const c of byKey.values()) {
+        for (const r of rooms.get(c).sharedWorld.regions) {
+            if (carrier.get(r) !== c) throw new Error(`nesRom: shared world "${rooms.get(c).sharedWorld.key}" names region ${r}, which has no sidecar naming it`);
+        }
     }
     return {
         game: rules.game_name,
         player: p,
         sidecars,
         rooms,
+        carrier,
+        regionOrder: Object.keys(sidecars),
         regions: rules.regions?.[p] ?? {},
         items: rules.items?.[p] ?? {},
         itempoolCounts: rules.itempool_counts?.[p] ?? {},
         completion: rules.game_info?.[p]?.completion_condition ?? null,
     };
 }
+
+/** The maze world a region plays in (its carrier's; a plain room's own). */
+export function worldOf(input, region) {
+    return input.rooms.get(input.carrier?.get(region) ?? region);
+}
+
+/** The AP region that owns cell (x, y) of a shared world, or null ('.', or not shared). */
+export { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';

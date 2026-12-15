@@ -339,7 +339,7 @@ check(graph.modules > 20,
  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **AND NOTHING UNDER `frontend/app/` EITHER.**
  * `lab.html`'s own docblock says *"a standalone static page — no frontend, no GL
  * panel, no eventBus"*, and W4 gave this page a reason to import
- * `procgenLabPanel/labRoomEditor.js` (a world strip opening a Seedling room
+ * `procgenLab/labRoomEditor.js` (a world strip opening a Seedling room
  * needs the room-editor contract). MEASURED at the time: importing that module
  * printed `[centralRegistry] CentralRegistry initialized`, because it imported
  * `app/core/eventBus.js` for one thing — the default `bus`. ⛔ The `node:`/BARE

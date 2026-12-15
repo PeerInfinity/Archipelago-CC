@@ -229,12 +229,23 @@ describe('the middle group and a new panel', () => {
         }
     });
 
-    it('a panel a preset lists twice is shown once, at its first place, so a move off such a base is always saved', () => {
-        // `full` lists procgenLabPanel twice (two titled tabs of one type).
-        expect(presetGroups(presets.full).flat().filter((t) => t === 'procgenLabPanel')).toHaveLength(2);
-        const shown = effectiveGroups(null, presetGroups(presets.full));
+    it('the two Procgen Labs are two panels in `full`, each listed once (procgen-lab-split)', () => {
+        const types = presetGroups(presets.full).flat();
+        expect(types.filter((t) => t === 'mazeProcgenLabPanel')).toHaveLength(1);
+        expect(types.filter((t) => t === 'seedlingProcgenLabPanel')).toHaveLength(1);
+        expect(types).not.toContain('procgenLabPanel');
+        expect(types.indexOf('mazeProcgenLabPanel')).toBeLessThan(types.indexOf('seedlingProcgenLabPanel'));
+    });
+
+    it('a panel a base lists twice is shown once, at its first place, so a move off such a base is always saved', () => {
+        // No built-in preset lists a type twice any more (procgen-lab-split), so the base is made here.
+        const base = presetGroups(presets.full).map((g) => [...g]);
+        base[base.length - 1].push(base[0][0]);
+        expect(base.flat().filter((t) => t === base[0][0])).toHaveLength(2);
+        const shown = effectiveGroups(null, base);
         expect(isValidGroups(shown)).toBe(true);
-        expect(shown.flat().filter((t) => t === 'procgenLabPanel')).toHaveLength(1);
+        expect(shown.flat().filter((t) => t === base[0][0])).toHaveLength(1);
+        expect(shown[0][0]).toBe(base[0][0]);
         const storage = memoryStorage();
         saveArrangement({ groups: movePanel(shown, 'tutorialPanel', MOVES.RIGHT), showClose: false }, { storage });
         expect(loadArrangement(storage).groups?.[1]?.at(-1)).toBe('tutorialPanel');

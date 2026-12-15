@@ -21,7 +21,7 @@ export const moduleInfo = {
   title: 'Tile Map Analyzer',
   componentType: 'tileMapAnalyzer',
   icon: '🗺️',
-  column: 2,
+  column: 3,
   category: 'Procgen Infrastructure Panels',
   description: 'Draws Robot Wants Kitty\'s tile map, computes what\'s reachable with chosen abilities, and exports rules.json.',
 };

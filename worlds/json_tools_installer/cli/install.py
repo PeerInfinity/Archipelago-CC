@@ -55,6 +55,7 @@ from ..installer.extractor import (
 from ..installer.romless_patcher import (
     apply_romless_patches,
     revert_romless_patches,
+    romless_versions_in_archive,
 )
 
 
@@ -200,6 +201,9 @@ def do_install(
             return False
 
         print(f"  [OK] Downloaded {result.size_bytes / 1024 / 1024:.1f} MB")
+        # The archive (deleted with temp_dir) names every AP version this
+        # release has ROM-less patches for; the install extracts only one.
+        romless_versions = romless_versions_in_archive(archive_path) if apply_romless else None
 
         # Extract components
         print("\n  Extracting files...")
@@ -274,19 +278,25 @@ def do_install(
             print("\n  [INFO] No patching selected, skipping patch application.")
             config.patches.method = "none"
 
-    # Apply ROM-less patches if requested
+    # Apply ROM-less patches if requested. A missing patch set for this AP
+    # version fails the install by name (after the bookkeeping below, so the
+    # extracted components stay uninstallable).
+    romless_refusal = None
     if apply_romless:
         if "romless_patches" not in components:
             print("\n  [WARN] --apply-romless-patches requires --romless-patches component to be downloaded.")
             print("         Skipping ROM-less patch application.")
         else:
             print("\n  Applying ROM-less patches...")
-            romless_result = apply_romless_patches(config)
+            romless_result = apply_romless_patches(config, available_versions=romless_versions)
             if romless_result.success:
                 if romless_result.patched_worlds:
                     print(f"  [OK] Applied ROM-less patches to {len(romless_result.patched_worlds)} files")
                     for f in romless_result.patched_worlds:
                         print(f"    - {f}")
+            elif romless_result.missing_snapshot:
+                romless_refusal = "; ".join(romless_result.errors)
+                print(f"  [ERROR] {romless_refusal}")
             else:
                 print("  [WARN] ROM-less patching issues:")
                 for error in romless_result.errors:
@@ -305,6 +315,12 @@ def do_install(
 
     # Update config
     update_installation_info(config, version, components, commit_hash)
+
+    if romless_refusal:
+        print_header("Installation Failed")
+        print(f"  {romless_refusal}")
+        print("  The JSON Tools components were installed; uninstall removes them.")
+        return False
 
     print_header("Installation Complete")
     print("  JSON Tools has been installed successfully!")

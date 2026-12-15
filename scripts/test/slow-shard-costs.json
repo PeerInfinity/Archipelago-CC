@@ -1,0 +1,224 @@
+{
+  "_about": "Per-file cost of the slow Vitest tier, in whole seconds: the median of the runs below, read from each run's `JavaScript Unit Tests (slow Vitest)` job's vitest per-file line (`✓ file (n tests) Xms`). Every file had a line in every run but pitRungWitness.slow.test.js, new in the third, whose one sample is its row. scripts/test/run-slow-shard.mjs packs these longest-first into the slow shards (scripts/test/trainShardPlan.js); a file with no row is still run. Only balance depends on these numbers. Rows listed under measuredFrom.singleRun have one sample, not a median.",
+  "measuredFrom": {
+    "runs": [
+      49081705081,
+      49068711980,
+      49179056426,
+      49136004222
+    ],
+    "event": "push to js-land/** (trains 392 56fea0c176, 391 6e7b2f3f62, 398 c45fb49534) and to the ci-vitest-sharding branch (50694bfdde), 2026-12-13",
+    "singleRun": {
+      "run": 49231023788,
+      "sha": "0f8d7c1879",
+      "files": [
+        "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js",
+        "frontend/modules/seedlingDemo/dashShape.slow.test.js",
+        "frontend/modules/seedlingDemo/escapeCrossPassCache.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js",
+        "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js",
+        "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js",
+        "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js",
+        "frontend/modules/seedlingDemo/solveProgress.slow.test.js"
+      ],
+      "note": "moved from the default tier (⚖ the maintainer 2026-12-13, \"Move them after B\"); one serial sample each, from that run's slow-shard per-file lines"
+    }
+  },
+  "seconds": {
+    "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
+    "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
+    "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
+    "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 157,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
+    "frontend/modules/nesRom/romDifferential.slow.test.js": 129,
+    "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
+    "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js": 117,
+    "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": 108,
+    "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": 105,
+    "frontend/modules/seedlingDemo/solveProgress.slow.test.js": 98,
+    "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js": 84,
+    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js": 80,
+    "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js": 80,
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": 76,
+    "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js": 75,
+    "frontend/modules/seedlingDemo/pitRungWitness.slow.test.js": 73,
+    "frontend/modules/seedlingDemo/dashShape.slow.test.js": 64,
+    "frontend/modules/seedlingDemo/fidelityWandSwingDrill.slow.test.js": 64,
+    "frontend/modules/seedlingDemo/pitLandingPick.slow.test.js": 60,
+    "frontend/modules/seedlingDemo/escapeCrossPassCache.slow.test.js": 57,
+    "frontend/modules/seedlingDemo/hammerEscapeGenerated.slow.test.js": 54,
+    "frontend/modules/seedlingDemo/fidelityWandKill.slow.test.js": 50,
+    "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": 49,
+    "frontend/modules/seedlingDemo/fidelityLights.slow.test.js": 47,
+    "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": 43,
+    "frontend/modules/nesRom/romBlocksExhaustive.slow.test.js": 41,
+    "frontend/modules/seedlingDemo/hammerW58ApChest.slow.test.js": 38,
+    "frontend/modules/seedlingDemo/hammerDashShape.slow.test.js": 36,
+    "frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js": 36,
+    "frontend/modules/seedlingDemo/fidelityDeadFrame.slow.test.js": 35,
+    "frontend/modules/seedlingDemo/fidelityDeadFrame2.slow.test.js": 35,
+    "frontend/modules/seedlingDemo/fidelityWandChaserHit.slow.test.js": 35,
+    "frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js": 34,
+    "scripts/procgen/mazeInputOutputSplit.slow.test.js": 31,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js": 29,
+    "frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js": 29,
+    "frontend/modules/mazeRoom/mazeHazardRule.slow.test.js": 25,
+    "frontend/modules/seedlingDemo/strategySwitchGrade.slow.test.js": 22,
+    "frontend/modules/seedlingDemo/fidelityL32ArenaPrefix.slow.test.js": 20,
+    "frontend/modules/bounceDemo/specGenerator.slow.test.js": 18,
+    "frontend/modules/mazeRoom/mazeHandRule.slow.test.js": 17,
+    "frontend/modules/flashPanel/seedlingLogicalLinks.slow.test.js": 16,
+    "frontend/modules/mazeRoom/mazeExitPocket.slow.test.js": 16,
+    "frontend/modules/mazeRoom/mazeExportDerived.slow.test.js": 15,
+    "frontend/modules/seedlingDemo/strategySwitchApproach.slow.test.js": 15,
+    "frontend/modules/bounceDemo/braidRegime2.slow.test.js": 14,
+    "frontend/modules/seedlingDemo/strategySwitchTable.slow.test.js": 14,
+    "frontend/modules/actionNodes/actionNodesTownScale.slow.test.js": 13,
+    "frontend/modules/apworldEditor/locationCapacity.slow.test.js": 13,
+    "frontend/modules/seedlingDemo/strategySwitchEscape.slow.test.js": 13,
+    "frontend/modules/seedlingDemo/seedlingGenBiomes.slow.test.js": 12,
+    "frontend/modules/seedlingDemo/seedlingGenNewBiomes.slow.test.js": 12,
+    "frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js": 12,
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 10,
+    "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
+    "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
+    "frontend/modules/bounceDemo/generator.slow.test.js": 5,
+    "frontend/modules/bounceDemo/braidGenerator.slow.test.js": 4,
+    "frontend/modules/bounceDemo/deriveBraidRules.slow.test.js": 4,
+    "frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js": 4,
+    "scripts/procgen/seedlingDeadSubRegions.slow.test.js": 4,
+    "frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js": 3,
+    "frontend/modules/actionNodes/actionTimeLogic.slow.test.js": 2,
+    "frontend/modules/procgenPipeline/sphereGrowth.slow.test.js": 2,
+    "frontend/modules/procgenPipeline/sphereLibrary.slow.test.js": 2,
+    "frontend/modules/seedlingDemo/jsRuntimeSolverForkRun.slow.test.js": 2,
+    "frontend/modules/omsiSubstrateWrapper/omsiTestPresetProducers.slow.test.js": 1,
+    "frontend/modules/procgenPipeline/scatteredBiomeWorld.slow.test.js": 1,
+    "frontend/modules/procgenPipeline/sphereBatched.slow.test.js": 1,
+    "frontend/modules/procgenPipeline/atlasMazeBot.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/braidSphereBot.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/contentPreloadSetup.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/needsTileKindsWorld.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/oneWayTileKindsWorld.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/sphereAtlas.slow.test.js": 0,
+    "frontend/modules/procgenPipeline/topDownBounce.slow.test.js": 0
+  },
+  "addedRows": {
+    "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": {
+      "runs": [
+        49272428312,
+        49205899104,
+        49014551076,
+        49010098516
+      ],
+      "samplesSeconds": [
+        47,
+        89.4,
+        43.9,
+        51.8
+      ],
+      "note": "new in W73 (train 409, 3a6b0d905a); the median of four serial slow-tier per-file lines"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": {
+      "runs": [
+        49014551076
+      ],
+      "samplesSeconds": [
+        43.2
+      ],
+      "note": "new in W75; one serial slow-tier per-file line, from the W75 harvest tip 5465d9f6f2 push run"
+    },
+    "frontend/modules/nesRom/romBlocksExhaustive.slow.test.js": {
+      "runs": [
+        49359580079
+      ],
+      "samplesSeconds": [
+        41
+      ],
+      "note": "new in nes-maze-rom S8 (train 414, af56609ee0); one serial slow-tier per-file line, from the S8 tip af56609ee0 push run"
+    },
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": {
+      "runs": [
+        49400403509
+      ],
+      "samplesSeconds": [
+        10.1
+      ],
+      "note": "new in nes-maze-rom S9; one serial slow-tier per-file line, from the S9 push run at a02d973e51"
+    },
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": {
+      "runs": [
+        49021671768,
+        49361858836,
+        49375241018
+      ],
+      "samplesSeconds": [
+        141.5,
+        74.4,
+        75.7
+      ],
+      "note": "new in W76; the median of three serial slow-tier per-file lines (the W76 cloud branch, then the harvest tips d27d82eba7 and f69d6fee69)"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": {
+      "runs": [
+        49483272713,
+        49492595038,
+        49499820075,
+        49500935254,
+        49512393608,
+        49527567594
+      ],
+      "samplesSeconds": [
+        111.7,
+        171.2,
+        75.9,
+        164.6,
+        91.4,
+        97.5
+      ],
+      "note": "re-measured after its AFTER row landed (train 417, 8e9f0946f6); the median of six serial slow-tier per-file lines"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": {
+      "runs": [
+        49483272713,
+        49492595038,
+        49499820075,
+        49500935254,
+        49512393608,
+        49527567594
+      ],
+      "samplesSeconds": [
+        109.0,
+        111.9,
+        111.4,
+        206.3,
+        202.7,
+        206.2
+      ],
+      "note": "re-measured after its AFTER row landed (train 417, 8e9f0946f6); the median of six serial slow-tier per-file lines"
+    },
+    "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": {
+      "runs": [
+        49500935254,
+        49527567594
+      ],
+      "samplesSeconds": [
+        117.7,
+        99.0
+      ],
+      "note": "new in tile-dead-prune (train 420, f99e22c833); the median of two serial slow-tier per-file lines"
+    },
+    "scripts/procgen/seedlingDeadSubRegions.slow.test.js": {
+      "runs": [
+        49500935254,
+        49527567594
+      ],
+      "samplesSeconds": [
+        4.5,
+        3.5
+      ],
+      "note": "new in tile-dead-prune (train 420, f99e22c833); the median of two serial slow-tier per-file lines"
+    }
+  }
+}

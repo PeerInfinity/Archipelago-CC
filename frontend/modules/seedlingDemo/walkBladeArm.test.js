@@ -13,8 +13,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, WALK_BLADE_ARM_DEFAULT, resetWalkBladeArmCounts, walkBladeArmSlot,
-    withWalkBladeArm,
+    WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, WALK_BLADE_ARM_DEFAULT, WALK_BLADE_ARM_VERB_HOLD,
+    WALK_BLADE_ARM_VERB_HOLD_COUNTS, WALK_BLADE_ARM_VERB_HOLD_DEFAULT, resetWalkBladeArmCounts,
+    resetWalkBladeArmVerbHoldCounts, verbHoldSlot, walkBladeArmHeld, walkBladeArmSlot, withWalkBladeArm,
+    withWalkBladeArmVerbHold,
 } from './walkBladeArm.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { INVENTORY_ITEM_IDS } from './tapeFormat.js';
@@ -23,9 +25,9 @@ const { sword, fire, wand, spear, ghostsword } = INVENTORY_ITEM_IDS;
 const inv = (o) => ({ hasSword: false, hasGhostSword: false, hasFire: false, hasWand: false, hasSpear: false, ...o });
 
 describe('WALK_BLADE_ARM — the switch', () => {
-    it('ships OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(WALK_BLADE_ARM_DEFAULT).toBe(false);
-        expect(WALK_BLADE_ARM.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM === '1');
+    it('ships ON (the PPP + WALK_BLADE_ARM flip), and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(WALK_BLADE_ARM_DEFAULT).toBe(true);
+        expect(WALK_BLADE_ARM.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WALK_BLADE_ARM');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
@@ -76,5 +78,56 @@ describe('walkBladeArmSlot — the blade the walk selects', () => {
         expect(walkBladeArmSlot(held, [sword, wand, ghostsword], 'sword')).toBe(2);
         expect(walkBladeArmSlot(held, [sword, wand, ghostsword], 'ghostsword')).toBe(-1);
         expect(walkBladeArmSlot(held, [sword, wand], 'wand')).toBe(-1);
+    });
+});
+
+/**
+ * ⛓ hammer-phase WBA VERB HOLD (`seedling-hammer-wba-verbhold`; ⚖ the maintainer 2026-12-13) — the default-tier rows of
+ * `WALK_BLADE_ARM_VERB_HOLD`. The L40 pocket boot's witness (WBA ON, hold OFF refuses; hold ON solves hitless) is the
+ * train tier: `hammerWbaVerbHold.train.test.js`.
+ */
+describe('WALK_BLADE_ARM_VERB_HOLD — the switch', () => {
+    it('ships ON (the verb-hold flip, with the walk arm), and its env name is in the solver\'s table', () => {
+        expect(WALK_BLADE_ARM_VERB_HOLD_DEFAULT).toBe(true);
+        expect(WALK_BLADE_ARM_VERB_HOLD.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM_VERB_HOLD !== '0');
+        expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WALK_BLADE_ARM_VERB_HOLD');
+    });
+
+    it('withWalkBladeArmVerbHold sets it for the call and restores it, also on a throw', () => {
+        const before = WALK_BLADE_ARM_VERB_HOLD.enabled;
+        expect(withWalkBladeArmVerbHold(true, () => WALK_BLADE_ARM_VERB_HOLD.enabled)).toBe(true);
+        expect(withWalkBladeArmVerbHold(false, () => WALK_BLADE_ARM_VERB_HOLD.enabled)).toBe(false);
+        expect(WALK_BLADE_ARM_VERB_HOLD.enabled).toBe(before);
+        expect(() => withWalkBladeArmVerbHold(true, () => { throw new Error('x'); })).toThrow('x');
+        expect(WALK_BLADE_ARM_VERB_HOLD.enabled).toBe(before);
+    });
+
+    it('the instrument resets', () => {
+        WALK_BLADE_ARM_VERB_HOLD_COUNTS.held = 2;
+        WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.push({ t: 1 });
+        resetWalkBladeArmVerbHoldCounts();
+        expect(WALK_BLADE_ARM_VERB_HOLD_COUNTS).toEqual({ held: 0, rows: [] });
+    });
+});
+
+describe('verbHoldSlot / walkBladeArmHeld — the hold a pending verb passes its walk', () => {
+    it('verbHoldSlot: the slot index in `opts.verbHold`, else -1 (no opts, no hold, a missing slot)', () => {
+        expect(verbHoldSlot({ verbHold: 1 })).toBe(1);
+        expect(verbHoldSlot({ verbHold: 0 })).toBe(0);
+        expect(verbHoldSlot({ verbHold: -1 })).toBe(-1);
+        expect(verbHoldSlot({})).toBe(-1);
+        expect(verbHoldSlot(undefined)).toBe(-1);
+        expect(verbHoldSlot({ verbHold: '1' })).toBe(-1);
+    });
+
+    it('walkBladeArmHeld: the selected slot is one the walk stack holds (any depth)', () => {
+        // the corpse weigh's stance walk: the Fire (slot 1) selected and held → kept
+        expect(walkBladeArmHeld([1], 1)).toBe(true);
+        // a walk nested in it still holds the outer verb's slot
+        expect(walkBladeArmHeld([1, 3], 1)).toBe(true);
+        // a selection no pending verb holds (the L65 arrival: a wand left by a finished verb) → the arm may select
+        expect(walkBladeArmHeld([1], 3)).toBe(false);
+        expect(walkBladeArmHeld([], 1)).toBe(false);
+        expect(walkBladeArmHeld([1], null)).toBe(false);
     });
 });

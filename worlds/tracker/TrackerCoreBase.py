@@ -9,7 +9,7 @@ from Options import PerGameCommonOptions
 from BaseClasses import CollectionState, MultiWorld, LocationProgressType, ItemClassification
 from worlds import AutoWorld
 from collections import Counter, defaultdict
-from . import TrackerWorld, UTMapTabData, CurrentTrackerState, UT_VERSION, DeferredEntranceMode
+from . import TrackerWorld, UTMapTabData, CurrentTrackerState, UT_VERSION, DeferredEntranceMode, TrackerException, HostImportException
 import sys
 from Utils import __version__, output_path, open_filename
 
@@ -60,6 +60,8 @@ class TrackerCoreBase():
         self.quit_after_update = print_list or print_count
         self.print_list = print_list
         self.print_count = print_count
+        self.use_split = False
+        self.something_has_gone_wrong = False
         self._set_page = None
         self._log_to_tab = None
         self._clear_page = None
@@ -72,6 +74,7 @@ class TrackerCoreBase():
         self.manual_items: list[str] = []
         self.player_folder_override = None
         self.gen_error:str = ""
+        self.tracker_disabled = False
 
         self.ignored_locations: set[int] = set()
         self.missing_locations: set[int] = set()
@@ -83,6 +86,7 @@ class TrackerCoreBase():
         self.re_gen_passthrough = None
         self.player_id = None
         self.multiworld = None
+        self.tracker_disabled = False
         self.manual_items = []
         self.ignored_locations = set()
         self.player_folder_override = None
@@ -96,7 +100,6 @@ class TrackerCoreBase():
         self._log_to_tab = log_to_tab
     
     def set_clear_page(self, clear_page:Optional[Callable[[],None]]):
-        self.log_lines = {}
         self._clear_page = clear_page
     
     def set_get_ut_color(self,get_ut_color:Optional[Callable[[str],str]]):
@@ -109,7 +112,7 @@ class TrackerCoreBase():
     
     def set_page(self, log_line: TrackerLogLine):
         group_priority: int = self.sorting_priorities[log_line.group.value]
-        self.log_lines = {group_priority: log_line}
+        self.log_lines = {group_priority: [log_line]}
         if self._set_page:
             self._set_page(self.log_line_to_ui_string(log_line))
     
@@ -134,6 +137,8 @@ class TrackerCoreBase():
             self._log_to_tab(line,sort)
 
     def log_all_to_tab(self):
+        if self._clear_page:
+            self._clear_page()
         seen_regions: list[str] = []
         for group in sorted(self.log_lines.keys()):
             for log_line in self.log_lines[group]:
@@ -215,21 +220,35 @@ class TrackerCoreBase():
             self.stored_data = {}
 
     def regen_slots(self, world, slot_data, tempdir: str | None = None) -> bool:
-        if callable(getattr(world, "interpret_slot_data", None)):
-            temp = world.interpret_slot_data(slot_data)
+        try:
+            if callable(getattr(world, "interpret_slot_data", None)):
+                temp = world.interpret_slot_data(slot_data)
 
-            # back compat for worlds that trigger regen with interpret_slot_data, will remove eventually
-            if temp:
-                self.player_id = 1
-                self.re_gen_passthrough = {self.game: temp}
-                self.run_generator(slot_data, tempdir)
-            return True
-        else:
-            return False
+                # back compat for worlds that trigger regen with interpret_slot_data, will remove eventually
+                if temp:
+                    self.player_id = 1
+                    self.re_gen_passthrough = {self.game: temp}
+                    self.run_generator(slot_data, tempdir)
+                return True
+            else:
+                return False
+        except TrackerException as e:
+            self.multiworld = None
+            self.tracker_disabled = True
+            self.gen_error = e.message
+            self.set_page(TrackerLogLine("The world has informed UT that your options are incompatible, for more infomation check /faris_asked","",TrackerLogLineGroup.UT_ERROR))
+        except Exception as e:
+            tb = traceback.format_exc()
+            self.gen_error = tb
+            self.logger.error(tb)
+        return False
         
     def _set_host_settings(self):
         from . import TrackerWorld
-        tracker_settings = TrackerWorld.settings
+        try:
+            tracker_settings = TrackerWorld.settings
+        except Exception as e:
+            raise HostImportException() from e
         sorting_method = tracker_settings["sorting_method"]
         report_type = "Both"
         if tracker_settings['include_location_name']:
@@ -370,6 +389,15 @@ class TrackerCoreBase():
                 temp_items = [item for item in items if item.code is None]
                 temp_precollect[player_id] = temp_items
             self.multiworld.precollected_items = temp_precollect
+        except TrackerException as e:
+            self.multiworld = None
+            self.tracker_disabled = True
+            self.gen_error = e.message
+            self.set_page(TrackerLogLine("The world has informed UT that your options are incompatible, for more infomation check /faris_asked","",TrackerLogLineGroup.UT_ERROR))
+        except HostImportException as e:
+            tb = traceback.format_exc()
+            self.gen_error = tb
+            self.something_has_gone_wrong = True
         except Exception as e:
             tb = traceback.format_exc()
             self.gen_error = tb
@@ -415,6 +443,8 @@ class TrackerCoreBase():
         return multiworld
     
     def updateTracker(self) -> CurrentTrackerState:
+        if self.tracker_disabled:
+            return CurrentTrackerState.init_empty_state() #Return nop
         if self.player_id is None or self.multiworld is None:
             self.logger.error("Player YAML not installed or Generator failed")
             error_label: str = f"Check Player YAMLs for error; Tracker {UT_VERSION} for AP version {__version__}"
@@ -561,17 +591,18 @@ class TrackerCoreBase():
         return CurrentTrackerState(all_items, prog_items, glitches_callback_list, events, event_locations, callback_list, regions, unconnected_entrances, readable_locations, hinted_locations, state, glitches_state)
 
     def write_empty_yaml(self, game, player_name, tempdir):
-        import json
         import os
+        import yaml
         path = os.path.join(tempdir, f'yamlless_yaml.yaml')
         yaml_out = {"name":player_name,"game":game,game:{}}
         with open(path, 'w',encoding="utf-8") as f:
-            f.write(json.dumps(yaml_out))
+            f.write(yaml.safe_dump(yaml_out))
 
     def initalize_tracker_core(self,connected_cls:type[AutoWorld.World],raw_slot_data):
         if getattr(connected_cls, "disable_ut", False):
             disabled_label: str = "World Author has requested UT be disabled on this world, please respect their decision"
-            self.add_log_line(TrackerLogLine(disabled_label, "", TrackerLogLineGroup.UT_STATUS))
+            self.set_page(TrackerLogLine(disabled_label, "", TrackerLogLineGroup.UT_ERROR))
+            self.tracker_disabled = True
             return
         # first check if we don't need a yaml
         if getattr(connected_cls, "ut_can_gen_without_yaml", False):
@@ -587,21 +618,28 @@ class TrackerCoreBase():
                     self.re_gen_passthrough = {self.game: slot_data}
                     self.run_generator(raw_slot_data, tempdir)
                     if self.multiworld is None:
-
-                        self.add_log_line(TrackerLogLine("Internal world was not able to be generated, check your yamls and relaunch", "", TrackerLogLineGroup.UT_STATUS))
-                        self.add_log_line(TrackerLogLine("If this issue persists, reproduce with the debug launcher and post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+                        if not self.tracker_disabled:
+                            self.add_log_line(TrackerLogLine("Internal world was not able to be generated, check your yamls and relaunch", "", TrackerLogLineGroup.UT_STATUS))
+                            self.add_log_line(TrackerLogLine("If this issue persists, reproduce with the debug launcher and post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+                        self.sort_log_lines()
+                        self.log_all_to_tab()
                         return
                     world = self.get_current_world()
                 self.regen_slots(world, slot_data, tempdir)
                 if self.multiworld is None:
-                    self.add_log_line(TrackerLogLine("Internal world was not able to be generated, check your yamls and relaunch", "", TrackerLogLineGroup.UT_STATUS))
-                    self.add_log_line(TrackerLogLine("If this issue persists, reproduce with the debug launcher and post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+                    if not self.tracker_disabled:
+                        self.add_log_line(TrackerLogLine("Internal world was not able to be generated, check your yamls and relaunch", "", TrackerLogLineGroup.UT_STATUS))
+                        self.add_log_line(TrackerLogLine("If this issue persists, reproduce with the debug launcher and post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+                    self.sort_log_lines()
+                    self.log_all_to_tab()
                     return
 
         else:
             if self.launch_multiworld is None:
                 self.add_log_line(TrackerLogLine("Internal world was not able to be generated, check your yamls and relaunch", "", TrackerLogLineGroup.UT_STATUS))
                 self.add_log_line(TrackerLogLine("If this issue persists, reproduce with the debug launcher and post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+                self.sort_log_lines()
+                self.log_all_to_tab()
                 return
 
             if self.slot_name in self.launch_multiworld.world_name_lookup:
@@ -610,19 +648,20 @@ class TrackerCoreBase():
                     self.multiworld = self.launch_multiworld
                     self.player_id = internal_id
                     self.regen_slots(self.get_current_world(), raw_slot_data)
-                elif self.launch_multiworld.worlds[internal_id].game == "Archipelago":
-                    if not self.regen_slots(connected_cls, raw_slot_data):
-                        raise "TODO: add error - something went very wrong with interpret_slot_data"
+                elif False: #For those who came before
+                    raise "We remember o7"
                 else:
                     world_dict = {name: self.launch_multiworld.worlds[slot].game for name, slot in self.launch_multiworld.world_name_lookup.items()}
-                    tb = f"Tried to match game '{self.game}'" + \
-                            f" to slot name '{self.slot_name}'" + \
+                    tb = f"Game missmatch for connected game '{self.game}'" + \
+                            f" and slot name '{self.slot_name}'" + \
                             f" with known slots {world_dict}"
                     self.gen_error = tb
                     self.logger.error(tb)
+                    self.add_log_line(TrackerLogLine("Unable to match game, correct your yamls", "", TrackerLogLineGroup.UT_ERROR))
                     return
             else:
                 known_slots = [f"{slot_name} ({self.launch_multiworld.worlds[slot_id].game})" for slot_name, slot_id in self.launch_multiworld.world_name_lookup.items() if self.launch_multiworld.worlds[slot_id].game != "Archipelago"]
+                self.add_log_line(TrackerLogLine("Unable to find YAML, please install your yaml in the correct folder", "", TrackerLogLineGroup.UT_ERROR))
                 if known_slots:
                     self.logger.error(f"Player's Yaml not in tracker's list. Known players: {known_slots}")
                 else:
@@ -631,3 +670,10 @@ class TrackerCoreBase():
         if self.multiworld:
             world = self.get_current_world()
             self.location_alias_map = getattr(world, "location_id_to_alias", {})
+        else:
+            if not self.tracker_disabled:
+                self.add_log_line(TrackerLogLine("Yamlless world was not able to be generated, something very bad has happened", "", TrackerLogLineGroup.UT_STATUS))
+                self.add_log_line(TrackerLogLine("If you can reproduce with the debug launcher, post the error message to the discord channel", "", TrackerLogLineGroup.UT_STATUS))
+            self.sort_log_lines()
+            self.log_all_to_tab()
+            return

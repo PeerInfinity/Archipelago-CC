@@ -37,7 +37,7 @@ describe('L40BK2 D1 — the pocket chain witness is the solver\'s plan', () => {
         expect(tape.equips).toEqual(w.tape.equips);
     }, 900_000);
 
-    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` alone keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input (measured: each of the twelve flip switches OFF alone; only it)', () => withChooserCut(false, async () => {
+    it('AFTER control: the shipped defaults MINUS `CHOOSER_CUT` alone keep the BEFORE — the refused prefix is `l40bk2-pocket-chain`, input for input', () => withChooserCut(false, async () => {
         const w = JSON.parse(readFileSync(join(L40BK2_WITNESS_DIR, 'l40bk2-pocket-chain.json'), 'utf8'));
         const tape = await l40Bk2PocketTape();
         expect(tape.tick_count).toBe(w.tape.tick_count);

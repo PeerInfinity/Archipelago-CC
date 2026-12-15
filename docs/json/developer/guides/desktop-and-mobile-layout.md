@@ -50,7 +50,9 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 | Middle stack | 35% | Console, Region Graph, Presets, Options |
 | Right stack | 45% | Regions, Locations, Exits |
 
-**`default+loops` and `default+flash` presets** - the `default` set plus the panels the named mode needs, at the end of their columns: `?mode=loops` adds Loop Stats (left), Loops and Menu (right); loop mode is entered from the Loops panel, so the mode needs its tab. `?mode=flash` adds Flash Panel, Tile Map Analyzer and Region Marking Tool (right). A mode named `X` with a `default+X` preset gets it in place of `default`; the other named modes (`discovery-entrance`, `discovery-fog`, `check-all-from-graph`) open the plain `default`.
+**`default+loops` and `default+flash` presets** - the `default` set plus the panels the named mode needs, at the end of their columns: `?mode=loops` adds Loop Stats (left), Loops and Menu (right); loop mode is entered from the Loops panel, so the mode needs its tab; on a layout without it, the loops module opens the Loops tab (without taking focus) once panels can be opened (`frontend/modules/loops/loopModeEntry.js`). `?mode=flash` adds Flash Panel, Tile Map Analyzer and Region Marking Tool (right). A mode named `X` with a `default+X` preset gets it in place of `default`; the other named modes (`discovery-entrance`, `discovery-fog`, `check-all-from-graph`) open the plain `default`.
+
+**Dungeons** is in no small preset: on a small preset (`default`, `default+<mode>`) its tab opens (without taking focus) when the loaded rules list dungeons for the active player, which today means A Link to the Past and worlds derived from it, and closes on a world without (the module stays on; Quick Launch still opens it). Only a change into a world with dungeons opens it, so a tab closed by hand stays closed while such worlds are loaded. `full` keeps it for every world (`frontend/modules/dungeons/dungeonsTabFollower.js`).
 
 **`full` preset** - every panel; the `default` list before the small default. Test modes load it (below).
 
@@ -58,7 +60,7 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 |--------|-------|--------|
 | Left stack | 20% | Quick Launch, Tutorial, Inventory, JSON, Storage, Modules, Loop Stats, Spoiler Checklist, Tests, Events |
 | Middle stack | 35% | Console, Region Graph, Playback Bot, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
-| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
+| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Maze Procgen Lab, Seedling Procgen Lab, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
 
 **`compact` preset** - 2-column layout:
 

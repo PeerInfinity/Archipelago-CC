@@ -75,7 +75,9 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314/116/198 -> 313/116/197 (L61 +2, L71 +1, L75 -4: -1 room-less region).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 312/116/196 -> 319/116/203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([319, 116, 203]);
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
+        //   every pruned one was a room-less region, 319/116/203 -> 260/116/144.
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([260, 116, 144]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');
