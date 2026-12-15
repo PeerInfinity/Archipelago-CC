@@ -172,14 +172,14 @@ jobs:
           # Create custom_worlds directory
           mkdir -p custom_worlds
 
-          # Install apworlds (filtered by Stable status from spreadsheet)
+          # Install the allowlisted apworlds that the spreadsheet marks Stable (scripts/data/ci-apworld-allowlist.json)
           # In debug mode, only install Clique
           if [ "${{ inputs.debug_mode }}" = "true" ]; then
             echo "Debug mode: only installing Clique apworld"
             python scripts/install_apworlds.py --install clique
           else
-            echo "Installing all Stable apworlds..."
-            python scripts/install_apworlds.py --install-all
+            echo "Installing the allowlisted Stable apworlds..."
+            python scripts/install_apworlds.py --install-all --allowlist
           fi
 
           echo "Installed APWorlds:"
@@ -418,69 +418,10 @@ jobs:
       - name: Combine test results
         env:
           WORLD_SOURCE: ${{ inputs.test_apworlds && 'apworlds' || 'bundled' }}
+          EXPECTED_SPLITS: ${{ inputs.debug_mode && 1 || 10 }}
         run: |
-          mkdir -p scripts/output/spoiler-fuzz
-
-          # Combine JSON files using Python
-          python3 << 'PYTHON_SCRIPT'
-          import json
-          import glob
-          import os
-          from datetime import datetime, timezone
-
-          world_source = os.environ.get('WORLD_SOURCE', 'bundled')
-
-          # Find all split result files
-          files = glob.glob("artifacts/test-results-*-spoiler-fuzz-split-*/test-results-*-split-*.json")
-          print(f"Found {len(files)} result files to combine")
-
-          if not files:
-              print("No result files found")
-              exit(0)
-
-          # Combine results
-          combined = {
-              "metadata": {
-                  "created": datetime.now(timezone.utc).isoformat(),
-                  "last_updated": datetime.now(timezone.utc).isoformat(),
-                  "script_version": "1.0.0",
-                  "combined_from": len(files)
-              },
-              "results": {}
-          }
-
-          # Merge all results
-          for f in sorted(files):
-              print(f"Processing: {f}")
-              with open(f) as fp:
-                  data = json.load(fp)
-
-              # Copy metadata from first file
-              if "seed_mode" not in combined["metadata"]:
-                  for key in ["test_type", "world_source", "seed_mode", "starting_seed",
-                              "runs_per_game", "generation_timeout", "test_timeout"]:
-                      if key in data.get("metadata", {}):
-                          combined["metadata"][key] = data["metadata"][key]
-
-              # Merge results
-              combined["results"].update(data.get("results", {}))
-
-          combined["metadata"]["total_templates"] = len(combined["results"])
-
-          # Determine output filename
-          seed_mode = combined["metadata"].get("seed_mode", "fixed")
-
-          # For bundled worlds, use backwards compatible naming
-          if world_source == "bundled":
-              output_file = f"scripts/output/spoiler-fuzz/test-results-{seed_mode}-seed.json"
-          else:
-              output_file = f"scripts/output/spoiler-fuzz/test-results-{world_source}-{seed_mode}-seed.json"
-
-          with open(output_file, "w") as fp:
-              json.dump(combined, fp, indent=2)
-
-          print(f"Combined {len(combined['results'])} results into {output_file}")
-          PYTHON_SCRIPT
+          python scripts/test/combine-fuzz-results.py combine --kind spoiler-fuzz \
+            --expected-splits "$EXPECTED_SPLITS" --world-source "$WORLD_SOURCE"
 
       - name: Generate documentation
         run: |
@@ -525,3 +466,9 @@ jobs:
             "
             git push origin $BRANCH
           fi
+
+      # Last on purpose: a partial result is saved above, then the run goes red
+      - name: Check that every split reported
+        env:
+          EXPECTED_SPLITS: ${{ inputs.debug_mode && 1 || 10 }}
+        run: python scripts/test/combine-fuzz-results.py check --expected-splits "$EXPECTED_SPLITS"

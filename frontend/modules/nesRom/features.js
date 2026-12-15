@@ -45,9 +45,11 @@ export const PAYLOAD_FEATURES = Object.freeze({
     longestShortestPath: null, // loop-mode cost metadata: no move reads it
     fogEnabled: null, // a drawing flag of the maze panel
     // ── maze mechanisms the v1 engine does not implement ──
+    // S8 (engine 0.8.0): blocks, sinks and buttons. Their library entries are read key by key below (`BLOCK_KIND_KEYS`,
+    // `BUTTON_KEYS`); the retired `block_strike` stays a feature of its own (deserializeMazeWorld refuses it by name).
     blocks: 'blocks',
     block_lib: 'blocks',
-    block_strike: 'blocks',
+    block_strike: 'block_strike',
     block_sinks: 'block_sinks',
     buttons: 'buttons',
     buttonLib: 'buttons',
@@ -56,6 +58,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     trapLib: 'arrow_traps',
     pulls: 'pulls',
     pulsers: 'pulsers',
+    // S9 (engine 0.9.0): a shared level world (the carrier's `shared_world`: members, owner map, links) and entry gates
     shared_world: 'shared_world',
     hazards: 'hazards',
     consumableTiles: 'consumables',
@@ -85,10 +88,40 @@ export const STRUCK_KINDS = Object.freeze(['rock']);
 /**
  * The `action_lib` entry keys the engine reads (packWorld `roomItemActions`): `item` / `rule` (what the use needs),
  * `primitive` (`strike`, the only one the maze models), `footprint`. `condition` names the scripted step's helper and
- * `key` the JS panel's keyboard key: neither changes `step`. Any other key (`push`: a strike that moves a block, S8)
- * is refused as `action:<key>`.
+ * `key` the JS panel's keyboard key: neither changes `step`. `push` (S8): how a use moves a struck block; `'facing'`
+ * (the spear's, also the default) is played, `'away'` (Fire's `awayDelta`) is refused as `action:push=away`. Any other
+ * key is refused as `action:<key>`.
  */
 const ACTION_KEYS = new Set(['item', 'rule', 'primitive', 'condition', 'key', 'footprint']);
+export const PUSH_MODES_PLAYED = Object.freeze(['facing']);
+
+/**
+ * ⛓ BLOCKS (S8, engine 0.8.0; the planner's Q-A ruling: as S7 played kind=rock only). A `block_lib` kind's keys:
+ * `walk` (pushed by walking into it) and `struck_by` (the room actions that push it, facing) are played; `pulsed`
+ * (a pulser pushes it) and `wake` (a use turns it into another kind) are refused as `block:pulsed` / `block:wake`.
+ * A `pulsed: false` is no mechanism.
+ */
+const BLOCK_KIND_KEYS = new Set(['walk', 'struck_by']);
+
+/**
+ * ⛓ BUTTONS (S8): a `buttonLib` entry's keys. `kind` and `holds` (the token a pressed button derives) are played;
+ * `latch` is played per visit (`state.latched`). A latch's `event` (a press carried as an AP event item from an earlier
+ * visit) is refused as `buttons:latch_event` while LATCH_EVENT_PLAYED is false (⚖ the maintainer 2026-12-14 31a25dc5
+ * Q-S8-1 "Per-visit now": latches last one visit; the event moves to S9). Any other key is refused as `button:<key>`.
+ */
+const BUTTON_KEYS = new Set(['kind', 'holds', 'latch']);
+/**
+ * S9 (engine 0.9.0; ⚖ the maintainer 2026-12-14 31a25dc5 moved it here, planner ruling 2026-12-14 Q2 (a)): a latch's
+ * `event` is played as the maze plays it: the button is down while the event item is carried (the AP state carries it
+ * by name; the host sends it through the ring as a local item, manifest `event`). It needs the engine's `latch_event`.
+ */
+export const LATCH_EVENT_PLAYED = true;
+
+/**
+ * S9: obstacle kinds that are a plain gate for the ROM: a `door` (the atlas lock a button's token opens) is a
+ * clear_set gate like any other; `step` never reads its kind.
+ */
+export const GATE_KINDS = Object.freeze(['door']);
 
 /**
  * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
@@ -112,7 +145,13 @@ export function worldFeatures(sidecars) {
     for (const [room, sidecar] of Object.entries(sidecars)) {
         const add = (feature, detail) => out.push({ room, feature, detail });
         if (sidecar?.substrate !== 'maze') { add(`substrate:${sidecar?.substrate}`, 'not a maze room'); continue; }
-        for (const k of Object.keys(sidecar)) if (!SIDECAR_KEYS.has(k)) add(`sidecar:${k}`, `sidecar key "${k}"`);
+        for (const k of Object.keys(sidecar)) {
+            if (SIDECAR_KEYS.has(k)) continue;
+            // S9: a member of a shared level world (`shared_world: <key>`, no payload of its own) plays in its carrier's
+            if (k === 'shared_world' && typeof sidecar.shared_world === 'string') { add('shared_world', `member of shared world "${sidecar.shared_world}"`); continue; }
+            add(`sidecar:${k}`, `sidecar key "${k}"`);
+        }
+        if (sidecar.playable_payload === undefined && typeof sidecar.shared_world === 'string') continue;
         const p = sidecar.playable_payload ?? {};
         for (const k of Object.keys(p)) {
             if (!Object.hasOwn(PAYLOAD_FEATURES, k)) { add(`payload:${k}`, `unclassified payload key "${k}"`); continue; }
@@ -135,6 +174,7 @@ export function worldFeatures(sidecars) {
                 if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
                 if (k === 'kind') {
                     if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);
+                    else if (GATE_KINDS.includes(entry.kind)) add('rule_gates', `obstacle ${id} kind "${entry.kind}"`);
                     else add(`obstacle:kind=${entry.kind}`, `obstacle ${id} kind "${entry.kind}"`);
                     continue;
                 }
@@ -143,7 +183,26 @@ export function worldFeatures(sidecars) {
         }
         for (const [id, entry] of Object.entries(p.action_lib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
+                if (k === 'push') {
+                    if (!PUSH_MODES_PLAYED.includes(entry.push)) add(`action:push=${entry.push}`, `action ${id} push "${entry.push}"`);
+                    continue;
+                }
                 if (!ACTION_KEYS.has(k)) add(`action:${k}`, `action ${id} key "${k}"`);
+            }
+        }
+        for (const [kind, entry] of Object.entries(p.block_lib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (BLOCK_KIND_KEYS.has(k) || (k === 'pulsed' && entry.pulsed === false)) continue;
+                add(`block:${k}`, `block kind ${kind} key "${k}"`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }
+                if (k === 'latch' && entry.latch?.event !== undefined) {
+                    if (LATCH_EVENT_PLAYED) add('latch_event', `button ${id} latch event "${entry.latch.event}"`);
+                    else add('buttons:latch_event', `button ${id} latch event "${entry.latch.event}" (a press carried from an earlier visit)`);
+                }
             }
         }
     }

@@ -3,7 +3,7 @@
  *
  * The five switches the WBA split flip turns ON by default (⚖ user, 2026-12-07 *"Split: flip 3 + LIGHTS
  * (Recommended)"*, and 2026-12-08 *"Add to WBA split flip (Recommended)"* for `PRESS_KILL_BOMBS`); `WALK_BLADE_ARM`
- * stays OFF. Each still opts out by its own `SEEDLING_<NAME>=0`. `withWbaFlip(enabled, fn)` sets every one of them to
+ * stayed OFF in that flip and was flipped later, with `PHASE_PARTIAL_PREFIX` (2026-12-11), so it is not in this set. Each still opts out by its own `SEEDLING_<NAME>=0`. `withWbaFlip(enabled, fn)` sets every one of them to
  * `enabled` for the duration of `fn` and restores each — the one way a row that witnesses the pre-flip defaults (a
  * BEFORE pin) names the set it was recorded without (`l40FlipSet.js`'s shape).
  *

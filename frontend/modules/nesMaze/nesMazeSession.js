@@ -10,6 +10,11 @@
  *     EXIT_TAKEN (§6.2)                               → app.moveRegion({ sourceRegion, targetRegion, exitName })
  *        answered from the APP'S answer: the region the app has the player in once the move returns. The target
  *        → ARRIVE(the exit's vanilla entrance); anything else (the loop-mode gate swallowed the move) → STAY.
+ *     CROSS_TAKEN (S9: a step into another region of a shared level world)
+ *                                                     → app.moveRegion({ sourceRegion, targetRegion, exitName })
+ *        exitName = the AP exit the world's `shared_world.links` names for that direction, or null when it names none
+ *        (the maze panel's `_executeCrossAction` publishes the same). The target → ARRIVE(0) (the ROM keeps the
+ *        player and the visit); anything else → STAY.
  *     goal byte (§4) set                              → app.goal?.()  (shown; the AP goal itself is the goal item)
  *   app → ROM
  *     the AP snapshot's inventory                     → the host's received list → the ring (§6.3, with its
@@ -58,6 +63,12 @@ export function romTables(built) {
         itemName: new Map(items.map((e) => [e.id, e.name])),
         exits,
         startEntrance: m.start_entrance,
+        // S9: the AP exit a crossing between two regions of one shared world is (shared_world.links), or null
+        crossLink: (from, to) => {
+            const input = built.packed.input;
+            const sw = input.rooms.get(input.carrier?.get(from) ?? from)?.sharedWorld;
+            return sw?.links?.[`${from}>${to}`] ?? null;
+        },
     };
 }
 
@@ -135,12 +146,25 @@ export function createNesMazeSession(o) {
         }
     }
 
+    /** S9: the crossing in flight, answered from the app's answer (as an exit is). */
+    function answerCross() {
+        const to = s.host.pendingCross;
+        const sourceRegion = T.regionName.get(mb16(MB.region_id)) ?? null;
+        const targetRegion = T.regionName.get(to) ?? null;
+        const exitName = sourceRegion && targetRegion ? T.crossLink(sourceRegion, targetRegion) : null;
+        const region = targetRegion ? app.moveRegion({ sourceRegion, targetRegion, exitName }) : null;
+        const arrive = region === targetRegion && targetRegion !== null;
+        if (arrive) s.host.arrive(0); else s.host.stay();
+        s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, exitName, answer: arrive ? 'ARRIVE' : 'STAY', region });
+    }
+
     /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
     s.frame = () => {
         emu.frame();
         s.host.poll();
         if (!s.host.attached) return;
         if (s.host.pendingExit) answerExit();
+        if (s.host.pendingCross) answerCross();
         if (s.romState() === ROM_STATE.AWAIT_ARRIVAL && s.host.acked()) {
             s.host.arrive(T.startEntrance);
             s.arrivals += 1;
@@ -212,6 +236,7 @@ export function createNesMazeSession(o) {
         emu.loadState(state);
         s.host.afterLoadState();
         if (s.host.attached && s.host.pendingExit) answerExit();
+        if (s.host.attached && s.host.pendingCross) answerCross();
     };
 
     /** A tape's held button for one frame, then released for one (nesMazeDiff `rig.press`). */

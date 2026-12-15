@@ -29,7 +29,9 @@ SCRIPTS_BUILD = REPO_ROOT / "scripts" / "build"
 
 # Worlds packed by scripts/build/pack_apworld.py into tracked artifacts
 # (release-checklist-autonomous.md §7.1)
-PACKED_WORLDS = ["metamath", "depgraph", "bakingadventure", "codingadventure"]
+# ut_pickle had no row here; pack_apworld.py reproduces the tracked file
+# content-identically, so it is pinned like the rest.
+PACKED_WORLDS = ["metamath", "depgraph", "bakingadventure", "codingadventure", "ut_pickle"]
 
 
 def _load_script(name: str):

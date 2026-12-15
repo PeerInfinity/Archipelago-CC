@@ -37,6 +37,7 @@ import {
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
 import { withPhasePartialPrefix } from './phasePartialPrefix.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -99,15 +100,17 @@ describe('hammer-phase L98-L99 — survey step 227 (L98, the Chest then the L99 
             hits: ['spinningaxe@128,64@t358', 'spinningaxe@128,64@t381'] });
     }, 120000);
 
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same refused
+    // stand-out (t358) and a clear kill, solved hitless in 557 t (not 576).
     it('LINE_STANCE ON + KILLLOCK_STANDOUT_GUARD: the axe-hit stand-out is refused by name, the next stance kills, '
-        + 'solved hitless', async () => {
+        + 'solved hitless', () => withWalkBladeArm(false, async () => {
         const g = await solveStep(227, { line: true, standOut: true });
         expect(g).toMatchObject({ ok: true, ticks: 576, hits: [], deaths: 0, level: 99 });
         const refused = g.standOut.filter((r) => r.verdict === 'refused');
         expect(refused.length).toBeGreaterThan(0);
         expect(refused[0].why).toMatch(/^spinningaxe@128,64 hits the player at run t358 /);
         expect(g.standOut.at(-1).verdict).toBe('clear');
-    }, 120000);
+    }), 120000);
 });
 
 describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the L28 flip + its guard)', () => {
@@ -127,7 +130,8 @@ describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the 
         // the guard held OFF: today's KILL_STANCE_SIGHT stance stands in the axe's sweep (the survey's 477 t / 1 hit)
         expect(replay(await solve(false))).toEqual({ ticks: 477, hits: ['spinningaxe@128,64@t367'], deaths: 0, level: 99 });
         // the defaults (guard ON): refused stand-outs, then a clear kill
-        expect(replay(await solve(true))).toEqual({ ticks: 537, hits: [], deaths: 0, level: 99 });
+        // ⛓ WBA-arm flip (WALK_BLADE_ARM ON by default): re-recorded 537 t -> 508 t, still hitless with no death (class p)
+        expect(replay(await solve(true))).toEqual({ ticks: 508, hits: [], deaths: 0, level: 99 });
     }, 240000);
 });
 

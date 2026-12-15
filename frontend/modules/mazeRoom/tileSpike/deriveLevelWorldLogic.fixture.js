@@ -38,7 +38,7 @@ export const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,
  */
 export const OPEN_ARM_PRIME = Object.freeze([
     'level_77__r18c6 → level_77__r15c6 holding [Wand]: derived true, atlas false',
-    'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false',
+    // ⛓ tile-dead-prune: 'level_78__r0c16 → level_78__r8c8 …' left with r8c8, a dead sub-region (pruned; empty, adds no path).
 ]);
 /**
  * ⛓ `OPEN_L53` and `OPEN_L60` are CLOSED (session tile-encounter-kill-arms; ⚖ Robert 2026-11-10 "A: Encounter-lock kill arms

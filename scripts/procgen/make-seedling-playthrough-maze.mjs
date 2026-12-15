@@ -773,7 +773,7 @@ export function rebindSinkDoorsToAtlas(region, analysis) {
 }
 export function buildPlaythroughMaze({
     levels = LEVELS, plant = null, embedSphereLog = true, analysisHook = null, plainLevelWorlds = true, derivedTable = readDerivedRuleTable(),
-    levelWorlds = null, levelWorldBound = undefined, source = null,
+    levelWorlds = null, levelWorldBound = undefined, source = null, partition: partitionOverride = null,
 } = {}) {
     // ⛓⛓ THE PLANTED COMPILE TAKES THE TRUE COMPILE'S LEVEL-WORLD DECISIONS (session tile-l12-one-world; latent since R-A2, found by
     // tile-l12-level-world). A plant REPLACES every rule with its sentinel, so the planted payload's axis is not the true one
@@ -782,15 +782,21 @@ export function buildPlaythroughMaze({
     // planted compile answers `plainLevelWorldFits` from `levelWorlds` (region_id → the true compile's answer; the probe passes
     // its own), and with none given it runs the true compile first. `levelWorldBound`: TEST-ONLY (`plainLevelWorldFits`'s maxPoints).
     if (plant && plainLevelWorlds && !levelWorlds) {
-        levelWorlds = buildPlaythroughMaze({ levels, embedSphereLog: false, derivedTable, levelWorldBound, source }).levelWorlds;
+        levelWorlds = buildPlaythroughMaze({ levels, embedSphereLog: false, derivedTable, levelWorldBound, source, partition: partitionOverride }).levelWorlds;
     }
     const rooms = source?.roomsAtlas ?? readJson(PLAYTHROUGH_ATLAS_FILE);
     const atlas = source?.atlas ?? rooms;
-    const moved = new Set(movedDepartures(atlas, rooms));
+    // `source.roomsMayDiffer`: TEST-ONLY, with `partition` — the dead-prune projection pin compiles the producer's PRE-prune atlas
+    // (and single-member mutants of the shipped one), whose ROOMS differ from the committed ones by sub-regions only; its
+    // connections are the rooms' own (the prune moves none), so no departure moves.
+    if (source?.roomsMayDiffer && !partitionOverride) throw new Error('source.roomsMayDiffer is test-only and needs the source\'s own `partition`');
+    const moved = new Set(source?.roomsMayDiffer ? [] : movedDepartures(atlas, rooms));
     const mapDoc = readJson(resolve(ATLAS_DIR, atlas.tile_space.map_document));
     const gameConfig = readJson(resolve(REPO, 'frontend/modules/flashPanel/games/seedling.json'));
     const partitionDoc = readJson(resolve(ATLAS_DIR, 'seedling-subregion-partition.json'));
-    const partition = partitionDoc.atlases?.[rooms.atlas_id];
+    // `partition`: TEST-ONLY, the partition entry of `source.atlas` when its sub-regions differ from the rooms' (the dead-prune
+    // projection pin compiles the producer's PRE-prune atlas, whose partition the committed document does not hold).
+    const partition = partitionOverride ?? partitionDoc.atlases?.[rooms.atlas_id];
     if (!partition) {
         throw new Error(`the sub-region partition has no entry for "${rooms.atlas_id}" — run make-seedling-subregion-partition.mjs`);
     }

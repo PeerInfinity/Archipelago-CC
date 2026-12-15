@@ -22,7 +22,8 @@ import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 /** packWorld with the world's own art sources (S3c: format 2 carries the art). */
 const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
-const ENGINE = fileURLToPath(new URL('./engine/', import.meta.url));
+// the submodule's release, or a local engine build (`NES_ENGINE_DIR`, engineRelease.mjs) before its gitlink moves
+const ENGINE = process.env.NES_ENGINE_DIR ? `${process.env.NES_ENGINE_DIR}/` : fileURLToPath(new URL('./engine/', import.meta.url));
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const engine = new Uint8Array(readFileSync(`${ENGINE}engine.nes`));
 const layoutText = readFileSync(`${ENGINE}engine.layout.json`, 'utf8');
@@ -104,6 +105,10 @@ describe('refusals', () => {
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.5.0'; }))).toThrow(/unknown engine_version "0.5.0"/); // S4b's engine (the hud strip, no pause menu)
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.6.0'; }))).toThrow(/unknown engine_version "0.6.0"/); // S6's engine (format 2, no item actions)
         expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 2; }))).toThrow(/unknown data_format_version 2/); // S6's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.7.0'; }))).toThrow(/unknown engine_version "0.7.0"/); // S7's engine (format 3, no blocks)
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 3; }))).toThrow(/unknown data_format_version 3/); // S7's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.8.0'; }))).toThrow(/unknown engine_version "0.8.0"/); // S8's engine (format 4, no shared worlds)
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 4; }))).toThrow(/unknown data_format_version 4/); // S8's format
         expect(() => checkEngineLayout(withLayout((l) => { delete l.menu; }))).toThrow(/no menu/); // the pause menu's grid (S6) is read from the layout
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '9.9.9'; }))).toThrow(/unknown engine_version "9.9.9"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.engine = 'other'; }))).toThrow(/engine "other"/);

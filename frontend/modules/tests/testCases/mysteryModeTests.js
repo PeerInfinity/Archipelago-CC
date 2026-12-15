@@ -1,0 +1,277 @@
+/**
+ * MYSTERY-MODE-1: `?mode=mystery&case=<id>`, one link per hosted mystery case (in-app rows).
+ *
+ * ⚖ the maintainer 2026-12-14 (f143f13d-3de1-42a3-8d07-b31c0f9cfdb4): the link shape `?mode=mystery&case=<game case
+ * id>`; the panels Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph, and
+ * no other; Loop mode on for the cases played on Action Nodes, off for Custom House Fire (from the world: an
+ * Action Nodes preset carries loop_costs, and the Loops module enters loop mode on such rules and leaves it on rules
+ * without).
+ *
+ * Each row boots the app in off-screen iframes, as the player's link does (no `reset=true`), and puts both storages
+ * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
+ * mysteryCases.test.js). Runs in the `fast` batch of test-substrates: its category is one no other batch claims.
+ */
+import { registerTest } from '../testRegistry.js';
+import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
+import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
+import { layoutShape, snapshotStorage, restoreStorage } from './panelOpenOnDemandTests.js';
+
+const CATEGORY = 'Mystery mode';
+const CHILD_BOOT_TIMEOUT_MS = 45000;
+const SETTLE_TIMEOUT_MS = 20000;
+const POLL_MS = 100;
+/** How long Loop mode is watched for staying OFF (the world without loop_costs). */
+const LOOP_OFF_QUIET_MS = 1500;
+const DEFAULT_CASE = 'custom-house-fire';
+
+/** The ruled panels: their tabs are the layout, exactly. */
+const MYSTERY_PANELS = Object.freeze([
+    'inventoryPanel', 'regionGraphPanel', 'actionNodesPanel', 'clientPanel', 'playbackBotPanel',
+    'mysteryPanel', 'loopsPanel', 'locationsPanel',
+]);
+/**
+ * Modules the ruled panels need that register a panel of their own, never opened here: the framed page's iframe
+ * panel, the mana ledger, and the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on).
+ */
+const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel']);
+/** centralRegistry's line for a public function of a module that is not on. */
+const MISSING_MODULE_RE = /not found for module/;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const panelTypes = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
+const staticData = (w) => w.stateManagerProxy?.getStaticData?.() ?? null;
+const storyOf = (w) => {
+    const sd = staticData(w);
+    return sd?.world?.[String(sd?.playerId ?? '1')]?.slot_data?.mystery ?? null;
+};
+const loopModeOf = (w) => w.centralRegistry?.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+const anRuntime = (w) => w.centralRegistry?.getPublicFunction?.('actionNodes', 'getRuntime')?.() ?? null;
+const mysteryPanel = (w) => w.document.querySelector('.mystery-panel-container')?.mysteryPanelUI ?? null;
+const isActionNodesCase = (id) => MYSTERY_CASE_PRESETS[id]?.startsWith('action_nodes_') === true;
+
+/**
+ * Run `body(boot)` with both storages snapshotted and put back after; `boot(query)` opens one child app at
+ * `./index.html?<query>` (plus the host's `bundled` flag), waits for its layout and its rules, and returns its window.
+ * The frames are removed at the end (each boot removes the previous one first: one child app at a time).
+ */
+async function withChildApps(tc, body) {
+    const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
+    const local = snapshotStorage(localStorage);
+    const session = snapshotStorage(sessionStorage);
+    const bundled = new URLSearchParams(window.location.search).get('bundled');
+    let frame = null;
+    const boot = async (query) => {
+        frame?.remove();
+        frame = document.createElement('iframe');
+        frame.title = 'Mystery mode probe';
+        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1400px;height:900px;border:0;';
+        const q = [query, bundled ? `bundled=${encodeURIComponent(bundled)}` : ''].filter(Boolean).join('&');
+        frame.src = `./index.html${q ? `?${q}` : ''}`;
+        document.body.appendChild(frame);
+        const booted = await tc.pollForCondition(() => {
+            const w = frame.contentWindow;
+            return Boolean(w?.G_layoutPresetChoice && w.goldenLayoutInstance && w.stateManagerProxy?.getGameName?.()
+                && staticData(w)?.world);
+        }, `the iframe app (?${query}) to boot its layout and rules`, CHILD_BOOT_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`the iframe app booted (?${query})`, booted);
+        if (!booted) return null;
+        // From here on, every console error naming a module that is not on (a panel asking a module this mode left
+        // off) is collected; checkCase reports them.
+        const w = frame.contentWindow;
+        w.__missingModuleCalls = [];
+        const original = w.console.error.bind(w.console);
+        w.console.error = (...args) => {
+            const text = args.map(String).join(' ');
+            if (MISSING_MODULE_RE.test(text)) w.__missingModuleCalls.push(text);
+            return original(...args);
+        };
+        return w;
+    };
+    try {
+        await body(boot);
+    } finally {
+        frame?.remove();
+        const fixedLocal = restoreStorage(localStorage, local);
+        const fixedSession = restoreStorage(sessionStorage, session);
+        tc.log(`storage put back: local [${fixedLocal.join(', ')}] session [${fixedSession.join(', ')}]`);
+        tc.reportCondition('both storages are as they were', snapshotStorage(localStorage).size === local.size
+            && [...local].every(([k, v]) => localStorage.getItem(k) === v)
+            && [...session].every(([k, v]) => sessionStorage.getItem(k) === v));
+        tc.reportCondition('the host layout is unchanged',
+            JSON.stringify(layoutShape(window.goldenLayoutInstance)) === hostBefore);
+    }
+}
+
+/**
+ * Everything a case link must show: the mode, the case's world, exactly the ruled panels (and no other panel module
+ * on), Loop mode as ruled, the Mystery Game panel framing the case. Returns true when all held.
+ */
+async function checkCase(tc, w, id) {
+    let ok = true;
+    const report = (what, pass) => { tc.reportCondition(`[${id}] ${what}`, pass); ok = ok && !!pass; };
+    report(`the mode is mystery (${w.G_currentActiveMode})`, w.G_currentActiveMode === 'mystery');
+    report(`the layout preset is "mystery" (${JSON.stringify(w.G_layoutPresetChoice)})`, w.G_layoutPresetChoice?.id === 'mystery');
+    const mystery = storyOf(w);
+    const game = w.stateManagerProxy.getGameName();
+    report(`the world is the case's (game "${game}", story ${mystery?.story})`, mystery?.story === id);
+    report(`the game is ${isActionNodesCase(id) ? 'Action Nodes' : 'the mystery world'} ("${game}")`,
+        isActionNodesCase(id) ? game === 'Action Nodes' : game !== 'Action Nodes' && /Mystery/.test(game));
+
+    const types = panelTypes(w);
+    report(`the tabs are exactly the ruled panels (${types.join(', ')})`,
+        JSON.stringify([...types].sort()) === JSON.stringify([...MYSTERY_PANELS].sort()));
+    const states = w.moduleManagerApi?.getAllModuleStates?.() ?? {};
+    const panelModulesOn = [...(w.centralRegistry?.getAllPanelComponents?.() ?? new Map()).values()]
+        .map((c) => c.moduleId).filter((m) => states[m]?.enabled === true);
+    const ruledModules = new Set(MYSTERY_PANELS.map((t) => w.centralRegistry.getAllPanelComponents().get(t)?.moduleId));
+    const extra = [...new Set(panelModulesOn)].filter((m) => !ruledModules.has(m) && !HELPER_PANEL_MODULES.includes(m));
+    report(`no other panel module is on (extra: [${extra.join(', ')}])`, extra.length === 0);
+    report('no welcome card', !w.document.querySelector(`.${WELCOME_ROOT_CLASS}`)
+        && states.welcome?.enabled !== true);
+
+    if (isActionNodesCase(id)) {
+        const on = await tc.pollForCondition(() => loopModeOf(w), `[${id}] Loop mode to turn on`, SETTLE_TIMEOUT_MS, POLL_MS);
+        report('Loop mode is on (an Action Nodes world)', on);
+        const rt = anRuntime(w);
+        report(`the Action Nodes runtime holds the case's graph (${rt?.model?.block?.graph_id})`,
+            rt?.isLoaded?.() === true);
+    } else {
+        await sleep(LOOP_OFF_QUIET_MS);
+        report('Loop mode is off (the mystery world)', !loopModeOf(w));
+    }
+    const framed = await tc.pollForCondition(
+        () => String(mysteryPanel(w)?.wantedUrl ?? '').includes(`case=${mystery?.case}`),
+        `[${id}] the Mystery Game panel to frame the case`, SETTLE_TIMEOUT_MS, POLL_MS);
+    report(`the Mystery Game panel frames ${mystery?.case} (${mysteryPanel(w)?.wantedUrl})`, framed);
+    const missing = [...new Set(w.__missingModuleCalls ?? [])];
+    report(`no call to a module that is off ([${missing.join(' | ')}])`, missing.length === 0);
+    return ok;
+}
+
+/**
+ * The played step of an Action Nodes case: perform one node that can be performed now, through the runtime (results
+ * into the ledger, the first clear's discovery, its check). Returns the node id, or null.
+ */
+function playOneNode(tc, w, id) {
+    const rt = anRuntime(w);
+    const nodes = rt?.snapshot?.()?.nodes ?? [];
+    const node = nodes.find((n) => !rt.whyNotAct(n.id));
+    tc.reportCondition(`[${id}] a node can be performed at the start (${node?.id})`, !!node);
+    if (!node) return null;
+    const before = node.count;
+    const res = rt.perform(node.id, { fromLoop: true });
+    const after = rt.snapshot().nodes.find((n) => n.id === node.id)?.count;
+    tc.reportCondition(`[${id}] performing ${node.id} counts it (${before} → ${after}; ${JSON.stringify(res)})`,
+        res?.ok === true && after === before + 1);
+    return node.id;
+}
+
+// ─── 1. Every case link ─────────────────────────────────────────────────────
+
+async function everyCase(tc) {
+    await withChildApps(tc, async (boot) => {
+        for (const id of Object.keys(MYSTERY_CASE_PRESETS)) {
+            const w = await boot(`mode=mystery&case=${id}`);
+            if (!w) continue;
+            tc.reportCondition(`[${id}] the boot read the case (${JSON.stringify(w.G_mysteryCaseChoice)})`,
+                w.G_mysteryCaseChoice?.id === id && w.G_mysteryCaseChoice?.preset === MYSTERY_CASE_PRESETS[id]);
+            if (await checkCase(tc, w, id) && isActionNodesCase(id)) {
+                playOneNode(tc, w, id);
+                await sleep(500);
+                const missing = [...new Set(w.__missingModuleCalls ?? [])];
+                tc.reportCondition(`[${id}] after the played node, still no call to a module that is off ([${missing.join(' | ')}])`,
+                    missing.length === 0);
+            }
+        }
+    });
+    return tc.getOverallResult();
+}
+
+// ─── 2. Switching cases in one session; re-opening a case; the plain address after ───
+
+async function switchAndLeave(tc) {
+    await withChildApps(tc, async (boot) => {
+        // An Action Nodes case, then another, then the mystery world: each explicit case= beats whatever the
+        // previous boot left (the restored last world, the mode's saved data).
+        let w = await boot('mode=mystery&case=noon-bell');
+        let played = null;
+        if (w && await checkCase(tc, w, 'noon-bell')) played = playOneNode(tc, w, 'noon-bell');
+        const firstLoop = w ? anRuntime(w)?.snapshot?.() : null;
+        w = await boot('mode=mystery&case=last-tide');
+        if (w) await checkCase(tc, w, 'last-tide');
+        w = await boot('mode=mystery&case=custom-house-fire');
+        if (w) await checkCase(tc, w, 'custom-house-fire');
+        // Re-opening the first case: what the player meets (logged, not ruled: resume or a fresh start).
+        w = await boot('mode=mystery&case=noon-bell');
+        if (w && await checkCase(tc, w, 'noon-bell')) {
+            const again = anRuntime(w)?.snapshot?.();
+            const node = again?.nodes?.find((n) => n.id === played);
+            tc.log(`re-opened noon-bell: loop ${firstLoop?.loop} → ${again?.loop}; ${played} count ${
+                firstLoop?.nodes?.find((n) => n.id === played)?.count} → ${node?.count}; completedBefore ${
+                JSON.stringify(again?.completedBefore)}; sentChecks ${JSON.stringify(again?.sentChecks)}; checked locations ${
+                w.stateManagerProxy?.getSnapshot?.()?.checkedLocations?.length ?? '?'}`);
+        }
+        // No trap: the plain address afterwards opens the default mode, with Quick Launch and Modules.
+        w = await boot('');
+        if (w) {
+            tc.reportCondition(`the plain address opens the default mode (${w.G_currentActiveMode})`, w.G_currentActiveMode === 'default');
+            const states = w.moduleManagerApi?.getAllModuleStates?.() ?? {};
+            tc.reportCondition('… with Quick Launch and Modules on', states.quickLaunch?.enabled === true && states.modules?.enabled === true);
+            tc.reportCondition(`… and a Quick Launch tab (${JSON.stringify(w.G_layoutPresetChoice)})`, panelTypes(w).includes('quickLaunchPanel'));
+            tc.reportCondition(`no mode was saved as the last active one (${localStorage.getItem('archipelagoToolSuite_lastActiveMode')})`,
+                localStorage.getItem('archipelagoToolSuite_lastActiveMode') !== 'mystery');
+        }
+    });
+    return tc.getOverallResult();
+}
+
+// ─── 3. No case, and a case the table does not know ─────────────────────────
+
+async function defaultAndUnknown(tc) {
+    await withChildApps(tc, async (boot) => {
+        // After another case, so the restored last world is there to be (wrongly) picked.
+        let w = await boot('mode=mystery&case=last-tide');
+        if (w) await checkCase(tc, w, 'last-tide');
+        w = await boot('mode=mystery&case=no-such-case');
+        if (w) {
+            tc.reportCondition(`an unknown case maps to nothing (${JSON.stringify(w.G_mysteryCaseChoice)})`,
+                w.G_mysteryCaseChoice?.id === 'no-such-case' && w.G_mysteryCaseChoice?.preset === null);
+            await checkCase(tc, w, DEFAULT_CASE);
+        }
+        w = await boot('mode=mystery&reset=true');
+        if (w) {
+            tc.reportCondition(`no case= reads none (${JSON.stringify(w.G_mysteryCaseChoice ?? null)})`, w.G_mysteryCaseChoice === undefined);
+            await checkCase(tc, w, DEFAULT_CASE);
+        }
+    });
+    return tc.getOverallResult();
+}
+
+const TESTS = [
+    ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
+        'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
+        + 'case\'s world, exactly the 8 ruled tabs and no other panel module, no welcome card, Loop mode on for the Action '
+        + 'Nodes cases and off for Custom House Fire, the Mystery Game panel framing the case; an Action Nodes case '
+        + 'performs one node. Storages and host layout put back.',
+        everyCase],
+    ['mystery-mode-switch-cases', 'Mystery mode: switching cases in one session, re-opening one, and the plain address after',
+        'In one storage session: noon-bell (one node performed), last-tide, custom-house-fire (Loop off), noon-bell again '
+        + '(what it kept is logged), each the case its link names; then the plain address opens the default mode with '
+        + 'Quick Launch and Modules. Storages and host layout put back.',
+        switchAndLeave],
+    ['mystery-mode-default-and-unknown', 'Mystery mode: no case and an unknown case open Custom House Fire',
+        'After last-tide: ?case=no-such-case maps to nothing and opens Custom House Fire (not the restored world); '
+        + '?mode=mystery alone opens it too. Storages and host layout put back.',
+        defaultAndUnknown],
+];
+
+for (const [id, name, description, testFunction] of TESTS) {
+    registerTest({
+        id,
+        name,
+        description,
+        testFunction,
+        category: CATEGORY,
+        enabled: false, // enrolled by the substrates config (fast batch)
+    });
+}

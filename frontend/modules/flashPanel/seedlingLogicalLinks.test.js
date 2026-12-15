@@ -34,8 +34,17 @@ const TS = MAP.tileSize;
  * (`ce1cba867a`) bound L0's stairs to r8c0 and dropped that link, so the Sword's route opens with NO link now.
  */
 const SWORD_LINK = 'level_0__r7c6 -> level_0__r11c19';
-/** The Swim link out of the start sub-region (the human-walk rows' crossing). */
-const SWIM_LINK = 'level_0__r7c6 -> level_0__r14c0';
+/**
+ * The Swim link out of the start sub-region (the human-walk rows' crossing), DERIVED: the first link out of r7c6 whose
+ * rule is a bare Has(Progressive Swim[, n]); `SWIM` is the inventory that opens it.
+ * tile-dead-prune: it was `level_0__r7c6 -> level_0__r14c0` (one Swim); r14c0 was a dead sub-region (pruned), and the
+ * Swim link left out of r7c6 is the one to r2c13 (two Swims) — the same property, a Swim-gated link to a sibling.
+ */
+const SWIM_ROW = MAP.links.get('level_0__r7c6')
+    .find((l) => l.access_rule?.rule === 'Has' && l.access_rule.args.item_name === 'Progressive Swim');
+const SWIM_LINK = SWIM_ROW.name;
+const SWIM_TO = SWIM_ROW.to;
+const SWIM = { 'Progressive Swim': SWIM_ROW.access_rule.args.count ?? 1 };
 
 /** A gate that evaluates the rule against `inv` (True_/Has/Or/And), the door gate's verdict shape. */
 const evalRule = (rule, inv) => {
@@ -110,7 +119,10 @@ describe('the sub-region map is DERIVED from the rules and the committed partiti
     });
 
     it('subRegionAt: a sub-region tile names its compound region; a seam tile is no news', () => {
-        for (const r of ['level_0__r7c6', 'level_0__r1c6', 'level_0__r14c0']) {
+        // tile-dead-prune: was r7c6, r1c6 and the old Swim target (the last two pruned as dead); now every surviving L0 sub-region.
+        const level0 = Object.keys(SIDECARS).filter((r) => r.startsWith('level_0__'));
+        expect(level0).toContain(SWIM_TO);
+        for (const r of level0) {
             for (const p of tilesOf(r)) expect(subRegionAt(MAP, 0, p.x, p.y)).toBe(r);
         }
         expect(subRegionAt(MAP, 0, seamOf(0).x, seamOf(0).y)).toBeNull();
@@ -118,20 +130,20 @@ describe('the sub-region map is DERIVED from the rules and the committed partiti
     });
 
     it('linkPath walks only links the gate opens', () => {
-        const closed = linkPath(MAP, 'level_0__r7c6', 'level_0__r14c0', gate({}));
+        const closed = linkPath(MAP, 'level_0__r7c6', SWIM_TO, gate({}));
         expect(closed.path).toBeNull();
-        expect(closed.refused.map((r) => r.link.name)).toContain('level_0__r7c6 -> level_0__r14c0');
-        const open = linkPath(MAP, 'level_0__r7c6', 'level_0__r14c0', gate({ 'Progressive Swim': 1 }));
-        expect(open.path.map((h) => h.link.name)).toEqual(['level_0__r7c6 -> level_0__r14c0']);
+        expect(closed.refused.map((r) => r.link.name)).toContain(SWIM_LINK);
+        const open = linkPath(MAP, 'level_0__r7c6', SWIM_TO, gate(SWIM));
+        expect(open.path.map((h) => h.link.name)).toEqual([SWIM_LINK]);
     });
 });
 
 describe('a HUMAN walk across a link (position reads; no bot)', () => {
     const IN = 'level_0__r7c6';
-    const OUT = 'level_0__r14c0';
+    const OUT = SWIM_TO;
 
     it('moves the AP region ONCE per crossing, and the seam never flickers', () => {
-        const b = standing(IN, { 'Progressive Swim': 1 });
+        const b = standing(IN, { ...SWIM });
         const here = tilesOf(IN);
         const there = tilesOf(OUT);
         const seam = seamOf(0);
@@ -169,12 +181,12 @@ describe('a HUMAN walk across a link (position reads; no bot)', () => {
         const b = standing(IN, inv);
         const there = tilesOf(OUT);
         expect(moves(walk(b, [there[0]]))).toEqual([]);
-        inv['Progressive Swim'] = 1;
+        Object.assign(inv, SWIM);
         expect(moves(walk(b, [there[0]])).map((m) => m.targetRegion)).toEqual([OUT]);
     });
 
     it('a BASELINE read records where the player stands and moves nothing (the first read after a bot walk)', () => {
-        const b = standing(IN, { 'Progressive Swim': 1 });
+        const b = standing(IN, { ...SWIM });
         const there = tilesOf(OUT);
         expect(b.onPlayerPosition({ level: 0, ...there[0] }, { baseline: true })).toEqual([]);
         expect(b.region).toBe(IN);
@@ -184,7 +196,7 @@ describe('a HUMAN walk across a link (position reads; no bot)', () => {
     });
 
     it('reads nothing while a swap of ours is in flight, parked, or on a level with no sub-regions', () => {
-        const b = standing(IN, { 'Progressive Swim': 1 });
+        const b = standing(IN, { ...SWIM });
         b.pendingArrival = { level: 0, at: clock };
         expect(b.wantsPosition()).toBe(false);
         b.pendingArrival = null;
@@ -281,8 +293,11 @@ describe('the Playback Bot\'s route CREDITS a link (no walk), and the next door 
 
     it('refuses a link out of another region, and a link the gate keeps closed — by name', () => {
         const b = standing('level_0__r7c6', {});
-        expect(b.creditLink('level_0__r1c6 -> level_0__r2c13')).toMatchObject({ ok: false,
-            reason: expect.stringContaining('leaves level_0__r1c6, but the AP region is level_0__r7c6') });
+        // tile-dead-prune: was `level_0__r1c6 -> level_0__r2c13` (r1c6 a dead sub-region, pruned); DERIVED now: a link of
+        // the same level out of another sub-region than r7c6.
+        const [elsewhere, [foreign]] = [...MAP.links.entries()].find(([from]) => from.startsWith('level_0__') && from !== 'level_0__r7c6');
+        expect(b.creditLink(foreign.name)).toMatchObject({ ok: false,
+            reason: expect.stringContaining(`leaves ${elsewhere}, but the AP region is level_0__r7c6`) });
         const closed = b.creditLink('level_0__r7c6 -> level_0__r11c19');
         expect(closed.ok).toBe(false);
         expect(closed.reason).toContain('is closed');
@@ -354,7 +369,7 @@ describe('the glue reads the position, and stands down while the bot walks', () 
             eventBus: { subscribe: () => () => {}, publish: () => {} },
             getDispatcher: () => ({ publish: (event, data) => published.push({ event, data }) }),
             loadRegionEvent: 'flashSeedling:loadRegion',
-            canPass: gate({ 'Progressive Swim': 1 }),
+            canPass: gate(SWIM),
             isBotWalking: () => walking,
             timers: { setInterval: (fn) => { ticks.push(fn); return 1; }, clearInterval: () => {} },
             now: () => clock,
@@ -373,28 +388,28 @@ describe('the glue reads the position, and stands down while the bot walks', () 
         r.glue.start();
         expect(r.ticks).toHaveLength(1);
         r.ticks[0]();
-        at = tilesOf('level_0__r14c0')[0];
+        at = tilesOf(SWIM_TO)[0];
         r.ticks[0]();
         r.ticks[0]();
         const moved = r.published.filter((p) => p.event === 'user:regionMove');
         expect(moved).toHaveLength(1);
-        expect(moved[0].data).toMatchObject({ sourceRegion: 'level_0__r7c6', targetRegion: 'level_0__r14c0', logical: true });
+        expect(moved[0].data).toMatchObject({ sourceRegion: 'level_0__r7c6', targetRegion: SWIM_TO, logical: true });
         expect(r.glue.stats).toMatchObject({ logicalMoves: 1, positionReads: 3 });
     });
 
     it('no read while the bot walks; the first read after it is a BASELINE (its route already credited)', () => {
-        let at = tilesOf('level_0__r14c0')[0];
+        let at = tilesOf(SWIM_TO)[0];
         const r = rig({ walking: true, status: () => ({ level: 0, x: at.x, y: at.y }) });
         r.glue.readPosition();
         expect(r.glue.stats.positionReads).toBe(0);
         r.setWalking(false);
         r.glue.readPosition();
         expect(r.published.filter((p) => p.event === 'user:regionMove')).toEqual([]);
-        expect(r.glue.binding.physicalSub).toBe('level_0__r14c0');
+        expect(r.glue.binding.physicalSub).toBe(SWIM_TO);
         at = tilesOf('level_0__r7c6')[0];
         r.glue.readPosition();
         expect(r.published.filter((p) => p.event === 'user:regionMove')).toEqual([]);
-        at = tilesOf('level_0__r14c0')[1];
+        at = tilesOf(SWIM_TO)[1];
         r.glue.readPosition();
         expect(r.published.filter((p) => p.event === 'user:regionMove')).toHaveLength(1);
     });
@@ -405,7 +420,7 @@ describe('the glue reads the position, and stands down while the bot walks', () 
         r.glue.readPosition();
         expect(r.glue.binding.physicalSub).toBe('level_0__r7c6');
         r.glue.holdPositionWatch('the randomized load (mount + reset)');
-        at = tilesOf('level_0__r14c0')[0]; // the page's pre-reset boot / the mount: somewhere else, for a moment
+        at = tilesOf(SWIM_TO)[0]; // the page's pre-reset boot / the mount: somewhere else, for a moment
         r.glue.readPosition();
         r.glue.readPosition();
         expect(r.glue.stats.positionReads).toBe(1);
@@ -415,10 +430,10 @@ describe('the glue reads the position, and stands down while the bot walks', () 
         r.glue.readPosition();
         expect(r.published.filter((p) => p.event === 'user:regionMove')).toEqual([]);
         expect(r.glue.binding).toMatchObject({ region: 'level_0__r7c6', physicalSub: 'level_0__r7c6' });
-        at = tilesOf('level_0__r14c0')[1]; // a human step
+        at = tilesOf(SWIM_TO)[1]; // a human step
         r.glue.readPosition();
         const moved = r.published.filter((p) => p.event === 'user:regionMove');
-        expect(moved.map((p) => p.data.targetRegion)).toEqual(['level_0__r14c0']);
+        expect(moved.map((p) => p.data.targetRegion)).toEqual([SWIM_TO]);
     });
 
     it('⛓ §5.19 — …and a reset that LANDS the player in another sub-region than the AP region moves it there on the first read (re-armed, through the gate)', () => {
@@ -426,10 +441,10 @@ describe('the glue reads the position, and stands down while the bot walks', () 
         const r = rig({ status: () => ({ level: 0, x: at.x, y: at.y }) });
         r.glue.readPosition();
         r.glue.holdPositionWatch('reset');
-        at = tilesOf('level_0__r14c0')[0];
+        at = tilesOf(SWIM_TO)[0];
         r.glue.releasePositionWatch();
         r.glue.readPosition();
-        expect(r.published.filter((p) => p.event === 'user:regionMove').map((p) => p.data.targetRegion)).toEqual(['level_0__r14c0']);
+        expect(r.published.filter((p) => p.event === 'user:regionMove').map((p) => p.data.targetRegion)).toEqual([SWIM_TO]);
     });
 
     it('creditLogicalLink answers at once and PUBLISHES on the next turn (the bot\'s walkTo is on the stack)', async () => {
@@ -437,7 +452,7 @@ describe('the glue reads the position, and stands down while the bot walks', () 
         expect(r.glue.creditLogicalLink(SWIM_LINK)).toEqual({ ok: true });
         expect(r.published.filter((p) => p.event === 'user:regionMove')).toEqual([]);
         await Promise.resolve();
-        expect(r.published.filter((p) => p.event === 'user:regionMove').map((p) => p.data.targetRegion)).toEqual(['level_0__r14c0']);
+        expect(r.published.filter((p) => p.event === 'user:regionMove').map((p) => p.data.targetRegion)).toEqual([SWIM_TO]);
         expect(r.glue.creditLogicalLink(SWIM_LINK).ok).toBe(false);
     });
 });

@@ -18,7 +18,9 @@ from pathlib import Path
 import pytest
 
 from world_generator import WorldGenerator
-from world_generator.apworld import APWORLD_COMPATIBLE_VERSION, build_apworld
+from world_generator.apworld import (
+    APWORLD_COMPATIBLE_VERSION, APWORLD_CONTAINER_VERSION, build_apworld, stamp_container_version,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,8 +65,9 @@ def test_manifest_is_stamped_and_contents_match_a_plain_generate(tmp_path):
     manifest_name = f"{gd}/archipelago.json"
     packed = json.loads(entries.pop(manifest_name))
     source = json.loads(on_disk.pop(manifest_name))
-    assert "compatible_version" not in source
-    assert packed == {**source, "compatible_version": APWORLD_COMPATIBLE_VERSION}
+    assert "compatible_version" not in source and "version" not in source
+    assert packed == {**source, "version": APWORLD_CONTAINER_VERSION,
+                      "compatible_version": APWORLD_COMPATIBLE_VERSION}
     assert entries == on_disk
 
 
@@ -187,3 +190,21 @@ def test_strict_is_the_default_and_lossy_returns_its_record():
     assert all(isinstance(n, int) and n > 0 for n in record.values())
     assert "True_()" in _entries(built["data"])[f"{built['game_directory']}/Rules.py"].decode()
     assert build_apworld(_a_preset_rules_file())["lossy_placeholders"] == {}
+
+
+def test_the_stamp_is_upstreams_and_the_installer_copy_agrees():
+    """Our packers stamp what upstream's own packer stamps, and the installer's copy of the constants
+    (it ships as an apworld and cannot import world_generator) says the same."""
+    from worlds.Files import APWorldContainer
+    from worlds.json_tools_installer.installer import extractor
+
+    container = APWorldContainer()
+    container.game = "X"
+    upstream = container.get_manifest()
+    ours = json.loads(stamp_container_version(json.dumps({"game": "X"}).encode()))
+    assert {k: ours[k] for k in ("version", "compatible_version")} == \
+        {k: upstream[k] for k in ("version", "compatible_version")}
+    assert (extractor.APWORLD_CONTAINER_VERSION, extractor.APWORLD_COMPATIBLE_VERSION) == \
+        (APWORLD_CONTAINER_VERSION, APWORLD_COMPATIBLE_VERSION)
+    installer = json.loads(extractor.stamp_container_version(json.dumps({"game": "X"}).encode()))
+    assert installer == ours

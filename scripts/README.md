@@ -156,6 +156,12 @@ See [World Generator Test Guide](../docs/json/developer/tests/test-world-generat
     --output-file scripts/output/spoiler-minimal/test-results.json
   ```
 
+- **`test/combine-fuzz-results.py`** - Combine the split results of a UT or spoiler fuzz workflow run
+  ```bash
+  python scripts/test/combine-fuzz-results.py combine --kind ut-fuzz --expected-splits 10  # fails if there are no results
+  python scripts/test/combine-fuzz-results.py check --expected-splits 10                   # fails naming the missing splits
+  ```
+
 - **`test/compare-pickle-json-export.py`** - Compare pickle and JSON export formats
   ```bash
   python scripts/test/compare-pickle-json-export.py
@@ -258,7 +264,10 @@ These files are located in the `scripts/lib/` subdirectory to clearly separate l
 - **`build/generate_romless_patches.py`** - Snapshot the repo's already-patched romless worlds + infrastructure into `json_tools_patches/<version>/romless/` for the installer
   ```bash
   python scripts/build/generate_romless_patches.py
+  python scripts/build/generate_romless_patches.py --base-ref 0.6.8      # also record the upstream base in the manifest
+  python scripts/build/generate_romless_patches.py --check --version 0.6.8 --ref 0.6.8 [--base <upstream sha>]
   ```
+  `--check` writes nothing: it lists each shipped file whose upstream copy changed between the snapshot's base and `--ref` (exit 1 if any). A manifest written without `--base-ref` needs `--base`.
 
 ### Data Scripts (scripts/data/)
 
@@ -541,7 +550,8 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
 - **`install_json_tools.py`** - End-to-end installation test script. Verifies that JSON Tools can be
   installed from scratch into a fresh Archipelago clone and that the resulting installation works
   correctly. Not intended for end users — this is a developer tool for testing the installation
-  pipeline. It clones Archipelago, creates a venv, downloads and runs the JSON Tools installer,
+  pipeline. It clones Archipelago (by default at the release the JSON Tools source is synced to; see
+  `--ap-ref`), creates a venv, downloads and runs the JSON Tools installer,
   sets up the dev environment, optionally applies ROM-less patches, and runs verification tests.
 
   ```bash
@@ -568,6 +578,7 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   | `--target-dir DIR` | Installation directory (default: `./archipelago-json-tools`) |
   | `--patch-mode MODE` | `monkey` (default, runtime patching) or `none` |
   | `--romless` | Apply ROM-less patches (enables ALTTP and other ROM-based game testing) |
+  | `--ap-ref REF` | Archipelago ref to clone. Default `synced`: the tag named by `Utils.__version__` on the branch the apworld comes from (refused by name if upstream has no such tag). `latest` = the newest ArchipelagoMW release; a tag, branch or commit is cloned as given (`main` = upstream's development branch). Applies only to a new clone (`--fresh`). |
   | `--fresh` | Delete existing target directory before cloning |
   | `--test MODE` | `auto` (default: ALTTP if --romless, else Adventure), `adventure`, `alttp`, or `none` |
   | `--all` | Install all components (frontend, presets, docs, etc.) |
@@ -585,6 +596,7 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   python scripts/install_apworlds.py --install-all           # Install all matching worlds
   python scripts/install_apworlds.py --install balatro hades # Install specific worlds
   python scripts/install_apworlds.py --status Stable Unstable  # Filter by status
+  python scripts/install_apworlds.py --install-all --allowlist  # What CI installs
   ```
 
 - **`restore_apworlds.py`** - Restore APWorlds from disabled directory
@@ -599,12 +611,14 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   ```bash
   python scripts/combine_apworld_data.py                     # Create combined data file
   python scripts/combine_apworld_data.py --output path/to/output.json
+  python scripts/combine_apworld_data.py --allowlist         # `enabled` = the set CI installs
   ```
 
 - **`generate_apworld_mapping.py`** - Generate APWorld spreadsheet mapping
   ```bash
   python scripts/generate_apworld_mapping.py                 # Generate mapping
   python scripts/generate_apworld_mapping.py --fetch         # Fetch latest spreadsheet first
+  python scripts/generate_apworld_mapping.py --fetch --index # Match against the live community index
   python scripts/generate_apworld_mapping.py --dry-run       # Preview without writing
   ```
 

@@ -2,11 +2,20 @@
 
 This document describes the modifications made to the fuzzer compared to the original [Archipelago-fuzzer](https://github.com/Eijebong/Archipelago-fuzzer) by Eijebong.
 
-- **Original version:** 0.6.2
-- **Modified version:** 0.6.2-modified
+- **Original version:** 0.7.0 (tag `0.7.0`, commit `a12623c33ad110818111b36aab47839573aadbbe`)
+- **Modified version:** 0.7.0-modified
 - **Location in this repository:** `fuzz.py`
 - **Original copy for comparison:** `scripts/test/fixtures/fuzzer_original/`
-- **Last compared:** 2026-06-26
+- **Last compared:** 2026-12-15
+
+> **Updated to 0.7.0 (2026-12-15).** Re-based via a 3-way merge with the previous fixture
+> as the common ancestor. That fixture was not the `0.6.2` tag but upstream commit
+> `53686ba` (0.6.2 plus the "fresh args" CLI init from #20 and the `Time taken: ` spacing
+> fix), so `fuzz.py` already carried those two changes; the remaining 0.7.0 delta was
+> #23 (special range names treated as uniform choices) and the version bump. The only
+> conflict was positional: the fork keeps `_handle_sum_cap` after `_handle_ensure_any`,
+> so upstream's `_is_in_range` helper sits before `_handle_max_count_of` here and the
+> `sum_cap` filter was patched in place. No fork feature changed.
 
 > **Updated to 0.6.2 (2026-06-26).** Re-based via a 3-way merge with the 0.5.1 fixture
 > as the common ancestor. Upstream 0.6.2 restructured the main loop (multiple apworlds
@@ -31,9 +40,9 @@ The modifications add several features:
 Additionally, there are bug fixes for specific edge cases encountered during testing:
 8. **Timeout hang fix** — added missing `queue.task_done()` call in the timeout handler to prevent the fuzzer from hanging indefinitely when a worker times out
 
-### Features from Upstream (now inherited from 0.6.2)
+### Features from Upstream (now inherited from 0.7.0)
 
-The following are native in upstream 0.6.2 (no longer fork-specific):
+The following are native in upstream 0.7.0 (no longer fork-specific):
 - **Fuzz constraints system** - Sophisticated constraint handling for option combinations via meta files
 - **Triggers support** - Archipelago triggers in meta files
 - **option_defs tracking** - For Range validation in constraints
@@ -41,6 +50,12 @@ The following are native in upstream 0.6.2 (no longer fork-specific):
 - **`--sample-from` / `--with-static-worlds`** - seed YAMLs from a directory of presets
 - **Schema-based `OptionCounter` randomization** - extracts allowed keys/value ranges from
   an option's `schema.Schema(...)` when it has no `valid_keys`
+- **Fresh CLI args** - `call_generate` starts from `Generate.mystery_argparse([])` (host
+  settings and Generate's defaults) and overrides only what the fuzzer sets
+- **Special range names** (0.7.0) - a `NamedRange` with `special_range_names` draws each
+  out-of-range special value as its own choice alongside one in-range draw, biased 25%
+  towards in-range special values; the `sum_cap`, `max_count_of` and `max_remaining_from`
+  constraints ignore out-of-range special values (`_is_in_range`)
 
 ---
 
@@ -260,8 +275,8 @@ parser.add_argument("--stop-on-first-failure", default=False, action="store_true
 
 | Metric | Value |
 |--------|-------|
-| Original lines (v0.6.2) | 1157 |
-| Modified lines | 1326 |
+| Original lines (v0.7.0) | 1181 |
+| Modified lines | 1350 |
 | Lines added | ~169 |
 
 ---

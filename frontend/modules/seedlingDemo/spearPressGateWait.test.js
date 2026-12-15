@@ -20,6 +20,7 @@ import {
     resetSpearPressGateWaitCounts, spearPressGates, waitSpearPressGate, withSpearPressGateWait,
 } from './spearPressGateWait.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
@@ -147,7 +148,10 @@ describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve
     // the prefix: select the wand (slot 1 of [sword, wand, spear]) and press it once
     const perTick = [new Set(['primary'])];
     const equips = new Map([[0, 1]]);
-    const solve = (on) => withContactFidelity(WAND_KEYS, () => withSpearPressGateWait(on, () => {
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walks select the
+    // held sword, so none fires the wand at the jellyfish: the gate is asked 4 times (one 2-tick wait at t6) and the
+    // solve reaches (0,96) hitless in 390 t.
+    const solve = (on) => withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS, () => withSpearPressGateWait(on, () => {
         const staging = fixture();
         const run = replayTape({ staging, perTick, levelSource, equips, scratchPersistence: true });
         expect(run.progress('primaryWeapon')).toBe('wand');
@@ -160,7 +164,7 @@ describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve
         } catch (e) {
             return { error: String(e.message), counts: structuredClone(SPEAR_PRESS_GATE_WAIT_COUNTS) };
         }
-    }));
+    })));
 
     it('OFF: the thrust on tick 6 is swallowed by the window and the verb refuses as entry 38 did', () => {
         const { error, counts } = solve(false);
