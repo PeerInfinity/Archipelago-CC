@@ -30,7 +30,7 @@ import { deserializeRefusalSentence } from '../../procgenCore/deserializeRefusal
  *  drives the real three-phase contract instead of waiting on an iframe. */
 import {
     findLabPanel, labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
-} from '../../procgenLabPanel/labRoomEditor.js';
+} from '../../procgenLab/labRoomEditor.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
 /**
  * ⛓⛓ H4b — **THE APP'S BUS, BECAUSE `procgenLab:levelChanged` HAS NO STATIC
@@ -2658,7 +2658,7 @@ export async function apworldEditOpensAClosedMazeLab(testController) {
 registerTest({
     id: 'apworld-edit-opens-a-closed-maze-lab',
     name: 'APWorld Editor: Edit ▸ on a maze region with no maze lab on screen opens one',
-    description: '⚖ region-editor-launch Q1. Closes every Procgen Lab — maze tab, presses Edit ▸ on the '
+    description: '⚖ region-editor-launch Q1. Closes every Maze Procgen Lab tab, presses Edit ▸ on the '
                + 'four-player fixture\'s maze region, and asserts a maze lab was made, the room session is '
                + 'parked for that region and no refusal was printed. The made tab stays (the layout is put back).',
     testFunction: apworldEditOpensAClosedMazeLab,

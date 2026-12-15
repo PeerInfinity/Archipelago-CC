@@ -94,10 +94,11 @@ export function totemRig({ ask, levelSource, answer, planTail = 0, idle = ask.pe
     goal = goalAt('Totem Part 64,144', ask.solverGoal.placement);
     const asked = () => service.asked.slice(planKeys.length > 0 ? 1 : 0);
     return { solver, session, run, events, reArrivals, tick, asked, start: session.perTick.length,
-        /** Tick until the schedule (if any) is over: the first answer that is not an idle tick or a plan's first key. */
+        /** Tick until the schedule (if any) is over: a plan's first key, a forced re-arrival, a decline or a failure. */
         settle(max = 200) {
             for (let i = 0; i < max; i += 1) {
                 const out = tick();
+                if (out?.solving && reArrivals.length === 0) continue; // a held retry: its answer is the next tick's
                 if (!out?.held || solver.planning) return out;
             }
             throw new Error('declineIdleReaskRig: never settled');

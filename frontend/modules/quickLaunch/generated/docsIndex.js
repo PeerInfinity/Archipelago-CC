@@ -961,9 +961,9 @@ export const DOCS_INDEX = Object.freeze([
     },
     {
         "path": "docs/json/user/modules/procgenLab.md",
-        "title": "Procgen Lab Panel",
+        "title": "Procgen Lab Panels",
         "section": "user/modules",
-        "summary": "The Procgen Lab shows a room generator's own page inside the app: the maze lab or the Seedling lab. There you can generate a room step by step, edit it by hand, solve it, and play it — the same…"
+        "summary": "The Maze Procgen Lab and the Seedling Procgen Lab each show a room generator's own page inside the app. There you can generate a room step by step, edit it by hand, solve it, and play it — the same…"
     },
     {
         "path": "docs/json/user/modules/procgenPipeline.md",

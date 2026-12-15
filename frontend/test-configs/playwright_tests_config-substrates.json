@@ -3355,6 +3355,11 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "mobile-procgen-labs-two-entries",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"

@@ -13,12 +13,15 @@ import { budgetedAnswer, totemAsks, totemRig } from './declineIdleReaskRig.js';
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const { continuation, reArrival, levelSource } = totemAsks(ROOT);
 
-/** The goal's asks with the real solver: `[idle ticks since the first ask, budget, work, plan ticks or null, hits]`, and how it ended. `scripted`: the first N refuse unasked. */
-function measure(enabled, ask, { scripted = 0, ...options } = {}) {
+/** Two rows solve cold asks of up to ~80 s each: alone they fit the tier's 300 s, on a loaded machine they do not. */
+const SLOW = 600000;
+
+/** The goal's asks with the real solver: `[idle ticks since the first ask, budget, work, plan ticks or null, hits]`, and how it ended. `scripted(n)`: the n-th ask refuses without the solver. */
+function measure(enabled, ask, { scripted = () => false, ...options } = {}) {
     return withDeclineIdleReask(enabled, () => {
         const answers = [];
         const rig = totemRig({ ask, levelSource, ...options, answer: (request, n) => {
-            const a = n < scripted ? { result: { ok: false, kind: 'refusal', message: 'scripted', passes: [], work: 0 } } : budgetedAnswer(request, levelSource);
+            const a = scripted(n) ? { result: { ok: false, kind: 'refusal', message: 'scripted', passes: [], work: 0 } } : budgetedAnswer(request, levelSource);
             answers.push(a.result);
             return a;
         } });
@@ -43,21 +46,22 @@ describe('⛓ the recorded refusals', () => {
         expect(on.rig.solver.planning).toBe(true);
         expect(on.rig.reArrivals).toEqual([]);
         expect(on.row).toMatchObject({ kind: 'continuation', unheld: 5, end: 'solved' });
-    });
+    }, SLOW);
 
     it('the re-arrival: OFF cut at 642, then the retry\'s refusal fails it by name; ON solves hitless at +24', () => {
-        const on = measure(true, reArrival);
+        // +8 and +16 are scripted: measured with the solver they refuse like the first ask, at 3203 units (~96 s) each
+        const on = measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 });
         // the first two asks are OFF's whole story (the same requests): cut, then a dashless refusal with the full pass cut
         expect(on.asks.slice(0, 2)).toEqual([[0, 640, 642, null, null], [0, 2560, 2561, null, null]]);
         expect(on.asks.filter((a) => a[1] === 640).map((a) => a[0])).toEqual([0, 8, 16, 24]);
-        expect(on.asks.at(-1)).toMatchObject({ 0: 24, 3: 1889, 4: 0 });
+        expect(on.asks.at(-1)).toEqual([24, 2560, 2008, 1889, 0]);
         expect(on.rig.solver.planning).toBe(true);
         expect(on.row).toMatchObject({ kind: 'fresh', unheld: 0, end: 'solved' });
-    });
+    }, SLOW);
 
     it('6 idle ticks after flag 7: +32 solves WITH a hit, so it is not played and the re-arrival follows', () => {
         // the refusals before it are scripted (the continuation row asks five for real); only the last ask is the solver's
-        const on = measure(true, continuation, { idle: 6, scripted: 4 });
+        const on = measure(true, continuation, { idle: 6, scripted: (n) => n < 4 });
         expect(on.asks.map((a) => a[0])).toEqual([0, 8, 16, 24, 32]);
         expect(on.asks.at(-1)[3]).not.toBe(null);
         expect(on.asks.at(-1)[4]).toBeGreaterThan(0);

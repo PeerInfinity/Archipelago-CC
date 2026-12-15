@@ -3,7 +3,7 @@
  *
  * Two HOSTS answer the same child (`shared/adapterClient.js`'s `AdapterClient`):
  * the app's `iframeAdapterCore.js` (`window.iframeAdapterCore`, one entry per
- * connected panel iframe) and `procgenLabPanel/labRoomEditor.js`'s
+ * connected panel iframe) and `procgenLab/labRoomEditor.js`'s
  * `createPageLabTransport` (a standalone lab page hosting the OTHER lab in a
  * frame — it has no app bus, `labRoomEditor.js:335-352`). Before this file the
  * two spelled the same four rules separately, and had already DRIFTED: the page
