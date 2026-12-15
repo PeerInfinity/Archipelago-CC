@@ -118,10 +118,10 @@ export class SolveWatchView {
             + 'padding:8px;display:flex;flex-direction:column;gap:6px;');
         this.element.className = 'flash-panel-solve-watch';
         // ⛓ FOLLOW THE SOLVER — the first row: how far ahead the solver is, and the button. Two text lines are kept for it,
-        // and the button has one width for both labels, so nothing below moves while short solves step room to room
-        this.positionRow = el('div', 'display:none;align-items:flex-start;gap:8px;');
+        // (on a phone the button goes under them), and the button has one width for both labels, so nothing below moves while short solves step room to room
+        this.positionRow = el('div', 'display:none;align-items:flex-start;gap:4px 8px;flex-wrap:wrap;');
         this.positionRow.className = 'flash-panel-solve-position-row';
-        this.position = el('div', `${SANS}flex:1 1 auto;min-width:0;min-height:2.7em;line-height:1.35;color:#ddd;font-size:12.5px;`);
+        this.position = el('div', `${SANS}flex:1 1 300px;min-width:0;min-height:2.7em;line-height:1.35;color:#ddd;font-size:12.5px;`);
         this.position.className = 'flash-panel-solve-position';
         this.holdButton = el('button', 'flex:0 0 auto;min-width:142px;font-size:11.5px;', HANDOVER_TEXTS.buttonHold);
         this.holdButton.type = 'button';
