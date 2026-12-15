@@ -86,6 +86,12 @@ jobs:
           else
             BRANCH="test-results-ut-fuzz-${UT_MODE_HYPHEN}"
           fi
+          # Fork: a dispatch from a branch other than main tests THAT branch, in a results
+          # branch of its own (so it never shares main's, nor tests main's code).
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            REF_SAFE="$(printf '%s' '${{ github.ref_name }}' | tr -c 'A-Za-z0-9._-' '-')"
+            BRANCH="${BRANCH}-${REF_SAFE}"
+          fi
           echo "branch_name=${BRANCH}" >> $GITHUB_OUTPUT
 
       - name: Checkout repository
@@ -106,17 +112,22 @@ jobs:
           git fetch origin
 
           BRANCH="${{ steps.compute-branch.outputs.branch_name }}"
+          # Fork: main dispatches sync from origin/main (as before); any other ref syncs
+          # from the dispatched commit, so the run tests that commit.
+          SOURCE="origin/main"
+          if [ "${{ github.ref_name }}" != "main" ]; then SOURCE="${{ github.sha }}"; fi
+          echo "Results branch ${BRANCH} synced from ${SOURCE}"
           if git ls-remote --exit-code --heads origin $BRANCH; then
             git checkout $BRANCH
             git pull origin $BRANCH
             git rm -rf .
-            git checkout origin/main -- .
+            git checkout ${SOURCE} -- .
             if ! git diff --staged --quiet; then
               git commit -m "Sync $BRANCH with main"
               git push origin $BRANCH
             fi
           else
-            git checkout -b $BRANCH origin/main
+            git checkout -b $BRANCH ${SOURCE}
             git push -u origin $BRANCH
           fi
 
