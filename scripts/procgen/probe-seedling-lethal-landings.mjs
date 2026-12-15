@@ -22,7 +22,10 @@
  *     tape therefore boots its own page, and a tape whose first tick is not at the boot's spawn
  *     (`spawnFromBoot`) is refused as "the boot did not land", never measured.
  *   - CONTROL: idle with the item the terrain's transcription row names (`canSwim` -> conch,
- *     `hasDarkSuit` -> darksuit): no restart past the boot's own fade.
+ *     `hasDarkSuit` -> darksuit): the item removes the TERRAIN's death. The check passes on at most one
+ *     restart past the boot's own fade, or on fewer than half the item-less run's restarts, because another
+ *     hazard may still kill a player who only idles there (measured 2026-12-14: at L54 (128,448) with the
+ *     conch a spinningaxe hits at t41 and t68 and the third hit, at t88, kills; 2 episodes vs 5 without it).
  *   ⚖ LETHAL = the item-less IDLE arrival dies (the generator's rule, game truth first); the held directions
  *     are evidence of whether any walks off.
  * Each row is compared with the physics model's verdict (`arrivalIsLethal`) and the generator's gate (the
