@@ -55,12 +55,12 @@ describe('hitAvoidPassesFor — which searches the hit-avoid pass asks', () => {
 });
 
 describe('HIT_AVOID_PLAN_PASS — solveAnytime\'s one reader', () => {
-    it('source: read once, inside the hit-avoid guard; OFF runs the pass it always ran, on passes[0]', () => {
+    it('source: read once, inside the hit-avoid guard; OFF runs the pass it always ran, on the cheapest pass of the list (passes[0] in the ladder\'s order)', () => {
         expect((JSRS.match(/if \(HIT_AVOID_PLAN_PASS\.enabled\)/g) ?? [])).toHaveLength(1);
         const guard = JSRS.indexOf('if (HIT_AVOID_PASS.enabled && best?.ok === true && best.kind !== \'divergence\' '
             + '&& planTakesHit(best.plan) === true) {');
         const on = JSRS.indexOf('        if (HIT_AVOID_PLAN_PASS.enabled) {', guard);
-        const off = JSRS.indexOf('            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });\n'
+        const off = JSRS.indexOf('            const avoid = hitAvoidPass({ tape, pass: cheapestPass(passes), budgetWork, windowWork, work, clock });\n'
             + '            rows.push(avoid.row);\n'
             + '            if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;', on);
         expect(guard).toBeGreaterThan(-1);
