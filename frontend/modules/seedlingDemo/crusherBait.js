@@ -50,6 +50,10 @@ import { plannerObstacleAt } from './botDriverV2.js';
 import {
     CONTACT_FIDELITY, CRUSHER, DIRECTIONS, TILE_SIZE, crusherRect, playerBoxAt, scanCrusher,
 } from './solverView.js';
+// ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): the model's pushers, for the jam's window.
+import {
+    DESTROYING_TILE_TYPES, PULSER, PUSHABLE_SPEED, hitPushableFromPoint, newPushable,
+} from './solverView.js';
 
 export class CrusherBaitError extends Error {
     constructor(message) { super(message); this.name = 'CrusherBaitError'; }
@@ -111,8 +115,12 @@ const overlaps = (a, b) => a.x < b.right && a.right > b.x && a.y < b.bottom && a
  * BODY sweep elsewhere (`dangerMap`'s body arm); a crusher at rest is a danger
  * exactly where it would CHARGE, which is `scan.dir !== null` (sight first,
  * then the four inclusive lanes, last match wins).
+ *
+ * ⛓ fidelity CRUSHERJAM: `jam` (`{window}`, the crusher updates from the snapshot to the one that reads `box`) is
+ * handed by `dangerMap.crusherDanger` only; with `CONTACT_FIDELITY.crusherJamAware` ON a scanned lane whose charge is
+ * jammed for the window (`crusherChargeJam`) is not a trigger. Absent (every other caller), or the key OFF: unchanged.
  */
-export function crusherSightDanger(run, box, point, solidsFor) {
+export function crusherSightDanger(run, box, point, solidsFor, jam = null) {
     const out = [];
     const live = run.entities('crushers');
     if (!live) return out;
@@ -130,12 +138,137 @@ export function crusherSightDanger(run, box, point, solidsFor) {
             out.push({ kind: 'crusher', id, why: `a crusher in the room is CHARGING (this one's LIVE centre ${c.x},${c.y}) — a plan against a moving body is not sound` });
             continue;
         }
-        const scan = scanCrusher({ x: c.x, y: c.y }, box, point, solidsFor(id));
+        const solids = solidsFor(id);
+        const scan = scanCrusher({ x: c.x, y: c.y }, box, point, solids);
         if (scan.dir !== null) {
+            // ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): only a caller that hands the window asks (`dangerMap`).
+            if (jam && CONTACT_FIDELITY.crusherJamAware
+                && crusherChargeJam(run, c, scan.dir, solids, jam.window).jammed) continue;
             out.push({ kind: 'crusher', id, why: `trigger lane ${scan.dir} with a clear sight line (LIVE centre ${c.x},${c.y})` });
         }
     }
     return out;
+}
+
+const FOUR = Object.freeze(['E', 'N', 'W', 'S']);
+
+/** The directions one hit from `point` would push `block` (`hitPushableFromPoint`, the model's own arm). */
+function pushAxes(block, as3, point, t) {
+    const b = newPushable({ id: block.id, as3, tag: block.tag, x: block.x, y: block.y });
+    const r = hitPushableFromPoint(b, point, t);
+    const out = [];
+    if (r.block.target.x > b.target.x) out.push('E');
+    if (r.block.target.x < b.target.x) out.push('W');
+    if (r.block.target.y > b.target.y) out.push('S');
+    if (r.block.target.y < b.target.y) out.push('N');
+    return out;
+}
+
+/** Is this pushable blocker PINNED over `window` updates against the step rect `step`? `{pinned, why}`. */
+function pushableHeld(run, b, step, window) {
+    const live = run.entities('pushables')?.get(b.id);
+    if (!live || live.removed) return { pinned: false, why: `${b.id} is gone` };
+    if (live.destroy) return { pinned: false, why: `${b.id} is sinking` };
+    if (!run.entities('pushesSettled')) return { pinned: false, why: 'a block in the room is still gliding' };
+    const src = (run.world.solids ?? []).find((s) => s.pushableId === b.id);
+    const as3 = src?.cls?.as3 ?? null;
+    const cx = b.x + TILE_SIZE / 2;
+    const cy = b.y + TILE_SIZE / 2;
+    const under = run.world.nearestWalkableTile?.(cx, cy, { openBridges: run.entities('openBridges') })?.t;
+    if (DESTROYING_TILE_TYPES[under]) return { pinned: false, why: `${b.id} rests on a destroying tile` };
+    const dirs = new Set();
+    const by = {};
+    const add = (ds, who) => { for (const d of ds) { dirs.add(d); (by[d] ??= []).push(who); } };
+    if (as3 === 'PushableBlockFire') {
+        // The pulsers (`Pulser.hit` → `PushableBlockFire.hit(…, "Pulse")`): every one in the room, its ring's reach not
+        // required (stricter). ⛔ NOT the player's Fire press: the window is a WALK's or a WAIT's (`dangerAt`'s modes;
+        // `swordTick` is a sword press, not in `moveTypes`) and a walk presses nothing.
+        for (const p of run.world.pulsers ?? []) {
+            add(pushAxes(b, as3, { x: p.x + PULSER.box.dx, y: p.y + PULSER.box.dy }, 'Pulse'), p.id);
+        }
+    } else {
+        // A walk block (`PushableBlock`) is pushed by the walk's own LEAN; a spear block by a weapon press: every way.
+        add(FOUR, as3 === 'PushableBlockSpear' ? 'a spear press' : 'the walk\'s lean');
+    }
+    const clear = { E: step.right - b.x, W: b.right - step.x, S: step.bottom - b.y, N: b.bottom - step.y };
+    const reach = PUSHABLE_SPEED * window;
+    for (const d of FOUR) {
+        if (dirs.has(d) && clear[d] <= reach) {
+            return { pinned: false, why: `${b.id} can be pushed ${d} by ${[...new Set(by[d])].join('/')} `
+                + `${reach} px in ${window} tick(s); it clears the step after ${clear[d]}` };
+        }
+    }
+    return { pinned: true, why: `${b.id}: pushed [${FOUR.filter((d) => dirs.has(d)).join('')}] at most ${reach} px `
+        + `in ${window} tick(s); the step's overlap ${FOUR.map((d) => `${d}${clear[d]}`).join(' ')}` };
+}
+
+/**
+ * ⛓ fidelity CRUSHERJAM — the RECTS arm's question (`dangerMap.crusherDanger` with `CRUSHER_BAIT` off): that arm prices
+ * a lane through walls (no sight line), so the scan is taken the same way, with no shield (`scanCrusher(…, [])`: the
+ * LAST inclusive lane the box meets, the game's pick when it can see), and the jam is asked of that direction.
+ */
+export function crusherLaneJammedNoSight(run, id, c, box, point, window) {
+    const scan = scanCrusher({ x: c.x, y: c.y }, box, point, []);
+    if (scan.dir === null) return false;
+    return crusherChargeJam(run, c, scan.dir, run.world.solidBoxesForMover(run.liveGeometryOpts(), id), window).jammed;
+}
+
+/**
+ * ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`, OFF) — **A CHARGE THAT CANNOT TAKE ITS FIRST STEP
+ * IS NOT A TRIGGER, WHILE NOTHING CAN MOVE WHAT JAMS IT.**
+ *
+ * `crusher.stepCrusher` (the run's `Crusher.update`, `Crusher.as:63-90`): at rest the crusher snaps to the grid, scans,
+ * sets `v`, then `moveX`/`moveY` take 1 px steps against its `"Solid"` list and the FIRST step whose rect meets one
+ * zeroes `v` — so a scan whose first step is blocked leaves it parked, and nothing reaches a player in that lane.
+ * This answers that question for one scanned direction, over a WINDOW of `window` crusher updates:
+ *
+ *   · the first step is `crusherRect` one pixel along `dir` (the crusher must be at its grid snap, or the run's scan
+ *     reads another park: refused, stricter); a step that meets no Solid is a charge — PARTIAL REACH included: a
+ *     crusher that moves k px before its first Solid MOVES (its park persists and `crushersParked` drops), which is
+ *     not a swept body this slice prices (⛔ STOPPED on partial reach: the full lane stays a trigger);
+ *   · a jam HOLDS if one blocker of that step is PINNED for the window:
+ *       – a plain tile (`tile:…`, no id, no bridge at that cell): nothing in the model moves or removes one;
+ *       – a pushable block, when every pusher that can act in the window moves it less than its overlap with the
+ *         step in each direction it could push it: the block glides `PUSHABLE_SPEED` px per tick per axis whatever
+ *         pushed it (`pushables.stepPushable`), so in `window` ticks it moves ≤ `PUSHABLE_SPEED × window` along a
+ *         direction a pusher can give it. The pushers (`levelRun`'s only writers of a block's target, read whole): the
+ *         room's PULSERS (away from the pulser's point, `pulser.pulsePushes` → `hitPushableFromPoint`, both axes in
+ *         the diagonal band; every pulser, its ring's reach not required — stricter); the player's FIRE press (the
+ *         same function) — ⛔ NOT counted: the window is a walk's or a wait's (`dangerAt`'s two modes) and a walk
+ *         presses nothing (`swordTick`'s sword is not in a fire block's `moveTypes`); a SPEAR block's weapon press and
+ *         a walk block's LEAN (the walk's own push): all four directions (stricter). Enemies and falling rocks push
+ *         no block in the model. A block still gliding (`pushesSettled` false: its target is not read) is pushed every
+ *         way (stricter); one already sinking (`destroy`) or resting on a destroying tile is not pinned;
+ *       – anything else (a rock, another crusher, a fallen rock, a lock, a cover …) can leave: not pinned (stricter).
+ *
+ * Returns `{jammed, why, blockers}`.
+ */
+export function crusherChargeJam(run, c, dir, solids, window) {
+    if (!Number.isInteger(window) || window < 1) {
+        fail(`crusherChargeJam: the window is a count of crusher updates (≥ 1), not ${window}`);
+    }
+    const snapX = Math.round(c.x / TILE_SIZE) * TILE_SIZE;
+    const snapY = Math.round(c.y / TILE_SIZE) * TILE_SIZE;
+    if (snapX !== c.x || snapY !== c.y) return { jammed: false, why: 'off its grid snap', blockers: [] };
+    const d = DIRECTIONS.find((r) => r.name === dir);
+    const step = crusherRect({ x: c.x + d.dx * CRUSHER.speed, y: c.y + d.dy * CRUSHER.speed });
+    const blockers = solids.filter((s) => overlaps(step, s));
+    if (blockers.length === 0) return { jammed: false, why: 'the first step is clear', blockers };
+    const whys = [];
+    for (const b of blockers) {
+        if (String(b.tag ?? '').startsWith('tile:') && (b.id ?? null) === null
+            && !(run.world.solids ?? []).some((s) => s.bridgeId && s.x === b.x && s.y === b.y)) {
+            return { jammed: true, why: `a fixed tile (${b.tag} at ${b.x},${b.y})`, blockers };
+        }
+        if (b.id && (run.world.solids ?? []).some((s) => s.pushableId === b.id)) {
+            const h = pushableHeld(run, b, step, window);
+            if (h.pinned) return { jammed: true, why: h.why, blockers };
+            whys.push(h.why);
+            continue;
+        }
+        whys.push(`${b.id ?? b.tag} can leave`);
+    }
+    return { jammed: false, why: whys.join('; '), blockers };
 }
 
 /**
