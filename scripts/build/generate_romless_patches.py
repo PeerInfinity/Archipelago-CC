@@ -92,12 +92,16 @@ def detect_version(repo_root: Path) -> str:
     return __version__.split("-")[0]
 
 
-def file_hash(path: Path) -> str:
-    sha256 = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(8192), b""):
-            sha256.update(chunk)
-    return sha256.hexdigest()
+def shipped_bytes(src: Path) -> bytes:
+    """The bytes to hash and ship for ``src``: CRLF becomes LF.
+
+    On a CRLF checkout (Windows, core.autocrlf=true) the working tree differs from
+    the LF blobs git stores, so hashing it raw would record checksums that the
+    committed copies do not match. A file holding a NUL byte is
+    treated as binary and left as it is.
+    """
+    data = src.read_bytes()
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
 
 def git_resolve(git_dir: Path, ref: str) -> str:
@@ -298,13 +302,15 @@ def main() -> int:
             shutil.rmtree(out_dir)
 
     for src, dest, section, key in planned:
-        digest = file_hash(src)
+        data = shipped_bytes(src)
+        digest = hashlib.sha256(data).hexdigest()
         manifest[section][key] = {"patched_sha256": digest}
         if args.dry_run:
             print(f"  {key}  ({digest[:12]})")
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dest)
+        dest.write_bytes(data)
+        shutil.copystat(src, dest)
 
     if base_commit:
         record_upstream_base(manifest, upstream_git, args.base_ref, base_commit)
@@ -317,7 +323,7 @@ def main() -> int:
         return 0
 
     manifest_path = out_dir / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
 
     print(f"\n[OK] Wrote {len(manifest['files'])} world patch(es) + "
           f"{len(manifest['infrastructure_files'])} infra file(s)")

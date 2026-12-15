@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
@@ -150,6 +151,37 @@ class RomlessSnapshotCheck(unittest.TestCase):
             self.assertIn("STALE (upstream changed this file): worlds/tloz/__init__.py",
                           out.getvalue())
             self.assertIn("No romless snapshot for AP 8.8.8", out.getvalue())
+
+
+class GenerateFromCrlfCheckout(unittest.TestCase):
+    def test_crlf_checkout_generates_the_lf_snapshot(self):
+        """A CRLF working tree (Windows, core.autocrlf=true) must give the files and
+        checksums an LF one gives, or the manifest disagrees with the committed blobs."""
+        keys = [f"worlds/{w}/__init__.py" for w in gen.ROMLESS_WORLDS]
+        infra = gen.ROMLESS_INFRASTRUCTURE_FILES
+        lf = {key: f"# {key}\nx = 1\n".encode() for key in [*keys, *infra]}
+        lf["settings.py"] = b"binary\0\r\n"  # a NUL byte: shipped untouched
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, data in lf.items():
+                src = root / key
+                src.parent.mkdir(parents=True, exist_ok=True)
+                src.write_bytes(data if b"\0" in data else data.replace(b"\n", b"\r\n"))
+            with mock.patch.object(gen, "get_repo_root", lambda: root), \
+                    mock.patch("sys.argv", ["generate", "--version", "9.9.9"]), \
+                    redirect_stdout(io.StringIO()):
+                self.assertEqual(gen.main(), 0)
+            out = root / "json_tools_patches" / "9.9.9" / "romless"
+            raw = (out / "manifest.json").read_bytes()
+            self.assertNotIn(b"\r", raw)
+            manifest = json.loads(raw)
+            for section, names in (("files", keys), ("infrastructure_files", infra)):
+                self.assertEqual(list(manifest[section]), list(names))
+                for key in names:
+                    shipped = out / (key.removeprefix("worlds/") if section == "files" else key)
+                    self.assertEqual(shipped.read_bytes(), lf[key], key)
+                    self.assertEqual(manifest[section][key]["patched_sha256"],
+                                     hashlib.sha256(lf[key]).hexdigest(), key)
 
 
 if __name__ == "__main__":
