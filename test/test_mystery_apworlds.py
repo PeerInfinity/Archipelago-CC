@@ -96,4 +96,7 @@ def test_the_documented_commands_make_a_two_player_game(folder, game):
     assert mystery['locations'].get(location_of[victory[0][1]]) == mystery['goal'], 'and on its goal question'
     sent = multidata['slot_data'][slot]['worldgen_rules']['doc']
     source = json.loads(rules.read_text(encoding='utf-8'))
+    (regions,) = sent['regions'].values()
+    (goal,) = [loc for region in regions.values() for loc in region['locations'] if loc['name'] == location_of[victory[0][1]]]
+    assert goal.get('pinned') is True, 'the .apworld was built with --victory-location'
     assert sent['action_nodes'] == source['action_nodes'], "the client loads the case from the server's data"
