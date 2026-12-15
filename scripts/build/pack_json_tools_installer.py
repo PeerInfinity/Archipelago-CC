@@ -11,11 +11,15 @@ Usage:
 """
 
 import argparse
-import json
 import os
 import sys
 import zipfile
 from pathlib import Path
+
+# The stamp rule lives in world_generator/apworld.py (shared with the other
+# packers); put the project root on the path before importing it.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from world_generator.apworld import stamp_container_version  # noqa: E402
 
 
 # Get project root
@@ -88,9 +92,7 @@ def create_apworld(output_path: Path, dry_run: bool = False) -> bool:
                 # packing time (source manifests must not carry it — see
                 # test_world_manifest; AP warns on apworlds without it).
                 if src_path.name == "archipelago.json" and src_path.parent == SOURCE_DIR:
-                    manifest = json.loads(src_path.read_text(encoding="utf-8"))
-                    manifest.setdefault("compatible_version", 5)
-                    zf.writestr(archive_path, json.dumps(manifest, indent=4))
+                    zf.writestr(archive_path, stamp_container_version(src_path.read_bytes()))
                 else:
                     zf.write(src_path, archive_path)
 

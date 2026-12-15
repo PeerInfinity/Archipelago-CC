@@ -6,6 +6,7 @@
  */
 import { GUIDED_TOUR } from './guidedTour.js';
 import { START_SAVING_YOUR_SETUP, START_WORKBENCH } from './start/workbench.js';
+import { START_MOBILE_LAYOUT } from './start/mobileLayout.js';
 import { TRACKER_TRACK_A_GAME } from './tracker/trackAGame.js';
 import { LOOPS_ADVENTURE } from './loops/adventureLoopMode.js';
 import { OTHER_EMBEDDING } from './other/embedding.js';
@@ -43,6 +44,7 @@ export const TUTORIALS = Object.freeze([
     entry('guidedTour.js', GUIDED_TOUR),
     entry('start/workbench.js', START_WORKBENCH),
     entry('start/workbench.js', START_SAVING_YOUR_SETUP),
+    entry('start/mobileLayout.js', START_MOBILE_LAYOUT),
     entry('procgen/sphereGrowth.js', PROCGEN_SPHERE_GROWTH),
     entry('procgen/shuffledSpiral.js', PROCGEN_SHUFFLED_SPIRAL),
     entry('procgen/gridGrowth.js', PROCGEN_GRID_GROWTH),

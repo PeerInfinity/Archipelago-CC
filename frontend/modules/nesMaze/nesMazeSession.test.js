@@ -17,6 +17,8 @@ import { buildRomImage } from '../nesRom/romImage.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { ROM_STATE } from '../nesRom/apnesHost.js';
 import { createNesMazeSession } from './nesMazeSession.js';
+import { pathToNearestItem } from '../tutorials/content/checks/nesMazeView.js';
+import { sharedGadgetRules } from '../nesRom/sharedWorld.testkit.js';
 
 await loadJsnes();
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -184,5 +186,110 @@ describe('nesMazeSession: the spec §13 host checklist', () => {
         const H = s.header;
         const bit = (s.emu.readMem(H.mailbox_space, H.mailbox_offset + H.off_loc_known + ((id - 1) >> 3)) >> ((id - 1) & 7)) & 1;
         expect(bit).toBe(1);
+    });
+});
+
+/**
+ * When a press counts (S6: the "NES maze view" feature check's lost press). The mailbox reads PLAYING before ARRIVE's
+ * room draw; the draw re-reads the pad at its end, so a press held from inside it is no input. The debug mirror's
+ * rom_state (written at the end of each main-loop frame) reads PLAYING only after the draw: a script presses once it
+ * does (the view's data-rom-ready). Properties only: no frame count or preset-derived value is pinned.
+ */
+describe('nesMazeSession: a press counts once the debug mirror reads PLAYING (data-rom-ready)', () => {
+    const L = rel.layout;
+    const TOPDOWN = 'procgen_topdown/AP_1'; // the world the feature check walks
+    const setup = () => {
+        const rules = rulesOf(TOPDOWN);
+        const built = builtOf(rules);
+        const ap = fakeAp(rules);
+        const s = createNesMazeSession({ rom: built.bytes, built, app: ap.app, layout: L });
+        ap.session = s;
+        const base = parseInt(L.debug_mirror.offset, 16);
+        const romReady = () => s.emu.readMem(L.debug_mirror.space, base + parseInt(L.debug_mirror.fields.rom_state, 16));
+        /** The first step of the way to the nearest item from where the player stands, as the check walks it. */
+        const firstStep = () => {
+            const p = s.place();
+            const path = pathToNearestItem(rules.preset_sidecars['1'][p.region].playable_payload, p.x, p.y);
+            expect(path?.length).toBeGreaterThan(0);
+            return { button: BUTTON[path[0]], to: { x: p.x + STEP[path[0]][0], y: p.y + STEP[path[0]][1] } };
+        };
+        const toMailboxPlaying = () => {
+            for (let i = 0; i < 600 && s.romState() !== ROM_STATE.PLAYING; i++) { s.frame(); ap.flush(); }
+            expect(s.romState()).toBe(ROM_STATE.PLAYING);
+        };
+        const hold = (button, frames = 60) => { s.setButtons([button]); for (let i = 0; i < frames; i++) s.frame(); s.setButtons([]); };
+        return { s, romReady, firstStep, toMailboxPlaying, hold };
+    };
+    const BUTTON = { N: 'UP', E: 'RIGHT', S: 'DOWN', W: 'LEFT' };
+    const STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+
+    it('the mailbox reads PLAYING before the debug mirror does, and a key held from then never steps', () => {
+        const { s, romReady, firstStep, toMailboxPlaying, hold } = setup();
+        toMailboxPlaying();
+        expect(romReady()).not.toBe(ROM_STATE.PLAYING); // the room is still being drawn
+        const from = s.place();
+        const { button } = firstStep();
+        hold(button);
+        expect(s.place()).toEqual(from);
+    });
+
+    it('a key pressed once the debug mirror reads PLAYING steps to the next cell', () => {
+        const { s, romReady, firstStep, toMailboxPlaying, hold } = setup();
+        toMailboxPlaying();
+        for (let i = 0; i < 600 && romReady() !== ROM_STATE.PLAYING; i++) s.frame();
+        expect(romReady()).toBe(ROM_STATE.PLAYING);
+        const { button, to } = firstStep();
+        hold(button);
+        expect({ x: s.place().x, y: s.place().y }).toEqual(to);
+    });
+});
+
+describe('nesMazeSession: a crossing inside a shared level world (S9, planner ruling 2026-12-14 Q1 (a))', () => {
+    // sharedWorld.testkit.js SHARED_GADGET: A starts at (1,1); (1,2) is "Swim spot" (A's); down column 1 to (1,4) (A's),
+    // then (1,5) is the chest, C's: a crossing A → C that no AP exit names (exitName null, as L58/L73/L84/L102's); east
+    // along row 1 over the latch and through its door to (7,1), B's: a crossing A → B the link "A -> B" names
+    const setup = (o) => {
+        const rules = sharedGadgetRules();
+        const built = builtOf(rules);
+        const ap = fakeAp(rules, o);
+        const s = createNesMazeSession({ rom: built.bytes, built, app: ap.app, layout: rel.layout });
+        ap.session = s;
+        boot(s, ap);
+        // the debug mirror reads PLAYING a frame after the mailbox (a key held before it never steps: the test above)
+        const L = rel.layout, base = parseInt(L.debug_mirror.offset, 16);
+        for (let i = 0; i < 60 && s.emu.readMem(L.debug_mirror.space, base + parseInt(L.debug_mirror.fields.rom_state, 16)) !== ROM_STATE.PLAYING; i++) { s.frame(); ap.flush(); }
+        const go = (...keys) => { for (const k of keys) { s.press(k); for (let i = 0; i < 6; i++) { s.frame(); ap.flush(); } } };
+        return { s, ap, go };
+    };
+
+    it('a null-link crossing is asked of the app with exitName null; ARRIVE: the region is C, the chest checked in C', () => {
+        const { s, ap, go } = setup();
+        expect(s.region()).toBe('A');
+        go('down', 'down', 'down', 'down');
+        expect(ap.moves.at(-1)).toEqual({ sourceRegion: 'A', targetRegion: 'C', exitName: null });
+        expect(s.region()).toBe('C');
+        expect(s.exitsAnswered.at(-1)).toMatchObject({ answer: 'ARRIVE', exitName: null });
+        expect(ap.checked.has('Chest')).toBe(true);
+        expect(s.romState()).toBe(ROM_STATE.PLAYING);
+    });
+
+    it('a named crossing is asked with its AP exit', () => {
+        const { s, ap, go } = setup();
+        go('right', 'right', 'right', 'right', 'right', 'right');
+        expect(ap.moves.at(-1)).toEqual({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
+        expect(s.region()).toBe('B');
+    });
+
+    it('the app refusing the crossing (the loop-mode gate) is STAY: back on the from-cell, nothing checked there', () => {
+        const { s, ap, go } = setup({ refuseMoves: true });
+        go('down', 'down', 'down');
+        const from = { x: s.place().x, y: s.place().y };
+        go('down');
+        expect(ap.moves.at(-1)).toEqual({ sourceRegion: 'A', targetRegion: 'C', exitName: null });
+        expect(s.exitsAnswered.at(-1).answer).toBe('STAY');
+        expect(s.region()).toBe('A');
+        expect({ x: s.place().x, y: s.place().y }).toEqual(from);
+        expect(ap.checked.has('Chest')).toBe(false); // the panel asks its gate before the step: no check on a refusal
+        expect(s.romState()).toBe(ROM_STATE.PLAYING);
     });
 });

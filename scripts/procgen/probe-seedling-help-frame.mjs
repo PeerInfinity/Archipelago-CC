@@ -67,6 +67,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'probe-seedling-help-frame.mjs', kind: 'windows' });
@@ -81,10 +82,6 @@ const WIN_DOS = 'C:\\playwright';
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
 
-const arg = (n, d) => {
-    const f = process.argv.find((a) => a.startsWith(`--${n}=`));
-    return f === undefined ? d : f.slice(n.length + 3);
-};
 const ONLY = arg('only', '');
 /**
  * ⛓⛓⛓ R9 SLICE RR, ⚖ 17 — **`--write-oracle`: THE ORACLE ENTRY IS EMITTED,

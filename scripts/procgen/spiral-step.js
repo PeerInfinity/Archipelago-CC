@@ -92,7 +92,7 @@ import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { argvHelp } from './argvHelp.js';
+import { argvHelp, wantsHelp } from './argvHelp.js';
 import { KIND, W, flag, parseFlags } from './cliFlags.js';
 import { runCli, UsageError, parseOrUsage, readInputJson } from './cliRun.js';
 
@@ -112,7 +112,9 @@ import {
 } from '../../frontend/modules/procgenPipeline/worldContent.js';
 import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
 
-argvHelp(import.meta.url);
+/* ⛓ FLAG-REFUSAL-1: help only. An unknown flag is refused by cliRun/cliFlags here (exit 1, `usage`,
+ * and the --json-status file), so argvHelp's generic refusal (exit 2, no status) must not run first. */
+if (wantsHelp()) argvHelp(import.meta.url);
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 

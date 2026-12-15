@@ -53,7 +53,7 @@ import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
 import { caseDataForHost, firstLoopMismatches, firstLoopsFromBus, foreignStates, pageForHost } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 import { exitPath } from '../../actionNodes/fixtures/exitPath.js';
-import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
+import { exemptObservations, skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
 import { whereYouAreText } from '../../actionNodes/regionWords.js';
 import { poolAmountOf } from '../../actionNodes/actionModel.js';
 
@@ -956,13 +956,8 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             const declared = (caseData?.observations ?? []).map((o) => o.id);
             t.reportCondition(`the case declares observations (${declared.length} in ${mystery?.case}/world/observations.json)`, declared.length > 0);
             t.assertEqual('the page\'s observations are the case\'s, by id', JSON.stringify([...declared].sort()), JSON.stringify(Object.keys(obs).sort()));
-            const unplaced = declared.filter((id) => !(Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber));
-            t.reportCondition(`⛔ every observation the case declares is placed in 1..${rt.loopNumber} (${declared.length - unplaced.length} of ${declared.length}${unplaced.length ? `; not: ${unplaced.map((id) => `${id}=${obs[id]}`).join(', ')}` : ''})`,
-                declared.length > 0 && unplaced.length === 0);
-            // AN-REC-6: and each in its EXACT first loop (a `{solved}` source in its bracket, solvedBrackets).
-            const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
-            t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
-                watch.solvedIn.size > 0 && unasked.length === 0);
+            // AN-REC-6: each in its EXACT first loop (a `{solved}` source in its bracket, solvedBrackets); judged first,
+            // with the skipped-visit verdict, since the placed count below takes its exemptions from both (AN-SKIPOBS-1).
             const pinned = await pinFirstLoops(t, 'at the end', { caseData, seen, watch, story: mystery.story });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
@@ -972,6 +967,16 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
             const skipped = skippedVisitsVerdict({ notMade: byPaper, wonLoop: watch.solvedIn.get(mystery.goal), lastLoop: rt.loopNumber });
             t.reportCondition(`every visit the run made is the record's, and a visit not made waits on the win (${skipped.why})`, skipped.ok);
+            // AN-SKIPOBS-1 (⚖ the maintainer 2026-12-13, 489f1789): an observation resting only on visits the verdict
+            // allowed to go unmade, and that the rule itself leaves null, need not be placed; fixtures/skippedVisits.js.
+            const exempt = new Set(exemptObservations({ observations: pinned.observations, observationVisits: pinned.observationVisits, notMade: byPaper, ok: skipped.ok }));
+            const isPlaced = (id) => Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber;
+            const unplaced = declared.filter((id) => !exempt.has(id) && !isPlaced(id));
+            t.reportCondition(`⛔ every observation the case declares is placed in 1..${rt.loopNumber} (${declared.filter(isPlaced).length} of ${declared.length}${exempt.size ? ` placed; exempt, only from skipped visits: ${[...exempt].join(', ')}` : ''}${unplaced.length ? `; not: ${unplaced.map((id) => `${id}=${obs[id]}`).join(', ')}` : ''})`,
+                declared.length > 0 && unplaced.length === 0);
+            const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
+            t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
+                watch.solvedIn.size > 0 && unasked.length === 0);
             const hourOf = (at) => {
                 const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);

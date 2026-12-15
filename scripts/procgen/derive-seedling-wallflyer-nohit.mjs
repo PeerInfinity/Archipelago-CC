@@ -652,6 +652,9 @@ export function checkTable(map, table, plans, { quick = false, log = () => {} } 
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
+    /**
+     * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+     */
     const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
     const quick = process.argv.includes('--quick');
     const map = readMap();

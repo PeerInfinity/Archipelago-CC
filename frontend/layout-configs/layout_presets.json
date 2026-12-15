@@ -534,15 +534,13 @@
             },
             {
               "type": "component",
-              "componentType": "procgenLabPanel",
-              "componentState": { "substrate": "maze" },
-              "title": "Procgen Lab \u2014 maze"
+              "componentType": "mazeProcgenLabPanel",
+              "title": "Maze Procgen Lab"
             },
             {
               "type": "component",
-              "componentType": "procgenLabPanel",
-              "componentState": { "substrate": "seedling" },
-              "title": "Procgen Lab \u2014 Seedling"
+              "componentType": "seedlingProcgenLabPanel",
+              "title": "Seedling Procgen Lab"
             },
             {
               "type": "component",
@@ -882,6 +880,78 @@
               "type": "component",
               "componentType": "optionsPanel",
               "title": "Options"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "mystery": {
+    "settings": {
+      "showPopoutIcon": false,
+      "reorderEnabled": true
+    },
+    "root": {
+      "type": "row",
+      "content": [
+        {
+          "type": "stack",
+          "width": 20,
+          "id": "left-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 40,
+          "id": "middle-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "regionGraphPanel",
+              "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "actionNodesPanel",
+              "title": "Action Nodes"
+            },
+            {
+              "type": "component",
+              "componentType": "clientPanel",
+              "title": "Console"
+            },
+            {
+              "type": "component",
+              "componentType": "playbackBotPanel",
+              "title": "Playback Bot"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 40,
+          "id": "right-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "mysteryPanel",
+              "title": "Mystery Game"
+            },
+            {
+              "type": "component",
+              "componentType": "loopsPanel",
+              "title": "Loops"
+            },
+            {
+              "type": "component",
+              "componentType": "locationsPanel",
+              "title": "Locations"
             }
           ]
         }

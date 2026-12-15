@@ -4,7 +4,8 @@ Generate APWorld spreadsheet mapping from CSV data and apworld files.
 
 This script reads:
 - Spreadsheet CSV from docs/json/archipelago-games-sheet/playable_worlds.csv
-- APWorld files from custom_worlds/ and custom_worlds_disabled/
+- APWorld files from custom_worlds/ and custom_worlds_disabled/, or, with --index, the community index's
+  ids and game names (no downloads)
 
 And produces:
 - scripts/data/apworld-spreadsheet-mapping.json
@@ -12,6 +13,7 @@ And produces:
 Usage:
     python scripts/generate_apworld_mapping.py
     python scripts/generate_apworld_mapping.py --fetch  # Fetch latest spreadsheet first
+    python scripts/generate_apworld_mapping.py --fetch --index  # Match against the live community index
     python scripts/generate_apworld_mapping.py --dry-run  # Preview without writing
 """
 
@@ -22,6 +24,7 @@ import json
 import re
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).parent
@@ -32,6 +35,9 @@ OUTPUT_FILE = DATA_DIR / "apworld-spreadsheet-mapping.json"
 # Google Sheets gviz API
 SPREADSHEET_ID = "1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw"
 PLAYABLE_WORLDS_GID = 58422002
+
+# The index apworld_manager reads by default
+INDEX_URL = "https://raw.githubusercontent.com/silasary/apworlds/refs/heads/main/index.json"
 
 # Manual mappings for games that can't be automatically matched
 MANUAL_MAPPINGS = {
@@ -74,6 +80,11 @@ MANUAL_MAPPINGS = {
     "Celeste (Open World)": "celeste",
     "Old School Runescape": "osrs",
     "Choo-Choo Charles": "choochoocharles",
+    "Archipeladoku (Sudoku)": "archipeladoku",
+    "BK Simulator": "bksim",
+    "ChecksMate (Chess)": "checksmate",
+    "FNAF World": "fnafw",
+    "Jigsaw Puzzle for Archipelago": "jigsaw",
 }
 
 
@@ -96,14 +107,22 @@ def fetch_spreadsheet_csv() -> str:
         return response.read().decode("utf-8")
 
 
+def find_header_row(rows: list[list[str]]) -> int:
+    """Index of the column-header row. The sheet has carried between 0 and 4 note rows above it, and the
+    CSV export glues a note onto the header cells, so it is found by its last word, never by position."""
+    for i, row in enumerate(rows):
+        if len(row) >= 2 and row[0].split()[-1:] == ["Game"] and row[1].split()[-1:] in (["Status"], ["Stability"]):
+            return i
+    raise ValueError("no header row (Game, Status/Stability) in the spreadsheet CSV")
+
+
 def parse_spreadsheet_csv(csv_content: str) -> list[dict]:
     """Parse the playable worlds CSV into a list of games."""
     games = []
     reader = csv.reader(io.StringIO(csv_content))
     rows = list(reader)
 
-    # Skip header rows (first 5 rows)
-    for row in rows[5:]:
+    for row in rows[find_header_row(rows) + 1:]:
         if len(row) >= 2 and row[0].strip() and row[0] not in ["Game", ""]:
             game_name = row[0].strip()
             status = row[1].strip() if len(row) > 1 else ""
@@ -149,6 +168,24 @@ def scan_apworlds(directories: list[Path]) -> list[dict]:
                 metadata["location"] = directory.name
                 apworlds.append(metadata)
     return apworlds
+
+
+def apworlds_from_index(index: dict) -> list[dict]:
+    """One entry per apworld id in the community index, in id order."""
+    meta = index.get("meta", {})
+    ids = sorted({world["metadata"]["id"] for world in index["worlds"]})
+    return [apworld_entry(i, (meta.get(i) or {}).get("game"), "index") for i in ids]
+
+
+def apworld_entry(apworld_id: str, game: str | None, location: str) -> dict:
+    return {
+        "apworld_id": apworld_id,
+        "apworld_filename": f"{apworld_id}.apworld",
+        "apworld_game": game,
+        "normalized_game": normalize_name(game or ""),
+        "normalized_id": normalize_name(apworld_id),
+        "location": location,
+    }
 
 
 def match_games_to_apworlds(
@@ -229,6 +266,13 @@ def main():
         help="Fetch latest spreadsheet data from Google Sheets first",
     )
     parser.add_argument(
+        "--index",
+        nargs="?",
+        const=INDEX_URL,
+        metavar="URL_OR_FILE",
+        help="Match against the community index (default: the live one) instead of apworld files on disk",
+    )
+    parser.add_argument(
         "--csv",
         type=Path,
         default=SPREADSHEET_CSV,
@@ -262,6 +306,7 @@ def main():
     # Get spreadsheet data
     if args.fetch:
         csv_content = fetch_spreadsheet_csv()
+        find_header_row(list(csv.reader(io.StringIO(csv_content))))  # refuse before overwriting the CSV
         # Optionally save the fetched CSV
         args.csv.parent.mkdir(parents=True, exist_ok=True)
         args.csv.write_text(csv_content)
@@ -283,21 +328,36 @@ def main():
     apworlds = scan_apworlds([args.custom_worlds, args.disabled_dir])
     print(f"  Found {len(apworlds)} apworld files")
 
-    # Match games to apworlds
-    print(f"Matching games to apworlds...")
-    matched, unmatched_games, unmatched_apworlds = match_games_to_apworlds(
-        games, apworlds, MANUAL_MAPPINGS
-    )
-
     # Get currently disabled apworlds
     disabled_apworlds = [
         a["apworld_id"] for a in apworlds
         if a.get("location") == "custom_worlds_disabled"
     ]
 
+    if args.index:
+        print(f"Reading index {args.index}...")
+        if args.index.startswith("https://"):
+            with urllib.request.urlopen(args.index, timeout=60) as response:
+                index = json.loads(response.read())
+        else:
+            index = json.loads(Path(args.index).read_text(encoding="utf-8"))
+        apworlds = apworlds_from_index(index)
+        print(f"  Found {len(apworlds)} apworlds in the index")
+
+    # Match games to apworlds
+    print(f"Matching games to apworlds...")
+    matched, unmatched_games, unmatched_apworlds = match_games_to_apworlds(
+        games, apworlds, MANUAL_MAPPINGS
+    )
+
     # Build output
     output = {
         "description": "Mapping between spreadsheet game names and apworld IDs",
+        "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "sources": {
+            "spreadsheet": f"https://docs.google.com/spreadsheets/d/{SPREADSHEET_ID}" if args.fetch else str(args.csv),
+            "apworlds": args.index or "apworld files on disk",
+        },
         "matched": matched,
         "unmatched_spreadsheet": unmatched_games,
         "unmatched_apworlds": [

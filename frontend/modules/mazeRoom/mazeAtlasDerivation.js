@@ -617,17 +617,21 @@ function andOf(rules) {
  *
  * @returns {{exits: Map<string, object>, locations: Map<string, object>, mode: 'path'|'priced'|null}}
  */
-export function engineRulesOf(payload, { room = null, origins = [] } = {}) {
+export function engineRulesOf(payload, { room = null, origins = [], onStart = null } = {}) {
     const world = deserializeMazeWorld(payload);
     const exits = new Map();
     const locations = new Map();
     let mode = null;
-    const starts = [null, ...origins.filter((o) => o.x !== world.entrance.x || o.y !== world.entrance.y)];
     const seen = new Set();
-    for (const o of starts) {
+    // ⛓ the starts, de-duplicated first so a progress count names them all ({s} of {S}); same order, same set as before
+    const starts = [null, ...origins.filter((o) => o.x !== world.entrance.x || o.y !== world.entrance.y)].filter((o) => {
         const key = o === null ? 'entrance' : `${o.x},${o.y}`;
-        if (seen.has(key)) continue;
+        if (seen.has(key)) return false;
         seen.add(key);
+        return true;
+    });
+    for (const [si, o] of starts.entries()) {
+        tell(onStart, { s: si + 1, S: starts.length });
         const w = o === null ? world : { ...world, entrance: { x: o.x, y: o.y } };
         const extracted = extractPathsAndObstacles(w, { regionId: room ?? 'maze_room' });
         // ⛓ design-11 condition 1: the MODE is read off the extractor's own result (`access_rule` rides on every
@@ -658,10 +662,33 @@ function withEngineRule(own, engine) {
 }
 
 /**
- * ⛓ The analysis budget of ONE export, checked after every extractor call (a single call cannot be interrupted on
- * the main thread). Phase 0 § 3 measured the corpus's slowest exporting room at under 0.2 s in the page.
+ * ⛓⛓ NO CLOCK (lab-maze-export-worker; ⚖ the maintainer da13fd05 Q1, design-16 E1, js-40 E3). The export's result is a
+ * function of the set's content and this code only: no time limit, for every caller. Every run is finite by the
+ * engine's own COUNTED bounds (the block-world axis and state caps, the hazard and hand-check caps); the lab runs it in
+ * a worker the reader can cancel (`mazeExportDerivations.js`). There are two options: `ignoreStamps` (the Full check)
+ * and `onProgress` (the lab worker's progress listener: counts only, output-only, `tell`). Any other key — a caller
+ * still passing a clock — refuses by name, so a test that injects one cannot pass while testing nothing.
  */
-export const DERIVATION_BUDGET_MS = 10_000;
+export const EXPORT_DERIVATION_OPTIONS = Object.freeze(['ignoreStamps', 'onProgress']);
+
+/**
+ * ⛓ lab-maze-export-worker (⚖ the maintainer 49d38b7b Q2 "show progress", 5ba9428d the line): a progress listener is
+ * told COUNTS only — never a time — and is OUTPUT-ONLY (js-40 P2): its return value is ignored and anything it throws
+ * is swallowed, so the export's bytes are the same with no listener, a listener, or a throwing one. Only the lab's
+ * worker passes one; every other caller passes none (P4).
+ */
+function tell(listener, event) {
+    if (typeof listener !== 'function') return;
+    try {
+        listener(Object.freeze(event));
+    } catch { /* the listener's failure is the listener's, never the export's */ }
+}
+
+/**
+ * ⛓ The version of the export derivation's CODE, part of the lab's worker cache key (`mazeExportDerivations.js`,
+ * design-16 E2): bump it when a change here can move an export's bytes, so a result from older code is never served.
+ */
+export const MAZE_EXPORT_DERIVATION_VERSION = 1;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {
@@ -709,14 +736,20 @@ const HAND_NOTE_KIND = Object.freeze({ unverified: 'hand_rule_unverified', loose
  *
  * @returns {{atlas: object, notes: object[], rooms: object[]}}
  */
-export function deriveExportAtlas(atlas, entries, overlay, {
-    now = () => performance.now(), handBudgetMs = DERIVATION_BUDGET_MS, ignoreStamps = false,
-} = {}) {
-    const t0 = now();
+export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
+    const unknown = Object.keys(options ?? {}).filter((k) => !EXPORT_DERIVATION_OPTIONS.includes(k));
+    if (unknown.length > 0) {
+        fail(`deriveExportAtlas: unknown option(s) ${unknown.map((k) => `"${k}"`).join(', ')} — the export has no clock `
+            + `and takes only ${EXPORT_DERIVATION_OPTIONS.map((k) => `"${k}"`).join(', ')}`);
+    }
+    const ignoreStamps = options?.ignoreStamps === true;
+    const onProgress = typeof options?.onProgress === 'function' ? options.onProgress : null;
+    // ⛓ progress: R counts only the rooms that are analysed (a room Refuse-now already exports is skipped at once)
+    const R = onProgress ? atlas.regions.filter((g) => inexpressibleFeaturesOf(entries[g.map_ref]?.payload).length > 0).length : 0;
+    let r = 0;
     const notes = [];
     const rooms = [];
     const handRules = [];
-    let handMs = 0;
     const regionIdOf = (i) => atlas.regions.find((r) => r.map_ref === i)?.region_id ?? null;
     const regions = atlas.regions.map((region) => {
         const index = region.map_ref;
@@ -749,28 +782,30 @@ export function deriveExportAtlas(atlas, entries, overlay, {
             }
         }
         const origins = arrivalsOf(entries, overlay, index);
-        // ⛔ (b′) js-33's D4 ruling: one extractor call cannot be interrupted on the main thread, and a priced room
-        //   from every arrival ran for minutes in the page (Phase 0 § 3, L40 r0c53: 404 s over 16 origins). A priced
-        //   room with linked arrivals refuses BEFORE any analysis runs, until the analysis leaves the main thread.
-        if (priced && origins.length > 0) {
-            fail(exportRefusalSentence(room, [{
-                derivation: true, feature: 'analysis', count: origins.length, cell: cellText(origins[0].x, origins[0].y),
-                detail: `priced room with linked arrivals: analysis not bounded`,
-            }]));
-        }
+        r += 1;
+        const at = { r, R, room };
+        // ⛓ (b′) LIFTED (⚖ the maintainer 49d38b7b, "Lift it, but also show progress somehow."): a priced room with linked
+        //   arrivals is analysed from every arrival like any other room; the analysis runs in the lab's worker, which
+        //   the reader can cancel. It newly exported 0 rooms when lifted: every committed priced room (and its editable
+        //   copy) refuses earlier, by shared_world, rule_gate or interior exits. ⛔ design-16 C3: a slice that lifts any
+        //   of those for priced rooms re-measures them (real arrivals, stranding, never-looser) before they export —
+        //   the guard row in `mazeExportDerivedRules.test.js` fails if one exports without them.
         let rules;
         try {
-            rules = engineRulesOf(analysed, { room, origins });
+            rules = engineRulesOf(analysed, {
+                room, origins,
+                ...(onProgress ? { onStart: ({ s, S }) => tell(onProgress, { ...at, step: 'start', s, S }) } : {}),
+            });
         } catch (e) {
             fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine refused it — ${e.message}` }]));
         }
         // ⛓ HAZ-EXPORT-1: `step` and the extractor never read `hazards`; the room's hazard rule (`mazeHazardRule`, the
         //   native oracle from the same starts) is ANDed on and VERIFIED, or the room refuses by name.
+        tell(onProgress, { ...at, step: 'hazards' }); // ⛓ from the call site: no hook in mazeHazardRule (content-14's)
         const hazarded = hazardExportRules(analysed, rules, { origins });
         if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
         rules = hazarded;
         if (projected) {
-            const h0 = now();
             const sub = (m) => new Map([...m].map(([k, r]) => [k, substituteTokens(r, projected.tokens)]));
             rules = { ...rules, exits: sub(rules.exits), locations: sub(rules.locations) };
             const world = deserializeMazeWorld(payload);
@@ -781,7 +816,8 @@ export function deriveExportAtlas(atlas, entries, overlay, {
             ];
             if (exported.some(([, r]) => hasToken(r))) fail(exportRefusalSentence(room, [{ derivation: true, feature: HAND_RULES_FIELD, count: 1, cell: null, detail: 'a hand rule\'s token survived its substitution' }]));
             // ⛓ F7 Full check (⚖ the maintainer 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
-            //   `handBudgetMs: Infinity` and `ignoreStamps: true` — one code path, no second copy of the check.
+            //   `ignoreStamps: true` — one code path, no second copy of the check. With no clock, the export's check runs
+            //   to the same counted bounds; a trusted stamp is the only difference.
             const stamped = ignoreStamps ? null : trustedStampOf(payload);
             let result;
             let source = 'stamp';
@@ -792,7 +828,7 @@ export function deriveExportAtlas(atlas, entries, overlay, {
                 const { starts, unknown } = handRuleStartsOf(world, handRuleArrivalsOf(entries, overlay, index, regionIdOf));
                 result = checkHandRuleRoom(payload, exported, {
                     starts, unknownArrival: unknown,
-                    budget: Number.isFinite(handBudgetMs) ? { startedAt: t0, budgetMs: handBudgetMs, now } : null,
+                    ...(onProgress ? { onInventory: ({ i, I }) => tell(onProgress, { ...at, step: 'hand', i, I }) } : {}),
                 });
             }
             for (const id of used) {
@@ -803,18 +839,11 @@ export function deriveExportAtlas(atlas, entries, overlay, {
                     message: handRuleVerdictNote(id, room, result),
                 });
             }
-            handMs += now() - h0;
         }
         if (rules.mode !== null && (rules.mode === 'priced') !== priced) {
             fail(exportRefusalSentence(room, [{
                 derivation: true, feature: 'mode', count: 1, cell: null,
                 detail: `the extractor ran its ${rules.mode} branch, and the derivation table read the room as ${priced ? 'priced' : 'unpriced'}`,
-            }]));
-        }
-        if (now() - t0 - handMs > DERIVATION_BUDGET_MS) {
-            fail(exportRefusalSentence(room, [{
-                derivation: true, feature: 'analysis', count: 1, cell: null,
-                detail: `the analysis of the set exceeded ${DERIVATION_BUDGET_MS / 1000} s at this room`,
             }]));
         }
         const exits = region.exits.map((exit) => {
@@ -1235,14 +1264,16 @@ export const MAZE_CONDITION_DEPS = Object.freeze({
  * `regions_without_map_ref` — this derivation gives every region one, so that
  * list is empty and the REPORT would say so if it ever were not.
  */
-export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName = 'Maze Library' } = {}) {
+export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName = 'Maze Library', derived: given = null } = {}) {
     if (typeof compileRegionAtlas !== 'function') {
         fail('mazeAtlasDerivation: rulesJsonOf needs `compileRegionAtlas` injected — it lives in '
             + '`procgenPipeline/` and this module names no pipeline dependency of its own');
     }
     const record = derivationViewOf(session.record()); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
     const entries = record?.library?.entries ?? [];
-    const derived = deriveExportAtlasOf(record, deps);
+    // ⛓ lab-maze-export-worker (js-40 H1 b): `derived` is THIS record's `deriveExportAtlasOf` result, worked out in the
+    //   lab's worker (`mazeExportDerivations.js` checks the key before handing it in); without it, derive here as before.
+    const derived = given ?? deriveExportAtlasOf(record, deps);
     if (derived.derivation.refused) throw derived.derivation.refused;
     const judged = new Set(derived.derivation.rooms.map((r) => r.room));
     const handRules = derived.derivation.handRules ?? [];

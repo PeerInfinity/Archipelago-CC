@@ -41,6 +41,13 @@
 .tut-head { position: sticky; top: -8px; z-index: 1; background: #222; padding-top: 8px; margin-top: -8px; border-bottom: 1px solid #333; }
 .tut-step { scroll-margin-top: 110px; margin: 4px 0; padding: 4px 6px; border-left: 3px solid transparent; border-radius: 3px; cursor: pointer; color: #a8a8b4; }
 .tut-step.tut-current { color: #f0f0f6; border-left-color: #7fe0ff; background: rgba(127, 224, 255, 0.08); }
+/* The compact header (split state, tutorialHeader.js): two rows that do not wrap, the title cut with '…',
+   the status line hidden while it is empty, and a smaller scroll margin to match the shorter sticky header. */
+.tut-compact .tut-head .tut-toolbar { flex-wrap: nowrap; margin-bottom: 4px; }
+.tut-compact .tut-title { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tut-compact .tut-pos { white-space: nowrap; }
+.tut-compact .tut-status:empty { display: none; }
+.tut-compact .tut-step { scroll-margin-top: 70px; }
 .tut-step.tut-done::marker { content: '✓ '; color: #7fd88f; }
 .tut-step.tut-done:not(.tut-current) { color: #8fae96; }
 .tutorial-panel a { color: #9fd0ff; }

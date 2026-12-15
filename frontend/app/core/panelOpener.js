@@ -41,3 +41,31 @@ export function afterPanelOpen(panelId, fn, manager = opener) {
   }
   return manager.ensurePanel(panelId, { focus: false }).then(() => fn(), () => fn());
 }
+
+/**
+ * Run `fn` once panels can be opened on demand: at once when the boot is over (`window.moduleManagerApi`, assigned
+ * right AFTER `app:readyForUiDataLoad` is published, initialization/index.js), else one tick after that event.
+ * For module code that opens a panel by rule at boot (frontend-firstload-fixes: Loops for `?mode=loops`, Dungeons
+ * on a world with dungeons); `ensurePanel` refuses NO_LAYOUT before then. `subscribeReady(handler)` subscribes to
+ * the sticky `app:readyForUiDataLoad` with replay (eventBus.subscribeWithReplay; passed in, so this file still
+ * imports nothing) and returns its unsubscribe.
+ *
+ * @param {() => void} fn
+ * @param {(handler: () => void) => (() => void)|void} subscribeReady
+ * @param {object} [win] the window (tests pass their own)
+ */
+export function whenPanelsCanOpen(fn, subscribeReady, win = typeof window !== 'undefined' ? window : null) {
+  if (!win || win.moduleManagerApi) {
+    fn();
+    return;
+  }
+  let done = false;
+  let unsubscribe = null;
+  unsubscribe = subscribeReady(() => {
+    if (done) return;
+    done = true;
+    if (typeof unsubscribe === 'function') unsubscribe();
+    setTimeout(fn, 0);
+  });
+  if (done && typeof unsubscribe === 'function') unsubscribe(); // the replay ran before the handle came back
+}

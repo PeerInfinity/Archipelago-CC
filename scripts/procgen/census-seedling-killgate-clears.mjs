@@ -52,6 +52,7 @@ import { writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -79,8 +80,6 @@ const { SPINNER, newSpinner, spinnerRect, stepSpinner } = await M('spinner.js');
 const { buildKillGate } = await CORE('elements/killGate.js');
 const { TILE_FLOOR, cellKey, inInterior, writesOf } = await CORE('elements/roomDoor.js');
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(`--${n}=`.length);
 const say = (l = '') => process.stdout.write(`${l}\n`);
 
 const [S0, S1] = arg('seeds', '1-40').split('-').map(Number);

@@ -16,6 +16,9 @@ import { argvHelp, isEntryPoint } from './argvHelp.js';
 
 argvHelp(import.meta.url);
 
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"; it also reads the space-separated form (`--name value`)
+ */
 const arg = (name, dflt = null) => {
     const a = process.argv.find((x) => x === `--${name}` || x.startsWith(`--${name}=`));
     if (!a) return dflt;

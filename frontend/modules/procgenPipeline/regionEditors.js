@@ -56,7 +56,8 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { bindLabRoomEditor, findLabPanel, labPanelInstances } from '../procgenLabPanel/labRoomEditor.js';
+import { bindLabRoomEditor, findLabPanel } from '../procgenLab/labRoomEditor.js';
+import { labModuleFor } from '../procgenLab/labModules.js';
 
 /**
  * ⛓ THE DEPRECATED OVERRIDE TABLE. `registerRegionEditor` is kept for ONE
@@ -162,10 +163,13 @@ export function roomEditorKindOf(substrate) {
  * here — so it lives in this resolver, the one place both callers already go
  * through, and the door keeps its contract: it finds a mounted panel or refuses.
  *
- *   `kind: 'lab'`   → a mounted panel for the entry's `page`, else (module
- *                     disabled → `enableModule`) `createPanelInstance(
- *                     'procgenLabPanel', {substrate: page})`, then a bounded wait
- *                     for the instance to register itself.
+ *   `kind: 'lab'`   → a mounted panel for the entry's `page`, else
+ *                     `enableModule(<that page's lab module>)` (`procgenLab/
+ *                     labModules.js`), then a bounded wait for the instance to
+ *                     register itself. ⛓ procgen-lab-split: each lab is its own
+ *                     module, so this is the `panel` kind's path, and it works on
+ *                     a phone (the mobile layout adds the tab) where the old
+ *                     `createPanelInstance` needed Golden Layout.
  *   `kind: 'panel'` → `enableModule(decl.module)`, which creates the panel when
  *                     the layout has none and raises it when it has one. The
  *                     entry's own `open` then hands the session over (bounce's
@@ -174,7 +178,6 @@ export function roomEditorKindOf(substrate) {
  * A host that cannot be made is a REFUSAL (`{ok:false, why}`), never a throw:
  * both callers already print the door's refusals.
  */
-export const LAB_PANEL_MODULE = 'procgenLabPanel';
 const HOST_WAIT_MS = 5000;
 const HOST_POLL_MS = 50;
 
@@ -197,20 +200,13 @@ const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const defaultApi = () => (typeof window !== 'undefined' ? window.moduleManagerApi ?? null : null);
 
 async function makeLabHost(page, api, timing) {
-    const enabled = api.getAllModuleStates?.()?.[LAB_PANEL_MODULE]?.enabled;
-    if (enabled === false) {
-        // ⚠ Closing the LAST lab tab disables the module, and a disabled module
-        //   refuses `createPanelInstance`. Enabling it mounts one lab panel (the
-        //   maze, `ProcgenLabPanelUI`'s default) — the one we want, or not.
-        //   Wait for THAT mount before deciding, or a slow one would be met by a
-        //   second, duplicate tab.
-        await api.enableModule?.(LAB_PANEL_MODULE);
-        await waitFor(() => labPanelInstances().length > 0, timing);
-        const found = findLabPanel(page);
-        if (found) return found;
-    }
-    if (typeof api.createPanelInstance !== 'function') return null;
-    await api.createPanelInstance(LAB_PANEL_MODULE, { substrate: page });
+    /**
+     * ⛓ ONE CALL, EVERY CASE: a disabled lab module is enabled (which mounts its
+     * panel), an enabled one with no tab gets one (desktop: in its column; phone:
+     * the mobile layout's tab), and an open one is raised. The lab's class
+     * carries its substrate, so the panel that mounts is the right page.
+     */
+    await api.enableModule(labModuleFor(page).moduleId);
     return waitFor(() => findLabPanel(page), timing);
 }
 
@@ -231,9 +227,10 @@ export async function ensureRoomEditorHost(substrate, {
     if (kind === 'lab') {
         const page = decl.page;
         if (findLabPanel(page)) return { ok: true };
-        if (!api) {
-            return hostRefusal(`no Procgen Lab panel is open for "${page}", and this page has no module `
-                + `manager to open one. Open "Procgen Lab — ${page}" first.`);
+        const name = labModuleFor(page)?.title ?? `Procgen Lab — ${page}`;
+        if (typeof api?.enableModule !== 'function' || !labModuleFor(page)) {
+            return hostRefusal(`no ${name} panel is open, and this page has no module `
+                + `manager to open one. Open "${name}" first.`);
         }
         let pending = creating.get(page);
         if (!pending) {
@@ -242,8 +239,8 @@ export async function ensureRoomEditorHost(substrate, {
         }
         const panel = await pending;
         return panel ? { ok: true, opened: true }
-            : hostRefusal(`a Procgen Lab panel for "${page}" was asked for and did not appear within `
-                + `${timeoutMs} ms. Open "Procgen Lab — ${page}" from the Modules panel and press Edit ▸ again.`);
+            : hostRefusal(`the ${name} was asked for and did not appear within `
+                + `${timeoutMs} ms. Open "${name}" from the Modules panel and press Edit ▸ again.`);
     }
     if (kind === 'panel' && typeof decl?.module === 'string' && decl.module !== '') {
         if (typeof api?.enableModule !== 'function') return { ok: true };

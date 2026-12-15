@@ -46,14 +46,13 @@
 
 import { DOCUMENT_KEY_EDITORS } from './documentKeys.js';
 import { entriesInSubstrateOrder } from '../procgenCore/substrateOrder.js';
-
 /**
- * ⛓ Where a lab-kind room editor is hosted. ⛔ BOTH lab pages mount as
- * `procgenLabPanel`, so `ui:activatePanel` can only ever raise the FIRST — a
- * fact `check-procgen-lab-hosting.mjs` measured and `labRoomEditor.js`'s
- * docblock records. The row says so rather than pretending it can pick.
+ * ⛓ Where a lab-kind room editor is hosted: that page's own lab panel
+ * (procgen-lab-split: one module and one componentType per lab, so
+ * `ui:activatePanel` raises the right one). `labModules.js` is DATA, by the
+ * same rule as the import above.
  */
-const LAB_HOST_PANEL = 'procgenLabPanel';
+import { labModuleFor } from '../procgenLab/labModules.js';
 
 /**
  * ⛓⛓ **THE DOCUMENT-LEVEL TABLE — what is left of the hand-written list.**
@@ -116,11 +115,9 @@ export function substrateEditorLinks(registry) {
                     key: 'preset_sidecars',
                     substrate: entry.id,
                     editorKind: 'lab',
-                    note: `Edited on the ${decl.page} lab page, arm \`?source=${decl.arm}\`. `
-                        + '⚠ Both lab pages mount as `procgenLabPanel`, so this raises '
-                        + 'whichever one the layout holds first; per-region Edit ▸ (H4) '
-                        + 'addresses the instance instead.',
-                    target: { kind: 'panel', panelId: LAB_HOST_PANEL },
+                    note: `Edited on the ${decl.page} lab page, arm \`?source=${decl.arm}\`, `
+                        + `in the ${labModuleFor(decl.page)?.title ?? `${decl.page} lab`}.`,
+                    target: { kind: 'panel', panelId: labModuleFor(decl.page)?.componentType ?? null },
                 };
             }
             if (decl.kind === 'panel') {

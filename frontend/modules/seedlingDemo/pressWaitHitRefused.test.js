@@ -20,6 +20,7 @@ import {
 import { withSpearPressGateWait } from './spearPressGateWait.js';
 import { withPressGlideFollow } from './pressGlideFollow.js';
 import { withStrikeSlot } from './strikeSlot.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -106,7 +107,10 @@ describe('the witness: L63 with the W74 key on (spearPressGateWait.test.js stagi
     // the prefix: select the wand (slot 1 of [sword, wand, spear]) and press it once
     const perTick = [new Set(['primary'])];
     const equips = new Map([[0, 1]]);
-    const solve = ({ refused = false, glide = false, slot = false } = {}) => withContactFidelity(KEYS,
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walk selects the
+    // held sword before it walks, so no walk fires the wand at the jellyfish: OFF 411 t with the one hit (t164), ON the
+    // same press refusal (t164, 30 ticks after), ON + PRESS_GLIDE_FOLLOW (+ STRIKE_SLOT) 390 t hitless.
+    const solve = ({ refused = false, glide = false, slot = false } = {}) => withWalkBladeArm(false, () => withContactFidelity(KEYS,
         () => withSpearPressGateWait(true, () => withPressWaitHitRefused(refused, () => withPressGlideFollow(glide,
             () => withStrikeSlot(slot, () => {
                 const staging = fixture();
@@ -123,7 +127,7 @@ describe('the witness: L63 with the W74 key on (spearPressGateWait.test.js stagi
                 } catch (e) {
                     return { error: String(e.message) };
                 }
-            })))));
+            }))))));
 
     it('OFF: 497 ticks, one model hit (jellyfish@160,64 at t168), opened by the walk\'s WandShot at t138', () => {
         const r = solve();

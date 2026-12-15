@@ -16,6 +16,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { labModuleById } from '../procgenLab/labModules.js';
 
 const MODULES_DIR = fileURLToPath(new URL('..', import.meta.url));
 
@@ -51,7 +52,7 @@ beforeAll(async () => {
         await import(`../${rel}`);
     }
     mod = await import('./regionEditors.js');
-    labRoomEditor = await import('../procgenLabPanel/labRoomEditor.js');
+    labRoomEditor = await import('../procgenLab/labRoomEditor.js');
     /**
      * ⛓⛓ EDITOR INTEGRATION W4 — **THE APP REGISTERS ITS BUS, AND THIS ROW
      * STANDS IN FOR THE APP.** `labRoomEditor.js` no longer IMPORTS
@@ -266,23 +267,19 @@ describe('regionEditors — a declaration it cannot open is NAMED', () => {
 
 describe('openRoomEditor — the host first, then the door', () => {
     const noSleep = () => Promise.resolve();
-    /** A module manager stand-in whose create MOUNTS a lab panel (registers it). */
-    function fakeApi({ enabled = true, mounts = true } = {}) {
+    /**
+     * A module manager stand-in whose `enableModule` of a LAB module MOUNTS that
+     * lab's panel (registers it), as the real one does for a lab whose tab is
+     * closed (procgen-lab-split: one module per lab).
+     */
+    function fakeApi({ mounts = true } = {}) {
         const calls = [];
-        const state = { enabled };
         return {
             calls,
-            getAllModuleStates: () => ({ [mod.LAB_PANEL_MODULE]: { enabled: state.enabled } }),
             async enableModule(id) {
                 calls.push(['enable', id]);
-                if (id === mod.LAB_PANEL_MODULE) {
-                    state.enabled = true;
-                    labRoomEditor.registerLabPanelInstance(fakePanel('maze'));
-                }
-            },
-            async createPanelInstance(id, s) {
-                calls.push(['create', id, s.substrate]);
-                if (mounts) labRoomEditor.registerLabPanelInstance(fakePanel(s.substrate));
+                const lab = labModuleById(id);
+                if (lab && mounts) labRoomEditor.registerLabPanelInstance(fakePanel(lab.substrate));
             },
         };
     }
@@ -297,11 +294,11 @@ describe('openRoomEditor — the host first, then the door', () => {
         handle.close();
     });
 
-    it('⛓⛓ no lab panel: ONE is created for THAT page and the door opens on it', async () => {
+    it('⛓⛓ no lab panel: THAT page\'s lab module is enabled (which mounts it) and the door opens on it', async () => {
         const api = fakeApi();
         const handle = await mod.openRoomEditor('maze', { record: RECORD, room: 1, onSave() {} },
             { api, sleep: noSleep });
-        expect(api.calls).toEqual([['create', 'procgenLabPanel', 'maze']]);
+        expect(api.calls).toEqual([['enable', 'mazeProcgenLabPanel']]);
         expect(handle.ok).toBe(true);
         expect(labRoomEditor.findLabPanel('maze').loads).toEqual([RECORD]);
         handle.close();
@@ -314,20 +311,25 @@ describe('openRoomEditor — the host first, then the door', () => {
             mod.ensureRoomEditorHost('maze', { api, sleep: noSleep }),
         ]);
         expect(a.ok && b.ok).toBe(true);
-        expect(api.calls.filter((c) => c[0] === 'create')).toHaveLength(1);
+        expect(api.calls).toEqual([['enable', 'mazeProcgenLabPanel']]);
     });
 
-    it('⚠ the lab module DISABLED (its last tab closed): enabled first, and a Seedling page still gets its own', async () => {
-        const api = fakeApi({ enabled: false });
+    it('⛓⛓ a Seedling page gets the SEEDLING lab, never the maze one (the phone bug this split fixes)', async () => {
+        const api = fakeApi();
         const seedlingPage = substrateRegistry.get('flash_seedling').roomEditor.page;
+        expect(seedlingPage).toBe('seedling');
         const out = await mod.ensureRoomEditorHost('flash_seedling', { api, sleep: noSleep });
         expect(out.ok).toBe(true);
-        expect(api.calls).toEqual([['enable', 'procgenLabPanel'], ['create', 'procgenLabPanel', seedlingPage]]);
-        // …and for the maze, enabling alone was the answer
-        labRoomEditor.clearLabPanelInstances();
-        const api2 = fakeApi({ enabled: false });
-        expect((await mod.ensureRoomEditorHost('maze', { api: api2, sleep: noSleep })).ok).toBe(true);
-        expect(api2.calls).toEqual([['enable', 'procgenLabPanel']]);
+        expect(api.calls).toEqual([['enable', 'seedlingProcgenLabPanel']]);
+        expect(labRoomEditor.findLabPanel('seedling')).not.toBeNull();
+        expect(labRoomEditor.findLabPanel('maze')).toBeNull();
+    });
+
+    it('⛔ a maze lab on screen does not satisfy a Seedling room: its own lab is still opened', async () => {
+        labRoomEditor.registerLabPanelInstance(fakePanel('maze'));
+        const api = fakeApi();
+        expect((await mod.ensureRoomEditorHost('flash_seedling', { api, sleep: noSleep })).ok).toBe(true);
+        expect(api.calls).toEqual([['enable', 'seedlingProcgenLabPanel']]);
     });
 
     it('⛔ a panel that never appears is a REFUSAL with a sentence, not a hang or a throw', async () => {
@@ -335,13 +337,15 @@ describe('openRoomEditor — the host first, then the door', () => {
         const handle = await mod.openRoomEditor('maze', { record: RECORD, room: 0, onSave() {} },
             { api, timeoutMs: 0, sleep: noSleep });
         expect(handle.ok).toBe(false);
-        expect(handle.why).toContain('Procgen Lab — maze');
+        expect(handle.why).toBe('the Maze Procgen Lab was asked for and did not appear within 0 ms. '
+            + 'Open "Maze Procgen Lab" from the Modules panel and press Edit ▸ again.');
     });
 
     it('⛔ no module manager (a headless caller): the old "open it first" sentence', async () => {
         const out = await mod.ensureRoomEditorHost('maze', { api: null });
         expect(out.ok).toBe(false);
-        expect(out.why).toContain('Open "Procgen Lab — maze" first');
+        expect(out.why).toBe('no Maze Procgen Lab panel is open, and this page has no module manager to open one. '
+            + 'Open "Maze Procgen Lab" first.');
     });
 
     it('⛓ a PANEL door: its declared module is ENABLED (that creates a missing panel), then `open` runs', async () => {

@@ -25,6 +25,7 @@ import {
     watchPhase, whyOf,
 } from './seedlingSolveWatch.js';
 import { tileIndex, tileShade } from './seedlingSolveProgress.js';
+import { handoverLine } from './seedlingSolveHandover.js';
 
 const MAP_WIDTH = 288;
 const MAP_BACKGROUND = '#0a0a0a';
@@ -78,9 +79,13 @@ export class SolveWatchView {
      * @param {(level: number) => ?object} [o.getRoom]  the JS runtime world on that level, or null (wasm: no room)
      * @param {() => number} [o.now]
      * @param {(fn: () => void) => void} [o.frame]
+     * @param {() => ?number} [o.getRoomLevel]  ⛓ UI HANDOVER — the level the bot is in now (null = not known)
      */
-    constructor({ details = null, getRoom = () => null, now = () => Date.now(), frame = nextFrame } = {}) {
+    constructor({ details = null, getRoom = () => null, now = () => Date.now(), frame = nextFrame, getRoomLevel = () => null } = {}) {
         this.getRoom = getRoom;
+        this.getRoomLevel = getRoomLevel;
+        /** ⛓ UI HANDOVER — the handover's `info` with the state (`seedlingSolveHandover.js`), for the line above the headline. */
+        this.handover = null;
         this.now = now;
         this.scheduleRender = frame;
         this.state = null;
@@ -101,6 +106,9 @@ export class SolveWatchView {
         this.element = el('div', 'margin-top:6px;font-size:12px;background:#111;border:1px solid #333;border-radius:4px;'
             + 'padding:8px;display:flex;flex-direction:column;gap:6px;');
         this.element.className = 'flash-panel-solve-watch';
+        // ⛓ UI HANDOVER — ONE line above the headline: an ahead solve shown, a discarded ahead plan, another room's solve
+        this.source = el('div', `${SANS}color:#9aa0a8;font-size:12px;font-style:italic;display:none;`);
+        this.source.className = 'flash-panel-solve-source';
         this.headline = el('div', `${SANS}font-size:14px;font-weight:600;line-height:1.35;color:${PHASE_COLOURS.none};`);
         this.headline.className = 'flash-panel-solve-headline';
         this.sub = el('div', `${SANS}color:#9aa0a8;font-size:12.5px;`);
@@ -155,7 +163,7 @@ export class SolveWatchView {
         const summary = el('summary', 'cursor:pointer;color:#9aa0a8;font-size:11.5px;', 'Developer details');
         this.details.append(summary);
         if (details) this.details.append(details);
-        this.element.append(this.headline, this.sub, this.steps, this.nowLine, this.whyBox, this.bar, this.barCap,
+        this.element.append(this.source, this.headline, this.sub, this.steps, this.nowLine, this.whyBox, this.bar, this.barCap,
             this.mapBox, this.legend, this.details);
         this.render();
     }
@@ -170,8 +178,9 @@ export class SolveWatchView {
     }
 
     /** An accepted note's state (the developer view's `onState`): the memory at once, the drawing at the next frame. */
-    update(state) {
+    update(state, handover = null) {
         this.state = state;
+        this.handover = handover;
         this.memory = observeWatch(this.memory, state, this.now());
         this.stats.updates += 1;
         const d = this.element.dataset;
@@ -196,9 +205,29 @@ export class SolveWatchView {
 
     _text(node, text) { if (node.textContent !== text) node.textContent = text; }
 
+    /** ⛓ UI HANDOVER — the line above the headline for the state and the room now ('' = none). */
+    sourceText() {
+        let room = null;
+        try { room = this.getRoomLevel(); } catch { room = null; }
+        return handoverLine(this.handover, this.state, Number.isInteger(room) ? room : null);
+    }
+
+    /** ⛓ UI HANDOVER — the room can change with no note (the feed's once-a-second tick): redraw the line only. */
+    tick() {
+        if (!this.visible) return;
+        this._renderSource();
+    }
+
+    _renderSource() {
+        const text = this.sourceText();
+        this._text(this.source, text);
+        this.source.style.display = text ? '' : 'none';
+    }
+
     render() {
         this.stats.renders += 1;
         const s = this.state;
+        this._renderSource();
         const h = headlineOf(s, this.memory);
         this._text(this.headline, h.head);
         this.headline.style.color = PHASE_COLOURS[h.phase];

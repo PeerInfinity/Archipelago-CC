@@ -91,13 +91,17 @@ function where(space, offset) {
 
 /**
  * @param {Uint8Array|ArrayLike<number>} romBytes an iNES / NES 2.0 image
- * @param {{ onFrame?: (frameBuffer: Uint32Array|number[]) => void }} [opts]
+ * @param {{ onFrame?: (frameBuffer: Uint32Array|number[]) => void, clipToTvSize?: boolean }} [opts]
+ * `clipToTvSize` (jsnes's own option, default true): blank the outer 8 px of each side and the top and bottom 8 lines of
+ * the frame buffer, as most TVs hide them (the app keeps the default, ⚖ the maintainer 2026-12-13 2dd4e10a). false = the
+ * frame buffer is the whole 256×240 the PPU drew (nes-maze-rom S6: romMenu.test.js checks every block of the screen).
  */
 export function createNesEmulator(romBytes, opts = {}) {
     if (!romBytes || romBytes.length < 16) throw new Error('nesEmulator: no ROM bytes');
     const { NES } = lib();
     const nes = new NES({ onFrame: opts.onFrame || (() => {}), onAudioSample: null, emulateSound: false });
     nes.loadROM(romBytes instanceof Uint8Array ? romBytes : Uint8Array.from(romBytes));
+    if (opts.clipToTvSize !== undefined) nes.ppu.clipToTvSize = !!opts.clipToTvSize;
     let held = new Set();
     let frames = 0;
     const api = {

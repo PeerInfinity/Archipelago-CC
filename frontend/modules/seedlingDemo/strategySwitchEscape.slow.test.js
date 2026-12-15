@@ -4,7 +4,7 @@
  * every pass solves under the same list, and a cache read or write under a different live set refuses
  * `STRATEGY_DISABLED_SCOPE_CHANGED`.
  *
- * The rows (L18, `r9-solve-18`: the room `escapeCrossPassCache.test.js` measures cross-pass hits on):
+ * The rows (L18, `r9-solve-18`: the room `escapeCrossPassCache.slow.test.js` measures cross-pass hits on):
  *   - VERIFY (`SEEDLING_ESCAPE_CROSS_PASS_CACHE_VERIFY=1`'s knob): a `twoPassSolve` under `disable: ['wand']` (a verb
  *     L18 never consults: 0 hits) recomputes every hit — 0 mismatches, the cache is used (lookups and cross-pass hits),
  *     and the walk is the walk without the option;
@@ -27,7 +27,7 @@ import {
 const SOURCE = atlasLevelSource();
 const L18 = { tape: 'r9-solve-18', goals: [{ kind: 'reach-exit', exit: { x: 176, y: 112 } }] };
 
-/** The fixture's staging, honest (`escapeCrossPassCache.test.js`'s `stagingOf`, no residue). */
+/** The fixture's staging, honest (`escapeCrossPassCache.slow.test.js`'s `stagingOf`, no residue). */
 function stagingOf(name) {
     const base = stagingFromTape(loadTape(name));
     return { ...base, noclip: false, noDamage: false, equips: [],

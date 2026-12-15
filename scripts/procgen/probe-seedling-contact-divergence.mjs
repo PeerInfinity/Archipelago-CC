@@ -38,6 +38,7 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf, withSlotBlock } from './seedlingRoomPlay.js';
 
 argvHelp(import.meta.url);
@@ -67,7 +68,6 @@ if (isEntryPoint(import.meta.url)) await main();
 async function main() {
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     takeBoxLockOrExit({ name: 'probe-seedling-contact-divergence.mjs', kind: 'browser' });
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const OUT = arg('out', '');

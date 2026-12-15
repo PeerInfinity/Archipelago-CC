@@ -40,7 +40,7 @@ const INIT_BUNDLED = path.join(FRONTEND_ROOT, 'init-bundled.js');
 /** The module files whose module-level state the app owns (frontend-relative). */
 const SINGLETONS = Object.freeze([
     'modules/shared/procgen/substrateRegistry.js',
-    'modules/procgenLabPanel/labRoomEditor.js',
+    'modules/procgenLab/labRoomEditor.js',
 ]);
 
 const MODULE_LITERAL = /['"](?:\.\/)?(modules\/[^'"\s]+\.m?js)['"]/g;
@@ -116,10 +116,10 @@ describe('R3a: no test case reaches the app singletons through a URL-loaded modu
     });
 
     it('MUTANT: a new URL import reaching only labRoomEditor.js is caught too', () => {
-        const mutant = [['mutant.js', "import(new URL('modules/procgenLabPanel/labRoomEditor.js', document.baseURI).href);"]];
+        const mutant = [['mutant.js', "import(new URL('modules/procgenLab/labRoomEditor.js', document.baseURI).href);"]];
         expect(singletonLeaks(urlLoadedModules(mutant))).toEqual([{
-            file: 'mutant.js', module: 'modules/procgenLabPanel/labRoomEditor.js',
-            reaches: ['modules/procgenLabPanel/labRoomEditor.js'],
+            file: 'mutant.js', module: 'modules/procgenLab/labRoomEditor.js',
+            reaches: ['modules/procgenLab/labRoomEditor.js'],
         }]);
     });
 });
@@ -141,7 +141,7 @@ describe('R3b: the bundled boot reaches every substrate library, from the same f
 
     it('MUTANT: a root that does not reach the maze library is caught', () => {
         // `labRoomEditor.js` reaches no substrate library: as a stand-in boot root it must fail the check, maze included.
-        const closure = staticClosure(path.join(MODULES_ROOT, 'procgenLabPanel', 'labRoomEditor.js'));
+        const closure = staticClosure(path.join(MODULES_ROOT, 'procgenLab', 'labRoomEditor.js'));
         expect(roomEditorLibraries().filter((l) => !closure.has(l))).toContain('modules/mazeRoom/mazeRoomLibrary.js');
     });
 });

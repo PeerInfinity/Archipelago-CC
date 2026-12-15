@@ -39,13 +39,16 @@ class Sandbox:
         self.tmp = str(tmp)
         self.bin = os.path.join(self.tmp, 'bin')
         os.makedirs(self.bin)
+        os.makedirs(os.path.join(self.tmp, 'no-hooks'))
         self.env = {
             **os.environ,
             'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
             'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.invalid',
-            'GIT_CONFIG_COUNT': '2',
+            'GIT_CONFIG_COUNT': '3',
             'GIT_CONFIG_KEY_0': 'protocol.file.allow', 'GIT_CONFIG_VALUE_0': 'always',
             'GIT_CONFIG_KEY_1': 'init.defaultBranch', 'GIT_CONFIG_VALUE_1': 'main',
+            # an empty hooks folder: a machine's global hooks must not judge the scratch commits
+            'GIT_CONFIG_KEY_2': 'core.hooksPath', 'GIT_CONFIG_VALUE_2': os.path.join(self.tmp, 'no-hooks'),
             'XDG_CACHE_HOME': os.path.join(self.tmp, 'cache'),
             'PATH': self.bin + os.pathsep + os.environ.get('PATH', ''),
             'GH_STUB_JSON': '[]',

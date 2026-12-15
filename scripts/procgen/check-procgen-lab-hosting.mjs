@@ -18,8 +18,8 @@
  *
  * ── THE CLAIMS ────────────────────────────────────────────────────────
  *
- *  0. **THE FRONTEND BOOTS** with both `procgenLabPanel` instances present,
- *     one per substrate, with DISTINCT iframeIds — and zero page errors.
+ *  0. **THE FRONTEND BOOTS** with both lab panels present (`mazeProcgenLabPanel`,
+ *     `seedlingProcgenLabPanel`), one per substrate, with DISTINCT iframeIds — and zero page errors.
  *  1. **EACH FRAME CONNECTS**: `iframe:appReady` is seen on the HOST bus for
  *     each iframeId, and each frame publishes `procgenLab:ready` naming its
  *     own substrate and its own URL.
@@ -457,13 +457,13 @@ try {
     }
 
     check(panels.length === 2,
-        '⛓ CLAIM 0 — the frontend booted with BOTH procgenLabPanel instances',
+        '⛓ CLAIM 0 — the frontend booted with BOTH lab panels (Maze and Seedling Procgen Lab)',
         panels.map((p) => `${p.substrate}=${p.iframeId}`).join(' | '));
     if (panels.length !== 2) await finish(1);
 
     const maze = panels.find((p) => p.substrate === 'maze');
     const seed = panels.find((p) => p.substrate === 'seedling');
-    check(Boolean(maze && seed), 'one panel per substrate, named by componentState',
+    check(Boolean(maze && seed), 'one panel per substrate, each fixed by its own lab module',
         panels.map((p) => p.substrate).join(','));
     check(maze.iframeId !== seed.iframeId,
         '⛔ …with DISTINCT iframeIds — two panels sharing one id would collapse to one '
@@ -609,7 +609,7 @@ try {
     await page.evaluate(({ iframeId }) => {
         window.eventBus.publish('procgenLab:navigate', {
             substrate: 'maze', iframeId, search: 'seed=5&count=2&run=1',
-        }, 'procgenLabPanel');
+        }, 'mazeProcgenLabPanel');
     }, { iframeId: maze.iframeId });
     await settledFrame(mazeFrame,
         () => window.__mazeLab?.seed === 5 && window.__mazeLab?.step === 2,
@@ -638,7 +638,7 @@ try {
     await page.evaluate(({ iframeId }) => {
         window.eventBus.publish('procgenLab:navigate', {
             substrate: 'maze', iframeId, search: 'seed=5&count=1&skeleton=rooms&run=1',
-        }, 'procgenLabPanel');
+        }, 'mazeProcgenLabPanel');
     }, { iframeId: maze.iframeId });
     await settledFrame(mazeFrame,
         () => window.__mazeLab?.skeleton?.kind === 'rooms' && window.__mazeLab?.step === 1,
@@ -671,7 +671,7 @@ try {
         window.eventBus.publish('procgenLab:navigate', {
             substrate: 'maze', iframeId,
             search: 'seed=1&width=15&height=15&skeleton=rooms&areas=1&count=1&run=1',
-        }, 'procgenLabPanel');
+        }, 'mazeProcgenLabPanel');
     }, { iframeId: maze.iframeId });
     await settledFrame(mazeFrame,
         () => window.__mazeLab?.areas?.keys === 1 && window.__mazeLab?.step === 1,
@@ -709,7 +709,7 @@ try {
     const elemTapBefore = (await tap()).length;
     await page.evaluate(({ iframeId, search }) => {
         window.eventBus.publish('procgenLab:navigate',
-            { substrate: 'maze', iframeId, search }, 'procgenLabPanel');
+            { substrate: 'maze', iframeId, search }, 'mazeProcgenLabPanel');
     }, { iframeId: maze.iframeId, search: `seed=${ELEMENT_SUBJECT.seed}&width=15&height=15`
         + '&skeleton=rooms&areas=1&elements=guard%3Blen%3D2%3Bturns%3D1&count=1&run=1' });
     await settledFrame(mazeFrame,
@@ -749,7 +749,7 @@ try {
     await page.evaluate(({ iframeId }) => {
         window.eventBus.publish('procgenLab:navigate', {
             substrate: 'maze', iframeId, search: 'seed=5&count=2&run=1',
-        }, 'procgenLabPanel');
+        }, 'mazeProcgenLabPanel');
     }, { iframeId: maze.iframeId });
     await settledFrame(mazeFrame,
         () => window.__mazeLab?.seed === 5 && window.__mazeLab?.step === 2
@@ -778,7 +778,7 @@ try {
      */
     await page.evaluate(() => {
         window.eventBus.registerPublisher('ui:activatePanel', 'checkProcgenLabHosting');
-        window.eventBus.publish('ui:activatePanel', { panelId: 'procgenLabPanel' },
+        window.eventBus.publish('ui:activatePanel', { panelId: 'mazeProcgenLabPanel' },
             'checkProcgenLabHosting');
     });
     await settledFrame(mazeFrame, () => {
@@ -820,7 +820,7 @@ try {
     await page.evaluate(({ iframeId }) => {
         window.eventBus.publish('procgenLab:navigate', {
             substrate: 'seedling', iframeId, search: 'source=generate&seed=3&count=1',
-        }, 'procgenLabPanel');
+        }, 'seedlingProcgenLabPanel');
     }, { iframeId: seed.iframeId });
     await settledFrame(seedFrame,
         () => window.__watch?.source === 'generate' && window.__watch?.seed === 3,
@@ -873,38 +873,23 @@ try {
      * TABS OF ONE STACK, and CLAIM 5 above left the MAZE one active — so the
      * Seedling canvas was `display:none` with a ZERO rect, `tileAtPoint`
      * refused the click by name, and the wait below timed out with no edit.
-     * ⛓ `ui:activatePanel` cannot fix it: it takes a `panelId` and BOTH
-     * instances are `procgenLabPanel`, so it can only ever raise the first.
-     * The tab is therefore picked by which stack item CONTAINS this frame's own
-     * root, and — the row's standing law — **the wait is on the GEOMETRY, not
-     * on the activation call**.
+     * ⛓ procgen-lab-split: `ui:activatePanel` CAN fix it now. It matches on
+     * `componentType`, and the Seedling lab has its own (`seedlingProcgenLabPanel`);
+     * before the split both labs were one type and it could only raise the first.
+     * And — the row's standing law — **the wait is on the GEOMETRY, not on the
+     * activation call**. (⚠ The DOM routes to a tab are recorded because each
+     * failed: a synthetic `mousedown` — GL v2 listens on POINTER events; a REAL
+     * Playwright click — 23 tabs share this header and the Seedling one is past
+     * the overflow.)
      */
-    const raised = await page.evaluate((iframeId) => {
-        /**
-         * ⛔ THROUGH GOLDEN LAYOUT'S OWN API (`window.goldenLayoutInstance`,
-         * published by `app/initialization`), and the two DOM routes that were
-         * tried first are recorded because each failed for its own reason:
-         *   · a synthetic `mousedown` on the tab — GL v2 listens on POINTER
-         *     events, so nothing happened;
-         *   · a REAL Playwright click on the tab element — 23 tabs share this
-         *     header, the Seedling one is past the overflow, and the click
-         *     timed out on visibility.
-         * The API path has neither problem, and it is also what `panelManager`
-         * itself does — `activatePanel` merely cannot be used here, because it
-         * matches on `componentType` and BOTH lab panels are `procgenLabPanel`.
-         */
-        const gl = window.goldenLayoutInstance;
-        const item = (gl?.getAllContentItems() ?? []).find(
-            (it) => it.isComponent && it.element?.querySelector?.(
-                `.procgen-lab-root[data-iframe-id="${iframeId}"]`));
-        if (!item?.parent?.isStack) return false;
-        item.parent.setActiveComponentItem(item);
+    const raised = await page.evaluate(() => {
+        window.eventBus.publish('ui:activatePanel', { panelId: 'seedlingProcgenLabPanel' },
+            'checkProcgenLabHosting');
         return true;
-    }, seed.iframeId);
+    });
     check(raised === true,
-        '⛓ the SEEDLING lab tab was raised through Golden Layout\'s own API — '
-        + '`ui:activatePanel` cannot reach it, because it matches on componentType and BOTH '
-        + 'lab panels are `procgenLabPanel`');
+        '⛓ the SEEDLING lab tab was asked for by its own panel type through `ui:activatePanel` '
+        + '(the geometry wait below is what proves it came forward)');
     await settledFrame(seedFrame, () => {
         const rect = document.getElementById('canvas')?.getBoundingClientRect();
         return Boolean(rect) && rect.width > 0 && rect.height > 0;
@@ -1040,8 +1025,8 @@ try {
      * measured is that the door works without one.
      */
 
-    /** ⛓ Raise a lab panel's tab through GL's own API — `ui:activatePanel`
-     *  matches on componentType and BOTH lab panels are `procgenLabPanel`. */
+    /** ⛓ Raise a lab panel's tab through GL's own API, matched on THIS frame's
+     *  root: `ui:activatePanel` raises the FIRST panel of a type. */
     const raiseTab = (iframeId) => page.evaluate((id) => {
         const gl = window.goldenLayoutInstance;
         const item = (gl?.getAllContentItems() ?? []).find(
@@ -1063,7 +1048,7 @@ try {
     const navigateFrame = (substrate, iframeId, search) => page.evaluate((a) => {
         window.eventBus.publish('procgenLab:navigate',
             { substrate: a.substrate, iframeId: a.iframeId, search: a.search },
-            'procgenLabPanel');
+            `${a.substrate}ProcgenLabPanel`);
     }, { substrate, iframeId, search });
 
     /** ⛓ The LAST envelope this frame announced, or null. */
@@ -1392,6 +1377,14 @@ try {
     /** ⛓ The button's state in a frame, read after that frame's own REPORT. */
     const apworldButtonOf = async (frame, why) => {
         await frame.evaluate(() => document.getElementById('editSetReport').click());
+        // ⛓ lab-maze-export-worker: the maze lab works its export out in a worker, and a REPORT pressed before the result
+        //   prints a pending row (its own why on the doors) and runs again by itself; read the FINISHED report
+        await settledFrame(frame, () => {
+            const s = window.__mazeLab?.set;
+            if (!s) return true;
+            if (s.exportWorker?.running) return false;
+            return !(s.report?.rows ?? []).some((r) => r.startsWith("[compile] Working out the export's rules in the background."));
+        }, `the HOSTED ${why}'s REPORT to settle (no export run going, no pending row)`);
         await settledFrame(frame, () => {
             const b = document.getElementById('editOpenApworldEditor');
             return Boolean(b) && b.hidden === false;
@@ -1410,6 +1403,11 @@ try {
         json(mazeApworld));
     const mazeWhy = await mazeFrame.evaluate(
         () => document.getElementById('editSetReportNote')?.textContent ?? '');
+    // ⛔ js-40 (lab-maze-export-worker): the note compared below is the finished report's, never the export's pending
+    //   or post-Cancel why — so a REPORT read too early can never satisfy CLAIM 12
+    check(!mazeWhy.includes("The export's rules are still being worked out.")
+        && !mazeWhy.includes("Stopped: the export's rules were not worked out"),
+    '⛔ …and the note it is compared with is the FINISHED report\'s, not the export\'s pending or stopped why', mazeWhy);
     check(mazeApworld.disabled === true && mazeApworld.title === mazeWhy,
         '⛔ …and on a document whose graph does NOT close it is DISABLED with `reportOver`\'s '
         + 'OWN sentence — the same refusal that disables `Download rules.json` beside it, not '

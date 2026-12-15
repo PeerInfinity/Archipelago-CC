@@ -33,7 +33,7 @@ Every clear asks first, saying how many keys and how many characters it will rem
 
 ## Lab sets (the document library)
 
-The sets you make in the Procgen Lab are kept in a separate browser database, `archipelago-cc-document-library`, not in local storage. The panel shows it under **Your data**, in the *Procgen Lab* group. If nothing has been saved yet, the line says so, and the panel does not create the database.
+The sets you make in the Maze and Seedling Procgen Labs are kept in a separate browser database, `archipelago-cc-document-library`, not in local storage. The panel shows it under **Your data**, in the *Procgen Labs (shared)* group. If nothing has been saved yet, the line says so, and the panel does not create the database.
 
 - **The status line** shows two different sizes:
   - **bytes of saved documents** is the library's own stored text;
@@ -49,7 +49,7 @@ The sets you make in the Procgen Lab are kept in a separate browser database, `a
 
 The panel also lists the site's other IndexedDB databases, each with a **Clear** that deletes the whole database after it asks first:
 
-- **Seedling checkpoints** (`archipelago-cc-seedling-checkpoints`) are under **Your data**, in the *Flash Panel* group. The line counts the rooms, runs and checkpoints it holds, and its size. Clearing it empties the Flash Panel's Checkpoints table too. To clear only one room's checkpoints, use **Clear checkpoints** in the Flash Panel.
+- **Seedling checkpoints** (`archipelago-cc-seedling-checkpoints`) are under **Your data**, in the *Flash Panel* group. The line counts the rooms, runs and checkpoints it holds, and its size. The line under it shows the two limits from the Options panel, for example *Limits: keeps 3 runs per room and 3 rooms (Options: checkpoint runs kept per room, checkpoint rooms kept).* A limit of 0 reads *every run per room* or *every room*. If the settings cannot be read, the line says *Limits: not read (…)* with the reason. Clearing it empties the Flash Panel's Checkpoints table too. To clear only one room's checkpoints, use **Clear checkpoints** in the Flash Panel.
 - A database that no module declares is listed under **Unknown**, as *No owner declared*.
 
 If another tab or panel has the database open, the browser does not delete it yet. The panel says so, and the delete finishes once that connection closes.
@@ -82,7 +82,7 @@ export const moduleInfo = {
 ```
 
 - Write one entry per line (a test reads them from the source).
-- Use exactly one of `key`, `prefix`, `pattern` or `idb` in each entry. `idb` names an IndexedDB database, for example `{ idb: 'archipelago-cc-document-library', kind: STORAGE_KINDS.user, label: '…' }`. It is declared once, by the module that owns it (the document library is declared by `procgenLabPanel` for every writer).
+- Use exactly one of `key`, `prefix`, `pattern` or `idb` in each entry. `idb` names an IndexedDB database, for example `{ idb: 'archipelago-cc-document-library', kind: STORAGE_KINDS.user, label: '…' }`. It is declared once, by the module that owns it (the document library is declared by `procgenLab`, the module the two Procgen Labs share, for every writer).
 - A family may add `clearAll` (the text of a button that clears the whole family) and `clearsWith` (extra keys that button also removes).
 
 `frontend/modules/storagePanel/storageDeclarationPins.test.js` fails on a malformed entry, a key declared twice, or a declared key that no source file writes. A key a module writes but does not declare shows up under **Unknown**.

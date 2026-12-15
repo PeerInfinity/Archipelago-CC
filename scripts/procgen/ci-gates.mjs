@@ -100,6 +100,9 @@ refuseUnknownFlags(import.meta.url);
 const run = promisify(execFile);
 const ARGV = process.argv.slice(2);
 const flag = (name) => ARGV.includes(`--${name}`);
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+ */
 const arg = (name, fallback = null) => {
     const hit = ARGV.find((a) => a.startsWith(`--${name}=`));
     return hit === undefined ? fallback : hit.slice(name.length + 3);

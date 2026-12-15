@@ -28,7 +28,7 @@ import { levelSetCache } from '../../procgenCore/levelSetCache.js';
 import { heldLevelSetOf, putLevelSets } from '../../procgenCore/levelSetReference.js';
 import { referenceOnlyRules } from '../../procgenCore/levelSetReference.testkit.js';
 import { levelSetLibrarySource } from '../../procgenCore/levelSetLibrary.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { JS_SAVE_SETTING_KEY } from '../../flashPanel/seedlingJsSave.js';
 import { wasmSaveKey } from '../../flashPanel/seedlingWasmSave.js';
 import { isolatesJsSaves } from '../jsSaveIsolation.js';

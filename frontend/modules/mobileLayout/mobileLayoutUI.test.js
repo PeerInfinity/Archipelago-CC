@@ -329,6 +329,89 @@ describe('on a phone (a live mobile layout on a small preset)', () => {
         expect(item(ui, 'clientPanel').textContent).toBe('L:clientPanel');
         expect(groupsShown(ui)[1].at(-1)).toBe('eventsPanel');
     });
+
+    it('an open panel the arrangement does not list is shown in its declared column\'s group, as its live tab is', async () => {
+        const live = fakeLive({ open: [...presetGroups('default').flat(), 'eventsPanel', 'flashPanel'] });
+        live.panels.get('eventsPanel').column = 1;
+        live.panels.get('flashPanel').column = 3;
+        live.columns[0] = [...live.columns[0], 'eventsPanel'];
+        live.columns[2] = [...live.columns[2], 'flashPanel'];
+        setLiveMobileLayout(live);
+        const ui = await desktopPanel();
+        expect(groupsShown(ui)).toEqual(live.columns);
+    });
+});
+
+describe('until the presets load (⚖ the maintainer 2026-12-13, "Yes, fix it"; slice mobile-layout-presets-wait)', () => {
+    /** fetch held until the returned release(ok) is called. */
+    function heldFetch() {
+        let release;
+        const pending = new Promise((resolve) => { release = resolve; });
+        globalThis.fetch = () => pending;
+        return (ok = true) => release(ok ? { ok: true, json: async () => presets } : { ok: false });
+    }
+    const controls = (ui) => [ui.countEl, ui.showCloseEl, ui.resetEl, ...ui.arrowButtons.values()];
+    const change = (el) => el.dispatchEvent(new Event('change'));
+
+    it('every control is off and NOTHING can be saved, by any way in; once they load, the controls work', async () => {
+        const release = heldFetch();
+        const ui = new MobileLayoutUI({ on() {} }, {});
+        const mounted = ui.onMount();
+        const shown = ui.onShow();
+        expect(ui.presetsReady).toBe(false);
+        expect(controls(ui).map((c) => c.disabled)).toEqual(controls(ui).map(() => true));
+        expect(groupsShown(ui)).toEqual([[]]);
+        // The widgets' own events, and every handler called directly.
+        ui.countEl.value = '4';
+        change(ui.countEl);
+        ui.showCloseEl.checked = true;
+        change(ui.showCloseEl);
+        ui.resetEl.click();
+        ui.setCount(4);
+        ui.setShowClose(true);
+        ui.select('inventoryPanel');
+        ui.move('right');
+        ui.askReset();
+        expect(ui.confirming).toBe(false);
+        ui.confirming = true; // even with the question somehow up, the confirm's Reset saves nothing
+        ui.reset();
+        ui.confirming = false;
+        expect(globalThis.localStorage.getItem(ARRANGEMENT_STORAGE_KEY)).toBeNull();
+        expect(ui.selected).toBeNull();
+        ui.render();
+        expect([ui.countEl.value, ui.showCloseEl.checked]).toEqual(['1', false]); // the widgets show the truth again
+        release();
+        await Promise.all([mounted, shown]);
+        expect(ui.presetsReady).toBe(true);
+        expect([ui.countEl, ui.showCloseEl, ui.resetEl].map((c) => c.disabled)).toEqual([false, false, false]);
+        expect(groupsShown(ui)).toEqual(presetGroups('default'));
+        ui.countEl.value = '4';
+        change(ui.countEl);
+        expect(stored().groups).toEqual([...presetGroups('default'), []]);
+    });
+
+    it('a failed fetch leaves the controls off and saves nothing; showing the tab tries again', async () => {
+        let calls = 0;
+        globalThis.fetch = async () => (++calls === 1 ? { ok: false } : { ok: true, json: async () => presets });
+        const ui = await desktopPanel();
+        expect(ui.presetsReady).toBe(false);
+        expect(controls(ui).map((c) => c.disabled)).toEqual(controls(ui).map(() => true));
+        ui.setCount(4);
+        expect(globalThis.localStorage.getItem(ARRANGEMENT_STORAGE_KEY)).toBeNull();
+        await ui.onShow();
+        expect(calls).toBe(2);
+        expect(ui.presetsReady).toBe(true);
+        expect(ui.countEl.disabled).toBe(false);
+    });
+
+    it('on a phone the live layout\'s presets make it ready with no fetch', async () => {
+        globalThis.fetch = () => { throw new Error('no fetch on a phone'); };
+        setLiveMobileLayout(fakeLive());
+        const ui = new MobileLayoutUI({ on() {} }, {});
+        await ui.onMount();
+        expect(ui.presetsReady).toBe(true);
+        expect(ui.countEl.disabled).toBe(false);
+    });
 });
 
 describe('the seam in the source', () => {

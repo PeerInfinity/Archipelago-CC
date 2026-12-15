@@ -343,15 +343,25 @@ jobs:
         with:
           path: artifacts
 
+      # A single artifact is extracted straight into artifacts/, several into one folder each,
+      # so the steps below search recursively
+      - name: Check that there are results
+        run: |
+          if [ -z "$(find artifacts -name 'test-results-*-split-*.json' 2>/dev/null)" ]; then
+            echo "::error::No result files found, so nothing was saved."
+            exit 1
+          fi
+
       - name: Combine canonical test results
         if: ${{ inputs.test_mode == 'canonical' || inputs.test_mode == 'both' }}
         run: |
           mkdir -p scripts/output/world-generator
 
           # Combine canonical split results
-          if ls artifacts/canonical-results-split-*/test-results-canonical-split-*.json 1> /dev/null 2>&1; then
+          mapfile -t FILES < <(find artifacts -name 'test-results-canonical-split-*.json' | sort)
+          if [ ${#FILES[@]} -gt 0 ]; then
             python scripts/test/combine-test-results.py \
-              --input-files artifacts/canonical-results-split-*/test-results-canonical-split-*.json \
+              --input-files "${FILES[@]}" \
               --output-file scripts/output/world-generator/test-results-canonical.json
           else
             echo "No canonical results found"
@@ -363,9 +373,10 @@ jobs:
           mkdir -p scripts/output/world-generator
 
           # Combine random split results
-          if ls artifacts/random-results-split-*/test-results-random-split-*.json 1> /dev/null 2>&1; then
+          mapfile -t FILES < <(find artifacts -name 'test-results-random-split-*.json' | sort)
+          if [ ${#FILES[@]} -gt 0 ]; then
             python scripts/test/combine-test-results.py \
-              --input-files artifacts/random-results-split-*/test-results-random-split-*.json \
+              --input-files "${FILES[@]}" \
               --output-file scripts/output/world-generator/test-results-random.json
           else
             echo "No random results found"
@@ -400,6 +411,26 @@ jobs:
             BRANCH="${{ inputs.test_mode == 'canonical' && 'test-results-world-generator-canonical' || inputs.test_mode == 'random' && 'test-results-world-generator-random' || 'test-results-world-generator' }}"
             git push origin $BRANCH
           fi
+
+      # Last on purpose: a partial result is saved above, then the run goes red
+      - name: Check that every split reported
+        env:
+          MODES: ${{ inputs.test_mode == 'both' && 'canonical random' || inputs.test_mode }}
+          EXPECTED_SPLITS: ${{ inputs.debug_mode && 1 || 10 }}
+        run: |
+          MISSING=""
+          for MODE in $MODES; do
+            for N in $(seq 1 "$EXPECTED_SPLITS"); do
+              if [ -z "$(find artifacts -name "test-results-${MODE}-split-${N}.json")" ]; then
+                MISSING="${MISSING:+$MISSING, }${MODE} ${N}"
+              fi
+            done
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Incomplete results: no result file from split(s) ${MISSING} of ${EXPECTED_SPLITS}. The results that exist were saved."
+            exit 1
+          fi
+          echo "All splits reported results"
 
   # Cleanup (runs even if previous steps failed)
   cleanup:

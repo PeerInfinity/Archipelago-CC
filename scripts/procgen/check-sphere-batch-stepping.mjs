@@ -283,27 +283,51 @@ if (!layout.ok || !layout.hasRunAll || !layout.hasPrev) {
 }
 console.log('PASS: PHASE D1 OK: Run buttons are a row after the indicators —', layout.labels.join(' | '));
 
-// Note the built-spheres count from the batch tag, step back, confirm it dropped.
-const builtBefore = await page.evaluate(() => {
-    const m = document.querySelector('.procgen-pipeline-panel')?.textContent?.match(/(\d+)\/(\d+) spheres built/);
-    return m ? Number(m[1]) : null;
+// Read the built-spheres count from the batch tag, step back, confirm exactly
+// one sphere dropped.
+//
+// ⛓ js-tool-fixes-d2-summary — D2 USED TO BE SKIPPED. A complete pipeline's tag
+// reads "all N spheres built" (procgenPipelineUI.js's batch tag), not "k/N", so
+// the old "k/N"-only regex read null and the assertion never ran (every run
+// printed `(null → 3)`). Now BOTH spellings are read, the expected counts come
+// from the run's own tag, and an absent tag or an empty batch fails by name.
+// ⛔ UI-TEXT DEPENDENCY: `all N spheres built` / `k/N spheres built` is
+// procgenPipelineUI.js's wording; the message's `dropped sphere K` is
+// `_stepBackSphere`'s.
+const readBatchTag = () => page.evaluate(() => {
+    const t = document.querySelector('.procgen-pipeline-panel')?.textContent ?? '';
+    const all = t.match(/all (\d+) spheres built/);
+    if (all) return { built: Number(all[1]), total: Number(all[1]), spelling: 'all' };
+    const some = t.match(/(\d+)\/(\d+) spheres built/);
+    return some ? { built: Number(some[1]), total: Number(some[2]), spelling: 'k/N' } : null;
 });
+const tagBefore = await readBatchTag();
+if (!tagBefore) throw new Error('Phase D2: no batch-progress tag ("spheres built") on the completed pipeline');
+if (!(tagBefore.total >= 1)) throw new Error(`Phase D2: an empty batch — the tag counts ${tagBefore.total} spheres`);
+if (tagBefore.built !== tagBefore.total) {
+    throw new Error(`Phase D2: the pipeline "Run all" completed reads ${tagBefore.built}/${tagBefore.total} `
+        + 'spheres built, not all of them');
+}
+const builtBefore = tagBefore.built;
 await clickBtn('◀ Previous sphere');
 const msgD = await poll('the "Previous sphere" drop message', async () => {
     const m = await message();
     return /dropped sphere/i.test(m) ? m : null;
 });
-if (!/dropped sphere/i.test(msgD)) {
-    throw new Error(`"Previous sphere" gave no drop message: ${msgD}`);
+if (!new RegExp(`dropped sphere ${builtBefore}\\b`, 'i').test(msgD)) {
+    throw new Error(`"Previous sphere" did not name sphere ${builtBefore} as dropped: ${msgD}`);
 }
-const builtAfter = await page.evaluate(() => {
-    const m = document.querySelector('.procgen-pipeline-panel')?.textContent?.match(/(\d+)\/(\d+) spheres built/);
-    return m ? Number(m[1]) : null;
-});
-if (builtBefore != null && builtAfter != null && !(builtAfter < builtBefore)) {
-    throw new Error(`Previous sphere did not reduce built count: ${builtBefore} → ${builtAfter}`);
+const tagAfter = await readBatchTag();
+if (!tagAfter) throw new Error('Phase D2: the batch-progress tag vanished after "Previous sphere"');
+if (tagAfter.total !== tagBefore.total) {
+    throw new Error(`Phase D2: "Previous sphere" moved the sphere total: ${tagBefore.total} → ${tagAfter.total}`);
 }
-console.log(`PASS: PHASE D2 OK: Previous sphere dropped one (${builtBefore} → ${builtAfter}) — ${msgD}`);
+const builtAfter = tagAfter.built;
+if (builtAfter !== builtBefore - 1) {
+    throw new Error(`Phase D2: "Previous sphere" should drop exactly one sphere: ${builtBefore} → ${builtAfter} `
+        + `(of ${tagAfter.total})`);
+}
+console.log(`PASS: PHASE D2 OK: Previous sphere dropped one (${builtBefore} → ${builtAfter} of ${tagAfter.total}) — ${msgD}`);
 
 // Rebuild + finish.
 const msgD3 = await runAndSettle('Run all (finish)', 'Phase D3');

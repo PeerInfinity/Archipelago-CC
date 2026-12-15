@@ -133,7 +133,7 @@ Technical investigations and research documents:
 ### Release
 
 - **[Release Checklist](./docs/release-checklist.md)** — Release preparation checklist
-- **[Release Checklist (Autonomous)](./docs/release-checklist-autonomous.md)** — Agent-driven release checklist
+- **[Release Checklist (Agent-Assisted)](./docs/release-checklist-autonomous.md)** — Agent-assisted release checklist, talked through with the maintainer
 
 ### Announcements
 

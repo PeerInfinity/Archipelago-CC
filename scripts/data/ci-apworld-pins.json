@@ -1,0 +1,13 @@
+{
+  "description": "Apworlds on the CI allowlist that the community index cannot install, pinned by URL and sha256.",
+  "apworlds": [
+    {
+      "game": "vardrain--",
+      "apworld_id": "vardrain",
+      "host": "github.com",
+      "url": "https://github.com/flingoXD/Archipelago/releases/download/0.1.1/vardrain--.apworld",
+      "version": "0.1.1",
+      "sha256": "99fff17744715184a6d7543ffddd086f884e19e1603a5965b0696652de002c12"
+    }
+  ]
+}

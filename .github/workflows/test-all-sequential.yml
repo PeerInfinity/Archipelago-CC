@@ -216,9 +216,9 @@ jobs:
           # Create custom_worlds directory
           mkdir -p custom_worlds
 
-          # Install apworlds (filtered by Stable status from spreadsheet)
-          echo "Installing all Stable apworlds..."
-          python scripts/install_apworlds.py --install-all
+          # Install the allowlisted apworlds that the spreadsheet marks Stable (scripts/data/ci-apworld-allowlist.json)
+          echo "Installing the allowlisted Stable apworlds..."
+          python scripts/install_apworlds.py --install-all --allowlist
 
           echo "Installed APWorlds:"
           ls -la custom_worlds/ || echo "No apworlds installed"

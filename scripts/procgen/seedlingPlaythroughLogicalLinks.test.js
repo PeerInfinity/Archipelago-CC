@@ -18,6 +18,7 @@ import {
     buildPlaythroughAtlas, modelVerdicts, refuseUnboundMembers, modelFloodTiles, playthroughGridFor,
     playthroughAnalyzerOptions,
     playthroughNoHitGates, playthroughEntitySemantics, playthroughAxeArcCensus, playthroughChaserBottlenecks,
+    deadSubRegions,
 } from './make-seedling-playthrough-rules.mjs';
 import { analyzeRegion } from '../../frontend/modules/procgenPipeline/regionAtlasAnalyzer.js';
 import { buildGroupOpeners } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -118,8 +119,10 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         expect(lureLevels.size).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && lureFree(x)).map((x) => `${x.region} ${x.row}`).sort())
             // measured at the tip: L40's and L54's free sides were passed by the re-closing-lock reading below; named here.
-            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8', 'level_54 r18c15->r20c6',
-                'level_98 r3c3->r2c4']);
+            // ⛓ tile-dead-prune: 5 -> 4, 'level_54 r18c15->r20c6' went with its pruned (dead) end; L98's r2c4 is a dead member
+            //   KEPT (its level world's carrier, sub_regions[0]), so its row stays.
+            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8', 'level_98 r3c3->r2c4']);
+        expect(deadSubRegions.map((d) => d.name)).toContain('level_54__r20c6');
         const throughOneSided = (x) => x.oneWay && oneSidedLevels.has(x.region) && !reclosingLevels.has(x.region) && !lureFree(x);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && throughOneSided(x)).map((x) => `${x.region} ${x.row}`))
             .toEqual(['level_11 r4c2->r0c2', 'level_25 r7c6->r2c7', 'level_38 r8c9->r0c9']);
@@ -136,7 +139,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         };
         expect(axeLevels.size).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && axeFree(x)).map((x) => `${x.region} ${x.row}`).sort())
-            .toEqual(['level_61 r0c7->r5c10', 'level_61 r0c7->r6c12', 'level_61 r5c10->r6c12', 'level_71 r0c6->r6c16']);
+            // ⛓ tile-dead-prune: 4 -> 2, 'level_61 r0c7->r5c10' and 'level_61 r5c10->r6c12' went with their pruned (dead) end.
+            .toEqual(['level_61 r0c7->r6c12', 'level_71 r0c6->r6c16']);
+        expect(deadSubRegions.map((d) => d.name)).toContain('level_61__r5c10');
         const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && !axeFree(x));
         expect(rest.filter((x) => !reclosingLevels.has(x.region))).toEqual([]);
         expect(rest.every((x) => x.oneWay)).toBe(true);

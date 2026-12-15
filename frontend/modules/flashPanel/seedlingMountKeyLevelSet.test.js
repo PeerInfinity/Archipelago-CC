@@ -55,9 +55,14 @@ const BASE = [
     ['frontend/presets/seedling_atlas/AP_1/AP_1_rules.json', 'd287026777994457', 'seedlingJsSave_88147be40519edef'],
     ['frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json', '112958cc5d97e6bc', 'seedlingJsSave_2082008aff958c93'],
     ['frontend/presets/seedling_atlas_location/AP_1/AP_1_rules.json', '20c0032352167969', 'seedlingJsSave_0f911d1fe45d1540'],
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '2c6375c56c8aa22a', 'seedlingJsSave_2e1a15006f9d3175'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'd2de91fee4a0092d', 'seedlingJsSave_9ad15930d2b4a5fd'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '6ddde78d6e2fa5a5', 'seedlingJsSave_51aebd12a5381a53'],
+    // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
+    //   the three rows over the playthrough atlas move (atlas id b0493f5c -> 69f8ecdd), measured with this module's own
+    //   `seedlingMountKey`; the other five hold.
+    // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava): the same three rows move
+    //   (atlas id 69f8ecdd -> 02902c68); the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '375471359e6719a9', 'seedlingJsSave_44a4be68fbd6d559'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'c8c0958fb03a5b75', 'seedlingJsSave_41f4577ca1db95d5'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '7813a2a961d4ef60', 'seedlingJsSave_f18d691eac9473cb'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

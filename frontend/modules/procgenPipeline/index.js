@@ -73,7 +73,7 @@ export function register(registrationApi) {
     registrationApi.registerEventBusPublisher('apworldEditor:loadRules');
     // ⛓ H5 — the panel subscribes to the hub's hand-off. The bus auto-registers
     // a subscriber intent on subscribe(); declaring it here as well is how
-    // `procgenLabPanel` spells the same thing, and it puts the event in the
+    // each Procgen Lab module (`procgenLab/registerLab.js`) spells the same thing, and it puts the event in the
     // module's registration record whether or not the panel is mounted.
     registrationApi.registerEventBusSubscriberIntent(PROCGEN_PIPELINE_LOAD_RULES);
 }

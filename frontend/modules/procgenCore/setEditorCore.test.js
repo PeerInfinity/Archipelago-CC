@@ -615,6 +615,28 @@ describe('⛓⛓⛓ the REPORT is a LIST, and it names the document the SUBSTRAT
         expect(rep.rows.at(-1).text).toMatch(/compileRegionAtlas REFUSED — no gridFor/);
     });
 
+    /**
+     * ⛓ lab-maze-export-worker (js-40 H3 (a), N1): an error carrying its OWN `reportWhy` is a substrate still working its
+     * rules out (or stopped) — a WARN row in its own words, and the doors say its why. Recognised by the own property,
+     * never by message: the same text without the property is an ordinary refusal, and an inherited `reportWhy` is not
+     * one either.
+     */
+    it('⛓ a compile that throws an error with its own `reportWhy` is a WARN row with that why, not a refusal', () => {
+        const pending = Object.assign(new Error('still working'), { reportWhy: 'wait for it' });
+        const rep = fakeReport({ rulesJsonOf: () => { throw pending; } });
+        expect(rep.rules).toBeNull();
+        expect(rep.download.rules).toEqual({ allowed: false, why: 'wait for it' });
+        expect(rep.rows.at(-1)).toEqual({ severity: 'warn', kind: 'compile', text: 'still working' });
+        // the same message WITHOUT the own property stays the ordinary refusal
+        const plain = fakeReport({ rulesJsonOf: () => { throw new Error('still working'); } });
+        expect(plain.rows.at(-1).text).toBe('compileRegionAtlas REFUSED — still working');
+        expect(plain.download.rules.why).toMatch(/does not compile/);
+        // an INHERITED reportWhy is not the substrate's own word
+        const inherited = Object.create(Object.assign(new Error('x'), { reportWhy: 'w' }));
+        const rep3 = fakeReport({ rulesJsonOf: () => { throw inherited; } });
+        expect(rep3.rows.at(-1).severity).toBe('error');
+    });
+
     it('⛓⛓ the atlas STRUCTURAL row is added whether the pass is CLEAN or not, and says when '
         + 'no schema was injected', () => {
         const clean = fakeReport({

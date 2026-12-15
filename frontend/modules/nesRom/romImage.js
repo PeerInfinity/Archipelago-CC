@@ -53,7 +53,31 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.5.0 (S4b): at most one ring slot applied a frame and one door cell repainted a frame, so a
     // burst of items (a reconnect's refill) no longer overruns the frame and loses a press. Same data
     // format and mirror. A 0.4.0 release overruns on a burst and is refused.
-    engine_version: ['0.5.0'],
+    // 0.6.0 (S6): the hud strip is gone; Start opens a pause menu with every held item kind (layout "menu",
+    // ⚖ the maintainer 2026-12-13 6fe6f0b0); the mirror's hud_slots byte (0x153) is menu_open now. Same data
+    // format. A 0.5.0 release draws the strip and has no menu: refused.
+    // 0.7.0 (S7, ⚖ the maintainer 2026-12-14 181d7db6 + 4f7f35ae): ITEM ACTIONS, data format 3: the facing (mailbox
+    // 0x28; the player's look per facing with the maze's tick), TURN (B + d-pad), USE (A: the selected action;
+    // Select: the next usable one), rocks a use breaks (per visit), a refused move turns the player; a 14-tall room
+    // scrolled up 8 px. The mirror gains facing, sel_action, broken and room_actions (0x154..0x15A). A 0.6.0 release
+    // reads data format 2 and has no item actions: refused.
+    // 0.8.0 (S8, ⚖ the maintainer 2026-12-14 31a25dc5): BLOCKS, SINKS AND BUTTONS, data format 4: walk and struck
+    // blocks, sinks that consume a block, hold and latch buttons whose tokens open gates (ROM-evaluated in both gate
+    // modes), per visit; their looks; a press during a push's redraw held and applied after the last cell. The mirror
+    // gains blocks, latched and push_hold (0x15B..0x16F); PRG-RAM gains the engine's state block. A 0.7.0 release
+    // reads data format 3 and has no blocks: refused.
+    // 0.9.0 (S9, ⚖ the maintainer 2026-12-14 bc3ffd02 + 31a25dc5; planner rulings 2026-12-14 Q1–Q5): the SHARED LEVEL
+    // WORLD, ENTRY GATES, DOORS and LATCH EVENTS, data format 5: a level's regions share one world (one room record, one
+    // visit; an owner map per cell); walking onto a cell another region owns is a crossing (CROSS_TAKEN, answered
+    // ARRIVE / STAY, a press meanwhile held: ⚖ the maintainer 2026-12-14 2400afbb); entry gates refuse a move by its
+    // direction; a latch's event item (sent by the host) keeps it down. The mirror gains pending_cross and cross_hold.
+    // A 0.8.0 release reads data format 4 and has none of these: refused.
+    // 0.10.0 (S10, ⚖ the maintainer 2026-12-15 92620a11 + 721b08af): SCROLLING, data format 6, 64 KiB of PRG: a room over
+    // one screen (features.js ROOM_LIMIT) is shown through a camera that keeps the player centred and stops at the
+    // room's edges, 4 frames a step; a press meanwhile is held and an item waits; a 15-wide room fills the picture; the
+    // room is drawn from a look table (a shorter blank). The mirror's blocks move to 0x174 as 16 x u16. A 0.9.0 release
+    // reads data format 5 and draws one screen: refused.
+    engine_version: ['0.10.0'],
     mapper: [4],
 });
 
@@ -69,7 +93,7 @@ export function checkEngineLayout(layout) {
         if (!K[f].includes(layout[f])) throw new Error(`${who}: unknown ${f} ${JSON.stringify(layout[f])} (known: ${K[f].join(', ')})`);
     }
     if (!K.mapper.includes(layout.board?.mapper)) throw new Error(`${who}: unknown board mapper ${layout.board?.mapper}`);
-    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board']) {
+    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board', 'menu']) {
         if (!layout[f]) throw new Error(`${who}: layout has no ${f} (not a BUILT engine.layout.json?)`);
     }
     for (const f of ['file_size', 'data_slot_file_offset', 'header_slot_file_offset', 'sha256']) {

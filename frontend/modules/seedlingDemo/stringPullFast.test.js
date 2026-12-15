@@ -144,7 +144,7 @@ describe('SP — the X-first corner sample decides these plans, so the fast arm 
     }
 });
 
-/** A fixture's staging, honest (`solveProgress.test.js`' shape). */
+/** A fixture's staging, honest (`solveProgress.slow.test.js`' shape). */
 function stagingOf(name, residue = null) {
     const base = stagingFromTape(loadTape(name));
     let seam = base.seam;

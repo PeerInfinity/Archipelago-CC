@@ -30,6 +30,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -42,8 +43,6 @@ async function main() {
     const { withArrowLaneCrossing } = await M('arrowLaneCrossing.js');
     const { PRE_SWORD_ITEMS, POST_SWORD_ITEMS, POST_SHIELD_ITEMS } = await M('procgenPalette.js');
 
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
     const has = (name) => process.argv.includes(`--${name}`);
 
     const LEVEL = 900;

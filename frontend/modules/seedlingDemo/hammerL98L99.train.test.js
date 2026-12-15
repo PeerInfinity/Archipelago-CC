@@ -36,6 +36,8 @@ import {
 } from './solverBot.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
+import { withPhasePartialPrefix } from './phasePartialPrefix.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -98,15 +100,17 @@ describe('hammer-phase L98-L99 — survey step 227 (L98, the Chest then the L99 
             hits: ['spinningaxe@128,64@t358', 'spinningaxe@128,64@t381'] });
     }, 120000);
 
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same refused
+    // stand-out (t358) and a clear kill, solved hitless in 557 t (not 576).
     it('LINE_STANCE ON + KILLLOCK_STANDOUT_GUARD: the axe-hit stand-out is refused by name, the next stance kills, '
-        + 'solved hitless', async () => {
+        + 'solved hitless', () => withWalkBladeArm(false, async () => {
         const g = await solveStep(227, { line: true, standOut: true });
         expect(g).toMatchObject({ ok: true, ticks: 576, hits: [], deaths: 0, level: 99 });
         const refused = g.standOut.filter((r) => r.verdict === 'refused');
         expect(refused.length).toBeGreaterThan(0);
         expect(refused[0].why).toMatch(/^spinningaxe@128,64 hits the player at run t358 /);
         expect(g.standOut.at(-1).verdict).toBe('clear');
-    }, 120000);
+    }), 120000);
 });
 
 describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the L28 flip + its guard)', () => {
@@ -126,12 +130,16 @@ describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the 
         // the guard held OFF: today's KILL_STANCE_SIGHT stance stands in the axe's sweep (the survey's 477 t / 1 hit)
         expect(replay(await solve(false))).toEqual({ ticks: 477, hits: ['spinningaxe@128,64@t367'], deaths: 0, level: 99 });
         // the defaults (guard ON): refused stand-outs, then a clear kill
-        expect(replay(await solve(true))).toEqual({ ticks: 537, hits: [], deaths: 0, level: 99 });
+        // ⛓ WBA-arm flip (WALK_BLADE_ARM ON by default): re-recorded 537 t -> 508 t, still hitless with no death (class p)
+        expect(replay(await solve(true))).toEqual({ ticks: 508, hits: [], deaths: 0, level: 99 });
     }, 240000);
 });
 
 describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () => {
-    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', async () => {
+    // ⛓ BEFORE pin: recorded with `PHASE_PARTIAL_PREFIX` OFF (it ships ON since the PHASE_PARTIAL_PREFIX flip). OFF, the
+    // PHASE arm keeps a partial stall that walks into `lavachain@80,64` and the run dies at t484; ON, that stall is refused
+    // before it is driven (the next row). The flip's own effect is measured by its sweeps and survey.
+    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', () => withPhasePartialPrefix(false, async () => {
         const off = await solveStep(228);
         expect(off.ok).toBe(false);
         expect(off.message).toMatch(/whether lavarunner lavarunner@176,64 is on screen at tick 496 depends on where inside/);
@@ -141,6 +149,14 @@ describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () =
             + 'lavachain@80,64 at t394, lavachain@80,64 at t414, lavachain@80,64 at t484)');
         expect(death.obstacle).toEqual({ kind: 'death', id: 'lavachain@80,64' });
         expect(death.deaths).toHaveLength(1);
+    }), 120000);
+
+    it('LINE_STANCE OFF at the defaults (PHASE_PARTIAL_PREFIX ON): the lavachain stall is refused before it is driven, '
+        + 'so the ladder refuses by name with no death', async () => {
+        const off = await solveStep(228);
+        expect(off.ok).toBe(false);
+        expect(off.message).toMatch(/the combat ladder is EXHAUSTED\. The corridor passes through danger at \(88\.4,86\.5\) — hazard:lavachain@80,64/);
+        expect(off.message).not.toMatch(/the player DIED/);
     }, 120000);
 
     it('LINE_STANCE ON: solved hitless, and the same plan with both new switches on', async () => {

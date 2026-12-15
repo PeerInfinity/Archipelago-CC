@@ -35,9 +35,12 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
+import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
 import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
+
+const MINI_PANELS_MODULE = 'miniPanels';
 
 export class PlaybackBotPanel {
     static moduleApis = null;
@@ -64,6 +67,7 @@ export class PlaybackBotPanel {
         this._miniChecks = null;
         this._miniChecksLine = null;
         this._onExpand = null;
+        this._miniButton = null;
 
         if (typeof document === 'undefined') {
             this.rootElement = null;
@@ -249,6 +253,37 @@ export class PlaybackBotPanel {
         if (this._miniExtras && this.rootElement && this.rootElement.lastChild !== this._miniExtras) {
             this.rootElement.appendChild(this._miniExtras);
         }
+        this._placeMiniButton();
+    }
+
+    /**
+     * ⤡ Mini — the full view's way into the mini view (⚖ the maintainer 2026-12-14: top-right, in every full view,
+     * a world loaded or not; hidden on mobile). It asks the miniPanels module, as Quick Launch's "Make mini" does;
+     * ⤢ in the mini row brings the full panel back. NOT IN THE DOM in the mini view, on the mobile layout (no mini
+     * row) or when this mode loads no miniPanels module — so a tutorial's optional click on it is skipped there
+     * rather than waiting on a hidden button (playbackBot.css hides it on mobile as well). Rides first in the root,
+     * re-placed after each render and each switch of view.
+     */
+    _placeMiniButton() {
+        if (!this.rootElement) return;
+        const setBotMini = centralRegistry.getPublicFunction?.(MINI_PANELS_MODULE, 'setBotMini');
+        const mobile = typeof document !== 'undefined' && Boolean(document.querySelector?.('.mobile-layout-container'));
+        if (this._mini || mobile || typeof setBotMini !== 'function') {
+            this._miniButton?.remove();
+            return;
+        }
+        if (!this._miniButton) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = MINI_BUTTON_CLASS;
+            button.textContent = MINI_BUTTON_TEXT;
+            button.title = MINI_BUTTON_TITLE;
+            button.addEventListener('click', () => {
+                centralRegistry.getPublicFunction?.(MINI_PANELS_MODULE, 'setBotMini')?.(true);
+            });
+            this._miniButton = button;
+        }
+        if (this.rootElement.firstChild !== this._miniButton) this.rootElement.prepend(this._miniButton);
     }
 
     onPanelShow() {}

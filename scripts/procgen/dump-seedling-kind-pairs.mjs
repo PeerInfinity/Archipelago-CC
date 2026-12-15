@@ -60,6 +60,7 @@ import { parseDashMode, dashModeNote } from './dashMode.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const DASH_MODE = parseDashMode(
@@ -78,10 +79,6 @@ const { generateSeedlingLevel, seedlingSkeletonSpec } =
 const { parseSkeleton } = await mod('frontend/modules/procgenCore/skeletonKinds.js');
 
 const argv = process.argv.slice(2);
-const arg = (name, dflt) => {
-    const hit = argv.find((a) => a.startsWith(`--${name}=`));
-    return hit === undefined ? dflt : hit.slice(name.length + 3);
-};
 const seedRange = (spec) => {
     const [a, b] = spec.split('-').map(Number);
     const out = [];

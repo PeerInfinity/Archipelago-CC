@@ -83,7 +83,7 @@ import { REPO, gateRoster } from './gateRoster.js';
 import { browserShardsRan } from './ciDocsOnly.js';
 import {
     findRun, gateLogs, gateVerdicts, jobLogById, parseGateLines, parseSummaries, runById,
-    runJobs, suiteJobs, sumSummaries,
+    runJobs, skippedSuiteRefusal, suiteJobs, sumSummaries,
 } from './ciSummary.js';
 import { readStandingValues } from './standingValues.js';
 
@@ -93,6 +93,9 @@ import { argvHelp } from './argvHelp.js';
 argvHelp(import.meta.url);
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+ */
 const arg = (n) => (args.find((a) => a.startsWith(`--${n}=`)) ?? '').slice(n.length + 3) || null;
 
 const wait = flag('wait');
@@ -243,7 +246,8 @@ if (!run) {
 const suiteArm = !GATE && !ALL_GATES;
 /**
  * ⛓⛓ ci-jsut-split — **THE SUITE IS A FAMILY OF JOBS, AND `--wait` WAITS ON
- * EVERY MEMBER.** Three `Vitest shard k/3` jobs and the `slow Vitest` job; the
+ * EVERY MEMBER.** The `Vitest shard k/N` jobs and the `slow Vitest shard k/N` jobs
+ * (one `slow Vitest` job before ⚖ the maintainer 2026-12-13); the
  * answer exists when ALL of them have concluded, and until then the reader
  * names the ones it is waiting on (fidelity-9's ask: never "pending", always
  * "pending ON WHAT").
@@ -270,7 +274,8 @@ while (run.status !== 'completed' && !jobDone()) {
         process.exit(3);
     }
     await new Promise((r) => setTimeout(r, 30_000));
-    run = findRun(sha);
+    /** ⛔ A NAMED run is re-read by its id: `findRun` would swap in the SHA's newest. */
+    run = RUN_ID ? runById(RUN_ID) : findRun(sha);
     if (suiteArm) suite = suiteJobs(runJobs(run));
 }
 /**
@@ -410,6 +415,10 @@ if (suite.layout === 'none') {
     console.error(`run ${run.databaseId} (${run.conclusion}) has no JavaScript Unit Tests job at all`);
     process.exit(4);
 }
+{
+    const refusal = skippedSuiteRefusal(run, suite);
+    if (refusal) { console.error(refusal.message); process.exit(refusal.exit); }
+}
 if (suite.missing.length) {
     console.error(`run ${run.databaseId} (${run.conclusion}) — the suite is INCOMPLETE, so no sum is `
         + `printed: ${suite.missing.join('; ')}. ⛔ A partial suite is never a smaller green one.`);
@@ -424,8 +433,9 @@ if (suite.layout === 'single') {
 } else {
     const read = (job) => ({ job, summary: parseSummaries(jobLogById(job.id))[0] });
     const shardRows = suite.shards.map((s) => read(s.job));
-    const slowRow = read(suite.slow);
-    const blank = [...shardRows, slowRow].filter((r) => !r.summary);
+    /** ⚖ the maintainer 2026-12-13: the slow tier is k/N shards now; a pre-B run has the one job. */
+    const slowRows = suite.slowShards.length ? suite.slowShards.map((s) => read(s.job)) : [read(suite.slow)];
+    const blank = [...shardRows, ...slowRows].filter((r) => !r.summary);
     if (blank.length) {
         console.error(`run ${run.databaseId} (${run.conclusion}) — no vitest summary in the log of `
             + `${blank.map((r) => `"${r.job.name}" (${r.job.conclusion ?? r.job.status})`).join(', ')}`
@@ -434,8 +444,8 @@ if (suite.layout === 'single') {
         process.exit(4);
     }
     unit = sumSummaries(shardRows.map((r) => r.summary));
-    slow = slowRow.summary;
-    members = [...shardRows, slowRow].map((r) => ({ name: r.job.name, status: r.job.status,
+    slow = sumSummaries(slowRows.map((r) => r.summary));
+    members = [...shardRows, ...slowRows].map((r) => ({ name: r.job.name, status: r.job.status,
         conclusion: r.job.conclusion, files: r.summary.files, tests: r.summary.tests }));
 }
 /** ⛓ The family's worst conclusion — `success` only when every member's is. */
@@ -443,7 +453,7 @@ const RANK = ['success', 'neutral', null, 'skipped', 'cancelled', 'timed_out', '
 const worst = suite.family.map((j) => j.conclusion)
     .reduce((w, c) => (RANK.indexOf(c) > RANK.indexOf(w) ? c : w), 'success');
 const unitJob = { name: suite.layout === 'single' ? suite.single.name
-    : `JavaScript Unit Tests (${suite.shards.length} Vitest shards + slow)`,
+    : `JavaScript Unit Tests (${suite.shards.length} Vitest shards + ${suite.slowShards.length ? `${suite.slowShards.length} slow shards` : 'slow'})`,
 status: suite.pending.length ? 'in_progress' : 'completed',
 conclusion: suite.pending.length ? null : worst };
 
