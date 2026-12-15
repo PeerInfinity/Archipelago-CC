@@ -544,7 +544,8 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
 - **`install_json_tools.py`** - End-to-end installation test script. Verifies that JSON Tools can be
   installed from scratch into a fresh Archipelago clone and that the resulting installation works
   correctly. Not intended for end users — this is a developer tool for testing the installation
-  pipeline. It clones Archipelago, creates a venv, downloads and runs the JSON Tools installer,
+  pipeline. It clones Archipelago (by default at the release the JSON Tools source is synced to; see
+  `--ap-ref`), creates a venv, downloads and runs the JSON Tools installer,
   sets up the dev environment, optionally applies ROM-less patches, and runs verification tests.
 
   ```bash
@@ -571,6 +572,7 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   | `--target-dir DIR` | Installation directory (default: `./archipelago-json-tools`) |
   | `--patch-mode MODE` | `monkey` (default, runtime patching) or `none` |
   | `--romless` | Apply ROM-less patches (enables ALTTP and other ROM-based game testing) |
+  | `--ap-ref REF` | Archipelago ref to clone. Default `synced`: the tag named by `Utils.__version__` on the branch the apworld comes from (refused by name if upstream has no such tag). `latest` = the newest ArchipelagoMW release; a tag, branch or commit is cloned as given (`main` = upstream's development branch). Applies only to a new clone (`--fresh`). |
   | `--fresh` | Delete existing target directory before cloning |
   | `--test MODE` | `auto` (default: ALTTP if --romless, else Adventure), `adventure`, `alttp`, or `none` |
   | `--all` | Install all components (frontend, presets, docs, etc.) |

@@ -72,6 +72,9 @@ class RomlessPatchResult:
     patched_worlds: List[str] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    # True when no ROM-less patch set exists for the AP version: the install
+    # must fail by name rather than continue without the patches.
+    missing_snapshot: bool = False
 
 
 def get_file_hash(filepath: Path) -> str:
@@ -122,6 +125,32 @@ def get_romless_patches_dir(version: str) -> Optional[Path]:
         return patches_dir
 
     return None
+
+
+def available_romless_versions() -> List[str]:
+    """AP versions this install has ROM-less patch sets for, oldest first."""
+    patches_root = Path(local_path()) / "json_tools_patches"
+    if not patches_root.exists():
+        return []
+    versions = [p.name for p in patches_root.iterdir()
+                if p.is_dir() and (p / "romless").is_dir()]
+
+    def key(v: str):
+        return tuple(int(x) if x.isdigit() else -1 for x in v.split("-")[0].split("."))
+    return sorted(versions, key=key)
+
+
+def missing_romless_patches_message(version: str) -> str:
+    """The refusal shown when no ROM-less patch set exists for ``version``."""
+    available = available_romless_versions()
+    listed = ", ".join(available) if available else "none"
+    return (
+        f"No ROM-less patches for Archipelago {version}. "
+        f"This JSON Tools install has ROM-less patches for: {listed}. "
+        f"ROM-less patches are made for one Archipelago version, and another "
+        f"version's patches would break worlds, so none were applied. Use an "
+        f"Archipelago version listed here, or install without ROM-less patches."
+    )
 
 
 def load_romless_manifest(patches_dir: Path) -> Optional[Dict]:
@@ -407,11 +436,8 @@ def apply_romless_patches(
     patches_dir = get_romless_patches_dir(version)
     if patches_dir is None:
         result.success = False
-        result.errors.append(
-            f"ROM-less patches not found for AP version {version}. "
-            f"Regenerate them with scripts/build/generate_romless_patches.py "
-            f"and install the 'ROM-less Generation Patches' component."
-        )
+        result.missing_snapshot = True
+        result.errors.append(missing_romless_patches_message(version))
         return result
 
     # Load manifest

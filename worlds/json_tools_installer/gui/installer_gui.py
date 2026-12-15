@@ -744,11 +744,14 @@ For more information, see the README.md file."""
                     self.installer_config.patches.method = "none"
 
                 # Apply ROM-less patches if checkbox is checked
+                romless_refusal = None
                 if self.apply_romless_patches_prop and "romless_patches" in components:
                     self.update_status("Applying ROM-less patches...")
                     self.update_progress(90)
                     romless_result = apply_romless_patches(self.installer_config)
-                    if not romless_result.success:
+                    if romless_result.missing_snapshot:
+                        romless_refusal = "; ".join(romless_result.errors)
+                    elif not romless_result.success:
                         install_warnings.append(f"ROM-less patch issues: {romless_result.errors}")
 
                 # Configure export settings in host.yaml
@@ -767,7 +770,8 @@ For more information, see the README.md file."""
                         )
 
                 self.update_progress(100)
-                self.update_status("Installation complete!")
+                if not romless_refusal:
+                    self.update_status("Installation complete!")
 
                 # Get commit hash
                 commit_hash = get_latest_commit_hash(source)
@@ -775,6 +779,14 @@ For more information, see the README.md file."""
                 # Update config
                 from ..config import update_installation_info
                 update_installation_info(self.installer_config, version, components, commit_hash)
+
+                if romless_refusal:
+                    self.update_status("Installation failed")
+                    self.show_message(
+                        "Error",
+                        f"Installation failed: {romless_refusal}\n\n"
+                        "The JSON Tools components were installed; Uninstall removes them.")
+                    return
 
                 summary = "JSON Tools installed successfully!\n\nComponents are ready to use."
                 if install_warnings:

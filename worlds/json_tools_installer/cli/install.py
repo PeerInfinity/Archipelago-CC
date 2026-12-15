@@ -274,7 +274,10 @@ def do_install(
             print("\n  [INFO] No patching selected, skipping patch application.")
             config.patches.method = "none"
 
-    # Apply ROM-less patches if requested
+    # Apply ROM-less patches if requested. A missing patch set for this AP
+    # version fails the install by name (after the bookkeeping below, so the
+    # extracted components stay uninstallable).
+    romless_refusal = None
     if apply_romless:
         if "romless_patches" not in components:
             print("\n  [WARN] --apply-romless-patches requires --romless-patches component to be downloaded.")
@@ -287,6 +290,9 @@ def do_install(
                     print(f"  [OK] Applied ROM-less patches to {len(romless_result.patched_worlds)} files")
                     for f in romless_result.patched_worlds:
                         print(f"    - {f}")
+            elif romless_result.missing_snapshot:
+                romless_refusal = "; ".join(romless_result.errors)
+                print(f"  [ERROR] {romless_refusal}")
             else:
                 print("  [WARN] ROM-less patching issues:")
                 for error in romless_result.errors:
@@ -305,6 +311,12 @@ def do_install(
 
     # Update config
     update_installation_info(config, version, components, commit_hash)
+
+    if romless_refusal:
+        print_header("Installation Failed")
+        print(f"  {romless_refusal}")
+        print("  The JSON Tools components were installed; uninstall removes them.")
+        return False
 
     print_header("Installation Complete")
     print("  JSON Tools has been installed successfully!")
