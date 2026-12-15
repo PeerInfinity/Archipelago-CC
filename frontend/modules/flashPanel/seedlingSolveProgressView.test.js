@@ -1545,7 +1545,7 @@ describe('⛓ PANEL LAYOUT — the progress line under the game', () => {
 // Solver section's default view, wired as the panel wires them: the feed hears a live AND an ahead service; the chain's
 // events reach `onAheadEvent`. Before the slice an adoption left the previous room's solve shown.
 describe('⛓ UI HANDOVER — the view at a crossing', () => {
-    function handoverSetup({ room = { level: 39 } } = {}) {
+    function handoverSetup({ room = { level: 39 }, getRoom = () => null } = {}) {
         const { doc } = recordingDocument();
         const prev = globalThis.document;
         globalThis.document = doc;
@@ -1559,9 +1559,14 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
         const live = make(false);
         const ahead = make(true);
         let services = [live, ahead];
-        const watch = new SolveWatchView({ now: () => 0, frame: (fn) => frames.push(fn), getRoomLevel: () => room.level });
-        const view = new SolveProgressView({ getServices: () => services, now: () => 0, frame: (fn) => frames.push(fn),
-            onState: (state, handover) => watch.update(state, handover), onTick: () => watch.tick() });
+        const facts = { chain: null, liveBusy: null, aheadBusy: null };
+        let view = null;
+        const watch = new SolveWatchView({ now: () => 0, frame: (fn) => frames.push(fn), getRoomLevel: () => room.level,
+            getRoom, getLine: () => view.lineText(), getPosition: () => view.position(), onHold: (held) => view.setHeld(held) });
+        const line = new SolveProgressLine({ now: () => 0, frame: (fn) => frames.push(fn), getAhead: () => view.position()?.short ?? '' });
+        view = new SolveProgressView({ getServices: () => services, now: () => 0, frame: (fn) => frames.push(fn),
+            getFacts: () => ({ ...facts, roomLevel: room.level }), onState: (state) => watch.update(state),
+            onSolver: (state) => line.update(state), onObserve: (state) => watch.observe(state), onTick: () => { line.tick(); watch.tick(); } });
         view.setMode('always');
         watch.setVisible(true);
         const run = () => { while (frames.length) frames.shift()(); };
@@ -1569,44 +1574,128 @@ describe('⛓ UI HANDOVER — the view at a crossing', () => {
             segment: { index: 0, pass: 'dashless', outcome: final ? 'solved' : 'running' },
             ...(final ? { best: { ok: true, ticks: 508, pass: 'dashless' } } : {}) });
         return {
-            view, watch, live, ahead, room, run, snap,
+            view, watch, line, facts, live, ahead, room, run, snap,
             setServices(list) { services = list; },
             restore() { view.close(); globalThis.document = prev; },
         };
     }
 
-    it('ADOPTED: the section switches to the ahead solve, with the line above the headline; the old behaviour (keep the live solve) is refused', () => {
+    const goals = [{ level: 39, kind: 'exit' }, { level: 40, kind: 'exit' }, { level: 46, kind: 'location' }];
+    const chain = (...statuses) => ({ goals, state: 'solving', stopReason: null,
+        entries: statuses.map((status, index) => ({ index, status, level: goals[index].level })) });
+
+    it('FOLLOWING: the ahead solve is shown while it runs; the button holds the bot\'s room and lets go; the line under the game never holds', () => {
         const t = handoverSetup();
         try {
             t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
-            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 1, false), final: false });
-            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 2, true), final: true });
+            Object.assign(t.facts, { chain: chain('ready', 'ready', 'solving'), liveBusy: false, aheadBusy: true });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(46, 1, false), final: false });
             t.run();
-            expect(t.view.state.request.level).toBe(39);   // an ahead note alone changes nothing shown
-            expect(t.watch.source.style.display).toBe('none');
-            t.room.level = 40;
-            t.view.onAheadEvent({ type: 'adopted', level: 40, solveId: 5, fromLevel: 39, inFlight: false, ticks: 508 });
+            expect(t.watch.position.textContent).toBe('1 level ahead of the bot (bot in level 39). Solving level 46 now.');
+            expect(t.watch.headline.textContent).toMatch(/^Planning a route on level 46 /);
+            expect(t.line.text.textContent).toMatch(/^1 ahead · Planning a route on level 46 /);
+            expect(t.watch.holdButton.textContent).toBe('Show the bot\'s level');
+            t.watch.setHeld(true);
             t.run();
-            expect(t.view.state.request.level).toBe(40);
-            expect(t.watch.state.request.level).toBe(40);
-            expect(t.watch.source.textContent).toBe('Solved ahead while the bot was in level 39.');
-            expect(t.watch.source.style.display).toBe('');
+            expect(t.watch.holdButton.textContent).toBe('Follow the solver');
             expect(t.watch.headline.textContent).toMatch(/^✓ Solved/);
+            expect(t.watch.state.request.level).toBe(39);
+            expect(t.watch.position.textContent).toBe('1 level ahead of the bot (bot in level 39). Solving level 46 now.');
+            expect(t.line.text.textContent).toMatch(/^1 ahead · Planning a route on level 46 /);
+            // held: a later ahead note moves the line under the game only
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(46, 2, true), final: true });
+            t.facts.aheadBusy = false;
+            t.run();
+            expect(t.watch.state.request.level).toBe(39);
+            expect(t.line.text.textContent).toMatch(/^1 ahead · ✓ Solved/);
+            t.watch.setHeld(false);
+            t.run();
+            expect(t.watch.state.request.level).toBe(46);
+            expect(t.watch.source.textContent).toBe('Last solve: level 46. Nothing is being solved now.');
+            expect(t.watch.holdButton.textContent).toBe('Show the bot\'s level');
         } finally { t.restore(); }
     });
 
-    it('NONE: the room moved on with no new solve → "This is level 39\'s solve. Level 40 has no solve yet." on the next tick', () => {
+    it('the headline names the solve\'s OWN room, not its request\'s boot level (a continuation), so it agrees with the first line', () => {
+        const t = handoverSetup();
+        try {
+            Object.assign(t.facts, { chain: chain('ready', 'ready', 'solving'), liveBusy: false, aheadBusy: true });
+            t.view.onAheadEvent({ type: 'solving', index: 2, level: 46, solveId: 5, fromLevel: 39 });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(39, 1, false), final: false });
+            t.run();
+            expect(t.watch.headline.textContent).toMatch(/^Planning a route on level 46 /);
+            expect(t.watch.position.textContent).toContain('Solving level 46 now.');
+        } finally { t.restore(); }
+    });
+
+    it('HELD, adopted and "no solve yet": the texts of 2026-12-14 (T1, T2)', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 1, true), final: true });
+            t.watch.setHeld(true);
+            t.room.level = 40;
+            t.watch.tick();
+            expect(t.watch.source.textContent).toBe('This is level 39\'s solve. Level 40 has no solve yet.');
+            t.view.onAheadEvent({ type: 'adopted', level: 40, solveId: 5, fromLevel: 39, inFlight: false, ticks: 508 });
+            t.run();
+            expect(t.watch.state.request.level).toBe(40);
+            expect(t.watch.source.textContent).toBe('Solved ahead while the bot was in level 39.');
+        } finally { t.restore(); }
+    });
+
+    it('NO CHAIN (the Flash version): no first line, no button; an empty line takes no room', () => {
         const t = handoverSetup();
         try {
             t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
             t.run();
+            expect(t.watch.positionRow.style.display).toBe('none');
             expect(t.watch.source.style.display).toBe('none');
-            t.room.level = 40;
-            t.watch.tick();
-            expect(t.watch.source.textContent).toBe('This is level 39\'s solve. Level 40 has no solve yet.');
-            t.live.emit({ solveId: 8, snapshot: t.snap(40, 1, false), final: false });
+            expect(t.line.text.textContent).toMatch(/^✓ Solved/);
+        } finally { t.restore(); }
+    });
+
+    it('STEADY: with a chain the empty rows keep their height, and the map box keeps the tallest room\'s for a moment', () => {
+        const t = handoverSetup();
+        try {
+            t.facts.chain = chain('ready', 'solving');
+            t.facts.aheadBusy = true;
+            const tiles = (level, rows) => ({ level, cols: 10, rows, cells: [] });
+            t.ahead.emit({ solveId: 1, snapshot: { ...t.snap(40, 1, false), tiles: tiles(40, 20) }, final: false });
             t.run();
-            expect(t.watch.source.style.display).toBe('none');
+            const tall = t.watch.mapBox.style.minHeight;
+            expect(parseInt(tall, 10)).toBeGreaterThan(100);
+            t.ahead.emit({ solveId: 2, snapshot: { ...t.snap(46, 1, false), tiles: tiles(46, 5) }, final: false });
+            t.run();
+            expect(t.watch.mapBox.style.minHeight).toBe(tall);
+            t.ahead.emit({ solveId: 3, snapshot: t.snap(46, 1, false), final: false });   // no tiles yet
+            t.run();
+            expect(t.watch.mapBox.style.display).toBe('');
+            expect(t.watch.mapBox.style.minHeight).toBe(tall);
+            expect(t.watch.source.style.display).toBe('');
+            expect(t.watch.source.style.minHeight).toBe('1.35em');
+            t.watch.now = () => 10000;
+            t.watch.tick();
+            expect(t.watch.mapBox.style.minHeight).toBe('0px');
+        } finally { t.restore(); }
+    });
+
+    it('THE CAPTION: only over a drawn room the bot is not in', () => {
+        const world = { width: 10, height: 5, tiles: [], solids: [], objectSolids: [], teleporters: [] };
+        const t = handoverSetup({ getRoom: () => world });
+        try {
+            t.facts.chain = chain('ready', 'solving');
+            t.ahead.emit({ solveId: 1, snapshot: { ...t.snap(46, 1, false), tiles: { level: 46, cols: 10, rows: 5, cells: [] } }, final: false });
+            t.run();
+            expect(t.watch.caption.textContent).toBe('Level 46 as it first loads (the bot is in level 39).');
+            t.room.level = 46;
+            t.watch.tick();
+            expect(t.watch.caption.textContent).toBe('');
+            t.room.level = 39;
+            t.watch.getRoom = () => null;   // the wasm page: no tiles
+            t.watch._invalidate();
+            t.run();
+            expect(t.watch.caption.textContent).toBe('');
         } finally { t.restore(); }
     });
 

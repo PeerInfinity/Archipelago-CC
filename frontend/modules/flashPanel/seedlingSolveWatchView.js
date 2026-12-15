@@ -1,7 +1,8 @@
 /**
  * flashPanel/seedlingSolveWatchView — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11):
  * **THE SOLVER SECTION'S DEFAULT VIEW**, for someone watching the bot play. The model is `seedlingSolveWatch.js`;
- * this file only draws. Top to bottom (the design's items 1–7):
+ * this file only draws. Top to bottom (the design's items 1–7), under ⛓ FOLLOW THE SOLVER's two lines (how far ahead the
+ * solver is, with the button "Show the bot's level"; then what is shown, when that needs saying: `seedlingSolveHandover.js`):
  *
  *  1. the HEADLINE sentence, coloured by phase (running cyan, solved green, gave up orange), and its sub-line;
  *  2. the PASS STEPPER (done / now / not tried / failed);
@@ -21,13 +22,15 @@
  */
 
 import {
-    effortOf, emptyWatch, goalTileOf, headlineOf, mapRoutesOf, observeWatch, passStepsOf, roomOf, tryingNowOf,
+    createWatchMemories, effortOf, emptyWatch, goalTileOf, headlineOf, mapRoutesOf, passStepsOf, roomOf, tryingNowOf,
     watchPhase, whyOf,
 } from './seedlingSolveWatch.js';
 import { tileIndex, tileShade } from './seedlingSolveProgress.js';
-import { handoverLine } from './seedlingSolveHandover.js';
+import { HANDOVER_TEXTS } from './seedlingSolveHandover.js';
 
 const MAP_WIDTH = 288;
+/** How long the map keeps the tallest room's height after a smaller one is drawn (ms): short solves step room to room. */
+export const MAP_HEIGHT_HOLD_MS = 3000;
 const MAP_BACKGROUND = '#0a0a0a';
 const ACCENT = '#e94560';
 export const PHASE_COLOURS = Object.freeze({ none: '#aaa', running: '#4fc3f7', solved: '#4caf7a', 'gave-up': '#ff8c1a' });
@@ -80,12 +83,20 @@ export class SolveWatchView {
      * @param {() => number} [o.now]
      * @param {(fn: () => void) => void} [o.frame]
      * @param {() => ?number} [o.getRoomLevel]  ⛓ UI HANDOVER — the level the bot is in now (null = not known)
+     * @param {() => string} [o.getLine]  ⛓ FOLLOW THE SOLVER — the line under the first one ('' = none)
+     * @param {() => ?{text: string}} [o.getPosition]  the first line (`solverPosition`); null = no chain: no line, no button
+     * @param {(held: boolean) => void} [o.onHold]  the button: hold the section on the bot's room, or follow the solver
      */
-    constructor({ details = null, getRoom = () => null, now = () => Date.now(), frame = nextFrame, getRoomLevel = () => null } = {}) {
+    constructor({ details = null, getRoom = () => null, now = () => Date.now(), frame = nextFrame, getRoomLevel = () => null,
+        getLine = () => '', getPosition = () => null, onHold = () => {}, memories = createWatchMemories() } = {}) {
         this.getRoom = getRoom;
         this.getRoomLevel = getRoomLevel;
-        /** ⛓ UI HANDOVER — the handover's `info` with the state (`seedlingSolveHandover.js`), for the line above the headline. */
-        this.handover = null;
+        this.getLine = getLine;
+        this.getPosition = getPosition;
+        this.onHold = onHold;
+        this.held = false;
+        this.memories = memories;
+        this._mapHold = { height: 0, until: 0 };
         this.now = now;
         this.scheduleRender = frame;
         this.state = null;
@@ -106,7 +117,18 @@ export class SolveWatchView {
         this.element = el('div', 'margin-top:6px;font-size:12px;background:#111;border:1px solid #333;border-radius:4px;'
             + 'padding:8px;display:flex;flex-direction:column;gap:6px;');
         this.element.className = 'flash-panel-solve-watch';
-        // ⛓ UI HANDOVER — ONE line above the headline: an ahead solve shown, a discarded ahead plan, another room's solve
+        // ⛓ FOLLOW THE SOLVER — the first row: how far ahead the solver is, and the button. Two text lines are kept for it,
+        // and the button has one width for both labels, so nothing below moves while short solves step room to room
+        this.positionRow = el('div', 'display:none;align-items:flex-start;gap:8px;');
+        this.positionRow.className = 'flash-panel-solve-position-row';
+        this.position = el('div', `${SANS}flex:1 1 auto;min-width:0;min-height:2.7em;line-height:1.35;color:#ddd;font-size:12.5px;`);
+        this.position.className = 'flash-panel-solve-position';
+        this.holdButton = el('button', 'flex:0 0 auto;min-width:142px;font-size:11.5px;', HANDOVER_TEXTS.buttonHold);
+        this.holdButton.type = 'button';
+        this.holdButton.className = 'flash-panel-solve-hold';
+        this.holdButton.addEventListener('click', () => this.setHeld(!this.held));
+        this.positionRow.append(this.position, this.holdButton);
+        // ⛓ UI HANDOVER — ONE line above the headline: a discarded ahead plan, a solve the bot waits for, the last solve
         this.source = el('div', `${SANS}color:#9aa0a8;font-size:12px;font-style:italic;display:none;`);
         this.source.className = 'flash-panel-solve-source';
         this.headline = el('div', `${SANS}font-size:14px;font-weight:600;line-height:1.35;color:${PHASE_COLOURS.none};`);
@@ -157,14 +179,16 @@ export class SolveWatchView {
         this.mapBox.append(this.roomCanvas, this.overlay);
         this.legend = el('div', 'color:#9aa0a8;font-size:10.5px;');
         this.legend.className = 'flash-panel-solve-legend';
+        this.caption = el('div', `${SANS}color:#9aa0a8;font-size:11.5px;display:none;`);
+        this.caption.className = 'flash-panel-solve-map-caption';
         // developer details: the developer view's element, as it is
         this.details = el('details', 'border-top:1px solid #2a2d33;padding-top:6px;');
         this.details.className = 'flash-panel-solve-details';
         const summary = el('summary', 'cursor:pointer;color:#9aa0a8;font-size:11.5px;', 'Developer details');
         this.details.append(summary);
         if (details) this.details.append(details);
-        this.element.append(this.source, this.headline, this.sub, this.steps, this.nowLine, this.whyBox, this.bar, this.barCap,
-            this.mapBox, this.legend, this.details);
+        this.element.append(this.positionRow, this.source, this.headline, this.sub, this.steps, this.nowLine, this.whyBox, this.bar, this.barCap,
+            this.mapBox, this.caption, this.legend, this.details);
         this.render();
     }
 
@@ -178,14 +202,25 @@ export class SolveWatchView {
     }
 
     /** An accepted note's state (the developer view's `onState`): the memory at once, the drawing at the next frame. */
-    update(state, handover = null) {
+    update(state) {
         this.state = state;
-        this.handover = handover;
-        this.memory = observeWatch(this.memory, state, this.now());
+        this.memory = this.memories.observe(state, this.now());
         this.stats.updates += 1;
         const d = this.element.dataset;
         d.phase = watchPhase(state);
         d.solveId = String(state?.solveId ?? '');
+        this._invalidate();
+    }
+
+    /** ⛓ FOLLOW THE SOLVER — an accepted note of ANY solve: its memory, so a solve shown later has its passes. */
+    observe(state) { this.memories.observe(state, this.now()); }
+
+    /** ⛓ FOLLOW THE SOLVER — the button (kept in memory only: a reloaded page follows). */
+    setHeld(held) {
+        this.held = held === true;
+        this._text(this.holdButton, this.held ? HANDOVER_TEXTS.buttonFollow : HANDOVER_TEXTS.buttonHold);
+        this.holdButton.dataset.held = String(this.held);
+        this.onHold(this.held);
         this._invalidate();
     }
 
@@ -207,21 +242,54 @@ export class SolveWatchView {
 
     /** ⛓ UI HANDOVER — the line above the headline for the state and the room now ('' = none). */
     sourceText() {
-        let room = null;
-        try { room = this.getRoomLevel(); } catch { room = null; }
-        return handoverLine(this.handover, this.state, Number.isInteger(room) ? room : null);
+        try { return this.getLine() || ''; } catch { return ''; }
     }
 
-    /** ⛓ UI HANDOVER — the room can change with no note (the feed's once-a-second tick): redraw the line only. */
+    _roomNow() {
+        let room = null;
+        try { room = this.getRoomLevel(); } catch { room = null; }
+        return Number.isInteger(room) ? room : null;
+    }
+
+    /** ⛓ UI HANDOVER — the room can change with no note (the feed's once-a-second tick): redraw the lines only. */
     tick() {
         if (!this.visible) return;
         this._renderSource();
+        this._renderCaption();
+        this._holdMapHeight(this._mapHeight ?? 0);
     }
 
     _renderSource() {
-        const text = this.sourceText();
-        this._text(this.source, text);
-        this.source.style.display = text ? '' : 'none';
+        let position = null;
+        try { position = this.getPosition() ?? null; } catch { position = null; }
+        /** With a chain the rows under the first line keep their height when they have nothing to say (no flicker). */
+        this._steady = position !== null;
+        this.positionRow.style.display = position ? 'flex' : 'none';
+        this._text(this.position, position?.text ?? '');
+        this._row(this.source, this.sourceText());
+    }
+
+    /** A one-line row: hidden when empty, or (with a chain) blank at its own height. */
+    _row(node, text) {
+        this._text(node, text);
+        node.style.display = text || this._steady ? '' : 'none';
+        node.style.minHeight = this._steady ? '1.35em' : '';
+    }
+
+    /** ⛓ FOLLOW THE SOLVER — a room the bot is not in is drawn from its level data: the caption says so. */
+    _renderCaption() {
+        const room = this._roomNow();
+        const other = !!this._room && this.mapBox.style.display !== 'none' && Number.isInteger(this._mapLevel)
+            && room !== null && room !== this._mapLevel;
+        this._row(this.caption, other ? HANDOVER_TEXTS.mapCaption(this._mapLevel, room) : '');
+    }
+
+    /** The map's box keeps the tallest height of the last moments, so a run of short solves does not move what is under it. */
+    _holdMapHeight(height) {
+        const at = this.now();
+        if (height >= this._mapHold.height || at >= this._mapHold.until) this._mapHold = { height, until: at + MAP_HEIGHT_HOLD_MS };
+        const px = this._steady ? `${this._mapHold.height}px` : '';
+        if (this.mapBox.style.minHeight !== px) this.mapBox.style.minHeight = px;
     }
 
     render() {
@@ -232,20 +300,22 @@ export class SolveWatchView {
         this._text(this.headline, h.head);
         this.headline.style.color = PHASE_COLOURS[h.phase];
         this.headline.dataset.phase = h.phase;
-        this._text(this.sub, h.sub);
-        this.sub.style.display = h.sub ? '' : 'none';
+        this._row(this.sub, h.sub);
         this._renderSteps(passStepsOf(s, this.memory));
         const now = tryingNowOf(s);
         if (now) {
             this._text(this.nowWhat, now.what);
             this._text(this.nowWhere, now.where);
             this.nowLine.style.display = '';
+            this.nowLine.style.visibility = '';
         } else {
-            this.nowLine.style.display = 'none';
+            this.nowLine.style.display = this._steady ? '' : 'none';
+            this.nowLine.style.visibility = 'hidden';
         }
         this._renderWhy(whyOf(s, this.memory));
         this._renderEffort(effortOf(s, this.memory), h.phase);
         this._renderMap(h.phase);
+        this._renderCaption();
     }
 
     _renderSteps(steps) {
@@ -301,18 +371,29 @@ export class SolveWatchView {
         const snap = this.state?.snapshot ?? null;
         const tiles = snap?.tiles && snap.tiles.cols && snap.tiles.rows ? snap.tiles : null;
         const level = tiles?.level ?? snap?.segment?.level ?? null;
+        this._mapLevel = level;
         const room = this._roomFor(level);
         const cols = tiles?.cols ?? room?.cols ?? 0;
         const rows = tiles?.rows ?? room?.rows ?? 0;
         if (!cols || !rows) {
-            this.mapBox.style.display = 'none';
+            // with a chain the box stays (blank) while its height is held: the first note of a solve has no tiles yet
+            this._mapHeight = 0;
+            this._holdMapHeight(0);
+            const blank = this._steady && this._mapHold.height > 0;
+            this.mapBox.style.display = blank ? '' : 'none';
+            this.roomCanvas.style.visibility = 'hidden';
+            this.overlay.style.visibility = 'hidden';
             this._text(this.legend, snap ? 'no map yet (nothing previewed)' : '');
             return;
         }
         this.mapBox.style.display = '';
+        this.roomCanvas.style.visibility = '';
+        this.overlay.style.visibility = '';
         const px = this._cellPx(cols);
         const w = cols * px;
         const hgt = rows * px;
+        this._mapHeight = hgt + 2;
+        this._holdMapHeight(this._mapHeight);
         // the room layer: redrawn only when the room or the map's size changes (a resize clears a canvas)
         const roomKey = `${level}:${cols}x${rows}@${px}:${room ? 'room' : 'none'}`;
         if (roomKey !== this._roomKey || this._roomDrawnFor !== room) {
