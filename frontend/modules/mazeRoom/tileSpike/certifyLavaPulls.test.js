@@ -145,7 +145,6 @@ describe('chained pulls are refused by name, and no level of the whole game has 
  * races sit one step further out, by the same first-range-entered rule: (6,5) yields (8,3) → (8,4) to (9,6), (9,3) yields
  * (11,5) → (10,5) to (9,6), and (9,6) yields the lava step (7,8) → (7,7) to (6,5).
  */
-const L78_ARM_PRIME = 'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false';
 describe('L78: the step into two discs goes to the disc entered first', () => {
     const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_77', 'level_78', 'level_79'] }).text);
     const pp = payloadOf(RULES, 'level_78');
@@ -172,21 +171,26 @@ describe('L78: the step into two discs goes to the disc entered first', () => {
         // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going (Recommended)"): Rule K's ARM' drops the Wand on the
         //   two-body pinch rows into r8c8 (a per-ROW term), while the tiles keep K's per-cell Wand: exactly this one problem,
         //   and it must stay an EXPLAINED one (the derived-rules probe's EXPLAINED_PROBLEMS), never an unchecked one.
-        expect(native.problems).toEqual([L78_ARM_PRIME]);
-        expect(EXPLAINED_PROBLEMS.some((x) => L78_ARM_PRIME.startsWith(`${x.label} holding`))).toBe(true);
+        // tile-dead-prune: that one problem was 'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false';
+        //   r8c8 was a dead sub-region (pruned), so the row and its EXPLAINED_PROBLEMS entry left together: L78 certifies with
+        //   no problem at all, and no explanation names an L78 row.
+        expect(native.problems).toEqual([]);
+        expect(EXPLAINED_PROBLEMS.filter((x) => x.label.startsWith('level_78__'))).toEqual([]);
         expect(native.accepted).toEqual([]);
         // ⛓ rules-lavatrap-neck (rule T): (6,5)'s disc seals the L77 <-> L79 neck and only the Spear kills it from outside its
         //   reach, so the Sword arm leaves the crossing both ways (was [["Dark Suit"],["Ghost Spear"],["Progressive Sword"]]).
         // ⛓ rules-k-pursuit-resume (rule K + (b)): the neck also crosses the lavarunners' leash cuts, so the suit pays the
         //   kill-lock arm beside T's gate (was [["Dark Suit"],["Ghost Spear"]]); the Spear pays both. And with the line-cut
         //   pull disc the one-cell r6c11 derives from r0c16 without the suit (the pull-disc nit, resolved).
+        // tile-dead-prune: the r0c16 -> r6c11 row (the pull-disc nit) left with r6c11, a dead sub-region (pruned); L78 keeps
+        //   r0c2 / r0c16 / r4c2, and the neck rows above are unchanged.
+        expect([...regions].sort()).toEqual(['level_78__r0c16', 'level_78__r0c2', 'level_78__r4c2']);
         expect(native.lines).toEqual(expect.arrayContaining([
             'level_78__r0c2>level_78__r0c16=[["Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
             'level_78__r0c16>level_78__r0c2=[["Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
-            'level_78__r0c16>level_78__r6c11=[["Ghost Spear"],["Progressive Sword"],["Wand"],["Progressive Shield","Progressive Shield"]]',
         ]));
         const scripted = certifyPlaythroughMaze(RULES, HELPERS, { native: false, atlas: ATLAS, regions });
-        expect(scripted.problems).toEqual([L78_ARM_PRIME]);
+        expect(scripted.problems).toEqual([]);
         expect([...scripted.lines].sort()).toEqual([...native.lines].sort());
     });
 
