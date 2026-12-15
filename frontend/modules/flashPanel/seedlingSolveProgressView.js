@@ -72,19 +72,20 @@
  * whether its feed is subscribed. `lifecycle` keeps the last `LIFECYCLE_CAP` show/hide transitions `{event, mode,
  * solveId, seq, final, at}`. The element mirrors them as `data-*` attributes (`mode`, `visible`, `listening`,
  * `shows`, `hides`, `shown-at`, `hidden-at`, `shown-final`, `final`, `outcome`). `onState(state)` (an option) hears
- * every ACCEPTED note's state, shown or not: the panel's progress line (`SolveProgressLine`) is fed by it — what the
+ * every state the section shows; `onSolver(state)` the solver's own (never held on a room): the panel's progress line
+ * (`SolveProgressLine`) is fed by it — what the
  * feature check `seedling-solve-progress-line` reads.
  *
  * The panel's own idiom: inline styles on its dark monospace palette, no stylesheet.
  */
 
 import {
-    activePath, asksBySite, bestText, clampText, createSolveProgressFeed, emptyProgress,
+    activePath, asksBySite, bestText, clampText, createSolveProgressFeed,
     cachesText, churnText, etaText, formatMs, kindChips, kindTotals, lastWhyText, meterOf, noLimitMeterText, reasonsText, requestText, SOLVE_PROGRESS_TREE_CAP,
     SOLVE_PROGRESS_MODES, tileIndex, tileShade, treeRows, wallBySiteRows, workCounters,
 } from './seedlingSolveProgress.js';
 import { progressIntervalMs, SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
-import { emptyWatch, headlineOf, observeWatch } from './seedlingSolveWatch.js';
+import { createWatchMemories, emptyWatch, headlineOf } from './seedlingSolveWatch.js';
 import { createSolveHandover } from './seedlingSolveHandover.js';
 
 /** The show/hide transitions `lifecycle` keeps. */
@@ -232,11 +233,21 @@ const nextFrame = (fn) => (typeof globalThis.requestAnimationFrame === 'function
  * @param {(fn: () => void) => void} [o.frame]  schedules a render (default: the next animation frame)
  * @param {(state: object, handover: object) => void} [o.onState]  hears every accepted note's state (⛓ PANEL LAYOUT: the
  *        progress line); ⛓ UI HANDOVER — and the handover's `info` (`seedlingSolveHandover.js`: which solve is shown, and why)
+ * @param {() => ?object} [o.getFacts]  ⛓ FOLLOW THE SOLVER — the facts of the moment (`seedlingSolveHandover.js`)
+ * @param {(state: object) => void} [o.onSolver]  the SOLVER's state (the line under the game: never held on a room)
+ * @param {(state: object) => void} [o.onObserve]  every accepted note's state, shown or not (the watcher view's memory)
  */
 export class SolveProgressView {
-    constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null, onTick = null }) {
+    constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null, onTick = null,
+        getFacts = () => null, onSolver = null, onObserve = null }) {
         this.now = now;
         this.onState = onState;
+        this.onTick = onTick;
+        this.getFacts = getFacts;
+        this.onSolver = onSolver;
+        this.onObserve = onObserve;
+        /** ⛓ FOLLOW THE SOLVER — true = held on the bot's room (the section's button); never saved. */
+        this.held = false;
         // the option is named `frame` (an animation frame); kept as `scheduleRender` so it never reads as the
         // snapshot's `frame` (⛓ FRAME VIEW)
         this.scheduleRender = frame;
@@ -269,12 +280,13 @@ export class SolveProgressView {
         this.frameLine = null;
         this.marks = null;
         this._marksKey = null;
-        this.state = emptyProgress();
         /**
-         * ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — which solve is shown: the live services' newest, or
-         * the AHEAD solve the room adopted (`onAheadEvent`). The feed hears the ahead services too (`getServices`).
+         * ⛓ FOLLOW THE SOLVER (slice `seedling-solver-follow-ui`) — which solve is shown: the one running now, in any
+         * room, or (held) the bot's room's. The feed hears the ahead services too (`getServices`).
          */
         this.handover = createSolveHandover({ now: () => this.now() });
+        this.state = this.handover.shown(null);
+        this.solverState = this.state;
         this.expanded = new Set();
         this.mode = 'off';
         this.visible = false;
@@ -367,6 +379,7 @@ export class SolveProgressView {
             onNote: (note) => this.receive(note),
             // ⛓ SHOW THE HOLD — `onTick` (the progress line's "last update N s ago") ticks with the header's age
             tick: () => {
+                this._sync(); // a cancelled solve sends no final note: its service is no longer busy
                 if (this.visible) this._renderHeader();
                 try { onTick?.(); } catch { /* a listener's bug is not the feed's */ }
             },
@@ -397,8 +410,9 @@ export class SolveProgressView {
             return;
         }
         if (was === 'off') {
-            this.state = emptyProgress();
             this.handover.reset();
+            this.state = this.handover.shown(null, { held: this.held });
+            this.solverState = this.state;
             this.expanded = new Set();
         }
         this.feed.open();
@@ -445,16 +459,40 @@ export class SolveProgressView {
     }
 
     receive(note) {
-        // ⛓ UI HANDOVER — the handover orders the notes (`applyProgress`, per live / per ahead service) and says what to show
+        // ⛓ FOLLOW THE SOLVER — the handover orders the notes (`applyProgress`, per live / per ahead service) and says what to show
         const next = this.handover.note(note);
         if (next === null) return;
         if (note?.snapshot?.frame) this.stats.framesReceived += 1;
-        this._show(next);
+        this.onObserve?.(next);
+        this._sync();
     }
 
+    /** ⛓ FOLLOW THE SOLVER — the facts of the moment, or null. */
+    _facts() { try { return this.getFacts() ?? null; } catch { return null; } }
+
+    /** Show what the handover says now (nothing is redrawn when it is what is shown). */
+    _sync() {
+        const facts = this._facts();
+        const solver = this.handover.shown(facts);
+        if (solver !== this.solverState) { this.solverState = solver; this.onSolver?.(solver); }
+        const next = this.handover.shown(facts, { held: this.held });
+        if (next !== this.state) this._show(next);
+    }
+
+    /** ⛓ FOLLOW THE SOLVER — the section's button: hold on the bot's room (true), or follow the solver (false). */
+    setHeld(held) {
+        this.held = held === true;
+        this._sync();
+        this.onTick?.();
+    }
+
+    /** ⛓ FOLLOW THE SOLVER — the line under the first one, and the first line with its count (null = no chain). */
+    lineText() { return this.handover.line(this._facts(), { held: this.held }); }
+    position() { return this.handover.position(this._facts()); }
+
     /**
-     * ⛓ UI HANDOVER — the solve-ahead chain's event (`seedlingSolve:ahead`, relayed by `flashPanel/index.js`): an adoption
-     * shows the ahead solve; a mismatch puts up the discard line. Display only.
+     * ⛓ UI HANDOVER — the solve-ahead chain's event (`seedlingSolve:ahead`, relayed by `flashPanel/index.js`): what is
+     * shown and the lines above it are read again. Display only.
      */
     onAheadEvent(e) {
         // ⚖ the maintainer 2026-12-14 ("Close race; keep text") — re-check the services NOW: the chain's `route` comes before
@@ -464,9 +502,14 @@ export class SolveProgressView {
         let before = -1;
         try { before = this.feed.isOpen ? this.feed.subscribed : -1; this.feed.refresh(); } catch { before = -1; }
         const listening = before >= 0 && this.feed.subscribed === before;
-        const next = this.handover.aheadEvent(e, { listening });
-        if (next === null) return;
-        this._show(next);
+        this.handover.aheadEvent(e, { listening });
+        this._sync();
+        // the chain tells of a discard or a crossing BEFORE it moves its own entries: the lines are read at the next frame
+        this.scheduleRender(() => {
+            if (!this.feed.isOpen) return;
+            this._sync();
+            this.onTick?.();
+        });
     }
 
     /** ⛓ UI HANDOVER — what the line above the headline reads (`seedlingSolveHandover.handoverLine`'s `info`). */
@@ -1004,10 +1047,13 @@ export class SolveProgressView {
  * `seedling-solve-progress-line` reads.
  */
 export class SolveProgressLine {
-    constructor({ now = () => Date.now(), frame = nextFrame } = {}) {
+    constructor({ now = () => Date.now(), frame = nextFrame, getAhead = () => '', memories = createWatchMemories() } = {}) {
         this.now = now;
         this.scheduleRender = frame;
         this.state = null;
+        /** ⛓ FOLLOW THE SOLVER — the line's short start (`3 ahead`), '' with no route. */
+        this.getAhead = getAhead;
+        this.memories = memories;
         /** ⛓ WATCHER VIEW — the solve's memory (`observeWatch`): the plain walk's ticks, the elapsed time's fallback. */
         this.memory = emptyWatch();
         this.updates = 0;
@@ -1030,7 +1076,7 @@ export class SolveProgressLine {
     /** The view's state after an accepted note: kept at once (and mirrored), drawn at the next frame. */
     update(state) {
         this.state = state;
-        this.memory = observeWatch(this.memory, state, this.now());
+        this.memory = this.memories.observe(state, this.now());
         this.updates += 1;
         const d = this.element.dataset;
         d.solveId = String(state?.solveId ?? '');
@@ -1052,7 +1098,9 @@ export class SolveProgressLine {
     lineText() {
         const h = headlineOf(this.state, this.memory);
         const age = this.updateAgeText();
-        const head = age ? `${h.head} · ${age}` : h.head;
+        let ahead = '';
+        try { ahead = this.getAhead() || ''; } catch { ahead = ''; }
+        const head = `${ahead ? `${ahead} · ` : ''}${h.head}${age ? ` · ${age}` : ''}`;
         return h.sub ? `${head} · ${h.sub}` : head;
     }
 
@@ -1063,9 +1111,9 @@ export class SolveProgressLine {
         return `last update ${Math.max(0, Math.round((this.now() - s.receivedAt) / 1000))} s ago`;
     }
 
-    /** ⛓ SHOW THE HOLD — the feed's once-a-second tick: redraw while a solve runs, so the age advances. */
+    /** ⛓ SHOW THE HOLD — the feed's once-a-second tick: redraw when the text moved (the age, the rooms ahead). */
     tick() {
-        if (this.updateAgeText() !== null) this.render();
+        if (this.lineText() !== this.text.textContent) this.render();
     }
 
     render() {

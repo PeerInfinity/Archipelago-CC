@@ -34,6 +34,7 @@ import { activePath, formatMs, meterOf } from './seedlingSolveProgress.js';
 // ⚠ a cycle (that file's `SolveProgressLine` imports `headlineOf`): safe, `frameTargetTile` is a hoisted function
 // declaration, initialised before either module body runs — keep it one (never a `const` arrow).
 import { frameTargetTile } from './seedlingSolveProgressView.js';
+import { stateLevel } from './seedlingSolveHandover.js';
 import { FLOOR_COLOUR, SOLID_COLOUR, TILE_COLOURS, objectSolidColour } from '../seedlingDemo/rectPalette.js';
 
 /** The JS runtime page's teleporter ink (`jsRuntimePage.js` `TELEPORTER_COLOUR`, a page-local constant). */
@@ -148,8 +149,29 @@ export function elapsedMsOf(state, memory) {
     return memory && memory.firstAt !== null && memory.lastAt !== null ? Math.max(0, memory.lastAt - memory.firstAt) : null;
 }
 
-/** The level the solve is ABOUT: the request's boot level (kept for the solve), else the segment's (it moves with the run). */
-const levelOf = (state) => state?.request?.level ?? state?.snapshot?.request?.level ?? state?.snapshot?.segment?.level ?? '?';
+/**
+ * The level the solve is ABOUT: its own room (`seedlingSolveHandover.stateLevel`), else the segment's (it moves with the
+ * run). ⛔ Not the request's level first: that is the session's BOOT level, an earlier room on a continuation.
+ */
+const levelOf = (state) => stateLevel(state) ?? state?.snapshot?.segment?.level ?? '?';
+
+/** The `observeWatch` memories of the last solves (one per solve), so a view that switches between two keeps both. */
+export function createWatchMemories(cap = 64) {
+    const byKey = new Map();
+    const keyOf = (state) => `${state?.service ?? ''}:${state?.solveId ?? ''}`;
+    return {
+        observe(state, now) {
+            if (!state?.snapshot) return emptyWatch();
+            const key = keyOf(state);
+            const m = observeWatch(byKey.get(key) ?? emptyWatch(), state, now);
+            byKey.delete(key);
+            byKey.set(key, m);
+            while (byKey.size > cap) byKey.delete(byKey.keys().next().value);
+            return m;
+        },
+        get: (state) => byKey.get(keyOf(state)) ?? null,
+    };
+}
 
 /**
  * ⛓ THE HEADLINE — `{phase, head, sub}`. The sub-line is '' when there is nothing to add. The head is the line's
