@@ -279,6 +279,17 @@ describe('pre-merge-commit and pre-push warn', () => {
     expect(git(['merge', '-q', '-m', 'm', 'main'])).toEqual({ exit: 0, out: '' });
   });
 
+  it('a first push to another remote is measured against origin\'s main', () => {
+    plant('old.txt', HIT);
+    origin();
+    const other = join(ROOT, `other${n}.git`);
+    ok(['init', '-q', '--bare', other]);
+    plant('f.txt', 'clean');
+    expect(git(['push', '-q', other, 'main'])).toEqual({ exit: 0, out: '' });
+    ok(['remote', 'add', 'other', other]);
+    expect(git(['push', '-q', 'other', 'main:again'])).toEqual({ exit: 0, out: '' });
+  });
+
   it('a push warns for the lines it adds, not for main\'s; the one-word flip refuses it', () => {
     plant('old.txt', HIT);
     origin();

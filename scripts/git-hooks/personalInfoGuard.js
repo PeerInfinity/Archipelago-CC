@@ -171,7 +171,8 @@ export function classify({ hits, trees, target, cwd }) {
 
 /** What a push adds: `[{range, base, tip}]` from the hook's stdin. Deletions and tags of non-commits are skipped. */
 function pushRanges({ stdin, remote, cwd }) {
-  const main = defaultRef(gitLine(['config', '--get', `remote.${remote}.url`], { cwd }) ? remote : 'origin', cwd);
+  /* a remote never fetched (or given as a URL) is measured against origin's main, not against nothing */
+  const main = defaultRef(remote, cwd) ?? defaultRef('origin', cwd);
   const out = [];
   for (const line of stdin.split('\n').filter(Boolean)) {
     const [, tip, , had] = line.split(' ');
