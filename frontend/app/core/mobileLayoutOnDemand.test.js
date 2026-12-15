@@ -396,6 +396,20 @@ describe('an unlisted panel goes to its declared column\'s group (⚖ the mainta
         expect(m.openPanelsOf(0).indexOf('flashPanel')).toBe(1);
     });
 
+    it('a mode\'s own panels a save from another mode does not list go to the groups the mode\'s preset gives them', () => {
+        const modes = { 'default+loops': [['loopStats', 'loopStatsPanel'], ['loops', 'loopsPanel'], ['menuPanel', 'menuPanel']],
+            'default+flash': ['flashPanel', 'tileMapAnalyzer', 'regionMarkingTool'].map((t) => [t, t]) };
+        for (const [id, extras] of Object.entries(modes)) {
+            store({ groups: presetGroups(presets.default), showClose: false });
+            const { m } = boot(id, { extraInfo: Object.fromEntries(extras.map(([dir, t]) => [t, { column: declaredColumn(dir) }])) });
+            for (const [, t] of extras) {
+                expect(presetGroups(presets.default).flat()).not.toContain(t);
+                expect(m.isPanelOpen(t)).toBe(true);
+                expect([t, m.columnOf(t)]).toEqual([t, presetGroups(presets[id]).findIndex((g) => g.includes(t))]);
+            }
+        }
+    });
+
     it('a placed mobileAfter anchor wins over the declared column; without the anchor the column decides', () => {
         const after = (anchor) => boot('default', { ...options, extraInfo: { ...extraInfo, flashPanel: { column: 3, mobileAfter: anchor } } }).m;
         const anchored = after('regionGraphPanel');

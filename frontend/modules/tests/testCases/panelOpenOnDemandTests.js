@@ -1031,6 +1031,13 @@ async function mobileLayoutCloseOption(tc) {
 }
 
 const RESET_ROW_GROUPS = [['clientPanel', 'quickLaunchPanel', ML_TYPE], ['regionsPanel', 'inventoryPanel']];
+/**
+ * The default panels that save does not list, per group of the two: each joins its declared column's group (⚖ the
+ * maintainer 2026-12-15), and the small default lists every panel in its declared column. Left → the first group;
+ * middle and right → the second (of two groups, the middle is the last).
+ */
+const RESET_ROW_UNLISTED = [SMALL_DEFAULT_TYPES[0], [...SMALL_DEFAULT_TYPES[1], ...SMALL_DEFAULT_TYPES[2]]]
+    .map((types) => types.filter((t) => !RESET_ROW_GROUPS.flat().includes(t)));
 
 async function mobileLayoutReset(tc) {
     hostIsFullAnyLayout(tc);
@@ -1038,8 +1045,13 @@ async function mobileLayoutReset(tc) {
         async (w) => {
             const m = mobileOf(w);
             tc.log(`boot groups: ${JSON.stringify(openColumns(m))}`);
-            tc.reportCondition('the boot took the saved two groups',
-                m.columnCount === 2 && JSON.stringify(m.openPanelsOf(0)) === JSON.stringify(RESET_ROW_GROUPS[0]));
+            const booted = openColumns(m);
+            tc.reportCondition('the boot took the saved two groups: the saved panels first in each, in the saved order',
+                m.columnCount === 2 && RESET_ROW_GROUPS.every((g, i) => JSON.stringify(booted[i].slice(0, g.length)) === JSON.stringify(g)));
+            tc.reportCondition('each open panel the save does not list is after them, in its declared column\'s group',
+                RESET_ROW_UNLISTED.every((types) => types.length > 0)
+                && RESET_ROW_GROUPS.every((g, i) => JSON.stringify(booted[i].slice(g.length).sort())
+                    === JSON.stringify([...RESET_ROW_UNLISTED[i]].sort())));
             if (!await openMobileLayoutPanel(tc, w, m)) return;
             const before = w.localStorage.getItem(ARRANGEMENT_KEY);
             mlButton(w, 'mlp-reset').click();
