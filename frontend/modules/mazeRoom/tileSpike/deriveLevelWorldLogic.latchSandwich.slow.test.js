@@ -26,11 +26,13 @@ const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40_
  * The cause is K-b′'s moving-lure gates on L40: they add Wand and Shield 0/1/2 to L40's item axis, 512 → 3,072 points and
  * 9,504 searches; the gate quotient (`gateQuotient.js`, M2) brings that back to 2,731 with the same answer. Mutants as before:
  * the prune removed (29,986 at the tip, measured locally) and the quotient off (9,504) both trip it.
+ * ⛓ tile-base-walls: BombPusher wall adds 2 live L40 regions, 2,731 → 4,443. 3,400 → 5,509 = round(1.24 × the 4,443 searches
+ * measured on CI at 22f2027d2b), the same headroom.
  */
-const L40_LAID_SEARCH_CEILING = 3_400;
+const L40_LAID_SEARCH_CEILING = 5_509;
 
 describe('latch sandwich — L40 laid, native: the search count', () => {
-    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 2,731 at tile-k-bprime-lure; prune removed: 29,986)`, () => {
+    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 4,443 at tile-base-walls)`, () => {
         const { engine } = deriveLevelWorldLogic(L40(RULES), HELPERS, { native: true });
         expect(engine.searches).toBeLessThanOrEqual(L40_LAID_SEARCH_CEILING);
         expect(engine.skipped).toBeGreaterThan(0);
