@@ -45,16 +45,13 @@ export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTA
  */
 // tile-dead-prune: the level_78__r0c16 → level_78__r8c8 explanation left with its row (r8c8 is a dead sub-region, pruned;
 // CERT/ER 3/15/0 → 2/15/0; the ER arm's accepted L0 r2c13 → r1c6 stays, r1c6 kept as its level world's carrier).
+// tile-weapon-effect: the level_77__r18c6 → level_77__r15c6 one left too. Rule K's cut cells no longer hold the Wand (a
+// LavaRunner is not cleared by it), so the maze world and the atlas agree (2/15/0 → 1/15/0).
 export const EXPLAINED_PROBLEMS = Object.freeze([
     {
         label: 'level_63__r6c9 → level_63__r0c1',
         as: 'path-vs-edge',
         why: 'block-state framing: r0c1\'s foothold groups (6,6), which the Spear reaches, with (5,5), which needs L63 flag 1 once the spear block is parked on (5,6) (rules-4 Q4 census, session rules-l63-darktrap-census)',
-    },
-    {
-        label: 'level_77__r18c6 → level_77__r15c6',
-        as: 'path-vs-edge',
-        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L77 r15c6 -> r18c6, both directions GAME NO for the Wand).',
     },
 ]);
 

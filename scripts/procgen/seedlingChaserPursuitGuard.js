@@ -53,11 +53,22 @@
  *     map holds 7 runs, each a door and its own landing, one doorway on both sides: none is charged.
  * All three only ADD cut cells, so no row can loosen.
  *
+ * ── THE LEASH FOLLOWS THE BODY (tile-weapon-effect (b′); ⚖ the maintainer 2026-12-11) ─────────────────────────────────
+ * The zone above is centred on the SPAWN, but `Bob.as:59` measures `runRange` from where the body IS. A player who lands on
+ * an exempt zone cell and steps straight OUT of the zone crossed no cut, and the body still chases. So the step off an exempt
+ * zone cell onto a player cell OUTSIDE the zone is charged (`leashStep`) when that cell is a swim tile of the body's own flood
+ * and the class survives and swims there (`speedByTerrain.swim` > 0, the tile not lethal to it): in lava the LavaRunner
+ * outruns the swimmer. It only ADDS cut cells. On the delivered map it moves L74 r1c7 <-> r8c18 alone.
+ *
  * ── THE ARM ───────────────────────────────────────────────────────────────────────────────────────────────────────────
  * The kill-lock census's own (`seedlingPlaythroughOverlay.KILL_LOCK_BODY_CLASSES` + `KILL_ARM_CONDITION`, the arms the
  * producer reads off kill-lock bodies). A class no kill-lock room holds takes the same arms when `ENEMY_CLASSES[tag].kill`
  * records that `Enemy.hit` kills it (`Enemy.as:147-158`). A class that removes itself (`self`) costs nothing; a class with
- * no derivable arm (or a counted corpse) is REFUSED by name. Not widened, not narrowed (T's per-trap arms are T's).
+ * no derivable arm (or a counted corpse) is REFUSED by name. Not widened (T's per-trap arms are T's). Narrowed at K's guard
+ * site only, by the weapon-effect table (`seedlingWeaponEffect.weaponArmOf`), and only for a class a GAME WITNESS holds: the
+ * LavaRunner loses the Wand. K-b′'s bodies (Puncher, Jellyfish, …) keep the full arm: the game kills the L40 Puncher
+ * hitless with the Ghost Spear and with the Wand, and the Jellyfish with the Wand on L54 (twice) and L98, where the table
+ * says no (`seedlingWeaponEffect.WITNESS_COUNTEREXAMPLES`).
  *
  * ── COMPOSITION WITH T ────────────────────────────────────────────────────────────────────────────────────────────────
  * K is MEASURED on the grid before T (a T-gated cell would read as solid to a body's flood, `FCG.bodyRegion`) and STAMPED
@@ -104,6 +115,7 @@ import { PLAYER_GUARD_PROFILE, guardClassOf, bodyRegion } from './seedlingFireCh
 import { stampOccupancy } from './seedlingTrapTongueGuard.js';
 import { T, BLOCKING, TERRAIN_TILE, label, xy } from './seedlingHolderParking.js';
 import { anyOf } from '../../frontend/modules/flashPanel/seedlingSemantics.js';
+import { weaponArmOf } from './seedlingWeaponEffect.js';
 
 const NO_ROCK = Object.freeze({ tiles: [] });
 const DIRS4 = Object.freeze([[0, -1], [1, 0], [0, 1], [-1, 0]]);
@@ -462,13 +474,13 @@ export const ONE_DOORWAY = () => ['doorway'];
  * `pursuit` = term (b)'s `pursuitFaster` (injectable for the unit rows' mutations). `doorwayOf(i)` = the doorway
  * identities of exempt cell `i` (the producer: the neighbouring doorway its atlas exits connect to, a trap tile its own);
  * the default names one doorway for every cell. Returned beside `cut`: `unfollowed`, `exemptStep`, `chainCut` (the cells
- * each rules-k-exempt-fix term added; all are in `cut`).
+ * each rules-k-exempt-fix term added) and `leashStep` (the followed leash's); all are in `cut`.
  */
 export function chaserGuardCells(body, {
     grid, tileTypes, centre, exempt = new Set(), profile = PLAYER_GUARD_PROFILE, classOf = guardClassOf, contactOf = contactHitsOf,
     pursuit = pursuitFaster, doorwayOf = ONE_DOORWAY,
 }) {
-    const parts = { unfollowed: new Set(), exemptStep: new Set(), chainCut: new Set() };
+    const parts = { unfollowed: new Set(), exemptStep: new Set(), chainCut: new Set(), leashStep: new Set() };
     const cls = classOf(body.tag);
     const { width, height, cells } = grid;
     const candidate = cls.homing && cls.runRange > 0 && contactOf(body.tag);
@@ -525,7 +537,17 @@ export function chaserGuardCells(body, {
                 for (const i of run) { cut.add(i); chainCut.add(i); }
             }
         }
-        Object.assign(parts, { unfollowed, exemptStep, chainCut });
+        // THE LEASH FOLLOWS THE BODY (header): off an exempt zone cell, straight out of the zone, into lava the body swims.
+        const leashStep = new Set();
+        const swims = (i) => SWIM_TILES.includes(tileTypes.get(i)) && region.has(i) && !cls.lethalTiles.has(tileTypes.get(i))
+            && (CHASERS[body.tag]?.speedByTerrain?.swim ?? 0) > 0;
+        for (const i of zone) {
+            if (!exempt.has(i)) continue;
+            for (const n of neighbours(i, width, height)) {
+                if (!zone.has(n) && !exempt.has(n) && player(n) && !cut.has(n) && swims(n)) { cut.add(n); leashStep.add(n); }
+            }
+        }
+        Object.assign(parts, { unfollowed, exemptStep, chainCut, leashStep });
     }
     return {
         body: label(body), tag: body.tag, centre, nominal, walkSpeed: profile.walkSpeed, runRange: cls.runRange,
@@ -551,13 +573,14 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
     const dropped = [];
     const refused = [];
     const armCells = new Map();
+    const guardArmOf = weaponArmOf(armOf); // K's guard site only: K-b′ below keeps `armOf`
     for (const body of bodies) {
         const v = chaserGuardCells(body, { grid, tileTypes, centre: centreOf(body), exempt, doorwayOf, ...opts });
         if (v.kCut.size && !v.guards) {
             dropped.push({ body: v.body, terrainTypes: v.terrainTypes, kCut: v.kCut.size, why: 'term (b): outrun on no tile of its flood' });
         }
         if (!v.guards || v.cut.size === 0) continue;
-        const arm = armOf(body.tag);
+        const arm = guardArmOf(body.tag);
         if (arm.refuse) { refused.push(`${v.body}: ${arm.refuse}`); continue; }
         if (arm.free) continue;
         const k = JSON.stringify(arm.arm);
@@ -565,6 +588,7 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
         for (const i of v.cut) armCells.get(k).cells.add(i);
         guards.push({
             body: v.body, faster: v.faster, runRange: v.runRange, zone: v.zone.size, cut: cellsOf(v.cut), arm: arm.arm, armSrc: arm.src,
+            ...(v.leashStep.size ? { leashStep: cellsOf(v.leashStep) } : {}),
         });
     }
     let out = onto;
