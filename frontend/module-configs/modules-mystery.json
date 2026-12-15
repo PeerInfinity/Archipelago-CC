@@ -154,7 +154,7 @@
     },
     "sphereState": {
       "path": "./modules/sphereState/index.js",
-      "enabled": false
+      "enabled": true
     },
     "spoilerChecklist": {
       "path": "./modules/spoilerChecklist/index.js",
