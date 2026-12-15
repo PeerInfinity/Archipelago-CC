@@ -40,6 +40,9 @@ export const OP_FALSE = 0x05;
 /** The deepest bool stack a gate may need: the C engine's stack array length. */
 export const MAX_STACK = 16;
 
+/** `itemIdOf`'s answer for an item the world does not have (S10): nobody holds it, so a `Has` of it is false. */
+export const ABSENT_ITEM = 0;
+
 /** The rule kinds that compile. Anything else is refused by name. */
 export const COMPILED_RULE_KINDS = Object.freeze(['Has', 'HasAll', 'HasAny', 'And', 'Or', 'True_', 'False_']);
 
@@ -141,7 +144,7 @@ function walk(node, who, visit) {
 
 /**
  * Compile one rule tree. `itemIdOf(name)` gives the manifest's dense item id
- * (or undefined → refused). Returns `{ code: Uint8Array (ends with END), stack }`.
+ * (undefined → refused by name; `ABSENT_ITEM` → a test nobody meets, compiled as FALSE). Returns `{ code: Uint8Array (ends with END), stack }`.
  */
 export function compileRule(rule, itemIdOf, who = 'compileRule') {
     const out = [];
@@ -153,6 +156,7 @@ export function compileRule(rule, itemIdOf, who = 'compileRule') {
         if (kind === 'FALSE') { out.push(OP_FALSE); push(); return; }
         if (kind === 'HAS') {
             const id = itemIdOf(p.item);
+            if (id === ABSENT_ITEM) { out.push(p.count === 0 ? OP_TRUE : OP_FALSE); push(); return; }
             if (!Number.isInteger(id) || id < 1 || id > 0xFFFF) refuse(who, `item "${p.item}" is not in the manifest's items`);
             out.push(OP_HAS, id & 0xFF, id >> 8, p.count);
             push();
