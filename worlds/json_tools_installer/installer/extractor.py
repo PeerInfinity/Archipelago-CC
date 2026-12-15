@@ -18,21 +18,26 @@ from Utils import local_path, is_frozen
 if TYPE_CHECKING:
     from ..config import SourceConfig
 
-# Container manifest version stamped into archipelago.json when packing an
-# .apworld zip. Per the apworld spec this key must NOT appear in world SOURCE
-# manifests (test_world_manifest enforces it) — packing tools inject it.
-# 0.6.7 logs a deprecation warning for apworlds without it and 0.7.0 will
-# refuse them.
-APWORLD_COMPATIBLE_VERSION = 5
+# Container manifest keys stamped into archipelago.json when packing an
+# .apworld zip: upstream's own values (APWorldContainer.get_manifest writes
+# compatible_version 7 and version = container_version, 7). Per the apworld
+# spec these keys must NOT appear in world SOURCE manifests
+# (test_world_manifest enforces it) — packing tools inject them. 0.6.7 logs a
+# deprecation warning for apworlds without compatible_version and 0.7.0 will
+# refuse them. A copy of world_generator/apworld.py's constants (this package
+# cannot import it); test/test_world_generator_apworld.py holds them equal.
+APWORLD_COMPATIBLE_VERSION = 7
+APWORLD_CONTAINER_VERSION = 7
 
 
 def stamp_container_version(manifest_bytes: bytes) -> bytes:
-    """Return archipelago.json content with compatible_version injected."""
+    """Return archipelago.json content with version and compatible_version injected."""
     import json
     try:
         manifest = json.loads(manifest_bytes.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return manifest_bytes  # leave malformed manifests untouched
+    manifest.setdefault("version", APWORLD_CONTAINER_VERSION)
     manifest.setdefault("compatible_version", APWORLD_COMPATIBLE_VERSION)
     return json.dumps(manifest, indent=4).encode("utf-8")
 
