@@ -5,12 +5,14 @@ This module provides the WorldGenerator class which handles the complete
 process of converting a JSON rules file into an Archipelago world package.
 """
 
+import copy
 import json
 import logging
 from pathlib import Path
 from typing import Any, List, Optional, Dict
 
-from ._embedded_rules import WORLDGEN_RULES_FILE, build_embedded_rules_doc, embedded_rules_file_bytes
+from ._embedded_rules import (
+    WORLDGEN_RULES_FILE, build_embedded_rules_doc, embedded_rules_file_bytes, strip_source_fill)
 from ._unknown_kind import lossy_codegen, unobtainable_record
 from .extractors import extract_all, apply_name_substitutions, ExtractedData, sanitize_identifier, name_built_exits
 from .templates import (
@@ -382,6 +384,8 @@ class WorldGenerator:
         # entry for this player writes no file.
         procgen_metadata = source_json.get('procgen_metadata', {}).get(self.player_id)
         if procgen_metadata:
+            # ...without the source seed's own placements: a new seed has others.
+            procgen_metadata = strip_source_fill(copy.deepcopy(procgen_metadata))
             metadata_path = output_dir / '_worldgen_procgen_metadata.json'
             if not dry_run:
                 metadata_path.write_text(
@@ -423,12 +427,14 @@ class WorldGenerator:
         # `discovery_mode` (the world's Discovery-mode choice) rides the same
         # way; a slot without one writes no file (the default). So does
         # `entrance_randomization` (ENTRANCE RANDOMIZATION E2: the slot's
-        # shuffle block — how it was made and what moved).
+        # shuffle block — how it was made and what moved), and `action_nodes`
+        # (the slot's Action Nodes world: without it the runtime loads none).
         for key, filename in (
             ('flash_panel', '_worldgen_flash_panel.json'),
             ('region_atlas', '_worldgen_region_atlas.json'),
             ('discovery_mode', '_worldgen_discovery_mode.json'),
             ('entrance_randomization', '_worldgen_entrance_randomization.json'),
+            ('action_nodes', '_worldgen_action_nodes.json'),
         ):
             block = source_json.get(key, {}).get(self.player_id)
             if not block:

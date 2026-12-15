@@ -1,0 +1,147 @@
+{
+  "version": "1.0",
+  "generatedFrom": "action-graph:last-tide",
+  "regions": {
+    "Menu": {
+      "moveCost": 0,
+      "xpEffect": "none"
+    },
+    "noon": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 0
+      }
+    },
+    "keybook": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "ask_secretary": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "watch_warned": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "watch": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "chairman": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "chairman_no": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "yard_warned": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "found": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "yard_no": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "go_quay_town": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "go_town_quay": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 1
+      }
+    },
+    "go_quay_yard": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 2
+      }
+    },
+    "go_yard_quay": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 2
+      }
+    },
+    "go_town_yard": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 3
+      }
+    },
+    "go_yard_town": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1,
+      "actions": {
+        "act": 3
+      }
+    },
+    "Case": {
+      "moveCost": 0,
+      "xpEffect": "none",
+      "xpGainScale": 1
+    }
+  },
+  "locations": {},
+  "defaultRegionCost": 0,
+  "defaultLocationCost": 10,
+  "defaultRegionXpEffect": "none"
+}

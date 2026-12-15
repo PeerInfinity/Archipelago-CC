@@ -250,6 +250,12 @@ export function mysteryStateOf(block, snapshot, connection, activeRegionId = nul
   };
 }
 
+/**
+ * How long a question's check sent to the server is taken as on its way (`_onItsWay`). A round trip is far shorter;
+ * after it the check counts as lost, and the page's next resend goes out again.
+ */
+export const CHECK_ON_ITS_WAY_MS = 5000;
+
 export class MysteryArchipelagoLogic {
   /**
    * @param {Object} deps
@@ -270,11 +276,12 @@ export class MysteryArchipelagoLogic {
    * @param {() => Array<{loop: number, actions: Array<{visit: string, at: number}>}>|null} [deps.getLoopRecord] - every
    *   loop played, for a world whose case has a typed present, else null; sent as `record`
    * @param {(level: string, message: string, ...data: any[]) => void} [deps.log]
+   * @param {() => number} [deps.now] - the clock, in milliseconds
    */
   constructor({
     eventBus, dispatcher, getStaticData, getSnapshot, getConnection,
     getCaseRegions = () => [], getActiveRegionId = () => null, getLivePlay = () => null, getLoopNumber = () => null,
-    getLoopRecord = () => null, log = () => {},
+    getLoopRecord = () => null, log = () => {}, now = () => Date.now(),
   }) {
     this._eventBus = eventBus;
     this._dispatcher = dispatcher;
@@ -292,6 +299,9 @@ export class MysteryArchipelagoLogic {
     // The page has asked at least once; until then nothing is sent (no page, nobody to tell).
     this._pageAsked = false;
     this._lastSent = null;
+    this._now = now;
+    // Checks sent while connected and not yet in the state: location name -> when.
+    this._onItsWay = new Map();
   }
 
   initialize() {
@@ -304,6 +314,8 @@ export class MysteryArchipelagoLogic {
     sub(MYSTERY_EVENTS.QUESTION_SOLVED, (data) => this.handleQuestionSolved(data));
     sub(MYSTERY_EVENTS.REQUEST_STATE, (data) => this.handleRequestState(data));
     // The connection events only say WHEN to look; what is so is asked of the client each time.
+    // A check on its way belongs to its connection and its world: after either changes, a resend must go out.
+    for (const event of ['game:connected', 'connection:close', 'stateManager:rulesLoaded']) sub(event, () => this._onItsWay.clear());
     sub('game:connected', () => this.sendStateIfChanged());
     // After the client has applied the server's checked locations and items.
     sub('client:connectedStateApplied', () => this.sendStateIfChanged());
@@ -422,11 +434,17 @@ export class MysteryArchipelagoLogic {
       this._log('warn', `question "${data?.questionId}" solved while region "${block.regionId}" is not played by hand: not checked`);
       return;
     }
-    // Not remembered here on purpose: the page sends a solved question again when `mystery:state`
-    // lacks it, and that is how a check lost on the way is recovered. What IS already checked is
-    // read from the state.
+    // The page sends a solved question again when `mystery:state` lacks it, and that is how a check lost on the
+    // way is recovered. What IS already checked is read from the state.
     const checked = this._getSnapshot()?.checkedLocations;
     if (Array.isArray(checked) && checked.includes(locationName)) return;
+    // Connected, a check is in the state only once the server answers; any other change before that (a visit, a
+    // paper) sends the page a state without it. Its resend then is not a lost check: one packet per check.
+    if (this._getConnection()?.connected) {
+      const sentAt = this._onItsWay.get(locationName);
+      if (sentAt !== undefined && this._now() - sentAt < CHECK_ON_ITS_WAY_MS) return;
+      this._onItsWay.set(locationName, this._now());
+    }
     this._dispatcher.publish('user:locationCheck', {
       locationName,
       sourceModule: SOURCE_MODULE,

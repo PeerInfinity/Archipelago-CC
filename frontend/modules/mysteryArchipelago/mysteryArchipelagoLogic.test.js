@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHECK_ON_ITS_WAY_MS,
   LIVE_PLAY_EVENTS,
   MYSTERY_EVENTS, MYSTERY_REFUSALS, MysteryArchipelagoLogic, SOURCE_MODULE, caseRegionsOfWarehouse, currentMysteryBlock, gameKeyOf, worldFingerprintOf,
   mysteryBlockOf,
@@ -29,16 +30,20 @@ const staticData = (over = {}) => ({
 function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocations: [] } } = {}) {
   const env = {
     data, snapshot, connection: { connected: false, slot: null, team: null }, published: [], dispatched: [], handlers: new Map(),
-    caseRegions: [], activeRegionId: null, livePlay: null,
+    caseRegions: [], activeRegionId: null, livePlay: null, time: 1000,
   };
   const eventBus = {
-    subscribe: (event, handler) => env.handlers.set(event, handler),
+    subscribe: (event, handler) => {
+      const before = env.handlers.get(event); // every subscriber of an event is called, in order
+      env.handlers.set(event, before ? (data) => { before(data); handler(data); } : handler);
+    },
     publish: (event, payload) => env.published.push({ event, payload }),
   };
   const dispatcher = { publish: (event, payload, direction) => env.dispatched.push({ event, payload, direction }) };
   const logic = new MysteryArchipelagoLogic({
     eventBus, dispatcher, getStaticData: () => env.data, getSnapshot: () => env.snapshot, getConnection: () => env.connection,
     getCaseRegions: () => env.caseRegions, getActiveRegionId: () => env.activeRegionId, getLivePlay: () => env.livePlay,
+    now: () => env.time,
   });
   logic.initialize();
   env.logic = logic;
@@ -213,7 +218,7 @@ describe('MysteryArchipelagoLogic', () => {
     expect(env.dispatched[0].payload.locationName).toBe('Question 03');
   });
 
-  it('sends a question again while it is not checked, and not once it is', () => {
+  it('offline: sends a question again while it is not checked, and not once it is', () => {
     const env = setup();
     const solved = { story: 'custom-house-fire', questionId: 'q.set' };
     env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
@@ -222,6 +227,45 @@ describe('MysteryArchipelagoLogic', () => {
     env.snapshot = { inventory: {}, checkedLocations: ['Question 01'] };
     env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
     expect(env.dispatched).toHaveLength(2);
+  });
+
+  describe('connected: one check per solved question', () => {
+    const solved = { story: 'custom-house-fire', questionId: 'q.set' };
+    const online = () => {
+      const env = setup();
+      env.connection = { connected: true, slot: 2, team: 0 };
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched).toHaveLength(1);
+      return env;
+    };
+
+    it('the page\'s resend while the server\'s answer is on its way sends nothing; another question is sent', () => {
+      const env = online();
+      env.time += 200;
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched).toHaveLength(1);
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { ...solved, questionId: 'q.door' });
+      expect(env.dispatched.map((d) => d.payload.locationName)).toEqual(['Question 01', 'Question 02']);
+    });
+
+    it.each(['connection:close', 'game:connected', 'stateManager:rulesLoaded'])(
+      'a check lost on the way is recovered: after %s the resend goes out', (event) => {
+        const env = online();
+        env.fire(event);
+        env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+        expect(env.dispatched).toHaveLength(2);
+      });
+
+    it('with no answer for long, the next resend goes out', () => {
+      const env = online();
+      env.time += CHECK_ON_ITS_WAY_MS - 1;
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched).toHaveLength(1);
+      env.time += 1;
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched).toHaveLength(2);
+    });
   });
 
   it('checks nothing for another story or an unknown question', () => {
