@@ -8,6 +8,7 @@ Usage:
     python scripts/install_apworlds.py --install actraiser zelda3  # Install specific worlds
     python scripts/install_apworlds.py --status Stable Unstable    # Filter by spreadsheet status
     python scripts/install_apworlds.py --no-status-filter          # Disable status filtering (show all)
+    python scripts/install_apworlds.py --install-all --allowlist   # What CI installs: the allowlisted apworlds only
 """
 
 import argparse
@@ -18,6 +19,8 @@ from pathlib import Path
 
 # Add the root directory to the path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from scripts.lib.ci_apworld_list import ApworldListError, ci_apworld_ids, download_pin, load_allowlist, load_pins, unready_ids
 
 SCRIPT_DIR = Path(__file__).parent
 DATA_DIR = SCRIPT_DIR / "data"
@@ -64,7 +67,48 @@ def install_world_silent(world, repositories):
     _install_apworld(path)
 
 
-def save_download_urls(apworlds):
+def select_install_all(apworlds, bundled, matches_status_filter, include_after_dark, include_manuals, allowlist):
+    """The worlds --install-all installs. An allowlisted after_dark world passes because it is named on the
+    allowlist; every other one still needs --include-after-dark."""
+    allowed = allowlist or {}
+    selected = []
+    for world in apworlds:
+        latest = world['latest_version']
+        if world['installed'] or latest is None or world['sort'] == bundled or not matches_status_filter(world):
+            continue
+        if world.get('after_dark') and not include_after_dark and latest.id.lower() not in allowed:
+            continue
+        if world['title'].lower().startswith('manual_') and not include_manuals:
+            continue
+        selected.append(world)
+    return selected
+
+
+def install_pins(pins, dry_run):
+    """Install the pinned apworlds. Returns (failures as (game, reason), whether a file was not the pinned one)."""
+    import tempfile
+
+    failed = []
+    refused = False
+    for pin in pins:
+        print(f"[pinned] {pin['game']} ({pin['version']}, {pin['host']})...", end=" ", flush=True)
+        if dry_run:
+            print("(dry run)")
+            continue
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = download_pin(pin, tmp)
+                from worlds.LauncherComponents import _install_apworld
+                _install_apworld(str(path))
+            print("OK")
+        except Exception as e:
+            print(f"FAILED: {e}")
+            failed.append((pin['game'], str(e)))
+            refused = refused or isinstance(e, ApworldListError)
+    return failed, refused
+
+
+def save_download_urls(apworlds, pins=()):
     """Save download URLs for all available apworlds to a JSON file.
 
     This allows other scripts (like test-all-ut-fuzz.py) to look up download
@@ -88,6 +132,13 @@ def save_download_urls(apworlds):
             except Exception:
                 # Skip if we can't get the download URL
                 pass
+
+    for pin in pins:
+        urls[pin['apworld_id']] = {
+            'download_url': pin['url'],
+            'title': pin['game'],
+            'world_version': pin['version'],
+        }
 
     output = {
         'metadata': {
@@ -124,7 +175,24 @@ def main():
         action="store_true",
         help="Disable status filtering (show/install all available worlds)"
     )
+    parser.add_argument(
+        "--allowlist",
+        action="store_true",
+        help="Only the apworlds of scripts/data/ci-apworld-allowlist.json, the pinned ones from their pins (what CI installs)"
+    )
     args = parser.parse_args()
+
+    allowlist = None
+    pins = []
+    if args.allowlist:
+        if args.install or args.no_status_filter or "all" in args.status:
+            parser.error("--allowlist needs a status filter and does not combine with --install")
+        try:
+            allowlist = load_allowlist()
+            pins = load_pins(allowlist)
+        except ApworldListError as e:
+            print(f"Error: {e}")
+            return 1
 
     # Handle status filtering
     if args.no_status_filter:
@@ -143,12 +211,18 @@ def main():
         statuses = args.status
         # Load mapping and get allowed IDs
         mapping = load_mapping()
-        if mapping is None:
+        if mapping is None and allowlist is not None:
+            print(f"Error: --allowlist needs the mapping file: {MAPPING_FILE}")
+            return 1
+        elif mapping is None:
             print(f"Warning: Mapping file not found: {MAPPING_FILE}")
             print("Status filtering disabled. Use --no-status-filter to suppress this warning.")
             status_filter = None
         else:
             status_filter = get_apworld_ids_by_status(mapping, statuses)
+            if allowlist is not None:
+                status_filter = ci_apworld_ids(mapping, allowlist, statuses)
+                pins = [pin for pin in pins if pin["apworld_id"] in status_filter]
 
     # Import after path setup
     from worlds.apworld_manager.world_manager import (
@@ -157,7 +231,7 @@ def main():
     from worlds.apworld_manager import RepoWorld
 
     # Configure settings for what to show
-    if args.include_after_dark:
+    if args.include_after_dark or allowlist is not None:  # listed here, filtered by select_install_all
         RepoWorld.settings.show_after_dark = True
     if args.include_manuals:
         RepoWorld.settings.show_manuals = True
@@ -177,8 +251,15 @@ def main():
 
     apworlds = refresh_apworld_table()
 
+    # A pin never installs a world the index flags unready
+    unready = unready_ids(repositories.packages_by_id_version)
+    for pin in pins:
+        if pin["apworld_id"] in unready:
+            print(f"Warning: pinned but flagged unready in the index, not installed: {pin['game']}")
+    pins = [pin for pin in pins if pin["apworld_id"] not in unready]
+
     # Save download URLs for use by other scripts
-    save_download_urls(apworlds)
+    save_download_urls(apworlds, pins)
 
     def matches_status_filter(world):
         """Check if a world matches the status filter."""
@@ -253,16 +334,16 @@ def main():
     to_install = []
 
     if args.install_all:
-        to_install = [w for w in apworlds
-                      if not w['installed']
-                      and w['latest_version'] is not None
-                      and w['sort'] not in (SortStages.BUNDLED,)
-                      and matches_status_filter(w)]
-        # Filter out after_dark and manuals unless explicitly included
-        if not args.include_after_dark:
-            to_install = [w for w in to_install if not w.get('after_dark')]
-        if not args.include_manuals:
-            to_install = [w for w in to_install if not w['title'].lower().startswith('manual_')]
+        to_install = select_install_all(
+            apworlds, SortStages.BUNDLED, matches_status_filter,
+            args.include_after_dark, args.include_manuals, allowlist)
+        if allowlist is not None:
+            # A pinned id installs from the pin, also when the index lists it
+            pinned_ids = {pin["apworld_id"] for pin in pins}
+            to_install = [w for w in to_install if w['latest_version'].id.lower() not in pinned_ids]
+            found = pinned_ids | {w['latest_version'].id.lower() for w in apworlds if w['latest_version']}
+            for apworld_id in sorted(set(allowlist) - found):
+                print(f"Warning: allowlisted but not available: {allowlist[apworld_id]['game']} ({apworld_id})")
 
     elif args.install:
         requested = set(name.lower() for name in args.install)
@@ -275,7 +356,7 @@ def main():
         if requested:
             print(f"Warning: Could not find worlds: {', '.join(requested)}")
 
-    if not to_install:
+    if not to_install and not pins:
         print("No worlds to install.")
         return
 
@@ -301,6 +382,10 @@ def main():
             print(f"FAILED: {e}")
             failed.append((world['title'], str(e)))
 
+    pin_failures, pin_refused = install_pins(pins, args.dry_run)
+    success += len(pins) - len(pin_failures)
+    failed.extend(pin_failures)
+
     print(f"\nDone: {success} installed, {len(failed)} failed")
 
     if failed:
@@ -308,6 +393,9 @@ def main():
         for name, error in failed:
             print(f"  {name}: {error}")
 
+    # A pinned file that is not the pinned one stops the run; a download or install error is reported, as before.
+    return 1 if pin_refused else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
