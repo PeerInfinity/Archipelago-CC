@@ -1,0 +1,52 @@
+{
+  "metadata": {
+    "created": "2026-12-15T02:00:56.613064+00:00",
+    "last_updated": "2026-12-15T02:01:15.118739+00:00",
+    "script_version": "1.0.0",
+    "ut_version": "worldgen",
+    "use_tracking_config": false,
+    "world_source": "bundled",
+    "seed_mode": "fixed",
+    "starting_seed": 1,
+    "runs_per_game": 100,
+    "jobs": 4,
+    "timeout": 120,
+    "default_options": null,
+    "disallow_options": null,
+    "total_templates": 1
+  },
+  "results": {
+    "Adventure.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 100,
+        "success": 100,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 18.5
+      },
+      "world_info": {
+        "game_name": "Adventure",
+        "world_directory": "adventure"
+      },
+      "timestamp": "2026-12-15T02:01:15.118705+00:00",
+      "explain_stats": {
+        "game": "Adventure WorldGen_05594871498841892311",
+        "total_locations": 24,
+        "locations_with_explain": 3,
+        "locations_default_rule": 21,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 17,
+        "entrances_with_explain": 8,
+        "entrances_default_rule": 9,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    }
+  }
+}

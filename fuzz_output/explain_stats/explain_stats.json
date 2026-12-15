@@ -1,0 +1,15 @@
+{
+  "game": "Adventure WorldGen_05594871498841892311",
+  "total_locations": 24,
+  "locations_with_explain": 3,
+  "locations_default_rule": 21,
+  "locations_without_explain": 0,
+  "explain_coverage_percent": 100.0,
+  "locations_without_explain_list": [],
+  "total_entrances": 17,
+  "entrances_with_explain": 8,
+  "entrances_default_rule": 9,
+  "entrances_without_explain": 0,
+  "entrance_explain_coverage_percent": 100.0,
+  "entrances_without_explain_list": []
+}
