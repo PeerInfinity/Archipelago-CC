@@ -71,7 +71,9 @@ describe('REFUSAL_STAND_BOMBS (hammer-phase F1-REFUSAL)', () => {
         expect(JSRS).toContain('const lobberWatch = REFUSAL_STAND_BOMBS.enabled ? armStrikeStandLobber() : null;');
         expect((JSRS.match(/armStrikeStandLobber\(\)/g) ?? [])).toHaveLength(1);
         const at = JSRS.indexOf('if (refusalStandBombsAsks(best, rows, lobberSeen)) {');
-        expect(at).toBeGreaterThan(JSRS.indexOf('const sb = standBombsPass({ tape, pass: passes[0], budgetWork, work, clock });'));
+        const standBombsAt = JSRS.indexOf('const sb = standBombsPass({ tape, pass: cheapestPass(passes), budgetWork, work, clock });');
+        expect(standBombsAt).toBeGreaterThan(-1); // a renamed quote fails here, not vacuously below
+        expect(at).toBeGreaterThan(standBombsAt);
         expect(JSRS.slice(at, at + 200)).toContain('pass: widestPass(passes)');
         // the watch is disarmed whenever it was armed, before the decision reads it
         expect(JSRS.indexOf('const lobberSeen = disarmStrikeStandLobber(lobberWatch);')).toBeLessThan(at);
