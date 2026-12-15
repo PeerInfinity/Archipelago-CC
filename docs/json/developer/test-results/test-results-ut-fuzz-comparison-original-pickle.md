@@ -1,6 +1,6 @@
 # Universal Tracker Fuzz Test Comparison: Original vs Pickle
 
-**Generated:** 2026-06-28 17:05:16 UTC
+**Generated:** 2026-12-15 02:37:17 UTC
 
 **Source Data Last Updated:** 2026-06-28T16:54:54
 
@@ -17,11 +17,11 @@ This report compares fuzz test results between the Original Universal Tracker (F
 
 ## Summary
 
-- **Total Games Tested:** 89
-- **Passing Both:** 46 (51.7%)
-- **Passing Original Only:** 0 (0.0%)
-- **Passing Pickle Only:** 38 (42.7%)
-- **Passing Neither:** 5 (5.6%)
+- **Total Games Tested:** 94
+- **Passing Both:** 45 (47.9%)
+- **Passing Original Only:** 5 (5.3%)
+- **Passing Pickle Only:** 39 (41.5%)
+- **Passing Neither:** 5 (5.3%)
 
 ## Full Comparison
 
@@ -32,6 +32,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | A Short Hike | ✅ | ✅ |
 | APCalc | ❌ | ✅ |
 | APQuest | ✅ | ✅ |
+| APQuest ServerData | ✅ | N/A |
 | Adventure | ⚠️ 9/10 | ✅ |
 | Aquaria | ✅ | ✅ |
 | Baking Adventure | ✅ | ✅ |
@@ -39,7 +40,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Bomb Rush Cyberfunk | ✅ | ✅ |
 | Bumper Stickers | ✅ | ✅ |
 | Castlevania - Circle of the Moon | ✅ | ✅ |
-| Castlevania 64 | ❌ 1/10 | ✅ |
+| Castlevania 64 | ❌ | ✅ |
 | Celeste (Open World) | ❌ 4/10 | ✅ |
 | Celeste 64 | ✅ | ✅ |
 | ChecksFinder | ✅ | ✅ |
@@ -50,13 +51,14 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | DOOM 1993 | ✅ | ✅ |
 | DOOM II | ✅ | ✅ |
 | Dark Souls III | ✅ | ✅ |
-| DepGraph | ⚠️ 9/10 | ✅ |
+| DepGraph | ⚠️ 5/10 | ✅ |
 | EarthBound | ⚠️ 5/10 | ✅ |
 | Factorio | ❌ | ✅ |
-| Faxanadu | ❌ 2/10 | ✅ |
+| Faxanadu | ❌ 1/10 | ✅ |
 | Final Fantasy | ✅ | ✅ |
 | Final Fantasy Mystic Quest | ✅ | ✅ |
 | Heretic | ✅ | ✅ |
+| Hero Core | ✅ | N/A |
 | Hollow Knight | ❌ | ✅ |
 | Hylics 2 | ✅ | ✅ |
 | Inscryption | ✅ | ✅ |
@@ -74,28 +76,31 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Mega Man 3 | ❌ | ✅ |
 | MegaMan Battle Network 3 | ✅ | ✅ |
 | Meritous | ✅ | ✅ |
-| Metamath | ✅ | ✅ |
+| Metamath | ⚠️ 7/10 | ✅ |
 | Muse Dash | ❌ | ✅ |
+| Mystery - The Fire at the Custom House | ✅ | N/A |
 | Noita | ✅ | ✅ |
 | Ocarina of Time | ❌ | ✅ |
 | Old School Runescape | ✅ | ✅ |
 | Overcooked! 2 | ❌ | ✅ |
 | Paint | ✅ | ✅ |
-| Pokemon Emerald | ⚠️ 5/7 | ✅ |
+| Pokemon Emerald | ⚠️ 6/7 | ✅ |
 | Pokemon Red and Blue | ❌ | ✅ |
 | Raft | ✅ | ✅ |
 | Risk of Rain 2 | ✅ | ✅ |
-| SMZ3 | ❌ | ✅ |
+| Rule Builder Test | ✅ | N/A |
+| SMZ3 | N/A | ✅ |
 | Satisfactory | ❌ | ❌ |
 | Saving Princess | ❌ 3/10 | ✅ |
 | Secret of Evermore | ✅ | ✅ |
 | Seedling | ✅ | ✅ |
+| Seedling Playthrough | ✅ | N/A |
 | Shivers | ❌ | ✅ |
 | Sonic Adventure 2 Battle | ❌ 1/10 | ✅ |
 | Starcraft 2 | ✅ | ✅ |
-| Stardew Valley | ❌ 1/10 | ❌ 3/10 |
+| Stardew Valley | ❌ 2/10 | ❌ 3/10 |
 | Subnautica | ❌ 1/10 | ✅ |
-| Super Mario 64 | ❌ | ✅ |
+| Super Mario 64 | ❌ 1/10 | ✅ |
 | Super Mario Land 2 | ⚠️ 9/10 | ✅ |
 | Super Mario World | ⚠️ 7/10 | ✅ |
 | Super Metroid | ❌ | ✅ |
@@ -104,7 +109,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | TUNIC | ✅ | ✅ |
 | Terraria | ✅ | ✅ |
 | The Legend of Zelda | ✅ | ✅ |
-| The Messenger | ❌ 1/10 | ⚠️ 9/10 |
+| The Messenger | ❌ | ⚠️ 9/10 |
 | The Wind Waker | ❌ | ✅ |
 | The Witness | ✅ | ✅ |
 | Timespinner | ❌ | ✅ |
@@ -117,7 +122,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Zillion | ❌ | ✅ |
 | shapez | ✅ | ✅ |
 
-## Games Passing Both (46)
+## Games Passing Both (45)
 
 These games have 100% success rate in both Universal Tracker versions.
 
@@ -151,7 +156,6 @@ These games have 100% success rate in both Universal Tracker versions.
 | Mario & Luigi Superstar Saga |
 | MegaMan Battle Network 3 |
 | Meritous |
-| Metamath |
 | Noita |
 | Old School Runescape |
 | Paint |
@@ -170,7 +174,19 @@ These games have 100% success rate in both Universal Tracker versions.
 | Wargroove |
 | shapez |
 
-## Games Passing Pickle Only (38)
+## Games Passing Original Only (5)
+
+These games pass in the Original UT but fail in the Pickle UT.
+
+| Game Name |
+|-----------|
+| APQuest ServerData |
+| Hero Core |
+| Mystery - The Fire at the Custom House |
+| Rule Builder Test |
+| Seedling Playthrough |
+
+## Games Passing Pickle Only (39)
 
 These games pass in the Pickle UT but fail in the Original UT.
 
@@ -194,6 +210,7 @@ These games pass in the Pickle UT but fail in the Original UT.
 | Landstalker - The Treasures of King Nole |
 | Mega Man 2 |
 | Mega Man 3 |
+| Metamath |
 | Muse Dash |
 | Ocarina of Time |
 | Overcooked! 2 |
