@@ -26,7 +26,7 @@
   ],
   "reach": [
     {
-      "$comment": "the one LOOSER location (AP_1 presets; seed 1 moves nothing): Darkshield from L74 r8c18 with only the Dark Suit, via the loosened r1c7 <-> r2c2. Inside the level, weaponless otherwise; a rule the walk cannot read counts as closed.",
+      "$comment": "Darkshield from L74 r8c18 with only the Dark Suit stays CLOSED, ON too. The loosened r1c7 <-> r2c2 opened it while r8c18 <-> r1c7 asked for the Dark Suit alone; tile-weapon-effect charges that step the weapon as well (the leash follows the body). Inside the level, weaponless otherwise; a rule the walk cannot read counts as closed.",
       "level": "level_74",
       "from": "r8c18",
       "items": [
@@ -34,7 +34,7 @@
       ],
       "location": "Level 074 - Darkshield",
       "off": false,
-      "on": true
+      "on": false
     }
   ]
 }

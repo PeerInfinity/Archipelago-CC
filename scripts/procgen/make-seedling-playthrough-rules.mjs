@@ -933,7 +933,8 @@ export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = nul
  * on every analyzer row (internal exit) whose rule carries K's arm, the row's LANE (its crossing tiles and its two
  * sub-regions' tiles within `KG.PINCH_LANE_RADIUS`) is stood on (`chaserStandReach`); when 2 or more of the level's guard
  * bodies reach it inside `KG.PINCH_WINDOW` (`Enemy.hitsTimerMax`), every copy of the arm in the row's rule loses its
- * pinch-limited disjuncts (`KG.pinchArmOf`: the Wand). It only removes a disjunct, so no row loosens. Runs over the
+ * pinch-limited disjuncts (`KG.pinchArmOf`: the Wand). It only removes a disjunct, so no row loosens. (A LavaRunner's arm
+ * has no Wand to lose since tile-weapon-effect; the verdict still decides which rows D* may walk.) Runs over the
  * finished rows (after every charge pass and the hand rulings, the trap-pull rows included), before the derived-rule
  * table. `playthroughChaserPinch` records each priced row.
  */
@@ -955,10 +956,14 @@ const containsArm = (rule, armKeys) => !!rule && typeof rule === 'object'
 function applyChaserPinch(atlas, regionId, level, analysis) {
     const guards = playthroughChaserGuards.get(level.level)?.guards ?? [];
     if (guards.length === 0) return;
-    const arm = analyzerOptions.resolveCondition(OV.KILL_ARM_CONDITION);
+    // The arm is the one K STAMPED for the level's guards (tile-weapon-effect narrows it per class), so a row is matched on
+    // what it carries. A level whose guards hold different arms has no single key: refused, never guessed.
+    const stamped = [...new Map(guards.map((g) => [JSON.stringify(g.arm), g.arm])).values()];
+    if (stamped.length !== 1) throw new Error(`chaser pinch: L${level.level}'s guards hold ${stamped.length} different arms`);
+    const arm = analyzerOptions.resolveCondition(stamped[0]);
     if (arm?.rule !== 'Or') throw new Error(`chaser pinch: K's arm resolved to ${ruleKey(arm)}, not an Or`);
     const armKeys = arm.children.map(ruleKey);
-    const narrow = analyzerOptions.resolveCondition(KG.pinchArmOf(OV.KILL_ARM_CONDITION));
+    const narrow = analyzerOptions.resolveCondition(KG.pinchArmOf(stamped[0]));
     const kept = new Set((narrow.rule === 'Or' ? narrow.children : [narrow]).map(ruleKey));
     const dropKeys = new Set(armKeys.filter((k) => !kept.has(k)));
     const region = atlas.regions.find((r) => r.region_id === regionId);
