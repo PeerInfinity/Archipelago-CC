@@ -29,17 +29,19 @@
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
     "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
     "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
+    "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 157,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 129,
     "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
     "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js": 117,
+    "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": 108,
+    "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": 105,
     "frontend/modules/seedlingDemo/solveProgress.slow.test.js": 98,
     "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js": 84,
     "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js": 80,
     "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js": 80,
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": 76,
     "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js": 75,
-    "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": 74,
-    "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 74,
     "frontend/modules/seedlingDemo/pitRungWitness.slow.test.js": 73,
     "frontend/modules/seedlingDemo/dashShape.slow.test.js": 64,
     "frontend/modules/seedlingDemo/fidelityWandSwingDrill.slow.test.js": 64,
@@ -85,6 +87,7 @@
     "frontend/modules/bounceDemo/braidGenerator.slow.test.js": 4,
     "frontend/modules/bounceDemo/deriveBraidRules.slow.test.js": 4,
     "frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js": 4,
+    "scripts/procgen/seedlingDeadSubRegions.slow.test.js": 4,
     "frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js": 3,
     "frontend/modules/actionNodes/actionTimeLogic.slow.test.js": 2,
     "frontend/modules/procgenPipeline/sphereGrowth.slow.test.js": 2,
@@ -143,6 +146,79 @@
         10.1
       ],
       "note": "new in nes-maze-rom S9; one serial slow-tier per-file line, from the S9 push run at a02d973e51"
+    },
+    "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": {
+      "runs": [
+        49021671768,
+        49361858836,
+        49375241018
+      ],
+      "samplesSeconds": [
+        141.5,
+        74.4,
+        75.7
+      ],
+      "note": "new in W76; the median of three serial slow-tier per-file lines (the W76 cloud branch, then the harvest tips d27d82eba7 and f69d6fee69)"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": {
+      "runs": [
+        49483272713,
+        49492595038,
+        49499820075,
+        49500935254,
+        49512393608,
+        49527567594
+      ],
+      "samplesSeconds": [
+        111.7,
+        171.2,
+        75.9,
+        164.6,
+        91.4,
+        97.5
+      ],
+      "note": "re-measured after its AFTER row landed (train 417, 8e9f0946f6); the median of six serial slow-tier per-file lines"
+    },
+    "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": {
+      "runs": [
+        49483272713,
+        49492595038,
+        49499820075,
+        49500935254,
+        49512393608,
+        49527567594
+      ],
+      "samplesSeconds": [
+        109.0,
+        111.9,
+        111.4,
+        206.3,
+        202.7,
+        206.2
+      ],
+      "note": "re-measured after its AFTER row landed (train 417, 8e9f0946f6); the median of six serial slow-tier per-file lines"
+    },
+    "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": {
+      "runs": [
+        49500935254,
+        49527567594
+      ],
+      "samplesSeconds": [
+        117.7,
+        99.0
+      ],
+      "note": "new in tile-dead-prune (train 420, f99e22c833); the median of two serial slow-tier per-file lines"
+    },
+    "scripts/procgen/seedlingDeadSubRegions.slow.test.js": {
+      "runs": [
+        49500935254,
+        49527567594
+      ],
+      "samplesSeconds": [
+        4.5,
+        3.5
+      ],
+      "note": "new in tile-dead-prune (train 420, f99e22c833); the median of two serial slow-tier per-file lines"
     }
   }
 }

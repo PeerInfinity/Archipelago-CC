@@ -232,7 +232,7 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | Family | Blocks | Read by |
 |---|---|---|
 | `openActivators` | `channel` | `botDriverV2`, `crusherBait`, `solverBot` |
-| `pushables` | `pushable` | `botDriverV2`, `solverBot` |
+| `pushables` | `pushable` | `botDriverV2`, `crusherBait`, `solverBot` |
 | `armedArrowTraps` | `stationary`, `emitter`, `channel` | `arrowLaneCrossing`, `botDriverV2`, `dangerMap`, `solverBot` |
 | `crushers` | `lane-charge`, `contact` | `botDriverV2`, `crusherBait`, `dangerMap`, `solverBot` |
 | `openChests` | — | `botDriverV2`, `solverBot` |
@@ -242,9 +242,9 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `turrets` | `stationary`, `pushable` | `botDriverV2`, `dangerMap`, `solverBot` |
 | `chasers` | `chase`, `contact` | `bulbPlacement`, `bulbShove`, `dangerMap`, `solverBot`, `wandChaserWindow` |
 | `brokenRocks` | — | `botDriverV2`, `crusherBait`, `solverBot` |
-| `crushersParked` | `lane-charge` | `botDriverV2`, `crusherBait`, `solverBot` |
-| `pushesSettled` | `pushable` | `botDriverV2`, `solverBot` |
-| `openBridges` | — | `botDriverV2`, `solverBot` |
+| `crushersParked` | `lane-charge` | `botDriverV2`, `crusherBait`, `dangerMap`, `solverBot` |
+| `pushesSettled` | `pushable` | `botDriverV2`, `crusherBait`, `solverBot` |
+| `openBridges` | — | `botDriverV2`, `crusherBait`, `solverBot` |
 | `arrowsInFlight` | `emitter` | `dangerMap`, `solverBot` |
 | `burnedTrees` | — | `botDriverV2`, `solverBot` |
 | `latchedGroups` | `channel` | `dangerMap`, `solverBot` |
