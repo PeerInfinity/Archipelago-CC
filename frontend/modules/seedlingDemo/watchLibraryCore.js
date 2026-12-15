@@ -19,10 +19,10 @@
  *   · THE STATUS LINE, one sentence per answer.
  *   · "RECENT SETS": the rows, built from `inventory` + `entriesOf`, and the fingerprinted reads.
  *
- *   · B5, ⚖ ROBERT Q2 "Warn only if unsaved": THE LEAVE WARNING (`createLeaveGuard`). The browser's
+ *   · B5, ⚖ THE MAINTAINER Q2 "Warn only if unsaved": THE LEAVE WARNING (`createLeaveGuard`). The browser's
  *     "Leave site?" box is armed ONLY while something is unsaved — a draft waiting out its debounce, or
  *     a save on its way to the library — and disarmed the moment it commits. A clean tab has no handler.
- *   · B5, ⚖ ROBERT Q3 "Ask once, at first save": `navigator.storage.persist()` (`createPersistOnce`) is
+ *   · B5, ⚖ THE MAINTAINER Q3 "Ask once, at first save": `navigator.storage.persist()` (`createPersistOnce`) is
  *     asked ONCE per page load, at the first save that lands, and only if the origin is not already
  *     persisted. Its answer is shown; a refusal or a throw is not an error (the save stands). Firefox
  *     shows its one-time permission prompt then; Chromium grants or refuses silently (site engagement).
