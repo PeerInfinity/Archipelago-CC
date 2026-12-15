@@ -1,0 +1,82 @@
+## C1 — a bounded idle b before the first input (scan A: arrival ask at b, continuation +5 as recorded)
+  b solving the chain: [2, 3, 4, 5, 6, 9, 10, 12, 17, 21, 22, 23, 27, 29, 33, 34, 36, 37, 38, 39, 41, 42, 44, 45]
+  b declining: [0, 1, 7, 8, 11, 13, 14, 15, 16, 18, 19, 20, 24, 25, 26, 28, 30, 31, 32, 35, 40, 43]
+## C2 — the continuation asked at the goal tick (scan C k=0): True 592 t 0 h
+## C3 — re-ask after a room refusal, standing still, at offsets (total idle since the declined ask < 40)
+  S= 4 offsets [4, 8, 12, 16, 20, 24, 28, 32, 36]: scan B: 23 failing moments; fixed 20, not fixed 0 [], unknown(>scan) [43, 44, 45]; re-asks per failing moment max 5
+  S= 4 offsets [4, 8, 12, 16, 20, 24, 28, 32, 36]: scan C: 36 failing moments; fixed 36, not fixed 0 [], unknown(>scan) []; re-asks per failing moment max 8
+  S= 8 offsets [8, 16, 24, 32]: scan B: 23 failing moments; fixed 20, not fixed 0 [], unknown(>scan) [43, 44, 45]; re-asks per failing moment max 3
+  S= 8 offsets [8, 16, 24, 32]: scan C: 36 failing moments; fixed 32, not fixed 4 [10, 11, 18, 45], unknown(>scan) []; re-asks per failing moment max 4
+  S=12 offsets [12, 24, 36]: scan B: 23 failing moments; fixed 20, not fixed 0 [], unknown(>scan) [43, 44, 45]; re-asks per failing moment max 3
+  S=12 offsets [12, 24, 36]: scan C: 36 failing moments; fixed 24, not fixed 11 [4, 5, 6, 7, 10, 11, 17, 23, 29, 35, 41], unknown(>scan) [45]; re-asks per failing moment max 3
+  S=16 offsets [16, 32]: scan B: 23 failing moments; fixed 20, not fixed 0 [], unknown(>scan) [43, 44, 45]; re-asks per failing moment max 2
+     fixed at: [(0, 32), (1, 16), (2, 16), (3, 16), (4, 16), (5, 32), (6, 16), (7, 32), (8, 16), (9, 32), (10, 16), (11, 16), (12, 16), (13, 16), (14, 16), (15, 16), (16, 16), (21, 16), (23, 16), (25, 16)]
+  S=16 offsets [16, 32]: scan C: 36 failing moments; fixed 18, not fixed 18 [8, 9, 10, 11, 12, 13, 14, 15, 18, 25, 27, 29, 30, 31, 34, 41, 43, 45], unknown(>scan) []; re-asks per failing moment max 2
+     fixed at: [(4, 32), (5, 32), (6, 32), (7, 32), (16, 16), (17, 16), (19, 32), (20, 16), (21, 16), (22, 16), (23, 16), (24, 32), (26, 32), (28, 32), (35, 16), (40, 16), (42, 16), (44, 16)]
+  S=20 offsets [20]: scan B: 23 failing moments; fixed 15, not fixed 5 [1, 3, 5, 23, 25], unknown(>scan) [43, 44, 45]; re-asks per failing moment max 1
+  S=20 offsets [20]: scan C: 36 failing moments; fixed 11, not fixed 25 [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 41, 42, 43, 44, 45], unknown(>scan) []; re-asks per failing moment max 1
+## hits on the cells C3(S=16) ships:
+    C 6 -> 38 794 t 1 h
+    C 17 -> 33 587 t 1 h
+    C 22 -> 38 794 t 1 h
+WBA on vs off differing cells (whole extended scan, 187 pairs): []
+## C3 at S=8, detail (WBA on): failing k -> shipped offset, plan, hits, declined re-asks before it, their work
+   B k= 0: ship (24, 1889, 0); before it [(8, 'hold-in-bomb', 3203), (16, 'hold-in-bomb', 3203)]
+   B k= 1: ship (16, 1889, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 2: ship (16, 1889, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 3: ship (16, 1889, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 4: ship (16, 1908, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 5: ship (24, 1889, 0); before it [(8, 'hold-in-bomb', 3203), (16, 'press-no-cel', 3203)]
+   B k= 6: ship (16, 1889, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 7: ship (24, 1889, 0); before it [(8, 'hold-in-bomb', 3203), (16, 'press-no-cel', 3203)]
+   B k= 8: ship (16, 1889, 0); before it [(8, 'hold-in-bomb', 3203)]
+   B k= 9: ship (8, 1889, 0); before it []
+   B k=10: ship (8, 1889, 0); before it []
+   B k=11: ship (8, 1889, 0); before it []
+   B k=12: ship (8, 1908, 0); before it []
+   B k=13: ship (16, 1889, 0); before it [(8, 'press-no-cel', 3203)]
+   B k=14: ship (8, 1889, 0); before it []
+   B k=15: ship (16, 1889, 0); before it [(8, 'press-no-cel', 3203)]
+   B k=16: ship (8, 1889, 0); before it []
+   B k=21: ship (8, 1889, 0); before it []
+   B k=23: ship (8, 1889, 0); before it []
+   B k=25: ship (8, 1889, 0); before it []
+   B k=43: ship ?; before it [(8, 'other', 3203), (16, 'other', 3203)]
+   B k=44: ship ?; before it [(8, 'other', 3203), (16, 'other', 3203)]
+   B k=45: ship ?; before it [(8, 'other', 3203), (16, 'other', 3203)]
+   C k= 4: ship (32, 626, 0); before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'press-no-cel', 216)]
+   C k= 5: ship (32, 625, 0); before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'press-corner', 204)]
+   C k= 6: ship None; before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'press-no-cel', 208), (32, 'hit-plan', 593)]
+   C k= 7: ship (32, 607, 0); before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'press-no-cel', 212)]
+   C k= 8: ship (24, 535, 0); before it [(8, 'press-corner', 208), (16, 'press-corner', 208)]
+   C k= 9: ship None; before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'hit-plan', 494), (32, 'press-no-cel', 415)]
+   C k=10: ship None; before it [(8, 'press-corner', 208), (16, 'press-corner', 208), (24, 'press-no-cel', 444), (32, 'press-no-cel', 415)]
+   C k=11: ship None; before it [(8, 'press-corner', 208), (16, 'press-no-cel', 212), (24, 'press-no-cel', 444), (32, 'press-no-cel', 415)]
+   C k=12: ship (24, 626, 0); before it [(8, 'press-corner', 208), (16, 'press-no-cel', 216)]
+   C k=13: ship (24, 625, 0); before it [(8, 'press-corner', 208), (16, 'press-corner', 204)]
+   C k=14: ship None; before it [(8, 'press-corner', 208), (16, 'press-no-cel', 208), (24, 'hit-plan', 593), (32, 'press-no-cel', 415)]
+   C k=15: ship (24, 607, 0); before it [(8, 'press-corner', 208), (16, 'press-no-cel', 212)]
+   C k=16: ship (16, 535, 0); before it [(8, 'press-corner', 208)]
+   C k=17: ship (32, 704, 0); before it [(8, 'press-corner', 208), (16, 'hit-plan', 494), (24, 'press-no-cel', 415)]
+   C k=18: ship None; before it [(8, 'press-corner', 208), (16, 'press-no-cel', 444), (24, 'press-no-cel', 415), (32, 'other', 642)]
+   C k=19: ship (32, 618, 0); before it [(8, 'press-no-cel', 212), (16, 'press-no-cel', 444), (24, 'press-no-cel', 415)]
+   C k=20: ship (16, 626, 0); before it [(8, 'press-no-cel', 216)]
+   C k=21: ship (16, 625, 0); before it [(8, 'press-corner', 204)]
+   C k=22: ship (32, 569, 0); before it [(8, 'press-no-cel', 208), (16, 'hit-plan', 593), (24, 'press-no-cel', 415)]
+   C k=23: ship (16, 607, 0); before it [(8, 'press-no-cel', 212)]
+   C k=24: ship (8, 535, 0); before it []
+   C k=25: ship (24, 704, 0); before it [(8, 'hit-plan', 494), (16, 'press-no-cel', 415)]
+   C k=26: ship (32, 656, 0); before it [(8, 'press-no-cel', 444), (16, 'press-no-cel', 415), (24, 'other', 642)]
+   C k=27: ship (24, 618, 0); before it [(8, 'press-no-cel', 444), (16, 'press-no-cel', 415)]
+   C k=28: ship (8, 626, 0); before it []
+   C k=29: ship (8, 625, 0); before it []
+   C k=30: ship (24, 569, 0); before it [(8, 'hit-plan', 593), (16, 'press-no-cel', 415)]
+   C k=31: ship (8, 607, 0); before it []
+   C k=34: ship (24, 656, 0); before it [(8, 'press-no-cel', 415), (16, 'other', 642)]
+   C k=35: ship (16, 618, 0); before it [(8, 'press-no-cel', 415)]
+   C k=40: ship (16, 647, 0); before it [(8, 'hold-in-bomb', 558)]
+   C k=41: ship (8, 704, 0); before it []
+   C k=42: ship (16, 656, 0); before it [(8, 'other', 642)]
+   C k=43: ship (8, 618, 0); before it []
+   C k=44: ship (8, 584, 0); before it []
+   C k=45: ship None; before it [(8, 'other', 352), (16, 'hold-in-bomb', 641), (24, 'hold-in-bomb', 641), (32, 'hold-in-bomb', 200)]

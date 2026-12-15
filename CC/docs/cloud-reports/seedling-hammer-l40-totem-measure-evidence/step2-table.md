@@ -46,3 +46,36 @@
 | 43 | D no-cell | D no-cell | D ladder-exhausted | D ladder-exhausted | D no-cell | D no-cell |
 | 44 | **609t 0h** | **609t 0h** | D ladder-exhausted | D ladder-exhausted | D no-cell | D no-cell |
 | 45 | **844t 0h** | **844t 0h** | D ladder-exhausted | D ladder-exhausted | D no-cell | D no-cell |
+| 46 | · | · | D ladder-exhausted | D ladder-exhausted | D no-cell | D no-cell |
+| 47 | · | · | D ladder-exhausted | D ladder-exhausted | D bomb-hold | D bomb-hold |
+| 48 | · | · | D ladder-exhausted | D ladder-exhausted | D bomb-hold | D bomb-hold |
+| 49 | · | · | D ladder-exhausted | D ladder-exhausted | **704t 0h** | **704t 0h** |
+| 50 | · | · | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted |
+| 51 | · | · | D ladder-exhausted | D ladder-exhausted | **618t 0h** | **618t 0h** |
+| 52 | · | · | D ladder-exhausted | D ladder-exhausted | **584t 0h** | **584t 0h** |
+| 53 | · | · | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted |
+| 54 | · | · | D ladder-exhausted | D ladder-exhausted | **569t 0h** | **569t 0h** |
+| 55 | · | · | D ladder-exhausted | D ladder-exhausted | **655t 0h** | **655t 0h** |
+| 56 | · | · | D ladder-exhausted | D ladder-exhausted | **647t 0h** | **647t 0h** |
+| 57 | · | · | D ladder-exhausted | D ladder-exhausted | D no-cell | D no-cell |
+| 58 | · | · | D ladder-exhausted | D ladder-exhausted | **656t 0h** | **656t 0h** |
+| 59 | · | · | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted | D ladder-exhausted |
+| 60 | · | · | D ladder-exhausted | D ladder-exhausted | **644t 0h** | **644t 0h** |
+| 61 | · | · | D ladder-exhausted | D ladder-exhausted | D bomb-hold | D bomb-hold |
+| 62 | · | · | · | · | D no-cell | D no-cell |
+| 63 | · | · | · | · | D no-cell | D no-cell |
+| 64 | · | · | · | · | D no-cell | D no-cell |
+| 65 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 66 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 67 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 68 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 69 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 70 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 71 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 72 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 73 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 74 | · | · | · | · | D ladder-exhausted | D ladder-exhausted |
+| 75 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 76 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 77 | · | · | · | · | D bomb-hold | D bomb-hold |
+| 78 | · | · | · | · | D bomb-hold | D bomb-hold |
