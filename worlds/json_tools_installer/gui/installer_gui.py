@@ -748,7 +748,10 @@ For more information, see the README.md file."""
                 if self.apply_romless_patches_prop and "romless_patches" in components:
                     self.update_status("Applying ROM-less patches...")
                     self.update_progress(90)
-                    romless_result = apply_romless_patches(self.installer_config)
+                    from ..installer.romless_patcher import romless_versions_in_archive
+                    romless_result = apply_romless_patches(
+                        self.installer_config,
+                        available_versions=romless_versions_in_archive(archive_path))
                     if romless_result.missing_snapshot:
                         romless_refusal = "; ".join(romless_result.errors)
                     elif not romless_result.success:

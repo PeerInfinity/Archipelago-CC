@@ -8,6 +8,7 @@ Falling back to an older version's patch set is NOT an option: a 0.6.7 set appli
 
 No network, no tree writes: the patch root is a tmp dir, the download is stubbed.
 """
+import zipfile
 from types import SimpleNamespace
 
 import pytest
@@ -41,6 +42,30 @@ def test_missing_patch_set_is_refused_by_name(patch_root):
     assert "ROM-less patches for: 0.6.7, 0.6.10." in msg
 
 
+def test_versions_from_the_archive_name_the_release(patch_root):
+    """The install extracts only the detected version's patch set, so the
+    caller passes the versions the downloaded archive carries."""
+    result = romless_patcher.apply_romless_patches(version="0.6.9", available_versions=["0.6.8"])
+    assert result.missing_snapshot
+    assert "JSON Tools release has ROM-less patches for: 0.6.8." in result.errors[0]
+
+
+def _archive(path, versions):
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("Archipelago-CC-main/README.md", "x")
+        for v in versions:
+            zf.writestr(f"Archipelago-CC-main/json_tools_patches/{v}/romless/manifest.json", "{}")
+        # a patch-set directory without romless/ is not a patch set
+        zf.writestr("Archipelago-CC-main/json_tools_patches/0.6.5/notes.md", "x")
+    return path
+
+
+def test_romless_versions_in_archive(tmp_path):
+    archive = _archive(tmp_path / "a.zip", ["0.6.10", "0.6.7", "0.6.8"])
+    assert romless_patcher.romless_versions_in_archive(archive) == ["0.6.7", "0.6.8", "0.6.10"]
+    assert romless_patcher.romless_versions_in_archive(tmp_path / "missing.zip") == []
+
+
 def test_no_patch_sets_at_all_says_none(tmp_path, monkeypatch):
     monkeypatch.setattr(romless_patcher, "local_path", lambda *parts: str(tmp_path.joinpath(*parts)))
     assert "ROM-less patches for: none." in romless_patcher.missing_romless_patches_message("0.6.9")
@@ -60,20 +85,23 @@ def _stub_install(monkeypatch, romless_result):
                         lambda source: SimpleNamespace(compatible=True, current_version="1.0.0"))
     monkeypatch.setattr(cli_install, "get_latest_commit_hash", lambda source: "0" * 40)
     monkeypatch.setattr(cli_install, "get_download_url", lambda source: "stub://archive")
-    monkeypatch.setattr(cli_install, "download_archive",
-                        lambda source, dest_path, progress_callback=None:
-                        SimpleNamespace(success=True, size_bytes=1, error=None))
+    def download(source, dest_path, progress_callback=None):
+        _archive(dest_path, ["0.6.7", "0.6.8"])
+        return SimpleNamespace(success=True, size_bytes=1, error=None)
+    monkeypatch.setattr(cli_install, "download_archive", download)
     monkeypatch.setattr(cli_install, "extract_tools",
                         lambda *a, **k: SimpleNamespace(
                             success=True, errors=[], extracted_files=[], submodules=[],
                             skipped_files=[], removed_files=[], warnings=[]))
     from worlds.json_tools_installer.installer import dependencies
     monkeypatch.setattr(dependencies, "install_all_dependencies", lambda: (True, "stub"))
-    monkeypatch.setattr(cli_install, "apply_romless_patches", lambda config: romless_result)
+    applied = []
+    monkeypatch.setattr(cli_install, "apply_romless_patches",
+                        lambda config, **k: (applied.append(k), romless_result)[1])
     recorded = []
     monkeypatch.setattr(cli_install, "update_installation_info",
                         lambda *a, **k: recorded.append(a))
-    return recorded
+    return recorded, applied
 
 
 def _install(monkeypatch):
@@ -88,8 +116,10 @@ def test_cli_install_fails_on_missing_patch_set(monkeypatch, capsys):
     refusal = romless_patcher.RomlessPatchResult(
         success=False, errors=["No ROM-less patches for Archipelago 0.6.9. (stub)"],
         missing_snapshot=True)
-    recorded = _stub_install(monkeypatch, refusal)
+    recorded, applied = _stub_install(monkeypatch, refusal)
     assert _install(monkeypatch) is False
+    # the versions come from the downloaded archive
+    assert applied == [{"available_versions": ["0.6.7", "0.6.8"]}]
     out = capsys.readouterr().out
     assert "[ERROR] No ROM-less patches for Archipelago 0.6.9." in out
     assert "Installation Failed" in out

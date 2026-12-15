@@ -10,7 +10,9 @@ romless world patches depend on.
 
 import hashlib
 import json
+import re
 import shutil
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -127,26 +129,49 @@ def get_romless_patches_dir(version: str) -> Optional[Path]:
     return None
 
 
+def _sorted_versions(versions) -> List[str]:
+    def key(v: str):
+        return tuple(int(x) if x.isdigit() else -1 for x in v.split("-")[0].split("."))
+    return sorted(set(versions), key=key)
+
+
 def available_romless_versions() -> List[str]:
     """AP versions this install has ROM-less patch sets for, oldest first."""
     patches_root = Path(local_path()) / "json_tools_patches"
     if not patches_root.exists():
         return []
-    versions = [p.name for p in patches_root.iterdir()
-                if p.is_dir() and (p / "romless").is_dir()]
-
-    def key(v: str):
-        return tuple(int(x) if x.isdigit() else -1 for x in v.split("-")[0].split("."))
-    return sorted(versions, key=key)
+    return _sorted_versions(p.name for p in patches_root.iterdir()
+                            if p.is_dir() and (p / "romless").is_dir())
 
 
-def missing_romless_patches_message(version: str) -> str:
-    """The refusal shown when no ROM-less patch set exists for ``version``."""
-    available = available_romless_versions()
+_ARCHIVE_PATCH_SET = re.compile(r"(?:^|/)json_tools_patches/([^/]+)/romless/")
+
+
+def romless_versions_in_archive(archive_path) -> List[str]:
+    """AP versions a downloaded JSON Tools archive carries ROM-less patch sets for.
+
+    The install extracts only the detected version's patch set, so the archive,
+    not the installed tree, is where the other versions can be named."""
+    try:
+        with zipfile.ZipFile(archive_path) as zf:
+            names = zf.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return []
+    return _sorted_versions(m.group(1) for m in map(_ARCHIVE_PATCH_SET.search, names) if m)
+
+
+def missing_romless_patches_message(version: str,
+                                    available: Optional[List[str]] = None) -> str:
+    """The refusal shown when no ROM-less patch set exists for ``version``.
+
+    ``available``: the versions the release has patch sets for (from the
+    downloaded archive); default, the ones present in this install."""
+    if available is None:
+        available = available_romless_versions()
     listed = ", ".join(available) if available else "none"
     return (
         f"No ROM-less patches for Archipelago {version}. "
-        f"This JSON Tools install has ROM-less patches for: {listed}. "
+        f"This JSON Tools release has ROM-less patches for: {listed}. "
         f"ROM-less patches are made for one Archipelago version, and another "
         f"version's patches would break worlds, so none were applied. Use an "
         f"Archipelago version listed here, or install without ROM-less patches."
@@ -392,6 +417,7 @@ def apply_romless_patches(
     config: Optional[InstallerConfig] = None,
     version: Optional[str] = None,
     force: bool = False,
+    available_versions: Optional[List[str]] = None,
 ) -> RomlessPatchResult:
     """
     Apply ROM-less patches to world files and install infrastructure files.
@@ -437,7 +463,7 @@ def apply_romless_patches(
     if patches_dir is None:
         result.success = False
         result.missing_snapshot = True
-        result.errors.append(missing_romless_patches_message(version))
+        result.errors.append(missing_romless_patches_message(version, available_versions))
         return result
 
     # Load manifest

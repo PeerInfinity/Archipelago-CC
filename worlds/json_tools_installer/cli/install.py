@@ -55,6 +55,7 @@ from ..installer.extractor import (
 from ..installer.romless_patcher import (
     apply_romless_patches,
     revert_romless_patches,
+    romless_versions_in_archive,
 )
 
 
@@ -200,6 +201,9 @@ def do_install(
             return False
 
         print(f"  [OK] Downloaded {result.size_bytes / 1024 / 1024:.1f} MB")
+        # The archive (deleted with temp_dir) names every AP version this
+        # release has ROM-less patches for; the install extracts only one.
+        romless_versions = romless_versions_in_archive(archive_path) if apply_romless else None
 
         # Extract components
         print("\n  Extracting files...")
@@ -284,7 +288,7 @@ def do_install(
             print("         Skipping ROM-less patch application.")
         else:
             print("\n  Applying ROM-less patches...")
-            romless_result = apply_romless_patches(config)
+            romless_result = apply_romless_patches(config, available_versions=romless_versions)
             if romless_result.success:
                 if romless_result.patched_worlds:
                     print(f"  [OK] Applied ROM-less patches to {len(romless_result.patched_worlds)} files")
