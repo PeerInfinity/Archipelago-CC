@@ -439,6 +439,21 @@ The view drops a note of an older solve than the one it shows, and, within a sol
 
 **What the open view costs** (`probe-seedling-solve-progress.mjs --hook=tap`, node, 2026-10-11, on an 8-core box at load average ~14). The time spent inside the tap (its clock reads, peeks and one `structuredClone` per post) was 0.15–0.21% of the L18 hammer solve (23–43 posts and 26–46 peeks over 22–43 s) and 0.02–0.04% of the L40 climb (37–43 posts over 102–123 s), in two runs each. The answer digests matched the no-hook runs. The solver's own counting under an installed hook is D1's measurement. A wall-clock A/B on that box is noise: the same L18 solve with no hook took 19.9 s in one run and 45.2 s in another.
 
+**The ahead chain: when it stops, and when it starts again** (2026-12-15). `solveAheadCore.js` (`createSolveAhead`) solves the rooms of the bot's route one after another, each from the request and plan of the room before. An ahead plan is used only when its request equals the one the game really sends (`requestDiff`), so nothing below can change a plan, only how often one is ready.
+
+The chain **stops** (`state` `'stopped'`, `stopReason`) when the solve of the bot's room gives no plan, when an ahead solve gives none, or when no request can be predicted for the next room. The common case is the last one: after a check, the chain can start from the plan that has just finished, which does not lead to the next room.
+
+A stopped chain **starts again at the bot's next live solve** (⚖ the maintainer 2026-12-15, slice `seedling-js-chain-resume`; counter `stats.resumed`, event `{type: 'resumed', level}`). All of these must hold:
+- It is a first ask, not a held retry.
+- It is in the room of the route's first goal, and the route has more rooms after it.
+- No finished ahead plan is still unused. Such a plan may still fit: the JS page can ask once as a continuation before the arrival that takes the plan. A plan leaves by being used, discarded as not matching (the chain restarts there anyway), passed, or replaced with the route, so it never holds the stop for good.
+
+There is at most one restart per ask and none from the timer, so a room that stops the chain every time is tried ahead again only when the bot asks again. No ahead solve of the chain's rooms is running at a stop, so a restart cancels nothing. With no route, or after stop, reset or a new world, the chain is idle, not stopped, and only a new route starts it.
+
+⚠ The chain cannot tell who asked: with a bot route still set, a click-to-walk solve in the route's first room can restart it. That costs ahead work only.
+
+Pins: `solveAheadResume.test.js` (with its mutation list).
+
 ### The watcher view (2026-11-11)
 
 ⚖ Robert (2026-11-11, the readability design of session `seedling-solver-panel-readability`): the view above is hard to read for someone watching the bot play. The Solver section now opens on a **watcher view** (`seedlingSolveWatch.js`, the model; `seedlingSolveWatchView.js`, the DOM), and everything above (every line the view drew) sits **unchanged** under a closed **Developer details** (`<details class="flash-panel-solve-details">`). The developer view's DOM is byte-for-byte what it was, so its pins hold. The watcher view reads only what the stream already carries: the solver, the tap, the worker and the stream are unchanged. Top to bottom:
