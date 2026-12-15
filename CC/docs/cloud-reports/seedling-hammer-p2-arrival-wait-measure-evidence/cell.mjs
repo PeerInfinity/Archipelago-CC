@@ -35,7 +35,7 @@ for (const mode of modes.split(',')) {
             if (p2page.final.ok && p2page.final.plan.p2Wait) row.p2.replay = replayComposed(tape, p2page.final.plan);
         } else if (mode === 'big') {
             const one = solveOnce(tape, BIG, S.ANYTIME_PASSES, { p2 });
-            row.base = summary(one.base);
+            row.uncapped = summary(one.base); // (rows written before this rename carry it as `base`, over the base name)
             row.p2 = { ...summary(one.out), row: one.p2 };
             if (one.out.ok && one.out.plan.p2Wait) row.p2.replay = replayComposed(tape, one.out.plan);
         } else if (mode === 'full') {

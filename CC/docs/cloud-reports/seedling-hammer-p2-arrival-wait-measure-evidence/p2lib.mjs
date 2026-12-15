@@ -21,6 +21,11 @@ const root = process.cwd();
 const S = await import(`${root}/frontend/modules/seedlingDemo/jsRuntimeSolver.js`);
 const { SOLVE_RETRY_BUDGET_FACTOR } = await import(`${root}/frontend/modules/seedlingDemo/wasmPlayback.js`);
 const { axePeriod } = await import(`${root}/frontend/modules/seedlingDemo/dangerMap.js`);
+const { SPINNER } = await import(`${root}/frontend/modules/seedlingDemo/spinner.js`);
+/** VARIANT (not the brief's P2): `P2_PROBE_SPINNER=1` also reads a live Spinner's hammer as "a hazard with a period"
+ *  (`SPINNER.hammerPeriod`, the class's own `Game.timePerFrame`). Its BODY is a billiard ball, so the room is not
+ *  periodic: the variant only asks whether waiting helps. Every row it touches is labelled with it. */
+export const P2_PROBE_SPINNER = process.env.P2_PROBE_SPINNER === '1';
 const { restoreRequest } = await import(`${root}/scripts/procgen/seedlingSolveRequestCodec.js`);
 const { levelSourceFromAtlas } = await import(`${root}/frontend/modules/seedlingDemo/atlasSource.js`);
 export { S };
@@ -98,6 +103,10 @@ export function periodicHazard(message, run) {
             if (Number.isFinite(period)) return { id: `${h.tag}@${h.x},${h.y}`, rate: Number(h.attrs?.rate), period };
         }
     }
+    if (P2_PROBE_SPINNER) {
+        const m = /spinner:(spinner@-?\d+,-?\d+) \(a live Spinner's HAMMER/.exec(String(message));
+        if (m) return { id: m[1], rate: null, period: SPINNER.hammerPeriod, variant: 'spinner' };
+    }
     return null;
 }
 
@@ -120,10 +129,14 @@ export function p2Gate(answer, full, run) {
  * nothing). A P2 row: {fired, gate, hazard, period, stride, tries:[{k, ok, work, ticks, hits, kind}], idleStop, work, cut}.
  */
 export function solveOnce(tape, budget, passes, { p2 = null } = {}) {
-    let full = null;
-    const widest = S.widestPass(passes);
+    // "the full pass" = the widest pass that RAN: a pass skipped as unusable (`kind: 'skipped'`, e.g. no sword for
+    // `sword-dash`) leaves the one before it as the fullest search this run has (a definitional choice, stated).
+    let full = null, widest = null, rank = -1;
+    const rankOf = (p) => S.ANYTIME_PASSES.findIndex((q) => q.pass === p.pass);
     const base = S.solveAnytime({ ...tape, budgetWork: budget, upgradeWindowWork: S.SOLVER_UPGRADE_WINDOW_WORK },
-        { passes, onPass: (one, _best, i) => { if (passes[i] === widest) full = one; } });
+        { passes, onPass: (one, _best, i) => {
+            if (one.kind !== 'skipped' && rankOf(passes[i]) > rank) { full = one; widest = passes[i]; rank = rankOf(passes[i]); }
+        } });
     if (!p2) return { base, out: base, p2: null };
     const run = runOf(tape);
     const gate = p2Gate(base, full, run);

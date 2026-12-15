@@ -1,0 +1,94 @@
+l40c: 49 cells, PAGE declines 39: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 34, 35, 40, 41, 42, 43, 44, 45, 46, 47, 48]
+  DIR (new rule) ships at 15: [4, 5, 7, 8, 12, 13, 15, 16, 20, 21, 23, 24, 28, 29, 31]
+    k=4: +32 → 626 t 0h
+    k=5: +32 → 625 t 0h
+    k=6: refused: +8 ✗ / +16 ✗ / +24 ✗ / +32 794t 1h
+    k=7: +32 → 607 t 0h
+    k=8: +24 → 535 t 0h
+    k=9: refused: +8 ✗ / +16 ✗ / +24 587t 1h / +32 cap
+    k=10: refused: +8 ✗ / +16 ✗ / +24 ✗ / +32 cap
+    k=11: refused: +8 ✗ / +16 ✗ / +24 ✗ / +32 cap
+    k=12: +24 → 626 t 0h
+    k=13: +24 → 625 t 0h
+    k=14: refused: +8 ✗ / +16 ✗ / +24 794t 1h / +32 cap
+    k=15: +24 → 607 t 0h
+    k=16: +16 → 535 t 0h
+    k=17: refused: +8 ✗ / +16 587t 1h / +24 cap
+    k=18: refused: +8 ✗ / +16 ✗ / +24 cap
+    k=19: refused: +8 ✗ / +16 ✗ / +24 cap
+    k=20: +16 → 626 t 0h
+    k=21: +16 → 625 t 0h
+    k=22: refused: +8 ✗ / +16 794t 1h / +24 cap
+    k=23: +16 → 607 t 0h
+    k=24: +8 → 535 t 0h
+    k=25: refused: +8 587t 1h / +16 cap
+    k=26: refused: +8 ✗ / +16 cap
+    k=27: refused: +8 ✗ / +16 cap
+    k=28: +8 → 626 t 0h
+    k=29: +8 → 625 t 0h
+    k=30: refused: +8 794t 1h / +16 cap
+    k=31: +8 → 607 t 0h
+    k=34: refused: +8 cap
+    k=35: refused: +8 cap
+    k=40: refused: +8 cap
+    k=41: refused: +8 cap
+    k=42: refused: +8 cap
+    k=43: refused: +8 cap
+    k=44: refused: +8 cap
+    k=45: refused: +8 cap
+    k=46: refused: +8 cap
+    k=47: refused: +8 cap
+    k=48: refused: +8 cap
+l40b: 62 cells, PAGE declines 39: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 23, 25, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]
+  DIR (new rule) ships at 20: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 23, 25]
+    k=0: +24 → 1889 t 0h
+    k=1: +16 → 1889 t 0h
+    k=2: +16 → 1889 t 0h
+    k=3: +16 → 1889 t 0h
+    k=4: +16 → 1908 t 0h
+    k=5: +24 → 1889 t 0h
+    k=6: +16 → 1889 t 0h
+    k=7: +24 → 1889 t 0h
+    k=8: +16 → 1889 t 0h
+    k=9: +8 → 1889 t 0h
+    k=10: +8 → 1889 t 0h
+    k=11: +8 → 1889 t 0h
+    k=12: +8 → 1908 t 0h
+    k=13: +16 → 1889 t 0h
+    k=14: +8 → 1889 t 0h
+    k=15: +16 → 1889 t 0h
+    k=16: +8 → 1889 t 0h
+    k=21: +8 → 1889 t 0h
+    k=23: +8 → 1889 t 0h
+    k=25: +8 → 1889 t 0h
+    k=43: refused: +8 cap
+    k=44: refused: +8 cap
+    k=45: refused: +8 cap
+    k=46: refused: +8 cap
+    k=47: refused: +8 cap
+    k=48: refused: +8 cap
+    k=49: refused: +8 cap
+    k=50: refused: +8 cap
+    k=51: refused: +8 cap
+    k=52: refused: +8 cap
+    k=53: refused: +8 cap
+    k=54: refused: +8 cap
+    k=55: refused: +8 cap
+    k=56: refused: +8 cap
+    k=57: refused: +8 cap
+    k=58: refused: +8 cap
+    k=59: refused: +8 cap
+    k=60: refused: +8 cap
+    k=61: refused: +8 cap
+
+P2+spinner variant (uncapped one ask; C rows are l40c, B rows marked):
+  k=21: gate=solved solvedAt=None work=+None → 1747 t 0h; replay=Noneh
+  k=34: gate=None solvedAt=2 work=+567 → 628 t 0h; replay=0h
+  k=35: gate=None solvedAt=1 work=+343 → 627 t 0h; replay=0h
+  k=40: gate=None solvedAt=10 work=+3315 → 823 t 0h; replay=0h
+  k=41: gate=None solvedAt=9 work=+3033 → 822 t 0h; replay=0h
+  k=42: gate=None solvedAt=8 work=+2751 → 821 t 0h; replay=0h
+  k=43: gate=EXHAUSTED names no hazard with a period solvedAt=None work=+None → None t Noneh; replay=Noneh
+  k=44: gate=EXHAUSTED names no hazard with a period solvedAt=None work=+None → None t Noneh; replay=Noneh
+  k=45: gate=None solvedAt=5 work=+1905 → 818 t 0h; replay=0h
+  k=46: gate=None solvedAt=4 work=+1623 → 817 t 0h; replay=0h

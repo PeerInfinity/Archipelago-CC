@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { restoreRequest } from '../../../../scripts/procgen/seedlingSolveRequestCodec.js';
-import { pageAsk, withIdle, firstIdleStop, periodicHazard, runOf, summary, replayComposed, S } from './p2lib.mjs';
+import { pageAsk, withIdle, firstIdleStop, periodicHazard, runOf, summary, replayComposed, solveOnce, BIG, S } from './p2lib.mjs';
 
 const root = process.cwd();
 const [file, path, id] = process.argv.slice(2);
@@ -46,6 +46,13 @@ try {
     row.page = { ...summary(page.final), attempts: page.attempts.map(({ msg, ...a }) => a) };
     row.p2 = { ...summary(p2page.final), attempts: p2page.attempts.map(({ msg, ...a }) => a) };
     if (p2page.final.ok && p2page.final.plan.p2Wait) row.p2.replay = replayComposed(tape, p2page.final.plan);
+    if (!page.final.ok && process.env.FIXTURE_UNCAPPED === '1') {
+        // one ask at a budget no solve reaches, with the P2 arm (the "P2 uncapped" column of step 2)
+        const one = solveOnce(tape, BIG, S.ANYTIME_PASSES, { p2: { stride: 1 } });
+        row.uncapped = summary(one.base);
+        row.p2uncapped = { ...summary(one.out), row: one.p2 };
+        if (one.out.ok && one.out.plan.p2Wait) row.p2uncapped.replay = replayComposed(tape, one.out.plan);
+    }
     if (!page.final.ok) {
         const run = runOf(tape);
         const texts = [page.final.message, ...page.attempts.map((a) => a.msg)].filter(Boolean);
