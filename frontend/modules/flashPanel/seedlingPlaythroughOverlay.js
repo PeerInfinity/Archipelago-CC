@@ -802,8 +802,9 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // only its pulse grows and shrinks round it, so its own tile is a wall, as BeamTower's.
     pulser: WALL('Puzzlements/Pulser.as:47-48', 'the PULSER itself is a stationary Solid; only its pulse moves.'),
     spinningaxe: OPEN('Puzzlements/SpinningAxe.as', 'a moving hazard, as Crusher.'),
-    lavachain: OPEN('Puzzlements/LavaChain.as', 'a moving hazard, as Crusher.'),
-    bombpusher: OPEN('Puzzlements/BombPusher.as', 'a moving hazard, as Crusher.'),
+    // PROTOTYPE tile-base-walls: the BASES never move (as Pulser's and BeamTower's); only the chain's arm and the pusher's bombs do.
+    lavachain: WALL('Puzzlements/LavaChain.as:44-45', 'the chain\'s BASE is a stationary Solid (`type = "Solid"`, `setHitbox(16, 16, 8, 8)`); only its arm moves.'),
+    bombpusher: WALL('Enemies/BombPusher.as:28-31', 'the PUSHER is a stationary 48x48 Solid (`setHitbox(48, 48, 24, 24)`, `type = "Solid"`; `hit` and `knockback` are empty).'),
     beamtower: WALL('Puzzlements/BeamTower.as', 'the TOWER itself is a stationary Solid; only its beam moves.'),
 
     // --- rocks that are not there yet ----------------------------------------

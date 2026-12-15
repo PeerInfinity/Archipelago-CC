@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-69f8ecdd",
+  "atlas_id": "seedling-da660f2d",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "69f8ecdd" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "da660f2d" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -3117,6 +3117,8 @@
         "sub_regions": [
           "r0c53",
           "r4c4",
+          "r8c10",
+          "r8c12",
           "r23c29",
           "r26c13",
           "r30c10",
@@ -3147,13 +3149,14 @@
             "to": "r4c4",
             "bidirectional": true,
             "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "L40 flag 1: wandlock@176,80 cleared" } },
-                { "rule": "Has", "args": { "item_name": "L40 flag 7: wandlock@208,128 cleared" } }
-              ]
-            }
+            "access_rule": { "rule": "Has", "args": { "item_name": "L40 flag 1: wandlock@176,80 cleared" } }
+          },
+          {
+            "from": "r0c53",
+            "to": "r8c12",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "L40 flag 7: wandlock@208,128 cleared" } }
           },
           {
             "from": "r23c29",
@@ -3343,6 +3346,19 @@
                     { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
                   ]
                 }
+              ]
+            }
+          },
+          {
+            "from": "r8c10",
+            "to": "r8c12",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
               ]
             }
           }
@@ -5764,27 +5780,6 @@
         "internal_exits": [
           {
             "from": "r0c11",
-            "to": "r11c11",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
             "to": "r11c6",
             "bidirectional": true,
             "source": "analyzer",
@@ -5899,48 +5894,6 @@
           },
           {
             "from": "r11c11",
-            "to": "r16c0",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r11c11",
-            "to": "r2c10",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r11c11",
             "to": "r5c4",
             "bidirectional": true,
             "source": "analyzer",
@@ -6076,27 +6029,6 @@
           {
             "from": "r16c0",
             "to": "r5c4",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r16c0",
-            "to": "r6c17",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {

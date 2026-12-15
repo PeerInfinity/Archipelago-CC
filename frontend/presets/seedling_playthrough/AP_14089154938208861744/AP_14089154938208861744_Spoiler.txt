@@ -209,13 +209,15 @@ Playthrough:
   L12 flag 11: bosslock@112,192 cleared: L12 flag 11: bosslock@112,192 cleared
   L12 flag 12: bosslock@32,864 cleared: L12 flag 12: bosslock@32,864 cleared
   L40 flag 1: wandlock@176,80 cleared: L40 flag 1: wandlock@176,80 cleared
-  Level 040 - Totem Part 64,144: Totem Shard
   Level 069 - Lights: Seal
 }
 11: {
-  Level 043 - Wand: Wand
+  Level 040 - Totem Part 64,144: Totem Shard
 }
 12: {
+  Level 043 - Wand: Wand
+}
+13: {
   L12 flag 7: magicallock@32,864 cleared: L12 flag 7: magicallock@32,864 cleared
   L68 flag 0: bosslock@16,32 cleared: L68 flag 0: bosslock@16,32 cleared
   Level 012 - Witch: Progressive Sword
@@ -224,11 +226,11 @@ Playthrough:
   Level 071 - Chest: Seal
   Level 074 - Darkshield: Progressive Shield
 }
-13: {
+14: {
   L71 flag 2: shieldlock@288,256 cleared: L71 flag 2: shieldlock@288,256 cleared
   Level 079 - Darksuit: Dark Suit
 }
-14: {
+15: {
   L101 flag 0: lightpole@144,64 cleared: L101 flag 0: lightpole@144,64 cleared
   L99 flag 0: lock@80,96 cleared: L99 flag 0: lock@80,96 cleared
   Level 063 - Chest: Seal
@@ -237,13 +239,13 @@ Playthrough:
   Level 098 - Chest: Seal
   Level 106 - Ghostsword: Ghost Sword Fusion
 }
-15: {
+16: {
   L112 flag 1: rocklock@112,16 cleared: L112 flag 1: rocklock@112,16 cleared
   L114 flag 0: watcher@72,72 cleared: L114 flag 0: watcher@72,72 cleared
   Level 109 - Firewand: Fire Wand Fusion
   Level 112 - Owl: Seal
 }
-16: {
+17: {
   L113 flag 0: finaldoor@112,0 cleared: L113 flag 0: finaldoor@112,0 cleared
   Level 115 - The Seed: The Seed
 }
