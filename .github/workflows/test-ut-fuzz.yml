@@ -185,14 +185,14 @@ jobs:
           # Create custom_worlds directory
           mkdir -p custom_worlds
 
-          # Install apworlds (filtered by Stable status from spreadsheet)
+          # Install the allowlisted apworlds that the spreadsheet marks Stable (scripts/data/ci-apworld-allowlist.json)
           # In debug mode, only install Clique
           if [ "${{ inputs.debug_mode }}" = "true" ]; then
             echo "Debug mode: only installing Clique apworld"
             python scripts/install_apworlds.py --install clique
           else
-            echo "Installing all Stable apworlds..."
-            python scripts/install_apworlds.py --install-all
+            echo "Installing the allowlisted Stable apworlds..."
+            python scripts/install_apworlds.py --install-all --allowlist
           fi
 
           echo "Installed APWorlds:"
