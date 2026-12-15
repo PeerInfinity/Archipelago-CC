@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "created": "2026-06-28T17:04:24.397957+00:00",
-    "last_updated": "2026-06-28T17:04:24.397966+00:00",
+    "created": "2026-12-15T05:07:42.219085+00:00",
+    "last_updated": "2026-12-15T05:07:42.219094+00:00",
     "script_version": "1.0.0",
     "combined_from": 10,
     "ut_version": "hybrid",
@@ -13,10 +13,49 @@
     "timeout": 60,
     "default_options": null,
     "disallow_options": null,
-    "total_templates": 89
+    "total_templates": 93
   },
   "results": {
     "A Hat in Time.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 6,
+        "failure": 4,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {
+          "None": [
+            3,
+            2,
+            5,
+            8
+          ]
+        },
+        "elapsed_seconds": 8.64
+      },
+      "world_info": {
+        "game_name": "A Hat in Time",
+        "world_directory": "ahit"
+      },
+      "timestamp": "2026-12-15T05:05:06.472633+00:00",
+      "explain_stats": {
+        "game": "A Hat in Time WorldGen_01043188731678011336",
+        "total_locations": 303,
+        "locations_with_explain": 89,
+        "locations_default_rule": 214,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 142,
+        "entrances_with_explain": 91,
+        "entrances_default_rule": 51,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Bomb Rush Cyberfunk.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -25,31 +64,820 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 13.21
+        "elapsed_seconds": 4.24
       },
       "world_info": {
-        "game_name": "A Hat in Time",
-        "world_directory": "ahit"
+        "game_name": "Bomb Rush Cyberfunk",
+        "world_directory": "bomb_rush_cyberfunk"
       },
-      "timestamp": "2026-06-28T17:00:34.854217+00:00",
+      "timestamp": "2026-12-15T05:05:10.718231+00:00"
+    },
+    "DLCQuest.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 4.68
+      },
+      "world_info": {
+        "game_name": "DLCQuest",
+        "world_directory": "dlcquest"
+      },
+      "timestamp": "2026-12-15T05:05:15.405247+00:00",
       "explain_stats": {
-        "game": "A Hat in Time WorldGen_84719271504320872445",
-        "total_locations": 279,
-        "locations_with_explain": 104,
-        "locations_default_rule": 175,
+        "game": "DLCQuest WorldGen_05594871498841892311",
+        "total_locations": 31,
+        "locations_with_explain": 22,
+        "locations_default_rule": 9,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 172,
-        "entrances_with_explain": 114,
-        "entrances_default_rule": 57,
-        "entrances_without_explain": 1,
-        "entrance_explain_coverage_percent": 99.13,
+        "total_entrances": 13,
+        "entrances_with_explain": 12,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Heretic.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.22
+      },
+      "world_info": {
+        "game_name": "Heretic",
+        "world_directory": "heretic"
+      },
+      "timestamp": "2026-12-15T05:05:21.651285+00:00",
+      "explain_stats": {
+        "game": "Heretic WorldGen_01043188731678011336",
+        "total_locations": 691,
+        "locations_with_explain": 0,
+        "locations_default_rule": 691,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 231,
+        "entrances_with_explain": 162,
+        "entrances_default_rule": 69,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Landstalker - The Treasures of King Nole.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 4.82
+      },
+      "world_info": {
+        "game_name": "Landstalker - The Treasures of King Nole",
+        "world_directory": "landstalker"
+      },
+      "timestamp": "2026-12-15T05:05:26.478882+00:00",
+      "explain_stats": {
+        "game": "Landstalker - The Treasures of King Nole WorldGen_01043188731678011336",
+        "total_locations": 291,
+        "locations_with_explain": 1,
+        "locations_default_rule": 290,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 131,
+        "entrances_with_explain": 61,
+        "entrances_default_rule": 70,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Muse Dash.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.99
+      },
+      "world_info": {
+        "game_name": "Muse Dash",
+        "world_directory": "musedash"
+      },
+      "timestamp": "2026-12-15T05:05:32.477605+00:00",
+      "explain_stats": {
+        "game": "Muse Dash WorldGen_84719271504320872445",
+        "total_locations": 606,
+        "locations_with_explain": 606,
+        "locations_default_rule": 0,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 0,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Risk of Rain 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.47
+      },
+      "world_info": {
+        "game_name": "Risk of Rain 2",
+        "world_directory": "ror2"
+      },
+      "timestamp": "2026-12-15T05:05:37.963021+00:00",
+      "explain_stats": {
+        "game": "Risk of Rain 2 WorldGen_84719271504320872445",
+        "total_locations": 324,
+        "locations_with_explain": 324,
+        "locations_default_rule": 0,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 53,
+        "entrances_with_explain": 22,
+        "entrances_default_rule": 31,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Stardew Valley.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 3,
+        "failure": 7,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {
+          "None": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            6,
+            7
+          ]
+        },
+        "elapsed_seconds": 15.18
+      },
+      "world_info": {
+        "game_name": "Stardew Valley",
+        "world_directory": "stardew_valley"
+      },
+      "timestamp": "2026-12-15T05:05:53.173831+00:00"
+    },
+    "The Legend of Zelda.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.66
+      },
+      "world_info": {
+        "game_name": "The Legend of Zelda",
+        "world_directory": "tloz"
+      },
+      "timestamp": "2026-12-15T05:05:59.841357+00:00",
+      "explain_stats": {
+        "game": "The Legend of Zelda WorldGen_84719271504320872445",
+        "total_locations": 155,
+        "locations_with_explain": 151,
+        "locations_default_rule": 4,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 10,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 10,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Yu-Gi-Oh! 2006.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.57
+      },
+      "world_info": {
+        "game_name": "Yu-Gi-Oh! 2006",
+        "world_directory": "yugioh06"
+      },
+      "timestamp": "2026-12-15T05:06:05.415283+00:00"
+    },
+    "Blasphemous.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 4,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 6,
+        "errors": {},
+        "elapsed_seconds": 4.31
+      },
+      "world_info": {
+        "game_name": "Blasphemous",
+        "world_directory": "blasphemous"
+      },
+      "timestamp": "2026-12-15T05:04:09.514392+00:00"
+    },
+    "Coding Adventure.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.01
+      },
+      "world_info": {
+        "game_name": "Coding Adventure",
+        "world_directory": "codingadventure"
+      },
+      "timestamp": "2026-12-15T05:04:12.529094+00:00",
+      "explain_stats": {
+        "game": "Coding Adventure WorldGen_01043188731678011336",
+        "total_locations": 62,
+        "locations_with_explain": 43,
+        "locations_default_rule": 19,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 28,
+        "entrances_with_explain": 9,
+        "entrances_default_rule": 19,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Final Fantasy.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 2.87
+      },
+      "world_info": {
+        "game_name": "Final Fantasy",
+        "world_directory": "ff1"
+      },
+      "timestamp": "2026-12-15T05:04:15.404321+00:00",
+      "explain_stats": {
+        "game": "Final Fantasy WorldGen_01043188731678011336",
+        "total_locations": 0,
+        "locations_with_explain": 0,
+        "locations_default_rule": 0,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 0,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Kirby's Dream Land 3.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 7.56
+      },
+      "world_info": {
+        "game_name": "Kirby's Dream Land 3",
+        "world_directory": "kdl3"
+      },
+      "timestamp": "2026-12-15T05:04:22.972920+00:00",
+      "explain_stats": {
+        "game": "Kirby's Dream Land 3 WorldGen_05594871498841892311",
+        "total_locations": 832,
+        "locations_with_explain": 118,
+        "locations_default_rule": 709,
+        "locations_without_explain": 5,
+        "explain_coverage_percent": 95.93,
+        "locations_without_explain_list": [
+          {
+            "name": "Grass Land - Boss (Whispy Woods) Purified",
+            "region": "Grass Land Boss - 0"
+          },
+          {
+            "name": "Ripple Field - Boss (Acro) Purified",
+            "region": "Ripple Field Boss - 0"
+          },
+          {
+            "name": "Sand Canyon - Boss (Pon & Con) Purified",
+            "region": "Sand Canyon Boss - 0"
+          },
+          {
+            "name": "Cloudy Park - Boss (Ado) Purified",
+            "region": "Cloudy Park Boss - 0"
+          },
+          {
+            "name": "Iceberg - Boss (Dedede) Purified",
+            "region": "Iceberg Boss - 0"
+          }
+        ],
+        "total_entrances": 534,
+        "entrances_with_explain": 12,
+        "entrances_default_rule": 522,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Metamath.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 32.63
+      },
+      "world_info": {
+        "game_name": "Metamath",
+        "world_directory": "metamath"
+      },
+      "timestamp": "2026-12-15T05:04:55.605078+00:00",
+      "explain_stats": {
+        "game": "Metamath WorldGen_05594871498841892311",
+        "total_locations": 11,
+        "locations_with_explain": 0,
+        "locations_default_rule": 11,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 17,
+        "entrances_with_explain": 11,
+        "entrances_default_rule": 6,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Raft.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 2.41
+      },
+      "world_info": {
+        "game_name": "Raft",
+        "world_directory": "raft"
+      },
+      "timestamp": "2026-12-15T05:04:58.018697+00:00"
+    },
+    "Starcraft 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 0,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 10,
+        "errors": {},
+        "elapsed_seconds": 5.24
+      },
+      "world_info": {
+        "game_name": "Starcraft 2",
+        "world_directory": "sc2"
+      },
+      "timestamp": "2026-12-15T05:05:03.289960+00:00"
+    },
+    "Terraria.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 4.2
+      },
+      "world_info": {
+        "game_name": "Terraria",
+        "world_directory": "terraria"
+      },
+      "timestamp": "2026-12-15T05:05:07.494482+00:00",
+      "explain_stats": {
+        "game": "Terraria WorldGen_01043188731678011336",
+        "total_locations": 128,
+        "locations_with_explain": 69,
+        "locations_default_rule": 36,
+        "locations_without_explain": 23,
+        "explain_coverage_percent": 75.0,
+        "locations_without_explain_list": [
+          {
+            "name": "Hot Reels!",
+            "region": "Menu"
+          },
+          {
+            "name": "Head in the Clouds",
+            "region": "Menu"
+          },
+          {
+            "name": "Queen Slime",
+            "region": "Menu"
+          },
+          {
+            "name": "The Twins",
+            "region": "Menu"
+          },
+          {
+            "name": "The Destroyer",
+            "region": "Menu"
+          },
+          {
+            "name": "Skeletron Prime",
+            "region": "Menu"
+          },
+          {
+            "name": "Buckets of Bolts",
+            "region": "Menu"
+          },
+          {
+            "name": "Plantera",
+            "region": "Menu"
+          },
+          {
+            "name": "Temple Raider",
+            "region": "Menu"
+          },
+          {
+            "name": "Golem",
+            "region": "Menu"
+          },
+          {
+            "name": "Duke Fishron",
+            "region": "Menu"
+          },
+          {
+            "name": "Frost Legion",
+            "region": "Menu"
+          },
+          {
+            "name": "Empress of Light",
+            "region": "Menu"
+          },
+          {
+            "name": "Lunatic Cultist",
+            "region": "Menu"
+          },
+          {
+            "name": "Lunar Events",
+            "region": "Menu"
+          },
+          {
+            "name": "Moon Lord",
+            "region": "Menu"
+          },
+          {
+            "name": "Slayer of Worlds",
+            "region": "Menu"
+          },
+          {
+            "name": "The Dragonfolly",
+            "region": "Menu"
+          },
+          {
+            "name": "Providence, the Profaned Goddess",
+            "region": "Menu"
+          },
+          {
+            "name": "The Old Duke",
+            "region": "Menu"
+          },
+          {
+            "name": "The Devourer of Gods",
+            "region": "Menu"
+          },
+          {
+            "name": "Infinity +1 Sword",
+            "region": "Menu"
+          },
+          {
+            "name": "Supreme Witch, Calamitas",
+            "region": "Menu"
+          }
+        ],
+        "total_entrances": 0,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Yoshi's Island.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.95
+      },
+      "world_info": {
+        "game_name": "Yoshi's Island",
+        "world_directory": "yoshisisland"
+      },
+      "timestamp": "2026-12-15T05:05:14.454539+00:00",
+      "explain_stats": {
+        "game": "Yoshi's Island WorldGen_14089154938208861744",
+        "total_locations": 235,
+        "locations_with_explain": 169,
+        "locations_default_rule": 66,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 80,
+        "entrances_with_explain": 31,
+        "entrances_default_rule": 49,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "A Link to the Past.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 9,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 1,
+        "errors": {},
+        "elapsed_seconds": 18.93
+      },
+      "world_info": {
+        "game_name": "A Link to the Past",
+        "world_directory": "alttp"
+      },
+      "timestamp": "2026-12-15T05:05:10.784502+00:00",
+      "explain_stats": {
+        "game": "A Link to the Past WorldGen_05594871498841892311",
+        "total_locations": 226,
+        "locations_with_explain": 114,
+        "locations_default_rule": 85,
+        "locations_without_explain": 27,
+        "explain_coverage_percent": 80.85,
+        "locations_without_explain_list": [
+          {
+            "name": "Desert Palace - Boss",
+            "region": "Desert Palace North"
+          },
+          {
+            "name": "Eastern Palace - Big Key Chest",
+            "region": "Eastern Palace"
+          },
+          {
+            "name": "Eastern Palace - Boss",
+            "region": "Eastern Palace"
+          },
+          {
+            "name": "Tower of Hera - Boss",
+            "region": "Tower of Hera (Top)"
+          },
+          {
+            "name": "Mimic Cave",
+            "region": "Mimic Cave"
+          },
+          {
+            "name": "Swamp Palace - Big Chest",
+            "region": "Swamp Palace (Center)"
+          },
+          {
+            "name": "Swamp Palace - Boss",
+            "region": "Swamp Palace (North)"
+          },
+          {
+            "name": "Thieves' Town - Big Chest",
+            "region": "Thieves Town (Deep)"
+          },
+          {
+            "name": "Thieves' Town - Boss",
+            "region": "Blind Fight"
+          },
+          {
+            "name": "Skull Woods - Big Chest",
+            "region": "Skull Woods First Section (Top)"
+          },
+          {
+            "name": "Skull Woods - Boss",
+            "region": "Skull Woods Final Section (Mothula)"
+          },
+          {
+            "name": "Ice Palace - Boss",
+            "region": "Ice Palace (Kholdstare)"
+          },
+          {
+            "name": "Misery Mire - Boss",
+            "region": "Misery Mire (Vitreous)"
+          },
+          {
+            "name": "Turtle Rock - Boss",
+            "region": "Turtle Rock (Trinexx)"
+          },
+          {
+            "name": "Palace of Darkness - Boss",
+            "region": "Palace of Darkness (Final Section)"
+          },
+          {
+            "name": "Ganons Tower - Compass Room - Top Left",
+            "region": "Ganons Tower (Compass Room)"
+          },
+          {
+            "name": "Ganons Tower - Compass Room - Top Right",
+            "region": "Ganons Tower (Compass Room)"
+          },
+          {
+            "name": "Ganons Tower - Compass Room - Bottom Left",
+            "region": "Ganons Tower (Compass Room)"
+          },
+          {
+            "name": "Ganons Tower - Compass Room - Bottom Right",
+            "region": "Ganons Tower (Compass Room)"
+          },
+          {
+            "name": "Ganons Tower - Firesnake Room",
+            "region": "Ganons Tower (Firesnake Room)"
+          },
+          {
+            "name": "Ganons Tower - Randomizer Room - Top Left",
+            "region": "Ganons Tower (Teleport Room)"
+          },
+          {
+            "name": "Ganons Tower - Randomizer Room - Top Right",
+            "region": "Ganons Tower (Teleport Room)"
+          },
+          {
+            "name": "Ganons Tower - Randomizer Room - Bottom Left",
+            "region": "Ganons Tower (Teleport Room)"
+          },
+          {
+            "name": "Ganons Tower - Randomizer Room - Bottom Right",
+            "region": "Ganons Tower (Teleport Room)"
+          },
+          {
+            "name": "Ganons Tower - Big Key Room - Left",
+            "region": "Ganons Tower (Bottom)"
+          },
+          {
+            "name": "Ganons Tower - Big Key Room - Right",
+            "region": "Ganons Tower (Bottom)"
+          },
+          {
+            "name": "Ganons Tower - Big Key Chest",
+            "region": "Ganons Tower (Bottom)"
+          }
+        ],
+        "total_entrances": 466,
+        "entrances_with_explain": 222,
+        "entrances_default_rule": 229,
+        "entrances_without_explain": 15,
+        "entrance_explain_coverage_percent": 93.67,
         "entrances_without_explain_list": [
           {
-            "name": "-> Death Wish Map",
-            "from_region": "Spaceship",
-            "to_region": "Death Wish Map"
+            "name": "Inverted Ganons Tower",
+            "from_region": "Hyrule Castle Ledge",
+            "to_region": "Misery Mire (Entrance)"
+          },
+          {
+            "name": "Sewers Door",
+            "from_region": "Sewers (Dark)",
+            "to_region": "Sewers"
+          },
+          {
+            "name": "Tower of Hera Small Key Door",
+            "from_region": "Tower of Hera (Bottom)",
+            "to_region": "Tower of Hera (Basement)"
+          },
+          {
+            "name": "Ice Palace (East)",
+            "from_region": "Ice Palace (Main)",
+            "to_region": "Ice Palace (East)"
+          },
+          {
+            "name": "Misery Mire (West)",
+            "from_region": "Misery Mire (Main)",
+            "to_region": "Misery Mire (West)"
+          },
+          {
+            "name": "Turtle Rock (Pokey Room) (South)",
+            "from_region": "Turtle Rock (Pokey Room)",
+            "to_region": "Turtle Rock (First Section)"
+          },
+          {
+            "name": "Turtle Rock (Chain Chomp Room) (South)",
+            "from_region": "Turtle Rock (Chain Chomp Room)",
+            "to_region": "Turtle Rock (Pokey Room)"
+          },
+          {
+            "name": "Palace of Darkness Big Key Chest Staircase",
+            "from_region": "Palace of Darkness (Center)",
+            "to_region": "Palace of Darkness (Big Key Chest)"
+          },
+          {
+            "name": "Palace of Darkness Spike Statue Room Door",
+            "from_region": "Palace of Darkness (North)",
+            "to_region": "Palace of Darkness (Harmless Hellway)"
+          },
+          {
+            "name": "Ganons Tower (Tile Room) Key Door",
+            "from_region": "Ganons Tower (Tile Room)",
+            "to_region": "Ganons Tower (Compass Room)"
+          },
+          {
+            "name": "Ganons Tower (Bottom) (East)",
+            "from_region": "Ganons Tower (Compass Room)",
+            "to_region": "Ganons Tower (Bottom)"
+          },
+          {
+            "name": "Ganons Tower (Map Room)",
+            "from_region": "Ganons Tower (Hookshot Room)",
+            "to_region": "Ganons Tower (Map Room)"
+          },
+          {
+            "name": "Ganons Tower (Firesnake Room)",
+            "from_region": "Ganons Tower (Firesnake Room)",
+            "to_region": "Ganons Tower (Teleport Room)"
+          },
+          {
+            "name": "Ganons Tower Torch Rooms",
+            "from_region": "Ganons Tower (Top)",
+            "to_region": "Ganons Tower (Before Moldorm)"
+          },
+          {
+            "name": "Ganons Tower Moldorm Gap",
+            "from_region": "Ganons Tower (Moldorm)",
+            "to_region": "Agahnim 2"
           }
         ]
       }
@@ -63,15 +891,15 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.79
+        "elapsed_seconds": 4.39
       },
       "world_info": {
         "game_name": "Bumper Stickers",
         "world_directory": "bumpstik"
       },
-      "timestamp": "2026-06-28T17:00:40.654260+00:00",
+      "timestamp": "2026-12-15T05:05:15.187206+00:00",
       "explain_stats": {
-        "game": "Bumper Stickers WorldGen_84719271504320872445",
+        "game": "Bumper Stickers WorldGen_05594871498841892311",
         "total_locations": 100,
         "locations_with_explain": 38,
         "locations_default_rule": 62,
@@ -95,13 +923,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 8.07
+        "elapsed_seconds": 6.37
       },
       "world_info": {
         "game_name": "DOOM 1993",
         "world_directory": "doom_1993"
       },
-      "timestamp": "2026-06-28T17:00:48.736359+00:00",
+      "timestamp": "2026-12-15T05:05:21.567379+00:00",
       "explain_stats": {
         "game": "DOOM 1993 WorldGen_01043188731678011336",
         "total_locations": 474,
@@ -118,6 +946,544 @@
         "entrances_without_explain_list": []
       }
     },
+    "Hero Core.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 8,
+        "failure": 1,
+        "timeout": 0,
+        "ignored": 1,
+        "errors": {
+          "None": [
+            0
+          ]
+        },
+        "elapsed_seconds": 3.42
+      },
+      "world_info": {
+        "game_name": "Hero Core",
+        "world_directory": "herocore"
+      },
+      "timestamp": "2026-12-15T05:05:24.998444+00:00",
+      "explain_stats": {
+        "game": "Hero Core WorldGen_14089154938208861744",
+        "total_locations": 40,
+        "locations_with_explain": 1,
+        "locations_default_rule": 39,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 99,
+        "entrances_with_explain": 48,
+        "entrances_default_rule": 12,
+        "entrances_without_explain": 39,
+        "entrance_explain_coverage_percent": 55.17,
+        "entrances_without_explain_list": [
+          {
+            "name": "Normal Start -> Normal (L,11)",
+            "from_region": "Normal Start",
+            "to_region": "Normal (L,11)"
+          },
+          {
+            "name": "Normal (J,14) -> Normal Main Region",
+            "from_region": "Normal (J,14)",
+            "to_region": "Normal Main Region"
+          },
+          {
+            "name": "Normal Main Region -> Normal (D,11)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (D,11)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (E,3)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (E,3)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (I,14)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (I,14)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (J,7)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (J,7)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (J,9)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (J,9)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (J,10)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (J,10)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (J,12)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (J,12)"
+          },
+          {
+            "name": "Normal Main Region -> Normal (L,2)",
+            "from_region": "Normal Main Region",
+            "to_region": "Normal (L,2)"
+          },
+          {
+            "name": "Normal (A,10) -> Normal (B,12)",
+            "from_region": "Normal (A,10)",
+            "to_region": "Normal (B,12)"
+          },
+          {
+            "name": "Normal (A,7) -> Normal (B,7)",
+            "from_region": "Normal (A,7)",
+            "to_region": "Normal (B,7)"
+          },
+          {
+            "name": "Normal (B,7) -> Normal (A,7)",
+            "from_region": "Normal (B,7)",
+            "to_region": "Normal (A,7)"
+          },
+          {
+            "name": "Normal (B,7) -> Normal (C,7)",
+            "from_region": "Normal (B,7)",
+            "to_region": "Normal (C,7)"
+          },
+          {
+            "name": "Normal (C,9) -> Normal (B,8)",
+            "from_region": "Normal (C,9)",
+            "to_region": "Normal (B,8)"
+          },
+          {
+            "name": "Normal (B,8) -> Normal (A,7)",
+            "from_region": "Normal (B,8)",
+            "to_region": "Normal (A,7)"
+          },
+          {
+            "name": "Normal (D,2) -> Normal (D,3)",
+            "from_region": "Normal (D,2)",
+            "to_region": "Normal (D,3)"
+          },
+          {
+            "name": "Normal (B,4) -> Normal (A,4)",
+            "from_region": "Normal (B,4)",
+            "to_region": "Normal (A,4)"
+          },
+          {
+            "name": "Normal (D,8) -> Normal (E,9)",
+            "from_region": "Normal (D,8)",
+            "to_region": "Normal (E,9)"
+          },
+          {
+            "name": "Normal (E,9) -> Normal (D,9)",
+            "from_region": "Normal (E,9)",
+            "to_region": "Normal (D,9)"
+          },
+          {
+            "name": "Normal (F,13) -> Normal (E,13)",
+            "from_region": "Normal (F,13)",
+            "to_region": "Normal (E,13)"
+          },
+          {
+            "name": "Normal (E,13) -> Normal (E,14)",
+            "from_region": "Normal (E,13)",
+            "to_region": "Normal (E,14)"
+          },
+          {
+            "name": "Normal (E,14) -> Normal (D,14)",
+            "from_region": "Normal (E,14)",
+            "to_region": "Normal (D,14)"
+          },
+          {
+            "name": "Normal (D,14) -> Normal (D,13)",
+            "from_region": "Normal (D,14)",
+            "to_region": "Normal (D,13)"
+          },
+          {
+            "name": "Normal (H,3) -> Normal (H,2)",
+            "from_region": "Normal (H,3)",
+            "to_region": "Normal (H,2)"
+          },
+          {
+            "name": "Normal (H,2) -> Normal (I,2)",
+            "from_region": "Normal (H,2)",
+            "to_region": "Normal (I,2)"
+          },
+          {
+            "name": "Normal (I,11) -> Normal (H,11)",
+            "from_region": "Normal (I,11)",
+            "to_region": "Normal (H,11)"
+          },
+          {
+            "name": "Normal (H,12) -> Normal (I,11)",
+            "from_region": "Normal (H,12)",
+            "to_region": "Normal (I,11)"
+          },
+          {
+            "name": "Normal (I,5) -> Normal (I,6)",
+            "from_region": "Normal (I,5)",
+            "to_region": "Normal (I,6)"
+          },
+          {
+            "name": "Normal (L,5) -> Normal (J,4)",
+            "from_region": "Normal (L,5)",
+            "to_region": "Normal (J,4)"
+          },
+          {
+            "name": "Normal (L,5) -> Normal (L,4)",
+            "from_region": "Normal (L,5)",
+            "to_region": "Normal (L,4)"
+          },
+          {
+            "name": "Normal (L,5) -> Normal (M,5)",
+            "from_region": "Normal (L,5)",
+            "to_region": "Normal (M,5)"
+          },
+          {
+            "name": "Normal (N,6) -> Normal Main Region",
+            "from_region": "Normal (N,6)",
+            "to_region": "Normal Main Region"
+          },
+          {
+            "name": "Normal (N,6) -> Normal (M,6)",
+            "from_region": "Normal (N,6)",
+            "to_region": "Normal (M,6)"
+          },
+          {
+            "name": "Normal (L,11) -> Normal (J,14)",
+            "from_region": "Normal (L,11)",
+            "to_region": "Normal (J,14)"
+          },
+          {
+            "name": "Normal (L,11) -> Normal (M,11)",
+            "from_region": "Normal (L,11)",
+            "to_region": "Normal (M,11)"
+          },
+          {
+            "name": "Normal (D,15) -> Normal (F,15)",
+            "from_region": "Normal (D,15)",
+            "to_region": "Normal (F,15)"
+          },
+          {
+            "name": "Normal (F,15) -> Normal (F,14)",
+            "from_region": "Normal (F,15)",
+            "to_region": "Normal (F,14)"
+          },
+          {
+            "name": "Normal (M,4) -> Normal (O,4)",
+            "from_region": "Normal (M,4)",
+            "to_region": "Normal (O,4)"
+          }
+        ]
+      }
+    },
+    "Lingo.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 3,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 7,
+        "errors": {},
+        "elapsed_seconds": 5.19
+      },
+      "world_info": {
+        "game_name": "Lingo",
+        "world_directory": "lingo"
+      },
+      "timestamp": "2026-12-15T05:05:30.205285+00:00"
+    },
+    "Mystery - The Fire at the Custom House.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.29
+      },
+      "world_info": {
+        "game_name": "Mystery - The Fire at the Custom House",
+        "world_directory": "mystery_custom_house_fire"
+      },
+      "timestamp": "2026-12-15T05:05:33.501433+00:00",
+      "explain_stats": {
+        "game": "Mystery - The Fire at the Custom House WorldGen_14089154938208861744",
+        "total_locations": 25,
+        "locations_with_explain": 21,
+        "locations_default_rule": 4,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 1,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Rule Builder Test.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 5,
+        "failure": 1,
+        "timeout": 0,
+        "ignored": 4,
+        "errors": {
+          "None": [
+            0
+          ]
+        },
+        "elapsed_seconds": 3.32
+      },
+      "world_info": {
+        "game_name": "Rule Builder Test",
+        "world_directory": "rulebuilder_test"
+      },
+      "timestamp": "2026-12-15T05:05:36.823431+00:00",
+      "explain_stats": {
+        "game": "Rule Builder Test WorldGen_14089154938208861744",
+        "total_locations": 27,
+        "locations_with_explain": 11,
+        "locations_default_rule": 15,
+        "locations_without_explain": 1,
+        "explain_coverage_percent": 91.67,
+        "locations_without_explain_list": [
+          {
+            "name": "Test: conditional",
+            "region": "Gauntlet"
+          }
+        ],
+        "total_entrances": 1,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Subnautica.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.22
+      },
+      "world_info": {
+        "game_name": "Subnautica",
+        "world_directory": "subnautica"
+      },
+      "timestamp": "2026-12-15T05:05:43.050627+00:00",
+      "explain_stats": {
+        "game": "Subnautica WorldGen_84719271504320872445",
+        "total_locations": 161,
+        "locations_with_explain": 161,
+        "locations_default_rule": 0,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 0,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "The Messenger.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.12
+      },
+      "world_info": {
+        "game_name": "The Messenger",
+        "world_directory": "messenger"
+      },
+      "timestamp": "2026-12-15T05:05:49.183508+00:00",
+      "explain_stats": {
+        "game": "The Messenger WorldGen_84719271504320872445",
+        "total_locations": 136,
+        "locations_with_explain": 52,
+        "locations_default_rule": 82,
+        "locations_without_explain": 2,
+        "explain_coverage_percent": 96.3,
+        "locations_without_explain_list": [
+          {
+            "name": "Elemental Skylands Seal - Water",
+            "region": "Elemental Skylands - Water Intro Shop"
+          },
+          {
+            "name": "Sunken Shrine - Key of Love",
+            "region": "Sunken Shrine - Portal"
+          }
+        ],
+        "total_entrances": 310,
+        "entrances_with_explain": 67,
+        "entrances_default_rule": 240,
+        "entrances_without_explain": 3,
+        "entrance_explain_coverage_percent": 95.71,
+        "entrances_without_explain_list": [
+          {
+            "name": "Howling Grotto - Breezy Crushers Checkpoint -> Howling Grotto - Crushing Pits Shop",
+            "from_region": "Howling Grotto - Breezy Crushers Checkpoint",
+            "to_region": "Howling Grotto - Crushing Pits Shop"
+          },
+          {
+            "name": "Searing Crags - Searing Mega Shard Shop -> Searing Crags - Key of Strength Room",
+            "from_region": "Searing Crags - Searing Mega Shard Shop",
+            "to_region": "Searing Crags - Key of Strength Room"
+          },
+          {
+            "name": "Searing Crags - Key of Strength Shop -> Searing Crags - Key of Strength Room",
+            "from_region": "Searing Crags - Key of Strength Shop",
+            "to_region": "Searing Crags - Key of Strength Room"
+          }
+        ]
+      }
+    },
+    "Zillion.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 0,
+        "failure": 8,
+        "timeout": 1,
+        "ignored": 1,
+        "errors": {
+          "None": [
+            1,
+            4,
+            0,
+            5,
+            7,
+            2,
+            9,
+            8
+          ],
+          "<class 'TimeoutError'>": [
+            3
+          ]
+        },
+        "elapsed_seconds": 84.94
+      },
+      "world_info": {
+        "game_name": "Zillion",
+        "world_directory": "zillion"
+      },
+      "timestamp": "2026-12-15T05:07:14.134737+00:00"
+    },
+    "A Short Hike.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.44
+      },
+      "world_info": {
+        "game_name": "A Short Hike",
+        "world_directory": "shorthike"
+      },
+      "timestamp": "2026-12-15T05:04:49.614020+00:00",
+      "explain_stats": {
+        "game": "A Short Hike WorldGen_05594871498841892311",
+        "total_locations": 131,
+        "locations_with_explain": 82,
+        "locations_default_rule": 49,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 1,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Castlevania - Circle of the Moon.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.13
+      },
+      "world_info": {
+        "game_name": "Castlevania - Circle of the Moon",
+        "world_directory": "cvcotm"
+      },
+      "timestamp": "2026-12-15T05:04:54.756759+00:00",
+      "explain_stats": {
+        "game": "Castlevania - Circle of the Moon WorldGen_01043188731678011336",
+        "total_locations": 123,
+        "locations_with_explain": 45,
+        "locations_default_rule": 78,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 23,
+        "entrances_with_explain": 17,
+        "entrances_default_rule": 6,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "DOOM II.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.32
+      },
+      "world_info": {
+        "game_name": "DOOM II",
+        "world_directory": "doom_ii"
+      },
+      "timestamp": "2026-12-15T05:05:01.093732+00:00",
+      "explain_stats": {
+        "game": "DOOM II WorldGen_01043188731678011336",
+        "total_locations": 479,
+        "locations_with_explain": 0,
+        "locations_default_rule": 479,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 183,
+        "entrances_with_explain": 124,
+        "entrances_default_rule": 59,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
     "Hollow Knight.yaml": {
       "ut_fuzz": {
         "passed": true,
@@ -127,30 +1493,36 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 17.85
+        "elapsed_seconds": 17.19
       },
       "world_info": {
         "game_name": "Hollow Knight",
         "world_directory": "hk"
       },
-      "timestamp": "2026-06-28T17:01:06.616498+00:00"
+      "timestamp": "2026-12-15T05:05:18.316081+00:00"
     },
     "Links Awakening DX.yaml": {
       "ut_fuzz": {
-        "passed": true,
+        "passed": false,
         "total": 10,
-        "success": 10,
-        "failure": 0,
+        "success": 7,
+        "failure": 3,
         "timeout": 0,
         "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 27.89
+        "errors": {
+          "None": [
+            0,
+            7,
+            8
+          ]
+        },
+        "elapsed_seconds": 27.79
       },
       "world_info": {
         "game_name": "Links Awakening DX",
         "world_directory": "ladx"
       },
-      "timestamp": "2026-06-28T17:01:34.520642+00:00",
+      "timestamp": "2026-12-15T05:05:46.122539+00:00",
       "explain_stats": {
         "game": "Links Awakening DX WorldGen_05594871498841892311",
         "total_locations": 220,
@@ -167,6 +1539,441 @@
         "entrances_without_explain_list": []
       }
     },
+    "Noita.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 4.7
+      },
+      "world_info": {
+        "game_name": "Noita",
+        "world_directory": "noita"
+      },
+      "timestamp": "2026-12-15T05:05:50.826682+00:00",
+      "explain_stats": {
+        "game": "Noita WorldGen_84719271504320872445",
+        "total_locations": 376,
+        "locations_with_explain": 0,
+        "locations_default_rule": 376,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 45,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 45,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Satisfactory.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 14.53
+      },
+      "world_info": {
+        "game_name": "Satisfactory",
+        "world_directory": "satisfactory"
+      },
+      "timestamp": "2026-12-15T05:06:05.379897+00:00",
+      "explain_stats": {
+        "game": "Satisfactory WorldGen_84719271504320872445",
+        "total_locations": 549,
+        "locations_with_explain": 104,
+        "locations_default_rule": 445,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 188,
+        "entrances_with_explain": 176,
+        "entrances_default_rule": 12,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Super Mario 64.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.05
+      },
+      "world_info": {
+        "game_name": "Super Mario 64",
+        "world_directory": "sm64ex"
+      },
+      "timestamp": "2026-12-15T05:06:11.442583+00:00",
+      "explain_stats": {
+        "game": "Super Mario 64 WorldGen_01043188731678011336",
+        "total_locations": 164,
+        "locations_with_explain": 36,
+        "locations_default_rule": 121,
+        "locations_without_explain": 7,
+        "explain_coverage_percent": 83.72,
+        "locations_without_explain_list": [
+          {
+            "name": "BoB: 100 Coins",
+            "region": "Bob-omb Battlefield"
+          },
+          {
+            "name": "WF: Fall onto the Caged Island",
+            "region": "Whomp's Fortress"
+          },
+          {
+            "name": "JRB: 100 Coins",
+            "region": "JRB: Upper"
+          },
+          {
+            "name": "CCM: Wall Kicks Will Work",
+            "region": "Cool, Cool Mountain"
+          },
+          {
+            "name": "DDD: Pole-Jumping for Red Coins",
+            "region": "Dire, Dire Docks"
+          },
+          {
+            "name": "DDD: 100 Coins",
+            "region": "Dire, Dire Docks"
+          },
+          {
+            "name": "RR: 100 Coins",
+            "region": "RR: Maze"
+          }
+        ],
+        "total_entrances": 54,
+        "entrances_with_explain": 30,
+        "entrances_default_rule": 24,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "The Wind Waker.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 5,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 5,
+        "errors": {},
+        "elapsed_seconds": 10.63
+      },
+      "world_info": {
+        "game_name": "The Wind Waker",
+        "world_directory": "tww"
+      },
+      "timestamp": "2026-12-15T05:06:22.095006+00:00",
+      "explain_stats": {
+        "game": "The Wind Waker WorldGen_00679259829289197625",
+        "total_locations": 228,
+        "locations_with_explain": 173,
+        "locations_default_rule": 39,
+        "locations_without_explain": 16,
+        "explain_coverage_percent": 91.53,
+        "locations_without_explain_list": [
+          {
+            "name": "Cyclops Reef - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Forest Haven - On Tree Branch",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Forest Haven - Small Island Chest",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Forsaken Fortress - Chest Outside Upper Jail Cell",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Four-Eye Reef - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Seven-Star Isles - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Six-Eye Reef - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Southern Triangle Island - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Three-Eye Reef - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Two-Eye Reef - Sunken Treasure",
+            "region": "The Great Sea"
+          },
+          {
+            "name": "Dragon Roost Cavern - Chest Across Lava Pit",
+            "region": "Dragon Roost Cavern"
+          },
+          {
+            "name": "Forbidden Woods - Past Seeds Hanging by Vines",
+            "region": "Forbidden Woods"
+          },
+          {
+            "name": "Forbidden Woods - Tall Room Before Miniboss",
+            "region": "Forbidden Woods"
+          },
+          {
+            "name": "Tower of the Gods - Floating Platforms Room",
+            "region": "Tower of the Gods"
+          },
+          {
+            "name": "Earth Temple - Big Key Chest",
+            "region": "Earth Temple"
+          },
+          {
+            "name": "Wind Temple - Chest In Many Cyclones Room",
+            "region": "Wind Temple"
+          }
+        ],
+        "total_entrances": 44,
+        "entrances_with_explain": 44,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "shapez.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 8.59
+      },
+      "world_info": {
+        "game_name": "shapez",
+        "world_directory": "shapez"
+      },
+      "timestamp": "2026-12-15T05:06:30.702803+00:00",
+      "explain_stats": {
+        "game": "shapez WorldGen_84719271504320872445",
+        "total_locations": 2870,
+        "locations_with_explain": 25,
+        "locations_default_rule": 2845,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 55,
+        "entrances_with_explain": 54,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "APCalc.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.57
+      },
+      "world_info": {
+        "game_name": "APCalc",
+        "world_directory": "apcalc"
+      },
+      "timestamp": "2026-12-15T05:04:01.448518+00:00",
+      "explain_stats": {
+        "game": "APCalc WorldGen_84719271504320872445",
+        "total_locations": 361,
+        "locations_with_explain": 1,
+        "locations_default_rule": 360,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 428,
+        "entrances_with_explain": 428,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Castlevania 64.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.81
+      },
+      "world_info": {
+        "game_name": "Castlevania 64",
+        "world_directory": "cv64"
+      },
+      "timestamp": "2026-12-15T05:04:07.275562+00:00",
+      "explain_stats": {
+        "game": "Castlevania 64 WorldGen_84719271504320872445",
+        "total_locations": 294,
+        "locations_with_explain": 0,
+        "locations_default_rule": 294,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 56,
+        "entrances_with_explain": 22,
+        "entrances_default_rule": 30,
+        "entrances_without_explain": 4,
+        "entrance_explain_coverage_percent": 84.62,
+        "entrances_without_explain_list": [
+          {
+            "name": "To Archives door",
+            "from_region": "Villa: main interior",
+            "to_region": "Villa: archives"
+          },
+          {
+            "name": "Torture Chamber door",
+            "from_region": "Castle Center: main area",
+            "to_region": "Castle Center: torture chamber"
+          },
+          {
+            "name": "Science Door 1",
+            "from_region": "Tower of Science: turret lab",
+            "to_region": "Tower of Science: locked key1 room"
+          },
+          {
+            "name": "Science Door 3",
+            "from_region": "Tower of Science: spiky conveyors",
+            "to_region": "Tower of Science: locked key3 room"
+          }
+        ]
+      }
+    },
+    "Dark Souls III.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 10.25
+      },
+      "world_info": {
+        "game_name": "Dark Souls III",
+        "world_directory": "dark_souls_3"
+      },
+      "timestamp": "2026-12-15T05:04:17.538983+00:00",
+      "explain_stats": {
+        "game": "Dark Souls III WorldGen_05594871498841892311",
+        "total_locations": 1190,
+        "locations_with_explain": 208,
+        "locations_default_rule": 982,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 22,
+        "entrances_with_explain": 17,
+        "entrances_default_rule": 5,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Hylics 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.76
+      },
+      "world_info": {
+        "game_name": "Hylics 2",
+        "world_directory": "hylics2"
+      },
+      "timestamp": "2026-12-15T05:04:23.300197+00:00",
+      "explain_stats": {
+        "game": "Hylics 2 WorldGen_84719271504320872445",
+        "total_locations": 166,
+        "locations_with_explain": 88,
+        "locations_default_rule": 78,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 50,
+        "entrances_with_explain": 20,
+        "entrances_default_rule": 30,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Lufia II Ancient Cave.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 5.05
+      },
+      "world_info": {
+        "game_name": "Lufia II Ancient Cave",
+        "world_directory": "lufia2ac"
+      },
+      "timestamp": "2026-12-15T05:04:28.372039+00:00",
+      "explain_stats": {
+        "game": "Lufia II Ancient Cave WorldGen_05594871498841892311",
+        "total_locations": 77,
+        "locations_with_explain": 72,
+        "locations_default_rule": 5,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 2,
+        "entrances_with_explain": 1,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
     "Ocarina of Time.yaml": {
       "ut_fuzz": {
         "passed": true,
@@ -176,13 +1983,13 @@
         "timeout": 0,
         "ignored": 2,
         "errors": {},
-        "elapsed_seconds": 29.39
+        "elapsed_seconds": 22.87
       },
       "world_info": {
         "game_name": "Ocarina of Time",
         "world_directory": "oot"
       },
-      "timestamp": "2026-06-28T17:02:03.992796+00:00"
+      "timestamp": "2026-12-15T05:04:51.314568+00:00"
     },
     "Saving Princess.yaml": {
       "ut_fuzz": {
@@ -193,13 +2000,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.74
+        "elapsed_seconds": 4.2
       },
       "world_info": {
         "game_name": "Saving Princess",
         "world_directory": "saving_princess"
       },
-      "timestamp": "2026-06-28T17:02:09.745867+00:00",
+      "timestamp": "2026-12-15T05:04:55.520296+00:00",
       "explain_stats": {
         "game": "Saving Princess WorldGen_84719271504320872445",
         "total_locations": 36,
@@ -216,6 +2023,274 @@
         "entrances_without_explain_list": []
       }
     },
+    "Super Mario Land 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 7.48
+      },
+      "world_info": {
+        "game_name": "Super Mario Land 2",
+        "world_directory": "marioland2"
+      },
+      "timestamp": "2026-12-15T05:05:03.009163+00:00",
+      "explain_stats": {
+        "game": "Super Mario Land 2 WorldGen_84719271504320872445",
+        "total_locations": 59,
+        "locations_with_explain": 35,
+        "locations_default_rule": 24,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 34,
+        "entrances_with_explain": 25,
+        "entrances_default_rule": 9,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "The Witness.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.32
+      },
+      "world_info": {
+        "game_name": "The Witness",
+        "world_directory": "witness"
+      },
+      "timestamp": "2026-12-15T05:05:09.347678+00:00"
+    },
+    "APQuest ServerData.yaml": {
+      "ut_fuzz": {
+        "passed": false,
+        "total": 10,
+        "success": 9,
+        "failure": 1,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {
+          "None": [
+            0
+          ]
+        },
+        "elapsed_seconds": 2.76
+      },
+      "world_info": {
+        "game_name": "APQuest ServerData",
+        "world_directory": "apquest_serverdata"
+      },
+      "timestamp": "2026-12-15T05:05:04.404567+00:00",
+      "explain_stats": {
+        "game": "APQuest ServerData WorldGen_14089154938208861744",
+        "total_locations": 6,
+        "locations_with_explain": 1,
+        "locations_default_rule": 5,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 4,
+        "entrances_with_explain": 3,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Celeste (Open World).yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.52
+      },
+      "world_info": {
+        "game_name": "Celeste (Open World)",
+        "world_directory": "celeste_open_world"
+      },
+      "timestamp": "2026-12-15T05:05:10.933861+00:00"
+    },
+    "DepGraph.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.68
+      },
+      "world_info": {
+        "game_name": "DepGraph",
+        "world_directory": "depgraph"
+      },
+      "timestamp": "2026-12-15T05:05:14.619343+00:00",
+      "explain_stats": {
+        "game": "DepGraph WorldGen_84719271504320872445",
+        "total_locations": 300,
+        "locations_with_explain": 0,
+        "locations_default_rule": 300,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 364,
+        "entrances_with_explain": 322,
+        "entrances_default_rule": 42,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Inscryption.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.43
+      },
+      "world_info": {
+        "game_name": "Inscryption",
+        "world_directory": "inscryption"
+      },
+      "timestamp": "2026-12-15T05:05:18.054987+00:00",
+      "explain_stats": {
+        "game": "Inscryption WorldGen_01043188731678011336",
+        "total_locations": 100,
+        "locations_with_explain": 65,
+        "locations_default_rule": 35,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 4,
+        "entrances_with_explain": 3,
+        "entrances_default_rule": 1,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Mario & Luigi Superstar Saga.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.09
+      },
+      "world_info": {
+        "game_name": "Mario & Luigi Superstar Saga",
+        "world_directory": "mlss"
+      },
+      "timestamp": "2026-12-15T05:05:24.154403+00:00",
+      "explain_stats": {
+        "game": "Mario & Luigi Superstar Saga WorldGen_84719271504320872445",
+        "total_locations": 598,
+        "locations_with_explain": 372,
+        "locations_default_rule": 226,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 34,
+        "entrances_with_explain": 24,
+        "entrances_default_rule": 6,
+        "entrances_without_explain": 4,
+        "entrance_explain_coverage_percent": 85.71,
+        "entrances_without_explain_list": [
+          {
+            "name": "Bowser's Castle",
+            "from_region": "Main Area",
+            "to_region": "Bowser's Castle"
+          },
+          {
+            "name": "Shop Birdo Flag",
+            "from_region": "Shop Starting Flag",
+            "to_region": "Shop Birdo Flag"
+          },
+          {
+            "name": "PostJokes",
+            "from_region": "JokesMain",
+            "to_region": "PostJokes"
+          },
+          {
+            "name": "Fungitown Shop Birdo Flag",
+            "from_region": "Fungitown",
+            "to_region": "Fungitown Shop Birdo Flag"
+          }
+        ]
+      }
+    },
+    "Old School Runescape.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 6.0
+      },
+      "world_info": {
+        "game_name": "Old School Runescape",
+        "world_directory": "osrs"
+      },
+      "timestamp": "2026-12-15T05:05:30.169760+00:00",
+      "explain_stats": {
+        "game": "Old School Runescape WorldGen_84719271504320872445",
+        "total_locations": 76,
+        "locations_with_explain": 67,
+        "locations_default_rule": 9,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 403,
+        "entrances_with_explain": 145,
+        "entrances_default_rule": 258,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Secret of Evermore.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.09
+      },
+      "world_info": {
+        "game_name": "Secret of Evermore",
+        "world_directory": "soe"
+      },
+      "timestamp": "2026-12-15T05:05:33.272284+00:00"
+    },
     "Super Mario World.yaml": {
       "ut_fuzz": {
         "passed": true,
@@ -225,13 +2300,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 26.65
+        "elapsed_seconds": 15.47
       },
       "world_info": {
         "game_name": "Super Mario World",
         "world_directory": "smw"
       },
-      "timestamp": "2026-06-28T17:02:36.414506+00:00",
+      "timestamp": "2026-12-15T05:05:48.751974+00:00",
       "explain_stats": {
         "game": "Super Mario World WorldGen_05594871498841892311",
         "total_locations": 743,
@@ -268,13 +2343,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 13.92
+        "elapsed_seconds": 8.23
       },
       "world_info": {
         "game_name": "Timespinner",
         "world_directory": "timespinner"
       },
-      "timestamp": "2026-06-28T17:02:50.354606+00:00",
+      "timestamp": "2026-12-15T05:05:56.995429+00:00",
       "explain_stats": {
         "game": "Timespinner WorldGen_84719271504320872445",
         "total_locations": 720,
@@ -2144,7 +4219,7 @@
         ]
       }
     },
-    "Bomb Rush Cyberfunk.yaml": {
+    "APQuest.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2153,554 +4228,30 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 6.31
+        "elapsed_seconds": 2.99
       },
       "world_info": {
-        "game_name": "Bomb Rush Cyberfunk",
-        "world_directory": "bomb_rush_cyberfunk"
+        "game_name": "APQuest",
+        "world_directory": "apquest"
       },
-      "timestamp": "2026-06-28T17:00:26.803623+00:00"
-    },
-    "DLCQuest.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.29
-      },
-      "world_info": {
-        "game_name": "DLCQuest",
-        "world_directory": "dlcquest"
-      },
-      "timestamp": "2026-06-28T17:00:33.103600+00:00",
+      "timestamp": "2026-12-15T05:05:00.890814+00:00",
       "explain_stats": {
-        "game": "DLCQuest WorldGen_01043188731678011336",
-        "total_locations": 29,
-        "locations_with_explain": 16,
-        "locations_default_rule": 13,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 13,
-        "entrances_with_explain": 7,
-        "entrances_default_rule": 6,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Heretic.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 8.88
-      },
-      "world_info": {
-        "game_name": "Heretic",
-        "world_directory": "heretic"
-      },
-      "timestamp": "2026-06-28T17:00:42.000108+00:00",
-      "explain_stats": {
-        "game": "Heretic WorldGen_01043188731678011336",
-        "total_locations": 691,
-        "locations_with_explain": 0,
-        "locations_default_rule": 691,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 231,
-        "entrances_with_explain": 162,
-        "entrances_default_rule": 69,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Lingo.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 3,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 7,
-        "errors": {},
-        "elapsed_seconds": 5.74
-      },
-      "world_info": {
-        "game_name": "Lingo",
-        "world_directory": "lingo"
-      },
-      "timestamp": "2026-06-28T17:00:47.751136+00:00"
-    },
-    "Noita.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.98
-      },
-      "world_info": {
-        "game_name": "Noita",
-        "world_directory": "noita"
-      },
-      "timestamp": "2026-06-28T17:00:53.736030+00:00",
-      "explain_stats": {
-        "game": "Noita WorldGen_84719271504320872445",
-        "total_locations": 376,
-        "locations_with_explain": 0,
-        "locations_default_rule": 376,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 45,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 45,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Satisfactory.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 15.93
-      },
-      "world_info": {
-        "game_name": "Satisfactory",
-        "world_directory": "satisfactory"
-      },
-      "timestamp": "2026-06-28T17:01:09.681708+00:00",
-      "explain_stats": {
-        "game": "Satisfactory WorldGen_84719271504320872445",
-        "total_locations": 549,
-        "locations_with_explain": 104,
-        "locations_default_rule": 445,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 188,
-        "entrances_with_explain": 176,
-        "entrances_default_rule": 12,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Super Mario Land 2.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 9.36
-      },
-      "world_info": {
-        "game_name": "Super Mario Land 2",
-        "world_directory": "marioland2"
-      },
-      "timestamp": "2026-06-28T17:01:19.054445+00:00",
-      "explain_stats": {
-        "game": "Super Mario Land 2 WorldGen_84719271504320872445",
-        "total_locations": 59,
-        "locations_with_explain": 35,
-        "locations_default_rule": 24,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 34,
-        "entrances_with_explain": 25,
-        "entrances_default_rule": 9,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "The Witness.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 8.11
-      },
-      "world_info": {
-        "game_name": "The Witness",
-        "world_directory": "witness"
-      },
-      "timestamp": "2026-06-28T17:01:27.183131+00:00"
-    },
-    "A Link to the Past.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 6,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 4,
-        "errors": {},
-        "elapsed_seconds": 16.13
-      },
-      "world_info": {
-        "game_name": "A Link to the Past",
-        "world_directory": "alttp"
-      },
-      "timestamp": "2026-06-28T17:00:39.481031+00:00",
-      "explain_stats": {
-        "game": "A Link to the Past WorldGen_05594871498841892311",
-        "total_locations": 226,
-        "locations_with_explain": 114,
-        "locations_default_rule": 85,
-        "locations_without_explain": 27,
-        "explain_coverage_percent": 80.85,
-        "locations_without_explain_list": [
-          {
-            "name": "Desert Palace - Boss",
-            "region": "Desert Palace North"
-          },
-          {
-            "name": "Eastern Palace - Big Key Chest",
-            "region": "Eastern Palace"
-          },
-          {
-            "name": "Eastern Palace - Boss",
-            "region": "Eastern Palace"
-          },
-          {
-            "name": "Tower of Hera - Boss",
-            "region": "Tower of Hera (Top)"
-          },
-          {
-            "name": "Mimic Cave",
-            "region": "Mimic Cave"
-          },
-          {
-            "name": "Swamp Palace - Big Chest",
-            "region": "Swamp Palace (Center)"
-          },
-          {
-            "name": "Swamp Palace - Boss",
-            "region": "Swamp Palace (North)"
-          },
-          {
-            "name": "Thieves' Town - Big Chest",
-            "region": "Thieves Town (Deep)"
-          },
-          {
-            "name": "Thieves' Town - Boss",
-            "region": "Blind Fight"
-          },
-          {
-            "name": "Skull Woods - Big Chest",
-            "region": "Skull Woods First Section (Top)"
-          },
-          {
-            "name": "Skull Woods - Boss",
-            "region": "Skull Woods Final Section (Mothula)"
-          },
-          {
-            "name": "Ice Palace - Boss",
-            "region": "Ice Palace (Kholdstare)"
-          },
-          {
-            "name": "Misery Mire - Boss",
-            "region": "Misery Mire (Vitreous)"
-          },
-          {
-            "name": "Turtle Rock - Boss",
-            "region": "Turtle Rock (Trinexx)"
-          },
-          {
-            "name": "Palace of Darkness - Boss",
-            "region": "Palace of Darkness (Final Section)"
-          },
-          {
-            "name": "Ganons Tower - Compass Room - Top Left",
-            "region": "Ganons Tower (Compass Room)"
-          },
-          {
-            "name": "Ganons Tower - Compass Room - Top Right",
-            "region": "Ganons Tower (Compass Room)"
-          },
-          {
-            "name": "Ganons Tower - Compass Room - Bottom Left",
-            "region": "Ganons Tower (Compass Room)"
-          },
-          {
-            "name": "Ganons Tower - Compass Room - Bottom Right",
-            "region": "Ganons Tower (Compass Room)"
-          },
-          {
-            "name": "Ganons Tower - Firesnake Room",
-            "region": "Ganons Tower (Firesnake Room)"
-          },
-          {
-            "name": "Ganons Tower - Randomizer Room - Top Left",
-            "region": "Ganons Tower (Teleport Room)"
-          },
-          {
-            "name": "Ganons Tower - Randomizer Room - Top Right",
-            "region": "Ganons Tower (Teleport Room)"
-          },
-          {
-            "name": "Ganons Tower - Randomizer Room - Bottom Left",
-            "region": "Ganons Tower (Teleport Room)"
-          },
-          {
-            "name": "Ganons Tower - Randomizer Room - Bottom Right",
-            "region": "Ganons Tower (Teleport Room)"
-          },
-          {
-            "name": "Ganons Tower - Big Key Room - Left",
-            "region": "Ganons Tower (Bottom)"
-          },
-          {
-            "name": "Ganons Tower - Big Key Room - Right",
-            "region": "Ganons Tower (Bottom)"
-          },
-          {
-            "name": "Ganons Tower - Big Key Chest",
-            "region": "Ganons Tower (Bottom)"
-          }
-        ],
-        "total_entrances": 466,
-        "entrances_with_explain": 222,
-        "entrances_default_rule": 229,
-        "entrances_without_explain": 15,
-        "entrance_explain_coverage_percent": 93.67,
-        "entrances_without_explain_list": [
-          {
-            "name": "Inverted Ganons Tower",
-            "from_region": "Hyrule Castle Ledge",
-            "to_region": "Misery Mire (Entrance)"
-          },
-          {
-            "name": "Sewers Door",
-            "from_region": "Sewers (Dark)",
-            "to_region": "Sewers"
-          },
-          {
-            "name": "Tower of Hera Small Key Door",
-            "from_region": "Tower of Hera (Bottom)",
-            "to_region": "Tower of Hera (Basement)"
-          },
-          {
-            "name": "Ice Palace (East)",
-            "from_region": "Ice Palace (Main)",
-            "to_region": "Ice Palace (East)"
-          },
-          {
-            "name": "Misery Mire (West)",
-            "from_region": "Misery Mire (Main)",
-            "to_region": "Misery Mire (West)"
-          },
-          {
-            "name": "Turtle Rock (Pokey Room) (South)",
-            "from_region": "Turtle Rock (Pokey Room)",
-            "to_region": "Turtle Rock (First Section)"
-          },
-          {
-            "name": "Turtle Rock (Chain Chomp Room) (South)",
-            "from_region": "Turtle Rock (Chain Chomp Room)",
-            "to_region": "Turtle Rock (Pokey Room)"
-          },
-          {
-            "name": "Palace of Darkness Big Key Chest Staircase",
-            "from_region": "Palace of Darkness (Center)",
-            "to_region": "Palace of Darkness (Big Key Chest)"
-          },
-          {
-            "name": "Palace of Darkness Spike Statue Room Door",
-            "from_region": "Palace of Darkness (North)",
-            "to_region": "Palace of Darkness (Harmless Hellway)"
-          },
-          {
-            "name": "Ganons Tower (Tile Room) Key Door",
-            "from_region": "Ganons Tower (Tile Room)",
-            "to_region": "Ganons Tower (Compass Room)"
-          },
-          {
-            "name": "Ganons Tower (Bottom) (East)",
-            "from_region": "Ganons Tower (Compass Room)",
-            "to_region": "Ganons Tower (Bottom)"
-          },
-          {
-            "name": "Ganons Tower (Map Room)",
-            "from_region": "Ganons Tower (Hookshot Room)",
-            "to_region": "Ganons Tower (Map Room)"
-          },
-          {
-            "name": "Ganons Tower (Firesnake Room)",
-            "from_region": "Ganons Tower (Firesnake Room)",
-            "to_region": "Ganons Tower (Teleport Room)"
-          },
-          {
-            "name": "Ganons Tower Torch Rooms",
-            "from_region": "Ganons Tower (Top)",
-            "to_region": "Ganons Tower (Before Moldorm)"
-          },
-          {
-            "name": "Ganons Tower Moldorm Gap",
-            "from_region": "Ganons Tower (Moldorm)",
-            "to_region": "Agahnim 2"
-          }
-        ]
-      }
-    },
-    "Castlevania - Circle of the Moon.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.33
-      },
-      "world_info": {
-        "game_name": "Castlevania - Circle of the Moon",
-        "world_directory": "cvcotm"
-      },
-      "timestamp": "2026-06-28T17:00:45.822154+00:00",
-      "explain_stats": {
-        "game": "Castlevania - Circle of the Moon WorldGen_05594871498841892311",
-        "total_locations": 124,
-        "locations_with_explain": 46,
-        "locations_default_rule": 78,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 23,
-        "entrances_with_explain": 19,
-        "entrances_default_rule": 4,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "DOOM II.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 7.75
-      },
-      "world_info": {
-        "game_name": "DOOM II",
-        "world_directory": "doom_ii"
-      },
-      "timestamp": "2026-06-28T17:00:53.585203+00:00",
-      "explain_stats": {
-        "game": "DOOM II WorldGen_01043188731678011336",
-        "total_locations": 479,
-        "locations_with_explain": 0,
-        "locations_default_rule": 479,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 183,
-        "entrances_with_explain": 124,
-        "entrances_default_rule": 59,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Hylics 2.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 7.07
-      },
-      "world_info": {
-        "game_name": "Hylics 2",
-        "world_directory": "hylics2"
-      },
-      "timestamp": "2026-06-28T17:01:00.656374+00:00",
-      "explain_stats": {
-        "game": "Hylics 2 WorldGen_84719271504320872445",
-        "total_locations": 166,
-        "locations_with_explain": 88,
-        "locations_default_rule": 78,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 50,
-        "entrances_with_explain": 20,
-        "entrances_default_rule": 30,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Lufia II Ancient Cave.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.75
-      },
-      "world_info": {
-        "game_name": "Lufia II Ancient Cave",
-        "world_directory": "lufia2ac"
-      },
-      "timestamp": "2026-06-28T17:01:07.436218+00:00",
-      "explain_stats": {
-        "game": "Lufia II Ancient Cave WorldGen_05594871498841892311",
-        "total_locations": 77,
-        "locations_with_explain": 72,
+        "game": "APQuest WorldGen_01043188731678011336",
+        "total_locations": 6,
+        "locations_with_explain": 1,
         "locations_default_rule": 5,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 2,
-        "entrances_with_explain": 1,
+        "total_entrances": 5,
+        "entrances_with_explain": 4,
         "entrances_default_rule": 1,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Old School Runescape.yaml": {
+    "Celeste 64.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2709,30 +4260,30 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 9.94
+        "elapsed_seconds": 3.24
       },
       "world_info": {
-        "game_name": "Old School Runescape",
-        "world_directory": "osrs"
+        "game_name": "Celeste 64",
+        "world_directory": "celeste64"
       },
-      "timestamp": "2026-06-28T17:01:17.401079+00:00",
+      "timestamp": "2026-12-15T05:05:04.136930+00:00",
       "explain_stats": {
-        "game": "Old School Runescape WorldGen_84719271504320872445",
-        "total_locations": 76,
-        "locations_with_explain": 67,
-        "locations_default_rule": 9,
+        "game": "Celeste 64 WorldGen_05594871498841892311",
+        "total_locations": 42,
+        "locations_with_explain": 21,
+        "locations_default_rule": 21,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 403,
-        "entrances_with_explain": 145,
-        "entrances_default_rule": 258,
+        "total_entrances": 36,
+        "entrances_with_explain": 18,
+        "entrances_default_rule": 18,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Secret of Evermore.yaml": {
+    "EarthBound.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2741,13 +4292,146 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.34
+        "elapsed_seconds": 5.32
       },
       "world_info": {
-        "game_name": "Secret of Evermore",
-        "world_directory": "soe"
+        "game_name": "EarthBound",
+        "world_directory": "earthbound"
       },
-      "timestamp": "2026-06-28T17:01:22.751717+00:00"
+      "timestamp": "2026-12-15T05:05:09.471303+00:00",
+      "explain_stats": {
+        "game": "EarthBound WorldGen_14089154938208861744",
+        "total_locations": 526,
+        "locations_with_explain": 77,
+        "locations_default_rule": 449,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 96,
+        "entrances_with_explain": 54,
+        "entrances_default_rule": 42,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Jak and Daxter The Precursor Legacy.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.23
+      },
+      "world_info": {
+        "game_name": "Jak and Daxter: The Precursor Legacy",
+        "world_directory": "jakanddaxter"
+      },
+      "timestamp": "2026-12-15T05:05:12.712305+00:00"
+    },
+    "Mega Man 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 3.25
+      },
+      "world_info": {
+        "game_name": "Mega Man 2",
+        "world_directory": "mm2"
+      },
+      "timestamp": "2026-12-15T05:05:15.970928+00:00",
+      "explain_stats": {
+        "game": "Mega Man 2 WorldGen_05594871498841892311",
+        "total_locations": 44,
+        "locations_with_explain": 29,
+        "locations_default_rule": 14,
+        "locations_without_explain": 1,
+        "explain_coverage_percent": 96.67,
+        "locations_without_explain_list": [
+          {
+            "name": "Wily Machine 2 - Defeated",
+            "region": "Wily Stage 5"
+          }
+        ],
+        "total_entrances": 14,
+        "entrances_with_explain": 14,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Overcooked! 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 5,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 5,
+        "errors": {},
+        "elapsed_seconds": 3.08
+      },
+      "world_info": {
+        "game_name": "Overcooked! 2",
+        "world_directory": "overcooked2"
+      },
+      "timestamp": "2026-12-15T05:05:19.052033+00:00",
+      "explain_stats": {
+        "game": "Overcooked! 2 WorldGen_96945849220684217413",
+        "total_locations": 43,
+        "locations_with_explain": 9,
+        "locations_default_rule": 34,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 89,
+        "entrances_with_explain": 41,
+        "entrances_default_rule": 48,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Seedling Playthrough.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 8,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 2,
+        "errors": {},
+        "elapsed_seconds": 2.8
+      },
+      "world_info": {
+        "game_name": "Seedling Playthrough",
+        "world_directory": "seedling_playthrough"
+      },
+      "timestamp": "2026-12-15T05:05:21.859626+00:00",
+      "explain_stats": {
+        "game": "Seedling Playthrough WorldGen_14089154938208861744",
+        "total_locations": 48,
+        "locations_with_explain": 14,
+        "locations_default_rule": 34,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 1201,
+        "entrances_with_explain": 924,
+        "entrances_default_rule": 277,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
     },
     "Super Metroid.yaml": {
       "ut_fuzz": {
@@ -2758,13 +4442,13 @@
         "timeout": 0,
         "ignored": 5,
         "errors": {},
-        "elapsed_seconds": 12.01
+        "elapsed_seconds": 6.69
       },
       "world_info": {
         "game_name": "Super Metroid",
         "world_directory": "sm"
       },
-      "timestamp": "2026-06-28T17:01:34.788063+00:00"
+      "timestamp": "2026-12-15T05:05:28.559013+00:00"
     },
     "Undertale.yaml": {
       "ut_fuzz": {
@@ -2775,13 +4459,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 6.98
+        "elapsed_seconds": 3.79
       },
       "world_info": {
         "game_name": "Undertale",
         "world_directory": "undertale"
       },
-      "timestamp": "2026-06-28T17:01:41.774045+00:00",
+      "timestamp": "2026-12-15T05:05:32.352459+00:00",
       "explain_stats": {
         "game": "Undertale WorldGen_14089154938208861744",
         "total_locations": 106,
@@ -2804,7 +4488,7 @@
         ]
       }
     },
-    "A Short Hike.yaml": {
+    "Adventure.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2813,18 +4497,50 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 6.81
+        "elapsed_seconds": 3.75
       },
       "world_info": {
-        "game_name": "A Short Hike",
-        "world_directory": "shorthike"
+        "game_name": "Adventure",
+        "world_directory": "adventure"
       },
-      "timestamp": "2026-06-28T17:00:28.497686+00:00",
+      "timestamp": "2026-12-15T05:03:53.202248+00:00",
       "explain_stats": {
-        "game": "A Short Hike WorldGen_05594871498841892311",
-        "total_locations": 131,
-        "locations_with_explain": 82,
-        "locations_default_rule": 49,
+        "game": "Adventure WorldGen_84719271504320872445",
+        "total_locations": 24,
+        "locations_with_explain": 3,
+        "locations_default_rule": 21,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 17,
+        "entrances_with_explain": 4,
+        "entrances_default_rule": 13,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "ChecksFinder.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 10,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 0,
+        "errors": {},
+        "elapsed_seconds": 2.79
+      },
+      "world_info": {
+        "game_name": "ChecksFinder",
+        "world_directory": "checksfinder"
+      },
+      "timestamp": "2026-12-15T05:03:55.998499+00:00",
+      "explain_stats": {
+        "game": "ChecksFinder WorldGen_01043188731678011336",
+        "total_locations": 25,
+        "locations_with_explain": 20,
+        "locations_default_rule": 5,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
@@ -2836,7 +4552,7 @@
         "entrances_without_explain_list": []
       }
     },
-    "Castlevania 64.yaml": {
+    "Factorio.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2845,115 +4561,47 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 8.24
+        "elapsed_seconds": 5.87
       },
       "world_info": {
-        "game_name": "Castlevania 64",
-        "world_directory": "cv64"
+        "game_name": "Factorio",
+        "world_directory": "factorio"
       },
-      "timestamp": "2026-06-28T17:00:36.757886+00:00",
+      "timestamp": "2026-12-15T05:04:01.880655+00:00",
       "explain_stats": {
-        "game": "Castlevania 64 WorldGen_84719271504320872445",
-        "total_locations": 294,
-        "locations_with_explain": 0,
-        "locations_default_rule": 294,
+        "game": "Factorio WorldGen_84719271504320872445",
+        "total_locations": 309,
+        "locations_with_explain": 288,
+        "locations_default_rule": 21,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 56,
-        "entrances_with_explain": 22,
-        "entrances_default_rule": 30,
-        "entrances_without_explain": 4,
-        "entrance_explain_coverage_percent": 84.62,
-        "entrances_without_explain_list": [
-          {
-            "name": "To Archives door",
-            "from_region": "Villa: main interior",
-            "to_region": "Villa: archives"
-          },
-          {
-            "name": "Torture Chamber door",
-            "from_region": "Castle Center: main area",
-            "to_region": "Castle Center: torture chamber"
-          },
-          {
-            "name": "Science Door 1",
-            "from_region": "Tower of Science: turret lab",
-            "to_region": "Tower of Science: locked key1 room"
-          },
-          {
-            "name": "Science Door 3",
-            "from_region": "Tower of Science: spiky conveyors",
-            "to_region": "Tower of Science: locked key3 room"
-          }
-        ]
-      }
-    },
-    "Dark Souls III.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 12.57
-      },
-      "world_info": {
-        "game_name": "Dark Souls III",
-        "world_directory": "dark_souls_3"
-      },
-      "timestamp": "2026-06-28T17:00:49.339967+00:00",
-      "explain_stats": {
-        "game": "Dark Souls III WorldGen_05594871498841892311",
-        "total_locations": 1190,
-        "locations_with_explain": 208,
-        "locations_default_rule": 982,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 22,
-        "entrances_with_explain": 17,
-        "entrances_default_rule": 5,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Inscryption.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.9
-      },
-      "world_info": {
-        "game_name": "Inscryption",
-        "world_directory": "inscryption"
-      },
-      "timestamp": "2026-06-28T17:00:55.245194+00:00",
-      "explain_stats": {
-        "game": "Inscryption WorldGen_05594871498841892311",
-        "total_locations": 100,
-        "locations_with_explain": 65,
-        "locations_default_rule": 35,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 4,
+        "total_entrances": 0,
         "entrances_with_explain": 0,
-        "entrances_default_rule": 4,
+        "entrances_default_rule": 0,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Mario & Luigi Superstar Saga.yaml": {
+    "Journey to Ascension.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 0,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 10,
+        "errors": {},
+        "elapsed_seconds": 2.34
+      },
+      "world_info": {
+        "game_name": "Journey to Ascension",
+        "world_directory": "jta"
+      },
+      "timestamp": "2026-12-15T05:04:04.224822+00:00"
+    },
+    "Mega Man 3.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -2962,77 +4610,56 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 10.31
+        "elapsed_seconds": 3.69
       },
       "world_info": {
-        "game_name": "Mario & Luigi Superstar Saga",
-        "world_directory": "mlss"
+        "game_name": "Mega Man 3",
+        "world_directory": "mm3"
       },
-      "timestamp": "2026-06-28T17:01:05.567574+00:00",
+      "timestamp": "2026-12-15T05:04:07.920562+00:00",
       "explain_stats": {
-        "game": "Mario & Luigi Superstar Saga WorldGen_84719271504320872445",
-        "total_locations": 598,
-        "locations_with_explain": 372,
-        "locations_default_rule": 226,
+        "game": "Mega Man 3 WorldGen_14089154938208861744",
+        "total_locations": 170,
+        "locations_with_explain": 71,
+        "locations_default_rule": 99,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 34,
-        "entrances_with_explain": 24,
-        "entrances_default_rule": 6,
-        "entrances_without_explain": 4,
-        "entrance_explain_coverage_percent": 85.71,
-        "entrances_without_explain_list": [
-          {
-            "name": "Bowser's Castle",
-            "from_region": "Main Area",
-            "to_region": "Bowser's Castle"
-          },
-          {
-            "name": "Shop Birdo Flag",
-            "from_region": "Shop Starting Flag",
-            "to_region": "Shop Birdo Flag"
-          },
-          {
-            "name": "PostJokes",
-            "from_region": "JokesMain",
-            "to_region": "PostJokes"
-          },
-          {
-            "name": "Fungitown Shop Birdo Flag",
-            "from_region": "Fungitown",
-            "to_region": "Fungitown Shop Birdo Flag"
-          }
-        ]
+        "total_entrances": 23,
+        "entrances_with_explain": 23,
+        "entrances_default_rule": 0,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
       }
     },
-    "Overcooked! 2.yaml": {
+    "Paint.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
-        "success": 5,
+        "success": 10,
         "failure": 0,
         "timeout": 0,
-        "ignored": 5,
+        "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.76
+        "elapsed_seconds": 3.68
       },
       "world_info": {
-        "game_name": "Overcooked! 2",
-        "world_directory": "overcooked2"
+        "game_name": "Paint",
+        "world_directory": "paint"
       },
-      "timestamp": "2026-06-28T17:01:11.335728+00:00",
+      "timestamp": "2026-12-15T05:04:11.619656+00:00",
       "explain_stats": {
-        "game": "Overcooked! 2 WorldGen_96945849220684217413",
-        "total_locations": 43,
-        "locations_with_explain": 9,
-        "locations_default_rule": 34,
+        "game": "Paint WorldGen_05594871498841892311",
+        "total_locations": 167,
+        "locations_with_explain": 167,
+        "locations_default_rule": 0,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 89,
-        "entrances_with_explain": 41,
-        "entrances_default_rule": 48,
+        "total_entrances": 0,
+        "entrances_with_explain": 0,
+        "entrances_default_rule": 0,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
@@ -3047,13 +4674,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 7.14
+        "elapsed_seconds": 3.9
       },
       "world_info": {
         "game_name": "Seedling",
         "world_directory": "seedling"
       },
-      "timestamp": "2026-06-28T17:01:18.482596+00:00",
+      "timestamp": "2026-12-15T05:04:15.525150+00:00",
       "explain_stats": {
         "game": "Seedling WorldGen_84719271504320872445",
         "total_locations": 47,
@@ -3079,13 +4706,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.52
+        "elapsed_seconds": 2.98
       },
       "world_info": {
         "game_name": "TOEM original",
         "world_directory": "toem_original"
       },
-      "timestamp": "2026-06-28T17:01:24.006305+00:00",
+      "timestamp": "2026-12-15T05:04:18.505764+00:00",
       "explain_stats": {
         "game": "TOEM original WorldGen_84719271504320872445",
         "total_locations": 214,
@@ -3111,15 +4738,15 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.34
+        "elapsed_seconds": 2.97
       },
       "world_info": {
         "game_name": "VVVVVV",
         "world_directory": "v6"
       },
-      "timestamp": "2026-06-28T17:01:29.353517+00:00",
+      "timestamp": "2026-12-15T05:04:21.477477+00:00",
       "explain_stats": {
-        "game": "VVVVVV WorldGen_01043188731678011336",
+        "game": "VVVVVV WorldGen_05594871498841892311",
         "total_locations": 20,
         "locations_with_explain": 2,
         "locations_default_rule": 18,
@@ -3134,7 +4761,7 @@
         "entrances_without_explain_list": []
       }
     },
-    "APCalc.yaml": {
+    "Aquaria.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -3143,30 +4770,30 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 9.04
+        "elapsed_seconds": 11.71
       },
       "world_info": {
-        "game_name": "APCalc",
-        "world_directory": "apcalc"
+        "game_name": "Aquaria",
+        "world_directory": "aquaria"
       },
-      "timestamp": "2026-06-28T17:00:32.161427+00:00",
+      "timestamp": "2026-12-15T05:05:11.624852+00:00",
       "explain_stats": {
-        "game": "APCalc WorldGen_84719271504320872445",
-        "total_locations": 224,
-        "locations_with_explain": 0,
-        "locations_default_rule": 224,
+        "game": "Aquaria WorldGen_05594871498841892311",
+        "total_locations": 219,
+        "locations_with_explain": 36,
+        "locations_default_rule": 183,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 311,
-        "entrances_with_explain": 311,
-        "entrances_default_rule": 0,
+        "total_entrances": 286,
+        "entrances_with_explain": 179,
+        "entrances_default_rule": 107,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Celeste (Open World).yaml": {
+    "Choo-Choo Charles.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -3175,47 +4802,30 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 11.26
+        "elapsed_seconds": 5.93
       },
       "world_info": {
-        "game_name": "Celeste (Open World)",
-        "world_directory": "celeste_open_world"
+        "game_name": "Choo-Choo Charles",
+        "world_directory": "cccharles"
       },
-      "timestamp": "2026-06-28T17:00:43.446520+00:00"
-    },
-    "DepGraph.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.38
-      },
-      "world_info": {
-        "game_name": "DepGraph",
-        "world_directory": "depgraph"
-      },
-      "timestamp": "2026-06-28T17:00:49.837042+00:00",
+      "timestamp": "2026-12-15T05:05:17.557288+00:00",
       "explain_stats": {
-        "game": "DepGraph WorldGen_01043188731678011336",
-        "total_locations": 10,
-        "locations_with_explain": 0,
-        "locations_default_rule": 10,
+        "game": "Choo-Choo Charles WorldGen_05594871498841892311",
+        "total_locations": 691,
+        "locations_with_explain": 64,
+        "locations_default_rule": 627,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 12,
-        "entrances_with_explain": 11,
-        "entrances_default_rule": 1,
+        "total_entrances": 51,
+        "entrances_with_explain": 7,
+        "entrances_default_rule": 44,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Jak and Daxter The Precursor Legacy.yaml": {
+    "Faxanadu.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -3224,52 +4834,47 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 6.11
+        "elapsed_seconds": 5.0
       },
       "world_info": {
-        "game_name": "Jak and Daxter: The Precursor Legacy",
-        "world_directory": "jakanddaxter"
+        "game_name": "Faxanadu",
+        "world_directory": "faxanadu"
       },
-      "timestamp": "2026-06-28T17:00:55.962764+00:00"
-    },
-    "Mega Man 2.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.29
-      },
-      "world_info": {
-        "game_name": "Mega Man 2",
-        "world_directory": "mm2"
-      },
-      "timestamp": "2026-06-28T17:01:02.263594+00:00",
+      "timestamp": "2026-12-15T05:05:22.560133+00:00",
       "explain_stats": {
-        "game": "Mega Man 2 WorldGen_05594871498841892311",
-        "total_locations": 44,
-        "locations_with_explain": 29,
-        "locations_default_rule": 14,
-        "locations_without_explain": 1,
-        "explain_coverage_percent": 96.67,
-        "locations_without_explain_list": [
-          {
-            "name": "Wily Machine 2 - Defeated",
-            "region": "Wily Stage 5"
-          }
-        ],
-        "total_entrances": 14,
-        "entrances_with_explain": 14,
-        "entrances_default_rule": 0,
+        "game": "Faxanadu WorldGen_01043188731678011336",
+        "total_locations": 110,
+        "locations_with_explain": 25,
+        "locations_default_rule": 85,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 28,
+        "entrances_with_explain": 16,
+        "entrances_default_rule": 12,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Paint.yaml": {
+    "Kingdom Hearts 2.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 7,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 3,
+        "errors": {},
+        "elapsed_seconds": 8.1
+      },
+      "world_info": {
+        "game_name": "Kingdom Hearts 2",
+        "world_directory": "kh2"
+      },
+      "timestamp": "2026-12-15T05:05:30.683112+00:00"
+    },
+    "MegaMan Battle Network 3.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -3278,24 +4883,56 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 6.04
+        "elapsed_seconds": 6.06
       },
       "world_info": {
-        "game_name": "Paint",
-        "world_directory": "paint"
+        "game_name": "MegaMan Battle Network 3",
+        "world_directory": "mmbn3"
       },
-      "timestamp": "2026-06-28T17:01:08.312041+00:00",
+      "timestamp": "2026-12-15T05:05:36.753561+00:00",
       "explain_stats": {
-        "game": "Paint WorldGen_05594871498841892311",
-        "total_locations": 167,
-        "locations_with_explain": 167,
-        "locations_default_rule": 0,
+        "game": "MegaMan Battle Network 3 WorldGen_84719271504320872445",
+        "total_locations": 263,
+        "locations_with_explain": 80,
+        "locations_default_rule": 183,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
+        "total_entrances": 32,
+        "entrances_with_explain": 23,
+        "entrances_default_rule": 9,
+        "entrances_without_explain": 0,
+        "entrance_explain_coverage_percent": 100.0,
+        "entrances_without_explain_list": []
+      }
+    },
+    "Pokemon Emerald.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 7,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 3,
+        "errors": {},
+        "elapsed_seconds": 14.42
+      },
+      "world_info": {
+        "game_name": "Pokemon Emerald",
+        "world_directory": "pokemon_emerald"
+      },
+      "timestamp": "2026-12-15T05:05:51.201095+00:00",
+      "explain_stats": {
+        "game": "Pokemon Emerald WorldGen_01043188731678011336",
+        "total_locations": 946,
+        "locations_with_explain": 291,
+        "locations_default_rule": 655,
+        "locations_without_explain": 0,
+        "explain_coverage_percent": 100.0,
+        "locations_without_explain_list": [],
+        "total_entrances": 1907,
+        "entrances_with_explain": 286,
+        "entrances_default_rule": 1621,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
@@ -3310,13 +4947,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 69.53
+        "elapsed_seconds": 66.39
       },
       "world_info": {
         "game_name": "Shivers",
         "world_directory": "shivers"
       },
-      "timestamp": "2026-06-28T17:02:17.855505+00:00",
+      "timestamp": "2026-12-15T05:06:57.597867+00:00",
       "explain_stats": {
         "game": "Shivers WorldGen_84719271504320872445",
         "total_locations": 76,
@@ -3363,24 +5000,24 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.45
+        "elapsed_seconds": 4.8
       },
       "world_info": {
         "game_name": "TOEM rule builder",
         "world_directory": "toem_rule_builder"
       },
-      "timestamp": "2026-06-28T17:02:23.309703+00:00",
+      "timestamp": "2026-12-15T05:07:02.408206+00:00",
       "explain_stats": {
-        "game": "TOEM rule builder WorldGen_84719271504320872445",
-        "total_locations": 214,
+        "game": "TOEM rule builder WorldGen_01043188731678011336",
+        "total_locations": 191,
         "locations_with_explain": 4,
-        "locations_default_rule": 210,
+        "locations_default_rule": 187,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 6,
+        "total_entrances": 5,
         "entrances_with_explain": 5,
-        "entrances_default_rule": 1,
+        "entrances_default_rule": 0,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
@@ -3395,13 +5032,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.9
+        "elapsed_seconds": 5.13
       },
       "world_info": {
         "game_name": "Wargroove",
         "world_directory": "wargroove"
       },
-      "timestamp": "2026-06-28T17:02:29.223041+00:00",
+      "timestamp": "2026-12-15T05:07:07.544552+00:00",
       "explain_stats": {
         "game": "Wargroove WorldGen_05594871498841892311",
         "total_locations": 38,
@@ -3418,743 +5055,6 @@
         "entrances_without_explain_list": []
       }
     },
-    "APQuest.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.52
-      },
-      "world_info": {
-        "game_name": "APQuest",
-        "world_directory": "apquest"
-      },
-      "timestamp": "2026-06-28T17:00:24.718360+00:00",
-      "explain_stats": {
-        "game": "APQuest WorldGen_14089154938208861744",
-        "total_locations": 7,
-        "locations_with_explain": 1,
-        "locations_default_rule": 6,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 4,
-        "entrances_with_explain": 3,
-        "entrances_default_rule": 1,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Celeste 64.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.83
-      },
-      "world_info": {
-        "game_name": "Celeste 64",
-        "world_directory": "celeste64"
-      },
-      "timestamp": "2026-06-28T17:00:30.560307+00:00",
-      "explain_stats": {
-        "game": "Celeste 64 WorldGen_05594871498841892311",
-        "total_locations": 42,
-        "locations_with_explain": 21,
-        "locations_default_rule": 21,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 36,
-        "entrances_with_explain": 18,
-        "entrances_default_rule": 18,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "EarthBound.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 9.55
-      },
-      "world_info": {
-        "game_name": "EarthBound",
-        "world_directory": "earthbound"
-      },
-      "timestamp": "2026-06-28T17:00:40.134507+00:00",
-      "explain_stats": {
-        "game": "EarthBound WorldGen_05594871498841892311",
-        "total_locations": 250,
-        "locations_with_explain": 38,
-        "locations_default_rule": 212,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 94,
-        "entrances_with_explain": 54,
-        "entrances_default_rule": 40,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Journey to Ascension.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 0,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 10,
-        "errors": {},
-        "elapsed_seconds": 4.11
-      },
-      "world_info": {
-        "game_name": "Journey to Ascension",
-        "world_directory": "jta"
-      },
-      "timestamp": "2026-06-28T17:00:44.257573+00:00"
-    },
-    "Mega Man 3.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.47
-      },
-      "world_info": {
-        "game_name": "Mega Man 3",
-        "world_directory": "mm3"
-      },
-      "timestamp": "2026-06-28T17:00:50.738638+00:00",
-      "explain_stats": {
-        "game": "Mega Man 3 WorldGen_01043188731678011336",
-        "total_locations": 137,
-        "locations_with_explain": 43,
-        "locations_default_rule": 94,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 23,
-        "entrances_with_explain": 23,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Pokemon Emerald.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 7,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 3,
-        "errors": {},
-        "elapsed_seconds": 15.6
-      },
-      "world_info": {
-        "game_name": "Pokemon Emerald",
-        "world_directory": "pokemon_emerald"
-      },
-      "timestamp": "2026-06-28T17:01:06.368937+00:00",
-      "explain_stats": {
-        "game": "Pokemon Emerald WorldGen_01043188731678011336",
-        "total_locations": 946,
-        "locations_with_explain": 291,
-        "locations_default_rule": 655,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 1907,
-        "entrances_with_explain": 286,
-        "entrances_default_rule": 1621,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Sonic Adventure 2 Battle.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 24.98
-      },
-      "world_info": {
-        "game_name": "Sonic Adventure 2 Battle",
-        "world_directory": "sa2b"
-      },
-      "timestamp": "2026-06-28T17:01:31.396334+00:00",
-      "explain_stats": {
-        "game": "Sonic Adventure 2 Battle WorldGen_05594871498841892311",
-        "total_locations": 1046,
-        "locations_with_explain": 227,
-        "locations_default_rule": 819,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 197,
-        "entrances_with_explain": 22,
-        "entrances_default_rule": 175,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "TUNIC.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 11.38
-      },
-      "world_info": {
-        "game_name": "TUNIC",
-        "world_directory": "tunic"
-      },
-      "timestamp": "2026-06-28T17:01:42.790600+00:00"
-    },
-    "Yacht Dice.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.6
-      },
-      "world_info": {
-        "game_name": "Yacht Dice",
-        "world_directory": "yachtdice"
-      },
-      "timestamp": "2026-06-28T17:01:48.408058+00:00"
-    },
-    "Adventure.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.04
-      },
-      "world_info": {
-        "game_name": "Adventure",
-        "world_directory": "adventure"
-      },
-      "timestamp": "2026-06-28T17:00:29.701790+00:00",
-      "explain_stats": {
-        "game": "Adventure WorldGen_84719271504320872445",
-        "total_locations": 24,
-        "locations_with_explain": 3,
-        "locations_default_rule": 21,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 17,
-        "entrances_with_explain": 4,
-        "entrances_default_rule": 13,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "ChecksFinder.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 4.9
-      },
-      "world_info": {
-        "game_name": "ChecksFinder",
-        "world_directory": "checksfinder"
-      },
-      "timestamp": "2026-06-28T17:00:34.610861+00:00",
-      "explain_stats": {
-        "game": "ChecksFinder WorldGen_01043188731678011336",
-        "total_locations": 25,
-        "locations_with_explain": 20,
-        "locations_default_rule": 5,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 1,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 1,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Factorio.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 10.78
-      },
-      "world_info": {
-        "game_name": "Factorio",
-        "world_directory": "factorio"
-      },
-      "timestamp": "2026-06-28T17:00:45.420423+00:00",
-      "explain_stats": {
-        "game": "Factorio WorldGen_84719271504320872445",
-        "total_locations": 309,
-        "locations_with_explain": 288,
-        "locations_default_rule": 21,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Kingdom Hearts 2.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 7,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 3,
-        "errors": {},
-        "elapsed_seconds": 8.94
-      },
-      "world_info": {
-        "game_name": "Kingdom Hearts 2",
-        "world_directory": "kh2"
-      },
-      "timestamp": "2026-06-28T17:00:54.381600+00:00"
-    },
-    "MegaMan Battle Network 3.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.55
-      },
-      "world_info": {
-        "game_name": "MegaMan Battle Network 3",
-        "world_directory": "mmbn3"
-      },
-      "timestamp": "2026-06-28T17:01:00.934131+00:00",
-      "explain_stats": {
-        "game": "MegaMan Battle Network 3 WorldGen_84719271504320872445",
-        "total_locations": 263,
-        "locations_with_explain": 80,
-        "locations_default_rule": 183,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 32,
-        "entrances_with_explain": 23,
-        "entrances_default_rule": 9,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Pokemon Red and Blue.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 8,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 2,
-        "errors": {},
-        "elapsed_seconds": 10.91
-      },
-      "world_info": {
-        "game_name": "Pokemon Red and Blue",
-        "world_directory": "pokemon_rb"
-      },
-      "timestamp": "2026-06-28T17:01:11.888811+00:00"
-    },
-    "Starcraft 2.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 0,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 10,
-        "errors": {},
-        "elapsed_seconds": 8.76
-      },
-      "world_info": {
-        "game_name": "Starcraft 2",
-        "world_directory": "sc2"
-      },
-      "timestamp": "2026-06-28T17:01:20.702491+00:00"
-    },
-    "Terraria.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.77
-      },
-      "world_info": {
-        "game_name": "Terraria",
-        "world_directory": "terraria"
-      },
-      "timestamp": "2026-06-28T17:01:27.484251+00:00",
-      "explain_stats": {
-        "game": "Terraria WorldGen_01043188731678011336",
-        "total_locations": 128,
-        "locations_with_explain": 92,
-        "locations_default_rule": 36,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Yoshi's Island.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 12.04
-      },
-      "world_info": {
-        "game_name": "Yoshi's Island",
-        "world_directory": "yoshisisland"
-      },
-      "timestamp": "2026-06-28T17:01:39.539292+00:00",
-      "explain_stats": {
-        "game": "Yoshi's Island WorldGen_01043188731678011336",
-        "total_locations": 221,
-        "locations_with_explain": 121,
-        "locations_default_rule": 100,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 80,
-        "entrances_with_explain": 31,
-        "entrances_default_rule": 49,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Aquaria.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 11.49
-      },
-      "world_info": {
-        "game_name": "Aquaria",
-        "world_directory": "aquaria"
-      },
-      "timestamp": "2026-06-28T17:00:33.940004+00:00",
-      "explain_stats": {
-        "game": "Aquaria WorldGen_05594871498841892311",
-        "total_locations": 219,
-        "locations_with_explain": 36,
-        "locations_default_rule": 183,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 286,
-        "entrances_with_explain": 179,
-        "entrances_default_rule": 107,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Choo-Choo Charles.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.05
-      },
-      "world_info": {
-        "game_name": "Choo-Choo Charles",
-        "world_directory": "cccharles"
-      },
-      "timestamp": "2026-06-28T17:00:39.998019+00:00",
-      "explain_stats": {
-        "game": "Choo-Choo Charles WorldGen_05594871498841892311",
-        "total_locations": 691,
-        "locations_with_explain": 64,
-        "locations_default_rule": 627,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 51,
-        "entrances_with_explain": 7,
-        "entrances_default_rule": 44,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Faxanadu.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.42
-      },
-      "world_info": {
-        "game_name": "Faxanadu",
-        "world_directory": "faxanadu"
-      },
-      "timestamp": "2026-06-28T17:00:45.422040+00:00",
-      "explain_stats": {
-        "game": "Faxanadu WorldGen_01043188731678011336",
-        "total_locations": 110,
-        "locations_with_explain": 25,
-        "locations_default_rule": 85,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 28,
-        "entrances_with_explain": 16,
-        "entrances_default_rule": 12,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Kingdom Hearts.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.08
-      },
-      "world_info": {
-        "game_name": "Kingdom Hearts",
-        "world_directory": "kh1"
-      },
-      "timestamp": "2026-06-28T17:00:51.537669+00:00"
-    },
-    "Meritous.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 4.84
-      },
-      "world_info": {
-        "game_name": "Meritous",
-        "world_directory": "meritous"
-      },
-      "timestamp": "2026-06-28T17:00:56.382667+00:00",
-      "explain_stats": {
-        "game": "Meritous WorldGen_84719271504320872445",
-        "total_locations": 104,
-        "locations_with_explain": 0,
-        "locations_default_rule": 104,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 8,
-        "entrances_with_explain": 8,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Raft.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 3.99
-      },
-      "world_info": {
-        "game_name": "Raft",
-        "world_directory": "raft"
-      },
-      "timestamp": "2026-06-28T17:01:00.376588+00:00"
-    },
-    "Stardew Valley.yaml": {
-      "ut_fuzz": {
-        "passed": false,
-        "total": 10,
-        "success": 5,
-        "failure": 5,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {
-          "None": [
-            1,
-            0,
-            2,
-            4,
-            7
-          ]
-        },
-        "elapsed_seconds": 22.65
-      },
-      "world_info": {
-        "game_name": "Stardew Valley",
-        "world_directory": "stardew_valley"
-      },
-      "timestamp": "2026-06-28T17:01:23.061026+00:00",
-      "explain_stats": {
-        "game": "Stardew Valley WorldGen_14089154938208861744",
-        "total_locations": 472,
-        "locations_with_explain": 364,
-        "locations_default_rule": 108,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 245,
-        "entrances_with_explain": 170,
-        "entrances_default_rule": 75,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "The Legend of Zelda.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 8.51
-      },
-      "world_info": {
-        "game_name": "The Legend of Zelda",
-        "world_directory": "tloz"
-      },
-      "timestamp": "2026-06-28T17:01:31.578128+00:00",
-      "explain_stats": {
-        "game": "The Legend of Zelda WorldGen_84719271504320872445",
-        "total_locations": 155,
-        "locations_with_explain": 151,
-        "locations_default_rule": 4,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 10,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 10,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Yu-Gi-Oh! 2006.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 8.02
-      },
-      "world_info": {
-        "game_name": "Yu-Gi-Oh! 2006",
-        "world_directory": "yugioh06"
-      },
-      "timestamp": "2026-06-28T17:01:39.615427+00:00"
-    },
     "Baking Adventure.yaml": {
       "ut_fuzz": {
         "passed": true,
@@ -4164,17 +5064,17 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 5.31
+        "elapsed_seconds": 4.23
       },
       "world_info": {
         "game_name": "Baking Adventure",
         "world_directory": "bakingadventure"
       },
-      "timestamp": "2026-06-28T17:00:24.243931+00:00",
+      "timestamp": "2026-12-15T05:03:57.623789+00:00",
       "explain_stats": {
-        "game": "Baking Adventure WorldGen_84719271504320872445",
-        "total_locations": 15,
-        "locations_with_explain": 8,
+        "game": "Baking Adventure WorldGen_01043188731678011336",
+        "total_locations": 16,
+        "locations_with_explain": 9,
         "locations_default_rule": 7,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
@@ -4196,13 +5096,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 29.13
+        "elapsed_seconds": 25.34
       },
       "world_info": {
         "game_name": "Civilization VI",
         "world_directory": "civ_6"
       },
-      "timestamp": "2026-06-28T17:00:53.385601+00:00",
+      "timestamp": "2026-12-15T05:04:22.965263+00:00",
       "explain_stats": {
         "game": "Civilization VI WorldGen_05594871498841892311",
         "total_locations": 270,
@@ -4228,13 +5128,13 @@
         "timeout": 0,
         "ignored": 1,
         "errors": {},
-        "elapsed_seconds": 8.56
+        "elapsed_seconds": 7.01
       },
       "world_info": {
         "game_name": "Final Fantasy Mystic Quest",
         "world_directory": "ffmq"
       },
-      "timestamp": "2026-06-28T17:01:01.961645+00:00",
+      "timestamp": "2026-12-15T05:04:29.990572+00:00",
       "explain_stats": {
         "game": "Final Fantasy Mystic Quest WorldGen_05594871498841892311",
         "total_locations": 251,
@@ -4251,7 +5151,7 @@
         "entrances_without_explain_list": []
       }
     },
-    "Kirby's Dream Land 3.yaml": {
+    "Kingdom Hearts.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -4260,51 +5160,15 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 12.48
+        "elapsed_seconds": 5.14
       },
       "world_info": {
-        "game_name": "Kirby's Dream Land 3",
-        "world_directory": "kdl3"
+        "game_name": "Kingdom Hearts",
+        "world_directory": "kh1"
       },
-      "timestamp": "2026-06-28T17:01:14.459075+00:00",
-      "explain_stats": {
-        "game": "Kirby's Dream Land 3 WorldGen_05594871498841892311",
-        "total_locations": 832,
-        "locations_with_explain": 118,
-        "locations_default_rule": 709,
-        "locations_without_explain": 5,
-        "explain_coverage_percent": 95.93,
-        "locations_without_explain_list": [
-          {
-            "name": "Grass Land - Boss (Whispy Woods) Purified",
-            "region": "Grass Land Boss - 0"
-          },
-          {
-            "name": "Ripple Field - Boss (Acro) Purified",
-            "region": "Ripple Field Boss - 0"
-          },
-          {
-            "name": "Sand Canyon - Boss (Pon & Con) Purified",
-            "region": "Sand Canyon Boss - 0"
-          },
-          {
-            "name": "Cloudy Park - Boss (Ado) Purified",
-            "region": "Cloudy Park Boss - 0"
-          },
-          {
-            "name": "Iceberg - Boss (Dedede) Purified",
-            "region": "Iceberg Boss - 0"
-          }
-        ],
-        "total_entrances": 534,
-        "entrances_with_explain": 12,
-        "entrances_default_rule": 522,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
+      "timestamp": "2026-12-15T05:04:35.156830+00:00"
     },
-    "Metamath.yaml": {
+    "Meritous.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -4313,30 +5177,47 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 59.11
+        "elapsed_seconds": 4.03
       },
       "world_info": {
-        "game_name": "Metamath",
-        "world_directory": "metamath"
+        "game_name": "Meritous",
+        "world_directory": "meritous"
       },
-      "timestamp": "2026-06-28T17:02:13.575551+00:00",
+      "timestamp": "2026-12-15T05:04:39.187838+00:00",
       "explain_stats": {
-        "game": "Metamath WorldGen_14089154938208861744",
-        "total_locations": 5,
+        "game": "Meritous WorldGen_84719271504320872445",
+        "total_locations": 104,
         "locations_with_explain": 0,
-        "locations_default_rule": 5,
+        "locations_default_rule": 104,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 9,
-        "entrances_with_explain": 5,
-        "entrances_default_rule": 4,
+        "total_entrances": 8,
+        "entrances_with_explain": 8,
+        "entrances_default_rule": 0,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Risk of Rain 2.yaml": {
+    "Pokemon Red and Blue.yaml": {
+      "ut_fuzz": {
+        "passed": true,
+        "total": 10,
+        "success": 8,
+        "failure": 0,
+        "timeout": 0,
+        "ignored": 2,
+        "errors": {},
+        "elapsed_seconds": 8.65
+      },
+      "world_info": {
+        "game_name": "Pokemon Red and Blue",
+        "world_directory": "pokemon_rb"
+      },
+      "timestamp": "2026-12-15T05:04:47.876173+00:00"
+    },
+    "Sonic Adventure 2 Battle.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -4345,30 +5226,30 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 8.22
+        "elapsed_seconds": 20.38
       },
       "world_info": {
-        "game_name": "Risk of Rain 2",
-        "world_directory": "ror2"
+        "game_name": "Sonic Adventure 2 Battle",
+        "world_directory": "sa2b"
       },
-      "timestamp": "2026-06-28T17:02:21.815882+00:00",
+      "timestamp": "2026-12-15T05:05:08.292041+00:00",
       "explain_stats": {
-        "game": "Risk of Rain 2 WorldGen_84719271504320872445",
-        "total_locations": 324,
-        "locations_with_explain": 324,
-        "locations_default_rule": 0,
+        "game": "Sonic Adventure 2 Battle WorldGen_05594871498841892311",
+        "total_locations": 1046,
+        "locations_with_explain": 227,
+        "locations_default_rule": 819,
         "locations_without_explain": 0,
         "explain_coverage_percent": 100.0,
         "locations_without_explain_list": [],
-        "total_entrances": 53,
+        "total_entrances": 197,
         "entrances_with_explain": 22,
-        "entrances_default_rule": 31,
+        "entrances_default_rule": 175,
         "entrances_without_explain": 0,
         "entrance_explain_coverage_percent": 100.0,
         "entrances_without_explain_list": []
       }
     },
-    "Subnautica.yaml": {
+    "TUNIC.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -4377,30 +5258,15 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 7.07
+        "elapsed_seconds": 9.09
       },
       "world_info": {
-        "game_name": "Subnautica",
-        "world_directory": "subnautica"
+        "game_name": "TUNIC",
+        "world_directory": "tunic"
       },
-      "timestamp": "2026-06-28T17:02:28.889951+00:00",
-      "explain_stats": {
-        "game": "Subnautica WorldGen_05594871498841892311",
-        "total_locations": 136,
-        "locations_with_explain": 136,
-        "locations_default_rule": 0,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
+      "timestamp": "2026-12-15T05:05:17.397796+00:00"
     },
-    "The Messenger.yaml": {
+    "Yacht Dice.yaml": {
       "ut_fuzz": {
         "passed": true,
         "total": 10,
@@ -4409,451 +5275,13 @@
         "timeout": 0,
         "ignored": 0,
         "errors": {},
-        "elapsed_seconds": 7.16
+        "elapsed_seconds": 4.46
       },
       "world_info": {
-        "game_name": "The Messenger",
-        "world_directory": "messenger"
+        "game_name": "Yacht Dice",
+        "world_directory": "yachtdice"
       },
-      "timestamp": "2026-06-28T17:02:36.063465+00:00",
-      "explain_stats": {
-        "game": "The Messenger WorldGen_84719271504320872445",
-        "total_locations": 136,
-        "locations_with_explain": 52,
-        "locations_default_rule": 82,
-        "locations_without_explain": 2,
-        "explain_coverage_percent": 96.3,
-        "locations_without_explain_list": [
-          {
-            "name": "Elemental Skylands Seal - Water",
-            "region": "Elemental Skylands - Water Intro Shop"
-          },
-          {
-            "name": "Sunken Shrine - Key of Love",
-            "region": "Sunken Shrine - Portal"
-          }
-        ],
-        "total_entrances": 310,
-        "entrances_with_explain": 67,
-        "entrances_default_rule": 240,
-        "entrances_without_explain": 3,
-        "entrance_explain_coverage_percent": 95.71,
-        "entrances_without_explain_list": [
-          {
-            "name": "Howling Grotto - Breezy Crushers Checkpoint -> Howling Grotto - Crushing Pits Shop",
-            "from_region": "Howling Grotto - Breezy Crushers Checkpoint",
-            "to_region": "Howling Grotto - Crushing Pits Shop"
-          },
-          {
-            "name": "Searing Crags - Searing Mega Shard Shop -> Searing Crags - Key of Strength Room",
-            "from_region": "Searing Crags - Searing Mega Shard Shop",
-            "to_region": "Searing Crags - Key of Strength Room"
-          },
-          {
-            "name": "Searing Crags - Key of Strength Shop -> Searing Crags - Key of Strength Room",
-            "from_region": "Searing Crags - Key of Strength Shop",
-            "to_region": "Searing Crags - Key of Strength Room"
-          }
-        ]
-      }
-    },
-    "Zillion.yaml": {
-      "ut_fuzz": {
-        "passed": false,
-        "total": 10,
-        "success": 0,
-        "failure": 7,
-        "timeout": 2,
-        "ignored": 1,
-        "errors": {
-          "None": [
-            1,
-            4,
-            5,
-            0,
-            7,
-            9,
-            8
-          ],
-          "<class 'TimeoutError'>": [
-            3,
-            2
-          ]
-        },
-        "elapsed_seconds": 88.33
-      },
-      "world_info": {
-        "game_name": "Zillion",
-        "world_directory": "zillion"
-      },
-      "timestamp": "2026-06-28T17:04:04.406874+00:00",
-      "explain_stats": {
-        "game": "Zillion WorldGen_14089154938208861744",
-        "total_locations": 147,
-        "locations_with_explain": 147,
-        "locations_default_rule": 0,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 210,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 210,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Blasphemous.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 4,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 6,
-        "errors": {},
-        "elapsed_seconds": 7.42
-      },
-      "world_info": {
-        "game_name": "Blasphemous",
-        "world_directory": "blasphemous"
-      },
-      "timestamp": "2026-06-28T17:00:33.548677+00:00"
-    },
-    "Coding Adventure.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 5.05
-      },
-      "world_info": {
-        "game_name": "Coding Adventure",
-        "world_directory": "codingadventure"
-      },
-      "timestamp": "2026-06-28T17:00:38.605690+00:00",
-      "explain_stats": {
-        "game": "Coding Adventure WorldGen_05594871498841892311",
-        "total_locations": 61,
-        "locations_with_explain": 43,
-        "locations_default_rule": 18,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 28,
-        "entrances_with_explain": 9,
-        "entrances_default_rule": 19,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Final Fantasy.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 4.68
-      },
-      "world_info": {
-        "game_name": "Final Fantasy",
-        "world_directory": "ff1"
-      },
-      "timestamp": "2026-06-28T17:00:43.292470+00:00",
-      "explain_stats": {
-        "game": "Final Fantasy WorldGen_01043188731678011336",
-        "total_locations": 0,
-        "locations_with_explain": 0,
-        "locations_default_rule": 0,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Landstalker - The Treasures of King Nole.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.56
-      },
-      "world_info": {
-        "game_name": "Landstalker - The Treasures of King Nole",
-        "world_directory": "landstalker"
-      },
-      "timestamp": "2026-06-28T17:00:49.862180+00:00",
-      "explain_stats": {
-        "game": "Landstalker - The Treasures of King Nole WorldGen_01043188731678011336",
-        "total_locations": 291,
-        "locations_with_explain": 1,
-        "locations_default_rule": 290,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 131,
-        "entrances_with_explain": 61,
-        "entrances_default_rule": 70,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "Muse Dash.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 8.09
-      },
-      "world_info": {
-        "game_name": "Muse Dash",
-        "world_directory": "musedash"
-      },
-      "timestamp": "2026-06-28T17:00:57.961048+00:00",
-      "explain_stats": {
-        "game": "Muse Dash WorldGen_84719271504320872445",
-        "total_locations": 606,
-        "locations_with_explain": 606,
-        "locations_default_rule": 0,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 0,
-        "entrances_with_explain": 0,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "SMZ3.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 6.55
-      },
-      "world_info": {
-        "game_name": "SMZ3",
-        "world_directory": "smz3"
-      },
-      "timestamp": "2026-06-28T17:01:04.520922+00:00"
-    },
-    "Super Mario 64.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 7.06
-      },
-      "world_info": {
-        "game_name": "Super Mario 64",
-        "world_directory": "sm64ex"
-      },
-      "timestamp": "2026-06-28T17:01:11.595668+00:00",
-      "explain_stats": {
-        "game": "Super Mario 64 WorldGen_01043188731678011336",
-        "total_locations": 164,
-        "locations_with_explain": 36,
-        "locations_default_rule": 121,
-        "locations_without_explain": 7,
-        "explain_coverage_percent": 83.72,
-        "locations_without_explain_list": [
-          {
-            "name": "BoB: 100 Coins",
-            "region": "Bob-omb Battlefield"
-          },
-          {
-            "name": "WF: Fall onto the Caged Island",
-            "region": "Whomp's Fortress"
-          },
-          {
-            "name": "JRB: 100 Coins",
-            "region": "JRB: Upper"
-          },
-          {
-            "name": "CCM: Wall Kicks Will Work",
-            "region": "Cool, Cool Mountain"
-          },
-          {
-            "name": "DDD: Pole-Jumping for Red Coins",
-            "region": "Dire, Dire Docks"
-          },
-          {
-            "name": "DDD: 100 Coins",
-            "region": "Dire, Dire Docks"
-          },
-          {
-            "name": "RR: 100 Coins",
-            "region": "RR: Maze"
-          }
-        ],
-        "total_entrances": 54,
-        "entrances_with_explain": 30,
-        "entrances_default_rule": 24,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "The Wind Waker.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 5,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 5,
-        "errors": {},
-        "elapsed_seconds": 11.34
-      },
-      "world_info": {
-        "game_name": "The Wind Waker",
-        "world_directory": "tww"
-      },
-      "timestamp": "2026-06-28T17:01:22.961646+00:00",
-      "explain_stats": {
-        "game": "The Wind Waker WorldGen_00679259829289197625",
-        "total_locations": 228,
-        "locations_with_explain": 173,
-        "locations_default_rule": 39,
-        "locations_without_explain": 16,
-        "explain_coverage_percent": 91.53,
-        "locations_without_explain_list": [
-          {
-            "name": "Cyclops Reef - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Forest Haven - On Tree Branch",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Forest Haven - Small Island Chest",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Forsaken Fortress - Chest Outside Upper Jail Cell",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Four-Eye Reef - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Seven-Star Isles - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Six-Eye Reef - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Southern Triangle Island - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Three-Eye Reef - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Two-Eye Reef - Sunken Treasure",
-            "region": "The Great Sea"
-          },
-          {
-            "name": "Dragon Roost Cavern - Chest Across Lava Pit",
-            "region": "Dragon Roost Cavern"
-          },
-          {
-            "name": "Forbidden Woods - Past Seeds Hanging by Vines",
-            "region": "Forbidden Woods"
-          },
-          {
-            "name": "Forbidden Woods - Tall Room Before Miniboss",
-            "region": "Forbidden Woods"
-          },
-          {
-            "name": "Tower of the Gods - Floating Platforms Room",
-            "region": "Tower of the Gods"
-          },
-          {
-            "name": "Earth Temple - Big Key Chest",
-            "region": "Earth Temple"
-          },
-          {
-            "name": "Wind Temple - Chest In Many Cyclones Room",
-            "region": "Wind Temple"
-          }
-        ],
-        "total_entrances": 44,
-        "entrances_with_explain": 44,
-        "entrances_default_rule": 0,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
-    },
-    "shapez.yaml": {
-      "ut_fuzz": {
-        "passed": true,
-        "total": 10,
-        "success": 10,
-        "failure": 0,
-        "timeout": 0,
-        "ignored": 0,
-        "errors": {},
-        "elapsed_seconds": 9.53
-      },
-      "world_info": {
-        "game_name": "shapez",
-        "world_directory": "shapez"
-      },
-      "timestamp": "2026-06-28T17:01:32.511571+00:00",
-      "explain_stats": {
-        "game": "shapez WorldGen_84719271504320872445",
-        "total_locations": 2870,
-        "locations_with_explain": 25,
-        "locations_default_rule": 2845,
-        "locations_without_explain": 0,
-        "explain_coverage_percent": 100.0,
-        "locations_without_explain_list": [],
-        "total_entrances": 55,
-        "entrances_with_explain": 54,
-        "entrances_default_rule": 1,
-        "entrances_without_explain": 0,
-        "entrance_explain_coverage_percent": 100.0,
-        "entrances_without_explain_list": []
-      }
+      "timestamp": "2026-12-15T05:05:21.874272+00:00"
     }
   }
 }
