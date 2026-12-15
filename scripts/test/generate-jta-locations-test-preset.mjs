@@ -35,13 +35,33 @@
  * Re-running is idempotent (overwrites the rules.json). Register the
  * preset index entry with scripts/utils/register-preset.py (done once).
  *
- *   node scripts/test/generate-jta-locations-test-preset.mjs            # both
+ * ⛓ APWORLD SUBSTRATE CHANGE R6b — the output carries `procgen_metadata` (the
+ * spiral compile's shape, `spiralSteps.js` ④), so `buildRulesJson` records the
+ * installed jta config in `procgen_metadata.substrate_configs.jta` — the fields
+ * the APWorld hub's zone read-back cannot otherwise recover (the shuffle seed,
+ * the zone gating). `--out <dir>` writes `<dir>/<gameId>/<seed id>/…` instead of
+ * `frontend/presets/` (a scratch regeneration). Without `--out` it rewrites the
+ * committed fixtures in place — a re-record, a deliberate step (R6c re-recorded
+ * all five; nothing else moved, and `preset_files.json` is not touched: the
+ * "Register with:" line below is a hint, not a step this script runs).
+ *
+ *   node scripts/test/generate-jta-locations-test-preset.mjs            # all five
  *   node scripts/test/generate-jta-locations-test-preset.mjs --only jta_randomized_test
+ *   node scripts/test/generate-jta-locations-test-preset.mjs --out /tmp/jta-scratch
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// ⚖ 2026-09-06 — the block's root defaults are EXPORTED CONSTANTS, never
+// typed numbers. This writer stamps a deliberately EMPTY block (loop mode is
+// on because the block EXISTS), so the roots are the whole economy it states.
+import {
+    DEFAULT_REGION_COST,
+    DEFAULT_LOCATION_COST,
+} from '../../frontend/modules/shared/procgen/loopCostGenerator.js';
+import { preloadScriptContent } from '../procgen/preloadContent.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -106,11 +126,11 @@ const PRESETS = [
     },
 ];
 
-async function generate(preset, mods) {
+async function generate(preset, mods, outRoot) {
     const { jtaLib, engine, substrateRegistry, mergeSubstrateItemLib, DEFAULT_ITEMS } = mods;
     const { gameId, gameName, quota, shuffleSeed, startInventory, dataset, itemSchedule } = preset;
     const goalZone = quota - 1;   // arrangeShuffledSpiral maps the Nth jta region to zone N
-    const outDir = path.join(repoRoot, 'frontend/presets', gameId, SEED_ID);
+    const outDir = path.join(outRoot, gameId, SEED_ID);
     const outFile = path.join(outDir, `${SEED_ID}_rules.json`);
 
     // Synthetic dataset (Phase 5d): generated fresh — deterministic per
@@ -145,7 +165,7 @@ async function generate(preset, mods) {
     jtaLib.setJtaGoalZone(goalZone);
     jtaLib.setJtaPerkShuffleSeed(shuffleSeed);
 
-    const { grid, startCell } = engine.arrangeShuffledSpiral({
+    const { grid, startCell, stats } = engine.arrangeShuffledSpiral({
         regionSize: { width: 8, height: 6 }, itemPool: {}, obstaclePool: {}, seed: SEED,
         growthParams: { substrateQuotas: { jta: quota }, assumeBidirectional: true, startSubstrate: 'jta' },
     });
@@ -156,38 +176,41 @@ async function generate(preset, mods) {
         startCell, seed: SEED, itemLib,
         gameName,
         completionConditionItem: victoryName,
+        // ⛓ The starting perk goes IN, through the compile's one starting-item
+        //   path: it is kept in `starting_items` AND pooled (the exporter's
+        //   `itempool_counts` is precollected + placed, and world_generator
+        //   subtracts `starting_items` from it). Set after the compile, as it
+        //   once was, it never reached that pooling, and the round trip
+        //   re-exported a pool entry the preset lacked. It is placed nowhere
+        //   (that is the point), so the compiled pool holds no def for it:
+        //   `sourceItems` backfills one (ids 999↓ stay clear of the compiled
+        //   pool's upward numbering — `sphereSteps.js`'s convention).
+        ...(startInventory?.length ? {
+            startingItems: [...startInventory],
+            sourceItems: Object.fromEntries(startInventory.map((name, i) => [name, {
+                name, id: 999 - i,
+                classification: itemLib[name]?.classification ?? 'progression',
+                groups: ['Everything'],
+            }])),
+        } : {}),
+        // ⛓ R6b — the spiral compile's metadata (`spiralSteps.js` ④), so the
+        //   compile records the installed jta config beside it.
+        procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },
     });
 
     // The loops module auto-enters loop mode when cost data is present;
     // the jta bridge ignores loop_costs (it drains the shared pool via its
     // own per-tick energy calc), but SOME block must exist to flip runtime
     // into loop mode. Arbitrary defaults, never consulted — mirrors
-    // scripts/test/generate-jta-substrate-test-preset.py.
+    // scripts/test/generate-jta-substrate-test-preset.py. ⛓ P1a — per player:
+    // the block is the slot's, `loop_costs[p]`.
     rules.loop_costs = {
-        regions: {}, locations: {}, defaultRegionCost: 50, defaultLocationCost: 10,
+        [Object.keys(rules.regions)[0]]: {
+            regions: {}, locations: {},
+            defaultRegionCost: DEFAULT_REGION_COST,
+            defaultLocationCost: DEFAULT_LOCATION_COST,
+        },
     };
-
-    // stateManager reads starting_items[playerId] as an array of item names and
-    // seeds the inventory with them before the first snapshot — but only for
-    // names it can find in the item table, which buildRulesJson populates from
-    // the PLACED items alone. A starting perk is placed nowhere (that is the
-    // point), so register it by hand. It stays out of itempool_counts: a
-    // starting item is not in the fill pool.
-    if (startInventory?.length) {
-        const playerId = Object.keys(rules.regions)[0];
-        rules.starting_items = { [playerId]: [...startInventory] };
-        const table = rules.items[playerId];
-        let nextId = Math.max(0, ...Object.values(table).map((it) => it.id ?? 0)) + 1;
-        for (const name of startInventory) {
-            if (table[name]) continue;
-            table[name] = {
-                name,
-                id: nextId++,
-                classification: itemLib[name]?.classification ?? 'progression',
-                groups: ['Everything'],
-            };
-        }
-    }
 
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(outFile, JSON.stringify(rules, null, 2) + '\n');
@@ -258,6 +281,10 @@ async function generate(preset, mods) {
 async function main() {
     const only = process.argv.includes('--only')
         ? process.argv[process.argv.indexOf('--only') + 1] : null;
+    const outArg = process.argv.includes('--out')
+        ? process.argv[process.argv.indexOf('--out') + 1] : null;
+    if (process.argv.includes('--out') && !outArg) throw new Error('--out needs a directory');
+    const outRoot = outArg ? path.resolve(outArg) : path.join(repoRoot, 'frontend/presets');
     const mods = {
         jtaLib: await import(pathToFileURL(path.join(repoRoot,
             'frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js'))),
@@ -280,10 +307,11 @@ async function main() {
         vanillaFixture: JSON.parse(fs.readFileSync(path.join(repoRoot,
             'frontend/modules/jtaSubstrateWrapper/datasets/vanilla.json'), 'utf8')),
     };
+    await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
     for (const preset of PRESETS) {
         if (only && preset.gameId !== only) continue;
         console.log(`\n--- ${preset.gameId}`);
-        await generate(preset, mods);
+        await generate(preset, mods, outRoot);
     }
 }
 

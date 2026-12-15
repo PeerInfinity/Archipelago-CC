@@ -4,7 +4,7 @@
  * boundaries from the game's own drained reports.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 1. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §3.1, ruled at §9.1.
+ * the R5 kickoff §3.1, ruled at §9.1.
  *
  * ── THE REGRESSION BRIDGE COMES FIRST ─────────────────────────────────
  *
@@ -70,7 +70,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 const EXPECT = join(MODULE, 'fixtures', 'expectations');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const WASM_DIR = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 

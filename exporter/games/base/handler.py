@@ -12,9 +12,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 import importlib
+import importlib.resources
 import json
 import logging
 import os
+import pkgutil
 
 from exporter.foreign_rule_builder import is_foreign_resolved_rule, serialize_foreign_resolved_rule
 from exporter.games.base.rule_expansion import RuleExpansionMixin
@@ -25,6 +27,7 @@ from exporter.games.base.utilities import (
     extract_closure_vars,
     count_rule_nodes,
     sanitize_helper_name,
+    int_id_or_none,
 )
 
 logger = logging.getLogger(__name__)
@@ -228,7 +231,7 @@ class BaseGameExportHandler(
     # Example: {'ow_boss_req': 'ow_boss_requirement'}
     NAME_REMAPPING: Dict[str, str] = {}
 
-    # Set of setting names that should be converted from 'name' type to 'setting_value' type.
+    # Set of setting names that should be converted from 'name' type to 'option_value' type.
     # This ensures they are looked up via getSetting which checks the options.* path.
     # Example: {'open_world', 'ow_boss_requirement'}
     SETTINGS_TO_CONVERT: Set[str] = set()
@@ -236,15 +239,15 @@ class BaseGameExportHandler(
     # Mapping of state_method names to their replacement rule structures.
     # This allows games to declaratively replace game-specific state methods with
     # equivalent rule structures without overriding expand_rule.
-    # Example: {'_my_game_setting': {'type': 'setting_value', 'setting': 'my_setting'}}
+    # Example: {'_my_game_setting': {'type': 'option_value', 'option': 'my_setting'}}
     # Replacements are applied recursively during rule expansion.
     # Manual entries here take precedence over auto-detected replacements.
     STATE_METHOD_REPLACEMENTS: Dict[str, Dict[str, Any]] = {}
 
     # Whether to auto-detect LogicMixin state method replacements.
     # When True, analyzes LogicMixin subclasses to detect common patterns like:
-    # - return self.multiworld.worlds[player].<attr> -> setting_value
-    # - return not self.multiworld.worlds[player].<attr> -> not(setting_value)
+    # - return self.multiworld.worlds[player].<attr> -> world_attribute
+    # - return not self.multiworld.worlds[player].<attr> -> not(world_attribute)
     # Manual STATE_METHOD_REPLACEMENTS always take precedence over auto-detected ones.
     AUTO_DISCOVER_LOGIC_MIXIN_REPLACEMENTS: bool = True
 
@@ -260,7 +263,7 @@ class BaseGameExportHandler(
     PROG_ITEMS_INIT: Dict[str, Any] = {}
 
     # Mapping of self.<attr> patterns to setting configurations.
-    # Used by the analyzer to convert self.attr access to setting_value rules.
+    # Used by the analyzer to convert self.attr access to option_value rules.
     # This is useful for games where the world class stores option values in instance attributes.
     # Values can be:
     #   - str: setting name (uses numeric value)
@@ -854,11 +857,14 @@ class BaseGameExportHandler(
             if len(processed_args) >= 2:
                 item_arg = processed_args[0]
                 locations_arg = processed_args[1]
-                # Player is filtered out; use player 1 for single-player exports
+                # The player arg was filtered out above; it is the player whose
+                # rules these are, i.e. this handler's world. Hardcoding 1 made the
+                # search fail for every slot but player 1 of a multiworld.
+                player = getattr(self.world, 'player', None) or 1
                 return {
                     'type': 'placement_search',
                     'item': item_arg,
-                    'player': {'type': 'constant', 'value': 1},
+                    'player': {'type': 'constant', 'value': player},
                     'locations': locations_arg
                 }
             else:
@@ -1296,7 +1302,7 @@ class BaseGameExportHandler(
                 # Build item data with actual classification string (preserves compound types)
                 item_entry = {
                     'name': item_name,
-                    'id': item_id,
+                    'id': int_id_or_none(item_id),
                     'groups': sorted(groups),
                     'classification': self._classification_to_string(item_classification),
                     'advancement': is_advancement,
@@ -1806,7 +1812,7 @@ class BaseGameExportHandler(
     # Exporter settings and game info methods
     # ==========================================================================
 
-    def get_exporter_settings(self) -> Dict[str, Any]:
+    def get_exporter_settings(self, world=None) -> Dict[str, Any]:
         """Get exporter-specific settings (not part of the Archipelago world).
 
         These settings control how the frontend processes the exported data.
@@ -1814,10 +1820,23 @@ class BaseGameExportHandler(
         """
         exporter_settings = {}
 
-        # assume_bidirectional_exits: Whether region connections are bidirectional by default
-        # Only include when explicitly set (True or False); omitting allows frontend auto-detection
-        if self.ASSUME_BIDIRECTIONAL_EXITS is not None:
-            exporter_settings['assume_bidirectional_exits'] = self.ASSUME_BIDIRECTIONAL_EXITS
+        # assume_bidirectional_exits: Whether region connections are bidirectional by default.
+        # Written into exporter[player] — the key's one home (rules F1). Only included when
+        # explicitly set (True or False); omitting allows frontend auto-detection. The game's
+        # handler decides; failing that, a world_generator world carries its source slot's
+        # value as the `assume_bidirectional_exits` class attribute.
+        assume_bidirectional = self.ASSUME_BIDIRECTIONAL_EXITS
+        if assume_bidirectional is None:
+            carried = getattr(type(world), 'assume_bidirectional_exits', None) if world is not None else None
+            assume_bidirectional = carried if isinstance(carried, bool) else None
+        if assume_bidirectional is not None:
+            exporter_settings['assume_bidirectional_exits'] = assume_bidirectional
+
+        # return_to_menu: returning to the menu is always possible (the runtime's Restart warps the player to the
+        # start). Written only when True; absent = false. A world_generator world carries its source slot's value
+        # as the `return_to_menu` class attribute (frontend/modules/procgenCore/restartWarp.js).
+        if world is not None and getattr(type(world), 'return_to_menu', None) is True:
+            exporter_settings['return_to_menu'] = True
 
         # use_resolved_items: When true, eventProcessor uses resolved_items
         # Default is False, so only include when True
@@ -2064,9 +2083,52 @@ class BaseGameExportHandler(
         # helpers like "has_fire_arrows" to Has("Fire_Arrows") via pattern matching.
         if self.is_worldgen_world(world):
             self._discover_worldgen_helpers_for_preservation(world)
-            self._inject_worldgen_sidecars(world, export_data, player)
-            self._inject_worldgen_procgen_metadata(world, export_data)
-            self._inject_worldgen_loop_costs(world, export_data)
+        # The package files are re-injected by PRESENCE, not by the
+        # `_worldgen` module suffix: a world_generator package may be named
+        # anything (worlds/seedling_playthrough is one), and gating on the
+        # suffix silently dropped its `_worldgen_sidecars.json`. Each reader
+        # is a no-op when the package ships no such file.
+        self._inject_worldgen_sidecars(world, export_data, player)
+        self._inject_worldgen_procgen_metadata(world, export_data, player)
+        self._inject_worldgen_loop_costs(world, export_data, player)
+        self._inject_worldgen_page_blocks(world, export_data, player)
+        self._load_worldgen_exit_er(world)
+
+    def _inject_worldgen_page_blocks(self, world, export_data: Dict[str, Any], player: int) -> None:
+        """Load `_worldgen_flash_panel.json` / `_worldgen_region_atlas.json`
+        from the package and set export_data['flash_panel' / 'region_atlas'][str(player)].
+
+        Both are per-player maps (`{"<p>": block}`); world_generator writes the
+        source slot's block, and it lands under the exporting player. They are
+        what the flash panel boots (`flash_panel`) and what the Seedling page
+        and bot anchor the atlas on (`region_atlas`), so without them a
+        Generate.py export of a Seedling world cannot drive the wasm game.
+        `_worldgen_discovery_mode.json` (the world's Discovery-mode choice,
+        `{"enabled": bool}`) re-injects the same way, and so does
+        `_worldgen_entrance_randomization.json` (the slot's ER block).
+        """
+        for key, filename in (
+            ('flash_panel', '_worldgen_flash_panel.json'),
+            ('region_atlas', '_worldgen_region_atlas.json'),
+            ('discovery_mode', '_worldgen_discovery_mode.json'),
+            ('entrance_randomization', '_worldgen_entrance_randomization.json'),
+        ):
+            block = self._read_worldgen_package_json(world, filename, f'worldgen {key}')
+            if block is not None:
+                export_data.setdefault(key, {})[str(player)] = block
+
+    def _load_worldgen_exit_er(self, world) -> None:
+        """Load `_worldgen_exit_er.json` (ENTRANCE RANDOMIZATION E2: the
+        source slot's per-exit `er` blocks, keyed by exit name — written by
+        world_generator, since Regions.py carries no exit properties) for
+        `get_worldgen_exit_er`, which exporter.py asks for every exported exit.
+        A package without the file carries none."""
+        self._worldgen_exit_er = self._read_worldgen_package_json(
+            world, '_worldgen_exit_er.json', 'worldgen exit er') or {}
+
+    def get_worldgen_exit_er(self, exit_name: Optional[str]) -> Optional[Dict[str, Any]]:
+        """The `er` block the worldgen package keeps for `exit_name`, or None."""
+        return getattr(self, '_worldgen_exit_er', {}).get(exit_name)
 
     def _inject_worldgen_sidecars(self, world, export_data: Dict[str, Any], player: int) -> None:
         """Load `_worldgen_sidecars.json` from the worldgen world's package
@@ -2082,93 +2144,67 @@ class BaseGameExportHandler(
         See docs/json/developer/procgen/architecture.md §"The Python
         round-trip".
         """
-        try:
-            world_module = type(world).__module__
-            module = importlib.import_module(world_module)
-        except ImportError:
-            return
-        module_file = getattr(module, '__file__', None)
-        if not module_file:
-            return
-        sidecars_path = os.path.join(os.path.dirname(module_file), '_worldgen_sidecars.json')
-        if not os.path.exists(sidecars_path):
-            return
-        try:
-            with open(sidecars_path, encoding='utf-8') as f:
-                sidecars = json.load(f)
-        except (json.JSONDecodeError, OSError) as exc:
-            logger.warning(f"Failed to read worldgen sidecars at {sidecars_path}: {exc}")
+        sidecars = self._read_worldgen_package_json(world, '_worldgen_sidecars.json', 'worldgen sidecars')
+        if sidecars is None:
             return
         export_data.setdefault('preset_sidecars', {})[str(player)] = sidecars
 
-    def _inject_worldgen_procgen_metadata(self, world, export_data: Dict[str, Any]) -> None:
+    def _inject_worldgen_procgen_metadata(self, world, export_data: Dict[str, Any], player: int) -> None:
         """Load `_worldgen_procgen_metadata.json` from the worldgen world's
-        package directory and set it as export_data['procgen_metadata'].
+        package directory and merge it into export_data['procgen_metadata'][str(player)].
 
-        procgen_metadata is a top-level field of procgen-emitted rules.json
-        (driver, sphere_plan, ...). Carrying it through the export keeps a
-        re-derived world's semantics stable — extractors key
-        honor_locked_placements (always-lock non-event locked placements)
-        on its presence. Top-level and informational, so the first worldgen
-        world to inject wins; solo procgen seeds are the primary case.
+        procgen_metadata is a per-player map of procgen-emitted rules.json
+        (APWORLD SUBSTRATE CHANGE P1a: `{"<p>": {driver, sphere_plan, ...}}`,
+        the shape `preset_sidecars` has). A package is ONE slot's world, so
+        its file holds one block, and each worldgen slot's block lands under
+        its own player. Carrying it through the export keeps a re-derived
+        world's procgen metadata stable for the frontend's procgen readers.
+        (It no longer changes placement: always-place intent travels on the
+        location's own `pinned` field — topdown-locked-items R1.)
         """
-        if 'procgen_metadata' in export_data:
-            return
-        try:
-            world_module = type(world).__module__
-            module = importlib.import_module(world_module)
-        except ImportError:
-            return
-        module_file = getattr(module, '__file__', None)
-        if not module_file:
-            return
-        metadata_path = os.path.join(
-            os.path.dirname(module_file), '_worldgen_procgen_metadata.json')
-        if not os.path.exists(metadata_path):
-            return
-        try:
-            with open(metadata_path, encoding='utf-8') as f:
-                metadata = json.load(f)
-        except (json.JSONDecodeError, OSError) as exc:
-            logger.warning(f"Failed to read procgen metadata at {metadata_path}: {exc}")
-            return
-        export_data['procgen_metadata'] = metadata
+        metadata = self._read_worldgen_package_json(world, '_worldgen_procgen_metadata.json', 'procgen metadata')
+        if metadata is not None:
+            export_data.setdefault('procgen_metadata', {})[str(player)] = metadata
 
-    def _inject_worldgen_loop_costs(self, world, export_data: Dict[str, Any]) -> None:
+    def _inject_worldgen_loop_costs(self, world, export_data: Dict[str, Any], player: int) -> None:
         """Load `_worldgen_loop_costs.json` from the worldgen world's
-        package directory and set it as export_data['loop_costs'].
+        package directory and merge it into export_data['loop_costs'][str(player)].
 
-        loop_costs is a top-level field of a loop-mode procgen rules.json
-        (per-region moveCost + xpEffect, per-location cost, defaults).
-        Carrying it through the export keeps loop mode alive across the
-        round-trip — the runtime loops module auto-enters loop mode
-        whenever loop_costs is present, so a world re-derived from an
-        exported preset would otherwise silently lose it. Top-level and
-        informational, so the first worldgen world to inject wins; solo
-        procgen seeds are the primary case. Mirrors
-        _inject_worldgen_procgen_metadata.
+        loop_costs is a per-player map of a loop-mode procgen rules.json
+        (P1a: `{"<p>": {regions, locations, defaults, ...}}`). Carrying it
+        through the export keeps loop mode alive across the round-trip — the
+        runtime loops module enters loop mode for a slot whenever that slot's
+        entry is present, so a world re-derived from an exported preset would
+        otherwise silently lose it. Mirrors _inject_worldgen_procgen_metadata.
         """
-        if 'loop_costs' in export_data:
-            return
+        loop_costs = self._read_worldgen_package_json(world, '_worldgen_loop_costs.json', 'worldgen loop costs')
+        if loop_costs is not None:
+            export_data.setdefault('loop_costs', {})[str(player)] = loop_costs
+
+    def _read_worldgen_package_json(self, world, filename: str, label: str):
+        """The parsed `filename` in the worldgen world's package, or None when the package ships none.
+
+        Read through the package's loader (importlib.resources / pkgutil.get_data), never open() on a
+        path under __file__: a packed .apworld is a zip, where that path cannot be opened. Before this the
+        miss was silent, so a packed package exported without its sidecars, procgen metadata, loop costs
+        and page blocks. A file that is present but unreadable or malformed is an error.
+        """
+        package = type(world).__module__
         try:
-            world_module = type(world).__module__
-            module = importlib.import_module(world_module)
+            importlib.import_module(package)
         except ImportError:
-            return
-        module_file = getattr(module, '__file__', None)
-        if not module_file:
-            return
-        loop_costs_path = os.path.join(
-            os.path.dirname(module_file), '_worldgen_loop_costs.json')
-        if not os.path.exists(loop_costs_path):
-            return
+            return None
         try:
-            with open(loop_costs_path, encoding='utf-8') as f:
-                loop_costs = json.load(f)
-        except (json.JSONDecodeError, OSError) as exc:
-            logger.warning(f"Failed to read worldgen loop costs at {loop_costs_path}: {exc}")
-            return
-        export_data['loop_costs'] = loop_costs
+            present = importlib.resources.files(package).joinpath(filename).is_file()
+        except (TypeError, ModuleNotFoundError):
+            return None  # not a package (a bare module has no resources)
+        if not present:
+            return None
+        raw = pkgutil.get_data(package, filename)
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{label}: {package}/{filename} is not valid JSON: {exc}") from exc
 
     def _discover_worldgen_helpers_for_preservation(self, world) -> None:
         """Discover helper function names from a worldgen Rules.py and auto-preserve them.
@@ -2244,7 +2280,7 @@ class BaseGameExportHandler(
             def make_accumulator_item(name: str, is_target: bool = False) -> Dict[str, Any]:
                 return {
                     'name': name, 'id': None, 'groups': [group],
-                    'advancement': True, 'useful': False, 'trap': False,
+                    'classification': 'progression',
                     'type': item_type,
                     'max_count': max_count if is_target else 1
                 }

@@ -24,7 +24,7 @@
  * slice 8, trap 196). There are THREE answers here and a row that collapsed
  * them would report a calm walk for a refusal nobody recorded:
  *
- *   `dangerQueries: n`    the bot WAS told things (L16's exhausted climb),
+ *   `dangerQueries: n`    the bot WAS told things (L71's exhausted climb),
  *   `dangerousQueries: 0` and every one of them said CLEAR;
  *   `dangerQueries: 0`    the recorder RAN and the bot asked nothing (an
  *                         absent placement, refused at the door);
@@ -32,15 +32,50 @@
  *                         `SolverRefusal` and no recorder ever existed (an
  *                         exit the room does not have).
  *
- * So the row asserts a POSITIVE population on L16 BEFORE it asserts the zero
+ * So the row asserts a POSITIVE population on L71 BEFORE it asserts the zero
  * — a row that merely tolerated the emptiness would be the finding wearing a
  * check's clothes (§17.5 consequence 1).
  *
- * ⚠ AND THE BOOTS ARE THE SURVEY'S OWN staged construction, not invented
- * here: `r7-act2-11`'s committed block re-pointed by `?level=`, which is
- * exactly what `survey-seedling-route.mjs` does for a room with no committed
- * tape. `r7-act2-11` boots at (32,64) — which IS L16's arrival from L15, so
- * the page reaches the survey's step 18 with one parameter.
+ * ⚠ THE BOOTS ARE COMMITTED BLOCKS, not invented here. Rows 2–3 and the
+ * L11 row use `r8-solve-11` re-pointed by `?level=` (the survey's own staged
+ * construction). Row 1 boots the first of `ROW1_CANDIDATES` that still holds
+ * (GATESUBJ D3, below) — each a committed tape's OWN boot. Until GATESUBJ it
+ * was `l71-shieldlock-open` (L71 at (256,256)) asking for `teleporter@304,96`.
+ *
+ * ⛓⛓ SEEDLING SWIM U1, W0 — WHY ROW 1 NO LONGER NAMES L16. Row 1 drove the
+ * climb L16 → exit 352,80 until the R9 L16 slice (2026-09-27):
+ * the rope silences the lanes and L16 SOLVES, so the row read `status=ok`
+ * and then DIED on `dangerSources.length` (a solved readout carries no such
+ * field), hiding every row after it. Re-aimed by measurement (the U1 report
+ * carries the whole candidate table): L8 from the re-pointed boot starts on
+ * stone and from its own boot SOLVES; L16's three exits all solve; the danger
+ * census (`chaserRoomVerdict`) refuses only L8 atlas-wide. L71's climb past
+ * `spinningaxe@256,144` is EXHAUSTED with 5 recorded queries, 0 dangerous —
+ * a HAZARD, not a body, so no removal rung applies and the refusal is the
+ * ladder's own.
+ *
+ * ⛓⛓⛓ SEEDLING FIDELITY GATESUBJ, D3 — **THE SUBJECT IS A CANDIDATE LIST THE
+ * GATE WALKS, NOT A LITERAL** (the third recurrence of the trap the phases
+ * gate's docblock names: *"a pinned SUBJECT over a property that a solver
+ * change can revoke"*). L71's climb past `spinningaxe@256,144` SOLVES since
+ * `0fdd9f967f` (fidelity AXE D2, *"DODGE gets an AXE arm"* — the hazard the
+ * U1 report called un-removable got a dodge, not a removal), so row 1 read
+ * `status=ok` and five checks failed under a `continue-on-error` arm.
+ *
+ * ⛓ Re-aimed by measurement, U1's method: a Node sweep of `solveForPage`
+ * over every committed tape's own boot × every usable census goal (the
+ * GATESUBJ report carries the table). `ROW1_CANDIDATES` below is that table's
+ * ladder refusals, in a declared order; the gate solves them IN THE PAGE in
+ * that order and the FIRST whose readout is still the ladder's own refusal
+ * (`refused`, `combat ladder is EXHAUSTED`, `dangerQueries > 0`) is row 1's
+ * subject. The rest are NAMED, never silently skipped, and a list that has
+ * run dry refuses by name. ⛔ The subject is chosen on the ladder refusal and
+ * the POPULATION only; the zero (`dangerousQueries === 0`) and the on-screen
+ * line are still the CLAIMS asserted about it, so the selection cannot make
+ * them vacuous.
+ *
+ * ⛔ AND NO ROW MAY DIE. A readout without a field is a FAIL line naming the
+ * field; a script that throws on row 1 reports nothing about rows 2–4.
  *
  * Prereqs: a dev server at the REPO ROOT. SKIPs (exit 0) without one, like
  * its siblings — `export-seedling-view.mjs` is the arc's non-skipping browser
@@ -65,12 +100,10 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-refusal.mjs', kind: 'browser' });
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 const SHOT = arg('shot', '');
@@ -87,7 +120,15 @@ const check = (ok, what, detail) => {
 const unexpectedErrors = (errors) =>
     errors.filter((e) => !/fixtures\/traces\/[^\s\]]+\.trace\.json/.test(e));
 
-const alive = await fetch(`${HOST}/${TAPES}/index.json`).then((r) => r.ok).catch(() => false);
+/* ⛔ THE BODY IS DRAINED — trap 1057, swept in S4b (3). An UNREAD body kills
+ * Node 22's undici on an internal `assert(!this.paused)` thrown from a socket
+ * callback that no `try`/`catch` here can see; the process dies and this
+ * gate's stdout goes with it. Measured at `check-seedling-wasm-element.mjs`,
+ * which carries the numbers: 5/40 crashed undrained, 0/40 drained, 0/40 HEAD.
+ * ⛓ A DRAIN AND NOT A `HEAD`, because the probe's QUESTION must not move — a
+ * GET that reads the body asks exactly what this line always asked. */
+const alive = await fetch(`${HOST}/${TAPES}/index.json`)
+    .then(async (r) => { await r.arrayBuffer(); return r.ok; }).catch(() => false);
 if (!alive) {
     console.log(`SKIP: no dev server serving ${HOST}/${TAPES}/ — start one at the REPO `
         + 'ROOT with `python3 -m http.server 8000` (or pass --host=)');
@@ -117,10 +158,60 @@ async function solveInPage(level, goals, extra = '', boot = BOOT) {
 }
 
 // ── 1. ⚖ §12d ITEM 10 — THE DANGER RECORD ON THE REFUSAL PATH ───────────
-console.log('## L16 (the survey\'s step 18) — the ladder is EXHAUSTED, and the refusal '
-    + 'carries what the bot was told');
-{
-    const r = await solveInPage(16, 'exit:352,80');
+/**
+ * ⛓ ROW 1's CANDIDATES, in the order the gate tries them (GATESUBJ D3). Each is
+ * a committed tape's OWN boot (so `level` is that boot's level) and a goal the
+ * census offers there. Measured at `f1b4f85446` with `solveForPage`; the
+ * order is DURABILITY first — a danger the ladder has no removal for before a
+ * body a later kill rung might clear — then the smaller level.
+ */
+const ROW1_CANDIDATES = Object.freeze([
+    { boot: 'r8-l6-bob-contact', level: 6, goal: 'exit:224,32',
+        why: 'static enemy:sandtrap@64,16 on the way to L5 — EXHAUSTED, 17 queries, 0 dangerous' },
+    { boot: 'frontier3-l62-door-niche', level: 62, goal: 'exit:48,304',
+        why: 'static enemy:darktrap@112,208 on the climb to L61 — EXHAUSTED, 6 queries, 0 dangerous' },
+    { boot: 'pushblock-l65-sword-press', level: 65, goal: 'exit:128,0',
+        why: 'static enemy:darktrap@144,144 on the way to L63 — EXHAUSTED, 7 queries, 0 dangerous' },
+    { boot: 'prox-l40-turret-volley', level: 40, goal: 'exit:944,96',
+        why: 'static enemy:iceturret@472,400 before the bosslock — EXHAUSTED, 9 queries, 0 dangerous' },
+    { boot: 'r2-terrain-killlock', level: 5, goal: 'exit:80,16',
+        why: 'chaser:bob@16,64 — EXHAUSTED, 7 queries, 0 dangerous' },
+    { boot: 'bobsoldier-sword', level: 30, goal: 'place:64,64',
+        why: 'chaser:bobsoldier@48,80 — EXHAUSTED, 7 queries, 0 dangerous' },
+]);
+/** The ladder's own refusal, with a population to assert the zero over. */
+const isLadderRefusal = (solve) => solve.status === 'refused'
+    && /combat ladder is EXHAUSTED/.test(solve.message ?? '')
+    && typeof solve.dangerQueries === 'number' && solve.dangerQueries > 0;
+let row1 = null;
+const walked = [];
+for (const c of ROW1_CANDIDATES) {
+    // eslint-disable-next-line no-await-in-loop
+    const r = await solveInPage(c.level, c.goal, '', `${TAPES}/${c.boot}.json`);
+    const ok = isLadderRefusal(r.solve);
+    walked.push(`${c.boot} → ${c.goal}: ${r.solve.status}`
+        + `${r.solve.status === 'refused' ? `, ${r.solve.dangerQueries} query(s)`
+            + `${/combat ladder is EXHAUSTED/.test(r.solve.message ?? '') ? ', EXHAUSTED'
+                : ' — NOT the ladder\'s refusal'}` : ''}`);
+    if (ok) { row1 = { c, r }; break; }
+    // eslint-disable-next-line no-await-in-loop
+    await r.page.close();
+}
+console.log(`## row 1 — ${row1 ? `L${row1.c.level} (\`${row1.c.boot}\`'s boot → ${row1.c.goal})`
+    : 'NO candidate'}: the ladder is EXHAUSTED, and the refusal carries what the bot was told`);
+for (const w of walked) console.log(`   tried  ${w}`);
+for (const c of ROW1_CANDIDATES.slice(walked.length)) {
+    console.log(`   not tried (an earlier candidate held)  ${c.boot} → ${c.goal}`);
+}
+check(row1 !== null,
+    '⛓⛓ a LADDER refusal still exists to check — searched over the declared candidates, '
+    + 'first that holds wins',
+    row1 ? `${row1.c.boot} → ${row1.c.goal} (candidate ${walked.length} of ${ROW1_CANDIDATES.length})`
+        : `NONE of the ${ROW1_CANDIDATES.length} candidate(s) is still the ladder's own refusal `
+        + 'with a recorded population — re-measure (the GATESUBJ report carries the sweep) and '
+        + 'extend ROW1_CANDIDATES');
+if (row1) {
+    const { r } = row1;
     check(r.solve.status === 'refused',
         '⛓ the page reports the solver\'s own REFUSAL, not a page error',
         `status=${r.solve.status}`);
@@ -132,14 +223,17 @@ console.log('## L16 (the survey\'s step 18) — the ladder is EXHAUSTED, and the
     check(typeof r.solve.dangerQueries === 'number' && r.solve.dangerQueries > 0,
         '⛓⛓⛓ the REFUSAL carries the danger record — the channel slice 9 could not reach',
         `${r.solve.dangerQueries} recorded query(s)`);
-    check(r.solve.dangerousQueries === 0 && r.solve.dangerSources.length === 0,
+    check(r.solve.dangerousQueries === 0 && Array.isArray(r.solve.dangerSources)
+        && r.solve.dangerSources.length === 0,
         '⛓⛓⛓ …and EVERY gate this climb reached answered CLEAR — §17.5 sharpened',
-        `${r.solve.dangerousQueries} dangerous, ${r.solve.dangerSources.length} reason(s)`);
+        `${r.solve.dangerousQueries} dangerous, `
+            + `${Array.isArray(r.solve.dangerSources) ? r.solve.dangerSources.length
+                : 'NO dangerSources field (not a refusal readout)'} reason(s)`);
     check(/the danger the bot was told: \d+ query\(s\), 0 DANGEROUS/.test(r.detail)
         && /every gate this walk reached answered CLEAR/.test(r.detail),
         '⛔ …and the page SAYS SO on screen, not only in a readout nobody reads',
         (r.detail.match(/the danger the bot was told[^\n]*/) ?? ['(absent)'])[0].slice(0, 90));
-    if (SHOT) await r.page.locator('main').screenshot({ path: `${SHOT}/slice10-L16-refusal.png` });
+    if (SHOT) await r.page.locator('main').screenshot({ path: `${SHOT}/slice10-row1-refusal.png` });
     check(unexpectedErrors(r.errors).length === 0, 'no page errors',
         unexpectedErrors(r.errors).join(' | ') || 'clean');
     await r.page.close();

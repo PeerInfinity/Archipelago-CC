@@ -51,7 +51,8 @@ const {
 const { rngFor } = await import('./procgenRng.js');
 const {
     SITE_MARGIN, cloneWorld, deserializeMazeLevel, elementSiteCandidates, elementSummaryOf,
-    generateMazeLevel, guardIdsFor, guardIsCut, mazeCostRecords, mazeModel, partitionMazeAreas,
+    MAZE_ELEMENT_HEADS, generateMazeLevel, guardIdsFor, guardIsCut, mazeCostRecords, mazeModel,
+    partitionMazeAreas,
     reservedRect, serializeMazeLevel,
 } = await import('./procgenMaze.js');
 
@@ -356,6 +357,24 @@ describe('the site', () => {
         const w = m.skeleton();
         expect(connected(w.width, w.height, (x, y) => getTile(w, x, y) === TILE_FLOOR,
             w.entrance, m.goalPos)).toBe(true);
+    });
+
+    /** ⛔ `ELEMENT_TABLE` is shared with Seedling: every head but the maze's own
+     *  parses, and must refuse BY NAME — not fall into the guard's `len` sizing
+     *  ("a len=undefined gadget needs a NaNxNaN site"). */
+    it('REFUSES a head the maze does not bind, by name and with no draw spent', () => {
+        const others = Object.keys(ELEMENT_TABLE).filter((h) => !MAZE_ELEMENT_HEADS.includes(h));
+        expect(others).toEqual(expect.arrayContaining(['killgate', 'chamber']));
+        const none = modelAt(1, { elements: { name: 'none' } });
+        for (const name of others) {
+            const m = modelAt(1, { elements: { name } });
+            expect(m.elements.ran).toBe(false);
+            expect(m.elements.refused.reason).toBe('the-element-is-not-a-maze-element');
+            expect(m.elements.refused.detail).toContain(`"${name}"`);
+            expect(m.elements.refused.detail).not.toMatch(/undefined|NaN/);
+            expect(serializeMazeLevel(m.skeleton())).toEqual(serializeMazeLevel(none.skeleton()));
+        }
+        expect(calls.instantiate).toBe(0);
     });
 
     /** ⛔ A REFUSED `construct` is the model's refusal with the element's own
@@ -806,6 +825,31 @@ describe('the cost record and the payload', () => {
         expect(Number.isInteger(p.drawsBefore)).toBe(true);
         expect(p.binds).toBe('item');
         expect(JSON.stringify(block)).not.toMatch(/areaCells|"tiles"/);
+    });
+
+    /**
+     * ⛓⛓⛓ DEDUP M5 — **THIS BLOCK IS NOW WHAT THE LAB PUBLISHES**, so the
+     * fields its readers name are pinned HERE rather than only in a browser
+     * gate. `mazeLabView`'s `__mazeLab.elementInfo` used to be a hand
+     * projection that dropped seven of them; it now publishes this function
+     * verbatim, and `check-maze-lab`'s CLAIM 14 plus the `maze-element` demo
+     * entry read the first group off the published object.
+     *
+     * ⛔ A field RENAMED reds a gate; a field ADDED does not — which is why the
+     * row asserts the READERS' fields are present and the seven RESTORED ones
+     * are present, and does not assert the set is closed.
+     */
+    it('⛓ carries every field the lab readout\'s readers name, and the seven the hand '
+        + 'projection dropped', () => {
+        const block = elementSummaryOf(modelAt(29, { areas: { keys: 1 } }));
+        // What `check-maze-lab.mjs` (CLAIM 14) and `procgenDocs/demos.js` read.
+        for (const k of ['ran', 'spec', 'placed', 'refused']) expect(block).toHaveProperty(k);
+        for (const k of ['guards', 'tunnel']) expect(block.placed[0]).toHaveProperty(k);
+        // …and the seven `mazeLabView` was dropping before this slice.
+        for (const k of ['element', 'family', 'drawsBefore', 'drawsAtConstruct', 'binds',
+            'entryMouth', 'carveOverwrote']) {
+            expect(block.placed[0], k).toHaveProperty(k);
+        }
     });
 
     /** ⛓ The gadget's entities round-trip through the level payload — and the

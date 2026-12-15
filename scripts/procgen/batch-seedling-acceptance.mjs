@@ -130,7 +130,9 @@ const CORE = (p) => import(join(REPO, 'frontend/modules/procgenCore', p));
 
 const { DEFAULT_BOUNDS, STOP } = await CORE('levelGenerator.js');
 const { DEFAULT_BUDGET, bootStaging, solve } = await M('procgenOracle.js');
-const { GENERATE_BIOMES, generateStep, keptTemplatesOf } = await M('watchGenerate.js');
+const {
+    DEFAULT_CENSUS_BIOMES, GENERATE_BIOMES, generateStep, keptTemplatesOf,
+} = await M('watchGenerate.js');
 // ⛓ SLICE 5: ⚖ §12.1's discharge test lives in the palette now — this file
 // held one of THREE identical copies of the family→strategy table, and verb 2
 // needed the same test in a browser module. The convergence was checked
@@ -217,7 +219,25 @@ const PHASES = Object.freeze({
         { name: 'the naturals, EXCLUDING every carrier — the control arm',
             seeds: NATURALS.filter((s) => !CARRIER_SEEDS.includes(s)), take: 2 },
     ],
+    /**
+     * ⛓ SEEDLING SWIM U8 (⚖ Q13) — `DEFAULT_CENSUS_BIOMES` names all five, so
+     * the three later boots walk the NATURALS, pre-sword's shape. ⛔ No carrier
+     * arm: the carrier obligation is the SWORD's (a kill template kept at
+     * target 6), and these boots hold the sword already. Their point is the
+     * folded heads, which the requirements column reports per level.
+     */
+    'post-shield': [{ name: 'the naturals, in order', seeds: NATURALS, take: 5 }],
+    'post-swim': [{ name: 'the naturals, in order', seeds: NATURALS, take: 5 }],
+    'post-feather': [{ name: 'the naturals, in order', seeds: NATURALS, take: 5 }],
 });
+/** ⛔ A census biome with no scan order refuses BY NAME, not as a TypeError mid-batch. */
+for (const biome of DEFAULT_CENSUS_BIOMES) {
+    if (!PHASES[biome]) {
+        process.stderr.write(`batch-seedling-acceptance: biome '${biome}' is in DEFAULT_CENSUS_BIOMES `
+            + 'but has no scan order in PHASES — name its seeds before the batch can take it.\n');
+        process.exit(2);
+    }
+}
 
 const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 const say = (line = '') => process.stdout.write(`${line}\n`);
@@ -394,7 +414,8 @@ if (OUT_DIR) mkdirSync(OUT_DIR, { recursive: true });
 
 const report = { bounds: BOUNDS, budget: BUDGET, biomes: {} };
 
-for (const biome of Object.keys(GENERATE_BIOMES)) {
+// ⛓ S1: the two biomes this batch has always run — a new biome is not an identity move.
+for (const biome of DEFAULT_CENSUS_BIOMES) {
     const accepted = [];
     const touched = [];
     for (const phase of PHASES[biome]) {
@@ -580,7 +601,7 @@ if (CENSUS > 0) {
     say('| biome | seeds | ABORTED | saturated short of target | clean |');
     say('|---|---|---|---|---|');
     const censusRows = [];
-    for (const biome of Object.keys(GENERATE_BIOMES)) {
+    for (const biome of DEFAULT_CENSUS_BIOMES) {
         let aborted = 0;
         let saturated = 0;
         const aborts = [];

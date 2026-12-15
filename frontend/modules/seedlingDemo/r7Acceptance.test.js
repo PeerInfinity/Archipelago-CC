@@ -483,6 +483,43 @@ describe('R7_GOAL_LEDGER — the census', () => {
         expect(by('ending')).toBe(1);
         expect(by('pickup')).toBe(12);
         expect(by('encounter')).toBe(2);
+        // ⛓ R4b (rules-boss-locations; ⚖ 2026-10-19 "All 7 bosses"): upstream's `boss_locations`, by its names
+        expect(R7_GOAL_LEDGER.filter((r) => r.kind === 'boss').map((r) => r.label).sort()).toEqual([
+            'King of Fire', 'Lights', 'Owl', 'Shieldspire', 'Tentacled Beast', 'Times', 'Totem of Lacste']);
+    });
+
+    it('every boss row and both encounters carry their REPORT address, distinct (R4b)', () => {
+        const fixed = R7_GOAL_LEDGER.filter((r) => r.address);
+        expect(fixed.map((r) => `${r.id} ${r.address.level},${r.address.tag}`).sort()).toEqual([
+            'darksword@L12 12,1', 'fire@L32 32,4', 'kingoffire@L82 82,0', 'lights@L69 69,0', 'owl@L112 112,0',
+            'shieldspire@L19 19,0', 'tentacledbeast@L57 57,0', 'times@L32 32,3', 'totem@L43 43,5']);
+        for (const r of fixed) expect(r.address.level, r.id).toBe(r.level);
+    });
+
+    it('a boss row is held once the save holds its address CLEARED (R4b)', () => {
+        const owl = R7_GOAL_LEDGER.find((r) => r.id === 'owl@L112');
+        expect(goalHeldBy(owl, {})).toBe(null);
+        expect(goalHeldBy(owl, { 'save.levelPersistence': [{ level: 112, tag: 1 }] })).toBe(0);
+        expect(goalHeldBy(owl, { 'save.levelPersistence': [{ level: 112, tag: 0 }] })).toBe(1);
+        expect(goalEarnedWitness(owl, { 'save.levelPersistence': [] },
+            { 'save.levelPersistence': [{ level: 112, tag: 0 }] })).toMatch(/0 -> 1, and levelPersistence gains \{112,0\}/);
+    });
+
+    it('⛓ R7 (p4g, R4 AS3): an encounter is held by its REPORT, never by the item (Fire is an ordinary received item)', () => {
+        const fire = R7_GOAL_LEDGER.find((r) => r.id === 'fire@L32');
+        const boot = { 'save.hasFire': false, 'save.levelPersistence': [{ level: 32, tag: 1 }] };
+        // the game reports {32,4} and grants nothing: EARNED, with `hasFire` still false
+        const reported = { 'save.hasFire': false,
+            'save.levelPersistence': [{ level: 32, tag: 1 }, { level: 32, tag: 3 }, { level: 32, tag: 4 }] };
+        expect(goalHeldBy(fire, reported)).toBe(1);
+        expect(goalEarnedWitness(fire, boot, reported)).toMatch(/\{32,4\} cleared \(the hasFire report\) 0 -> 1/);
+        // the item alone (received from AP, or a boot declaration) is NOT the location
+        expect(goalEarnedWitness(fire, boot, { ...boot, 'save.hasFire': true })).toBe(null);
+        // the kill's report {32,3} is the Times row's, not the Fire's
+        expect(goalHeldBy(fire, { 'save.levelPersistence': [{ level: 32, tag: 3 }] })).toBe(0);
+        const sword = R7_GOAL_LEDGER.find((r) => r.id === 'darksword@L12');
+        expect(goalHeldBy(sword, { 'save.hasDarkSword': true, 'save.levelPersistence': [] })).toBe(0);
+        expect(goalHeldBy(sword, { 'save.levelPersistence': [{ level: 12, tag: 1 }] })).toBe(1);
     });
 
     it('every row has a gate and a citation — a row with neither is a comment', () => {
@@ -669,7 +706,11 @@ describe('R7 slice 1 — SEAM_CHANNELS: every signature row can be declared', ()
         const carried = SEAM_BOOT_SPEC.filter((x) => !x.modelled).map((x) => x.key);
         expect(modelled.length).toBeGreaterThan(0);
         expect(carried.length).toBeGreaterThan(0);
-        expect(carried).toContain('beam');
+        // ⛓ swim U14: `beam` and `rock_set` are MODELLED now (`moonrock.js`);
+        // `first_use` is the carried row this assertion keeps.
+        expect(carried).toContain('first_use');
+        expect(modelled).toContain('beam');
+        expect(modelled).toContain('rock_set');
         expect(modelled).toContain('cutscene');
     });
 });
@@ -762,7 +803,10 @@ describe('R7 slice 1 — tape v8, both-sided', () => {
         // `seam.time`, so it LOOKS like a seam channel. It is not: it is a
         // SECOND READING of channels that already exist, taken one build and
         // one fade later. A new instant, not a new field.
-        expect(TAPE_VERSION).toBe(11);
+        // ⛓ R9 slice P4E: v12 added `hold` — GAME-VISIBLE, the first above 8,
+        // and still not a seam channel: it says when the room stops, not what
+        // the room is. The seam block did not move.
+        expect(TAPE_VERSION).toBe(12);
         expect(parseTape({ ...base, seam: { hits_max: 4 } }).seam.hits_max).toBe(4);
     });
 
@@ -1113,13 +1157,17 @@ describe('segmentBootFromLatch — the PRE-BUILD half (R7 slice 2b)', () => {
         expect(() => segmentBootFromLatch({
             ...l, beginEntry: { ...l.beginEntry, 'rng.gameplay': 0 },
         })).toThrow(/inherit the page/);
-        // …and a cosmetic state with split off is still the silently-dropped
-        // declaration it always was, read from the entry block now.
-        expect(() => segmentBootFromLatch({
+        // …and a cosmetic state with split off is NOT carried (p4f 3′b: the
+        // tapeless boot runs split by default, so an unsplit latch can hold a
+        // non-zero position the unsplit window never reads). The boot declares
+        // the format's "not declared" 0 — never the dropped value.
+        const unsplit = segmentBootFromLatch({
             ...l,
             seam: { ...l.seam, 'static.Rng.split': false },
             beginEntry: { ...l.beginEntry, 'rng.cosmetic': 99 },
-        })).toThrow(/silently drops/);
+        });
+        expect(unsplit.rng.split).toBe(false);
+        expect(unsplit.rng.cosmetic).toBe(0);
     });
 
     it('⛓⛓ THE CLOCK ROUND-TRIPS THROUGH THE BOOT FRAME, and a wrong constant '

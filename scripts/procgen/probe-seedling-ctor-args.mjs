@@ -3,7 +3,7 @@
  * probe-seedling-ctor-args — THE CONSTRUCTOR ARGUMENT-TABLE AUDIT.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 11, step 2.
- * Brief: `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §24.
+ * Brief: the R5 kickoff §24.
  *
  * ── WHY A TABLE AND NOT ANOTHER INSTANCE ──────────────────────────────
  *
@@ -51,6 +51,8 @@
  * Usage:
  *   node scripts/procgen/probe-seedling-ctor-args.mjs
  *   node scripts/procgen/probe-seedling-ctor-args.mjs --all   # full table
+ *
+ * It reads the `vendor/seedling` submodule; when that is not initialised it SKIPs by name, exit 0.
  */
 
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
@@ -59,12 +61,19 @@ import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { SEEDLING_REPO, SEEDLING_SUBMODULE, seedlingSource } from './seedlingSource.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
-const SRC = join(process.env.HOME, 'CC', 'seedling', 'src');
+const SEEDLING = seedlingSource(null);
+if (!SEEDLING) {
+    console.log(`SKIP: the ${SEEDLING_SUBMODULE} submodule is not initialised — this probe reads the Seedling fork `
+        + `(${SEEDLING_REPO}); git submodule update --init ${SEEDLING_SUBMODULE}`);
+    process.exit(0);
+}
+const SRC = join(SEEDLING, 'src');
 
 const ALL = process.argv.includes('--all');
 
@@ -73,7 +82,7 @@ const { FIRE_ARM_POLICY, FIRE_HITABLE_TYPE_BY_ARM } = await import(join(MODULE, 
 
 if (!existsSync(SRC)) {
     console.log(`SKIP: no AS3 source at ${SRC} — this probe reads the fork, which is `
-        + 'out of repo (MIT, ~/CC/seedling).');
+        + `out of repo (${SEEDLING_REPO}, MIT).`);
     process.exit(0);
 }
 
@@ -247,6 +256,12 @@ function reduce(text, bind) {
     const absentIdiom = /^String\s*\(\s*o\.@(\w+)\s*\)\s*==\s*""\s*\?\s*(-?\d+)\s*:\s*o\.@\1$/
         .exec(t);
     if (absentIdiom) return { ...attr(absentIdiom[1]), absentDefault: Number(absentIdiom[2]) };
+    // ⛓ R9 slice P4E — THE SAME IDIOM, AS A HELPER. The `tag` build's XML loop
+    // passes `optionalTag(o.@tag)` for `bosskey`/`totempart`/`seed`, and
+    // `Game.optionalTag` is the longhand above in a function: an absent (or
+    // empty) attribute is -1, anything else `int()` of it — `tagOf`'s rule.
+    const helper = /^(?:Game\.)?optionalTag\s*\(\s*o\.@(\w+)\s*\)$/.exec(t);
+    if (helper) return { ...attr(helper[1]), absentDefault: -1 };
     return expr(t);
 }
 

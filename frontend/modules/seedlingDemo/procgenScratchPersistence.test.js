@@ -322,6 +322,25 @@ describe('the layer — the model self-declares the clear its own refusal named'
      *
      *   removal   517 -> 158 -> 141      the durable clear   618 -> 259 -> 242
      *
+     * ⛓ SEEDLING SWIM U6 MOVED IT TWICE MORE, both press-arm levers: the DWELL
+     * priced (D1) took the kill to 132, and `stepToward` scoring the diagonals
+     * (D3) to **145** (the clear 246). The arithmetic is unchanged again
+     * (145 + 101 = 246).
+     *
+     * ⛓ SEEDLING FIDELITY F5 moved the STAMP, not the walk: the spinner ledger
+     * now stamps the alpha-zero step (the chaser convention, game-witnessed by
+     * `f1c-l18-lock-removal`), one tick before `removePending`'s next step, so
+     * the same removal reads **144** and the clear 245; the scratch layer's v9
+     * `declaredAt` is 244 = 144 + 100, the spelling the solver now declares.
+     *
+     * ⛓ SEEDLING HAMMER-PHASE A2 moved the WALK (`HAMMER_ESCAPE` on, ⚖ user 2026-10-07; off by the switch the old
+     * numbers return): the press is taken with a certified way out of its landing and the removal reads **142**,
+     * the clear 243, `declaredAt` 242 — the arithmetic unchanged (142 + 101 = 243).
+     *
+     * ⛓ SEEDLING HAMMER-PHASE SFF moved the WALK again (`STRIKE_ETA_FLOOR` ON, ⚖ user 2026-10-23; `=0` returns the old
+     * numbers): the admissible strike floor reaches a strike cell sooner, the removal reads **133**, the clear 234,
+     * `declaredAt` 233 (133 + 101 = 234).
+     *
      * ⛔ THE ARITHMETIC IS UNCHANGED ACROSS BOTH MOVES and that is worth seeing
      * rather than asserting: the clear is still removal + the `Lock`'s own
      * 101-step fade (141 + 101 = 242, as 158 + 101 = 259 and 517 + 101 = 618
@@ -339,8 +358,8 @@ describe('the layer — the model self-declares the clear its own refusal named'
         expect(thrown.undeclaredKillLock.level).toBe(LEVEL);
         expect(thrown.undeclaredKillLock.flags).toEqual([1]);
         expect(thrown.message).toMatch(/two writers of one persistence slot/);
-        expect(thrown.message).toMatch(/removal at tick 141/);
-        expect(thrown.message).toMatch(/lands the durable clear at tick 242/);
+        expect(thrown.message).toMatch(/removal at tick 133/);
+        expect(thrown.message).toMatch(/lands the durable clear at tick 234/);
     });
 
     /**
@@ -359,9 +378,9 @@ describe('the layer — the model self-declares the clear its own refusal named'
         expect(run.scratchClears).toEqual([{
             level: LEVEL,
             tag: 1,
-            at: 242,
-            declaredAt: 241,
-            removedAt: 141,
+            at: 234,
+            declaredAt: 233,
+            removedAt: 133,
             by: 'spinner@48,16',
             lock: 'lock@80,80',
             cause: 'sword',
@@ -485,8 +504,8 @@ describe('the narrowed dialogue guard — LIVE bodies only', () => {
      * previous case shows the guard did not lose its teeth. RED at the parent,
      * where this room threw.
      *
-     * ⚠ THE TICK HAS BEEN RE-PINNED TWICE (517 -> 158 at 4e, 158 -> 141 at R9
-     * slice 11) for reasons belonging to those slices, and the claim is
+     * ⚠ THE TICK HAS BEEN RE-PINNED THREE TIMES (517 -> 158 at 4e, 158 -> 141 at
+     * R9 slice 11, 141 -> 145 at swim U6, 145 -> 144 at fidelity F5 — the ledger's stamp, 144 -> 142 at hammer-phase A2 — the escape, 142 -> 133 at hammer-phase SFF — the strike floor) for reasons belonging to those slices, and the claim is
      * asserted as the ORDER rather than only as a literal — "the removal
      * precedes the ceremony" is what this case is about, a bare number cannot
      * say it, and two re-pins in two slices are the demonstration that the
@@ -498,7 +517,7 @@ describe('the narrowed dialogue guard — LIVE bodies only', () => {
             oracleOpts('removed-spinner'));
         expect(out.verdict).toBe('SOLVED');
         // The removal really did precede the ceremony — the ledger's own row.
-        expect(out.scratchClears[0].removedAt).toBe(141);
+        expect(out.scratchClears[0].removedAt).toBe(133);
         expect(out.scratchClears[0].at).toBeGreaterThan(out.scratchClears[0].removedAt);
         expect(out.ticks).toBeGreaterThan(out.scratchClears[0].at);
     });

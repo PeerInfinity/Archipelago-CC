@@ -1,4 +1,5 @@
 // regionUI.js
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { PathAnalyzerUI } from '../pathAnalyzer/index.js';
 import commonUI from '../commonUI/index.js';
@@ -20,6 +21,8 @@ import { ExpansionStateManager } from './expansionStateManager.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
+import { clearRegionsLoading, showRegionsLoading, SECTION_IDS, CONTENT_IDS } from './regionsLoadingState.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -146,7 +149,8 @@ export class RegionUI {
 
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       this.onPanelDestroy();
@@ -741,6 +745,17 @@ export class RegionUI {
       return;
     }
 
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's. The sections'
+    // CONTENT is emptied and the sections hidden; the skeleton stays (as regionsLoadingState.js does).
+    const container = this.regionsContainer;
+    if (getSlotRulesPending()) {
+      const byId = (id) => container?.querySelector(`#${id}`);
+      clearRegionsLoading(container);
+      showRulesPendingNotice(container, { empty: CONTENT_IDS.map(byId), hide: SECTION_IDS.map(byId) });
+      return;
+    }
+    clearRulesPendingNotice(container);
+
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
 
@@ -750,11 +765,11 @@ export class RegionUI {
         'warn',
         '[RegionUI] Static region data or snapshot not ready. Displaying loading message.'
       );
-      if (this.regionsContainer) {
-        this.regionsContainer.innerHTML = '<p>Loading region data...</p>';
-      }
+      // NOT `regionsContainer.innerHTML = …`: that destroyed the section skeleton, and nothing rebuilds it.
+      showRegionsLoading(this.regionsContainer);
       return;
     }
+    clearRegionsLoading(this.regionsContainer);
 
     // Ensure original region order is available (for sorting)
     if (!this.originalRegionOrder || this.originalRegionOrder.length === 0) {
@@ -960,7 +975,7 @@ export class RegionUI {
     if (
       forceRender ||
       !this.regionsContainer.querySelector(
-        `.region-block[data-region="${regionName}"].expanded`
+        `.region-block[data-region="${CSS.escape(regionName)}"].expanded`
       )
     ) {
       this.renderAllRegions();
@@ -980,7 +995,7 @@ export class RegionUI {
   _scrollToRegionBlock(regionName, attempt) {
     setTimeout(() => {
       const regionBlock = this.regionsContainer?.querySelector(
-        `.region-block[data-region="${regionName}"]`
+        `.region-block[data-region="${CSS.escape(regionName)}"]`
       );
 
       if (regionBlock) {
@@ -1008,7 +1023,7 @@ export class RegionUI {
    */
   navigateToLocation(locationName, regionName) {
     const regionBlock = this.regionsContainer.querySelector(
-      `.region-block[data-region="${regionName}"]`
+      `.region-block[data-region="${CSS.escape(regionName)}"]`
     );
 
     if (!regionBlock) {
@@ -1034,7 +1049,7 @@ export class RegionUI {
     // Now try to find and scroll to the location within the visible region block
     // Use a more specific selector targeting the location link within the wrapper
     const locationElement = regionBlock.querySelector(
-      `.location-wrapper .location-link[data-location="${locationName}"]`
+      `.location-wrapper .location-link[data-location="${CSS.escape(locationName)}"]`
     );
     if (locationElement) {
       locationElement.scrollIntoView({ behavior: 'smooth', block: 'center' });

@@ -15,16 +15,19 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    SEEDLING_DEFAULTS, carveLawRefusal, defaultElementsFor, doorLawRefusal, seedlingModel,
-    seedlingSeam,
+    BIOME_DEFAULT_FOLD, SEEDLING_DEFAULTS, carveLawRefusal, defaultElementsFor, doorLawRefusal,
+    generateSeedlingLevel, seedlingModel, seedlingSeam,
 } from './procgenSeedling.js';
 import {
     compositeSeedlingOnConnector, liftedClaimFor, seedlingOnConnectorEntities,
 } from './procgenSeedlingElements.js';
-import { POST_SWORD_ITEMS, PRE_SWORD_ITEMS } from './procgenPalette.js';
+import {
+    POST_FEATHER_ITEMS, POST_SHIELD_ITEMS, POST_SHIELD_PALETTE, POST_SWIM_ITEMS, POST_SWORD_ITEMS,
+    PRE_SWORD_ITEMS,
+} from './procgenPalette.js';
 import { parseSkeleton } from '../procgenCore/skeletonKinds.js';
 import {
-    ELEMENT_NAMES, formatElementSpec, isElementList, parseElementSpec,
+    ELEMENT_NAMES, ELEMENT_TABLE, formatElementSpec, headsNeeding, isElementList, parseElementSpec,
 } from '../procgenCore/elementSpec.js';
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 
@@ -36,9 +39,22 @@ describe('⛓ THE CODEC — two new heads, and the `+` list', () => {
     it('parses `killgate` and `blockpocket`, and NEITHER takes a parameter', () => {
         /** ⛓ arc 5 slice 3 added the `chamber` head and slice 4 the `arena` —
          *  the roster is asserted LITERALLY (never `toContain`) so a head
-         *  arriving without a decision reds a row rather than sliding in. */
+         *  arriving without a decision reds a row rather than sliding in.
+         *  ⛓ Seedling substrate S1 added `rockgate`, `shortcut`, `shieldgate` (plan §2.1 G-a..G-c);
+         *  swim S1 added `watergate` and `watershortcut`; swim T2 `waterfallgate`.
+         *  ⛓ Concept library F1 added `roam` (the roaming enemy), LAST, so no
+         *  existing head moved. ⛓ Swim U3 added `corridorbody` (a lock-less body on a
+         *  main-path cut), LAST for the same reason. ⛓ Seedling gen A1 added
+         *  `ropegate` (an armed arrow trap and its rope), LAST, OPT-IN. ⛓ Seedling
+         *  gen B2 added `chestdoor` (a chest in a wall's only gap), LAST, OPT-IN.
+         *  ⛓ Strategy switch r2 added `burngate` (a burnable tree on a cut), LAST, OPT-IN. ⛓ The
+         *  strategy gadgets (r3) added `holdgate` and `weighgate`, LAST, OPT-IN. ⛓ Seedling gen B1
+         *  added `chestloot` (a loot chest off the main path), LAST, OPT-IN. ⛓ Strategy elements r2 added
+         *  `keygate` (a boss lock and its key), LAST, OPT-IN. */
         expect(ELEMENT_NAMES).toEqual([
-            'none', 'guard', 'killgate', 'blockpocket', 'chamber', 'arena',
+            'none', 'guard', 'killgate', 'blockpocket', 'chamber', 'arena', 'rockgate',
+            'shortcut', 'shieldgate', 'watergate', 'watershortcut', 'waterfallgate', 'roam',
+            'corridorbody', 'ropegate', 'chestdoor', 'burngate', 'holdgate', 'weighgate', 'chestloot', 'keygate', 'baitgate',
         ]);
         expect(parseElementSpec('killgate')).toEqual({ name: 'killgate' });
         expect(parseElementSpec('blockpocket')).toEqual({ name: 'blockpocket' });
@@ -76,18 +92,52 @@ describe('⛓ THE CODEC — two new heads, and the `+` list', () => {
      * is DRAWN, so `guard` and `guard;len=2` are different defaults even when
      * `len` resolves to 2.
      */
-    it('⛔ the BIOME DEFAULT spec, both biomes, pinned LITERALLY — spelling, '
+    /**
+     * ⛓⛓⛓ SEEDLING SWIM U8 (⚖ Q13) — THE OPT-IN HEADS FOLDED IN. The row now
+     * pins all FIVE biomes, each by its literal spelling, and the heads each
+     * biome ADDS over the one before it BY NAME (never a count). A fold reverted
+     * reds the per-biome lines by name; a head moved between rows reds the
+     * delta lines.
+     */
+    it('⛔ the BIOME DEFAULT spec, all five biomes, pinned LITERALLY — spelling, '
         + 'order, and which parameters are NAMED', () => {
         expect(formatElementSpec(defaultElementsFor(PRE_SWORD_ITEMS)))
             .toBe('guard;len=2|3|4+blockpocket+chamber;w=2;h=3');
         expect(formatElementSpec(defaultElementsFor(POST_SWORD_ITEMS)))
-            .toBe('guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3');
-        /** ⛓ the two biomes differ by EXACTLY the sword-gated head. */
-        const pre = defaultElementsFor(PRE_SWORD_ITEMS).any.map((m) => m.name);
-        const post = defaultElementsFor(POST_SWORD_ITEMS).any.map((m) => m.name);
+            .toBe('guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3'
+                + '+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody');
+        expect(formatElementSpec(defaultElementsFor(POST_SHIELD_ITEMS)))
+            .toBe('guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3'
+                + '+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody+shieldgate');
+        expect(formatElementSpec(defaultElementsFor(POST_SWIM_ITEMS)))
+            .toBe('guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3'
+                + '+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody+shieldgate+watergate+watershortcut'
+                // ⛓ seedling-gen-post-swim-fix: post-swim's boot holds the fire, so the `hasFire` row joins.
+                + '+burngate');
+        expect(formatElementSpec(defaultElementsFor(POST_FEATHER_ITEMS)))
+            .toBe('guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3'
+                + '+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody+shieldgate+watergate+watershortcut'
+                + '+waterfallgate+burngate');
+        /** ⛓ each biome differs from the one before by EXACTLY the heads its new item admits. */
+        const names = (items) => defaultElementsFor(items).any.map((m) => m.name);
+        const pre = names(PRE_SWORD_ITEMS);
+        const post = names(POST_SWORD_ITEMS);
+        const added = (from, to) => names(to).filter((n) => !names(from).includes(n));
         expect(pre).toEqual(['guard', 'blockpocket', 'chamber']);
-        expect(post).toEqual(['guard', 'killgate', 'blockpocket', 'chamber']);
-        expect(post.filter((n) => !pre.includes(n))).toEqual(['killgate']);
+        expect(post.slice(0, 4)).toEqual(['guard', 'killgate', 'blockpocket', 'chamber']);
+        expect(post.filter((n) => !pre.includes(n)))
+            .toEqual(['killgate', 'arena', 'rockgate', 'shortcut', 'roam', 'corridorbody']);
+        expect(added(POST_SWORD_ITEMS, POST_SHIELD_ITEMS)).toEqual(['shieldgate']);
+        // ⛓ seedling-gen-post-swim-fix: the conch's boot also brings the torch, fire and wand.
+        expect(added(POST_SHIELD_ITEMS, POST_SWIM_ITEMS)).toEqual(['watergate', 'watershortcut', 'burngate']);
+        expect(added(POST_SWIM_ITEMS, POST_FEATHER_ITEMS)).toEqual(['waterfallgate']);
+        /** ⛓ by post-feather every head in the table is drawn by default — but
+         *  `ropegate`, `chestdoor`, `holdgate`, `weighgate`, `chestloot` and `keygate`, which ship OPT-IN (⚖ Q5: a new head joins a
+         *  default only by a re-record of its own). `burngate` joined by its own
+         *  re-record (seedling-gen-post-swim-fix). */
+        expect([...names(POST_FEATHER_ITEMS)].sort())
+            .toEqual(Object.keys(ELEMENT_TABLE)
+                .filter((n) => !['ropegate', 'chestdoor', 'holdgate', 'weighgate', 'chestloot', 'keygate', 'baitgate'].includes(n)).sort());
         /**
          * ⛔ THE TWO-STREAMS HALF, READ OFF THE NORMALIZED SPEC — and since
          * SEEDLING BOT R9 slice 1 (D1) the guard's `len` is the THIRD kind:
@@ -111,6 +161,32 @@ describe('⛓ THE CODEC — two new heads, and the `+` list', () => {
             .toEqual({ w: 2, h: 3 });
         expect(memberOf(defaultElementsFor(POST_SWORD_ITEMS), 'killgate').params)
             .toBeUndefined();
+        /** ⛓ U8 — `arena` NAMES the chamber's `w=2;h=3` (measured: 47/25 placed/certified
+         *  against bare 25/12) and leaves `bodies` drawn; `roam` stays BARE (its `w=2;h=3`
+         *  measured 11/2 against bare 10/10). */
+        expect(memberOf(defaultElementsFor(POST_SWORD_ITEMS), 'arena').params).toEqual({ w: 2, h: 3 });
+        expect(memberOf(defaultElementsFor(POST_SWORD_ITEMS), 'roam').params).toBeUndefined();
+    });
+
+    /**
+     * ⛔ THE FOLD NEVER DRAWS A HEAD ITS BIOME REFUSES FOR FREE, and never widens
+     * `require`: every folded head's `needs` is its row's item (so the seam's
+     * item gate passes on every biome that draws it), and `headsNeeding` is the
+     * same list it was before the fold.
+     */
+    it('⛔ every folded head certifies on its row\'s boot; `require` is unmoved by the fold', () => {
+        for (const row of BIOME_DEFAULT_FOLD) {
+            for (const { name } of row.heads) {
+                expect((ELEMENT_TABLE[name].needs ?? []).every((k) => k === row.item)).toBe(true);
+            }
+        }
+        expect(BIOME_DEFAULT_FOLD.map((r) => r.item))
+            .toEqual(['hasSword', 'hasShield', 'canSwim', 'hasFeather', 'hasFire']);
+        expect(headsNeeding('hasSword')).toEqual(['killgate', 'arena', 'rockgate']);
+        expect(headsNeeding('hasShield')).toEqual(['shieldgate']);
+        expect(headsNeeding('canSwim')).toEqual(['watergate']);
+        expect(headsNeeding('hasFeather')).toEqual(['waterfallgate']);
+        expect(headsNeeding('hasFire')).toEqual(['burngate']);
     });
 
     /** ⛔ `none` IS A LEGAL MEMBER — *"and sometimes nothing"* is sayable, which
@@ -373,6 +449,45 @@ describe('⛓⛓ THE MAPPING — ids to Seedling parts, and ONE tag not three', 
         expect(out.tags).toEqual({});
     });
 
+    /**
+     * ⛓⛓ SEEDLING SUBSTRATE S1 — the ROCK GATE's one obstacle is a rockType-0
+     * `breakablerock` with a tag of its OWN: `BreakableRock.endAnim` writes
+     * `setPersistence(tag, false)` unconditionally, so a `tag:-1` rock would
+     * write out of band (`breakableRocks.outOfBandFlagFor`).
+     */
+    it('`rockgate_door` -> `breakablerock` with its own tag, and no other entity', () => {
+        const out = seedlingOnConnectorEntities({
+            placed: { entities: [{ role: 'obstacle', x: 5, y: 2, id: 'rockgate_door' }] },
+            tagFor: () => 4,
+        });
+        expect(out.entities).toEqual([
+            { type: 'breakablerock', tx: 5, ty: 2, attrs: { tag: '4' } },
+        ]);
+        expect(out.tags).toEqual({ rock: 4 });
+    });
+
+    it('`rockshortcut_door` -> the SAME `breakablerock` — only the law differs', () => {
+        const out = seedlingOnConnectorEntities({
+            placed: { entities: [{ role: 'obstacle', x: 4, y: 1, id: 'rockshortcut_door' }] },
+            tagFor: () => 2,
+        });
+        expect(out.entities).toEqual([
+            { type: 'breakablerock', tx: 4, ty: 1, attrs: { tag: '2' } },
+        ]);
+    });
+
+    /** ⛓ S1, D3 — the PLAIN shield's lock (`shieldlocknorm`), with a tag. */
+    it('`shieldgate_door` -> `shieldlocknorm` with its own tag', () => {
+        const out = seedlingOnConnectorEntities({
+            placed: { entities: [{ role: 'obstacle', x: 6, y: 3, id: 'shieldgate_door' }] },
+            tagFor: () => 5,
+        });
+        expect(out.entities).toEqual([
+            { type: 'shieldlocknorm', tx: 6, ty: 3, attrs: { tag: '5' } },
+        ]);
+        expect(out.tags).toEqual({ lock: 5 });
+    });
+
     /** ⛔ AN ID THE TABLE DOES NOT CARRY IS A THROW, never a dropped entity. */
     it('an unknown id THROWS rather than dropping the entity', () => {
         expect(() => seedlingOnConnectorEntities({
@@ -471,6 +586,80 @@ describe('⛓⛓⛓ THE SEAM — the item gate, and the two elements certifying'
         // and the level SHIPPED without it — the draws were spent either way
         expect(out.model.elements.ran).toBe(false);
     });
+
+    /**
+     * ⛓⛓ SEEDLING SUBSTRATE S1 — THE ROCK GATE, BOTH BOOTS. Pre-sword it is the
+     * kill gate's free refusal, one class over (a swing needs the sword; with
+     * no sword slot the press is a silent no-op). ⛔ MUTANT (a) of the slice —
+     * `rockgate`'s `needs` dropped — reddens THIS row: the pre-sword seam would
+     * spend a real solve and answer with the solver's words, not the gap.
+     * Post-sword it certifies with `break` (R9 L15's verb) on the default
+     * empty room at seed 1 — measured at W1, 4 of 4 seeds certified.
+     */
+    it('pre-sword: the ROCK gate refuses `the-element-needs-an-item-…` with NO solve', () => {
+        const out = seedlingSeam({ seed: 1, items: PRE_SWORD_ITEMS,
+            elements: { name: 'rockgate' } });
+        expect(out.certification.certified).toBe(false);
+        expect(out.certification.gap).toBe('the-element-needs-an-item-this-biome-does-not-grant');
+        expect(out.certification.needs).toEqual(['hasSword']);
+        expect(out.certification.verdict).toBe(null);
+        expect(out.model.elements.ran).toBe(false);
+    });
+
+    it('post-sword: the ROCK gate certifies, and the solve BREAKS the rock', () => {
+        const out = seedlingSeam({ seed: 1, items: POST_SWORD_ITEMS,
+            elements: { name: 'rockgate' } });
+        expect(out.certification.certified).toBe(true);
+        expect(out.certification.strategies).toContain('break');
+        const placed = out.model.elements.placed[0];
+        expect(placed.family).toBe('rockgate');
+        expect(placed.entities).toHaveLength(1);
+        expect(placed.tags.rock).toBeGreaterThanOrEqual(0);
+    });
+
+    /**
+     * ⛓⛓⛓ SEEDLING SUBSTRATE S1, D3 — THE SHIELD GATE, THE FIRST NON-SWORD
+     * GATE. ⛔ MUTANT (c) of the slice — the shield absent from the boot — is
+     * the post-sword row: the seam refuses BY NAME and for free, never by a
+     * spent solver budget (the touch verb would otherwise THROW on its
+     * no-shield arm, below).
+     */
+    it('post-sword: the SHIELD gate refuses `the-element-needs-an-item-…` with NO solve', () => {
+        const out = seedlingSeam({ seed: 1, items: POST_SWORD_ITEMS,
+            elements: { name: 'shieldgate' } });
+        expect(out.certification.gap).toBe('the-element-needs-an-item-this-biome-does-not-grant');
+        expect(out.certification.needs).toEqual(['hasShield']);
+        expect(out.certification.verdict).toBe(null);
+        expect(out.model.elements.ran).toBe(false);
+    });
+
+    it('post-shield: the SHIELD gate certifies with `touch`, entered from the WEST', () => {
+        const out = seedlingSeam({ seed: 1, items: POST_SHIELD_ITEMS,
+            elements: { name: 'shieldgate' } });
+        expect(out.certification.certified).toBe(true);
+        expect(out.certification.strategies).toContain('touch');
+        const placed = out.model.elements.placed[0];
+        expect(placed.family).toBe('shieldgate');
+        expect(placed.clearer).toEqual([{ x: placed.doorCell.x - 1, y: placed.doorCell.y }]);
+    });
+
+    /**
+     * ⛔⛔ THE MEASURED LIMIT, PINNED AS A TRIPWIRE (the planner's routing,
+     * 2026-09-26): `require:['hasShield']` is NOT MET today because
+     * `solverBot.execTouch`'s no-shield arm `fail()`s — a `SolverBotError`, which
+     * `procgenOracle.solve` re-throws — so the without-arm grades WEAK. The cure
+     * is one line in L16's file (raise a `SolverRefusal`, as `execBreak` does).
+     * ⇒ THIS ROW REDDED THE DAY IT LANDED — L16's `390abdb78e` (a `SolverRefusal`
+     * naming `Player.hasShield`) merged on 2026-09-27, and the planner flipped
+     * the row in the merge: `require:['hasShield']` is MET and grades STRONG.
+     */
+    it('post-shield: `require:[hasShield]` is MET and grades STRONG — the execTouch refusal landed (L16)', () => {
+        const out = generateSeedlingLevel({ seed: 1, palette: POST_SHIELD_PALETTE,
+            bounds: { obstacleTarget: 1, triesPerStep: 1, saturationK: 1 }, require: ['hasShield'] });
+        expect(out.require.element).toBe('shieldgate');
+        expect(out.require.met).toBe(true);
+        expect(out.require.grade).toBe('STRONG');
+    }, 60000);
 
     /**
      * ⛓ THE CHEAPEST CERTIFYING CELL IN THE TABLE, and the choice is a

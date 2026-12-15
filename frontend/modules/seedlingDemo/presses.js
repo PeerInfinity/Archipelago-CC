@@ -44,7 +44,12 @@ import { fireHits } from './fireVerb.js';
  * here would agree with that one until somebody edited either, and the copy
  * nobody tests is the one that drifts (⚖ ruling 17).
  */
-import { SLASH_SCALE_DASH, SLASH_SCALE_NORMAL, SLASH_TIMER_MAX } from './combatVerbs.js';
+import {
+    SLASH_ANIM_TICKS, SLASH_SCALE_DASH, SLASH_SCALE_NORMAL, SLASH_TIMER_MAX, slashHitTicksFor,
+} from './combatVerbs.js';
+import { PROFILE } from './seedlingProfile.js';
+import { GHOSTSWORD_PRESS, ghostSlashHitTicksFor } from './ghostSword.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 export class PressError extends Error {
     constructor(message) {
@@ -69,11 +74,11 @@ export const HITABLE_TYPES = Object.freeze([
 ]);
 
 /** `Player.as:114-146` — damage and reach. */
-export const SWORD_DAMAGE = 1;
-export const DARK_SWORD_DAMAGE = 2;
-export const SPEAR_DAMAGE = 2;
+export const SWORD_DAMAGE = PROFILE.swordDamage;
+export const DARK_SWORD_DAMAGE = PROFILE.darkSwordDamage;
+export const SPEAR_DAMAGE = PROFILE.spearDamage;
 /** `slashingSprite.width * scaleX` — the slash's post-rect distance gate. */
-export const SLASH_REACH = 16;
+export const SLASH_REACH = PROFILE.slashReach;
 /**
  * ⛓ R9 SLICE 12b — AND IT SCALES WITH THE SWING. The gate is
  * `slashingSprite.width * scaleX`, so a DASH press reaches 24 px, not 16.
@@ -85,12 +90,12 @@ export const slashReachFor = (scale = SLASH_SCALE_NORMAL) => SLASH_REACH * scale
 /** `slashReachFor(SLASH_SCALE_DASH)` — 24 px, named for the doc rows. */
 export const SLASH_REACH_DASH = SLASH_REACH * SLASH_SCALE_DASH.x;
 /** `Player.as:947-948` — `const length:int = 32; const thick:int = 5;` */
-export const SPEAR_LENGTH = 32;
-export const SPEAR_THICK = 5;
+export const SPEAR_LENGTH = PROFILE.spearLength;
+export const SPEAR_THICK = PROFILE.spearThick;
 /** `Enemy.as:22-24` — the default an unmodified enemy carries. */
-export const ENEMY_HITS_MAX = 3;
+export const ENEMY_HITS_MAX = PROFILE.enemyHitsMax;
 /** `Enemy.as:24` — ticks before the same enemy can be hit again. */
-export const ENEMY_HITS_TIMER = 30;
+export const ENEMY_HITS_TIMER = PROFILE.enemyHitsTimer;
 /**
  * `Player.as:119` — the double-tap window that turns two presses into a DASH.
  * ⛓ RE-EXPORTED rather than re-typed: `combat.js` is its one home (⚖ ruling 17).
@@ -138,8 +143,19 @@ export { SLASH_TIMER_MAX };
  * fixtures to no measured end. It is named here rather than modelled, and a
  * slice that reaches a non-idempotent spear arm owes the same fix.
  */
-export const SLASH_HIT_TICKS = 5;
-export const SPEAR_HIT_TICKS_UNMODELLED = Object.freeze({
+export const SLASH_HIT_TICKS = PROFILE.slashHitTicks;
+/**
+ * ⛓ SEEDLING FIDELITY DASH: the measured five IS the plain swing's derived
+ * animation length (`combatVerbs.SLASH_ANIM_TICKS.slash`), and a DASH buys
+ * four (`slashnarrow` wraps one update sooner). The window below reads the
+ * thrust's own `anim`; this line is what keeps the measured constant and the
+ * derivation from drifting apart.
+ */
+if (SLASH_ANIM_TICKS.slash !== SLASH_HIT_TICKS) {
+    throw new Error(`presses: SLASH_HIT_TICKS ${SLASH_HIT_TICKS} (measured) is not the plain `
+        + `swing's derived animation length ${SLASH_ANIM_TICKS.slash}`);
+}
+export const SPEAR_HIT_TICKS = Object.freeze({
     ticks: Object.freeze([1, 3, 5]),
     why: '`spearDelayMax` is 1, so the test runs on alternate ticks of the same '
         + 'six-advance animation. Not modelled — see `SLASH_HIT_TICKS`.',
@@ -195,7 +211,7 @@ export const EMPTY_SWORD_WINDOW = Object.freeze({
  * position AT THAT TICK, never from the press's.
  *
  * ⚠ ONLY A SWORD BUYS REPEATS. A spear press schedules one thrust and nothing
- * else (`SPEAR_HIT_TICKS_UNMODELLED`), so the branch is on the thrust's own
+ * else (`SPEAR_HIT_TICKS`), so the branch is on the thrust's own
  * `weapon` rather than on the caller knowing which it handed over.
  *
  * ⚠ `at > tick` AND NOT `>= tick`: a repeat that has fired is dropped, and one
@@ -212,9 +228,15 @@ export function swordWindowStep(win, tick) {
     const fires = [];
     if (pending) {
         fires.push(pending);
-        if (pending.weapon === 'sword') {
+        // ⛓⛓⛓ SEEDLING FIDELITY GHOSTSWORD: a ghost swing is `set slashing` too, and buys its own animation's tests
+        // (7 for a swing, 6 for a dash — `ghostSword.GHOST_SLASH_ANIM_TICKS`). Behind `GHOSTSWORD_PRESS`: OFF, a
+        // ghost thrust schedules no repeats (and `levelRun.applyThrust` throws on its first fire, as before).
+        const ghost = pending.weapon === 'ghostsword' && GHOSTSWORD_PRESS.enabled;
+        if (pending.weapon === 'sword' || ghost) {
             const grown = repeats.slice();
-            for (let i = 1; i < SLASH_HIT_TICKS; i += 1) {
+            // ⛓ SEEDLING FIDELITY DASH: per animation — 5 for a swing, 4 for a dash.
+            const hitTicks = ghost ? ghostSlashHitTicksFor(pending.anim) : slashHitTicksFor(pending.anim);
+            for (let i = 1; i < hitTicks; i += 1) {
                 grown.push({ ...pending, at: tick + i, repeat: i });
             }
             repeats = grown;
@@ -263,13 +285,13 @@ export function swordWindowSchedule(win, thrust) {
     return { pending: thrust, repeats: win.repeats };
 }
 
-export const LIGHTPOLE_HITS_TIMER_MAX = 25;
+export const LIGHTPOLE_HITS_TIMER_MAX = PROFILE.lightpoleHitsTimerMax;
 
 /** Facing directions, as `Player.direction` numbers them. */
-export const RIGHT = 0;
-export const UP = 1;
-export const LEFT = 2;
-export const DOWN = 3;
+export const RIGHT = PROFILE.right;
+export const UP = PROFILE.up;
+export const LEFT = PROFILE.left;
+export const DOWN = PROFILE.down;
 
 const rect = (x, y, w, h) => ({ x, y, w, h, right: x + w, bottom: y + h });
 
@@ -318,13 +340,70 @@ export function spearRect(x, y, direction) {
 }
 
 /**
+ * ⛓⛓ fidelity SPEARRECT (`CONTACT_FIDELITY.spearGameTest`) — `Player.spear()`'s test AS THE GAME RUNS IT. Two things
+ * `spearRect` does not carry (measured on p4g by fidelity DRILL: the player at x 125.13 facing east, a box ending at
+ * x 125 — the game hit it):
+ *   · `spearX` / `spearY` are `int` getters (`Player.as:1341-1348`): the rect's origin is TRUNCATED;
+ *   · `World.collideRectInto` → `Entity.collideRect` is INCLUSIVE on all four edges (`>=` / `<=`, `Entity.as:263`).
+ * The four cases are `spear()`'s (`Player.as:971-980`), `thick/2` the Number 2.5. The rect carries `inclusive: true`,
+ * which `pressRectTouches` reads, so every consumer of a press rect asks the one rule.
+ * ⚠ A body with a pixelmask is tested by its mask in the game (`collideRect`'s `_mask.collide`); the model's responders
+ * are boxes, as they were for `spearRect`.
+ */
+export function spearGameRect(x, y, direction) {
+    const o = spearOrigin(x, y, direction);
+    const sx = Math.trunc(o.x);
+    const sy = Math.trunc(o.y);
+    const L = SPEAR_LENGTH;
+    const T = SPEAR_THICK;
+    let r;
+    switch (direction) {
+        case RIGHT: r = rect(sx, sy - T / 2 + 1, L, T); break;
+        case UP: r = rect(sx - T / 2 + 1, sy - L, T, L); break;
+        case LEFT: r = rect(sx - L, sy - T / 2, L, T); break;
+        case DOWN: r = rect(sx - T / 2, sy, T, L); break;
+        default:
+            throw new PressError(`spearGameRect: direction ${direction} is not 0..3`);
+    }
+    return { ...r, inclusive: true };
+}
+
+/**
+ * The spear's press rect under the switches: `spearGameRect` with `spearGameTest` ON, `spearRect` OFF (byte-identical).
+ * Every spear arm and every spear stance asks this, and tests a body against it with `pressRectTouches`.
+ */
+export function spearHitRect(x, y, direction) {
+    return CONTACT_FIDELITY.spearGameTest ? spearGameRect(x, y, direction) : spearRect(x, y, direction);
+}
+
+/**
+ * Does a press rect collect this box? `Entity.collideRect`'s inclusive edges for a rect that says so
+ * (`spearGameRect`), else the model's strict `rectsOverlap` (every other press rect, unchanged).
+ */
+export function pressRectTouches(r, box) {
+    if (r.inclusive === true) {
+        return box.right >= r.x && box.bottom >= r.y && box.x <= r.right && box.y <= r.bottom;
+    }
+    return rectsOverlap(r, box);
+}
+
+/**
+ * ⛓ fidelity SPEARRECT: `spearDelayMax` is 1, so a thrust's test runs on T+1, T+3 and T+5 (`SPEAR_HIT_TICKS`
+ * names the three). The first is the press window's fire; these are the other two, as offsets from it. fidelity LIGHTS
+ * (the fliers) and DRILL (the drills) ran them for their own bodies; with `spearGameTest` ON they run for every arm.
+ */
+export const SPEAR_REPEAT_OFFSETS = Object.freeze(
+    SPEAR_HIT_TICKS.ticks.slice(1).map((t) => t - SPEAR_HIT_TICKS.ticks[0]),
+);
+
+/**
  * `Player.getSlashRect()` (`Player.as:911-932`), for a plain sword.
  *
  * `sprSlash` is a 16x32 Spritemap frame at scale 1, so `h` is 32 and the
  * rect is 16x32 ahead of the player (or 32x16 above/below it). The
- * ghost-sword arm doubles `h` from the frame WIDTH instead — R5, and left
- * out rather than guessed, because `hasGhostSword` also re-routes the whole
- * press through the Spear branch of `genericHit`.
+ * ghost-sword arm doubles `h` from the frame WIDTH instead, and re-routes the
+ * whole press through the Spear branch of `genericHit` — ⛓ modelled since
+ * Seedling fidelity GHOSTSWORD as `ghostSword.ghostSlashRect` (24 x 48).
  */
 export function slashRect(x, y, direction, scale = SLASH_SCALE_NORMAL) {
     // ⛓⛓ R9 SLICE 12b — THE SCALE, WHICH IS THE DASH'S WHOLE RECT.
@@ -380,7 +459,7 @@ export function distanceRectPoint(px, py, r) {
  */
 export function pressRespondersIn(world, rect, {
     pushables: live = null, turrets = null, shieldBosses = null, finalBosses = null,
-    spinners = null, chasers = null,
+    spinners = null, chasers = null, statics = null,
 } = {}) {
     if (!world.roles?.includes('blocking')) {
         throw new PressError(`pressRespondersIn: level ${world.level} was built without `
@@ -397,7 +476,7 @@ export function pressRespondersIn(world, rect, {
         if (live && r.pushableId && live.has(r.pushableId)) {
             const now = live.get(r.pushableId);
             if (now.removed) continue;
-            if (rectsOverlap(rect, now.rect)) hits.push({ ...r, rect: now.rect, live: true });
+            if (pressRectTouches(rect, now.rect)) hits.push({ ...r, rect: now.rect, live: true });
             continue;
         }
         /**
@@ -424,7 +503,7 @@ export function pressRespondersIn(world, rect, {
         if (turrets && r.turretId && turrets.has(r.turretId)) {
             const now = turrets.get(r.turretId);
             if (now.removed) continue;
-            if (rectsOverlap(rect, now.rect)) {
+            if (pressRectTouches(rect, now.rect)) {
                 hits.push({ ...r, rect: now.rect, live: true, dead: now.dead === true });
             }
             continue;
@@ -447,7 +526,7 @@ export function pressRespondersIn(world, rect, {
         if (shieldBosses && r.shieldBossId && shieldBosses.has(r.shieldBossId)) {
             const now = shieldBosses.get(r.shieldBossId);
             if (now.removed) continue;
-            if (rectsOverlap(rect, now.rect ?? r.rect)) {
+            if (pressRectTouches(rect, now.rect ?? r.rect)) {
                 hits.push({ ...r, rect: now.rect ?? r.rect, live: true });
             }
             continue;
@@ -484,7 +563,7 @@ export function pressRespondersIn(world, rect, {
         if (finalBosses && r.finalBossId && finalBosses.has(r.finalBossId)) {
             const now = finalBosses.get(r.finalBossId);
             if (now.removed) continue;
-            if (rectsOverlap(rect, now.rect ?? r.rect)) {
+            if (pressRectTouches(rect, now.rect ?? r.rect)) {
                 hits.push({ ...r, rect: now.rect ?? r.rect, live: true, dead: now.dead === true });
             }
             continue;
@@ -513,12 +592,12 @@ export function pressRespondersIn(world, rect, {
         if (spinners && r.spinnerId && spinners.has(r.spinnerId)) {
             const now = spinners.get(r.spinnerId);
             if (now.removed) continue;
-            if (rectsOverlap(rect, now.rect ?? r.rect)) {
+            if (pressRectTouches(rect, now.rect ?? r.rect)) {
                 hits.push({ ...r, rect: now.rect ?? r.rect, live: true });
             }
             continue;
         }
-        if (rectsOverlap(rect, r.rect)) hits.push(r);
+        if (pressRectTouches(rect, r.rect)) hits.push(r);
     }
     /**
      * ⛓⛓⛓ R9 SLICE 12 — THE SIXTH NON-CONSTANT RECT, AND THE FIRST WITH NO
@@ -558,12 +637,13 @@ export function pressRespondersIn(world, rect, {
     if (chasers) {
         for (const [id, c] of chasers) {
             if (c.removed) continue;
-            if (!rectsOverlap(rect, c.rect)) continue;
+            if (!pressRectTouches(rect, c.rect)) continue;
             hits.push({
                 tag: c.tag,
                 as3: 'Enemy',
                 enemyClass: c.as3,
                 chaserId: id,
+                ...(c.family ? { family: c.family } : {}),
                 // ⛔ THE PLACEMENT, not the live position: `x`/`y` are the
                 // census identity every id and every ledger row is keyed on
                 // (`tag@x,y`), and a caller that rebuilt the key from the live
@@ -579,12 +659,37 @@ export function pressRespondersIn(world, rect, {
             });
         }
     }
+    /**
+     * ⛓⛓ SEEDLING HAMMER-PHASE C1 — THE STATIC BODIES A SWORD REACHES (`enemyDamage.STATIC_SWORD_ARM`). `null` unless
+     * the switch is ON (the caller passes none), so with it OFF a static census body is no responder, as before.
+     * The rect is the body's contact box at its placement (a static body never moves); `staticId` is its census id.
+     */
+    if (statics) {
+        for (const [id, b] of statics) {
+            if (b.removed) continue;
+            if (!pressRectTouches(rect, b.rect)) continue;
+            hits.push({
+                tag: b.tag,
+                as3: 'Enemy',
+                enemyClass: b.as3,
+                family: 'static',
+                staticId: id,
+                x: b.x,
+                y: b.y,
+                rect: b.rect,
+                live: true,
+                arm: PRESS_ARMS.Enemy.arm,
+                cost: PRESS_ARMS.Enemy.cost,
+                src: PRESS_ARMS.Enemy.src,
+            });
+        }
+    }
     // A bridge is a press responder and it is TERRAIN — the one arm of
     // `genericHit` that dispatches on `Tile`. Merged here so a caller
     // asking "what does this thrust touch" gets one answer rather than two
     // lists it has to remember to consult.
     for (const tile of world.bridgeTiles) {
-        if (!rectsOverlap(rect, tile.rect)) continue;
+        if (!pressRectTouches(rect, tile.rect)) continue;
         hits.push({
             tag: `tile:${tile.name}`,
             as3: 'Tile',
@@ -625,10 +730,10 @@ export function pressRespondersIn(world, rect, {
  */
 export function auditPress(world, rect, {
     weapon, intended = [], pushables = null, turrets = null, shieldBosses = null,
-    finalBosses = null, spinners = null, chasers = null,
+    finalBosses = null, spinners = null, chasers = null, statics = null,
 } = {}) {
     const responders = pressRespondersIn(world, rect, {
-        pushables, turrets, shieldBosses, finalBosses, spinners, chasers,
+        pushables, turrets, shieldBosses, finalBosses, spinners, chasers, statics,
     });
     const spearOnly = new Set(['LightPole', 'Tile']);
     const live = responders.filter(
@@ -677,6 +782,23 @@ export function auditPress(world, rect, {
  *     push is an irreversible route change;
  *   - a bridge decrement starts an opening the run did not plan.
  */
+/**
+ * ⛓⛓⛓ R9 SLICE L16 — A DECLARED FACT, WITH ITS LINE: a sword swing at a rope
+ * is NOT refused by a wall between the player and the rope.
+ *
+ * `Player.slash` (`Player.as:916`) gates `genericHit` on
+ *     !FP.world.collideLine("Solid", x, y, v[i].x, v[i].y) || hasGhostSword
+ *         || v[i].type == "Solid" || v[i].type == "Rope" || v[i] is Flyer
+ * and `RopeStart`'s ctor writes `type = "Rope"` (`RopeStart.as:25`). So the
+ * line-of-sight half of the filter never runs for a rope; only the REACH half
+ * does. `levelRun`'s sword arm for `RopeStart` therefore asks no line at all,
+ * and `presses.test.js` presses a rope with a solid on that line to say so.
+ */
+export const ROPE_LINE_WAIVED = Object.freeze({
+    type: 'Rope',
+    src: 'Player.as:916 (`|| v[i].type == "Rope"`) + Puzzlements/RopeStart.as:25',
+});
+
 /**
  * What this rung DOES with each arm `genericHit` can take — the policy the
  * executor enforces, one entry per `PRESS_ARMS` key.
@@ -821,15 +943,20 @@ export const PRESS_ARM_POLICY = Object.freeze({
     // arm takes no `t`, so either weapon pulls a rope; the route chose fire
     // because a SWORD press would consult the `blockedLine` oracle and then
     // waive it (`Player.as:916` exempts `type == "Rope"`), and that oracle
-    // is one nothing else on this route needs. So the SWORD verdict stays
-    // `refused` — accurately, since no fixture makes one.
+    // is one nothing else on this route needs.
+    // ⛓⛓⛓ R9 SLICE L16 (kickoff §59.4 D1): AND NOW THE SWORD's TOO. L16's
+    // arrow lanes fall silent only when `rope@32,16` publishes group 0, and
+    // the campaign holds a sword, not the fire wand. The arm's BODY is the
+    // fire arm's (`levelRun`'s `pullRope`); the one thing a sword adds is
+    // `Player.slash`'s filter, whose reach half applies and whose line half
+    // is waived for a rope — `ROPE_LINE_WAIVED`, below.
     RopeStart: {
-        policy: 'refused',
-        why: 'SHRINKS to a one-cell solid and writes persistence, and its group publication '
-            + 'arms a Pulser. Ruled an ARM rather than a clear at R5 slice 5 step 2 '
-            + '(`r5Totem.TOTEM_ROPE`) and BUILT at slice 7 — for the FIRE press '
-            + '(`FIRE_ARM_POLICY.RopeStart`, `r5Shaft.ROPE_PULL`). A sword press at one '
-            + 'is still unmodelled and still refused.',
+        policy: 'modelled',
+        why: 'the pull — `(e as RopeStart).hit()` takes no `t`: shrink to the pulley cell, '
+            + '`Game.setPersistence(tag, false)`, and `set activate` publishes the group '
+            + '(`levelRun`\'s `pullRope`, the FIRE arm\'s body since R5 slice 7). A sword '
+            + 'press passes `Player.slash`\'s REACH gate and is exempt from its LINE gate '
+            + '(`ROPE_LINE_WAIVED`).',
     },
     // ⛓⛓⛓ R6 SLICE 5: the sword arm that kills the Shieldspire.
     //
@@ -860,7 +987,8 @@ export const PRESS_ARM_POLICY = Object.freeze({
     // and the census prices the toggle at exactly that one flag: `tset -1`
     // (no group), L65 has no activators, the darktrap is 40 px outside the
     // light's 28 px reach, and `PERSISTENCE_RESPONSE.lightpole` is
-    // 'cosmetic', so banking the clear changes no geometry on re-entry.
+    // 'light' (solid in neither state), so banking the clear changes no
+    // geometry on re-entry — only whether the pole boots lit.
     // ⚠ It is a TOGGLE behind a 25-tick `hitsTimer`, not a latch.
     LightPole: {
         policy: 'modelled',
@@ -1171,7 +1299,7 @@ export const FIRE_ARM_POLICY = Object.freeze({
  * all. Including it and then filtering would make the audit's `live` list
  * disagree with what the game dispatches.
  */
-export function fireRespondersIn(world, player, { pushables: live = null } = {}) {
+export function fireRespondersIn(world, player, { pushables: live = null, turrets = null, spinners = null } = {}) {
     if (!world.roles?.includes('blocking')) {
         throw new PressError(`fireRespondersIn: level ${world.level} was built without `
             + `the "blocking" role (${(world.roles ?? []).join(', ') || 'none'}), so its `
@@ -1180,20 +1308,40 @@ export function fireRespondersIn(world, player, { pushables: live = null } = {})
     const targets = [];
     for (const r of world.pressResponders) {
         let rect = r.rect;
+        let origin = { x: r.originX ?? 0, y: r.originY ?? 0 };
         if (live && r.pushableId && live.has(r.pushableId)) {
             const now = live.get(r.pushableId);
             if (now.removed) continue;
             rect = now.rect;
+        }
+        // ⛓ fidelity FIREPUSH: an ice turret is tested where it is NOW (its corpse moves; `fireLiveTurretReach`).
+        if (CONTACT_FIDELITY.fireLiveTurretReach && turrets && r.as3 === 'IceTurret') {
+            const now = turrets.get(`${r.tag}@${r.x},${r.y}`);
+            if (now) {
+                if (now.removed) continue;
+                rect = now.rect;
+                origin = { x: now.x - now.rect.x, y: now.y - now.rect.y };
+            }
+        }
+        // ⛓ fidelity FIRESPINNER D1 (`fireSpinnerArm`, OFF): a spinner is tested where its body is NOW (a billiard leaves
+        // its `.oel` cell on the visit's first tick); a removed one is not in `collideRectInto`'s type list at all.
+        let liveSpinner = false;
+        if (CONTACT_FIDELITY.fireSpinnerArm && spinners && r.spinnerId && spinners.has(r.spinnerId)) {
+            const now = spinners.get(r.spinnerId);
+            if (now.removed) continue;
+            rect = now.rect;
+            origin = { x: now.x - now.rect.x, y: now.y - now.rect.y };
+            liveSpinner = true;
         }
         targets.push({
             ...r,
             rect,
             // `fireHits` wants the raw entity fields, because which origin
             // gets subtracted from which coordinate is the whole finding.
-            x: rect.x + (r.originX ?? 0),
-            y: rect.y + (r.originY ?? 0),
-            originX: r.originX ?? 0,
-            originY: r.originY ?? 0,
+            x: rect.x + origin.x,
+            y: rect.y + origin.y,
+            originX: origin.x,
+            originY: origin.y,
             // ⚠ FROM THE EDGES, not from `rect.w`. A `RopeStart`'s width is
             // `_xend - _x + 16` — computed from its last `<node>` — and the
             // census's rect carries `right` without a `w`. `fireHits`
@@ -1206,6 +1354,11 @@ export function fireRespondersIn(world, player, { pushables: live = null } = {})
             // fire rect's candidate list is by TYPE, and `fireHits` refuses
             // a type it does not know rather than skipping it silently.
             type: FIRE_HITABLE_TYPE_BY_ARM[r.as3] ?? 'Solid',
+            // ⛓ FIRESPINNER: a Spinner is `type = "Enemy"` (`Enemy`'s ctor), `hitables[0]`: ELEVEN dispatches a tick.
+            ...(liveSpinner ? { type: 'Enemy' } : {}),
+            // ⛓ fidelity ROCKFIRE D1 (`fireRockArm`): a BreakableRock is `type = "Solid"` (its ctor: *"Was "Rock""*,
+            // `Puzzlements/BreakableRock.as:41`), `hitables[6]`: FIVE dispatches a tick, not a "Rock"'s eight.
+            ...(CONTACT_FIDELITY.fireRockArm && r.as3 === 'BreakableRock' ? { type: 'Solid' } : {}),
         });
     }
     const hits = fireHits(player, targets);
@@ -1223,6 +1376,8 @@ export const FIRE_HITABLE_TYPE_BY_ARM = Object.freeze({
     PushableBlockFire: 'Solid',
     PushableBlockSpear: 'Solid',
     RopeStart: 'Rope',
+    // ⚠ fidelity ROCKFIRE: the shipped ctor says `type = "Solid"; //Was "Rock"`. This row is what the census read
+    // before `fireRockArm`; ON, `fireRespondersIn` overrides it to 'Solid' (five dispatches). Kept for the OFF arm.
     BreakableRock: 'Rock',
     Tree: 'Tree',
     // ⚠ A `BurnableTree`'s `type` is "Solid", NOT "Tree", and its own ctor
@@ -1245,8 +1400,8 @@ export const FIRE_HITABLE_TYPE_BY_ARM = Object.freeze({
  * `auditPress` for the fire weapon: everything the rect reaches, split by
  * what this rung does with it.
  */
-export function auditFire(world, player, { pushables = null } = {}) {
-    const live = fireRespondersIn(world, player, { pushables });
+export function auditFire(world, player, { pushables = null, turrets = null, spinners = null } = {}) {
+    const live = fireRespondersIn(world, player, { pushables, turrets, spinners });
     const verdict = (r) => FIRE_ARM_POLICY[r.as3];
     const refused = live.filter((r) => (verdict(r)?.policy ?? 'refused') === 'refused');
     const modelled = live.filter((r) => verdict(r)?.policy === 'modelled');

@@ -1,7 +1,7 @@
 /**
  * seedlingDemo/watchSetEditor — **THE SET EDITOR'S PURE HALF, AS DATA.**
  *
- * EDITOR v3 slice D2 (`NewDocs/plans/seedling-editor-v3.md` §16.4, §21). The
+ * EDITOR v3 slice D2 (the EDITOR v3 plan §16.4, §21). The
  * mount itself needs a DOM and this repo's vitest is `environment: 'node'`, so
  * the split is `watchEditor.test.js`': the rows below drive everything that is a
  * FUNCTION OF THE RECORD — the rooms list, the reorder permutation, the
@@ -30,11 +30,11 @@ import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { assertShape } from '../procgenCore/editorView.js';
-import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
+import { tileTypeForPlacement, SEEDLING_TILE_SIZE } from '../flashPanel/seedlingSemantics.js';
 import {
     NAMED_ROOMS, MUSIC_COUNT, MUSIC_NONE, stampLevelSetIdentity,
 } from './levelSetValidator.js';
-import { buildLevelSet, vanillaRecordSet } from './levelSetExporter.js';
+import { buildLevelSet } from './levelSetExporter.js';
 import { emptyLevel } from './procgenLevel.js';
 import { parseOelLevel, recordToOel } from './procgenLevelOel.js';
 import { emptyOverlay, exitRuleKey, locationRuleKey } from './seedlingSetOverlay.js';
@@ -50,7 +50,7 @@ import {
     overviewLayout, reportOf, roomFormRows, roomRowsOf, ruleTargetKeys, ruleTargetsOf,
 } from './watchSetEditor.js';
 
-const TILE = 16;
+const TILE = SEEDLING_TILE_SIZE;
 const ROOMS = 6;
 const DEPS = Object.freeze({
     parseOel: parseOelLevel,
@@ -828,7 +828,7 @@ describe('⛔ the set editor draws no substrate — the ONE-RENDERER law, as a s
  */
 describe('the VANILLA 116, through the set editor\'s pure half', () => {
     const vanillaSession = () => {
-        const { set } = vanillaRecordSet(
+        const { set } = watchSetEditor.editorVanillaSet( // ⚖ MOONROCK: the editor's vanilla 116 (`#editLoadVanilla`)
             JSON.parse(readFileSync(fileURLToPath(
                 new URL('./fixtures/seedling-vanilla-set.json', import.meta.url)), 'utf8')),
             JSON.parse(readFileSync(fileURLToPath(

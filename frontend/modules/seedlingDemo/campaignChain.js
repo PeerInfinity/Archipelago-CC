@@ -35,7 +35,7 @@
  * ── WHAT IS DATA AND WHAT IS DERIVED ──────────────────────────────────
  *
  * DATA (a human decided it): `name`, `level`, `to`, `promoted`, `collects`,
- * `why`.
+ * `exit`, `encounter`, `why`.
  * DERIVED elsewhere, never written here: every COORDINATE (the producer's
  * `placement`/`exitTo` read the atlas), every TICK COUNT (`playthroughWalk`'s
  * `withDerivedTicks` reads the committed tapes), the cuts, `endsAt`, and the
@@ -61,6 +61,17 @@
  * the producer turns each into `collect-placement` on that room's own atlas
  * entity and appends `reach-exit` toward `to`. A segment with no `collects`
  * is a `reach-exit` alone, which is fifteen of the sixteen.
+ *
+ * ⛓ R9 slice L18b — `to: null` is the TERMINAL segment: the route's last step
+ * crosses nothing (the shield, `route.steps[].crossesTo === null`), so the
+ * producer gives it its `collects` and NO `reach-exit`, and the chain ends in
+ * that room. At most the tail may be terminal (`campaignChainBreaks`).
+ *
+ * ⛓ Swim U13 — since `r9-solve-20` gained the 2.2 route's exit, no segment is
+ * terminal: the chain's tail is `r9-solve-13-v2`, which leaves into L0. A
+ * future L32 tail (the encounter with `then: 'reach-pit'`) would be terminal
+ * and fall its arena's pit; the producer and the census accept exactly that
+ * one crossing on a terminal segment.
  *
  * `promoted` marks a segment this chain did NOT re-author: its boot already
  * IS its predecessor's latch (the census measured CONTINUES on every pair up
@@ -149,6 +160,130 @@ export const CAMPAIGN_SEGMENTS = Object.freeze([
             + 'onto the button, the lock fades while the block presses, and the walk '
             + 'crosses — one block-route search, five orders, no hit',
     }),
+    Object.freeze({
+        name: 'r9-solve-16', level: 16, to: 18,
+        why: 'L16 — grown by `rerecord-seedling-campaign.mjs --grow` at route step '
+            + '18: stairsup@352,80 → L18. The survey\'s own solve is 625 tick(s), 5 '
+            + 'decision(s), 0 re-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-18', level: 18, to: 19,
+        why: 'L18 — grown by `rerecord-seedling-campaign.mjs --grow` at route step '
+            + '19: teleporter@176,112 → L19. The survey\'s own solve is 485 tick(s), '
+            + '2 decision(s), 0 re-plan(s), passes [discover, measure, solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-19', level: 19, to: 20, collects: Object.freeze(['bosskey']),
+        why: 'L19 — grown by `rerecord-seedling-campaign.mjs --grow` at route step '
+            + '20: Level 019 - Boss Key 0 (sphere 1.2) → Red Key; stairsup@16,96 → '
+            + 'L20. The survey\'s own solve is 746 tick(s), 5 decision(s), 0 '
+            + 're-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-20', level: 20, to: 13, collects: Object.freeze(['shield']),
+        why: 'L20 — grown by `rerecord-seedling-campaign.mjs --grow` at route step '
+            + '21: Level 020 - Shield (sphere 2.1) → Progressive Shield. The '
+            + 'survey\'s own solve is 161 tick(s), 2 decision(s), 0 re-plan(s), '
+            + 'passes [solve]. Swim U13 (⚖ Q40) gave it the 2.2 route\'s exit, '
+            + 'stairsup@16,48 → L13: the through-2.2 survey\'s solve of the step is '
+            + '560 tick(s), 5 decision(s), 0 re-plan(s), passes [solve]',
+    }),
+    /**
+     * ⛓⛓ SWIM U13 (⚖ Q40, user 2026-10-01: "Yes, one slice") — the through-2.2
+     * route (`survey-seedling-route.mjs --through=2.2`), grown by hand rather
+     * than by `--grow`, which grows one room per run and derives a name a
+     * second visit already holds. The `why` keeps `--grow`'s form.
+     *
+     * ⛓ L13 is visited AGAIN, so the name says which visit: `r9-solve-13-v2`
+     * (visit 2). The first visit keeps `r9-solve-13` (trap 169's shape).
+     *
+     * ⛓ U13 STOPPED HERE, AT A WALL THE GAME NAMED: route step 23 (L0, visit
+     * 3) is the first L0 visit after the shield, and `Shield.removed()` armed
+     * `Moonrock.beam`. Swim U14 transcribed `Moonrock.update` (`moonrock.js`,
+     * witnessed by `u14-moonrock-beam`/`-set`) and resumed the chain below.
+     */
+    Object.freeze({
+        name: 'r9-solve-13-v2', level: 13, to: 0,
+        why: 'L13 — grown by swim U13 at route step 22 (visit 2): stairsup@64,144 → '
+            + 'L0. The survey\'s own solve is 48 tick(s), 1 decision(s), 0 re-plan(s), '
+            + 'passes [solve]',
+    }),    /**
+     * ⛓⛓ SWIM U14 (⚖ Q46, user 2026-10-01: "Yes, one slice") — route steps 23–26,
+     * U13's declarations verbatim, resumed once the model steps the moonrock
+     * (`moonrock.js`): step 23's first L0 frame beams (451 dead frames, measured),
+     * and step 24 is the chain's first PIT seam (`exit: 'pit'`, the successor's
+     * clock read at the L21 arrival's `Game.begin()`, 80 ticks before the tape
+     * ends on its calm landing).
+     *
+     * U14 STOPPED AT A SECOND WALL THE GAME NAMED. Route step 27 (L29, `bosskey`
+     * → the Green Key, `stairsdown@112,32` → L31) solved in the model in 383 t
+     * with no hit, and the game refuted it at t196: a `TurretSpit` from
+     * `turret@80,176` knocked the player, who ended with `hits` 1 and no Green
+     * Key (`seedling-swim-u14-wall.json`).
+     */
+    /**
+     * ⛓⛓ SWIM U15 (⚖ Q47, user 2026-10-02: "Yes, one slice") — route steps 27–30,
+     * U13's declarations verbatim (`ee34b23`), resumed once the model steps the
+     * turret and its spit (`turret.js`, witnessed by `u15-turret-spit`/`-shield`)
+     * and the solver prices the spit (`dangerMap.spitDanger`, the DODGE rung):
+     * step 27 stalls one tick at walk-offset 183 and the spit that hit U14's walk
+     * dies on cover. Step 30 is the route's terminal: L32's Bob Boss encounter
+     * (U5's `bobBossFight.js`), the Fire, its slot equipped at t840, the tree
+     * burned and the fall to L30 at t976 — every tick's keys identical to U5's
+     * staged `swim-u5-bobboss-encounter`, and so is the game's stream.
+     */
+    Object.freeze({
+        name: 'r9-solve-0-v3', level: 0, to: 12,
+        why: 'L0 — grown by swim U13 at route step 23 (visit 3): teleporter@304,176 → '
+            + 'L12. The survey\'s own solve is 229 tick(s), 2 decision(s), 0 '
+            + 're-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-12', level: 12, to: 21, exit: 'pit',
+        why: 'L12 — grown by swim U13 at route step 24: pit@576,688 (out_pit_5_5, '
+            + 'tile 36,43) → L21, the puncher killed and the Pull funnel ridden into '
+            + 'the pit (U12). The survey\'s own solve is 2419 tick(s), 4 decision(s), '
+            + '0 re-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-21', level: 21, to: 22,
+        why: 'L21 — grown by swim U13 at route step 25, arriving by the L12 pit: '
+            + 'teleporter@80,160 → L22. The survey\'s own solve is 26 tick(s), 1 '
+            + 'decision(s), 0 re-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-22', level: 22, to: 29,
+        why: 'L22 — grown by swim U13 at route step 26: teleporter@192,64 → L29. The '
+            + 'survey\'s own solve is 89 tick(s), 1 decision(s), 0 re-plan(s), passes '
+            + '[solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-29', level: 29, to: 31, collects: Object.freeze(['bosskey']),
+        why: 'L29 — grown by swim U13 at route step 27: Level 029 - Boss Key 1 (sphere '
+            + '1.4) → Green Key; stairsdown@112,32 → L31. The survey\'s own solve is 383 '
+            + 'tick(s), 4 decision(s), 0 re-plan(s), passes [solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-31', level: 31, to: 30,
+        why: 'L31 — grown by swim U13 at route step 28: stairsup@160,384 → L30. The '
+            + 'survey\'s own solve is 336 tick(s), 2 decision(s), 0 re-plan(s), passes '
+            + '[solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-30', level: 30, to: 32,
+        why: 'L30 — grown by swim U13 at route step 29: stairsup@224,160 → L32. The '
+            + 'survey\'s own solve is 210 tick(s), 2 decision(s), 0 re-plan(s), passes '
+            + '[solve]',
+    }),
+    Object.freeze({
+        name: 'r9-solve-32', level: 32, to: null, encounter: 'Fire',
+        why: 'L32 — grown by swim U13 at route step 30: Level 032 - Bob Boss (sphere '
+            + '2.2) → Fire, the encounter (U5\'s `bobBossFight.js`), then the burned '
+            + 'tree\'s pit. The survey\'s own solve is 1056 tick(s), 15 decision(s), 0 '
+            + 're-plan(s), passes [solve]. ⛓ fidelity APFLIP (R4, `apReportBosses` ON): '
+            + 'the Fire drop REPORTS {32,4} and grants nothing (the host does), so the '
+            + 'segment ends in the arena after the collect (839 t), with no burn and no pit',
+    }),
 ]);
 
 /** The chain's id — the thing `?tapes=` names and a page expands. */
@@ -182,6 +317,18 @@ export const CAMPAIGN_RNG_SPLIT = true;
 export const CAMPAIGN_SEGMENT_NAMES = Object.freeze(
     CAMPAIGN_SEGMENTS.map((s) => s.name));
 
+/**
+ * ⛓ R9 slice L18b — is `name` a TERMINAL campaign segment (`to: null`)? A
+ * terminal segment ends the route inside its own room and nothing boots from
+ * its latch, so the CALM-ARRIVAL law — which exists so a successor can build a
+ * fresh Player at v = 0 — is not asked of it (measured: `r9-solve-20` ends as
+ * the shield pickup's freeze releases, v = (−0.55, 1.18), and the model
+ * reproduces it tick for tick). Since swim U13 `r9-solve-20` leaves by its
+ * stairs to L13, and no segment is terminal.
+ */
+export const isTerminalSegment = (name) =>
+    CAMPAIGN_SEGMENTS.some((s) => s.name === name && s.to === null);
+
 /** The chain's tail — the room a growth is asked about. */
 export const campaignTail = () => CAMPAIGN_SEGMENTS[CAMPAIGN_SEGMENTS.length - 1];
 
@@ -195,7 +342,7 @@ export const campaignTail = () => CAMPAIGN_SEGMENTS[CAMPAIGN_SEGMENTS.length - 1
  * describes what is in front of it. A typed `{name, level, to}` tail was the
  * previous spelling and it decayed once per growth (trap 574's shape).
  */
-export const campaignNextLevel = () => campaignTail().to;
+export const campaignNextLevel = () => campaignTail().to;   // null once the tail is terminal
 
 /**
  * The boot levels the chain's segments enter FROM — the set a bridged-room

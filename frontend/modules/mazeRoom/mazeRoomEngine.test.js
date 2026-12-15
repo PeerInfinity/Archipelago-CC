@@ -4,7 +4,8 @@ import { reach } from '../shared/simulatorCore.js';
 import { createRng } from '../shared/rng.js';
 import {
     TILE_FLOOR, TILE_WALL,
-    INPUT_N, INPUT_S, INPUT_E, INPUT_W,
+    INPUT_N, INPUT_S, INPUT_E, INPUT_W, INPUT_WAIT,
+    INPUTS,
     createWorld, createState,
     getTile, setTile, isFloor,
     getObstacle, setObstacle,
@@ -27,6 +28,7 @@ import {
     getBlock, setBlock, clearBlock,
     getButton, setButton, clearButton,
     serializeMazeEntities, mazeVisitedKey,
+    whyBlocked,
 } from './mazeRoomEngine.js';
 import { isObstacleCleared, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
@@ -94,6 +96,81 @@ describe('step', () => {
         step(world, before, INPUT_E);
         expect(before.player_pos).toEqual({ x: 0, y: 0 });
         expect(before.turn).toBe(0);
+    });
+});
+
+// ⛓ S2a — WAIT is an ENGINE input. Before this slice `step` REFUSED it
+// (`DELTAS` has no entry, so the lookup fell through to `return null`) and
+// two other surfaces implemented "a turn passes" for themselves, disagreeing
+// about whether it advanced the turn. These rows are the contract the
+// visualizer, the panel and the queue executor now all read.
+describe('step — INPUT_WAIT (S2a)', () => {
+    const world = createWorld(3, 3);
+
+    it('advances the turn and moves NOTHING else', () => {
+        const start = createState(world);
+        const waited = step(world, start, INPUT_WAIT);
+        expect(waited).not.toBeNull();
+        expect(waited.turn).toBe(start.turn + 1);
+        expect(waited.player_pos).toEqual(start.player_pos);
+        expect([...waited.inventory]).toEqual([]);
+    });
+
+    it('does not mutate the input state (a new state comes back)', () => {
+        const start = createState(world);
+        const waited = step(world, start, INPUT_WAIT);
+        expect(waited).not.toBe(start);
+        expect(start.turn).toBe(0);
+        waited.player_pos.x = 99;
+        expect(start.player_pos.x).toBe(0);
+    });
+
+    it('picks NOTHING up while standing on an item tile — the player arrived nowhere', () => {
+        const itemWorld = createWorld(3, 3);
+        setItem(itemWorld, 1, 0, 'key_red');
+        const start = createState(itemWorld);
+        // Prove the tile really does grant on ARRIVAL, so the wait row below
+        // is a claim about waiting and not about an inert fixture.
+        const arrived = step(itemWorld, start, INPUT_E);
+        expect([...arrived.inventory]).toEqual(['key_red']);
+        // Now wait ON that tile: the turn passes, the item does not re-grant
+        // and (with an empty-handed state on the same tile) does not grant.
+        const waited = step(itemWorld, arrived, INPUT_WAIT);
+        expect(waited.turn).toBe(arrived.turn + 1);
+        expect([...waited.inventory]).toEqual(['key_red']);
+        const empty = { ...arrived, inventory: new Set() };
+        const waitedEmpty = step(itemWorld, empty, INPUT_WAIT);
+        expect([...waitedEmpty.inventory]).toEqual([]);
+    });
+
+    it('leaves `blocks` identical — a wait pushes nothing', () => {
+        const blockWorld = createWorld(5, 3);
+        setBlock(blockWorld, 2, 1, 'block_a');
+        const start = createState(blockWorld);
+        start.player_pos = { x: 1, y: 1 };
+        const waited = step(blockWorld, start, INPUT_WAIT);
+        expect(waited.blocks).toEqual(start.blocks);
+        expect(waited.blocks).not.toBe(start.blocks);
+        // ...and the same start really can push, so `blocks` is live here.
+        const pushed = step(blockWorld, start, INPUT_E);
+        expect(pushed.blocks).not.toEqual(start.blocks);
+    });
+
+    it('is NOT in INPUTS, and the oracle therefore never waits', () => {
+        expect(INPUTS).toEqual([INPUT_N, INPUT_S, INPUT_E, INPUT_W]);
+        expect(INPUTS).not.toContain(INPUT_WAIT);
+    });
+
+    it('detectStepEvents emits nothing for a wait — the position did not change', () => {
+        const evWorld = createWorld(3, 3);
+        setItem(evWorld, 1, 0, 'key_red');
+        const start = createState(evWorld);
+        const arrived = step(evWorld, start, INPUT_E);
+        // Arriving on the item tile DOES emit; waiting on it does not.
+        expect(detectStepEvents(evWorld, start.player_pos, arrived.player_pos).length)
+            .toBeGreaterThan(0);
+        const waited = step(evWorld, arrived, INPUT_WAIT);
+        expect(detectStepEvents(evWorld, arrived.player_pos, waited.player_pos)).toEqual([]);
     });
 });
 
@@ -905,7 +982,10 @@ describe('extractPathsAndObstacles', () => {
     });
 
     it('lists obstacles along a gated path', () => {
+        // (2,1) walled: the door is the only way to the exit (since slice maze-logic-t1t2-fix an
+        // open second row is a route AROUND it, and the exit's one path would cross nothing).
         const w = createWorld(4, 2, { entrance: { x: 0, y: 0 }, exit: { x: 3, y: 0 } });
+        setTile(w, 2, 1, TILE_WALL);
         setItem(w, 1, 0, 'key_red');
         setObstacle(w, 2, 0, 'door_red');
         const result = extractPathsAndObstacles(w);
@@ -920,6 +1000,7 @@ describe('extractPathsAndObstacles', () => {
         // The generated paths-and-obstacles form reflects geometry, not
         // solvability under the current inventory.
         const w = createWorld(4, 2, { entrance: { x: 0, y: 0 }, exit: { x: 3, y: 0 } });
+        setTile(w, 2, 1, TILE_WALL);
         setObstacle(w, 2, 0, 'door_red');
         const result = extractPathsAndObstacles(w);
         const exit = result.exits.find((e) => e.id === 'exit');
@@ -2107,5 +2188,180 @@ describe('the node cap is the budget (⚖ ruling 6)', () => {
         const r = reach(w, bfsSolver, createState(w), reachedExit, { budget: 20000 });
         expect(r.ok).toBe(true);
         expect(r.expanded).toBe(119);
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ SLICE S2b — `whyBlocked`: THE ENGINE'S OWN ANSWER TO "WHY NOT"
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⛔ THE CENTRAL ROW IS A **PROPERTY, NOT A COUNT** (plan §5.4): over every
+ * `(state, input)` REACHABLE in three fixture worlds — an open room, a door and
+ * its key, and the 7×7 guard gadget — `whyBlocked(...) === null` ⇔
+ * `step(...) !== null`. A sentence that disagreed with the engine would be a
+ * page telling a reader a move is illegal that the engine allows, and no count
+ * of hand-picked cases can rule that out.
+ */
+
+/** Every state reachable from `createState(world)` by `INPUTS`, de-duplicated
+ *  by the engine's own visited key. ⛔ Bounded, and the bound is ASSERTED not
+ *  reached — an exploration that silently truncated would test a prefix. */
+function reachableStates(world, cap = 4000) {
+    const start = createState(world);
+    const seen = new Map([[mazeVisitedKey(start), start]]);
+    const frontier = [start];
+    while (frontier.length > 0) {
+        const s = frontier.pop();
+        for (const input of INPUTS) {
+            const next = step(world, s, input);
+            if (next === null) continue;
+            const key = mazeVisitedKey(next);
+            if (seen.has(key)) continue;
+            seen.set(key, next);
+            frontier.push(next);
+            if (seen.size > cap) return { states: [...seen.values()], truncated: true };
+        }
+    }
+    return { states: [...seen.values()], truncated: false };
+}
+
+describe('whyBlocked — it AGREES with step (the property)', () => {
+    const FIXTURES = {
+        'an open room': () => picture([
+            '#####',
+            '#P..#',
+            '#...#',
+            '#..X#',
+            '#####',
+        ]),
+        /**
+         * ⛔ THE KEY IS OFF THE ROUTE, AND THAT IS THE FIXTURE'S WHOLE POINT.
+         * The obvious spelling — `#PKR.#`, key between player and door — has
+         * NO reachable state in which the door is shut: `step` picks the key up
+         * on the way past, so the door branch of this property would be
+         * VACUOUS there (measured: mutant (c), `whyBlocked` returning `null`
+         * for a shut door, left that fixture GREEN). Here the door is reachable
+         * BEFORE the key is.
+         */
+        'a door and its key': () => picture([
+            '######',
+            '#P.R.#',
+            '#.K..#',
+            '######',
+        ]),
+        'the 7×7 guard gadget': () => picture(PUSH_LANE_7x7),
+    };
+
+    for (const [name, build] of Object.entries(FIXTURES)) {
+        it(`over every reachable (state, input) of ${name}, `
+            + 'whyBlocked === null ⇔ step !== null', () => {
+            const world = build();
+            const { states, truncated } = reachableStates(world);
+            expect(truncated).toBe(false);
+            expect(states.length).toBeGreaterThan(3);
+            let pairs = 0;
+            let refusals = 0;
+            for (const s of states) {
+                for (const input of [...INPUTS, INPUT_WAIT]) {
+                    pairs += 1;
+                    const legal = step(world, s, input) !== null;
+                    const why = whyBlocked(world, s, input);
+                    if (!legal) refusals += 1;
+                    expect(
+                        `${input}@(${s.player_pos.x},${s.player_pos.y}) legal=${legal} `
+                        + `why=${why}`,
+                    ).toBe(
+                        `${input}@(${s.player_pos.x},${s.player_pos.y}) legal=${legal} `
+                        + `why=${legal ? null : why}`,
+                    );
+                    expect(why === null).toBe(legal);
+                }
+            }
+            // ⛔ BOTH SIDES OF THE ⇔ ARE EXERCISED — a fixture on which nothing
+            //   is ever refused would pass the property vacuously.
+            expect(pairs).toBeGreaterThan(states.length);
+            expect(refusals).toBeGreaterThan(0);
+            expect(refusals).toBeLessThan(pairs);
+        });
+    }
+
+    it('a WAIT is never blocked — the engine owns "a turn passes" (S2a)', () => {
+        const world = picture(['#####', '#P..#', '#####']);
+        const s = createState(world);
+        expect(whyBlocked(world, s, INPUT_WAIT)).toBeNull();
+        expect(step(world, s, INPUT_WAIT)).not.toBeNull();
+    });
+
+    it('an unknown input is refused BY NAME, as step refuses it silently', () => {
+        const world = picture(['#####', '#P..#', '#####']);
+        const s = createState(world);
+        expect(step(world, s, 'NE')).toBeNull();
+        expect(whyBlocked(world, s, 'NE')).toBe("'NE' is not an input");
+    });
+});
+
+describe('whyBlocked — the sentences', () => {
+    it('a wall names the CELL; off the grid names neither (there is no cell)', () => {
+        const walled = picture(['#####', '#P..#', '#####']);
+        expect(whyBlocked(walled, createState(walled), INPUT_N)).toBe('wall at (1,0)');
+        const edge = picture(['P.', '..']);
+        expect(whyBlocked(edge, createState(edge), INPUT_N)).toBe('off the grid');
+    });
+
+    it('a shut door names WHAT IT NEEDS, and the same door opens once it is held', () => {
+        const world = picture(['######', '#PKR.#', '######']);
+        const start = createState(world);
+        // (1,1) P → (2,1) K → (3,1) R. Without the key the door names it.
+        const beforeKey = { ...start, player_pos: { x: 2, y: 1 }, inventory: new Set() };
+        expect(whyBlocked(world, beforeKey, INPUT_E)).toBe('door_red is shut — needs key_red');
+        const onKey = step(world, start, INPUT_E);
+        expect(onKey.inventory.has('key_red')).toBe(true);
+        expect(whyBlocked(world, onKey, INPUT_E)).toBeNull();
+    });
+
+    /**
+     * ⛓⛓ **A HELD DOOR IS NOT A MISSING ITEM, AND THE SENTENCE SAYS SO.** This
+     * is the whole reason the function is in the ENGINE: `sw_A` is a token no
+     * player can pick up, so *"needs sw_A"* would send a reader looking for an
+     * item that does not exist. `buttonLib` is what turns it into a thing to do.
+     */
+    it('a guard door names the BUTTON nothing is standing on', () => {
+        const world = picture(['#####', '#PD.#', '#####']);
+        expect(whyBlocked(world, createState(world), INPUT_E))
+            .toBe('door_A is shut — nothing on button_A');
+    });
+
+    it('…and a door whose token NO button holds falls back to naming the token', () => {
+        const world = picture(['#####', '#PD.#', '#####'], { buttonLib: {} });
+        expect(whyBlocked(world, createState(world), INPUT_E))
+            .toBe('door_A is shut — needs sw_A');
+    });
+
+    it('a block that cannot move names the BLOCK and what is beyond it', () => {
+        const intoWall = picture(['#####', '#.PB#', '#####']);
+        expect(whyBlocked(intoWall, createState(intoWall), INPUT_E))
+            .toBe('block at (3,1) cannot move: beyond is a wall');
+        const intoBlock = picture(['######', '#PBB.#', '######']);
+        expect(whyBlocked(intoBlock, createState(intoBlock), INPUT_E))
+            .toBe('block at (2,1) cannot move: beyond is a block');
+        const intoDoor = picture(['######', '#PBR.#', '######']);
+        expect(whyBlocked(intoDoor, createState(intoDoor), INPUT_E))
+            .toBe('block at (2,1) cannot move: door_red is shut — needs key_red');
+    });
+
+    it('a block CAN be pushed off the grid\'s edge only if there is floor beyond', () => {
+        const offGrid = picture(['PB', '..']);
+        expect(whyBlocked(offGrid, createState(offGrid), INPUT_E))
+            .toBe('block at (1,0) cannot move: beyond is off the grid');
+    });
+
+    it('the effective inventory it reads is the OVERRIDE when one is given — the '
+        + 'same argument step takes, so the sentence and the refusal agree', () => {
+        const world = picture(['######', '#PKR.#', '######']);
+        const onKey = step(world, createState(world), INPUT_E);
+        expect(whyBlocked(world, onKey, INPUT_E)).toBeNull();
+        expect(step(world, onKey, INPUT_E, new Set())).toBeNull();
+        expect(whyBlocked(world, onKey, INPUT_E, new Set()))
+            .toBe('door_red is shut — needs key_red');
     });
 });

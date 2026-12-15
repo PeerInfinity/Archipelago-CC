@@ -1,0 +1,1100 @@
+{
+ "adventure": {
+  "steps": 21,
+  "status": "discovery: take untaken exit \"BlackCastleVaultEntrance\" in BlackCastle → ??? — via \"CreditsExit\"",
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "Overworld",
+   "reason": "take untaken exit \"BlackCastleVaultEntrance\" in BlackCastle → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "BlackCastle",
+    "exit": "BlackCastleVaultEntrance",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "Overworld",
+     "destinationRegion": "BlackCastle",
+     "exitUsed": "BlackCastlePort",
+     "instanceNumber": 1
+    },
+    {
+     "type": "regionMove",
+     "sourceRegion": "BlackCastle",
+     "destinationRegion": null,
+     "exitUsed": "BlackCastleVaultEntrance",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "Overworld": "bot-plan",
+   "BlackCastle": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label",
+   "Overworld|BlackCastle": "bot-plan"
+  }
+ },
+ "adventureAfterStop": {},
+ "loopBoth": {
+  "setPathOk": true,
+  "loopMode": true,
+  "loopEdges": [
+   "Menu|Overworld",
+   "Overworld|WhiteCastle",
+   "Overworld|BlackCastle"
+  ],
+  "marks": {
+   "Overworld": "bot-plan",
+   "BlackCastle": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label",
+   "Overworld|BlackCastle": "bot-plan"
+  },
+  "shared": 1
+ },
+ "seedling": {
+  "status": "discovery: take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+  "plans": [
+   {
+    "source": "discovery",
+    "currentRegion": "Menu",
+    "reason": "take untaken exit \"GameStart\" in Menu → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "Menu",
+     "exit": "GameStart",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "Menu",
+      "destinationRegion": null,
+      "exitUsed": "GameStart",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "",
+    "goal": null,
+    "path": []
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "level_0__r7c6",
+     "exit": "level_0__r7c6 -> level_94__r2c16",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "level_0__r7c6",
+      "destinationRegion": null,
+      "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   }
+  ],
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "level_0__r7c6",
+   "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "level_0__r7c6",
+    "exit": "level_0__r7c6 -> level_94__r2c16",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "level_0__r7c6",
+     "destinationRegion": null,
+     "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "region-group:level_0": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label"
+  },
+  "nodeLook": 0,
+  "view": "merged",
+  "pixelPin": {
+   "node": "region-group:level_0",
+   "points": {
+    "id": "region-group:level_0",
+    "centre": {
+     "x": 576.0454397978176,
+     "y": 490.6403408411742
+    },
+    "mid": {
+     "x": 591.1186113625108,
+     "y": 523.8013182834993
+    },
+    "ring": [
+     {
+      "x": 617.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 618.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 619.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 620.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 621.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 622.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 623.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 624.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 625.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 626.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 627.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 628.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 629.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 630.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 631.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 632.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 633.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 634.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 635.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 636.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 637.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 638.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 639.2649544918972,
+      "y": 505.71351240586745
+     },
+     {
+      "x": 640.2649544918972,
+      "y": 505.71351240586745
+     }
+    ]
+   },
+   "withPlan": {
+    "centre": [
+     48,
+     149,
+     30,
+     255
+    ],
+    "mid": [
+     128,
+     128,
+     128,
+     255
+    ],
+    "ring": [
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ]
+    ]
+   },
+   "without": {
+    "centre": [
+     48,
+     149,
+     30,
+     255
+    ],
+    "mid": [
+     128,
+     128,
+     128,
+     255
+    ],
+    "ring": [
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ]
+    ]
+   },
+   "delta": {
+    "centre": 0,
+    "mid": 0,
+    "ring": 210
+   }
+  }
+ },
+ "phone": {
+  "status": "discovery: take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+  "plans": [
+   {
+    "source": "discovery",
+    "currentRegion": "Menu",
+    "reason": "take untaken exit \"GameStart\" in Menu → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "Menu",
+     "exit": "GameStart",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "Menu",
+      "destinationRegion": null,
+      "exitUsed": "GameStart",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "",
+    "goal": null,
+    "path": []
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "level_0__r7c6",
+     "exit": "level_0__r7c6 -> level_94__r2c16",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "level_0__r7c6",
+      "destinationRegion": null,
+      "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   }
+  ],
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "level_0__r7c6",
+   "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "level_0__r7c6",
+    "exit": "level_0__r7c6 -> level_94__r2c16",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "level_0__r7c6",
+     "destinationRegion": null,
+     "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "region-group:level_0": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label"
+  },
+  "nodeLook": 0,
+  "view": "merged",
+  "scroll": {
+   "scrollWidth": 390,
+   "innerWidth": 390
+  },
+  "pixelPin": {
+   "node": "region-group:level_0",
+   "points": {
+    "id": "region-group:level_0",
+    "centre": {
+     "x": 172.93280510920232,
+     "y": 374.83192739195033
+    },
+    "mid": {
+     "x": 185.27292908249512,
+     "y": 401.9802001331945
+    },
+    "ring": [
+     {
+      "x": 205.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 206.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 207.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 208.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 209.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 210.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 211.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 212.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 213.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 214.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 215.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 216.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 217.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 218.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 219.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 220.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 221.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 222.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 223.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 224.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 225.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 226.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 227.95317702908073,
+      "y": 387.17205136524314
+     },
+     {
+      "x": 228.95317702908073,
+      "y": 387.17205136524314
+     }
+    ]
+   },
+   "withPlan": {
+    "centre": [
+     48,
+     149,
+     30,
+     255
+    ],
+    "mid": [
+     128,
+     128,
+     128,
+     255
+    ],
+    "ring": [
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      255,
+      77,
+      210,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ]
+    ]
+   },
+   "without": {
+    "centre": [
+     48,
+     149,
+     30,
+     255
+    ],
+    "mid": [
+     128,
+     128,
+     128,
+     255
+    ],
+    "ring": [
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ],
+     [
+      45,
+      45,
+      45,
+      255
+     ]
+    ]
+   },
+   "delta": {
+    "centre": 0,
+    "mid": 0,
+    "ring": 210
+   }
+  }
+ }
+}

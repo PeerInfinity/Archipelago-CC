@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { WorldWarehouse, buildWarehouse, findStartRegion } from './procgenPlayerEngine.js';
+import { WorldWarehouse, arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
 
 // Minimal substrate registry mock — just the get() shape buildWarehouse
 // uses. Tests construct it explicitly so we don't depend on real
@@ -75,6 +75,8 @@ describe('buildWarehouse', () => {
         expect(wh.size()).toBe(0);
         expect(warnings.length).toBe(1);
         expect(warnings[0]).toMatch(/unknown substrate 'maze'/);
+        // ⛓ …and REFUSED BY NAME: an old world naming a deleted substrate (runner).
+        expect(wh.refused.get('region_0_0')).toMatch(/names substrate 'maze', which is not registered in this app/);
     });
 
     it('skips substrates whose entry lacks deserializeWorld', () => {
@@ -204,5 +206,61 @@ describe('findStartRegion', () => {
         expect(withWarehouse(rules, ['region_real'])).toEqual({
             region: 'region_real', sourceRegion: 'Menu', exitName: 'GameStart',
         });
+    });
+});
+
+describe('buildWarehouse — shared level world aliases (tile-primitives Stage 2)', () => {
+    const registry = makeRegistry([{
+        id: 'maze',
+        loadRegionEvent: 'maze:loadRegion',
+        deserializeWorld: (payload) => ({ tag: payload.tag }),
+    }]);
+    const rules = (extra = {}) => ({
+        preset_sidecars: {
+            1: {
+                L__a: { substrate: 'maze', shared_world: 'L', playable_payload: { tag: 'level', shared_world: { key: 'L' } } },
+                L__b: { substrate: 'maze', shared_world: 'L' },
+                other: { substrate: 'maze', playable_payload: { tag: 'other' } },
+                ...extra,
+            },
+        },
+    });
+
+    it('an alias resolves to the carrier\'s VERY SAME world object', () => {
+        const w = buildWarehouse(rules(), '1', registry, { logger: { warn: () => {} } });
+        expect(w.get('L__b').world).toBe(w.get('L__a').world);
+        expect(w.get('L__b').sharedWorld).toBe('L');
+        expect(sharesWorld(w, 'L__a', 'L__b')).toBe(true);
+        expect(sharesWorld(w, 'L__a', 'other')).toBe(false);
+        expect(sharesWorld(w, 'other', 'other')).toBe(false); // no shared world, so never "same world"
+    });
+
+    it('an alias whose carrier is absent is REFUSED by name, not loaded', () => {
+        const warn = [];
+        const w = buildWarehouse(rules({ M__x: { substrate: 'maze', shared_world: 'M' } }), '1', registry,
+            { logger: { warn: (m) => warn.push(m) } });
+        expect(w.has('M__x')).toBe(false);
+        expect(w.refused.get('M__x')).toMatch(/alias of shared world 'M'.*no warehoused region carries/);
+        expect(warn.some((m) => m.includes('M__x'))).toBe(true);
+    });
+});
+
+/** ⛓ tile-arrival-fix: `arrivedFromFor` — procgenPlayer's `arrivedFrom`, factored out (pure). */
+describe('arrivedFromFor', () => {
+    const world = (exits, sharedWorld) => ({ exits: new Map(exits.map((e) => [e.exit_id, e])), ...(sharedWorld ? { sharedWorld } : {}) });
+    it('no exit named → null; an unknown source → the bare exit_id + source_region', () => {
+        expect(arrivedFromFor(new Map(), { sourceRegion: 'A' })).toBeNull();
+        expect(arrivedFromFor(new Map(), { sourceRegion: 'A', exitName: 'e' })).toEqual({ exit_id: 'e', source_region: 'A' });
+    });
+    it('the source exit\'s targetExitId, its name, its arrivalTile, and a shared source world\'s regions', () => {
+        const wh = new Map([['A', { world: world([{ exit_id: 'e', targetExitId: 'back', arrivalTile: { x: 3, y: 4 } }],
+            { regions: ['A', 'A2'] }) }]]);
+        expect(arrivedFromFor(wh, { sourceRegion: 'A', exitName: 'e' })).toEqual({
+            exit_id: 'back', source_region: 'A', source_exit: 'e', source_regions: ['A', 'A2'], arrival_tile: { x: 3, y: 4 },
+        });
+    });
+    it('an exit with no arrivalTile hands none (generated worlds unchanged)', () => {
+        const wh = new Map([['A', { world: world([{ exit_id: 'e' }]) }]]);
+        expect(arrivedFromFor(wh, { sourceRegion: 'A', exitName: 'e' })).toEqual({ exit_id: 'e', source_region: 'A', source_exit: 'e' });
     });
 });

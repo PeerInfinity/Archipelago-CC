@@ -4,7 +4,7 @@
  * BOSS KILL, AND THE FIRST KEY THAT WAS INSIDE THE BODY THAT HELD IT.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 5. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §4.5, with §2.4 amended by
+ * the R6 kickoff §4.5, with §2.4 amended by
  * §8.14 and the tick counts derived from §8.2's anim table by
  * `shieldBossFight.js`.
  *
@@ -79,10 +79,12 @@
  * which is the sharpest possible statement of what the abort buys.
  *
  * Usage:
- *   node scripts/procgen/plan-seedling-r6-shieldboss.mjs [--write]
+ *   node scripts/procgen/plan-seedling-r6-shieldboss.mjs            # plan + report
+ *   node scripts/procgen/plan-seedling-r6-shieldboss.mjs --write    # write both tapes
+ *   node scripts/procgen/plan-seedling-r6-shieldboss.mjs --check    # both committed tapes are byte-identical
  */
 
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -94,6 +96,24 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 const WRITE = process.argv.includes('--write');
+const CHECK = process.argv.includes('--check');
+
+/**
+ * `--check`: the committed fixture must be BYTE-identical to what this plan
+ * derives today — the regenerate-r*-tapes form, so a drift prints
+ * `DIFFERS <name>:` and reds the `producer-checks` CI job.
+ */
+const checkBytes = (name, json) => {
+    const path = join(MODULE, 'fixtures', 'tapes', `${name}.json`);
+    const have = existsSync(path) ? readFileSync(path, 'utf8') : null;
+    if (have === json) {
+        console.log(`same ${name}: ${json.length} bytes`);
+        return true;
+    }
+    console.log(`DIFFERS ${name}: ${have === null ? 'the file does not exist'
+        : `${have.length} bytes committed vs ${json.length} derived`} — re-run with --write`);
+    return false;
+};
 
 const { createLevelRun } = await import(join(MODULE, 'levelRun.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
@@ -309,15 +329,23 @@ check(a.run.shieldBossStabs.length === 3
     '⛓ THREE stand-under stabs and no retaliation at all',
     a.run.shieldBossStabs.map((s) => `t${s.t} window [${s.windowFrom},${s.windowTo}]`)
         .join(', '));
+// ⛓ FOUR instants, not three. `removeRequested` is the schedule's own third
+// instant (`FP.world.remove` is CALLED, the body still a wall for that tick)
+// and the run has logged it since before this producer was written
+// (1830453441); `solverBot` reads that row. The "BY 11" in the name is
+// destroy -> removeRequested, and the cell opens ONE tick later. Asserted,
+// not filtered, so a lost or moved request row reddens this.
 const kills = a.run.shieldBossKills;
-check(kills.length === 3
+check(kills.length === 4
     && kills[0].what === 'tag' && kills[0].t === KILL_TICK
     && kills[1].what === 'destroy' && kills[1].t === DEATH.destroyTick
-    && kills[2].what === 'removed' && kills[2].t === DEATH.removedTick,
+    && kills[2].what === 'removeRequested' && kills[2].t === DEATH.removeRequestedTick
+    && kills[3].what === 'removed' && kills[3].t === DEATH.removedTick
+    && kills[3].t === kills[2].t + 1,
     '⛔⛔ THE TAG PRECEDES THE CORPSE BY 23 AND THE CORPSE THE REMOVAL BY 11',
     kills.map((k) => `${k.what}@${k.t}`).join(' -> ')
-    + ` (derived: tag ${DEATH.tagTick}, destroy ${DEATH.destroyTick}, removed `
-    + `${DEATH.removedTick})`);
+    + ` (derived: tag ${DEATH.tagTick}, destroy ${DEATH.destroyTick}, removeRequested `
+    + `${DEATH.removeRequestedTick}, removed ${DEATH.removedTick})`);
 check(a.run.shieldBossFlags.length === 1 && a.run.shieldBossFlags[0].level === 19
     && a.run.shieldBossFlags[0].tag === 0,
     '⛓⛓⛓ `{19,0}` — the kill witness, written by `startDeath`',
@@ -395,7 +423,10 @@ if (checks.some((k) => !k.ok)) {
     process.exit(1);
 }
 
-if (WRITE) {
+if (CHECK) {
+    const same = [tape, control].map((t) => checkBytes(t.name, `${serializeTape(t)}\n`));
+    if (!same.every(Boolean)) process.exit(1);
+} else if (WRITE) {
     for (const t of [tape, control]) {
         const path = join(MODULE, 'fixtures', 'tapes', `${t.name}.json`);
         writeFileSync(path, `${serializeTape(t)}\n`);

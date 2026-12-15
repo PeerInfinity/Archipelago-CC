@@ -19,7 +19,8 @@ import { getDiscoverySettings } from '../discovery/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateRegistryEntry } from './textAdventureSubstrateWrapperLibrary.js';
-import { PlaybackProxy, PLAYBACK_CONTROL_EVENT } from './playbackProxy.js';
+import { roomExtrasOf } from './textAdventureRoom.js';
+import { TextAdventurePlaybackProxy, PLAYBACK_CONTROL_EVENT } from './playbackProxy.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { initManaWiring, getHeaderInfoEvent } from './mana.js';
 import { pickAutoLoadCustomDataUrl } from './customData.js';
@@ -71,15 +72,13 @@ async function fetchAndCacheCustomData(url) {
 
 export const moduleInfo = {
     name: 'textAdventureSubstrateWrapper',
-    title: 'Text Adventure (wrapper)',
+    title: 'Text Adventure Substrate',
     componentType: 'textAdventureSubstrateWrapperPanel',
     icon: '📜',
     column: 3,
-    description:
-        'Text-adventure renderer driven by the synthetic engine in an '
-        + 'iframe. The surviving text-adventure module — supersedes the '
-        + 'deprecated textAdventureSubstrate, which registers the same '
-        + 'substrate id and wins it if both are enabled.',
+    category: 'Procgen Substrate Panels',
+    description: 'Shows each region as prose with clickable exits and locations; you can also type commands like go or check.',
+    docs: 'docs/json/user/modules/textAdventure.md',
     requires: ['stateManager', 'gameState', 'discovery', 'iframeAdapter'],
 };
 
@@ -178,6 +177,11 @@ async function loadSettings() {
 // out of the engine's world.
 let _procgenMode = false;
 let _procgenSidecarRegions = [];
+// ⛓ CONTENT SETS S1 — every text-adventure room's place and things, from the
+// whole document (`roomExtrasOf`): the bridge learns a payload only for the
+// region it enters, so this is how an exit names its target's place, and how a
+// room's things are known when the world is built.
+let _roomExtras = {};
 
 function _buildInitialStatePayload() {
     const settings = getDiscoverySettings();
@@ -204,6 +208,7 @@ function _buildInitialStatePayload() {
         discoveredExits,
         procgenMode: _procgenMode,
         procgenSidecarRegions: _procgenSidecarRegions,
+        roomExtras: _roomExtras,
         // Host settings pushed to the engine via setOption(). Bridge
         // applies them on receipt; runtime changes re-broadcast on
         // settings:changed.
@@ -230,12 +235,14 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
 
     // Build the host-side PlaybackProxy. Returned by the substrate
     // registry entry's getPlaybackController; publishes control events
-    // that the in-iframe playbackBridge subscribes to.
-    _playbackProxy = new PlaybackProxy({ eventBus });
+    // that the in-iframe playbackBridge subscribes to. Its `perform` is
+    // what the loops Bot block drives.
+    _playbackProxy = new TextAdventurePlaybackProxy({ eventBus });
 
     // Mana display + deduction wiring. Publishes a header-info event
     // the bridge subscribes to; deducts mana on observed user actions
-    // when the current region has manaEnabled and loop mode is off.
+    // when the current region has manaEnabled, loop mode is off, and no
+    // other substrate bills that region itself (see mana.js).
     // Performs its own late-mount backfill from gameState +
     // stateManager so events that fired before this module subscribed
     // don't leave us with a null current region.
@@ -275,7 +282,7 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
         // protocol subscription; only the tab-switch is suppressed.
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel', ensure: false });
     });
 
     // Procgen mode detection: when rules load with a preset_sidecars
@@ -289,6 +296,7 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
         const sidecars = rulesJson?.preset_sidecars?.[playerId];
         _procgenMode = !!sidecars;
         _procgenSidecarRegions = sidecars ? Object.keys(sidecars) : [];
+        _roomExtras = roomExtrasOf(sidecars);
         const url = pickAutoLoadCustomDataUrl(rulesJson, playerId, _settings.autoLoadCustomData);
         await fetchAndCacheCustomData(url);
         eventBus.publish(INITIAL_STATE_EVENT, _buildInitialStatePayload());

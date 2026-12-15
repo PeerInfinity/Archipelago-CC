@@ -64,7 +64,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -80,9 +80,33 @@ export const REPO = join(HERE, '..', '..');
  * queue is the one cross-arc handoff file. Both are single, both are named in
  * the rulings that created them, and `docsIndex.README_ORDER` independently
  * lists the tracked doc — which is the check.
+ *
+ * ⛓⛓ **THE QUEUE IS UNTRACKED SINCE Q1** (⚖ user 2026-09-14): it lives in the
+ * gitignored docs tree, so a CI checkout or a linked worktree does not carry
+ * it. Every reader tolerates its absence by name — `deriveFromGit` only
+ * reports a missing block when the file exists, `check-slice-records` SKIPs
+ * check (1), `record-slice` SKIPs its queue write — and asserts as before
+ * where it is present. ⛓ Untracked also means `rowInputKey`'s path-literal
+ * rule (tracked files only) no longer keys any row on the queue's bytes.
  */
-export const TRACKED_DOC = 'docs/json/developer/procgen/seedling-bot.md';
-export const QUEUE_DOC = 'CC/docs/plans/fable-to-opus-handoff-2026-07.md';
+export const TRACKED_DOC = 'docs/json/developer/procgen/seedling-bot-log.md';
+/**
+ * The paths the tracked record has lived at, newest first. The build log was
+ * split out of `seedling-bot.md` by the procgen docs cleanup (2026-09-28), so a
+ * heading's INTRODUCING commit is found by searching both — `git log -S` over
+ * the new path alone would name the split commit for every slice.
+ */
+export const TRACKED_DOC_HISTORY = Object.freeze([TRACKED_DOC, 'docs/json/developer/procgen/seedling-bot.md']);
+/**
+ * ⛓ The untracked cross-arc queue, NAMED BY THE CALLER: `SLICE_QUEUE_DOC`
+ * (relative to the repository root, or absolute). Unset means "no queue on this
+ * machine" — check (1) SKIPs and `record-slice` writes nothing there. ⛔ No
+ * default: a tracked tool never hard-codes a path into the gitignored planning
+ * tree.
+ */
+export const QUEUE_DOC = process.env.SLICE_QUEUE_DOC || null;
+/** @returns {string|null} the queue's absolute path under `repo`, or null when none is named */
+export const queueDocPath = (repo) => (QUEUE_DOC ? resolve(repo, QUEUE_DOC) : null);
 /** ⛓ The artifact ⚖ 22 requires in the SAME commit as a procgen-doc edit. */
 export const DOCS_INDEX = 'frontend/modules/procgenDocs/generated/docsIndex.js';
 /** ⛓ The tape directory ⚖ 40's "NO TAPE MOVED" is a diff over. */
@@ -385,9 +409,9 @@ export function landedIn(lines, section) {
                 /**
                  * ⛓⛓⛓ **THE ROW ALREADY DECLARES WHEN IT IS NOT THIS REPO'S
                  * COMMIT, AND THE GATE MUST READ THAT RATHER THAN FAIL ON IT.**
-                 * Measured over the kickoff: §46.7 names `` `~/CC/seedling`
-                 * `d4f1f37` `` and `` submodule `7aaaa0a` `` — two commits in
-                 * two OTHER repositories, each labelled in its own cell — and
+                 * Measured over the kickoff: §46.7 names the seedling fork's
+                 * `d4f1f37` behind a home-relative checkout path, and
+                 * `` submodule `7aaaa0a` `` — two commits in two OTHER repositories, each labelled in its own cell — and
                  * §49 marks five SHAs `*` under a footnote reading *"pre-rebase
                  * SHAs; the rebase onto `394ced764` was clean"*. A gate that
                  * failed on those would be reporting, as defects, two things
@@ -415,6 +439,61 @@ const git = (repo, args) => {
     }
 };
 const ok = (v) => typeof v === 'string';
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛔ CAN THIS CLONE BE ASKED THE QUESTION AT ALL?
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓⛓⛓ **A DEPTH-1 CHECKOUT CANNOT BE ASKED THE SLICE-RECORDS QUESTION, AND
+ * MUST SAY SO INSTEAD OF ANSWERING A DIFFERENT ONE** (S4b (2), ⚖ 72; trap
+ * 1058). The model is `check-seedling-full-tier-owed.mjs`, which refuses by
+ * name when its baseline commit is not in the clone.
+ *
+ * ⛔ MEASURED, BOTH SIDES, at `e4bb64900`: `git clone --depth 1` of this
+ * repository and `check-slice-records.mjs` in it reads **42 PASS / 24 FAIL**
+ * — byte-for-byte the number CI has published at every head — against the
+ * box's `73/0/37` at the SAME TREE. Every one of those 66 rows is about the
+ * wrong commit:
+ *
+ *   · the convention's beginning is `min(commit date)` over the headings that
+ *     have a queue block, and in a shallow clone `git log -S` resolves EVERY
+ *     heading to the graft, i.e. HEAD — so the boundary IS the head under
+ *     test, all 33 headings are "at or after" it, and the 24 that legitimately
+ *     predate the convention fail;
+ *   · ⚖ 22 then reads the graft's `--name-only`, which for a root commit is
+ *     the WHOLE TREE — so every heading "carries the docsIndex regen" and 33
+ *     rows pass for a reason that has nothing to do with their commits;
+ *   · and the trap citations vanish entirely: `git show` of the graft exceeds
+ *     the reader's buffer, so `trapsCitedIn` is handed an empty diff and the
+ *     check contributes NO rows at all. A silent zero, in the one place this
+ *     gate's docblock already refuses one.
+ *
+ * ⛓ S4's `@ci-shallow` declaration keeps the ROW honest — the bank never
+ * quotes a depth-1 answer — and is NOT this. The two layers are both correct
+ * and neither replaces the other: the declaration governs what the bank may
+ * quote; this governs what the gate may say.
+ *
+ * ⛔ THE TEST IS THE CLONE'S OWN, not a symptom. `--is-shallow-repository` is
+ * the one question whose answer names the cause; inferring shallowness from
+ * "the boundary came out equal to HEAD" would be a detector that also fires on
+ * a legitimate tree whose oldest block IS the head.
+ *
+ * @returns {{name: string, detail: string}|null} null when the clone carries
+ *   the history — a refusal, with its reason, when it does not.
+ */
+export function shallowRefusal({ repo = REPO } = {}) {
+    if (git(repo, ['rev-parse', '--is-shallow-repository']) !== 'true') return null;
+    return {
+        name: 'this is a SHALLOW CLONE and every verdict here is about history',
+        detail: 'the convention\'s start commit is `min(commit date)` over the headings that '
+            + 'have a queue block, and a depth-1 checkout\'s earliest commit is HEAD ITSELF — '
+            + 'so the boundary collapses onto the head under test, ⚖ 22 reads the graft\'s '
+            + 'whole-tree diff as every heading\'s introducing commit, and the trap citations '
+            + 'read an empty diff. ⛓ Measured: `42/24` here against `73/0/37` at the SAME '
+            + 'tree on a full clone. ⇒ clone with history (`fetch-depth: 0`) to ask it',
+    };
+}
 
 /**
  * Everything git can answer about a fold, at `head`.
@@ -488,7 +567,7 @@ export function deriveFromGit(parsed, { repo = REPO, head = null } = {}) {
         if (at >= 0) {
             tracked.line = at + 1;
             tracked.heading = docLines[at];
-            const introduced = git(repo, ['log', '--format=%h', '-S', headingPrefix, '--', TRACKED_DOC]);
+            const introduced = git(repo, ['log', '--format=%h', '-S', headingPrefix, '--', ...TRACKED_DOC_HISTORY]);
             const sha = ok(introduced) ? introduced.split('\n').filter(Boolean).pop() ?? null : null;
             tracked.commit = sha;
             if (sha) {
@@ -506,9 +585,9 @@ export function deriveFromGit(parsed, { repo = REPO, head = null } = {}) {
 
     /* ── the queue block ─────────────────────────────────────────────── */
     const queuePrefix = `**⇒ ${parsed.slice} CLOSED`;
-    const queuePath = join(repo, QUEUE_DOC);
+    const queuePath = queueDocPath(repo);
     let queue = { prefix: queuePrefix, line: null };
-    if (existsSync(queuePath)) {
+    if (queuePath && existsSync(queuePath)) {
         const qLines = readFileSync(queuePath, 'utf8').split('\n');
         const at = qLines.findIndex((l) => l.startsWith(queuePrefix));
         if (at >= 0) queue.line = at + 1;

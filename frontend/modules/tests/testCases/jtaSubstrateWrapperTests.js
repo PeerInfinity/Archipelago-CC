@@ -33,11 +33,13 @@
  */
 
 import { registerTest } from '../testRegistry.js';
+import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { JTA_PERK_ITEM_NAMES } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../../procgenCore/playbackEvents.js';
 import {
     JTA_TEST_PRESET_PATH,
     JTA_TEST_REGION,
@@ -48,6 +50,7 @@ import {
     JTA_LOCTEST_PERK_LOCATION,
     JTA_LOCTEST_PERK_ITEM,
     JTA_LOCTEST_PERK_TASK_ID,
+    JTA_LOCTEST_TRAVEL_TASK_ID,
     waitForJtaActive,
     moveToRegion,
     resetJtaSaveAndReload,
@@ -996,6 +999,153 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });
 
+/**
+ * The Playback Bot's walk to a JtA LOCATION (a zone task), on the
+ * jta_locations_test preset. Before 2026-10-11 the bridge accepted only exit
+ * walks and ignored a location walk without a word, so the bot waited forever
+ * on the first JtA location of a procgen world.
+ *
+ * Legs: a location of ANOTHER zone, and a target kind jta has no notion of,
+ * are each refused at once through `playback:walkFailed` (the bot's terminal
+ * status); a location of the loaded zone switches the zone's own automation on
+ * (the bridge's 'activate' policy), the automation plays the zone until the
+ * target is checked, and the walk then ends — the automation mode the player
+ * had comes back. The bot drives no task itself, so the leg never calls
+ * performTask: only energy is topped up, so affordability is not under test.
+ */
+async function botWalkToLocation(testController) {
+    testController.log('Loading jta_locations_test preset…');
+    await testController.loadRulesFromFile(JTA_LOCTEST_PRESET_PATH);
+    await testController.stateManager.pingWorker('after-rules-load', 3000);
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
+    moveToRegion(JTA_LOCTEST_REGION, JTA_LOCTEST_START_REGION);
+    if (!await waitForJtaActive(testController)) return testController.getOverallResult();
+
+    // Fresh game (the substrate save slot is shared across a suite run).
+    try {
+        getJtaIframe()?.contentWindow?.localStorage?.removeItem('incrementalGameSave_substrate');
+    } catch { /* same-origin here */ }
+    getJtaIframe()?.contentWindow?.location?.reload();
+    if (!await waitForJtaActive(testController)) return testController.getOverallResult();
+
+    const controller = substrateRegistry.get('jta')?.getPlaybackController?.();
+    testController.assertEqual('jta PlaybackController present', true, !!controller?.walkTo);
+    if (!controller?.walkTo) return testController.getOverallResult();
+
+    const failures = [];
+    const onFailed = (data) => { failures.push(data); };
+    testController.eventBus.subscribe(PLAYBACK_WALK_FAILED_EVENT, onFailed, 'jta-walkto-location-test');
+
+    // The perk location's check must pass the loop-mode gate: park a Manual
+    // block in the zone (the jta-location-check-and-perk-grant precedent).
+    const parkHandle = await parkManualBlockInRegion(
+        testController, JTA_LOCTEST_REGION, 'region_1_0', 'exit_E');
+    testController.assertEqual('parked a Manual block in the zone region', true, !!parkHandle);
+    if (!parkHandle) {
+        testController.eventBus.unsubscribe(PLAYBACK_WALK_FAILED_EVENT, onFailed, 'jta-walkto-location-test');
+        return testController.getOverallResult();
+    }
+    const win = await waitForJtaActive(testController);
+    const savedNoReset = parkHandle.gs.noManaDepletionReset;
+    parkHandle.gs.noManaDepletionReset = true;
+    try {
+        // Leg 1 — another zone's location: refused at once, by name.
+        const otherZone = 'region_1_0__20';
+        controller.walkTo({ kind: 'location', name: otherZone });
+        const refused = await eventually(testController,
+            () => failures.some((f) => f?.target?.name === otherZone),
+            `walk to ${otherZone} refused`, 5000, 100);
+        testController.assertEqual('a location of another zone is refused through playback:walkFailed',
+            true, refused);
+
+        // Leg 2 — a tile: jta has none.
+        controller.walkTo({ kind: 'tile', x: 1, y: 1 });
+        const tileRefused = await eventually(testController,
+            () => failures.some((f) => f?.target?.kind === 'tile'),
+            'walk to a tile refused', 5000, 100);
+        testController.assertEqual('a tile target is refused through playback:walkFailed', true, tileRefused);
+
+        // Leg 3 — the loaded zone's perk location: automation plays the zone
+        // until the target is checked, then the walk ends.
+        // Started the way Loops starts a loop's walk: after a `stop` (which
+        // pauses the clock) in the region already loaded — no loadRegion
+        // resumes it, so the walk must (jta-loop-mode A). The player's
+        // Pause on Block becomes Skip for the walk (D) and comes back after.
+        const modeBefore = win.getAutomationMode?.();
+        const skipBefore = win.setAutomationSkipBlocked?.(false);
+        controller.stop();
+        const paused = await eventually(testController,
+            () => win.isGameLoopPaused?.() === true, 'stop paused the clock', 5000, 50);
+        testController.assertEqual('stop pauses the game clock', true, paused);
+        controller.walkTo({ kind: 'location', name: JTA_LOCTEST_PERK_LOCATION });
+        const armed = await eventually(testController,
+            () => win.getAutomationMode?.() === 0, 'automation switched on for the walk', 5000, 50);
+        testController.assertEqual('the location walk switches the zone\'s automation on', true, armed);
+        testController.assertEqual('a walk in the loaded region resumes the paused clock', false,
+            win.isGameLoopPaused?.());
+        testController.assertEqual('the walk runs Skip on Block', true, win.getAutomationSkipBlocked?.());
+        const checked = await eventually(testController, () => {
+            if (snapshotHasLocation(testController.stateManager.getSnapshot(), JTA_LOCTEST_PERK_LOCATION)) {
+                return true;
+            }
+            win.setEnergy(1e9);
+            pumpTicks(win);
+            return false;
+        }, `walk target ${JTA_LOCTEST_PERK_LOCATION} checked`, 60000, 20);
+        testController.assertEqual('the zone\'s automation plays the target to its check', true, checked);
+        const ended = await eventually(testController,
+            () => win.getAutomationMode?.() === modeBefore,
+            'the walk ended (automation mode restored)', 5000, 50);
+        testController.assertEqual('the walk ends on its check (the player\'s automation mode is back)',
+            true, ended);
+        testController.assertEqual('the player\'s Pause on Block is back when the walk ends', false,
+            win.getAutomationSkipBlocked?.());
+        win.setAutomationSkipBlocked?.(skipBefore);
+        testController.assertEqual('the in-zone walk was not refused', false,
+            failures.some((f) => f?.target?.name === JTA_LOCTEST_PERK_LOCATION));
+
+        // Leg 4 — out through the parked block's exit: the zone's TRAVEL task
+        // is what crosses it, and its check must still land. The fork fires
+        // the travel callback (→ the departing regionMove, which advances the
+        // parked block) BEFORE its general completion callback, so a check
+        // sent from the latter reaches the gate after live play has left the
+        // region and is refused. The bridge reports it ahead of the move.
+        const travelLocation = `${JTA_LOCTEST_REGION}__${JTA_LOCTEST_TRAVEL_TASK_ID}`;
+        controller.walkTo({ kind: 'exit', name: 'exit_E' });
+        const crossed = await eventually(testController, () => {
+            if (readCurrentRegion() === 'region_1_0') return true;
+            win.setEnergy(1e9);
+            pumpTicks(win);
+            return false;
+        }, 'the exit walk crossed into region_1_0', 60000, 20);
+        testController.assertEqual('the exit walk crossed out of the zone', true, crossed);
+        const travelChecked = crossed && await eventually(testController,
+            () => snapshotHasLocation(testController.stateManager.getSnapshot(), travelLocation),
+            `Travel location ${travelLocation} checked`, 5000, 50);
+        testController.assertEqual(
+            `the Travel task's location ${travelLocation} is checked although its completion crossed the exit`,
+            true, !!travelChecked);
+    } finally {
+        testController.eventBus.unsubscribe(PLAYBACK_WALK_FAILED_EVENT, onFailed, 'jta-walkto-location-test');
+        parkHandle.gs.noManaDepletionReset = savedNoReset;
+        unparkManualBlock(parkHandle);
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'jta-bot-walkto-location',
+    name: 'JtA: a walk to a zone location plays the zone to its check; other targets are refused',
+    description: 'Loads jta_locations_test. A walk to another zone\'s location and a walk to a tile are '
+               + 'refused at once through playback:walkFailed; a walk to the loaded zone\'s perk location '
+               + 'switches the zone\'s own automation on, the location is checked, and the walk ends '
+               + '(the automation mode the player had comes back). An exit walk out of the zone then '
+               + 'checks the zone\'s Travel location although its completion is what crosses the exit.',
+    testFunction: botWalkToLocation,
+    category: 'JtA substrate',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ---------------------------------------------------------------------------
 // Prestige grant semantics (2026-07-09)
 // ---------------------------------------------------------------------------
@@ -1602,7 +1752,7 @@ registerTest({
                + 'jtaQueueEngine executor and crosses the zone boundary again. Also '
                + 'asserts the starting-energy bonus raises the shared pool the '
                + 'recorded run is played against (energyBonusSync).',
-    testFunction: recordPlaybackCrossesZoneBoundary,
+    testFunction: restoresSavedQueues(recordPlaybackCrossesZoneBoundary),
     category: 'JtA substrate',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

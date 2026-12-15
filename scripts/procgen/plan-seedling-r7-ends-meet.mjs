@@ -3,7 +3,7 @@
  * plan-seedling-r7-ends-meet — AUTHOR the toy chain's tapes, from the walk
  * and from the GAME's own latch. R7 slice 2.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §3.1/§3.2, §4
+ * Brief: the R7 kickoff §3.1/§3.2, §4
  * slice 2 ("the ENDS-MEET upgrade proven on a two-segment toy chain").
  * Chain data: `frontend/modules/seedlingDemo/playthroughWalk.js`.
  *
@@ -35,7 +35,7 @@
  * that declaration rather than of the page. Without it `--check` could
  * never pass and the chain could never be committed.
  *
- * Run (dev server on :8000, wasm staged):
+ * Run (dev server on `SEEDLING_PORT`, default 8000, wasm staged):
  *   node scripts/procgen/plan-seedling-r7-ends-meet.mjs            # write
  *   node scripts/procgen/plan-seedling-r7-ends-meet.mjs --check    # verify
  */
@@ -46,8 +46,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { committedTick0, tick0ParseFields, despawnField, tick0Field }
     from './tick0Carry.js';
+import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
 import { emitSegments, SEGMENTS_FLAG } from './producerSegments.js';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { driveProgressLine } from './driveProgressLine.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7); ⚖ 62 at 12j — **THE BOX LOCK.** This instrument drives
@@ -77,9 +79,18 @@ if (!process.argv.includes(SEGMENTS_FLAG)) {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+/**
+ * ⛓ SEEDLING HAMMER HK — the page on `SEEDLING_PORT`, as `derive-seedling-tick0`
+ * spells it. This producer spelled `:8000` inline, so on a box whose server sat on
+ * another port `latchOf`'s `page.goto` threw ERR_CONNECTION_REFUSED before any
+ * game check — read as "throws in `latchOf`" in the dash-shape D2 census. Measured
+ * at that census's base `dab1994e58`: green with a server on :8000, the throw
+ * without one. No model or solver moved.
+ */
+const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
+const PAGE_URL = `http://localhost:${PAGE_PORT}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const TAPES = join(REPO, 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'tapes');
 
 const CHECK = process.argv.includes('--check');
@@ -222,13 +233,7 @@ async function waitFor(page, desc, fn, timeoutMs = 3600000) {
 }
 
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu',
-        '--ignore-gpu-blocklist',
-        '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader',
-        '--no-sandbox',
-    ],
+    args: HEADLESS_WEBGPU_ARGS,
 });
 
 async function latchOf(label, tapeObj) {
@@ -258,8 +263,13 @@ async function latchOf(label, tapeObj) {
         // and ⚖ ruling 8's block was quoting an md5 that moved with machine
         // load (R9 slice 9 §18.11, fixed here in slice 9b). The line still
         // prints on the RECORD path, where it is progress rather than a claim.
-        console.log(`    drove ${label}: ${drained.ticks.length} observations, `
-            + `${status.dead_frames} dead${CHECK ? '' : `, ${((Date.now() - t0) / 1000).toFixed(0)}s`}`);
+        // ⛓ SEEDLING HAMMER ENDS-MEET-DIGEST — and the DEAD-FRAME COUNT is
+        // not printed under `--check` either: it is 37 or 38 with the page's
+        // boot phase (the digest's 4b4cacff/f1675cfc flip), see the helper.
+        console.log(driveProgressLine({
+            label, observations: drained.ticks.length, deadFrames: status.dead_frames,
+            ms: Date.now() - t0, check: CHECK,
+        }));
         return { seam, ticks: drained.ticks, status };
     } finally {
         await page.close();

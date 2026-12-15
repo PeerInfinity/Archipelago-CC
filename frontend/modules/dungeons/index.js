@@ -1,5 +1,9 @@
 import { DungeonUI } from './dungeonUI.js';
-import eventBus from '../../app/core/eventBus.js';
+import eventBus, { subscribeWithReplay } from '../../app/core/eventBus.js';
+import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { isSmallPreset } from '../../app/layout/layoutPresetChoice.js';
+import { createDungeonsTabFollower } from './dungeonsTabFollower.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -15,9 +19,11 @@ export const moduleInfo = {
   name: 'dungeons',
   title: 'Dungeons',
   componentType: 'dungeonsPanel',
+  docs: 'docs/json/user/modules/dungeons.md',
   icon: '🏰',
   column: 3, // Right column
-  description: 'Dungeons display panel.',
+  category: 'Tracker Panels',
+  description: 'Each dungeon\'s regions and boss defeat rules, colored by the items you have; click a region to jump to it.',
   requires: ['stateManager', 'commonUI'],
 };
 
@@ -75,7 +81,23 @@ export function register(registrationApi) {
   dungeonsModule.register(registrationApi);
 }
 
+// The Dungeons tab follows the loaded world: open on a world with dungeons, closed on one without, on a small
+// preset only (dungeonsTabFollower.js; ⚖ the maintainer 2026-12-13).
+export const dungeonsTabFollower = createDungeonsTabFollower({
+  getOpener: () => getPanelOpener(),
+  getStaticData: () => stateManager.getStaticData?.() ?? null,
+  isActive: () => typeof window !== 'undefined' && isSmallPreset(window.G_layoutPresetChoice?.id),
+});
+
 export function initialize(moduleId, priorityIndex, initializationApi) {
   _moduleEventBus = initializationApi.getEventBus();
   dungeonsModule.initialize(initializationApi);
+  const bus = _moduleEventBus;
+  subscribeWithReplay(bus, 'stateManager:rulesLoaded', () => {
+    whenPanelsCanOpen(() => {
+      dungeonsTabFollower.onRulesLoaded().then((action) => {
+        log('info', `Rules loaded: Dungeons tab ${action}.`);
+      }, (error) => log('warn', 'Could not open or close the Dungeons tab:', error));
+    }, (handler) => subscribeWithReplay(bus, 'app:readyForUiDataLoad', handler));
+  });
 }

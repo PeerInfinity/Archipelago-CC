@@ -6,7 +6,7 @@
  * the first one the PLAYER makes — so it is also the first per-visit body
  * whose existence a tape is responsible for.
  *
- * Brief: `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §4 slice 2 item 2,
+ * Brief: the R6 kickoff §4 slice 2 item 2,
  * §2.3 and §8.16. Source, read at first hand on fork `bot` @ `a9f84ab`:
  * `Projectiles/WandShot.as` (whole class), `Mobile.as:17,31-45,60-72,84-115`,
  * `Enemies/Enemy.as:141-209` (`hit`, `startDeath`, `dieEffects`),
@@ -134,6 +134,7 @@ import { SCREEN_H, SCREEN_W } from './camera.js';
 import { MOBILE_DEATH_FADE } from './enemyDamage.js';
 import { rect } from './levelWorld.js';
 import { magicalLockOpens } from './magicalLock.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class WandShotError extends Error {
     constructor(message) { super(message); this.name = 'WandShotError'; }
@@ -150,7 +151,7 @@ const toInt = (n) => {
 };
 
 /** `Scenery/Tile.w`. */
-const TILE_W = 16;
+const TILE_W = PROFILE.tileW;
 
 /**
  * The class's constants, verbatim. Every one is a literal, a

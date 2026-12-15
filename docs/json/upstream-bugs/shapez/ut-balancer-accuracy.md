@@ -1,5 +1,7 @@
 # [shapez] UT Regeneration Forces early_balancer_tunnel_and_trash to 0
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/shapez/__init__.py:172-173` (ArchipelagoMW/Archipelago main) still sets `early_balancer_tunnel_and_trash.value = 0` in UT regen. Not reported upstream.
+
 **Status:** Fixed in fork
 
 **Files:** `worlds/shapez/__init__.py`

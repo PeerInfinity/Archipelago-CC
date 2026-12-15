@@ -9,10 +9,11 @@
  * what a fold should say on the other four surfaces, and — under `--write` —
  * places the three it can place.
  *
- * ⛔⛔ **THE KICKOFF PATH IS AN ARGUMENT AND NEVER A CONSTANT.** `NewDocs/` is
- * gitignored by design and is not in a linked worktree at all; a repository
- * file that named it would be a repository file about something the repository
- * cannot see.
+ * ⛔⛔ **THE KICKOFF PATH IS AN ARGUMENT AND NEVER A CONSTANT.** The planning
+ * tree is gitignored by design and is not in a linked worktree at all, so a
+ * kickoff is the caller's to name — and so is the untracked cross-arc queue
+ * (`SLICE_QUEUE_DOC`, see `sliceRecords.QUEUE_DOC`). Tracked files never name a
+ * path in that tree, not even as a default.
  *
  * ⛔ **THIS TOOL NEVER EDITS THE RECORD.** It reads §N, derives, and reports
  * disagreements as FINDINGS (`generate-procgen-reference`'s rule, same reason).
@@ -68,7 +69,7 @@ import { join } from 'node:path';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import {
-    INDEX_FILE, LADDER_FILE, LADDER_FROZEN_AT, QUEUE_DOC, R9_FILE, REPO,
+    INDEX_FILE, LADDER_FILE, LADDER_FROZEN_AT, QUEUE_DOC, queueDocPath, R9_FILE, REPO,
     TRACKED_DOC, TRAPS_DIR,
     deriveFromGit, factLines, memoryDir, memoryTrapBullet, parseSection,
 } from './sliceRecords.js';
@@ -166,7 +167,7 @@ const CAL = [
     },
     {
         surface: 'queue header',
-        file: () => join(REPO, QUEUE_DOC),
+        file: () => queueDocPath(REPO) ?? '(SLICE_QUEUE_DOC unset)',
         find: (lines, slice) => lines.find((l) => l.startsWith('**⇒ ')
             && new RegExp(`\\b${slice}\\b`).test(l) && /\b(CLOSED|SHIPPED)\b/.test(l)),
     },
@@ -188,7 +189,15 @@ const FIELD_RE = {
     date: /\b(\d{4}-\d{2}-\d{2})\b/,
     section: /(?:as-built(?: kickoff)?|kickoff)\s*(?:§|\*\*§)(\d+)/i,
     head: /`main`\s*=?\s*@?\*{0,2}`([0-9a-f]{7,40})`/,
-    traps: /traps?\s*\*{0,2}(\d{3})(?:\s*[–-]\s*(\d{3}))?/i,
+    /**
+     * ⛔ THREE **OR FOUR** DIGITS. The ladder crossed 999 during R9 and this
+     * pattern did not: against a bullet reading `traps 1016–1018` a `\d{3}`
+     * matched the PREFIX `101` and the calibration reported a disagreement
+     * with the hand line that the hand line did not have — the tool
+     * mis-reading its own subject and blaming the human. Measured on SG2's
+     * close; every slice from trap 1000 onward had the same wrong reading.
+     */
+    traps: /traps?\s*\*{0,2}(\d{3,4})(?:\s*[–-]\s*(\d{3,4}))?/i,
 };
 
 function calibrate(parsed, lines, memory) {
@@ -313,7 +322,8 @@ export function main() {
     const section = arg('section');
     if (!kickoff || !section) {
         console.log('record-slice: --kickoff=<path> and --section=<N> are required '
-            + '(the kickoff path is an ARGUMENT — this repository never names `NewDocs/`)');
+            + '(the kickoff path is an ARGUMENT — a kickoff is an untracked planning record, '
+            + 'so tracked docs never cite it and no tool holds its path as a constant)');
         process.exit(1);
     }
     if (!existsSync(kickoff)) {
@@ -416,10 +426,14 @@ export function main() {
         /* ⛓ the queue header — inserted ONLY if absent; the body stays a human's. */
         if (!doQueue) {
             console.log('SKIP  the queue (--only=memory)');
+        } else if (!queueDocPath(REPO) || !existsSync(queueDocPath(REPO))) {
+            /* ⛓ Q1: the queue is an untracked record; a tree without it gets no write (and
+             * `writes` is only counted — nothing here stages, so no ignored path is ever staged). */
+            console.log(`SKIP  the queue doc is not on this machine (${QUEUE_DOC ? `\`${QUEUE_DOC}\`, untracked` : 'SLICE_QUEUE_DOC unset'})`);
         } else if (derived.queue.line) {
             console.log(`SKIP  ${QUEUE_DOC} already has a block at :${derived.queue.line}`);
         } else {
-            const q = join(REPO, QUEUE_DOC);
+            const q = queueDocPath(REPO);
             const at = insertionPoint(readFileSync(q, 'utf8').split('\n'));
             const qLines = readFileSync(q, 'utf8').split('\n');
             qLines.splice(at, 0, '', lines.queueHeader);

@@ -2,8 +2,8 @@
  * mazeRoom/procgenMaze — THE MAZE BINDINGS: the second substrate on the
  * procgen loop.
  *
- * CONSTRUCTIVE-MODE arc, slice 2 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.2). ⚖ Ruling 3: *"maze first, as the SECOND SUBSTRATE ON THE
+ * CONSTRUCTIVE-MODE arc, slice 2 (the constructive-mode kickoff
+ * §3.2). ⚖ Ruling 3: *"maze first, as the SECOND SUBSTRATE ON THE
  * ONE LOOP"* — ⛔ not a maze-local re-implementation of it. This file is the
  * mirror of `seedlingDemo/procgenSeedling.js`: `procgenCore/levelGenerator.js`
  * imports nothing, and this file imports everything the maze needs and hands
@@ -88,10 +88,11 @@ import { reach } from '../shared/simulatorCore.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import {
     TILE_FLOOR, TILE_WALL, bfsSolver, clearItem, clearObstacle, createState, createWorld,
-    detectStepEvents, getItem, getObstacle, getTile, serializeMazeEntities, setBlock, setButton,
-    setItem, setObstacle, setTile, step,
+    checkActionLib, deserializeMazeWorld, detectStepEvents, getItem, getObstacle, getTile, serializeMazeEntities,
+    setBlock, setButton, setItem, setObstacle, setTile, step,
 } from './mazeRoomEngine.js';
 import { rngFor } from './procgenRng.js';
+import { tileKindsList, withTileKinds } from './mazeTileKinds.js';
 
 export class ProcgenMazeError extends Error {
     constructor(message) {
@@ -133,6 +134,13 @@ export const MAZE_REQUIRE_REFUSALS = Object.freeze([
 ]);
 
 /**
+ * The `ELEMENT_TABLE` heads the maze can build (maze.md § The first element).
+ * The table is shared with Seedling; every other head refuses as
+ * `the-element-is-not-a-maze-element`.
+ */
+export const MAZE_ELEMENT_HEADS = Object.freeze(['guard']);
+
+/**
  * ⛓⛓⛓ **THE CENSUS KEY FOR THIS MODULE** — every refusal name
  * `procgenMaze.js` can raise, the directive's five included (PROCGEN DOCS ·
  * P5).
@@ -147,6 +155,7 @@ export const MAZE_REQUIRE_REFUSALS = Object.freeze([
  */
 export const MAZE_REFUSALS = Object.freeze([
     ...MAZE_REQUIRE_REFUSALS,
+    'the-element-is-not-a-maze-element',
     'no-area-holds-this-symbol',
     'no-site-fits-this-room',
     'the-cell-beyond-the-guard-door-is-not-floor',
@@ -238,6 +247,8 @@ export function cloneWorld(world) {
          */
         blocks: new Map(world.blocks ?? []),
         buttons: new Map(world.buttons ?? []),
+        // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, copied (a spread would share the Map), and only when present.
+        ...(world.tileKinds ? { tileKinds: new Map(world.tileKinds) } : {}),
     };
     delete next._exitsByPos;
     return next;
@@ -329,6 +340,10 @@ export function serializeMazeLevel(world) {
      * said "nothing calls it yet"; this is the caller.
      */
     Object.assign(out, serializeMazeEntities(world));
+    // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, OMITTED when there are none (so `worldsEqual` sees a placed or
+    //   removed kind, and a level without one is byte-identical).
+    const tileKinds = tileKindsList(world);
+    if (tileKinds) out.tileKinds = tileKinds;
     return out;
 }
 
@@ -443,7 +458,43 @@ export function deserializeMazeLevel(payload) {
     `"buttonLib" must be an object of per-instance entries when present, got `
         + `${JSON.stringify(payload.buttonLib)}`);
     if (payload.buttonLib) world.buttonLib = { ...world.buttonLib, ...payload.buttonLib };
+    // ⛓ ITEM ACTIONS — `serializeMazeEntities` writes `action_lib` only when the
+    // world has one; the engine's one checker reads it back (absent → `{}`).
+    world.actionLib = checkActionLib(payload.action_lib, 'deserializeMazeLevel');
+    adoptEngineEntities(world, payload);
+    // ⛓ TILE-3 — and its placed tile kinds, checked against its own grid (`mazeTileKinds.withTileKinds`).
+    withTileKinds(world, payload);
     return world;
+}
+
+/**
+ * ⛓⛓ MAZE CONVERTED LOAD — **THE ENTITY FIELDS ONLY THE ENGINE READS, READ BY THE ENGINE.**
+ *
+ * `serializeMazeLevel` writes the engine's `serializeMazeEntities`, which emits these fields when a world has them
+ * (a Seedling-converted room does: arrow traps, entry gates, block sinks, block kinds, pulls, pulsers). The reader
+ * above used to read only the lab's own (blocks, buttons, buttonLib, action_lib) and DROPPED the rest, so a converted
+ * room lost its traps on LOAD and a save of it was not a fixed point.
+ *
+ * ⛔ No parallel copy of the engine's field logic: when a payload carries any of them, the engine's own reader
+ * (`deserializeMazeWorld`) reads the payload and its world's entity fields are adopted. A payload with none of them
+ * (every generator and lab payload) takes no new path, so it loads exactly as before. `obstacleLib` entries are not
+ * touched here: they ride through opaquely, as above, and the engine validates them in its own terms.
+ *
+ * `mazeConvertedLoad.test.js` holds the two readers to agree on `serializeMazeEntities` for every room of the
+ * Seedling-converted preset, so a field the engine learns later turns that row red instead of being dropped.
+ */
+export const ENGINE_ENTITY_FIELDS = Object.freeze(['block_lib', 'traps', 'entry_gates', 'block_sinks', 'pulls', 'pulsers']);
+const ENGINE_WORLD_FIELDS = ['blockLib', 'blocks', 'traps', 'trapLib', 'trapLanes', 'entryGates', 'blockSinks', 'pulls', 'pulsers'];
+
+function adoptEngineEntities(world, payload) {
+    if (!ENGINE_ENTITY_FIELDS.some((f) => payload[f] !== undefined)) return;
+    let engine;
+    try {
+        engine = deserializeMazeWorld(payload, { baseObstacleLib: DEFAULT_OBSTACLES, baseItemLib: DEFAULT_ITEMS });
+    } catch (e) {
+        fail(`procgenMaze: this is not a maze level payload — ${e.message}.`);
+    }
+    for (const f of ENGINE_WORLD_FIELDS) if (engine[f] !== undefined) world[f] = engine[f];
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1555,7 +1606,21 @@ export function mazeModel({
     const goalPos = { x: goalCell.tx, y: goalCell.ty };
     let elementPlan = null;
     let elementRefusal = null;
-    if (elementValues.name !== ELEMENTS_NONE) {
+    if (elementValues.name !== ELEMENTS_NONE
+        && !MAZE_ELEMENT_HEADS.includes(elementValues.name)) {
+        /**
+         * ⛔ A HEAD THE MAZE DOES NOT BIND is refused BY NAME, before anything
+         * is instantiated and with no draw spent. `ELEMENT_TABLE` is shared
+         * with Seedling, so `killgate` / `chamber` / … parse fine here; before
+         * this branch they fell through to the guard's sizing and refused as
+         * "a len=undefined gadget needs a NaNxNaN site".
+         */
+        elementRefusal = { reason: 'the-element-is-not-a-maze-element',
+            detail: `"${elementValues.name}" is a declared element, but the maze binds only `
+                + `[${MAZE_ELEMENT_HEADS.join(', ')}]; the other heads are Seedling's. `
+                + `Use --elements=${MAZE_ELEMENT_HEADS[0]} (or none) here, or build the `
+                + 'level on the Seedling substrate.' };
+    } else if (elementValues.name !== ELEMENTS_NONE) {
         const entry = ELEMENT_TABLE[elementValues.name];
         const drawsBefore = roomRng.draws;
         const concrete = entry.element.instantiate(roomRng,
@@ -2287,6 +2352,33 @@ export function mazeModel({
  */
 export const DEFAULT_MAZE_BUDGET = Object.freeze({ maxExpansions: 20000 });
 
+/**
+ * ⛓⛓⛓ **THE ONE START CONSTRUCTION** — dedup finding M1 (plan §16.1).
+ *
+ * `createState(world)` plus the items the player STARTS with, and nothing else.
+ * It was spelled out four times: the oracle's own `makeStart` (which called it
+ * twice, for the BFS and for the certifying replay), and `mazeLab.planFrames`
+ * and `mazeLab.planCells` on the lab page. Two of those literals boot the walk
+ * a solve is CERTIFIED by and two boot the walk the page DRAWS; the day they
+ * drift is the day the page animates a walk the oracle never certified — the
+ * two-cost-models shape at its smallest, which is why the oracle's own docblock
+ * already refused to write it twice.
+ *
+ * ⛔ The argument is a WORLD, not a lab state: this file is the substrate's and
+ * knows nothing about `mazeLab`'s state shape. The lab passes `state.record`
+ * and `state.palette?.items`.
+ *
+ * @param {object} world
+ * @param {Iterable<string>|null} [items] ids the player starts holding; `null`
+ *   (the default) is an empty inventory.
+ * @returns {object} a fresh engine state
+ */
+export function startStateFor(world, items = null) {
+    const s = createState(world);
+    for (const id of items ?? []) s.inventory.add(id);
+    return s;
+}
+
 export function assertMazeBudget(budget = DEFAULT_MAZE_BUDGET) {
     const b = { ...DEFAULT_MAZE_BUDGET, ...(budget ?? {}) };
     if (!Number.isInteger(b.maxExpansions) || b.maxExpansions <= 0) {
@@ -2335,13 +2427,11 @@ export function mazeOracle({ model, items = null, budget = DEFAULT_MAZE_BUDGET }
      * ⛔ ONE START CONSTRUCTION, CALLED TWICE. The BFS and the replay must begin
      * from the same state or the certification would be certifying a different
      * walk; a second literal here would be the two-cost-models shape at its
-     * smallest.
+     * smallest. ⛓ Since S1 the construction itself is `startStateFor` — the
+     * lab's `framesForActions` boots the SAME way, so the walk the page steps
+     * through starts where the certified one did (dedup M1).
      */
-    const makeStart = (world) => {
-        const s = createState(world);
-        for (const id of items ?? []) s.inventory.add(id);
-        return s;
-    };
+    const makeStart = (world) => startStateFor(world, items);
     const inventory = (world) => {
         const tiles = { walls: 0 };
         for (const t of world.tiles) if (t === TILE_WALL) tiles.walls += 1;

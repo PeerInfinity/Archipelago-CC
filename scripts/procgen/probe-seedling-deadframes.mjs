@@ -4,7 +4,7 @@
  * care about wall-clock?
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 0. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §2.1 and §3.2.
+ * the R5 kickoff §2.1 and §3.2.
  *
  * ── WHY R5 NEEDS A NUMBER HERE ────────────────────────────────────────
  *
@@ -74,10 +74,10 @@ takeBoxLockOrExit({ name: 'probe-seedling-deadframes.mjs', kind: 'windows' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const VERIFY = join(HERE, 'verify-seedling-bot-differential.mjs');
+const VERIFY = join(HERE, 'check-seedling-bot-differential.mjs');
 const TAPE_DIR = join(REPO, 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'tapes');
 const PAGE_URL = 'http://localhost:8000/frontend/modules/flashPanel/wasm/'
-    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c'}/game.html`;
+    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h'}/game.html`;
 const WIN_STAGE = '/mnt/c/playwright';
 const WIN_DRIVE = 'C:\\playwright';
 const PY = '/mnt/c/Windows/py.exe';

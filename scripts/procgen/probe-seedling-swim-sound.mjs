@@ -3,7 +3,7 @@
  * probe-seedling-swim-sound — is the swim speed a function of WALL CLOCK?
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 0. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §3.4 and §6.5.
+ * the R5 kickoff §3.4 and §6.5.
  *
  * ── THE QUESTION, AND WHY IT IS NOT ACADEMIC ──────────────────────────
  *
@@ -70,25 +70,31 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { headlessWebgpuArgs } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7); ⚖ 62 at 12j — **THE BOX LOCK.** This instrument drives
- * the machine (windows), so it takes the box before it starts and refuses BY
- * NAME if another instrument holds it — replacing a hand-relayed "BOX BUSY".
- * A run UNDER a holder (`gates.mjs`, `standing-values`,
+ * the machine, so it takes the box before it starts and refuses BY NAME if
+ * another instrument holds it — replacing a hand-relayed "BOX BUSY". A run
+ * UNDER a holder (`gates.mjs`, `standing-values`,
  * `rerecord-seedling-campaign`) recognises the holder's token and passes
  * through. `--wait-for-box=<sec>` queues instead of refusing.
+ *
+ * ⛓ F1 (2026-09-13) — the KIND follows the channel, as H2 made it in the six
+ * gates: the default run is headless (`browser`), `--win` drives the Windows
+ * path (`windows`). It said `windows` for both until now.
  */
 
 import { argvHelp } from './argvHelp.js';
 
 argvHelp(import.meta.url);
-takeBoxLockOrExit({ name: 'probe-seedling-swim-sound.mjs', kind: 'windows' });
+takeBoxLockOrExit({ name: 'probe-seedling-swim-sound.mjs',
+    kind: process.argv.includes('--win') ? 'windows' : 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const OUT = process.env.PROBE_OUT ?? '/tmp';
 
@@ -173,11 +179,7 @@ const TAPE = {
 };
 
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu', '--enable-features=Vulkan',
-        '--use-angle=swiftshader', '--use-vulkan=swiftshader',
-        '--enable-features=WebAssemblyExperimentalJSPI',
-    ],
+    args: headlessWebgpuArgs({ enableFeatures: ['WebAssemblyExperimentalJSPI'] }),
 });
 
 async function runOnce(label) {

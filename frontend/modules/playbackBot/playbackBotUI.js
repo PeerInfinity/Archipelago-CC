@@ -17,8 +17,23 @@
 
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
+import { returnToMenu } from '../procgenCore/restartWarp.js';
+import { creditsOfHop, eventPathFinder, gameStateEventsOf, isBreakStep } from '../procgenCore/eventRoute.js';
+import { evaluateRule } from '../shared/ruleEngine.js';
+import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { LoopModeRunner } from './loopModeRunner.js';
+import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
+import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
+import { routeEventsPlan } from './routeEvents.js';
+import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
+// ⚖ (Robert 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
+// bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
+export const BOT_STEP_GLYPH = '▶|';
+export const BOT_STEP_TITLE = 'Step: advance one move';
 // LS key for the click-intercept toggle. Persisted separately from
 // any per-session bot state because it's a settings-level switch
 // (off by default; matches the behaviour the plan specifies).
@@ -33,6 +48,31 @@ const LS_INTERCEPT_KEY = 'playbackBot_intercept';
 // mana) is a recorded FUTURE item, not built: it needs cost/benefit
 // modelling and its own slice.
 const LS_MAZE_COLLECT_KEY = 'playbackBot_mazeCollect';
+// ⛓ LOOP MODE — what a loop does when its task is not affordable yet (⚖ the user: a setting). loopDriver.js.
+const LS_MANA_STRATEGY_KEY = 'playbackBot_manaStrategy';
+// ⛓ TARGET SOURCE — what the bot checks next: the sphere log's order (default), or ANY reachable location, the
+// old Timer panel's behaviour (the `timer` module's TimerLogic does the picking and pacing; see `timer` below).
+const LS_TARGET_SOURCE_KEY = 'playbackBot_targetSource';
+// ⛓ DISCOVERY (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:26:21Z / 02:39:23Z) — `discovery` plays a world in
+// discovery mode from ONLY what the bot has found: the logic of discovered locations and exits, and its inventory. It
+// never reads the sphere log, the spoiler or an item placement (`discoveryPlanner.js` chooses; `_discoveryView` reads).
+export const TARGET_SOURCES = Object.freeze({ sphere: 'sphere', reachable: 'reachable', discovery: 'discovery' });
+const TARGET_SOURCE_LABELS = Object.freeze({
+    sphere: 'Sphere log, in order',
+    reachable: 'Any reachable location (timer)',
+    discovery: 'Discovery: only what it has found',
+});
+// ⛓ WALK ORDER (bot-route-chooser) — which sphere-log row the WALK loop goes to next (walkOrder.js): the listed order
+// (default — the walk loop's old code path, untouched), or the cheapest route by Restarts then region transitions.
+const LS_WALK_ORDER_KEY = 'playbackBot_walkOrder';
+// ⛓ ROUTE EVENTS (slice seedling-walk-route-events) — before a goal, walk to the game-state events the AP route collected
+// earlier that the goal's room reads (routeEvents.js). OFF by default ('true' = on): OFF, the walk is byte-identical.
+const LS_ROUTE_EVENTS_KEY = 'playbackBot_routeEvents';
+// ⛓ LOG REASONING (ActionNodes AN-3a, design §7) — a substrate's own loop plan (`loopBot.planLoop`) explains every
+// decision in lines: with this on they go to the log (`getLog()`) and the console. OFF by default ('true' = on); the
+// status line shows each loop's reason either way.
+const LS_LOG_REASONING_KEY = 'playbackBot_logReasoning';
+export { WALK_ORDERS };
 const COLLECT_NEVER = 'never';
 const COLLECT_ALWAYS = 'always';
 // Cap on how many dispatcher events to keep in the event log so the
@@ -81,12 +121,17 @@ export function buildLocationIndex(staticData) {
  *
  * Pure function — exported for testing.
  *
+ * ⛓ OBSTACLE EVENTS — `exclude` (a Set of location names) drops rows: the bot passes the slot's GAME-STATE events
+ * (`event_kind: 'game_state'`, a saved obstacle's flag). The sphere log orders them like pickups, but walking to one
+ * would break the obstacle EAGERLY: the game breaks it when a route passes through, or the route visits it first
+ * when it needs it (`procgenCore/eventRoute.js`), and the runtime's collector checks it on the game's flag.
+ *
  * Returns: [{ locationName, regionName, sphereIndex, fractionalIndex }, ...]
  *   sphereIndex / fractionalIndex are preserved verbatim so the bot's
  *   status line can show "Sphere 0.3 → ..." instead of just a queue
  *   index.
  */
-export function buildSphereQueue(sphereData, locationIndex) {
+export function buildSphereQueue(sphereData, locationIndex, { exclude = null } = {}) {
     const queue = [];
     if (!Array.isArray(sphereData)) return queue;
     if (!locationIndex || typeof locationIndex.get !== 'function') return queue;
@@ -94,6 +139,8 @@ export function buildSphereQueue(sphereData, locationIndex) {
         const locations = entry?.locations;
         if (!Array.isArray(locations)) continue;
         for (const locationName of locations) {
+            // ⛓ OBSTACLE EVENTS — a game-state event is never a queue row (break before first use, never eager).
+            if (exclude?.has(locationName)) continue;
             const regionName = locationIndex.get(locationName);
             if (!regionName) continue;
             queue.push({
@@ -130,6 +177,22 @@ export function formatSphereTag(entry) {
 // owned by PlaybackBotPanel; dispatcher receivers in playbackBot/index.js
 // reach it via `getActivePanel()?.getBot()`.
 
+
+/**
+ * ⛓ WAVE-6 CONSUMER — the words a NAMED STOP adds for an `arrival-inside-solid` the bot does not escape: what the
+ * refusal offered and why it was not taken (no Restart offer, `return_to_menu` off, or the entrance landed inside
+ * twice), and the other arrivals by AP exit.
+ */
+export function escapeStopWords(escape, region, flag) {
+    const solids = (escape?.solids ?? []).join(', ') || 'a solid';
+    const others = (escape?.arrivals ?? []).map((a) => a.exit);
+    const why = !escape?.restart ? 'the refusal offers no Restart'
+        : !flag ? 'the way out is the Menu\'s Restart, and this slot does not declare return_to_menu'
+            : 'the route landed inside it again after a Restart';
+    return `arrival-inside-solid: the player's box in ${region ?? '?'} is inside ${solids} and no walk leaves it; `
+        + `${why}${others.length ? `; other arrivals: ${others.join(', ')}` : ''}`;
+}
+
 export class PlaybackBotUI {
     constructor({
         getSphereData,
@@ -138,7 +201,104 @@ export class PlaybackBotUI {
         pathFinder = null,
         stateManagerProxy = null,
         getActiveController = null,
+        getPlayerId = null,
+        restart = null,
+        publish = null,
+        getCurrentRegion = null,
+        isLoopModeActive = null,
+        loopRunnerDeps = null,
+        timer = null,
+        isConnected = null,
+        discovery = null,
+        publishPlan = null,
     } = {}) {
+        // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
+        // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
+        this._plan = null;
+        this._publishPlan = publishPlan;
+        // ⛓ DISCOVERY — `discovery` is `{ isActive(), state(), ruleHolds(rule), contentSettings() }` (the panel builds
+        // it): discovery mode on?, the discovery state (isRegionDiscovered / isLocationDiscovered / isExitDiscovered),
+        // an access rule evaluated on the bot's own snapshot, and the two settings that make entering a region reveal
+        // its contents. `_takenExits` ("region\0exit" → the region it led to) are the exits the bot traversed this run
+        // (a landed move under the discovery source); reset() clears them, and a new world resets the bot.
+        this._discovery = discovery;
+        this._takenExits = new Map();
+        this._discoveryGoals = [];
+        this._discoveryPlan = null;
+        // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — `isConnected()` says the client is connected to a server. Then
+        // a check is marked locally only when the server's RoomUpdate echoes it (measured, upstream 0.6.9: the bot's
+        // flush answered 7 ms after the send, the echo arrived at +71 ms and the snapshot held it at +177 ms), so a
+        // check missing from the flushed snapshot is AWAITED (`_awaitingServerCheck`), not refused. Offline: as before.
+        this._isConnected = isConnected;
+        this._awaitingServerCheck = null;
+        // Checks whose flush has not answered (name → refused by the client meanwhile?).
+        this._checksInFlight = new Map();
+        // ⛓ TARGET SOURCE 'reachable' — the bot drives the timer module's TimerLogic instead of the sphere queue:
+        // `timer` is `{ begin, stop, quickCheck, isRunning, onRunningChanged(fn) → unsubscribe }` (the panel builds it
+        // from the timer module's public functions). Play = Begin, Step = Quick Check, Instant = Play (the timer has
+        // its own pacing: its check delay, the Console's /delay), Stop = Stop. Its checks carry `fromBot`, so the
+        // click intercept never swallows them.
+        this._timer = timer;
+        this._targetSource = loadTargetSourceFromLS();
+        this._walkOrder = loadWalkOrderFromLS();
+        // ⛓ WALK ORDER — the row a non-default order chose, kept until it is checked (the measured replay is sticky);
+        // and the run's route metrics, shown on their own line (never in the transition log).
+        this._chosen = null;
+        this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
+        this._statsHead = null;
+        this._offTimerRunning = timer?.onRunningChanged?.((running) => this._onTimerRunningChanged(running)) ?? null;
+        // ⛓ LOOP MODE (loop-mode-bot S3) — in loop mode the bot plays by AUTHORING THE LOOPS QUEUE, one loop at a
+        // time (LoopModeRunner over loopDriver.js); `loopRunnerDeps` is what the runner reads from the live game.
+        this._loopRunnerDeps = loopRunnerDeps;
+        this._loopRunner = null;
+        this._manaStrategy = loadManaStrategyFromLS();
+        // ⛓ DIRECT PLAY (loop-mode-bot S1) — a region with no substrate and no controller (a plain rules.json:
+        // Adventure, any non-procgen preset without the Maze panel) is played straight through the dispatcher:
+        // `publish(eventName, payload)` sends the bot's own user:locationCheck / user:regionMove, one per tick.
+        // `getCurrentRegion` is gameState's — the AUTHORITY for where the player is (a gated move never lands,
+        // so the event alone says nothing); `isLoopModeActive` keeps direct play out of loop mode, where only
+        // the Loops queue may act honestly.
+        this._publish = publish;
+        this._getCurrentRegion = getCurrentRegion;
+        this._isLoopModeActive = isLoopModeActive;
+        this._directTimer = null;
+        this._instantMode = false;
+        // ⛓ RETURN TO MENU (procgenCore/restartRoute.js): the slot's player id (default '1') and the Menu panel's
+        // Restart (`menuPanel.restart`, the button's own path). A route whose first step is RESTART calls it; the
+        // bot never walks an edge for it.
+        this._getPlayerId = getPlayerId;
+        this._restart = restart;
+        // `{from, target}` while a Restart the bot asked for has not yet landed past the restart target.
+        this._restartPending = null;
+        // ⛓ WALK IDENTITY (b) — a Restart DEFERRED until the controller's playing leg reached its end
+        // (`settleBeforeRestart`): `{from, statusText}` while it waits; the token drops a wait a stop / reset / move outlived.
+        this._restartDeferred = null;
+        this._restartDeferToken = 0;
+        // Every deferral that resolved (`{from, ended, timedOut, waitedMs}`), for readouts and rows.
+        this._restartDeferrals = [];
+        // ⛓ WAVE-6 CONSUMER — exits whose crossing LANDED INSIDE A SOLID (an `arrival-inside-solid` walk failure):
+        // exit name → the refusal's other arrivals as AP exits. Every route avoids them (`planRoute`'s `avoid`).
+        this._avoidExits = new Map();
+        // The exit the last region move came through (`user:regionMove.exitName`), or null (a teleport / Restart).
+        this._lastArrivalExit = null;
+        // ⛓ WAVE-6 CONSUMER — escapes taken (`{from, exit, solids, at}`), for readouts and rows.
+        this._escapes = [];
+        // ⛓ OBSTACLE EVENTS — game-state event ITEMS a hop the bot took CREDITED (it passed through the obstacle at the
+        // event's own cost, so the game breaks it on that walk): held for routing until the collector sees the flag.
+        this._creditedEvents = new Set();
+        // ⛓ ROPE GOAL — the event location a goal-first BREAK step is walking to (`_takeBreakStep`), until a snapshot
+        // holds it checked (`onSnapshotUpdated`) or the bot publishes another target. null = no break step pending.
+        this._pendingBreak = null;
+        // ⛓ ROUTE EVENTS — the opt-in (LS), the slot's plan (goal → its route events; built with the queue), the
+        // (goal, event) pairs given up this run (no route / rule not held / the walk to it failed), and the steps taken.
+        this._routeEvents = loadRouteEventsFromLS();
+        this._logReasoning = loadFlagFromLS(LS_LOG_REASONING_KEY);
+        this._routeEventPlan = null;
+        this._routeEventSkips = new Set();
+        this._routeEventSteps = [];
+        this._routeEventTarget = null;
+        // The game-state event rows the queue left to the game (never walked eagerly), for readouts.
+        this._leftToGame = [];
         this._getSphereData = getSphereData;
         this._getStaticData = getStaticData;
         // Returns the loaded rules.json (the panel caches it from
@@ -167,6 +327,7 @@ export class PlaybackBotUI {
         this._rate = DEFAULT_RATE_HZ;
         this._element = null;
         this._statusEl = null;
+        this._holdStopEl = null;   // ⛓ SHOW THE HOLD — the status's Stop
         this._controlBar = null;
 
         // Sphere-log queue + cursor + region tracking. Built lazily on
@@ -186,6 +347,8 @@ export class PlaybackBotUI {
         // pickup event), and the cursor would stall.
         this._checkedSoFar = new Set();
         this._status = 'idle';
+        this._walkNote = null;
+        this._walkHold = null;
         // Append-only log of bot state transitions (one entry per
         // status change). _render paints the most-recent entries into
         // the widget so the user can scroll back through what the bot
@@ -227,6 +390,9 @@ export class PlaybackBotUI {
     }
 
     destroy() {
+        this._loopRunner?.stop();
+        if (typeof this._offTimerRunning === 'function') this._offTimerRunning();
+        this._offTimerRunning = null;
         if (this._controlBar) this._controlBar.destroy();
         if (this._element?.parentNode) {
             this._element.parentNode.removeChild(this._element);
@@ -245,6 +411,10 @@ export class PlaybackBotUI {
 
     async play(rateHz = this._rate) {
         this._rate = rateHz;
+        if (this._usesTimer()) return this._timerBegin();
+        if (this._usesDiscovery()) return this._playDiscovery('play');
+        if (this._inLoopMode()) return this._playLoops();
+        this._syncCurrentRegion();
         this._ensureQueueBuilt();
         this._seedCheckedFromSnapshot();
         if (this._queue.length === 0) {
@@ -254,45 +424,78 @@ export class PlaybackBotUI {
             // walk. This preserves the bot's pre-Phase-3 role as a
             // pure remote control when the preset has no sphere log.
             this._setStatus('no sphere log');
-            this._dispatch('play', [rateHz]);
+            this._dispatchClock();
             this._render();
             return;
         }
         this._isActive = true;
         await this._publishNextWalkTo();
         if (!this._isActive) return;    // queue drained or errored — don't start the clock
-        this._dispatch('play', [rateHz]);
+        this._dispatchClock();
     }
+
+    /** The clock command under the ☑ Instant box: 'instant' while it is ticked, else 'play' at the rate. */
+    _dispatchClock() {
+        this._dispatch(this._instantMode ? 'instant' : 'play', this._instantMode ? [] : [this._rate]);
+    }
+
+    /**
+     * ⚖ (Robert 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
+     * ticked, every leg runs at once, whether ▶ Play or ⏯ Step started it (sphere queue, discovery, direct play).
+     * ▶, ⏯, ⏹, ↺ and the Speed never clear it. It has no effect under the timer source or in Loop mode, and it is not
+     * saved (it starts off, like the Speed). Takes effect from the next leg.
+     */
+    setInstant(on) {
+        this._instantMode = !!on;
+        if (this._instantCheckbox) this._instantCheckbox.checked = this._instantMode;
+    }
+
+    isInstant() { return this._instantMode === true; }
 
     stop() {
         // Pause without clearing the cursor — calling play() again
         // resumes from the same head.
         this._isActive = false;
+        this._restartPending = null;
+        this._dropRestartDeferral();
+        this._cancelDirectTimer();
+        this._directOnce = false;
+        this._loopRunner?.stop();
+        if (this._timer?.isRunning?.()) this._timer.stop();
+        this._setPlan(null);
         this._dispatch('stop');
+        this._syncControlBar();
     }
 
-    step() {
+    async step() {
+        if (this._usesTimer()) return this._timerQuickCheck();
+        if (this._usesDiscovery()) return this._playDiscovery('step');
+        if (this._inLoopMode()) return this._playLoops({ once: true });
+        this._syncCurrentRegion();
         this._ensureQueueBuilt();
         this._seedCheckedFromSnapshot();
         if (this._queue.length === 0) {
             this._dispatch('step');
             return;
         }
-        this._publishNextWalkTo();
+        // Awaited, as play() does: the walkTo is published after the
+        // snapshot flush, and the step must not tick before it lands.
+        // A direct-play step performs exactly one action.
+        if (this._isPlainRegion()) {
+            this._directOnce = true;
+            this._lastPublishedTarget = null;
+        }
+        await this._publishNextWalkTo();
         this._dispatch('step');
     }
 
+    /**
+     * Tick the ☑ Instant box, then ▶ Play (a programmatic shortcut; the bar has no ⏭ for the bot). It never unticks.
+     * The timer keeps its own check delay and Loop mode keeps the user's Loops speed settings (⚖): there it is Play.
+     */
     async instant() {
-        this._ensureQueueBuilt();
-        this._seedCheckedFromSnapshot();
-        if (this._queue.length === 0) {
-            this._dispatch('instant');
-            return;
-        }
-        this._isActive = true;
-        await this._publishNextWalkTo();
-        if (!this._isActive) return;
-        this._dispatch('instant');
+        this.setInstant(true);
+        return this.play();
     }
 
     reset() {
@@ -303,9 +506,39 @@ export class PlaybackBotUI {
         this._lastPublishedTarget = null;
         this._currentRegion = null;
         this._status = 'idle';
+        this._walkNote = null;
+        this._walkHold = null;
         this._log = [];                 // start a fresh transition history
         this._pendingManualTarget = null;
+        this._chosen = null;
+        this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
+        this._choiceTimings = null;
+        this._statsHead = null;
+        this._restartPending = null;
+        this._dropRestartDeferral();
+        this._restartDeferrals = [];
+        this._avoidExits = new Map();
+        this._lastArrivalExit = null;
+        this._escapes = [];
+        this._creditedEvents = new Set();
+        this._pendingBreak = null;
+        this._awaitingServerCheck = null;
+        this._checksInFlight.clear();
+        this._routeEventPlan = null;
+        this._routeEventSkips = new Set();
+        this._routeEventSteps = [];
+        this._routeEventTarget = null;
+        this._takenExits = new Map();
+        this._discoveryGoals = [];
+        this._discoveryPlan = null;
+        this._setPlan(null);
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
+        this._cancelDirectTimer();
+        this._directOnce = false;
+        // ⚖ ↺ Reset keeps the ☑ Instant box (only the box changes it).
+        this._loopRunner?.stop();
+        this._loopRunner = null;
+        if (this._timer?.isRunning?.()) this._timer.stop();
         this._dispatch('reset');
         this._render();
     }
@@ -328,10 +561,24 @@ export class PlaybackBotUI {
     getQueueLength() { return this._queue?.length ?? 0; }
     getCurrentRegion() { return this._currentRegion; }
     isActive() { return this._isActive; }
+
+    // Every write of the active flag reaches the control bar, so ⏹ Stop is enabled
+    // (and ▶ Play disabled) exactly while the bot plays, whichever path ended the walk.
+    get _isActive() { return this._active; }
+    set _isActive(value) {
+        this._active = !!value;
+        this._syncControlBar();
+    }
+
+    /** True while the sphere queue walks, a Loops run (a stepped loop included) is in flight, or the timer runs. */
+    _syncControlBar() {
+        this._controlBar?.setRunning(this._active || !!this._loopRunner?.isActive() || this._timerRunning());
+    }
     getLog() { return this._log.slice(); }
     isInterceptEnabled() { return this._interceptEnabled; }
     getDispatcherLog() { return this._dispatcherLog.slice(); }
     getCurrentHead() {
+        if (this._ordersByCost()) return this._chosen && !this._checkedSoFar.has(this._chosen.locationName) ? { ...this._chosen } : null;
         if (!this._queue || this._cursor >= this._queue.length) return null;
         return { ...this._queue[this._cursor] };
     }
@@ -479,10 +726,26 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        const path = this._pathFinder?.findPathWithExits?.(this._currentRegion, targetRegion);
-        if (!path || !Array.isArray(path.steps) || path.steps.length < 2) {
-            this._setStatus(`error: no path from ${this._currentRegion ?? '?'} to ${targetRegion}`);
+        const { route: path, why } = this._planRoute(this._currentRegion, targetRegion);
+        if (!path) {
+            this._setStatus(`error: ${why}`);
             this._pendingManualTarget = null;
+            this._render();
+            return;
+        }
+        const dest = target.kind === 'location'
+            ? `"${target.name}"`
+            : `(${targetRegion} ${target.x},${target.y})`;
+        if (isRestartStep(path.steps[1])) {
+            // The target stays pending: the arrival past the restart target re-enters this method.
+            const dropTarget = () => { this._pendingManualTarget = null; };
+            if (!this._takeRestart(`restarting (no walk from ${this._currentRegion}) → ${dest}`, dropTarget)) dropTarget();
+            this._render();
+            return;
+        }
+        if (isBreakStep(path.steps[1])) {
+            // ⛓ OBSTACLE EVENTS — the route needs an obstacle broken first: walk to it (the target stays pending).
+            this._takeBreakStep(path.steps[1], dest);
             this._render();
             return;
         }
@@ -493,10 +756,8 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
+        this._noteHopCredits(path.steps[1]);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
-        const dest = target.kind === 'location'
-            ? `"${target.name}"`
-            : `(${targetRegion} ${target.x},${target.y})`;
         this._setStatus(`routing via "${nextExit}" → ${dest}`);
         this._render();
     }
@@ -552,18 +813,103 @@ export class PlaybackBotUI {
     onLocationCheck(data) {
         const name = data?.locationName;
         if (!name) return;
+        // ⛓ BLOCKED EVENTS (loop-mode-bot S1) — a user:locationCheck is a REQUEST: the loop-mode action gate (or the
+        // worker, for an inaccessible location) can refuse it after the bot heard it. The bot used to count it
+        // anyway and move its cursor past a location that was never checked (the JtA investigation, 2026-10-11:
+        // "8/23" with nothing checked). With a snapshot to ask, the check counts only once the snapshot holds it.
+        const proxy = this._stateManagerProxy;
+        if (proxy?.pingWorker && proxy?.getLatestStateSnapshot) {
+            // The client's connected refusal of THIS event (client:locationCheckRefused) comes after this call — its
+            // logic gate answers after an await — so it is noted against the in-flight check (onLocationCheckRefused).
+            this._checksInFlight.set(name, false);
+            this._flushSnapshot().then(() => {
+                const refused = this._checksInFlight.get(name) === true;
+                this._checksInFlight.delete(name);
+                const checked = proxy.getLatestStateSnapshot()?.checkedLocations;
+                if (Array.isArray(checked) && !checked.includes(name)) {
+                    // ⛓ CONNECTED CHECKS — sent, not yet echoed: wait for the snapshot that holds it (onSnapshotUpdated)
+                    // unless the client refused it (then it never lands: blocked, as offline).
+                    if (this._connected() && !refused) {
+                        this._awaitingServerCheck = name;
+                        if (this._walking()) {
+                            this._setStatus(`waiting for the server to confirm the check of "${name}"`);
+                            this._render();
+                        }
+                        return;
+                    }
+                    if (this._walking()) {
+                        this._setStatus(`blocked: the check of "${name}" did not land`);
+                        this._render();
+                    }
+                    return;
+                }
+                this._acceptLocationCheck(name);
+            });
+            return;
+        }
+        this._acceptLocationCheck(name);
+    }
+
+    /** ⛓ CONNECTED CHECKS — whether the client is connected to a server (false when no predicate is wired). */
+    _connected() {
+        try {
+            return !!this._isConnected?.();
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    /**
+     * ⛓ CONNECTED CHECKS — `client:locationCheckRefused`: the connected logic gate refused a check, so nothing was
+     * sent and it never lands. An awaited check parks the bot as offline's refusal does; one whose flush has not
+     * answered yet is marked for it (onLocationCheck reads `_checksInFlight`). Any other refusal (a user click the
+     * bot never sent) is not the bot's.
+     */
+    onLocationCheckRefused(data) {
+        const name = data?.locationName;
+        if (!name) return;
+        if (this._awaitingServerCheck === name) {
+            this._awaitingServerCheck = null;
+            if (this._walking()) {
+                this._setStatus(`blocked: the check of "${name}" did not land`);
+                this._render();
+            }
+            return;
+        }
+        if (this._checksInFlight.has(name)) this._checksInFlight.set(name, true);
+    }
+
+    _acceptLocationCheck(name) {
+        if (this._awaitingServerCheck === name) this._awaitingServerCheck = null;
         this._checkedSoFar.add(name);
         // If this matches the pending manual target, the route is
         // complete — clear it.
         if (this._pendingManualTarget?.name === name) {
             this._pendingManualTarget = null;
         }
-        if (this._isActive) this._publishNextWalkTo();
+        // ⛓ BOT PLAN — the goal's check landed: the plan is done. A walk replans below (replacing it); else it clears.
+        const head = this._plan?.path?.[0];
+        if (head?.type === 'locationCheck' && head.locationName === name && !this._walking()) this._setPlan(null);
+        if (this._walking()) this._publishNextWalkTo();
         this._render();
     }
 
     onRegionMove(data) {
         const target = data?.targetRegion;
+        // ⛓ BLOCKED EVENTS (loop-mode-bot S1) — gameState moves the player synchronously inside the dispatcher chain
+        // the bot's receiver forwards on BEFORE calling here, so a move the gate swallowed has left the player where
+        // it was. Then nothing happened: keep the region and the cursor (the bot used to report "in" a region the
+        // player never reached).
+        const actual = this._getCurrentRegion?.() ?? null;
+        if (target && actual && actual !== target) {
+            if (this._walking()) {
+                this._setStatus(`blocked: the move to ${target} did not land (still in ${actual})`);
+                this._render();
+            }
+            return;
+        }
+        // ⛓ WALK IDENTITY (b) — the leg moved the player while a Restart waited on it: the route is re-planned from here.
+        if (target && this._restartDeferred && target !== this._restartDeferred.from) this._dropRestartDeferral();
         if (target) {
             // When the new region's substrate differs from the previous
             // region's, the previous substrate's controller would
@@ -571,13 +917,38 @@ export class PlaybackBotUI {
             // events tell it to stop). Explicitly stop it on the way
             // out so the only running clock is the active substrate's.
             const prevSubstrate = this._resolveSubstrateId(this._currentRegion);
+            if (this._walking() && this._currentRegion && target !== this._currentRegion) this._routeStats.transitions += 1;
+            // ⛓ DISCOVERY — a landed move through a named exit: the bot has now TAKEN it, and knows where it leads.
+            if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
+                this._takenExits.set(`${data.sourceRegion}\0${data.exitName}`, target);
+            }
+            const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            // ⛓ BOT PLAN — a landed hop leaves the plan (the replan that follows replaces it).
+            if (this._plan) {
+                this._setPlan(shrinkPlan(this._plan, {
+                    sourceRegion: data?.sourceRegion ?? fromRegion, targetRegion: target,
+                    exitName: typeof data?.exitName === 'string' && data.exitName ? data.exitName : null,
+                }));
+            }
+            this._lastArrivalExit = typeof data?.exitName === 'string' && data.exitName ? data.exitName : null;
             const newSubstrate = this._resolveSubstrateId(target);
             if (prevSubstrate && prevSubstrate !== newSubstrate) {
                 substrateRegistry.get(prevSubstrate)?.getPlaybackController?.()?.stop?.();
             }
         }
-        if (this._isActive) this._publishNextWalkTo();
+        // ⛓ RETURN TO MENU — the Restart the bot asked for: its reset move lands on the restart target (`Menu`) and
+        // the start hop carries the player on (procgenPlayer.retakeStartHop; the Seedling glue warps the game to
+        // seedlingStartSpawn). Plan nothing ON the restart target — route on from the arrival past it.
+        if (this._restartPending && target) {
+            if (target === this._restartPending.target) {
+                this._setStatus(`restarted at ${target} — waiting for the start hop`);
+                this._render();
+                return;
+            }
+            this._restartPending = null;
+        }
+        if (this._walking()) this._publishNextWalkTo();
         // Manual cross-region routes are progressed one exit at a
         // time; re-dispatch the pending target now that the bot is
         // in a new region (it'll either walk to the location or
@@ -597,7 +968,13 @@ export class PlaybackBotUI {
             return;
         }
         const idx = buildLocationIndex(staticData);
-        this._queue = buildSphereQueue(sphereData, idx);
+        const events = new Set(gameStateEventsOf(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'))
+            .map((e) => e.name));
+        this._queue = buildSphereQueue(sphereData, idx, { exclude: events });
+        this._rowMeta = null;
+        this._chosen = null;
+        this._leftToGame = sphereData.flatMap((e) => (e?.locations ?? []).filter((n) => events.has(n)));
+        this._routeEventPlan = null;
         this._cursor = 0;
         this._lastPublishedTarget = null;
     }
@@ -615,6 +992,514 @@ export class PlaybackBotUI {
      * Called at the play/step/instant entry points; mid-run checks
      * arrive through the normal event path.
      */
+    /** True while the bot walks the sphere queue itself (not while the Loop runner plays loops). */
+    _walking() {
+        return this._isActive && !this._loopRunner?.isActive();
+    }
+
+    /** Loop mode, and the panel gave the bot what the Loop runner needs. */
+    _inLoopMode() {
+        return !!this._loopRunnerDeps && !!this._isLoopModeActive?.();
+    }
+
+    getTargetSource() { return this._targetSource; }
+
+    /**
+     * Switch what the bot checks next. A running walk or timer stops first: the two never run together.
+     * 'reachable' is refused without a timer (the timer module is not loaded).
+     */
+    setTargetSource(source) {
+        if (!Object.values(TARGET_SOURCES).includes(source) || source === this._targetSource) return;
+        if (source === TARGET_SOURCES.reachable && !this._timer) return;     // no timer module loaded
+        if (source === TARGET_SOURCES.discovery && !this._discovery) return; // the panel wired no discovery state
+        if (this._isActive || this._loopRunner?.isActive() || this._timerRunning()) this.stop();
+        this._setPlan(null);
+        this._targetSource = source;
+        saveTargetSourceToLS(source);
+        if (this._targetSourceSelect) this._targetSourceSelect.value = source;
+        if (this._walkOrderSelect) this._walkOrderSelect.disabled = source !== TARGET_SOURCES.sphere;
+        this._status = 'idle';
+        this._render();
+    }
+
+    getWalkOrder() { return this._walkOrder; }
+
+    /**
+     * ⛓ WALK ORDER — which sphere-log row the walk loop goes to next (`walkOrder.js`). A running walk stops first, as
+     * `setTargetSource` does; the next Play chooses afresh. Loop mode keeps the sphere order whatever this says.
+     */
+    setWalkOrder(order) {
+        if (!Object.values(WALK_ORDERS).includes(order) || order === this._walkOrder) return;
+        if (this._isActive && !this._loopRunner?.isActive()) this.stop();
+        this._walkOrder = order;
+        this._chosen = null;
+        saveWalkOrderToLS(order);
+        if (this._walkOrderSelect) this._walkOrderSelect.value = order;
+        this._render();
+    }
+
+    /** ⛓ ROUTE EVENTS — is the step on (the opt-in; OFF by default)? */
+    getRouteEvents() { return this._routeEvents; }
+
+    /**
+     * ⛓ ROUTE EVENTS — turn the step on or off (persisted). A running walk keeps going: the next re-plan reads it.
+     */
+    setRouteEvents(on) {
+        this._routeEvents = on === true;
+        saveRouteEventsToLS(this._routeEvents);
+        if (this._routeEventsCheckbox) this._routeEventsCheckbox.checked = this._routeEvents;
+        this._render();
+        return this._routeEvents;
+    }
+
+    /** ⛓ LOG REASONING — are a substrate plan's reasoning lines logged (and printed to the console)? */
+    getLogReasoning() { return this._logReasoning; }
+
+    /** ⛓ LOG REASONING — turn it on or off (persisted). */
+    setLogReasoning(on) {
+        this._logReasoning = on === true;
+        saveFlagToLS(LS_LOG_REASONING_KEY, this._logReasoning);
+        if (this._logReasoningCheckbox) this._logReasoningCheckbox.checked = this._logReasoning;
+        this._render();
+        return this._logReasoning;
+    }
+
+    /** A substrate plan's reasoning lines (the loop runner's `onReasoning`): to the log and the console when on. */
+    _onReasoning(lines) {
+        if (!this._logReasoning) return;
+        for (const line of lines) {
+            this._log.push(line);
+            console.log(`[playbackBot] ${line}`);
+        }
+    }
+
+    /** ⛓ ROUTE EVENTS — the steps taken this run (`{goal, event, eventId, how}`) and the pairs given up (`goal|event`). */
+    getRouteEventState() {
+        return { on: this._routeEvents, steps: this._routeEventSteps.map((s) => ({ ...s })), skipped: [...this._routeEventSkips] };
+    }
+
+    /** The run's route metrics: Restarts taken, region transitions walked, legs (targets) begun. */
+    getRouteStats() { return { ...this._routeStats }; }
+
+    /**
+     * ⛓ POCKET-ITEM cost (bot-route-chooser-2a) — the walk-order choices made since the last reset (sticky picks are
+     * not choices), their total and slowest wall time in ms, and how many hypothetical states they built.
+     */
+    getChoiceTimings() { return { ...(this._choiceTimings ?? { choices: 0, totalMs: 0, maxMs: 0, hypotheticals: 0 }) }; }
+
+    /** A non-default walk order is in force (the walk loop's sphere source only). */
+    _ordersByCost() {
+        return this._walkOrder !== WALK_ORDERS.inOrder && this._targetSource === TARGET_SOURCES.sphere;
+    }
+
+    /**
+     * ⛓ WALK ORDER — the next target by route cost: the row chosen earlier while it is unchecked (sticky), else
+     * `chooseWalkTarget` over the queue, priced by `planRoute` on ONE accessibility map of the flushed snapshot.
+     */
+    _chooseByCost() {
+        if (this._chosen && !this._checkedSoFar.has(this._chosen.locationName)) return this._chosen;
+        this._chosen = null;
+        if (!this._queue.some((e) => !this._checkedSoFar.has(e.locationName))) return null;
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        const staticData = this._getStaticData?.() ?? null;
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        let snapshotInterface = null;
+        try { snapshotInterface = snapshot && staticData ? createSnapshotInterface(snapshot, staticData) : null; } catch { snapshotInterface = null; }
+        const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const findPath = frozenFindPath(this._pathFinder, { staticData, snapshot, snapshotInterface });
+        if (!this._rowMeta) this._rowMeta = rowMetaOf(rules, playerId);
+        const here = this._currentRegion;
+        const routes = new Map();
+        const priceFrom = (from, entry) => {
+            if (!from) return { hops: 0, restart: false };
+            if (entry.regionName === from) return { hops: 0, restart: false };
+            const { route, kind } = this._planRoute(from, entry.regionName, findPath);
+            if (from === here) routes.set(entry.locationName, route);
+            return route ? { hops: route.length, restart: kind === 'restart' } : null;
+        };
+        const price = (entry) => priceFrom(here, entry);
+        const home = returnToMenu(rules, playerId) ? this._restartHome(rules, playerId) : null;
+        const { pocketItem, grab, lookahead } = parseWalkOrder(this._walkOrder);
+        // ⛓ POCKET-ITEM — "could I walk out of the row's region WITH its item?": the PathFinder over a hypothetical
+        //   state (`hypotheticalFindPath`), one per distinct extra-item set within this choice.
+        const hypothetical = new Map();
+        let hypotheticals = 0;
+        const isPocket = (pocketItem && home) ? (entry) => {
+            if (entry.regionName === home) return false;
+            const route = routes.get(entry.locationName);
+            const extra = [...new Set([...this._creditedEvents,
+                ...(route?.steps ?? []).filter(isBreakStep).map((st) => st.event?.item).filter(Boolean)])].sort();
+            const item = this._rowMeta.get(entry.locationName)?.item;
+            if (item) extra.push(item);
+            const key = extra.join('\u0000');
+            if (!hypothetical.has(key)) {
+                hypotheticals += 1;
+                hypothetical.set(key, hypotheticalFindPath(this._pathFinder, { staticData, snapshot, extra,
+                    makeInterface: (s) => createSnapshotInterface(s, staticData), evaluate: evaluateRule }));
+            }
+            const walkOut = hypothetical.get(key);
+            return !!walkOut && !walkOut(entry.regionName, home);
+        } : null;
+        // ⛓ LOOKAHEAD — one step of the walk, hypothetically: walk to `entry` (from `at`, undefined = here), credit the
+        //   events its route crosses or breaks and the row's own item, and price the next targets from its region over
+        //   that state (`hypotheticalFindPath`, cached per extra-item set like the pocket test's). The live state is
+        //   never touched.
+        const regions = rules?.regions?.[playerId] ?? {};
+        const events = lookahead > 1 ? gameStateEventsOf(rules, playerId) : [];
+        const hypotheticalFor = (extra) => {
+            const key = extra.join('\u0000');
+            if (!hypothetical.has(key)) {
+                hypotheticals += 1;
+                hypothetical.set(key, hypotheticalFindPath(this._pathFinder, { staticData, snapshot, extra,
+                    makeInterface: (s) => createSnapshotInterface(s, staticData), evaluate: evaluateRule }));
+            }
+            return hypothetical.get(key);
+        };
+        const step = lookahead > 1 ? (entry, at) => {
+            const base = at?.extra ?? [...this._creditedEvents];
+            const route = at ? this._planRoute(at.region, entry.regionName, at.findPath).route : routes.get(entry.locationName);
+            const credited = new Set(base);
+            let cur = at?.region ?? here;
+            for (const st of (route?.steps ?? []).slice(1)) {
+                if (isBreakStep(st)) { if (st.event?.item) credited.add(st.event.item); continue; }
+                if (events.length > 0 && cur && st.exitUsed) {
+                    for (const e of creditsOfHop({ regions, events, from: cur, step: st, held: [...credited] })) credited.add(e.item);
+                }
+                cur = st.region ?? cur;
+            }
+            const extra = [...credited].sort();
+            const item = this._rowMeta.get(entry.locationName)?.item;
+            const withItem = item ? [...extra, item] : extra;
+            const findNext = hypotheticalFor(withItem);
+            if (!findNext) return null;
+            return {
+                at: { region: entry.regionName, extra: withItem, findPath: findNext },
+                isAccessible: (name) => findNext.isLocationAccessible?.(name) === true,
+                price: (next) => {
+                    if (next.regionName === entry.regionName) return { hops: 0, restart: false };
+                    const { route: r, kind } = this._planRoute(entry.regionName, next.regionName, findNext);
+                    return r ? { hops: r.length, restart: kind === 'restart' } : null;
+                },
+            };
+        } : null;
+        const { entry, swept, grabbed } = chooseWalkTarget({
+            order: this._walkOrder,
+            queue: this._queue,
+            checked: this._checkedSoFar,
+            isAccessible: snapshotInterface ? (name) => {
+                try { return snapshotInterface.isLocationAccessible(name) === true; } catch { return false; }
+            } : null,
+            meta: this._rowMeta,
+            price,
+            inPocket: () => !!home && !!here && here !== home && !findPath(here, home),
+            isPocket,
+            priceBetween: grab ? (from, to) => priceFrom(from.regionName, to) : null,
+            step,
+        });
+        if (swept && entry) this._log.push(`sweeping "${entry.locationName}" before the Restart out of ${here}`);
+        if (grabbed) this._log.push(`grabbing "${grabbed.locationName}" on the way`);
+        const ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+        const ct = this._choiceTimings ?? { choices: 0, totalMs: 0, maxMs: 0, hypotheticals: 0 };
+        this._choiceTimings = { choices: ct.choices + 1, totalMs: ct.totalMs + ms, maxMs: Math.max(ct.maxMs, ms),
+            hypotheticals: ct.hypotheticals + hypotheticals };
+        this._chosen = entry;
+        return entry;
+    }
+
+    /** Where a Restart walks on from: the restart target's `GameStart` exit (its first exit), or null. */
+    _restartHome(rules, playerId) {
+        const target = restartTargetFor(rules, playerId);
+        const exits = rules?.regions?.[playerId]?.[target]?.exits ?? [];
+        return (exits.find((e) => e?.name === 'GameStart') ?? exits[0])?.connected_region ?? null;
+    }
+
+    /** The 'reachable' source, and the panel wired a timer. */
+    /** The panel wired a timer: the 'reachable' source is available. */
+    hasTimer() {
+        return !!this._timer;
+    }
+
+    _usesTimer() {
+        return this._targetSource === TARGET_SOURCES.reachable && !!this._timer;
+    }
+
+    // --- ⛓ DISCOVERY target source (discoveryPlanner.js) ---
+
+    /** The 'discovery' source, and the panel wired the discovery state. */
+    _usesDiscovery() {
+        return this._targetSource === TARGET_SOURCES.discovery && !!this._discovery;
+    }
+
+    /** Discovery mode is on (the source plays nothing without it, and never falls back to the sphere log). */
+    _discoveryActive() {
+        try { return this._discovery?.isActive?.() === true; } catch { return false; }
+    }
+
+    /** The goals the discovery source chose this run, in order (plain data; consecutive repeats folded). */
+    getDiscoveryGoals() { return this._discoveryGoals.map((g) => ({ ...g })); }
+
+    /** The latest discovery plan: the goal and the hop list that reaches it (the bot-plan-path slice's input). */
+    getDiscoveryPlan() { return this._discoveryPlan ? JSON.parse(JSON.stringify(this._discoveryPlan)) : null; }
+
+    /** The exits taken this run, as `[region, exit, ledTo]`. */
+    getTakenExits() { return [...this._takenExits].map(([key, to]) => [...key.split('\0'), to]); }
+
+    /**
+     * Why a discovered area may look empty: a discovery setting that keeps entering a region from revealing what is
+     * in it is off. null when both are on (or the panel cannot say).
+     */
+    _discoveryHint() {
+        let settings = null;
+        try { settings = this._discovery?.contentSettings?.() ?? null; } catch { settings = null; }
+        if (!settings) return null;
+        const off = [];
+        if (settings.autoDiscoverLocations === false) off.push('locations');
+        if (settings.autoDiscoverExits === false) off.push('exits');
+        if (!off.length) return null;
+        return `entering a region does not reveal its ${off.join(' or ')}: turn on the Discovery settings `
+            + `${off.map((w) => `"Auto-discover ${w}"`).join(' and ')}`;
+    }
+
+    /** What the planner sees: discovered state, the logic on the bot's own snapshot, the exits it took. Never items. */
+    _discoveryView() {
+        const state = this._discovery.state?.() ?? null;
+        const regions = this._getStaticData?.()?.regions ?? null;
+        const regionOf = (r) => regions?.get?.(r) ?? null;
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const checked = new Set([...(snapshot?.checkedLocations ?? []), ...this._checkedSoFar]);
+        const holds = (rule) => {
+            if (rule === undefined || rule === null) return true;
+            try { return this._discovery.ruleHolds(rule) === true; } catch { return false; }
+        };
+        const isRegionDiscovered = (r) => !!state?.isRegionDiscovered?.(r);
+        // A location's access rule by NAME (name and access_rule are the only fields read).
+        const locationRules = new Map();
+        let regionsFound = 0;
+        if (regions && typeof regions.entries === 'function') {
+            for (const [name, region] of regions.entries()) {
+                if (isRegionDiscovered(name)) regionsFound += 1;
+                for (const loc of region?.locations ?? []) if (loc?.name) locationRules.set(loc.name, loc.access_rule ?? null);
+            }
+        }
+        return {
+            here: this._currentRegion,
+            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name).map((e) => {
+                const discovered = !!state?.isExitDiscovered?.(r, e.name);
+                const taken = this._takenExits.get(`${r}\0${e.name}`) ?? null;
+                // The Regions panel's rule: the destination is SHOWN when the exit and its region are discovered.
+                const shown = discovered && isRegionDiscovered(e.connected_region) ? e.connected_region : null;
+                return { name: e.name, discovered, accessible: holds(e.access_rule), to: taken ?? shown };
+            }),
+            locationsOf: (r) => (regionOf(r)?.locations ?? []).map((l) => l?.name).filter(Boolean),
+            isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),
+            isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n)),
+            isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`),
+            checkedCount: checked.size,
+            regionsFound,
+            hint: this._discoveryHint(),
+        };
+    }
+
+    /** Play / Step / Instant under the discovery source. */
+    async _playDiscovery(kind) {
+        if (!this._discoveryActive()) {
+            this._setStatus('discovery mode is off: the discovery source plays only what discovery mode reveals '
+                + '(it never falls back to the sphere log) — turn Discovery mode on');
+            this._render();
+            return;
+        }
+        if (this._isLoopModeActive?.()) {
+            this._setStatus('the discovery source does not play Loop mode: choose "Sphere log, in order" for Loop mode');
+            this._render();
+            return;
+        }
+        this._syncCurrentRegion();
+        this._seedCheckedFromSnapshot();
+        if (kind === 'step') {
+            // As the sphere walk's step: a direct-play step performs exactly one action.
+            if (this._isPlainRegion()) {
+                this._directOnce = true;
+                this._lastPublishedTarget = null;
+            }
+            await this._publishNextDiscoveryGoal();
+            this._dispatch('step');
+            return;
+        }
+        this._isActive = true;
+        await this._publishNextDiscoveryGoal();
+        if (!this._isActive) return;
+        this._dispatchClock();
+    }
+
+    /** Choose the next goal from what the bot has found, and publish its first step. */
+    async _publishNextDiscoveryGoal() {
+        const flush = this._flushSnapshot();
+        if (flush) await flush;
+        if (!this._usesDiscovery()) return;
+        if (!this._discoveryActive()) {
+            this._setStatus('stopped: discovery mode was turned off');
+            this._isActive = false;
+            this._lastPublishedTarget = null;
+            this._setPlan(null);
+            this._dispatch('stop');
+            this._render();
+            return;
+        }
+        if (!this._currentRegion) {
+            this._setStatus('discovery: waiting for region');
+            this._render();
+            return;
+        }
+        const plan = planDiscoveryGoal(this._discoveryView());
+        this._discoveryPlan = plan;
+        this._noteDiscoveryGoal(plan);
+        this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
+        if (plan.kind === 'stop') {
+            this._setStatus(`finished — ${plan.reason}`);
+            this._isActive = false;
+            this._lastPublishedTarget = null;
+            this._dispatch('stop');
+            this._render();
+            return;
+        }
+        if (plan.kind === 'location' && plan.hops.length === 0) {
+            this._setStatus(`discovery: walking to "${plan.locationName}"`);
+            this._publishWalkTo({ kind: 'location', name: plan.locationName });
+        } else {
+            const hop = plan.hops[0];
+            this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
+            this._publishWalkTo({ kind: 'exit', name: hop.exit });
+        }
+        this._render();
+    }
+
+    // --- ⛓ BOT PLAN (botPlan.js) ---
+
+    /** The bot's current plan (plain data, a copy), or null. Read-only. */
+    getPlan() { return this._plan ? JSON.parse(JSON.stringify(this._plan)) : null; }
+
+    /** Replace the plan; publish `playbackBot:planUpdated` only when it changed. */
+    _setPlan(plan) {
+        const next = plan ?? null;
+        if (samePlan(next, this._plan)) return;
+        this._plan = next;
+        if (!this._publishPlan) return;
+        try {
+            this._publishPlan(next ? this.getPlan() : emptyPlanPayload(this._targetSource, this._currentRegion));
+        } catch (_e) { /* a subscriber's failure never stops the bot */ }
+    }
+
+    /** The sphere walk's plan toward `head` along the route it already chose (`route` null = same region). */
+    _sphereRoutePlan(head, route) {
+        return planFromRoute({
+            source: this._targetSource, currentRegion: this._currentRegion, route,
+            location: head.locationName, locationRegion: head.regionName,
+            reason: `check "${head.locationName}" in ${head.regionName}`,
+        });
+    }
+
+    _noteDiscoveryGoal(plan) {
+        const goal = plan.kind === 'location' ? { kind: 'location', region: plan.regionName, location: plan.locationName }
+            : plan.kind === 'exit' ? { kind: 'exit', region: plan.regionName, exit: plan.exitName, toKnown: plan.toKnown }
+                : { kind: 'stop', checked: plan.checked, regionsFound: plan.regionsFound };
+        const last = this._discoveryGoals[this._discoveryGoals.length - 1];
+        if (last && JSON.stringify(last) === JSON.stringify(goal)) return;
+        this._discoveryGoals.push(goal);
+    }
+
+    _timerRunning() {
+        return !!this._timer?.isRunning?.();
+    }
+
+    _timerBegin() {
+        if (!this._timerRunning()) this._timer.begin();
+        this._syncControlBar();
+    }
+
+    async _timerQuickCheck() {
+        const sent = await this._timer.quickCheck();
+        this._setStatus(sent ? 'checked one reachable location' : 'no unchecked location is reachable');
+        this._render();
+    }
+
+    _onTimerRunningChanged(running) {
+        if (this._targetSource !== TARGET_SOURCES.reachable) return;
+        this._setStatus(running ? 'checking reachable locations…' : 'stopped');
+        this._syncControlBar();
+        this._render();
+    }
+
+    getManaStrategy() { return this._manaStrategy; }
+
+    setManaStrategy(strategy) {
+        if (!Object.values(MANA_STRATEGIES).includes(strategy)) return;
+        this._manaStrategy = strategy;
+        saveManaStrategyToLS(strategy);
+        if (this._manaStrategySelect) this._manaStrategySelect.value = strategy;
+    }
+
+    /** The Loop runner (made on first use, and again after a reset). */
+    getLoopRunner() {
+        if (!this._loopRunner && this._loopRunnerDeps) {
+            this._loopRunner = new LoopModeRunner({
+                ...this._loopRunnerDeps,
+                flush: () => this._flushSnapshot(),
+                nextTarget: () => this._nextLoopTarget(),
+                getStrategy: () => this._manaStrategy,
+                onStatus: (text) => { this._setStatus(text); this._render(); },
+                onReasoning: (lines) => this._onReasoning(lines),
+                onFinished: () => { this._isActive = false; this._render(); },
+                // AN-MYST-3: a terminal `failed` plan — the status already names it; the bot is no longer active, and
+                // the panel's dep reports it (`playbackBot:loopRunFailed`).
+                onFailed: (plan) => {
+                    this._isActive = false;
+                    this._render();
+                    try { this._loopRunnerDeps?.onFailed?.(plan); } catch { /* a reporter's own defect */ }
+                },
+            });
+        }
+        return this._loopRunner;
+    }
+
+    /**
+     * ⛓ LOOP MODE — play loops: the runner writes one loop at a time into the Loops queue and runs it, until every
+     * sphere-log location is checked (or the user stops it — it never gives up). `once` plays a single loop.
+     */
+    async _playLoops({ once = false } = {}) {
+        this._ensureQueueBuilt();
+        if (!this._queue.length) {
+            this._setStatus('no sphere log');
+            this._render();
+            return;
+        }
+        const runner = this.getLoopRunner();
+        if (runner.isActive()) return;
+        this._isActive = !once;
+        runner.start({ once });
+        this._syncControlBar();
+        this._render();
+    }
+
+    /** The next sphere-log location the snapshot does not hold as checked, or null when all are. */
+    _nextLoopTarget() {
+        const checked = new Set(this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations ?? []);
+        for (const name of checked) this._checkedSoFar.add(name);
+        this._advanceCursor();
+        const head = this._queue?.[this._cursor];
+        return head ? { locationName: head.locationName, regionName: head.regionName } : null;
+    }
+
+    /**
+     * Seed `_currentRegion` from gameState when the bot has not heard a move yet: a plain preset's start region
+     * arrives before the panel's receivers are wired, and a direct-play run has no substrate to report it.
+     */
+    _syncCurrentRegion() {
+        if (this._currentRegion) return;
+        const here = this._getCurrentRegion?.() ?? null;
+        if (here) this._currentRegion = here;
+    }
+
     _seedCheckedFromSnapshot() {
         const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
         if (!Array.isArray(checked)) return;
@@ -677,6 +1562,109 @@ export class PlaybackBotUI {
      * a collect detour the bot would otherwise reach the tile and stall
      * with nothing to wake it. No-op when idle or when detours are off.
      */
+    onWalkFailed(data) {
+        // ⛓ Seedling JS J2 — `playback:walkFailed`: a controller that accepted a
+        // walkTo and only LATER found it cannot be walked (its runtime came up
+        // as one without feet; the live walk gave up) says so here, so the bot
+        // shows a terminal, named status instead of waiting for a check or a
+        // crossing that will not come. Same wording as a synchronous refusal.
+        const reason = data?.reason;
+        if (typeof reason !== 'string' || !reason) return;
+        const t = data.target ?? {};
+        const tail = t.kind === 'tile' ? `${t.x},${t.y}` : `${t.name}`;
+        this._lastPublishedTarget = null;
+        // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes, and a HELD note goes with it (a frozen
+        // `solving… 0:02` after the error would read as still solving). Any other note is left as it was.
+        if (this._walkHold) this._walkNote = null;
+        this._walkHold = null;
+        if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
+        if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
+        this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${reason}`
+            + (data.escape ? ` — ${escapeStopWords(data.escape, this._currentRegion, this._escapeFlag())}` : ''));
+        this._render();
+    }
+
+    /** ⛓ WAVE-6 CONSUMER — does the slot declare `return_to_menu` (the Restart a refusal's `wayOut` offers)? */
+    _escapeFlag() {
+        return returnToMenu(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
+    }
+
+    /**
+     * ⛓ WAVE-6 CONSUMER — the walk failed because the player's box ARRIVED INSIDE A SOLID (fidelity ARRIVAL's
+     * `arrival-inside-solid`; ⚖ the user: no swing from inside). No walk leaves a solid, so the way out is the
+     * refusal's `wayOut`: when it offers the Menu's Restart and the slot declares `return_to_menu`, take the
+     * EXISTING Restart step (`_takeRestart`, §5.29) and remember the entrance that landed inside, so every later
+     * route avoids it and goes by one of the refusal's OTHER arrivals (`planRoute`'s `avoid`). Returns false
+     * (the caller's named stop) without the flag, without a Restart offer, or when the same entrance landed
+     * inside twice (a route that cannot avoid it is a loop, not a way out).
+     */
+    _escapeInsideSolid(escape) {
+        const from = this._currentRegion;
+        const entered = this._lastArrivalExit;
+        if (!escape.restart || !this._escapeFlag()) return false;
+        const at = escape.at ?? null;
+        const again = this._escapes.some((e) => (entered && e.exit === entered)
+            || (at && e.at && e.from === from && e.at.level === at.level && e.at.x === at.x && e.at.y === at.y));
+        if (again) return false;
+        if (entered) this._avoidExits.set(entered, (escape.arrivals ?? []).filter((a) => a.exit !== entered));
+        this._escapes.push({ from, exit: entered, solids: [...(escape.solids ?? [])], at });
+        const ok = this._takeRestart(`escaping arrival-inside-solid (${(escape.solids ?? []).join(', ') || 'a solid'}`
+            + `${escape.at ? ` at L${escape.at.level} (${escape.at.x},${escape.at.y})` : ''}) in ${from ?? '?'} — Restart`
+            + `${entered ? `, then routing around "${entered}"` : ''}`, () => { this._isActive = false; this._dispatch('stop'); });
+        if (!ok) {
+            this._isActive = false;
+            this._dispatch('stop');
+        }
+        return true;
+    }
+
+    /** ⛓ WAVE-6 CONSUMER — the escapes taken (`{from, exit, solids, at}`) and the exits now avoided. */
+    getEscapes() {
+        return { escapes: this._escapes.map((e) => ({ ...e })), avoided: [...this._avoidExits.keys()] };
+    }
+
+    /**
+     * ⛓ solver-walk S2 — `playback:walkNote`: a controller's live walk has a
+     * note beside the bot's status (the Seedling JS runtime's solver mode:
+     * `solving… 1:52 · limit 5:00 · budget 640 work units` while a worker
+     * thinks and the room is held, a decline, a retry). Shown after the
+     * status, logged once (a hold's ticks are not logged); `note: null`
+     * clears it. Never terminal — that is `onWalkFailed`. ⛓ SHOW THE HOLD —
+     * a note with `hold` shows the Stop button (`stopHeldSolve`).
+     */
+    onWalkNote(data) {
+        const note = typeof data?.note === 'string' && data.note ? data.note : null;
+        // ⛓ SHOW THE HOLD — a held solve's note carries `hold` (the JS runtime's): Stop shows beside the status
+        const hold = note && data?.hold && typeof data.hold === 'object' ? { ...data.hold } : null;
+        const wasHeld = this._walkHold !== null && this._walkHold !== undefined;
+        if (note === this._walkNote && (hold !== null) === wasHeld) return;
+        this._walkNote = note;
+        this._walkHold = hold;
+        // ⛓ SHOW THE HOLD — the hold's once-a-second ticks are not logged: only its first note (and anything else)
+        const tick = hold !== null && wasHeld;
+        if (note && !tick && this._log[this._log.length - 1] !== `${this._status} — ${note}`) this._log.push(`${this._status} — ${note}`);
+        this._render();
+    }
+
+    /** ⛓ S2 — the live walk's note, or null. */
+    getWalkNote() { return this._walkNote ?? null; }
+
+    /** ⛓ SHOW THE HOLD — the held solve's `{elapsedMs, limitMs, budgetWork}` while the room is held, or null. */
+    getWalkHold() { return this._walkHold ? { ...this._walkHold } : null; }
+
+    /**
+     * ⛓ SHOW THE HOLD — the status's Stop: the EXISTING solver stop, `controller.stopSolve()` (the Flash panel's
+     * Stop: the worker is TERMINATED and the goal FAILS by name, `SOLVE_STOPPED_BY_PLAYER`). No new semantics.
+     * Returns whether a solve was stopped.
+     */
+    stopHeldSolve() {
+        let stopped = false;
+        try { stopped = this._resolveController()?.stopSolve?.() === true; } catch { stopped = false; }
+        this._log.push(stopped ? 'Stop: the held solve was stopped' : 'Stop: no solve in flight');
+        this._render();
+        return stopped;
+    }
+
     onConsumableCollected() {
         if (!this._isActive) return;
         if (this._mazeCollect !== COLLECT_ALWAYS) return;
@@ -698,22 +1686,53 @@ export class PlaybackBotUI {
      * circuit into a stop + status message.
      */
     async _publishNextWalkTo() {
+        if (this._usesDiscovery()) return this._publishNextDiscoveryGoal();
         if (!this._queue) return;
-        this._advanceCursor();
-        const head = this._queue[this._cursor];
+        // Flush any pending worker snapshot FIRST, before any branch decides.
+        // Every branch reads it: the cross-region one through PathFinder (a
+        // just-unlocked region would read 'unreachable'), and the same-region
+        // one through the controller — the Maze panel hands the snapshot's
+        // inventory to its tile planner on each walkTo, so a walk published
+        // right after a pickup planned without the key just picked up and
+        // stuck: "walkToTile: no path … under current inventory" (the
+        // tutorial drafts' procgen-shuffled-spiral and procgen-grid-growth,
+        // 2026-10-10: the next location sat behind the door that key opens).
+        // Everything below is decided AFTER the round trip, from the state as
+        // it is then — a check or a crossing may have landed meanwhile.
+        const flush = this._flushSnapshot();
+        if (flush) {
+            await flush;
+            if (!this._queue) return;
+        }
+        const byCost = this._ordersByCost();
+        let head;
+        if (byCost) {
+            head = this._chooseByCost();
+        } else {
+            this._advanceCursor();
+            head = this._queue[this._cursor];
+        }
+        if (head && head.locationName !== this._statsHead) {
+            this._statsHead = head.locationName;
+            this._routeStats.legs += 1;
+        }
         if (!head) {
             // Queue drained — terminate cleanly. The bot publishes a
             // single 'stop' so the visualizer halts; no greedy
             // fallback runs because controlled mode is sticky on the
             // visualizer side.
-            this._setStatus(`finished — ${this._cursor} location${this._cursor === 1 ? '' : 's'} visited`);
+            const visited = byCost ? this._queue.length : this._cursor;
+            this._setStatus(`finished — ${visited} location${visited === 1 ? '' : 's'} visited`);
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
         }
-        const progress = `(${this._cursor + 1}/${this._queue.length})`;
+        const progress = byCost
+            ? `(${this._queue.filter((e) => this._checkedSoFar.has(e.locationName)).length + 1}/${this._queue.length})`
+            : `(${this._cursor + 1}/${this._queue.length})`;
         const sphereTag = formatSphereTag(head);
         if (!this._currentRegion) {
             // First user:regionMove hasn't arrived yet — wait for it.
@@ -737,38 +1756,43 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
+        // ⛓ ROUTE EVENTS (opt-in) — the route cleared an event earlier that the goal's room reads: walk to it first.
+        if (this._routeEvents && this._takeRouteEventStep(head, progress, sphereTag)) {
+            this._render();
+            return;
+        }
         if (head.regionName === this._currentRegion) {
+            this._setPlan(this._sphereRoutePlan(head, null));
             this._setStatus(`${sphereTag}walking to "${head.locationName}" ${progress}`);
             this._publishWalkTo({ kind: 'location', name: head.locationName });
             this._render();
             return;
         }
         // Cross-region: route via the PathFinder against the real
-        // snapshot, so accessibility reflects keys collected so far.
-        // Flush any pending worker snapshot first — without this, the
-        // bot can race ahead of the just-collected pickup, leaving the
-        // newly-unlocked region marked 'unreachable' in the snapshot
-        // and PathFinder unable to find a route through it.
-        const flush = this._flushSnapshot();
-        if (flush) await flush;
-        // Re-check current region after the flush: an onRegionMove
-        // may have fired while we were awaiting the worker round-trip
-        // (visualizer crossed an exit on its own clock), and the
-        // sphere's target region may now match — in which case we
-        // should walk to the location, not call PathFinder with
-        // (X, X) and treat its zero-length return as an error.
-        if (head.regionName === this._currentRegion) {
-            this._setStatus(`${sphereTag}walking to "${head.locationName}" ${progress}`);
-            this._publishWalkTo({ kind: 'location', name: head.locationName });
+        // snapshot (flushed above), so accessibility reflects keys
+        // collected so far.
+        const { route: path, why } = this._planRoute(this._currentRegion, head.regionName);
+        if (!path) {
+            this._setStatus(`error: ${why}`);
+            this._isActive = false;
+            this._lastPublishedTarget = null;
+            this._setPlan(null);
+            this._dispatch('stop');
             this._render();
             return;
         }
-        const path = this._pathFinder?.findPathWithExits?.(this._currentRegion, head.regionName);
-        if (!path || !Array.isArray(path.steps) || path.steps.length < 2) {
-            this._setStatus(`error: no path from ${this._currentRegion} to ${head.regionName}`);
-            this._isActive = false;
-            this._lastPublishedTarget = null;
-            this._dispatch('stop');
+        // ⛓ BOT PLAN — display only: the route just computed, as the plan (no new pathfinding, no change to the choice).
+        this._setPlan(this._sphereRoutePlan(head, path));
+        if (isRestartStep(path.steps[1])) {
+            // ⛓ RETURN TO MENU — no walk from here, one from the start: Restart, then route on from the arrival.
+            const halt = () => { this._isActive = false; this._dispatch('stop'); };
+            if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${head.regionName} ${progress}`, halt)) halt();
+            this._render();
+            return;
+        }
+        if (isBreakStep(path.steps[1])) {
+            // ⛓ OBSTACLE EVENTS — break before first use: the route needs this obstacle broken, so it is visited FIRST.
+            this._takeBreakStep(path.steps[1], `${head.regionName} ${progress}`, sphereTag);
             this._render();
             return;
         }
@@ -781,10 +1805,313 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
+        this._noteHopCredits(path.steps[1]);
         this._setStatus(`${sphereTag}routing via "${nextExit}" → ${head.regionName} ${progress}`);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
         this._render();
     }
+
+    /**
+     * ⛓ RETURN TO MENU — the bot's route from `from` to `to` (procgenCore/restartRoute.js): the graph's walk, or,
+     * when the slot declares `return_to_menu` and no walk exists, a route that begins with RESTART. Without the
+     * flag the refusal is today's `no path from <from> to <to>`.
+     */
+    _planRoute(from, to, findPath = null) {
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        const eventPath = this._eventPath(rules, playerId);
+        return planRoute({
+            from,
+            to,
+            // ⛓ WALK ORDER — a choice prices every candidate over one frozen map (`walkOrder.frozenFindPath`).
+            findPath: findPath ?? ((a, b) => this._pathFinder?.findPathWithExits?.(a, b) ?? null),
+            rules,
+            playerId,
+            // ⛓ WAVE-6 CONSUMER — never back through an entrance that landed inside a solid.
+            ...(this._avoidExits.size > 0 ? { avoid: this._avoidExits } : {}),
+            // ⛓ OBSTACLE EVENTS — where the graph has no walk, meet the game-state events the route needs.
+            ...(eventPath ? { eventPath } : {}),
+        });
+    }
+
+    /**
+     * ⛓ OBSTACLE EVENTS — the BREAK-BEFORE-FIRST-USE walk for `planRoute` (`procgenCore/eventRoute.js`): crossing
+     * credit and goal-first BREAK steps, judged against the state manager's latest snapshot with the events the bot's
+     * own hops credited counted as held. null without a snapshot or without game-state events in the slot.
+     */
+    _eventPath(rules, playerId) {
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const staticData = this._getStaticData?.() ?? null;
+        if (!snapshot || !staticData) return null;
+        const interfaces = new Map();
+        const ruleHolds = (rule, extra) => {
+            const names = [...new Set([...this._creditedEvents, ...(extra ?? [])])].sort();
+            const key = names.join('\u0000');
+            if (!interfaces.has(key)) {
+                const inventory = { ...(snapshot.inventory ?? {}) };
+                for (const n of names) inventory[n] = Math.max(1, Number(inventory[n] ?? 0));
+                interfaces.set(key, createSnapshotInterface({ ...snapshot, inventory }, staticData));
+            }
+            try { return evaluateRule(rule, interfaces.get(key)) === true; } catch { return false; }
+        };
+        const held = () => [...new Set([...this._creditedEvents,
+            ...Object.keys(snapshot.inventory ?? {}).filter((n) => Number(snapshot.inventory[n]) > 0)])];
+        return eventPathFinder({ rules, playerId, ruleHolds, held });
+    }
+
+    /** ⛓ OBSTACLE EVENTS — remember the events the hop about to be walked CREDITS (the game breaks them on it). */
+    _noteHopCredits(step) {
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        const events = gameStateEventsOf(rules, playerId);
+        if (events.length === 0) return;
+        for (const e of creditsOfHop({ regions: rules?.regions?.[playerId], events, from: this._currentRegion, step,
+            held: [...this._creditedEvents] })) {
+            this._creditedEvents.add(e.item);
+            this._log.push(`crossing "${step.exitUsed}" passes through ${e.obstacle?.class ?? 'the obstacle'}`
+                + `@${e.obstacle?.x},${e.obstacle?.y} at its own cost — credits "${e.name}"`);
+        }
+    }
+
+    /**
+     * ⛓ OBSTACLE EVENTS — a goal-first BREAK step: walk to the event location (the controller maps it to the
+     * obstacle, or refuses it by name). The route's target stays where it was; the next region move or check
+     * re-plans, and once the game's flag is collected the gated walk exists.
+     */
+    _takeBreakStep(step, toward, sphereTag = '') {
+        const ev = step.event;
+        this._setStatus(`${sphereTag}breaking ${ev.obstacle?.class ?? 'an obstacle'}@${ev.obstacle?.x},${ev.obstacle?.y} `
+            + `first (${ev.eventId ?? ev.name}) — the route to ${toward} needs it`);
+        this._publishWalkTo({ kind: 'location', name: ev.name });
+        this._pendingBreak = ev.name;
+    }
+
+    /**
+     * ⛓ ROUTE EVENTS — the first of `head`'s route events (`routeEvents.routeEventsPlan`: collected by the AP route
+     * before it, read by its room) the walk does not hold yet: not in the snapshot's inventory or checked locations,
+     * not credited by the bot's own hops, not given up for this goal. null = none (the walk goes on as today).
+     */
+    _routeEventFor(head) {
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        if (!this._routeEventPlan) {
+            const events = gameStateEventsOf(rules, playerId);
+            this._routeEventPlan = events.length
+                ? routeEventsPlan({ rules, playerId, sphereData: this._getSphereData?.() ?? [], events })
+                : new Map();
+        }
+        const list = this._routeEventPlan.get(head.locationName);
+        if (!list?.length) return null;
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const inventory = snapshot?.inventory ?? {};
+        const checked = new Set(Array.isArray(snapshot?.checkedLocations) ? snapshot.checkedLocations : []);
+        return list.find((e) => Number(inventory[e.item] ?? 0) <= 0 && !checked.has(e.name) && !this._creditedEvents.has(e.item)
+            && !this._routeEventSkips.has(`${head.locationName}|${e.name}`)) ?? null;
+    }
+
+    /**
+     * ⛓ ROUTE EVENTS — one step toward `head`'s first unheld route event: in its region, a BREAK step (`_takeBreakStep`:
+     * walk to the event location, the snapshot that holds it checked re-plans); elsewhere the first move of the route
+     * there (`_planRoute`: an exit, a Restart, or a goal-first break the route itself needs). An event whose rule the
+     * walk does not hold, or with no route to it, is given up for this goal BY NAME (logged) and the next is tried;
+     * none left = false (the caller walks to the head as today).
+     */
+    _takeRouteEventStep(head, progress, sphereTag) {
+        for (let ev = this._routeEventFor(head); ev; ev = this._routeEventFor(head)) {
+            const skip = (why) => {
+                this._routeEventSkips.add(`${head.locationName}|${ev.name}`);
+                this._log.push(`route event "${ev.name}" before "${head.locationName}" given up: ${why}`);
+            };
+            const toward = `"${head.locationName}" ${progress} (the AP route cleared it first and that room reads it)`;
+            if (!this._eventRuleHolds(ev)) { skip('its rule does not hold'); continue; }
+            if (ev.region === this._currentRegion) {
+                this._noteRouteEventStep(head, ev, 'break');
+                this._routeEventTarget = { goal: head.locationName, name: ev.name };
+                this._takeBreakStep({ region: ev.region, exitUsed: null, event: ev }, toward, sphereTag);
+                return true;
+            }
+            const { route: path, why } = this._planRoute(this._currentRegion, ev.region);
+            if (!path) { skip(why ?? `no route from ${this._currentRegion} to ${ev.region}`); continue; }
+            const step = path.steps[1];
+            if (isRestartStep(step)) {
+                this._noteRouteEventStep(head, ev, 'restart');
+                const halt = () => { this._isActive = false; this._dispatch('stop'); };
+                if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${ev.region} for "${ev.name}"`, halt)) halt();
+                return true;
+            }
+            if (isBreakStep(step)) {
+                this._noteRouteEventStep(head, ev, 'route-break');
+                this._takeBreakStep(step, `${ev.region} for "${ev.name}", before ${toward}`, sphereTag);
+                return true;
+            }
+            if (!step?.exitUsed) { skip(`the route to ${ev.region} has a step without an exit`); continue; }
+            this._noteRouteEventStep(head, ev, 'route');
+            this._noteHopCredits(step);
+            this._setStatus(`${sphereTag}routing via "${step.exitUsed}" → ${ev.region} for ${ev.eventId ?? ev.name} first — before ${toward}`);
+            this._publishWalkTo({ kind: 'exit', name: step.exitUsed });
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * ⛓ ROUTE EVENTS — the walk to a route event's location was refused (synchronously, or later by `walkFailed`): the
+     * step is OPTIONAL (no rule names the event), so it is given up for that goal BY NAME and the walk re-plans — the
+     * goal is then walked as it is with the step off. false = not a route-event walk (the caller's named stop).
+     */
+    _giveUpRouteEventWalk(target, reason) {
+        const at = this._routeEventTarget;
+        if (!at || target?.kind !== 'location' || target.name !== at.name || !this._walking()) return false;
+        this._routeEventTarget = null;
+        this._pendingBreak = null;
+        this._lastPublishedTarget = null;
+        this._routeEventSkips.add(`${at.goal}|${at.name}`);
+        this._log.push(`route event "${at.name}" before "${at.goal}" given up: the walk to it failed — ${reason}`);
+        this._publishNextWalkTo();
+        return true;
+    }
+
+    /** ⛓ ROUTE EVENTS — does the event's own rule hold now (the snapshot, with the bot's credited events held)? */
+    _eventRuleHolds(ev) {
+        if (!ev.rule) return true;
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const staticData = this._getStaticData?.() ?? null;
+        if (!snapshot || !staticData) return false;
+        const inventory = { ...(snapshot.inventory ?? {}) };
+        for (const n of this._creditedEvents) inventory[n] = Math.max(1, Number(inventory[n] ?? 0));
+        try { return evaluateRule(ev.rule, createSnapshotInterface({ ...snapshot, inventory }, staticData)) === true; } catch { return false; }
+    }
+
+    /** ⛓ ROUTE EVENTS — record a step (one row per (goal, event, how), in order) for readouts and rows. */
+    _noteRouteEventStep(head, ev, how) {
+        const last = this._routeEventSteps[this._routeEventSteps.length - 1];
+        if (last && last.goal === head.locationName && last.event === ev.name && last.how === how) return;
+        this._routeEventSteps.push({ goal: head.locationName, event: ev.name, eventId: ev.eventId ?? null, how });
+    }
+
+    /**
+     * ⛓ ROPE GOAL — `stateManager:snapshotUpdated`: the re-plan after a goal-first BREAK step. The game's flag collects
+     * the event as a LOCAL check (`seedlingRegionGlue._eventCollect`), never a `user:locationCheck`, so neither of the
+     * two events that advance the bot (`onLocationCheck`, `onRegionMove`) comes — the walk ended on the broken obstacle
+     * and nothing asked for the next one (measured: L16's rope cut and collected, then the bot silent to the budget).
+     * The snapshot that holds the event location checked is the signal; any other snapshot is a no-op.
+     */
+    onSnapshotUpdated() {
+        // ⛓ CONNECTED CHECKS — the server's echo marked the awaited check: it landed (once; _acceptLocationCheck clears it).
+        const awaited = this._awaitingServerCheck;
+        if (awaited) {
+            const held = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
+            if (Array.isArray(held) && held.includes(awaited)) {
+                this._log.push(`"${awaited}" confirmed by the server`);
+                this._acceptLocationCheck(awaited);
+            }
+        }
+        const name = this._pendingBreak;
+        if (!name || !this._walking()) return;
+        const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
+        if (!Array.isArray(checked) || !checked.includes(name)) return;
+        this._pendingBreak = null;
+        this._log.push(`"${name}" collected by the game — re-planning the route`);
+        this._publishNextWalkTo();
+        this._render();
+    }
+
+    /** ⛓ OBSTACLE EVENTS — the queue rows left to the game, and the events the bot's hops credited. */
+    getEventState() {
+        return { leftToGame: [...this._leftToGame], credited: [...this._creditedEvents] };
+    }
+
+    /**
+     * Execute a RESTART step: the Menu panel's Restart (the button's own path — a reset move to the restart
+     * target, then `menuPanel:restarted`, which the substrate answers with the start hop). Never an exit walkTo.
+     * Returns false (with a named status) when no Restart is wired or it did not move the player.
+     *
+     * ⛓ WALK IDENTITY (b) — never at a wall-clock tick of a PLAYING leg: the active controller's
+     * `settleBeforeRestart()` answers null (restart now — every controller without it, and one with nothing
+     * playing) or a promise that resolves when its leg reached its end. The Restart is then taken in that turn;
+     * meanwhile `_takeRestart` answers true (the step is pending) and `onFail` is the caller's own stop for a
+     * Restart that, taken later, did not answer. A stop / reset / region move during the wait drops it.
+     */
+    _takeRestart(statusText, onFail = null) {
+        if (typeof this._restart !== 'function') {
+            this._setStatus(`error: ${this._currentRegion ?? '?'}: the route needs a Restart and no Restart is wired`);
+            return false;
+        }
+        const controller = this._resolveController();
+        let wait = null;
+        try {
+            wait = typeof controller?.settleBeforeRestart === 'function' ? controller.settleBeforeRestart() : null;
+        } catch (_e) {
+            wait = null;
+        }
+        if (!wait || typeof wait.then !== 'function') return this._restartNow(statusText);
+        const token = ++this._restartDeferToken;
+        const from = this._currentRegion;
+        this._restartDeferred = { from, statusText };
+        this._lastPublishedTarget = null;
+        this._setStatus(`${statusText} — waiting for the leg to reach its end`);
+        wait.then((r) => r, () => null).then((r) => {
+            if (token !== this._restartDeferToken) return;
+            this._restartDeferred = null;
+            const ended = r?.ended === true;
+            this._restartDeferrals.push({ from, ended, timedOut: r?.timedOut === true, waitedMs: r?.waitedMs ?? null });
+            const ok = this._restartNow(ended ? statusText : `${statusText} (the leg did not reach its end: cut)`);
+            if (!ok && typeof onFail === 'function') onFail();
+            this._render();
+        });
+        return true;
+    }
+
+    /** ⛓ WALK IDENTITY (b) — drop a deferred Restart (its wait resolves into nothing). */
+    _dropRestartDeferral() {
+        this._restartDeferToken += 1;
+        this._restartDeferred = null;
+    }
+
+    /** The Restart itself (the Menu panel's), in this turn. */
+    _restartNow(statusText) {
+        const from = this._currentRegion;
+        const rules = this._getRulesJson?.() ?? null;
+        const target = restartTargetFor(rules, this._getPlayerId?.() ?? '1');
+        this._lastPublishedTarget = null;
+        this._walkNote = null;
+        this._walkHold = null;
+        this._setStatus(statusText);
+        // Pending BEFORE the call: the reset move and the start hop may be delivered synchronously inside it.
+        this._restartPending = { from, target };
+        let result = null;
+        try {
+            result = this._restart();
+        } catch (e) {
+            this._restartPending = null;
+            this._setStatus(`error: ${from ?? '?'}: Restart threw — ${e?.message ?? e}`);
+            return false;
+        }
+        if (!result) {
+            this._restartPending = null;
+            this._setStatus(`error: ${from ?? '?'}: the route needs a Restart and the Menu panel's Restart did not answer`);
+            return false;
+        }
+        if (result.mode === 'world' && !result.target) {
+            this._restartPending = null;
+            this._setStatus(`error: ${from ?? '?'}: Restart has no target (no declared start region)`);
+            return false;
+        }
+        if (result?.mode && result.mode !== 'world') {
+            this._restartPending = null;
+            this._setStatus(`error: ${from ?? '?'}: Restart answered mode "${result.mode}", which does not return to the menu`);
+            return false;
+        }
+        this._routeStats.restarts += 1;
+        return true;
+    }
+
+    /** ⛓ RETURN TO MENU — the Restart the bot is waiting on (`{from, target}`), or null. */
+    getRestartPending() { return this._restartPending ? { ...this._restartPending } : null; }
+
+    /** ⛓ WALK IDENTITY (b) — the Restart waiting on the leg (`{from, statusText}`), or null; and the resolved waits. */
+    getRestartDeferred() { return this._restartDeferred ? { ...this._restartDeferred } : null; }
+    getRestartDeferrals() { return this._restartDeferrals.map((d) => ({ ...d })); }
 
     /**
      * Round-trip a ping through the stateManager worker so any pending
@@ -802,6 +2129,9 @@ export class PlaybackBotUI {
     }
 
     _publishWalkTo(target) {
+        // ⛓ ROPE GOAL — any other target ends the pending BREAK step (the route moved on without it).
+        if (this._pendingBreak !== null && !(target.kind === 'location' && target.name === this._pendingBreak)) this._pendingBreak = null;
+        if (this._routeEventTarget && !(target.kind === 'location' && target.name === this._routeEventTarget.name)) this._routeEventTarget = null;
         // De-dupe identical consecutive walkTo: an event mid-leg can
         // re-enter _publishNextWalkTo without changing the head, and
         // re-issuing the same walkTo would just have the controller
@@ -818,6 +2148,32 @@ export class PlaybackBotUI {
         const sig = `${this._currentRegion}:${target.kind}:${tail}`;
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
+        // ⛓ S2 — a new target: the last walk's note is stale.
+        this._walkNote = null;
+        this._walkHold = null;
+        if (this._isPlainRegion() && !this._resolveController()) {
+            this._directAct(target, tail);
+            return;
+        }
+        // A substrate whose registry entry declares NO controller (flash and
+        // both Seedling entries today) can never take this target. `_dispatch`
+        // reads that as "no panel mounted yet" and returns undefined, so the
+        // bot used to wait forever for a check that could never come — the
+        // same silent stall as the unresolved-target case below. A controller
+        // that is declared but returns null (a panel still mounting) is
+        // transient and keeps the silent path.
+        const undeclared = this._undeclaredControllerSubstrate();
+        if (undeclared) {
+            this._setStatus(
+                `error: ${this._currentRegion ?? '?'} is a ${undeclared} region, and `
+                + `${undeclared} has no playback controller — the bot cannot walk it`,
+            );
+            return;
+        }
+        // The pace, BEFORE the target, to the controller that takes it (each region has its own): a controller
+        // whose walk is a request to its game (the mystery page's careful reader) must know it when the request
+        // goes out, and the clock commands (`instant`, `step`) only follow. Optional; no other controller has it.
+        this._dispatch('setInstant', [this._instantMode === true]);
         // A controller that cannot RESOLVE the target reports false. That
         // happens when the router picks an exit the substrate has no tile for
         // — e.g. a region-atlas crossing the maze projection deliberately
@@ -826,8 +2182,20 @@ export class PlaybackBotUI {
         // bot waited for a transition that could never come: a SILENT STALL,
         // indistinguishable from slow progress. Make it terminal and named.
         if (this._dispatch('walkTo', [target]) === false) {
-            this._setStatus(
-                `error: ${this._currentRegion ?? '?'} has no tile for `
+            // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no
+            // tile for it: the bot plays the region itself.
+            if (this._isPlainRegion()) {
+                this._directAct(target, tail);
+                return;
+            }
+            // ⛓ Seedling JS J2 — a controller that knows WHY it refused says
+            // so (`lastRefusal`): e.g. a generated Seedling room under the wasm
+            // runtime, which has no feet. Without one, the router's case.
+            const why = this._resolveController()?.lastRefusal;
+            if (this._giveUpRouteEventWalk(target, typeof why === 'string' && why ? why : 'the controller has no target for it')) return;
+            this._setStatus(typeof why === 'string' && why
+                ? `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${tail}" — ${why}`
+                : `error: ${this._currentRegion ?? '?'} has no tile for `
                 + `${target.kind} "${tail}" — the router picked a target the `
                 + 'substrate cannot reach',
             );
@@ -838,8 +2206,74 @@ export class PlaybackBotUI {
         // manual walkTos (intercept, manual input, cross-region
         // routing) need the same kick so the controller actually
         // executes the plan instead of sitting on a target with a
-        // stopped clock.
-        this._dispatch('play', [this._rate]);
+        // stopped clock. Under Instant the kick is 'instant', as in the
+        // discovery path: every leg stays instant, not only the first
+        // ('play' would also clear a Seedling controller's `_instant`).
+        this._dispatchClock();
+    }
+
+    /**
+     * ⛓ DIRECT PLAY (loop-mode-bot S1) — true when the current region has no substrate (no preset sidecar) and the
+     * bot can publish: a plain rules.json region. It is played through the dispatcher when no controller resolves
+     * for it, or when the one that resolves (the maze fallback) refuses the walk. A region a substrate owns never
+     * qualifies (its controller may still be mounting).
+     */
+    _isPlainRegion() {
+        if (!this._publish || !this._currentRegion) return false;
+        const rulesJson = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        return !rulesJson?.preset_sidecars?.[playerId]?.[this._currentRegion];
+    }
+
+    /** The region an exit of `regionName` leads to, from static data (null when unknown). */
+    _exitTargetRegion(regionName, exitName) {
+        const exits = this._getStaticData?.()?.regions?.get?.(regionName)?.exits;
+        if (!Array.isArray(exits)) return null;
+        return exits.find((e) => e?.name === exitName)?.connected_region ?? null;
+    }
+
+    /**
+     * Perform `target` directly, one action per tick at the bot's rate (immediately under Instant, once under
+     * Step). The outcome comes back through the bot's own receivers (onLocationCheck / onRegionMove), which only
+     * count what LANDED, so a refused action leaves the cursor where it was and the status says why.
+     */
+    _directAct(target, tail) {
+        const here = this._currentRegion;
+        if (this._isLoopModeActive?.()) {
+            // Loop mode: only the Loops queue may act honestly (a direct check in a plain region would cost no mana).
+            this._setStatus(`waiting: ${here} is a plain region in loop mode — the bot does not play loop mode yet`);
+            return;
+        }
+        let eventName;
+        let payload;
+        if (target.kind === 'location') {
+            eventName = 'user:locationCheck';
+            payload = { locationName: target.name, regionName: here, originator: 'PlaybackBot', fromBot: true };
+        } else if (target.kind === 'exit') {
+            const to = this._exitTargetRegion(here, target.name);
+            if (!to) {
+                this._setStatus(`error: ${here} has no exit "${target.name}" in the static data`);
+                return;
+            }
+            eventName = 'user:regionMove';
+            payload = { sourceRegion: here, targetRegion: to, exitName: target.name, originator: 'PlaybackBot', fromBot: true };
+        } else {
+            this._setStatus(`error: ${here} is a plain region — it has no ${target.kind} "${tail}" to walk to`);
+            return;
+        }
+        this._cancelDirectTimer();
+        const delayMs = this._instantMode ? 0 : Math.round(1000 / Math.max(0.01, this._rate || DEFAULT_RATE_HZ));
+        this._directTimer = setTimeout(() => {
+            this._directTimer = null;
+            if (!this._isActive && !this._directOnce) return;
+            this._directOnce = false;
+            this._publish(eventName, payload);
+        }, delayMs);
+    }
+
+    _cancelDirectTimer() {
+        if (this._directTimer) clearTimeout(this._directTimer);
+        this._directTimer = null;
     }
 
     /**
@@ -889,15 +2323,31 @@ export class PlaybackBotUI {
     }
 
     /**
+     * The current region's substrate id when its registry entry is present
+     * and declares no `getPlaybackController` at all; null otherwise
+     * (including whenever a `getActiveController` resolver was injected,
+     * and for an unregistered id, which says nothing either way).
+     */
+    _undeclaredControllerSubstrate() {
+        if (this._getActiveController) return null;
+        const substrateId = this._resolveSubstrateId(this._currentRegion);
+        const entry = substrateRegistry.get(substrateId);
+        if (!entry || typeof entry.getPlaybackController === 'function') return null;
+        return substrateId;
+    }
+
+    /**
      * Map a region name to its substrate id via the loaded rules.json's
-     * preset_sidecars. Falls back to 'maze' for non-procgen presets and
-     * for unknown region names — preserves the bot's pre-mixed-substrate
-     * default.
+     * preset_sidecars, under the LOADED player (a room's server-built rules
+     * key them under the room slot, not '1'). Falls back to 'maze' for
+     * non-procgen presets and for unknown region names — preserves the bot's
+     * pre-mixed-substrate default.
      */
     _resolveSubstrateId(regionName) {
         const rulesJson = this._getRulesJson?.() ?? null;
         if (!rulesJson || !regionName) return 'maze';
-        const sidecar = rulesJson.preset_sidecars?.['1']?.[regionName];
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        const sidecar = rulesJson.preset_sidecars?.[playerId]?.[regionName];
         return sidecar?.substrate ?? 'maze';
     }
 
@@ -924,14 +2374,38 @@ export class PlaybackBotUI {
             },
         });
         const barEl = this._controlBar.getElement();
-        if (barEl) root.appendChild(barEl);
+        if (barEl) {
+            root.appendChild(barEl);
+            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ and ↺ are hidden for the bot in
+            // playbackBot.css; `reset()` stays the bot's API). The Step button is relabelled here, bot-side: the shared
+            // bar sets a button's glyph and title once, at mount, and never rewrites them.
+            const buttonsRow = [...(barEl.children ?? [])].find((el) => el.className === 'playback-control-bar-buttons');
+            (buttonsRow ?? barEl).appendChild(this._mountInstantToggle());
+            const stepButton = [...(buttonsRow?.children ?? [])]
+                .find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+            if (stepButton) {
+                stepButton.textContent = BOT_STEP_GLYPH;
+                stepButton.title = BOT_STEP_TITLE;
+            }
+        }
 
         // Phase 2 — click-intercept toggle. When on, real user clicks
         // on the Locations / Exits panels are routed to the bot's
         // pathfinder instead of being applied immediately. Setting
         // is consulted by the dispatcher receivers in
         // playbackBot/index.js via isInterceptEnabled().
+        root.appendChild(this._mountTargetSource());
+        // ⛓ DISCOVERY — one plain line, shown under the discovery source when a setting hides region contents.
+        const hintEl = document.createElement('div');
+        hintEl.className = 'playback-bot-discovery-hint';
+        hintEl.textContent = '';
+        root.appendChild(hintEl);
+        this._discoveryHintEl = hintEl;
+        root.appendChild(this._mountWalkOrder());
+        root.appendChild(this._mountRouteEvents());
+        root.appendChild(this._mountLogReasoning());
         root.appendChild(this._mountInterceptToggle());
+        root.appendChild(this._mountManaStrategy());
 
         // Phase 2 — current target line. Mirrors the bot's queue head
         // (or an active manual walkTo target) in plain text below the
@@ -941,6 +2415,12 @@ export class PlaybackBotUI {
         targetEl.className = 'playback-bot-target';
         root.appendChild(targetEl);
         this._targetEl = targetEl;
+
+        // ⛓ WALK ORDER — the run's route metrics, on their own line (the transition log stays as it was).
+        const statsEl = document.createElement('div');
+        statsEl.className = 'playback-bot-route-stats';
+        root.appendChild(statsEl);
+        this._routeStatsEl = statsEl;
 
         // Phase 2 — manual walkTo input. Region picker + (x, y)
         // coords + Go button. Disabled while the sphere queue is
@@ -958,6 +2438,18 @@ export class PlaybackBotUI {
         statusEl.className = 'playback-bot-status';
         root.appendChild(statusEl);
         this._statusEl = statusEl;
+
+        // ⛓ SHOW THE HOLD — Stop, beside the status while the room is held for a solve (`_walkHold`).
+        const holdStop = document.createElement('button');
+        holdStop.type = 'button';
+        holdStop.className = 'playback-bot-solve-stop';
+        holdStop.textContent = 'Stop';
+        holdStop.title = 'Stop the solve in progress: its worker is terminated and the walk fails, saying so (the Flash panel\'s Stop solve)';
+        holdStop.hidden = true;
+        if (holdStop.style) holdStop.style.cssText = 'margin:2px 0;padding:1px 10px;background:#e94560;color:#fff;border:none;border-radius:3px;cursor:pointer;';
+        holdStop.addEventListener('click', () => this.stopHeldSolve());
+        root.appendChild(holdStop);
+        this._holdStopEl = holdStop;
 
         const logEl = document.createElement('div');
         logEl.className = 'playback-bot-log';
@@ -979,11 +2471,133 @@ export class PlaybackBotUI {
 
         const hint = document.createElement('div');
         hint.className = 'playback-bot-hint';
-        hint.textContent = 'Drives the maze panel — open it in another column to watch the bot walk.';
+        hint.textContent = 'Drives each region\'s own game (Maze Room, Text Adventure, Bounce, …), or the Loops queue in loop mode — open that panel in another column to watch the bot play.';
         root.appendChild(hint);
 
         this._element = root;
         this._render();
+    }
+
+    _mountTargetSource() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-target-source';
+        const text = document.createElement('span');
+        text.textContent = 'Check next: ';
+        wrap.appendChild(text);
+        const select = document.createElement('select');
+        for (const value of Object.values(TARGET_SOURCES)) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = TARGET_SOURCE_LABELS[value];
+            select.appendChild(opt);
+        }
+        select.value = this._targetSource;
+        // ⛓ DISCOVERY — the select opens when ANY other source is available; each option says whether it is.
+        select.disabled = !this._timer && !this._discovery;
+        for (const opt of select.children) {
+            if (opt.value === TARGET_SOURCES.reachable) opt.disabled = !this._timer;
+            if (opt.value === TARGET_SOURCES.discovery) {
+                opt.disabled = !this._discovery;
+                this._discoveryOption = opt;
+            }
+        }
+        select.addEventListener('change', () => this.setTargetSource(select.value));
+        wrap.appendChild(select);
+        this._targetSourceSelect = select;
+        return wrap;
+    }
+
+    _mountWalkOrder() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-walk-order';
+        wrap.title = 'Which sphere-log location the bot walks to next. Loop mode keeps the sphere order.';
+        const text = document.createElement('span');
+        text.textContent = 'Walk order: ';
+        wrap.appendChild(text);
+        const select = document.createElement('select');
+        for (const value of Object.values(WALK_ORDERS)) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = WALK_ORDER_LABELS[value];
+            select.appendChild(opt);
+        }
+        select.value = this._walkOrder;
+        select.disabled = this._targetSource !== TARGET_SOURCES.sphere;
+        select.addEventListener('change', () => this.setWalkOrder(select.value));
+        wrap.appendChild(select);
+        this._walkOrderSelect = select;
+        return wrap;
+    }
+
+    _mountManaStrategy() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-mana-strategy';
+        const text = document.createElement('span');
+        text.textContent = 'Loop mode, when a task is not affordable: ';
+        wrap.appendChild(text);
+        const select = document.createElement('select');
+        for (const value of Object.values(MANA_STRATEGIES)) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = MANA_STRATEGY_LABELS[value];
+            select.appendChild(opt);
+        }
+        select.value = this._manaStrategy;
+        select.addEventListener('change', () => this.setManaStrategy(select.value));
+        wrap.appendChild(select);
+        this._manaStrategySelect = select;
+        return wrap;
+    }
+
+    /** ⛓ ROUTE EVENTS — the opt-in checkbox (OFF by default). */
+    _mountRouteEvents() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-route-events';
+        wrap.title = 'Before a location, walk to the game-state events the solution path cleared earlier that its room reads.';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = this._routeEvents;
+        cb.addEventListener('change', () => this.setRouteEvents(cb.checked));
+        wrap.appendChild(cb);
+        const text = document.createElement('span');
+        text.textContent = ' Clear the route\'s events first';
+        wrap.appendChild(text);
+        this._routeEventsCheckbox = cb;
+        return wrap;
+    }
+
+    /** ⛓ LOG REASONING — the opt-in checkbox (OFF by default). */
+    _mountLogReasoning() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-log-reasoning';
+        wrap.title = 'Loop mode, a substrate that plans its own loops (ActionNodes): log why each loop was chosen, and print it to the console.';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = this._logReasoning;
+        cb.addEventListener('change', () => this.setLogReasoning(cb.checked));
+        wrap.appendChild(cb);
+        const text = document.createElement('span');
+        text.textContent = ' Log the loop plan\'s reasoning';
+        wrap.appendChild(text);
+        this._logReasoningCheckbox = cb;
+        return wrap;
+    }
+
+    _mountInstantToggle() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-instant-toggle';
+        wrap.title = 'When on, every leg runs at once (Play and Step). Only this box turns it off.';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'playback-bot-instant-checkbox';
+        cb.checked = this._instantMode === true;
+        cb.addEventListener('change', () => this.setInstant(cb.checked));
+        wrap.appendChild(cb);
+        const text = document.createElement('span');
+        text.textContent = 'Instant';
+        wrap.appendChild(text);
+        this._instantCheckbox = cb;
+        return wrap;
     }
 
     _mountInterceptToggle() {
@@ -1107,7 +2721,15 @@ export class PlaybackBotUI {
         // sphere log is available.
         if (this._statusEl) {
             if (this._status && this._status !== 'idle') {
-                this._statusEl.textContent = this._status;
+                // ⛓ S2 — a live walk's note ("solving…") rides after the status.
+                this._statusEl.textContent = this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
+            } else if (this._usesTimer()) {
+                this._statusEl.textContent = 'Any reachable location: Play checks them on the timer, Step checks one now.';
+            } else if (this._usesDiscovery()) {
+                // ⛓ DISCOVERY — never reads the sphere log, not even for the idle line.
+                this._statusEl.textContent = this._discoveryActive()
+                    ? 'Discovery: Play checks what it has found, then takes exits it has not taken yet.'
+                    : 'Discovery: turn Discovery mode on first — this source plays only what discovery mode reveals.';
             } else {
                 const data = this._getSphereData?.() ?? [];
                 const total = Array.isArray(data) ? data.length : 0;
@@ -1115,18 +2737,45 @@ export class PlaybackBotUI {
                     ? `Sphere log loaded: ${total} entries.`
                     : 'No sphere log loaded.';
             }
+            this._statusEl.title = this._statusEl.textContent;   // the mini view cuts the line short
+        }
+        if (this._holdStopEl) {
+            const held = !!this._walkHold && !!this._walkNote && !!this._status && this._status !== 'idle';
+            this._holdStopEl.hidden = !held;
+        }
+        if (this._discoveryOption) this._discoveryOption.disabled = !this._discovery || !this._discoveryActive();
+        if (this._discoveryHintEl) {
+            const hint = this._usesDiscovery() ? this._discoveryHint() : null;
+            this._discoveryHintEl.textContent = hint ? `Discovery: ${hint}.` : '';
+            if (this._discoveryHintEl.style) this._discoveryHintEl.style.display = hint ? '' : 'none';
         }
 
         // Phase 2 — current target line.
         if (this._targetEl) {
-            const head = this.getCurrentHead();
-            if (head) {
+            const head = this._usesDiscovery() ? null : this.getCurrentHead();
+            const goal = this._usesDiscovery() ? this._discoveryPlan : null;
+            if (goal && goal.kind !== 'stop') {
+                this._targetEl.textContent = goal.kind === 'location'
+                    ? `Target: location "${goal.locationName}" in ${goal.regionName}`
+                    : `Target: exit "${goal.exitName}" in ${goal.regionName} → ${goal.toKnown ? goal.to : '???'}`;
+            } else if (head) {
                 this._targetEl.textContent = `Target: location "${head.locationName}" in ${head.regionName}`;
             } else if (this._lastPublishedTarget) {
                 this._targetEl.textContent = `Target: ${this._lastPublishedTarget}`;
             } else {
                 this._targetEl.textContent = 'Target: —';
             }
+        }
+
+        if (this._routeStatsEl && this._usesDiscovery()) {
+            // ⛓ DISCOVERY — no walk order applies: the line counts the run's goals and taken exits instead.
+            this._routeStatsEl.textContent = `Discovery: ${this._discoveryGoals.length} goal${this._discoveryGoals.length === 1 ? '' : 's'}, `
+                + `${this._takenExits.size} exit${this._takenExits.size === 1 ? '' : 's'} taken`;
+        } else if (this._routeStatsEl) {
+            const st = this._routeStats;
+            this._routeStatsEl.textContent = `Walk order: ${WALK_ORDER_LABELS[this._walkOrder]}`
+                + (this._inLoopMode() ? ' (loop mode: sphere order)' : '')
+                + ` — restarts ${st.restarts}, region transitions ${st.transitions}, legs ${st.legs}`;
         }
 
         // Phase 2 — intercept toggle stays in sync with model state
@@ -1151,8 +2800,9 @@ export class PlaybackBotUI {
         if (this._manualWalkToErrEl && manualDisabled) {
             // Replace any prior error with the disabled-reason hint
             // so the user knows why the controls are inert.
-            this._manualWalkToErrEl.textContent = '(disabled while sphere queue is active)';
-        } else if (this._manualWalkToErrEl && this._manualWalkToErrEl.textContent === '(disabled while sphere queue is active)') {
+            this._manualWalkToErrEl.textContent = this._usesDiscovery()
+                ? '(disabled while the discovery walk is active)' : '(disabled while sphere queue is active)';
+        } else if (this._manualWalkToErrEl && /^\(disabled while (sphere queue|the discovery walk) is active\)$/.test(this._manualWalkToErrEl.textContent)) {
             this._manualWalkToErrEl.textContent = '';
         }
 
@@ -1213,6 +2863,79 @@ export class PlaybackBotUI {
         row.textContent = `[${time}] ${entry.eventName} "${entry.target}" (${entry.disposition})`;
         return row;
     }
+}
+
+function loadManaStrategyFromLS() {
+    try {
+        const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_MANA_STRATEGY_KEY);
+        return Object.values(MANA_STRATEGIES).includes(v) ? v : DEFAULT_MANA_STRATEGY;
+    } catch (_e) {
+        return DEFAULT_MANA_STRATEGY;
+    }
+}
+
+function saveManaStrategyToLS(strategy) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(LS_MANA_STRATEGY_KEY, strategy);
+    } catch (_e) { /* storage unavailable */ }
+}
+
+function loadTargetSourceFromLS() {
+    try {
+        const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_TARGET_SOURCE_KEY);
+        return Object.values(TARGET_SOURCES).includes(v) ? v : TARGET_SOURCES.sphere;
+    } catch (_e) {
+        return TARGET_SOURCES.sphere;
+    }
+}
+
+function saveTargetSourceToLS(source) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(LS_TARGET_SOURCE_KEY, source);
+    } catch (_e) { /* storage unavailable */ }
+}
+
+function loadWalkOrderFromLS() {
+    try {
+        const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_WALK_ORDER_KEY);
+        return Object.values(WALK_ORDERS).includes(v) ? v : WALK_ORDERS.inOrder;
+    } catch (_e) {
+        return WALK_ORDERS.inOrder;
+    }
+}
+
+function loadRouteEventsFromLS() {
+    try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(LS_ROUTE_EVENTS_KEY) === 'true';
+    } catch (_e) {
+        return false;
+    }
+}
+
+function loadFlagFromLS(key) {
+    try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(key) === 'true';
+    } catch (_e) {
+        return false;
+    }
+}
+
+function saveFlagToLS(key, on) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(key, on ? 'true' : 'false');
+    } catch (_e) { /* storage unavailable */ }
+}
+
+function saveRouteEventsToLS(on) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(LS_ROUTE_EVENTS_KEY, on ? 'true' : 'false');
+    } catch (_e) { /* storage unavailable */ }
+}
+
+function saveWalkOrderToLS(order) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(LS_WALK_ORDER_KEY, order);
+    } catch (_e) { /* storage unavailable */ }
 }
 
 function loadMazeCollectFromLS() {

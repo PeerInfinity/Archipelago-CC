@@ -24,18 +24,16 @@ Beyond standard tracking, the frontend supports alternate game modes activated v
 | **Standard** | *(default)* | Connect to an Archipelago server and track your game |
 | **[MetaMath](../worlds/metamath/docs/README.md)** | `?mode=metamath` | Play through mathematical proofs as Archipelago worlds |
 | **[DepGraph](../docs/json/features/depgraph.md)** | `?mode=depgraph` | Navigate dependency graphs (tech trees, skill trees) |
-| **[Journey to Ascension](../worlds/jta/docs/en_Journey%20to%20Ascension.md)** | `?mode=jta` | Incremental/idle game with randomized perks |
 | **[Loops](../docs/json/features/loops.md)** | `?mode=loops` | Incremental/idle mode — queue actions, spend mana, earn XP |
-| **[Maze Metagame](../docs/json/features/maze-metagame.md)** | `?metagame=mazegame` | Solve mazes before checking locations or moving regions |
-| **Text Adventure** | *(via module config)* | Play the randomizer as a text-based adventure |
+| **Text Adventure** | `?mode=textadventure` | Play the randomizer as a text-based adventure |
 
-The frontend also includes a **procedural-generation pipeline**: the Procgen Pipeline panel generates complete multi-region worlds whose regions are rendered by pluggable substrates (maze, platformer, text adventure, Flash, idle game), compiled to standard `rules.json` and playable in place. See the [procgen developer docs](../docs/json/developer/procgen/README.md).
+The frontend also includes a **procedural-generation pipeline**: the Procgen Pipeline panel generates complete multi-region worlds whose regions are rendered by pluggable substrates (maze, text adventure, platformer, shoot-'em-up, rooms of the recompiled Flash game Seedling, and idle games in loop mode), compiled to standard `rules.json` and playable in place. See the [procgen developer docs](../docs/json/developer/procgen/README.md).
 
 ## Getting Started
 
 ### Try the live demo
 
-Open the [live demo](https://peerinfinity.github.io/Archipelago-CC/) — it loads with a default game preset so you can explore the interface immediately. Use the Presets panel to switch between 158 supported games.
+Open the [live demo](https://peerinfinity.github.io/Archipelago-CC/) — it loads with a default game preset so you can explore the interface immediately. A welcome card over the first screen offers six ways to start (explore with Adventure, load a preset, connect to a server, generate a world, take a tutorial, load a rules file); it can be turned off with its *Don't show this again* box and reopened from Quick Launch or Options. Use the Presets panel to switch to any of the supported games, or to a generated example world.
 
 ### Use with your own games
 
@@ -221,7 +219,6 @@ npm run test:headed
 - **[Event System](../docs/json/developer/guides/event-system.md)** - EventBus and EventDispatcher
 - **[State Management](../docs/json/developer/guides/state-management.md)** - StateManager details
 - **[JSON Schema](schema/README.md)** - Schema documentation for rules files
-- **[Project Roadmap](../docs/json/project-roadmap.md)** - Development priorities and future features
 
 ## Browser Support
 

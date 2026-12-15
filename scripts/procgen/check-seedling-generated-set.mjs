@@ -52,6 +52,11 @@
  * ⚠ REAL-GPU WINDOWS CHROME ONLY. WSL's own chromium is SwiftShader at ~0.5 fps
  * and anything that waits for a world to be built becomes a race against machine
  * load rather than a fact.
+ * ⛓ H1 (2026-09-11): that ~0.5 fps was a LOST WebGPU device, not SwiftShader's
+ * raster cost — `HEADLESS_WEBGPU_ARGS` (`headlessChromium.js`) runs headless at
+ * 25–28 frames/s. ⛓ H2 (2026-09-12): headless is now this gate's DEFAULT — the
+ * same driver on this machine's Chromium, logic-only, the channel proved by the
+ * runtime's readout — and `--win` keeps the real-GPU run.
  *
  * Prerequisites: a dev server on :8000, and `--seeds` reproducible on a QUIET
  * box — the generator is not deterministic under load (procgenOracle:503).
@@ -61,11 +66,13 @@
  *   SEEDLING_PAGE=seedling_bot_ap_p4c node scripts/procgen/check-seedling-generated-set.mjs --seeds=1-6
  */
 
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
+import { proveDriverChannel, withLogicOnlySteps } from './seedlingChannel.js';
+import { closeChannelOnExit, driverChannel } from './seedlingDriver.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7) — **THE BOX LOCK.** This gate drives the machine (windows),
@@ -76,9 +83,18 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
-takeBoxLockOrExit({ name: 'check-seedling-generated-set.mjs', kind: 'windows' });
+/**
+ * ⛓⛓ H2 (2026-09-12) — **TWO CHANNELS, ONE DRIVER.** Headless by default: the
+ * same `seedling-level-set-win.py` runs on this machine's Chromium through the
+ * repo venv, on `HEADLESS_LOGIC_ONLY_ARGS` (`seedlingDriver.js`). `--win` is
+ * the real-GPU Windows Chrome run this gate always was. The box-lock kind
+ * follows the channel.
+ */
+const WIN = process.argv.includes('--win');
+takeBoxLockOrExit({ name: 'check-seedling-generated-set.mjs', kind: WIN ? 'windows' : 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
@@ -90,15 +106,13 @@ const { buildLevelSet, apMappingInvalidation } = await M('levelSetExporter.js');
 const { validateLevelSet, planLevelSetChunks } = await M('levelSetValidator.js');
 const { parseTape } = await M('tapeFormat.js');
 
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
-const WIN_WSL = '/mnt/c/playwright';
-const WIN_DOS = 'C:\\playwright';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+/** ⛓ R9 slice DEF: `SEEDLING_PORT` aims this gate at a worktree's own server;
+ *  the default stays :8000 (the PRIMARY tree — trap 1003), so no caller moves. */
+const PAGE_URL = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '')
+    + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const DRIVER = join(HERE, 'seedling-level-set-win.py');
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const SEEDS = arg('seeds', '1-6').split(',').flatMap((part) => {
     const range = part.match(/^(\d+)-(\d+)$/);
@@ -291,26 +305,26 @@ const arms = [
 
 // ── drive ───────────────────────────────────────────────────────────────────
 
-mkdirSync(WIN_WSL, { recursive: true });
-writeFileSync(join(WIN_WSL, 'seedling-level-set-win.py'), readFileSync(DRIVER));
-const planWsl = join(WIN_WSL, 'generated-set-plan.json');
-const outWsl = join(WIN_WSL, 'generated-set-results.json');
-writeFileSync(planWsl, JSON.stringify({ url: PAGE_URL, arms }));
-try { unlinkSync(outWsl); } catch { /* first run */ }
+const channel = driverChannel({
+    win: WIN, winPy: WIN_PY, driver: DRIVER, chromiumArgs: HEADLESS_LOGIC_ONLY_ARGS });
+// ⛓ C3: a green exit removes the headless stage dir; a red one keeps it and prints where.
+closeChannelOnExit(channel);
+const planJson = JSON.stringify({ url: PAGE_URL, arms: WIN ? arms : withLogicOnlySteps(arms) });
+channel.write('generated-set-plan.json', planJson);
+channel.clear('generated-set-results.json');
 
 console.log(`# a GENERATED level set, round-tripped through ${PAGE_NAME} on real-GPU Windows Chrome`);
 console.log(`  load at generate time: ${loadavg}`);
 console.log(`  seeds ${SEEDS.join(', ')} (biome ${BIOME}) -> ${set.set_id}`);
 console.log(`  ${set.rooms.length} rooms, ${chunks.length} chunk(s), plan ${
-    (readFileSync(planWsl).length / 1024).toFixed(1)} KB\n`);
+    (Buffer.byteLength(planJson) / 1024).toFixed(1)} KB\n`);
 
 let driverOut;
 try {
-    driverOut = execFileSync(WIN_PY, [
-        '-3.12', `${WIN_DOS}\\seedling-level-set-win.py`,
-        '--plan', `${WIN_DOS}\\generated-set-plan.json`,
-        '--out', `${WIN_DOS}\\generated-set-results.json`,
-    ], { cwd: WIN_WSL, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+    driverOut = channel.run([
+        '--plan', channel.path('generated-set-plan.json'),
+        '--out', channel.path('generated-set-results.json'),
+    ], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 } catch (e) {
     const said = [e.stdout, e.stderr].filter(Boolean).join('\n').trim();
     console.log(`DRIVER FAILED: ${e.message}\n${said}`);
@@ -320,7 +334,9 @@ driverOut.replace(/\r/g, '').split('\n')
     .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
     .forEach((l) => console.log(`  ${l}`));
 
-const results = JSON.parse(readFileSync(outWsl, 'utf8'));
+const results = JSON.parse(channel.read('generated-set-results.json'));
+// ⛓ H2 — the logic-only channel is PROVED by each arm's readout, or refused.
+if (!WIN && !proveDriverChannel(results.arms)) process.exit(1);
 const byName = new Map(results.arms.map((a) => [a.name, a]));
 const arm = (name) => {
     const a = byName.get(name);

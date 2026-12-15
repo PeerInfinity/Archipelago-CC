@@ -69,15 +69,45 @@
  * dropped ones are REPORTED by name. A dropped location keeps the adapter's
  * property path, because `hostOwnedLocations()` is built from the table and
  * cannot contain it. ⚠ For `seedling_playthrough` NOTHING is filtered, so the
- * table is byte-for-byte the one `verify-seedling-ap-placement.mjs` builds.
+ * table is byte-for-byte the one `check-seedling-ap-placement.mjs` builds.
  */
 
+import { indexLevels } from '../seedlingDemo/atlasSource.js';
 import {
     AP_ITEM_CAPABILITY,
+    buildNameFromWasmPath,
+    capabilitiesOf,
+    jsRuntimeCapabilities,
+    JS_TRANSPORT,
+    RANDOMIZER_ARMS,
     seedlingRandomizerEligibility,
+    servedRegionAtlas,
+    TAG_CAPABILITY,
+    BOSS_REPORT_CAPABILITY,
+    ENTRANCE_SHUFFLE_NOT_PLAYABLE,
+    entranceShufflePlaces,
 } from './seedlingRandomizerEligibility.js';
+// ⛓ LIGHT: imports nothing, and is already in the panel's static closure.
+import { GEN_ROOM_TILE_SIZE, generatedRoomCensus } from '../seedlingDemo/seedlingGenRoomPayload.js';
 import { SeedlingCheckBinding } from './seedlingCheckBinding.js';
 import { SeedlingLevelSetDelivery } from './seedlingLevelSetDelivery.js';
+// ⛓ S4 — the host's held level sets and atlases (both game-neutral, pure; already in the panel's closure through
+// `presetUI.js`, the writer that fills them from a bundle). ⛔ The panel HANDS ITS OWN instances (`levelSets`,
+// `atlases`): this module is reached through a computed URL, so in the bundled build these imports are a SECOND,
+// empty instance. They are only the defaults for a direct (node) caller.
+import { levelSetCache as sharedLevelSetCache } from '../procgenCore/levelSetCache.js';
+import { carriedAtlasOf } from '../procgenCore/carriedAtlas.js';
+import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
+import { atlasCache as sharedAtlasCache } from '../procgenCore/atlasCache.js';
+import { ATLAS_DIR, atlasIndexPath, atlasPathInIndex, mapDocumentPath, regionAtlasOf } from './mapDocumentPath.js';
+// ⛓ G7 — DEPENDENCY-FREE (it imports nothing), so a static import costs this
+// lazy module one small file and the panel's static closure nothing.
+import {
+    atlasRoomRegions,
+    buildAtlasCheckTable,
+    itemOfEntityFrom,
+    propertyLocationOfFrom,
+} from '../seedlingDemo/seedlingAtlasCheckTable.js';
 
 /**
  * The four modules the rewrite needs, as DOCUMENT-relative specifiers. ⛔ They
@@ -91,13 +121,48 @@ export const AP_MODULE_PATHS = Object.freeze({
     validator: 'modules/seedlingDemo/levelSetValidator.js',
     ledger: 'modules/seedlingDemo/r7Acceptance.js',
     derivation: 'modules/seedlingDemo/seedlingAtlasDerivation.js',
+    // ⛓ ER E5 — the entrance retarget (`entranceRetarget.js`): a world that places entrances has its moved
+    // stairs rewritten in the delivered set. Dependency-light (its imports are the rewriter's own closure).
+    entrances: 'modules/seedlingDemo/entranceRetarget.js',
 });
 
-/** The two documents the rewrite is built FROM, likewise document-relative. */
+/**
+ * ⛓ THE GENERATED ARM'S MODULES (seedling generated G2), the same kind of data.
+ * A SIBLING of `AP_MODULE_PATHS` rather than a member: that table is the
+ * VANILLA load's, and its row holds every entry to being imported by it.
+ */
+export const AP_GENERATED_MODULE_PATHS = Object.freeze({
+    generatedSet: 'modules/seedlingDemo/seedlingGeneratedSet.js',
+    validator: AP_MODULE_PATHS.validator,
+});
+
+/**
+ * ⛓ THE ATLAS ARM'S ONE EXTRA MODULE (seedling generated G7): the engine's
+ * `tagOf`. Already inside the rewriter's closure (`procgenSeedling.js` imports
+ * it), so it adds no download to a page that reached the vanilla load.
+ */
+export const AP_ATLAS_MODULE_PATHS = Object.freeze({
+    levelWorld: 'modules/seedlingDemo/levelWorld.js',
+    // ⛓ R9 slice P4E: the ONE tag allocator (`placementTagId`), for a build
+    // declaring `tag`. Also inside the rewriter's closure already.
+    procgenSeedling: 'modules/seedlingDemo/procgenSeedling.js',
+    // ⛓ rules-spinner-alias-guards (a): the alias slots a tag -1 writer clears (`Main.as:222`), reserved
+    // against that allocator. Its imports (`levelWorld`, `outOfBandLedger`) are already in this closure.
+    outOfBandAliases: 'modules/seedlingDemo/outOfBandAliases.js',
+});
+
+/**
+ * The two documents the rewrite is built FROM, likewise document-relative.
+ *
+ * ⛓ THE ATLAS HALF IS DERIVED, NOT SPELLED (maze-lab arms F-b / plan §17.1 F7).
+ * The same relative path is read by the lab (`watchViewer.ATLAS_URL`) and by
+ * node (`levelSource.ATLAS_PATH`), each against its own base; it is stated once
+ * in `mapDocumentPath.js`.
+ */
 export const AP_ASSET_PATHS = Object.freeze({
     recordSet: 'modules/seedlingDemo/fixtures/seedling-vanilla-set.json',
-    atlasDir: 'modules/flashPanel/atlases/',
-    defaultMap: 'modules/flashPanel/atlases/seedling-map.json',
+    atlasDir: ATLAS_DIR,
+    defaultMap: mapDocumentPath(null).path,
 });
 
 /**
@@ -147,7 +212,8 @@ export function flashNameForLedgerRow(row, deps) {
         const index = entity?.attrs?.totempart;
         return index === undefined || index === null ? null : `totem${index}`;
     }
-    const tag = row.kind === 'encounter' ? String(row.id).split('@')[0] : row.tag;
+    // ⛓ R4b — a boss row's id key IS upstream's flash name (`owl`, `shieldspire`, `times`, …, `ap_locations`).
+    const tag = row.kind === 'encounter' || row.kind === 'boss' ? String(row.id).split('@')[0] : row.tag;
     if (typeof tag !== 'string' || tag === '') return null;
     if (apLocationNames.has(tag)) return tag;
     // The one derived hop: the tag names an item, and the game config's own
@@ -231,12 +297,16 @@ export function buildLocationResolver({ ledger, gameConfig, locations, roomsByLe
     };
 }
 
-/** The map document this preset declares, and where that answer came from. */
-export function resolveMapPath(rawRules) {
-    const named = rawRules?.region_atlas?.map_document;
-    return typeof named === 'string' && named !== ''
-        ? { path: AP_ASSET_PATHS.atlasDir + named, source: 'region_atlas.map_document' }
-        : { path: AP_ASSET_PATHS.defaultMap, source: 'the atlases default' };
+/**
+ * The map document this preset declares, and where that answer came from.
+ *
+ * ⛓ THE FACE STAYS, THE DERIVATION MOVED. `{path, source}` is what this
+ * module's callers and its rows read; the path itself is `mapDocumentPath`'s,
+ * shared with the two spellings on the lab's side (F-b / plan §17.1 F7).
+ */
+export function resolveMapPath(rawRules, player) {
+    const { path, source } = mapDocumentPath(rawRules, player);
+    return { path, source };
 }
 
 /**
@@ -272,7 +342,31 @@ export const RESET_MODES = Object.freeze({
     NEW_GAME_ARM: 'new-game-arm',
 });
 
-export function resetTargetFor(set, bootPosition = null) {
+/**
+ * ⛓⛓ **THE INTRO IS SKIPPED — AND THIS IS THE ONE PLACE THAT SAYS SO.**
+ * ⚖ The user, 2026-10-03: *"For now, let's just always skip the cutscene. We
+ * might want to add an option to enable it later."* A later option is a
+ * one-line wiring into `resetTargetFor`'s `intro` argument; nothing else reads
+ * this.
+ *
+ * WHAT THE NEW-GAME ARM DOES THAT THE EXPLICIT START DOES NOT
+ * (`Game.as:832-840`, `:956-1005`; MEASURED live on `seedling_playthrough`,
+ * plan §5.16): `time = dayLength / 2`, the `"Wind"` sound, `cutscene[0]` —
+ * the wind scene (no input, dust drawing the gameplay rng, `timeRate`
+ * decaying the clock 4800 → 5000.5) — and then `add(new Help(2))`, whose
+ * freeze holds until an arrow is pressed. Everything else the scene touches
+ * it puts back (`freezeObjects`, `receiveInput`, `directionFace` −1,
+ * `ALIGN`, `timeRate` 1, the camera). `applyStart` adds nothing for a set
+ * with no position. So the skip leaves the game in a real new game's
+ * post-intro state, with ONE named difference: the clock. The fresh save the
+ * delivery wrote reads `dayLength / 2` (`Main.time`'s own getter), so the
+ * skipped game starts ~200 frames EARLIER in the same midday (no threshold
+ * between; `daysPassed` is write-only) and on a whole frame instead of the
+ * scene's `.5`. The rng is not advanced by the dust it never drew.
+ */
+export const NEW_GAME_INTRO = false;
+
+export function resetTargetFor(set, bootPosition = null, { intro = NEW_GAME_INTRO } = {}) {
     const start = set?.start ?? null;
     if (!start || !Number.isInteger(start.level)) return null;
     if (Number.isInteger(start.x) && Number.isInteger(start.y)) {
@@ -282,6 +376,8 @@ export function resetTargetFor(set, bootPosition = null) {
             x: start.x,
             y: start.y,
             expectLevel: start.level,
+            intro: false,
+            position: 'set',
             why: `the set names its own start — level ${start.level} at (${start.x}, ${start.y})`,
         };
     }
@@ -326,15 +422,37 @@ export function resetTargetFor(set, bootPosition = null) {
      */
     if (bootPosition && bootPosition.level != null && bootPosition.level !== start.level) {
         return {
-            mode: RESET_MODES.NEW_GAME_ARM,
-            level: -1,
+            mode: intro ? RESET_MODES.NEW_GAME_ARM : RESET_MODES.EXPLICIT_START,
+            level: intro ? -1 : start.level,
             x: null,
             y: null,
             expectLevel: start.level,
+            intro,
             refused: true,
             why: `the set starts in level ${start.level} and carries no position, but the only `
                 + `position the host has was read in level ${bootPosition.level} — a standable `
                 + 'tile of THAT room says nothing about this one',
+        };
+    }
+    /**
+     * ⛓ THE SKIP (the default): the SAME constructor args the arm would get,
+     * sent with the set's start level instead of −1 — `Game.begin()` then
+     * never enters `if (level < 0)`, so no cutscene and no tutorial. The
+     * position is still the GAME's boot position, never `Main.as:51`'s
+     * constant: `applyStart` would have supplied nothing else.
+     */
+    if (!intro) {
+        return {
+            mode: RESET_MODES.EXPLICIT_START,
+            level: start.level,
+            x: bootPosition?.x ?? null,
+            y: bootPosition?.y ?? null,
+            expectLevel: start.level,
+            intro: false,
+            position: 'boot',
+            why: `the set's start names level ${start.level} and NO position; the new game's `
+                + 'intro is skipped (⚖ 2026-10-03), so the explicit start is sent, with the '
+                + 'constructor args taken from the position the GAME itself booted at',
         };
     }
     return {
@@ -343,6 +461,8 @@ export function resetTargetFor(set, bootPosition = null) {
         x: bootPosition?.x ?? null,
         y: bootPosition?.y ?? null,
         expectLevel: start.level,
+        intro: true,
+        position: 'boot',
         why: `the set's start names level ${start.level} and NO position, so the game's own `
             + 'new-game arm (level < 0) runs, with the constructor args taken from the '
             + 'position the GAME itself booted at',
@@ -377,7 +497,7 @@ export function readWorld(bot) {
      * ⛓ `time` IS CARRIED because the game's own new-game arm
      * (`Game.as:832-840`, `level < 0`) sets `time = dayLength / 2` — the one
      * field that arm writes and an ordinary construction does not.
-     * `verify-seedling-bot-differential.mjs:2094` establishes that `botStatus`
+     * `check-seedling-bot-differential.mjs:2094` establishes that `botStatus`
      * serves `Game.time` and that it ADVANCES while the page runs, so it can
      * only ever be read as a lower bound. ⚠ And it may not discriminate at
      * all: `procgenOracle.js:221` records that a stored `0` is APPLIED as
@@ -411,7 +531,65 @@ const defaultWaitFrame = () => new Promise((r) => {
  * never called, and `hostOwnedLocations()` therefore never stands the adapter
  * down.
  */
-export async function runSeedlingRandomizerLoad({
+/**
+ * ⛓⛓ **WIND CUTSCENE — A PUSHED TELEPORT'S WORLD BEGINS BEFORE THE SET IS SENT.**
+ *
+ * `Game.level` is not a field: it is `Main.level`, a getter on the SAVE (`Game.as:526-532`,
+ * `Main.as:218`). `new Game(N, …)` writes N into the save in its constructor, but `begin()` runs only
+ * when the world swaps in (`Engine.checkWorld`, a frame or more later). A delivery that mounts a new set
+ * in that gap throws the save away (`Main.freshSaveForLevelSet`, "LEVEL SET RESET"), so `begin()` reads
+ * **−1** and takes the new-game arm (`Game.as:832-840`): the wind scene, under the world the glue pushed.
+ * `cutscene` is a static, so the reset that follows (and every re-arrival) plays on inside it.
+ * MEASURED (CI, the `tutorial-walk-procgen-seedling` row, 1 of 14 runs): the glue's arrival teleport
+ * pushed at 7129 ms, the delivery at 7458 ms, then a begin record `level −1` at 7662 ms before the
+ * reset's own `level 0`. The 13 green runs did not lose that race.
+ *
+ * ⇒ The question is the adapter's stamp (`swapState().pushedOn`, the begin record live when the last
+ * teleport went): while it still IS the live begin record, that teleport's world has not begun. A teleport
+ * still QUEUED is harmless (its constructor runs after the mount and writes its level into the new save).
+ * Polled, never slept; bounded by the load's own swap timeout, and a timeout delivers anyway, by name.
+ * @returns {string|null} why the delivery must wait, or null
+ */
+export function pushedSwapPending(swap, beginEntry) {
+    if (!swap?.pushedOn || !beginEntry) return null;
+    if (JSON.stringify(swap.pushedOn) !== JSON.stringify(beginEntry)) return null;
+    return `teleport #${swap.pushes ?? '?'} was pushed on the live begin record and its world has not begun`;
+}
+
+/** Wait out `pushedSwapPending`: `{waited, landed, waitedMs, why}` (`why` = the last blocker). */
+export async function settlePushedSwap({ glue, bot, now = () => Date.now(), sleep, timeoutMs = 30000, pollMs = 100 }) {
+    const t0 = now();
+    let waited = false;
+    for (;;) {
+        let begin = null;
+        try { begin = JSON.parse(bot?.('botSeam') ?? 'null')?.beginEntry ?? null; } catch { begin = null; }
+        let swap = null;
+        try { swap = glue?.swapState?.() ?? null; } catch { swap = null; }
+        const why = pushedSwapPending(swap, begin);
+        if (!why) return { waited, landed: true, waitedMs: now() - t0, why: null };
+        if (now() - t0 > timeoutMs) return { waited: true, landed: false, waitedMs: now() - t0, why };
+        waited = true;
+        // eslint-disable-next-line no-await-in-loop
+        await sleep(pollMs);
+    }
+}
+
+export async function runSeedlingRandomizerLoad(args = {}) {
+    /**
+     * ⛓ §5.19 — THE MOUNT + RESET WINDOW HOLDS THE GLUE'S POSITION WATCH: the player's positions in it are
+     * transient (the pre-reset boot, the mount, the explicit start), and a logical move credited off one is
+     * a move nobody made. Released — and the edge re-armed — when the load ends, landed or refused.
+     */
+    const glue = args.glue;
+    glue?.holdPositionWatch?.('the randomized load (mount + reset)');
+    try {
+        return await runSeedlingRandomizerLoadSteps(args);
+    } finally {
+        glue?.releasePositionWatch?.();
+    }
+}
+
+async function runSeedlingRandomizerLoadSteps({
     loaded,
     glue,
     teleport,
@@ -423,9 +601,25 @@ export async function runSeedlingRandomizerLoad({
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     swapTimeoutMs = 30000,
     swapPollMs = 100,
+    beforeDeliver = null,
+    afterDeliver = null,
 } = {}) {
     const steps = [];
     const step = (name, detail) => { steps.push({ name, detail }); };
+
+    /**
+     * ⛓ G7 — A LOAD WITH NO DELIVERY (the atlas arm) ONLY BINDS. There are no
+     * rooms to mount and so no reset to make: the player is already in the
+     * rooms the table addresses. ⛔ No overlay either — *"delivering 0 rooms"*
+     * over a game that is not waiting on anything would be a false sentence.
+     */
+    if (loaded.delivery == null) {
+        glue.setCheckBinding(loaded.checkBinding);
+        step('bind', { delivery: null, bound: loaded.table?.size ?? 0 });
+        log(`[ap placement] ${loaded.table?.size ?? 0} location(s) bound on the ${loaded.arm ?? 'loaded'} `
+            + 'arm — nothing delivered, nothing reset');
+        return { ok: true, why: null, reset: null, steps, delivered: null };
+    }
 
     overlay.show();
     overlay.setText('preparing randomized rooms…');
@@ -439,11 +633,42 @@ export async function runSeedlingRandomizerLoad({
     step('deliver-begin', { rooms });
     await waitFrame();
 
+    // ⛓ WIND CUTSCENE — a teleport already pushed lands its world BEFORE the set is sent (`settlePushedSwap`).
+    const settle = await settlePushedSwap({ glue, bot, now, sleep, timeoutMs: swapTimeoutMs, pollMs: swapPollMs });
+    if (settle.waited) {
+        step('swap-settle', settle);
+        // ⛓ On the console too, so a CI log counts it (the panel log is the panel's).
+        console.info(`[ap placement] swap-settle: waited ${Math.round(settle.waitedMs)} ms for a pushed `
+            + `teleport's world before the delivery (landed: ${settle.landed})`);
+        if (!settle.landed) {
+            log(`[ap placement] a pushed teleport's world did not begin within ${swapTimeoutMs} ms — delivering `
+                + `anyway (${settle.why})`, 'warn');
+        }
+    }
+    // ⛔ NO `await` FROM HERE TO `deliver()`: the settle's answer holds only in the turn it was read.
+    // ⛓ RE3 (i) — and the wasm save's restore point (`seedlingWasmSave.js`): `beforeDeliver` is SYNC and runs in this
+    // same turn, so the save it reloads into `SAVE_FILE.data` is the one the AP LevelSet's `reconcileSave` reads.
+    // ⛔ A SAVE FAULT NEVER BLOCKS THE ROOMS: a throw is recorded and logged by name, and deliver() still runs.
+    if (typeof beforeDeliver === 'function') {
+        try { step('save-reload', beforeDeliver()); } catch (err) {
+            step('save-reload', { error: err?.message ?? String(err) });
+            log(`[ap placement] the save's reload threw — ${err?.message ?? err}; the rooms are delivered without it`, 'error');
+        }
+    }
     const result = loaded.delivery.deliver();
     step('deliver-end', { ok: result.ok, chunks: result.chunks, why: result.why });
+    // ⛓ RE3 (i) — the AP set is mounted: only now may the wasm save be written (before, the save is the boot one).
+    if (result.ok && typeof afterDeliver === 'function') {
+        try { afterDeliver(); } catch (err) {
+            step('save-arm', { error: err?.message ?? String(err) });
+            log(`[ap placement] arming the save threw — ${err?.message ?? err}; nothing is written this load`, 'error');
+        }
+    }
     if (!result.ok) {
+        // ⛓ ER E5 — a shuffled world on the vanilla rooms is the wrong world, and the overlay (sticky) says so.
+        const shuffledWorld = (loaded.entrances?.retargeted ?? 0) > 0;
         overlay.setText(`the randomized rooms did NOT load — ${result.why}. The game is `
-            + 'running the vanilla rooms.', 'error');
+            + `running the vanilla rooms.${shuffledWorld ? ` ${ENTRANCE_SHUFFLE_NOT_PLAYABLE}` : ''}`, 'error');
         log(`[ap placement] DELIVERY REFUSED — ${result.why}`, 'error');
         return { ok: false, why: result.why, reset: null, steps, delivered: result };
     }
@@ -489,10 +714,24 @@ export async function runSeedlingRandomizerLoad({
      * sidecars may never have made it active), and both readings are reported
      * so a row can say WHICH one answered.
      */
+    /**
+     * ⛓⛓ RESTART (2026-10-05) — **AND BEFORE BOTH, THE ONE START-SPAWN SOURCE.** When the load hopped
+     * into the start region (the binding saw a `startHop` load), the boot position IS the start region's
+     * arrival — `seedlingStartSpawn` with no set, the spawn the binding's arrival already teleported to
+     * (on the playthrough the game's own boot position, `Main.as:51`'s (80, 128), since ⚖ 2026-10-28 *"start
+     * in front"*; MEASURED (16, 128) before, the first exit's return spawn, §5.18/§5.163). Asking
+     * the function rather than reading its echo is what lets a Restart, which asks it WITH the set, land
+     * exactly where this reset puts a new game: `resetTargetFor` sends `set.start` when it carries a
+     * position, else this.
+     */
+    const startArrival = glue?.binding?.startSpawn?.({ set: null }) ?? null;
     const declaredSpawn = glue?.binding?.lastSpawn ?? null;
     const declaredLevel = glue?.binding?.lastLevel ?? null;
     const fromDeclared = Number.isFinite(declaredSpawn?.x) && Number.isFinite(declaredSpawn?.y);
-    const bootPosition = fromDeclared
+    const bootPosition = startArrival
+        ? { x: startArrival.x, y: startArrival.y, level: startArrival.level,
+            source: `seedlingStartSpawn (${startArrival.source})` }
+        : fromDeclared
         ? {
             x: declaredSpawn.x,
             y: declaredSpawn.y,
@@ -524,7 +763,7 @@ export async function runSeedlingRandomizerLoad({
     }
 
     overlay.setText(`starting the randomized game (${target.mode})…`);
-    step('reset-begin', { mode: target.mode, level: target.level,
+    step('reset-begin', { mode: target.mode, level: target.level, intro: target.intro,
         expectLevel: target.expectLevel, args: { x: target.x, y: target.y }, halfTile,
         bootPosition,
         world: { level: before.level, rosterSize: before.rosterSize, time: before.time,
@@ -583,7 +822,9 @@ export async function runSeedlingRandomizerLoad({
     // stand-down: until the rewritten rooms are the ones being played, the
     // property path is still the right owner of every location.
     glue.setCheckBinding(loaded.checkBinding);
-    step('bind');
+    // ⛓ RESTART — the delivered set's `start` is the rest of `seedlingStartSpawn`'s answer.
+    glue.setStartSet?.(loaded.set);
+    step('bind', { startSpawn: glue?.binding?.startSpawn?.() ?? null });
     overlay.hide();
     step('overlay-off');
     log(`[ap placement] ${rooms} randomized room(s) mounted in ${result.chunks} chunk(s); `
@@ -592,6 +833,33 @@ export async function runSeedlingRandomizerLoad({
     return { ok: true, why: null, reset: { ...target, landed: true, observed: world }, steps,
         delivered: result };
 }
+
+/**
+ * ⛓ S4 — the MAP DOCUMENT of a held set: its own rooms' records, `levels[i] = {...rooms[i].source.record, level: i}`
+ * — the very document the lab compiled the rules from (`seedlingSetAdapter.roomsOfSet`: a `record` room's record,
+ * keyed by its POSITION), on the game's 16-px grid. Every reader downstream (`indexLevels`, `buildPlacementTable`'s
+ * `rooms`, `buildAtlasCheckTable`, the reset's `tileSize`) reads exactly these fields.
+ * ⛔ A room that is not record-sourced is REFUSED BY NAME (thrown → the `assets` refusal): resolving an `embed`/`xml`
+ * room needs the OEL parser, which this lazy module does not carry, and a guessed room is the hazard itself.
+ */
+export function heldSetMapDocument(set) {
+    const levels = (set?.rooms ?? []).map((room, level) => {
+        const record = room?.source?.record;
+        if (!record || typeof record !== 'object' || !Array.isArray(record.entities)) {
+            throw new Error(`the held level set ${JSON.stringify(set?.set_id ?? null)}: rooms[${level}] `
+                + `${JSON.stringify(room?.name ?? null)} is not record-sourced (source: `
+                + `${JSON.stringify(Object.keys(room?.source ?? {}))}) — the player delivers a set's own records only`);
+        }
+        return { ...record, level };
+    });
+    return { schema_version: 1, game: 'seedling', generator: 'held level set', source: { set_id: set.set_id },
+        tile_size: GEN_ROOM_TILE_SIZE, level_count: levels.length, levels };
+}
+
+/** ⛓ B5 — the answer of a load that stopped being the caller's during the library fill (it reads and delivers nothing). */
+export const STALE_LOAD_VERDICT = 'stale';
+export const STALE_LOAD_WHY = 'stale: the load was superseded while its level set was read from the document library '
+    + '(another load, or the game stopped) — it read and delivered nothing';
 
 const defaultFetchJson = async (url) => {
     const res = await fetch(url);
@@ -610,7 +878,7 @@ const defaultImportModule = (url) => import(/* @vite-ignore */ url);
 /**
  * Everything the panel needs to hand the glue, or a refusal that says why.
  *
- * The construction MIRRORS `verify-seedling-ap-placement.mjs:96-137, 311-323,
+ * The construction MIRRORS `check-seedling-ap-placement.mjs:96-137, 311-323,
  * 1077-1078` verbatim — `vanillaRecordSet` → `buildPlacementTable` →
  * `rewriteRecordSet` → `apMappingInvalidation` → `SeedlingLevelSetDelivery` →
  * `SeedlingCheckBinding` — because that gate is the only other constructor of
@@ -624,6 +892,8 @@ const defaultImportModule = (url) => import(/* @vite-ignore */ url);
 export async function loadSeedlingRandomizer({
     flashPanel,
     manifest,
+    /** ⛓ J3 — `'js'` asks the JS runtime's questions (its capabilities, its arms); default the wasm page's. */
+    transport = 'wasm',
     rawRules = null,
     locations,
     playerId,
@@ -633,6 +903,16 @@ export async function loadSeedlingRandomizer({
     fetchJson = defaultFetchJson,
     importModule = defaultImportModule,
     log = () => {},
+    /** ⛓ S4 — the host's held sets and atlases (tests hand their own). */
+    levelSets = sharedLevelSetCache,
+    atlases = sharedAtlasCache,
+    /**
+     * ⛓ B5 — the document library a front MISS is filled from (`ensureHeld`'s `library`: the library, or the page's
+     * lazy opener); null = no fill, the front alone (a node caller, today's behaviour).
+     */
+    library = null,
+    /** ⛓ B5 — `() => boolean`: is this load still the caller's? Asked after the fill's await; false → `stale`. */
+    isCurrent = null,
 } = {}) {
     const url = (rel) => new URL(rel, baseUrl).href;
     const refuse = (eligibility, extra = {}) => ({
@@ -653,37 +933,92 @@ export async function loadSeedlingRandomizer({
 
     // ── the cheap two, first: nothing heavy is fetched for a preset that
     //    cannot use it ────────────────────────────────────────────────────
-    const cheap = seedlingRandomizerEligibility({ flashPanel, transport: 'wasm', manifest });
+    // ⛓ J3 — the JS runtime's question is only open while the rules carry
+    // real rooms, so its cheap call is asked about them (the wasm one is not:
+    // its answer here is byte-for-byte the pre-J3 one).
+    const atlasRooms = transport === JS_TRANSPORT
+        ? { atlas: { rooms: atlasRoomRegions(rawRules, playerId).map((r) => r.region) } } : {};
+    const cheap = seedlingRandomizerEligibility({ flashPanel, transport, manifest, ...atlasRooms });
     if (cheap.verdict === 'ineligible') return refuse(cheap);
 
+    // ── ⛓ SLICE G — a region atlas this page does not serve is a CUSTOM SET ──
+    // Read BEFORE the two documents, for both runtimes (this one load is the JS page's and the wasm page's): the
+    // vanilla arm would deliver the ORIGINAL 116 rooms under the set's own rules, and the atlas arm cannot bind it.
+    // ⛔ Rules that name no atlas id fetch nothing more and are asked nothing: their verdict is today's.
+    // ⛓⛓ S4 — …UNLESS THE HOST HOLDS THE SET THE RULES NAME (`level_set`, same id AND same content hash): then its
+    // OWN rooms are what is delivered below, and the guard has nothing to stand between. Absent or mismatched: G.
+    // ⛓⛓ B5 — A FRONT MISS IS FILLED FROM THE DOCUMENT LIBRARY, HERE: before this load's first read of the front
+    // (`heldLevelSetOf` just below; the census of sync reads finds nothing earlier, on either runtime) and far outside
+    // `runSeedlingRandomizerLoadSteps`' no-await window, which this function never enters. After the await, a load that
+    // is no longer the caller's (`isCurrent`: the panel's adapter and `_apLoadKey`) drops out BY NAME and reads nothing.
+    // ⛔ A non-`held` answer fills nothing: the read below then answers absent/mismatch and G refuses, as before.
+    const namedSet = library ? levelSetRefOf(rawRules, playerId) : null;
+    if (namedSet) {
+        const filled = await ensureHeld(levelSets, namedSet, { library });
+        if (filled.source !== 'front') {
+            log(`[ap placement] ${filled.source === 'rules' ? 'the rules\' own copy' : 'the document library'} ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+                + `level set ${namedSet.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
+        }
+        if (typeof isCurrent === 'function' && !isCurrent()) {
+            return { ...refuse({ eligible: false, verdict: STALE_LOAD_VERDICT, why: STALE_LOAD_WHY }), stale: true };
+        }
+    }
+    const held = heldLevelSetOf(rawRules, playerId, levelSets);
+    if (held.ref && !held.set) log(`[ap placement] the rules name level set ${held.ref.set_id} — ${held.why}`, 'warn');
+    const guard = await servedRegionAtlas({
+        atlasId: playerId === undefined ? null : regionAtlasOf(rawRules, playerId)?.atlas_id,
+        fetchIndex: () => fetchJson(url(atlasIndexPath())),
+        heldSet: held.set ? held.ref.set_id : null,
+    });
+    if (guard.regionAtlas) {
+        const named = seedlingRandomizerEligibility({ flashPanel, transport, manifest, ...atlasRooms, ...guard });
+        if (named.verdict === 'ineligible') return refuse(named);
+    }
+
     // ── (iv) the two documents ──────────────────────────────────────────
-    const mapPath = resolveMapPath(rawRules);
-    const assets = {
+    // ⛓⛓ S4 — A HELD SET IS BOTH: its rooms are the record set (`embed`'s role), and their records are the map
+    // document's `levels`. Nothing is fetched for it. Everything downstream is unchanged.
+    const heldSet = held.set;
+    const mapPath = heldSet ? { path: null, source: 'held level set' } : resolveMapPath(rawRules, playerId);
+    const assets = heldSet ? {
+        recordSet: { url: `levelSetCache:${held.ref.set_id}`, ok: false, held: held.ref },
+        map: { url: `levelSetCache:${held.ref.set_id}`, ok: false, source: mapPath.source },
+    } : {
         recordSet: { url: url(AP_ASSET_PATHS.recordSet), ok: false },
         map: { url: url(mapPath.path), ok: false, source: mapPath.source },
     };
     let embed = null;
     let mapDoc = null;
-    try {
-        embed = await fetchJson(assets.recordSet.url);
-        assets.recordSet.ok = true;
-    } catch (e) { assets.recordSet.why = e.message; }
-    try {
-        mapDoc = await fetchJson(assets.map.url);
-        assets.map.ok = true;
-    } catch (e) { assets.map.why = e.message; }
+    if (heldSet) {
+        try {
+            mapDoc = heldSetMapDocument(heldSet);
+            embed = heldSet;
+            assets.recordSet.ok = true;
+            assets.map.ok = true;
+        } catch (e) { assets.recordSet.why = e.message; assets.map.why = e.message; }
+    } else {
+        try {
+            embed = await fetchJson(assets.recordSet.url);
+            assets.recordSet.ok = true;
+        } catch (e) { assets.recordSet.why = e.message; }
+        try {
+            mapDoc = await fetchJson(assets.map.url);
+            assets.map.ok = true;
+        } catch (e) { assets.map.why = e.message; }
+    }
 
     if (!assets.recordSet.ok || !assets.map.ok) {
         return refuse(seedlingRandomizerEligibility(
-            { flashPanel, transport: 'wasm', manifest, assets }), { assets });
+            { flashPanel, transport, manifest, assets, ...atlasRooms, ...guard }), { assets });
     }
 
     // ── the heavy modules ───────────────────────────────────────────────
-    const [rewriter, exporter, validator, ledgerMod, derivation] = await Promise.all(
+    const [rewriter, exporter, validator, ledgerMod, derivation, entrances] = await Promise.all(
         [AP_MODULE_PATHS.rewriter, AP_MODULE_PATHS.exporter, AP_MODULE_PATHS.validator,
-            AP_MODULE_PATHS.ledger, AP_MODULE_PATHS.derivation].map((p) => importModule(url(p))));
+            AP_MODULE_PATHS.ledger, AP_MODULE_PATHS.derivation, AP_MODULE_PATHS.entrances]
+            .map((p) => importModule(url(p))));
 
-    const roomsByLevel = new Map((mapDoc.levels ?? []).map((r) => [r.level, r]));
+    const roomsByLevel = indexLevels(mapDoc);
     const { locationItemOf, ledgerUsed, census } = buildLocationResolver({
         ledger: ledgerMod.R7_GOAL_LEDGER,
         gameConfig,
@@ -698,14 +1033,34 @@ export async function loadSeedlingRandomizer({
     });
 
     // ── (iii) the placement, and the full verdict ───────────────────────
+    // ⛓ The build's declared capabilities, from DATA (the JS runtime declares its own,
+    // read at load: `bossreport` is LIVE only while `apReportBosses` is ON).
+    const buildCapabilities = transport === JS_TRANSPORT ? jsRuntimeCapabilities()
+        : (capabilitiesOf(manifest, buildNameFromWasmPath(flashPanel?.wasm)).capabilities ?? []);
     const eligibility = seedlingRandomizerEligibility({
         flashPanel,
-        transport: 'wasm',
+        transport,
         manifest,
+        // ⛓ G7: the real rooms, so a world the ledger cannot name DIVERTS
+        // (check `atlas`) instead of failing (iii).
+        atlas: { rooms: atlasRoomRegions(rawRules, playerId).map((r) => r.region) },
         placement: { resolved: census.direct + census.viaApId, total: census.total,
             unresolved: census.unjoined },
         assets,
+        ...guard,
     });
+    if (eligibility.arm === RANDOMIZER_ARMS.ATLAS) {
+        return loadSeedlingAtlas({
+            eligibility, rawRules, locations, playerId, gameConfig, mapDoc, assets,
+            modules: { rewriter, derivation, exporter, validator, entrances }, baseUrl, fetchJson,
+            importModule, log,
+            // ⛓ R9 slice P4E: the build's `tag` capability, from DATA, and what
+            // a delivery needs if the table allocates a tag.
+            tagCapable: buildCapabilities.includes(TAG_CAPABILITY),
+            embed, bot, heldSet, atlases,
+        // ⛓ B5 (js-23 (2)) — the held body rides the atlas arm's answer too (see the vanilla arm's return)
+        }).then((r) => ({ ...r, heldSet: heldSet ?? null }));
+    }
     if (!eligibility.eligible) return refuse(eligibility, { census, assets });
 
     const selfPlayer = selfPlayerOf(playerId);
@@ -726,14 +1081,49 @@ export async function loadSeedlingRandomizer({
             + `these rules and stay VANILLA: ${census.unjoined.join(', ')}`);
     }
 
-    const { set: vanilla } = exporter.vanillaRecordSet(embed, mapDoc);
-    const { table, entries, encounters } = rewriter.buildPlacementTable({
+    // ⛓ S4 — a held set IS the record set (its rooms are already records); the vanilla join is the served one's.
+    const { set: vanilla } = heldSet ? { set: structuredClone(heldSet) } : exporter.vanillaRecordSet(embed, mapDoc);
+    // ⛓⛓ R4b part 2 — THE `bossreport` GUARD. Only a build declaring it reports the nine boss/encounter rows
+    // (the seven kills, Fire (32,4), the dark sword (12,1)) and leaves Fire / the dark sword to the host. A build
+    // without it grants those itself and never clears the addresses, so its checks would never fire: the rows come
+    // back REFUSED BY NAME and the load is refused with them — never played with a check missing, never checked off
+    // the old encounter flags.
+    const bossReport = buildCapabilities.includes(BOSS_REPORT_CAPABILITY);
+    const { table, entries, fixed, refused: reportRefused, encounters, reports } = rewriter.buildPlacementTable({
         locationItemOf,
         ledger: ledgerUsed,
         rooms: mapDoc.levels,
         selfPlayer,
+        bossReport,
     });
-    const { set, replaced } = rewriter.rewriteRecordSet(vanilla, table);
+    if (reportRefused.length > 0) {
+        return refuse({
+            ...eligibility,
+            eligible: false,
+            verdict: 'ineligible',
+            failed: 'capability',
+            why: `capability: the build ${JSON.stringify(transport === JS_TRANSPORT ? JS_TRANSPORT
+                : buildNameFromWasmPath(flashPanel?.wasm))} does not declare \`${BOSS_REPORT_CAPABILITY}\`, so `
+                + `${reportRefused.length} location(s) of these rules would never be checked: `
+                + reportRefused.map((r) => r.why).join('; '),
+        }, { census, assets, refused: reportRefused });
+    }
+    const { set: placed, replaced } = rewriter.rewriteRecordSet(vanilla, table);
+    /**
+     * ⛓⛓ ER E5 — THE SHUFFLE IS APPLIED TO THE ROOMS THAT ARE DELIVERED. A world that places entrances
+     * (`entrance_randomization`) has each moved stairs' exit rewritten to its shuffled destination, AFTER the
+     * item rewrite (the two touch different entities: an `apitem` is never an exit), so the game itself loads
+     * the shuffled room. A world that places none gets back the very set it handed in. ⛔ A plan that cannot
+     * be made THROWS by name (`EntranceRetargetError`) and the panel refuses the load with it: half the stairs
+     * shuffled is not a world.
+     */
+    const shuffle = entrances.applyEntranceShuffle({ rules: rawRules, slot: playerId, set: placed });
+    const set = shuffle.set;
+    if (shuffle.plan) {
+        log(`[entrance shuffle] ${shuffle.retargeted} stairs exit(s) of the delivered rooms retargeted to their `
+            + `shuffled destinations (${shuffle.plan.unmoved.length} of ${shuffle.plan.placements} placement(s) `
+            + 'already led there)');
+    }
     const invalidation = exporter.apMappingInvalidation(set);
 
     const delivery = new SeedlingLevelSetDelivery({
@@ -741,8 +1131,13 @@ export async function loadSeedlingRandomizer({
         bot,
         log,
     }).arm(set, invalidation);
+    // ⛓ R4b part 2 — the nine report rows are TABLE rows (checked at their fixed address, `SeedlingCheckBinding`'s
+    // head); the property path's own name for the two host-granted flags (the game config's `locations[]`:
+    // `hasFire` → `Fire`, `hasDarkSword` → `Dark Sword`) is stood down with them.
+    const propertyNameOf = new Map((gameConfig?.locations ?? []).map((l) => [l.property, l.ap_name ?? l.flash_name]));
     const checkBinding = new SeedlingCheckBinding({
         table, placementKey: rewriter.placementKey, selfPlayer,
+        propertyLocations: fixed.map((e) => propertyNameOf.get(e.flag)).filter(Boolean),
     });
 
     return {
@@ -754,8 +1149,18 @@ export async function loadSeedlingRandomizer({
         table,
         entries,
         encounters,
+        // ⛓ R4b — the boss kills, described for the bot map (their checks are the table's `fixed` rows)
+        reports,
+        fixed,
         replaced,
+        // ⛓ ER E5 — what the entrance retarget did to the delivered set (null: the world places no entrance).
+        entrances: shuffle.plan ? { retargeted: shuffle.retargeted, moved: shuffle.plan.moved,
+            unmoved: shuffle.plan.unmoved } : null,
         set,
+        // ⛓ B5 (js-23 (2)) — the held set's BODY exactly as the front served it at the read above (`set` is the
+        // placement's rewrite). Awaits sit between that read and the caller's hold, so the caller re-puts this body
+        // under the same key if the front let it go in between, then holds it.
+        heldSet: heldSet ?? null,
         invalidation,
         census,
         assets,
@@ -763,6 +1168,370 @@ export async function loadSeedlingRandomizer({
         /** ⛓ The map document's OWN grid, carried so the reset can recover a
          *  constructor argument from a roster position without typing an 8. */
         tileSize: mapDoc.tile_size,
+        capability: AP_ITEM_CAPABILITY,
+    };
+}
+
+/**
+ * ⛓⛓ **THE GENERATED ARM** (seedling generated G2; plan
+ * `seedling-generated-plan.md` §2.2 item 3): a world whose rooms the pipeline
+ * GENERATED. No map and no vanilla record set are fetched — the set is
+ * ASSEMBLED from the rules.json (`seedlingGeneratedSet.js`, reached through the
+ * same computed specifier as the rewriter), delivered through the same
+ * `SeedlingLevelSetDelivery`, and bound through the same `SeedlingCheckBinding`.
+ *
+ * ⛓ IT RETURNS `loadSeedlingRandomizer`'s SHAPE, so `runSeedlingRandomizerLoad`
+ * and the panel's call site run unchanged: `delivery`, `checkBinding`, `set`,
+ * `invalidation`, `table`, `replaced` (the `apitem`s placed), a `census` with
+ * the generated counts, `selfPlayer`, `tileSize`, and `arm: 'generated'`.
+ *
+ * ⛔ The verdict is re-decided HERE from the rules (the census) rather than
+ * taken on the caller's word: a mixed world is refused by the eligibility
+ * check's sentence, and the assembler refuses by its own.
+ */
+export async function loadSeedlingGenerated({
+    flashPanel,
+    manifest,
+    /** ⛓ Seedling JS J1: `'js'` when the panel mounted the JS runtime page. */
+    transport = 'wasm',
+    rawRules = null,
+    locations,
+    playerId,
+    bot = null,
+    baseUrl,
+    importModule = defaultImportModule,
+    log = () => {},
+} = {}) {
+    const url = (rel) => new URL(rel, baseUrl).href;
+    const refuse = (eligibility, extra = {}) => ({
+        verdict: eligibility.verdict,
+        why: eligibility.why,
+        eligibility,
+        arm: RANDOMIZER_ARMS.GENERATED,
+        delivery: null,
+        checkBinding: null,
+        table: null,
+        replaced: 0,
+        set: null,
+        invalidation: null,
+        census: null,
+        assets: null,
+        selfPlayer: null,
+        ...extra,
+    });
+
+    const generated = generatedRoomCensus(rawRules, playerId);
+    const eligibility = seedlingRandomizerEligibility({ flashPanel, transport, manifest, generated });
+    if (eligibility.verdict === 'ineligible') return refuse(eligibility);
+    if (eligibility.arm !== RANDOMIZER_ARMS.GENERATED) {
+        // ⛔ NOT `undecided`: whatever the vanilla facts would say, THIS arm has
+        // nothing to assemble, and a caller must not wait on it.
+        return refuse({ ...eligibility, eligible: false, verdict: 'ineligible', arm: null,
+            failed: 'generated',
+            why: 'generated: the rules carry no generated Seedling rooms — this is the vanilla arm\'s load' });
+    }
+    const selfPlayer = selfPlayerOf(playerId);
+    if (selfPlayer === null) {
+        return refuse({
+            ...eligibility,
+            eligible: false,
+            verdict: 'ineligible',
+            failed: 'generated',
+            why: `generated: the loaded slot ${JSON.stringify(playerId)} is not an integer player id — `
+                + 'the check readout names whose item was found relative to it',
+        });
+    }
+
+    /**
+     * ⛓ ER E5 — REFUSED BY NAME. This arm assembles its rooms from the rules, and nothing writes an entrance
+     * placement into an assembled room's doors (the retarget is the vanilla set's, `entranceRetarget.js`): a
+     * generated world that places entrances would play the shuffled logic over unshuffled doors.
+     */
+    if (entranceShufflePlaces(rawRules, playerId)) {
+        return refuse({
+            ...eligibility,
+            eligible: false,
+            verdict: 'ineligible',
+            failed: 'generated',
+            why: 'generated: these rules place entrances (entrance randomization), and the generated arm does not '
+                + 'write a placement into the rooms it assembles — refused rather than played with unshuffled doors',
+        });
+    }
+
+    const [assembler, validator] = await Promise.all(
+        [AP_GENERATED_MODULE_PATHS.generatedSet, AP_GENERATED_MODULE_PATHS.validator]
+            .map((p) => importModule(url(p))));
+    const byName = locations instanceof Map ? locations : new Map(Object.entries(locations ?? {}));
+    const t0 = Date.now();
+    const { set, invalidation, table, levelOf, report } = assembler.assembleGeneratedSeedlingSet(rawRules, {
+        locationItemOf: (name) => itemOfRecord(byName.get(name)),
+        selfPlayer,
+        playerId,
+    });
+    const assembleMs = Date.now() - t0;
+    if (report.unjoined.length > 0) {
+        log(`[ap placement] ${report.unjoined.length} generated location(s) have no item in these rules `
+            + `(the apitem stands, AP fills it): ${report.unjoined.join(', ')}`);
+    }
+    log(`[ap placement] generated arm: ${generated.rooms.length} generated room(s) + the parking room `
+        + `assembled in ${assembleMs} ms — ${set.set_id}`);
+
+    const delivery = new SeedlingLevelSetDelivery({
+        planChunks: validator.planLevelSetChunks,
+        bot,
+        log,
+    }).arm(set, invalidation);
+    const checkBinding = new SeedlingCheckBinding({
+        table, placementKey: assembler.placementKey, selfPlayer,
+    });
+
+    return {
+        verdict: 'eligible',
+        why: eligibility.why,
+        eligibility,
+        arm: RANDOMIZER_ARMS.GENERATED,
+        delivery,
+        checkBinding,
+        table,
+        replaced: report.apitems.length,
+        // ⛓ ER E5 — always null here: a generated world that places entrances was refused above.
+        entrances: null,
+        set,
+        // ⛓ B5 — always null: a generated world never plays a held set (the shape matches the other arms').
+        heldSet: null,
+        invalidation,
+        levelOf,
+        report,
+        census: { rooms: generated.rooms.length, apitems: report.apitems.length,
+            unjoined: report.unjoined, parkingLevel: report.parkingLevel, assembleMs },
+        assets: null,
+        selfPlayer,
+        /** ⛓ The generated rooms' own grid (G1's payload `tile_size`). */
+        tileSize: GEN_ROOM_TILE_SIZE,
+        capability: AP_ITEM_CAPABILITY,
+    };
+}
+
+/**
+ * ⛓⛓ **THE ATLAS ARM** (seedling generated G7; plan §12.4, §13): a world of
+ * REAL atlas rooms the pipeline built, whose locations the atlas compiler named
+ * (`Starting House - Chest`) and the goal ledger therefore cannot. Nothing is
+ * rewritten and nothing is delivered — the rooms are the vanilla levels the game
+ * already holds — so this arm only BINDS: the `(level|tag)` → atlas-location
+ * table (`seedlingAtlasCheckTable.js`) behind the same `SeedlingCheckBinding`,
+ * whose `hostOwnedLocations()` stands the adapter down on exactly those names.
+ *
+ * ⛓ REACHED FROM `loadSeedlingRandomizer`, which decides it: the diverting
+ * check `atlas` needs the ledger's resolved COUNT, and that load has already
+ * fetched the map document and imported the rewriter (`placementKey`) and the
+ * derivation (the item tables) to compute it — so they are handed in, not
+ * fetched twice. ⛔ The verdict is taken as handed only if it names THIS arm.
+ *
+ * ⛔ A refused location is LOGGED BY NAME, one line each, and the world still
+ * binds the ones it can — the check that cannot fire is the one thing never
+ * bound.
+ *
+ * It returns the shape the other two arms do, with `delivery: null`, `set:
+ * null`, `replaced: 0` — `runSeedlingRandomizerLoad` binds such a load at once,
+ * with no overlay and no reset.
+ */
+export async function loadSeedlingAtlas({
+    eligibility,
+    rawRules = null,
+    locations,
+    playerId,
+    gameConfig,
+    mapDoc,
+    assets = null,
+    modules,
+    baseUrl,
+    fetchJson = defaultFetchJson,
+    importModule = defaultImportModule,
+    log = () => {},
+    tagCapable = false,
+    embed = null,
+    bot = null,
+    /** ⛓ S4 — the held level set whose rooms these rules name (null: the game's own rooms). */
+    heldSet = null,
+    atlases = sharedAtlasCache,
+} = {}) {
+    const url = (rel) => new URL(rel, baseUrl).href;
+    const refuse = (why, extra = {}) => ({
+        verdict: 'ineligible',
+        why,
+        eligibility: { ...(eligibility ?? {}), eligible: false, verdict: 'ineligible', arm: null,
+            failed: 'atlas', why },
+        arm: RANDOMIZER_ARMS.ATLAS,
+        delivery: null,
+        checkBinding: null,
+        table: null,
+        replaced: 0,
+        set: null,
+        invalidation: null,
+        census: null,
+        assets,
+        selfPlayer: null,
+        ...extra,
+    });
+    if (eligibility?.arm !== RANDOMIZER_ARMS.ATLAS || !eligibility.eligible) {
+        return refuse('atlas: the verdict handed in does not name the atlas arm — '
+            + 'this is not a world of real rooms the goal ledger cannot name');
+    }
+    const selfPlayer = selfPlayerOf(playerId);
+    if (selfPlayer === null) {
+        return refuse(`atlas: the loaded slot ${JSON.stringify(playerId)} is not an integer player id — `
+            + 'the check readout names whose item was found relative to it');
+    }
+
+    // ── the atlas document the rules name, through the served index ─────
+    const atlasId = regionAtlasOf(rawRules, playerId)?.atlas_id ?? null;
+    let atlasDoc = null;
+    let atlasUrl = null;
+    try {
+        const index = await fetchJson(url(atlasIndexPath()));
+        const rel = atlasPathInIndex(index, atlasId);
+        // ⛓ S4 — a HELD set's atlas is not served: it came in the same bundle, and the host cached it.
+        // ⛓ SC — …or the rules carry it (`region_atlas[p].atlas_document`, checked by its own stamp): read on a cache
+        //   MISS only, never written into the cache.
+        const inCache = !rel && heldSet ? atlases.get(atlasId) : null;
+        const carried = !rel && heldSet && !inCache ? carriedAtlasOf(rawRules, playerId) : null;
+        const cached = inCache ?? carried?.atlas ?? null;
+        if (!rel && !cached) {
+            return refuse(`atlas: the atlas index lists no atlas ${JSON.stringify(atlasId)} — `
+                + 'the rules name a region atlas this page does not serve'
+                + (heldSet ? ', and the host holds no atlas under that id' : '')
+                + (carried && carried.why !== 'no-document' ? ` (the rules' own copy is refused: ${carried.why})` : ''));
+        }
+        if (cached) {
+            atlasUrl = inCache ? `atlasCache:${atlasId}` : `rules:${atlasId}`;
+            atlasDoc = cached;
+        } else {
+            atlasUrl = url(rel);
+            atlasDoc = await fetchJson(atlasUrl);
+        }
+    } catch (e) {
+        return refuse(`atlas: the region atlas ${JSON.stringify(atlasId)} could not be read — ${e.message}`);
+    }
+
+    const levelWorld = await importModule(url(AP_ATLAS_MODULE_PATHS.levelWorld));
+    const { rewriter, derivation, exporter = null, validator = null, entrances = null } = modules;
+    /**
+     * ⛓ R9 slice P4E (C4) — a build declaring `tag` reads an OPTIONAL `@tag` on
+     * `bosskey`/`totempart`/`seed`, so the table ALLOCATES one for such a
+     * location instead of refusing it, and the room is then delivered with the
+     * tag written (below). ⛔ Without the capability nothing moves.
+     */
+    const tagging = tagCapable
+        ? await (async () => {
+            const { placementTagId } = await importModule(url(AP_ATLAS_MODULE_PATHS.procgenSeedling));
+            const aliases = await importModule(url(AP_ATLAS_MODULE_PATHS.outOfBandAliases));
+            const aliasTargets = aliases.aliasTargetsOf(mapDoc);
+            return {
+                allocateTag: (room, reserved) => placementTagId(room,
+                    [...reserved, ...aliases.aliasReservedFor(aliasTargets, room.level)]),
+                optionalTagTypes: Object.keys(levelWorld.PICKUP_CLEARS_OPTIONAL_TAG ?? {}),
+            };
+        })()
+        : {};
+    const byName = locations instanceof Map ? locations : new Map(Object.entries(locations ?? {}));
+    const { table, entries, refused, census, retags } = buildAtlasCheckTable({
+        rules: rawRules,
+        atlasDoc,
+        mapDoc,
+        locationItemOf: (name) => itemOfRecord(byName.get(name)),
+        selfPlayer,
+        placementKey: rewriter.placementKey,
+        tagOf: levelWorld.tagOf,
+        itemOfEntity: itemOfEntityFrom({ itemForTag: derivation.ITEM_FOR_TAG,
+            itemForKey: derivation.ITEM_FOR_KEY, victoryItem: derivation.VICTORY_ITEM }),
+        propertyLocationOf: propertyLocationOfFrom(gameConfig, derivation.ITEM_FOR_TAG),
+        playerId,
+        ...tagging,
+    });
+    for (const r of refused) {
+        log(`[ap placement] atlas arm: "${r.location}" (${r.region}) is NOT bound — ${r.why}`, 'warn');
+    }
+    /**
+     * ⛓ P4E: a RETAG needs the rooms delivered — the vanilla record set with the
+     * allocated `@tag`s written and nothing else moved. No retag, no delivery:
+     * byte-for-byte the G7 arm.
+     */
+    let delivery = null;
+    let set = null;
+    let invalidation = null;
+    /**
+     * ⛓⛓ ER E5 — AN ENTRANCE-RANDOMIZED WORLD OF REAL ROOMS IS DELIVERED TOO. This arm binds the rooms the
+     * game already holds, and those are the VANILLA rooms: their stairs lead where vanilla says. So a world
+     * that places entrances gets the vanilla record set delivered with its moved stairs retargeted (composing
+     * with a retag), or the load is REFUSED BY NAME: it is never bound over rooms the logic does not describe.
+     */
+    const shuffled = entranceShufflePlaces(rawRules, playerId);
+    if (shuffled && (!embed || !exporter || !validator || !entrances)) {
+        return refuse('atlas: these rules place entrances (entrance randomization), and the vanilla record set '
+            + 'or the delivery modules were not handed in — the shuffled stairs cannot be written into the rooms, '
+            + 'and the game\'s own rooms lead where vanilla says');
+    }
+    let shuffle = null;
+    // ⛓⛓ S4 — A HELD SET IS ALWAYS DELIVERED: the rooms the game holds are the ORIGINAL ones, and these rules
+    // describe the set's own.
+    if (heldSet && (!exporter || !validator)) {
+        return refuse('atlas: these rules name a held level set, and the delivery modules were not handed in — '
+            + 'its rooms cannot be delivered, and the game\'s own rooms are not the set\'s');
+    }
+    if (retags.length > 0 || shuffled || heldSet) {
+        if (!embed || !exporter || !validator) {
+            return refuse('atlas: the build declares `tag` and a location needs one allocated, '
+                + 'but the vanilla record set or the delivery modules were not handed in');
+        }
+        const { set: vanilla } = heldSet ? { set: structuredClone(heldSet) } : exporter.vanillaRecordSet(embed, mapDoc);
+        const tagged = retags.length > 0 ? rewriter.retagRecordSet(vanilla, retags).set : vanilla;
+        shuffle = shuffled ? entrances.applyEntranceShuffle({ rules: rawRules, slot: playerId, set: tagged }) : null;
+        if (shuffle?.plan) {
+            log(`[entrance shuffle] atlas arm: ${shuffle.retargeted} stairs exit(s) of the delivered rooms `
+                + 'retargeted to their shuffled destinations');
+        }
+        set = shuffle ? shuffle.set : tagged;
+    }
+    // ⛓ An identity shuffle with no retag changes no room: nothing to deliver, the G7 arm byte for byte.
+    if (set && (heldSet || retags.length > 0 || (shuffle?.retargeted ?? 0) > 0)) {
+        invalidation = exporter.apMappingInvalidation(set);
+        delivery = new SeedlingLevelSetDelivery({
+            planChunks: validator.planLevelSetChunks, bot, log,
+        }).arm(set, invalidation);
+        for (const r of retags) {
+            log(`[ap placement] atlas arm: ${r.type}@(${r.x},${r.y}) in level ${r.level} `
+                + `is TAGGED ${r.tag} (the build reads an optional @tag)`);
+        }
+    }
+    log(`[ap placement] atlas arm: ${census.regions} real room(s), ${census.bound} of `
+        + `${census.locations} location(s) bound where they stand `
+        + `${retags.length > 0 ? `(${retags.length} tag(s) written, delivered)`
+            : heldSet ? `(the held set ${heldSet.set_id}'s own rooms, delivered)` : '(no rewrite, no delivery)'}`
+        + `${census.refused > 0 ? `; ${census.refused} refused by name` : ''}`);
+
+    const checkBinding = new SeedlingCheckBinding({
+        table, placementKey: rewriter.placementKey, selfPlayer,
+    });
+    return {
+        verdict: 'eligible',
+        why: eligibility.why,
+        eligibility,
+        arm: RANDOMIZER_ARMS.ATLAS,
+        delivery,
+        checkBinding,
+        table,
+        entries,
+        refused,
+        retags,
+        replaced: 0,
+        entrances: shuffle?.plan ? { retargeted: shuffle.retargeted, moved: shuffle.plan.moved,
+            unmoved: shuffle.plan.unmoved } : null,
+        set: delivery ? set : null,
+        invalidation,
+        census,
+        assets: { ...(assets ?? {}), atlas: { url: atlasUrl, ok: true, atlasId } },
+        selfPlayer,
+        tileSize: mapDoc?.tile_size,
         capability: AP_ITEM_CAPABILITY,
     };
 }

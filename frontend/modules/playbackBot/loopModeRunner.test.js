@@ -1,0 +1,486 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { LoopModeRunner, appendContinuation } from './loopModeRunner.js';
+
+// Menu --GameStart--> Overworld (Gate)
+function makeGame({ costsLoaded = true, loopMode = true, substrate = () => false } = {}) {
+    const handlers = new Map();
+    const game = {
+        exits: new Set(),
+        locations: new Set(),
+        checked: new Set(),
+        paths: [],
+        statuses: [],
+        repeat: new Map(),
+        loopState: {
+            autoRestartQueue: true,
+            costDataManager: { isLoaded: () => costsLoaded },
+            setAutoRestartQueue(v) { this.autoRestartQueue = v; },
+            restartFromStart: vi.fn(),
+            stopProcessing: vi.fn(),
+            setRepeatExplore: (r, v) => game.repeat.set(r, v),
+            getRepeatExplore: (r) => game.repeat.get(r) ?? false,
+            _calculateActionCost: () => 10,
+        },
+        gameState: { isLoopModeActive: loopMode, getMaxMana: () => 100, setPath: (p) => game.paths.push(p) },
+        publish(event, data = {}) { for (const h of [...(handlers.get(event) ?? [])]) h(data); },
+        publishData(event, data) { for (const h of [...(handlers.get(event) ?? [])]) h(data); },
+        listeners: (event) => handlers.get(event)?.size ?? 0,
+    };
+    const runner = new LoopModeRunner({
+        getLoopState: () => game.loopState,
+        getGameState: () => game.gameState,
+        getStartRegion: () => 'Menu',
+        nextTarget: () => (game.checked.has('Gate') ? null : { locationName: 'Gate', regionName: 'Overworld' }),
+        exitsOf: (r) => (r === 'Menu' ? [{ name: 'GameStart', to: 'Overworld' }] : []),
+        locationsOf: (r) => (r === 'Overworld' ? ['Gate'] : []),
+        isLocationCheckable: (l) => !game.checked.has(l),
+        discovery: {
+            isExitDiscovered: (r, e) => game.exits.has(`${r}:${e}`),
+            isLocationDiscovered: (l) => game.locations.has(l),
+        },
+        isDiscoveryActive: () => true,
+        isSubstrateRegion: substrate,
+        subscribe: (event, h) => {
+            if (!handlers.has(event)) handlers.set(event, new Set());
+            handlers.get(event).add(h);
+            return () => handlers.get(event).delete(h);
+        },
+        onStatus: (t) => game.statuses.push(t),
+        onFinished: vi.fn(),
+    });
+    return { game, runner };
+}
+
+const kinds = (path) => path.map((e) => (e.type === 'regionMove' ? `move:${e.destinationRegion}`
+    : e.type === 'customAction' ? `explore:${e.sourceRegion}` : `check:${e.locationName}`));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('LoopModeRunner', () => {
+    it('without costs it waits, saying Generate Costs first, and retries', () => {
+        const { game, runner } = makeGame({ costsLoaded: false });
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/Generate Costs first/);
+        expect(game.loopState.restartFromStart).not.toHaveBeenCalled();
+        game.loopState.costDataManager.isLoaded = () => true;
+        vi.advanceTimersByTime(1000);
+        expect(game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('each loop goes back to the start by Loops\' clearQueue before its path is written', () => {
+        const { game, runner } = makeGame();
+        const order = [];
+        game.loopState.clearQueue = () => order.push('clear');
+        const setPath = game.gameState.setPath;
+        game.gameState.setPath = (p) => { order.push('setPath'); setPath(p); };
+        runner.start();
+        expect(order).toEqual(['clear', 'setPath']);
+    });
+
+    it('a region whose queue takes no explore counts as discovered: the loop checks instead of exploring there', () => {
+        const { game, runner } = makeGame();
+        game.exits.add('Menu:GameStart');
+        runner._d.supportsQueueAction = (region, type) => !(region === 'Overworld' && type === 'explore');
+        runner._d.regionOfLocation = (l) => (l === 'Gate' ? 'Overworld' : null);
+        runner.start();
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'check:Gate']);
+    });
+
+    it('a loop that reaches a region it never planned is ended and planned again', () => {
+        const { game, runner } = makeGame();
+        game.exits.add('Menu:GameStart');
+        runner.start();
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'explore:Overworld']);
+        game.publish('gameState:regionChanged', { newRegion: 'Overworld' });          // planned: fine
+        expect(game.loopState.stopProcessing).not.toHaveBeenCalled();
+        game.publishData('gameState:regionChanged', { newRegion: 'Elsewhere' });
+        expect(game.loopState.stopProcessing).toHaveBeenCalled();
+        expect(game.statuses.some((t) => /left the plan for Elsewhere/.test(t))).toBe(true);
+    });
+
+    it('waits while loop mode is off', () => {
+        const { game, runner } = makeGame({ loopMode: false });
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/loop mode is off/);
+    });
+
+    it('plays explore loops until the target is found, then a check loop, then finishes', () => {
+        const { game, runner } = makeGame();
+        runner.start();
+        expect(game.loopState.autoRestartQueue).toBe(false);
+        expect(kinds(game.paths.at(-1))).toEqual(['explore:Menu']);
+        expect(game.repeat.get('Menu')).toBe(true);
+        expect(game.loopState.restartFromStart).toHaveBeenCalledWith({ autoStart: true });
+
+        // The loop runs out of mana having found the exit.
+        game.exits.add('Menu:GameStart');
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'explore:Overworld']);
+
+        game.locations.add('Gate');
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'check:Gate']);
+
+        game.checked.add('Gate');
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(game.statuses.at(-1)).toMatch(/^finished — 3 loops/);
+        expect(runner.isActive()).toBe(false);
+        expect(game.loopState.autoRestartQueue).toBe(true);     // the user's choice is back
+        expect(game.repeat.get('Menu')).toBe(false);
+        expect(game.repeat.get('Overworld')).toBe(false);
+    });
+
+    it('a loop never ends twice: the listeners go when it ends', () => {
+        const { game, runner } = makeGame();
+        runner.start();
+        expect(game.listeners('loopState:loopReset')).toBe(1);
+        game.publish('loopState:queueCompleted');
+        expect(game.listeners('loopState:loopReset')).toBe(0);
+        vi.advanceTimersByTime(0);
+        expect(game.listeners('loopState:loopReset')).toBe(1);
+        expect(game.paths).toHaveLength(2);
+    });
+
+    it('a loop that ended without a reset resets the run before the next loop; a mana-out does not owe one', () => {
+        const { game, runner } = makeGame();
+        game.gameState.triggerLoopReset = vi.fn();
+        runner.start();
+        expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();     // the first loop owes nothing
+        game.publish('loopState:loopReset');                                 // mana-out: the run was reset
+        vi.advanceTimersByTime(0);
+        expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();
+        game.publish('loopState:queueCompleted');                            // the queue ran out first
+        vi.advanceTimersByTime(0);
+        expect(game.gameState.triggerLoopReset).toHaveBeenCalledTimes(1);
+        expect(game.paths).toHaveLength(3);
+        game.exits.add('Menu:GameStart');                                    // ended early (explored)
+        game.publish('loopState:actionCompleted');
+        vi.advanceTimersByTime(0);
+        expect(game.gameState.triggerLoopReset).toHaveBeenCalledTimes(2);
+    });
+
+    it('ends an explore loop as soon as its region hides nothing more', () => {
+        const { game, runner } = makeGame();
+        runner.start();
+        expect(kinds(game.paths.at(-1))).toEqual(['explore:Menu']);
+        game.publish('loopState:actionCompleted');          // still hidden: keeps going
+        expect(game.loopState.stopProcessing).not.toHaveBeenCalled();
+        game.exits.add('Menu:GameStart');                   // the explore found the exit
+        game.publish('loopState:actionCompleted');
+        expect(game.loopState.stopProcessing).toHaveBeenCalled();
+        vi.advanceTimersByTime(0);
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'explore:Overworld']);
+        expect(game.statuses.some((t) => /ended early \(explored\)/.test(t))).toBe(true);
+    });
+
+    it('a loop whose actions spend no mana is ended after the free-spin limit', () => {
+        const { game, runner } = makeGame();
+        game.gameState.currentMana = 100;
+        runner.start();
+        for (let i = 0; i < 200; i += 1) game.publish('loopState:actionCompleted');
+        expect(game.loopState.stopProcessing).toHaveBeenCalled();
+        expect(game.statuses.some((t) => /200 actions spent no mana/.test(t))).toBe(true);
+    });
+
+    it('once plays exactly one loop', () => {
+        const { game, runner } = makeGame();
+        runner.start({ once: true });
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(5000);
+        expect(game.paths).toHaveLength(1);
+        expect(runner.isActive()).toBe(false);
+        // The bot's panel re-reads its control bar on onFinished: a stepped loop ends with it too.
+        expect(runner._d.onFinished).toHaveBeenCalledTimes(1);
+    });
+
+    it('stop pauses the queue and restores the settings', () => {
+        const { game, runner } = makeGame();
+        runner.start();
+        runner.stop();
+        expect(game.loopState.stopProcessing).toHaveBeenCalled();
+        expect(game.loopState.autoRestartQueue).toBe(true);
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(5000);
+        expect(game.paths).toHaveLength(1);
+    });
+
+    it('a substrate region the queue cannot play (no coarse shape, no Bot solver) waits and names it', () => {
+        const { game, runner } = makeGame({ substrate: (r) => r === 'Overworld' });
+        game.exits.add('Menu:GameStart');
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/Overworld is a substrate region the Loops queue cannot play yet/);
+        expect(game.loopState.restartFromStart).not.toHaveBeenCalled();
+    });
+
+    it('sets Bot on solver regions and Playback on coarse ones, and puts the user\'s modes back on stop', () => {
+        const { game, runner } = makeGame({ substrate: (r) => r === 'Overworld' || r === 'Menu' });
+        game.exits.add('Menu:GameStart');
+        const modes = new Map([['Menu#1', 'manual']]);
+        Object.assign(game.loopState, {
+            getRegionCaptureShape: (r) => (r === 'Menu' ? 'coarse' : 'fine'),
+            regionSolver: (r) => (r === 'Overworld' ? 'delegation' : null),
+            blockModeStates: modes,
+            setBlockMode: (r, i, m) => modes.set(`${r}#${i}`, m),
+        });
+        runner._d.queueBlocks = () => [{ name: 'Menu', instance: 1 }, { name: 'Overworld', instance: 1 }];
+        runner.start();
+        expect(modes.get('Menu#1')).toBe('playback');
+        expect(modes.get('Overworld#1')).toBe('bot');
+        runner.stop();
+        expect(modes.get('Menu#1')).toBe('manual');
+        expect(modes.has('Overworld#1')).toBe(false);
+    });
+
+    it('a coarse region WITH a Bot solver (Seedling) gets Bot, not Playback', () => {
+        const { game, runner } = makeGame({ substrate: (r) => r === 'Menu' });
+        const modes = new Map();
+        Object.assign(game.loopState, {
+            getRegionCaptureShape: () => 'coarse',
+            regionSolver: () => 'walkTo',
+            blockModeStates: modes,
+            setBlockMode: (r, i, m) => modes.set(`${r}#${i}`, m),
+        });
+        runner._d.queueBlocks = () => [{ name: 'Menu', instance: 1 }];
+        runner.start();
+        expect(modes.get('Menu#1')).toBe('bot');
+    });
+    it('a running loop says its live progress, and its words change only when the action or the mana moves', () => {
+        const { game, runner } = makeGame();
+        game.gameState.currentMana = 100;
+        game.loopState.currentActionIndex = 0;
+        game.loopState.getActionQueue = () => game.paths.at(-1) ?? [];
+        game.exits.add('Menu:GameStart');
+        game.locations.add('Gate');
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/^loop 1: .*\(action 1 of 2, mana 100 left\)$/);
+        const count = () => game.statuses.length;
+        const before = count();
+
+        // Nothing moves: the clock alone never changes the line (a stuck loop stays word for word the same).
+        vi.advanceTimersByTime(60000);
+        expect(count()).toBe(before);
+        // A fraction of a mana is not motion either.
+        game.gameState.currentMana = 99.8;
+        vi.advanceTimersByTime(2000);
+        expect(count()).toBe(before);
+
+        // The game spends: the line follows.
+        game.gameState.currentMana = 87.4;
+        vi.advanceTimersByTime(2000);
+        expect(game.statuses.at(-1)).toMatch(/\(action 1 of 2, mana 87 left\)$/);
+        game.loopState.currentActionIndex = 1;
+        vi.advanceTimersByTime(2000);
+        expect(game.statuses.at(-1)).toMatch(/\(action 2 of 2, mana 87 left\)$/);
+
+        // The loop ends: no refresh outlives it.
+        runner.stop();
+        const after = count();
+        game.gameState.currentMana = 10;
+        vi.advanceTimersByTime(10000);
+        expect(count()).toBe(after);
+    });
+});
+
+// ⛓ AN-3a: a substrate's own loop plan (`loopBot.planLoop`, via `deps.substrateLoopPlanner`).
+describe('LoopModeRunner — a substrate that plans its own loops', () => {
+    const PATH = [
+        { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld', exitUsed: 'GameStart', instanceNumber: 1 },
+        { type: 'customAction', actionName: 'act', params: { nodeId: 'Overworld' }, sourceRegion: 'Overworld', instanceNumber: 1 },
+    ];
+
+    it('asks the substrate planner for the whole loop, writes its path, and hands its reasoning lines on', () => {
+        const { game, runner } = makeGame({ substrate: () => true });
+        const contexts = [];
+        const reasoning = [];
+        runner._d.substrateLoopPlanner = () => ({
+            substrateId: 'fake',
+            planLoop: (ctx) => { contexts.push(ctx); return { kind: 'checks', path: PATH, reason: 'Chose: act', lines: ['Chose: act', '  other: short'], key: 'k' }; },
+        });
+        runner._d.getSnapshot = () => ({ inventory: { Boost: 1 }, checkedLocations: ['A'] });
+        runner._d.onReasoning = (lines) => reasoning.push(...lines);
+        game.gameState.getRegionXP = (r) => (r === 'Overworld' ? { level: 1, xp: 5 } : { level: 0, xp: 0 });
+        runner.start();
+        expect(game.paths.at(-1)).toEqual(PATH);
+        expect(game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
+        // a substrate region with no Bot / Playback mode is NOT "unplayable" for its own plan
+        expect(game.statuses.at(-1)).toMatch(/^loop 1: Chose: act/);
+        expect(reasoning).toEqual(['loop 1: Chose: act', 'loop 1:   other: short']);
+        expect(contexts[0]).toMatchObject({ startRegion: 'Menu', maxMana: 100, inventory: { Boost: 1 }, checkedLocations: ['A'] });
+        // total XP: level 1 takes 100, plus 5 of progress
+        expect(contexts[0].regionXp('Overworld')).toBe(105);
+        expect(contexts[0].regionXp('Menu')).toBe(0);
+    });
+
+    it('its done finishes the run; its unreachable waits and retries', () => {
+        const { game, runner } = makeGame();
+        let kind = 'unreachable';
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind, path: [], reason: 'nothing open', lines: [] }) });
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/waiting: nothing open/);
+        kind = 'done';
+        vi.advanceTimersByTime(1000);
+        expect(game.statuses.at(-1)).toMatch(/^finished/);
+        expect(runner.isActive()).toBe(false);
+    });
+
+    it('AN-MYST-3: its failed ENDS the run by name — not finished, not a wait; onFailed is told, onFinished is not', () => {
+        const { game, runner } = makeGame();
+        const told = [];
+        runner._d.onFailed = (plan) => told.push(['failed', plan.reason]);
+        runner._d.onFinished = () => told.push(['finished']);
+        let kind = 'unreachable';
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind, path: [], reason: kind === 'failed' ? 'the page failed on "Q": why' : 'nothing open', lines: [] }) });
+        runner.start();
+        // The waiting `unreachable` stays non-final: retried, still active.
+        expect(game.statuses.at(-1)).toMatch(/waiting: nothing open/);
+        vi.advanceTimersByTime(3000);
+        expect(runner.isActive()).toBe(true);
+        kind = 'failed';
+        vi.advanceTimersByTime(1000);
+        expect(game.statuses.at(-1)).toBe('failed — the page failed on "Q": why');
+        expect(game.statuses.at(-1)).not.toMatch(/^finished/);
+        expect(runner.isActive()).toBe(false);
+        expect(told).toEqual([['failed', 'the page failed on "Q": why']]);
+        // Ended: no retry is left running.
+        const n = game.statuses.length;
+        vi.advanceTimersByTime(5000);
+        expect(game.statuses.length).toBe(n);
+    });
+
+    it('a planner that throws is a named wait, not a crash', () => {
+        const { game, runner } = makeGame();
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => { throw new Error('boom'); } });
+        runner.start();
+        expect(game.statuses.at(-1)).toMatch(/the fake loop plan failed — boom/);
+    });
+
+    it('AN-MYST-2: stop() calls the planner\'s onStop once when it was running, never when idle, and a throwing hook is caught', () => {
+        const { runner } = makeGame();
+        const calls = [];
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind: 'unreachable', path: [], reason: 'x', lines: [] }), onStop: () => calls.push('stop') });
+        runner.stop();
+        expect(calls).toEqual([]);
+        runner.start();
+        runner.stop();
+        expect(calls).toEqual(['stop']);
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind: 'unreachable', path: [], reason: 'x', lines: [] }), onStop: () => { throw new Error('bad hook'); } });
+        runner.start();
+        expect(() => runner.stop()).not.toThrow();
+        expect(runner.isActive()).toBe(false);
+    });
+
+    it('⛓ with no substrate planner (null) the plan is planNextLoop\'s, exactly as before', () => {
+        const a = makeGame();
+        a.runner._d.substrateLoopPlanner = () => null;
+        a.runner.start();
+        const b = makeGame();
+        b.runner.start();
+        expect(a.game.paths).toEqual(b.game.paths);
+        expect(a.game.statuses).toEqual(b.game.statuses);
+    });
+});
+
+// ⛓ AN-3b, limit (b): the mid-loop replan of a substrate plan whose state diverged (an item arrived during the loop).
+describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
+    const PATH = [
+        { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld', exitUsed: 'GameStart', instanceNumber: 1 },
+        { type: 'customAction', actionName: 'act', params: { nodeId: 'Overworld' }, sourceRegion: 'Overworld', instanceNumber: 1 },
+    ];
+    const REST = [
+        { type: 'regionMove', sourceRegion: 'Overworld', destinationRegion: 'Cave', exitUsed: 'In', instanceNumber: 1 },
+        { type: 'customAction', actionName: 'act', params: { nodeId: 'Cave' }, sourceRegion: 'Cave', instanceNumber: 1 },
+    ];
+    /** A runner on a fake substrate; `inventory` is what the snapshot holds now. */
+    function setUp({ mana = 40 } = {}) {
+        const { game, runner } = makeGame({ substrate: () => true });
+        const contexts = [];
+        const state = { inventory: {}, path: [] };
+        runner._d.substrateLoopPlanner = () => ({
+            substrateId: 'fake',
+            planLoop: (ctx) => {
+                contexts.push(ctx);
+                return ctx.continueFrom
+                    ? { kind: 'checks', path: REST, reason: 'Chose: cave', lines: ['Chose: cave'], key: 'k2' }
+                    : { kind: 'checks', path: PATH, reason: 'Chose: act', lines: ['Chose: act'], key: 'k1' };
+            },
+        });
+        runner._d.getSnapshot = () => ({ inventory: { ...state.inventory }, checkedLocations: [] });
+        game.gameState.currentMana = mana;
+        game.gameState.getCurrentRegion = () => 'Overworld';
+        game.gameState.getPath = () => state.path;
+        const setPath = game.gameState.setPath;
+        game.gameState.setPath = (p) => { state.path = p; setPath(p); };
+        game.loopState.resumeProcessing = vi.fn();
+        return { game, runner, contexts, state };
+    }
+
+    it('an item arrived during the loop and mana is left: plan the rest from the player\'s region, append it, resume — no new loop', () => {
+        const { game, runner, contexts, state } = setUp();
+        runner.start();
+        expect(runner.getLoopCount()).toBe(1);
+        state.inventory = { Boost: 1 };
+        game.publish('loopState:queueCompleted');
+        expect(contexts).toHaveLength(2);
+        expect(contexts[1].continueFrom).toEqual({ region: 'Overworld', mana: 40 });
+        expect(contexts[1].inventory).toEqual({ Boost: 1 });
+        expect(state.path.map((e) => e.destinationRegion ?? e.sourceRegion)).toEqual(['Overworld', 'Overworld', 'Cave', 'Cave']);
+        expect(game.loopState.resumeProcessing).toHaveBeenCalledTimes(1);
+        expect(game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
+        expect(runner.getLoopCount()).toBe(1);
+        expect(runner.getReplanCount()).toBe(1);
+        expect(runner.getLastPlan().reason).toMatch(/replanned mid-loop/);
+        // the continuation's own end, nothing new received: the loop ends, the next one is planned
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(runner.getLoopCount()).toBe(2);
+        expect(contexts.at(-1).continueFrom).toBeUndefined();
+    });
+
+    it('nothing received: the queue\'s end ends the loop exactly as before (no replan)', () => {
+        const { game, runner, contexts } = setUp();
+        runner.start();
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(contexts.filter((c) => c.continueFrom)).toHaveLength(0);
+        expect(game.loopState.resumeProcessing).not.toHaveBeenCalled();
+        expect(runner.getLoopCount()).toBe(2);
+    });
+
+    it('no mana left: no replan', () => {
+        const { game, runner, contexts, state } = setUp({ mana: 0 });
+        runner.start();
+        state.inventory = { Boost: 1 };
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(contexts.filter((c) => c.continueFrom)).toHaveLength(0);
+        expect(runner.getLoopCount()).toBe(2);
+    });
+
+    it('⛓ a non-substrate world never replans: its queue\'s end ends the loop as before', () => {
+        const { game, runner } = makeGame();
+        game.loopState.resumeProcessing = vi.fn();
+        runner._d.substrateLoopPlanner = () => null;
+        runner._d.getSnapshot = () => ({ inventory: { Anything: 5 } });
+        runner.start();
+        const before = game.paths.length;
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(game.loopState.resumeProcessing).not.toHaveBeenCalled();
+        expect(game.paths.length).toBe(before + 1); // a NEW loop's path, not an appended one
+        expect(runner.getReplanCount()).toBe(0);
+    });
+
+    it('appendContinuation numbers the appended instances after the path\'s own', () => {
+        const out = appendContinuation(PATH, [
+            { type: 'regionMove', sourceRegion: 'Overworld', destinationRegion: 'Menu', instanceNumber: 1 },
+            { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld', instanceNumber: 1 },
+            { type: 'customAction', actionName: 'act', sourceRegion: 'Overworld', instanceNumber: 1 },
+        ]);
+        expect(out.slice(2).map((e) => e.instanceNumber)).toEqual([1, 2, 2]);
+        expect(out.slice(0, 2)).toEqual(PATH);
+    });
+});

@@ -26,7 +26,8 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -51,6 +52,7 @@ import {
 } from '../../../scripts/procgen/reference/lib.mjs';
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { SCRIPT_DIR } from '../../../scripts/procgen/reference/instruments.mjs';
+import { trackedFilesIn } from '../../../scripts/procgen/reference/lib.mjs';
 import {
     DOC_DIR, PAGE_DIR, README_ORDER,
 } from '../../../scripts/procgen/reference/docsIndex.mjs';
@@ -63,6 +65,11 @@ import { DOCS_INDEX } from './generated/docsIndex.js';
 import { INSTRUMENTS } from './generated/instruments.js';
 import { REGISTRY } from './generated/registry.js';
 import { URL_GRAMMAR } from './generated/urlGrammar.js';
+import { CAPABILITIES } from './generated/capabilities.js';
+import { CAPABILITY_STATEMENTS } from '../procgenCore/substrateCapabilities.js';
+import {
+    CAPABILITIES_DOC, CAPABILITIES_TABLE, buildCapabilities, capabilitiesMarkdown,
+} from '../../../scripts/procgen/reference/capabilities.mjs';
 
 /** ⛓ Repo root from this file: `frontend/modules/procgenDocs/` → up three. */
 const ROOT = new URL('../../../', import.meta.url).pathname;
@@ -76,6 +83,7 @@ const MODULES = [
     { file: 'registry.js', value: REGISTRY },
     { file: 'instruments.js', value: INSTRUMENTS },
     { file: 'docsIndex.js', value: DOCS_INDEX },
+    { file: 'capabilities.js', value: CAPABILITIES },
 ];
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -94,6 +102,8 @@ describe('the generated modules ARE what the code says', () => {
         }
         expect(`${code}\n${out}`).toContain('GENERATED MODULES AND');
         expect(`${code}\n${out}`).toContain('MATCH THE CODE');
+        /* ⛓ the capability chart's region is one of the regions it checked */
+        expect(out).toContain(`PASS: ${CAPABILITIES_DOC} § GENERATED:${CAPABILITIES_TABLE} is what the code says`);
         expect(code).toBe(0);
     });
 
@@ -306,6 +316,32 @@ describe('catalogue names every template, element head and skeleton kind', () =>
         expect(pre).not.toContain('killgate');
         expect(post).toContain('killgate');
         expect(CATALOGUE.biomes.find((b) => b.id === 'maze-v1').defaultElements).toBe('none');
+    });
+
+    /** ⛓ seedling swim U8 (⚖ Q13) — every Seedling biome is a catalogue row, and each
+     *  head's DEFAULT-IN column is read off `defaultElementsFor`, pinned BY NAME. */
+    it('⛓ the DEFAULT-IN column: which biome defaults draw each head (the ⚖ Q13 fold)', () => {
+        expect(CATALOGUE.biomes.map((b) => b.id))
+            .toEqual(['pre-sword', 'post-sword', 'post-shield', 'post-swim', 'post-feather', 'post-fire',
+                'post-spear', 'post-dark-suit', 'endgame', 'caldera', 'frozen-forge', 'flooded-ruins', 'maze-v1']);
+        const defaultIn = (head) => CATALOGUE.elements.find((e) => e.head === head).defaultIn;
+        // ⛓ seedling-gen-biomes-1 (C2): the four census boots hold the sword and the shield; post-spear on
+        //   the conch and the feather too (post-fire has neither — it is D4's boot).
+        // ⛓ seedling-gen-new-biomes (C4): caldera is post-sword's boot (no shield), frozen-forge post-dark-suit's
+        //   and flooded-ruins post-feather's (both swim, both hold the feather).
+        const ALL = ['pre-sword', 'post-sword', 'post-shield', 'post-swim', 'post-feather', 'post-fire',
+            'post-spear', 'post-dark-suit', 'endgame', 'caldera', 'frozen-forge', 'flooded-ruins'];
+        const SWIMMERS = ['post-swim', 'post-feather', 'post-spear', 'post-dark-suit', 'endgame', 'frozen-forge',
+            'flooded-ruins'];
+        const SWORD = ALL.slice(1);
+        for (const head of ['guard', 'blockpocket', 'chamber']) expect(defaultIn(head), head).toEqual(ALL);
+        for (const head of ['killgate', 'arena', 'rockgate', 'shortcut', 'roam', 'corridorbody']) {
+            expect(defaultIn(head), head).toEqual(SWORD);
+        }
+        expect(defaultIn('shieldgate')).toEqual(ALL.slice(2).filter((b) => b !== 'caldera'));
+        expect(defaultIn('watergate')).toEqual(SWIMMERS);
+        expect(defaultIn('watershortcut')).toEqual(SWIMMERS);
+        expect(defaultIn('waterfallgate')).toEqual(SWIMMERS.slice(1));
     });
 
     it('⛔ KILL_LOCK_TEMPLATES is EMPTY, and the table SAYS SO rather than '
@@ -561,7 +597,10 @@ describe('the registry matrix is one column per ENTRY and one row per FIELD', ()
         }
         ({ substrateRegistry } = await import('../shared/procgen/substrateRegistry.js'));
         entries = substrateRegistry.getAll();
-    });
+    // ⛓ seedling generated G1: the list's `flashSeedlingGenBuild.js` imports the
+    //   Seedling generator (~94 modules). Measured: this hook timed out at the
+    //   default 10 s under a loaded parallel run; the budget says so out loud.
+    }, 60_000);
 
     it('⛓⛓ every entry the REGISTRY returns is a column, in the same order', () => {
         expect(REGISTRY.columns.map((c) => c.id)).toEqual(entries.map((e) => e.id));
@@ -663,15 +702,63 @@ describe('the registry matrix is one column per ENTRY and one row per FIELD', ()
 });
 
 /* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ NON-VACUITY — THE CAPABILITY CHART (substrate chart S1)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⛔ The expectations come from the SOURCE vocabulary module and the REAL
+ * registry, never from `capabilities.js` alone: every statement the module
+ * declares must be in the page, and every entry the registry holds must head
+ * a card there.
+ */
+
+describe('the capability chart is every statement × every registered entry', () => {
+    let entries = null;
+    let page = null;
+
+    beforeAll(async () => {
+        for (const rel of REGISTRY_LIBRARIES) {
+            // eslint-disable-next-line no-await-in-loop
+            await import(join(ROOT, rel));
+        }
+        const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
+        entries = substrateRegistry.getAll();
+        page = readFileSync(join(ROOT, CAPABILITIES_DOC), 'utf8');
+    }, 60_000);
+
+    it('⛓⛓ every statement id of the SOURCE module is a row of the page\'s tables', () => {
+        const missing = CAPABILITY_STATEMENTS
+            .filter((s) => !page.includes(`| ${s.id} | ${s.statement.replace(/\|/g, '\\|')} |`))
+            .map((s) => s.id);
+        expect(missing).toEqual([]);
+        expect(CAPABILITY_STATEMENTS.length).toBeGreaterThan(20);
+    });
+
+    it('⛓⛓ every loaded entry\'s label heads a card, and is a column, in registry order', () => {
+        for (const e of entries) expect(page, e.id).toContain(`\n### ${e.label}\n`);
+        expect(CAPABILITIES.columns.map((c) => c.id)).toEqual(entries.map((e) => e.id));
+    });
+
+    it('⛓ the checked-in module equals the in-memory build, and the region is its markdown', async () => {
+        const built = await buildCapabilities(REGISTRY);
+        expect(JSON.parse(JSON.stringify(built))).toEqual(JSON.parse(JSON.stringify(CAPABILITIES)));
+        expect(findMarkdownRegion(page, CAPABILITIES_TABLE).body).toBe(capabilitiesMarkdown(built));
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ NON-VACUITY — THE INSTRUMENTS INDEX, ASKED OF THE DIRECTORY (P3b)
  * ══════════════════════════════════════════════════════════════════════ */
 
 describe('the instruments index is one row per file in scripts/procgen', () => {
-    const onDisk = readdirSync(join(ROOT, SCRIPT_DIR)).filter((f) => f.endsWith('.mjs')).sort();
+    /** ⛓ Asked of git directly, not through the generator's own helper. */
+    const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--', SCRIPT_DIR],
+        { encoding: 'utf8' }).split('\0')
+        .map((p) => p.slice(SCRIPT_DIR.length + 1))
+        .filter((f) => f.endsWith('.mjs') && !f.includes('/')).sort();
 
-    it('⛓⛓ the DIRECTORY LISTING is the source — every `.mjs` on disk is a row, '
-        + `in order (${onDisk.length} of them)`, () => {
-        expect(INSTRUMENTS.rows.map((r) => r.file)).toEqual(onDisk);
+    it('⛓⛓ the TRACKED LISTING is the source — every tracked `.mjs` is a row, '
+        + `in order (${tracked.length} of them); an UNTRACKED scratch file is not`, () => {
+        expect(INSTRUMENTS.rows.map((r) => r.file)).toEqual(tracked);
     });
 
     it('⛔ every row carries a category, a path and a docblock STYLE or an '
@@ -731,7 +818,7 @@ describe('the instruments index is one row per file in scripts/procgen', () => {
          * `frontend/modules/jtaSubstrateWrapper/export-vanilla-dataset.mjs`,
          * `CC/scripts/jta-stats/make-ap-config.mjs`,
          * `frontend/modules/seedlingDemo/fixtures/regenerate-r4-tapes.mjs`),
-         * `verify-runner-smoke.mjs` got a leading docblock, and
+         * `check-runner-smoke.mjs` got a leading docblock, and
          * `plan-seedling-segment.mjs` — a driver that was PLANNED and never
          * written — is now MARKED `(never written)` in the row that names it,
          * which this scan reads.
@@ -759,11 +846,11 @@ describe('the instruments index is one row per file in scripts/procgen', () => {
             'plan-seedling-segment.mjs',
         ]);
         for (const row of INSTRUMENTS.unresolvedByDesign) {
-            expect(row.citedBy).toEqual(['docs/json/developer/procgen/seedling-bot.md']);
+            expect(row.citedBy).toEqual(['docs/json/developer/procgen/seedling-bot-log.md']);
         }
         /* ⛓ asked of the DOCUMENT: each row really does carry both the name and
          * a marker, on one line, within the declared window. */
-        const doc = readFileSync(join(ROOT, DOC_DIR, 'seedling-bot.md'), 'utf8');
+        const doc = readFileSync(join(ROOT, DOC_DIR, 'seedling-bot-log.md'), 'utf8');
         for (const [name, marker] of [
             ['plan-seedling-segment.mjs', '(never written)'],
             ['plan-seedling-r7-act2.mjs', '(retired)'],
@@ -777,7 +864,7 @@ describe('the instruments index is one row per file in scripts/procgen', () => {
         const marked = readdirSync(join(ROOT, DOC_DIR)).filter((f) => f.endsWith('.md'))
             .filter((f) => /\((?:never written|retired)\)/
                 .test(readFileSync(join(ROOT, DOC_DIR, f), 'utf8')));
-        expect(marked).toEqual(['seedling-bot.md']);
+        expect(marked).toEqual(['seedling-bot-log.md']);
     });
 });
 
@@ -845,7 +932,7 @@ describe('the docs index is one row per .md in the procgen docs directory', () =
      * duplicating it here would be the second reader that makes neither
      * trustworthy. What is checked here is the SHAPE the pins depend on: every
      * row has one, they are positive, and the corpus total is the rows PLUS the
-     * index file — because `counts.docs` (17) and `counts.headings` (18 files)
+     * index file — because `counts.docs` (the rows) and `counts.headings` (the rows plus README)
      * do not share a denominator, and a reader who assumed they did would build
      * a pin that is quietly short by README's headings.
      */
@@ -861,4 +948,44 @@ describe('the docs index is one row per .md in the procgen docs directory', () =
         /* ⛓ …and the index file really is the one document with no row. */
         expect(DOCS_INDEX.docs.map((d) => d.file)).not.toContain('README.md');
     });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ trackedFilesIn — the roster is what the repo TRACKS (procgen-tooling-fixes)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+describe('trackedFilesIn lists what git tracks, not what the directory holds', () => {
+    const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { stdio: 'ignore' });
+    const scratch = (fn) => {
+        const dir = mkdtempSync(join(tmpdir(), 'tracked-files-'));
+        try { return fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+    };
+
+    it('⛔ an UNTRACKED file is not listed; a COMMITTED and a newly ADDED one are', () => scratch((repo) => {
+        git(repo, 'init', '-q');
+        mkdirSync(join(repo, 'd/sub'), { recursive: true });
+        for (const f of ['d/a.mjs', 'd/b.mjs', 'd/c.mjs', 'd/x.js', 'd/sub/n.mjs']) writeFileSync(join(repo, f), '');
+        git(repo, 'add', 'd/a.mjs', 'd/x.js', 'd/sub/n.mjs');
+        git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'a');
+        git(repo, 'add', 'd/b.mjs'); /* added, not committed — still tracked */
+        /* d/c.mjs stays untracked: the scratch file the old listing counted */
+        expect(trackedFilesIn('d', { ext: '.mjs', repo })).toEqual(['a.mjs', 'b.mjs']);
+        expect(trackedFilesIn('d', { repo })).toEqual(['a.mjs', 'b.mjs', 'x.js']);
+        /* a tracked file deleted from disk has nothing to read, so it is not a row */
+        rmSync(join(repo, 'd/a.mjs'));
+        expect(trackedFilesIn('d', { ext: '.mjs', repo })).toEqual(['b.mjs']);
+    }));
+
+    it('⛓ with no repository it DEGRADES to the directory listing, untracked included', () => scratch((root) => {
+        mkdirSync(join(root, 'd'));
+        for (const f of ['b.mjs', 'a.mjs', 'x.js']) writeFileSync(join(root, 'd', f), '');
+        const env = process.env.GIT_CEILING_DIRECTORIES;
+        process.env.GIT_CEILING_DIRECTORIES = tmpdir();
+        try {
+            expect(trackedFilesIn('d', { ext: '.mjs', repo: root })).toEqual(['a.mjs', 'b.mjs']);
+        } finally {
+            if (env === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+            else process.env.GIT_CEILING_DIRECTORIES = env;
+        }
+    }));
 });

@@ -58,6 +58,7 @@
 import { AtlasSession, createEmptyAtlas } from '../regionMarkingTool/atlasSession.js';
 import { substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { NAMED_ROOMS } from './levelSetValidator.js';
+import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
 
 /**
  * ⛓ THE THREE LINK TAGS, and why every link is ONE-WAY.
@@ -73,6 +74,22 @@ import { NAMED_ROOMS } from './levelSetValidator.js';
  * not have, and AP would route a collectible through a door that only opens one
  * way.
  */
+/**
+ * ⛓⛓ **THE GAME A SEEDLING ATLAS DECLARES — ONE SPELLING FOR BOTH LABS.**
+ *
+ * The compiler keys a region's substrate off `substrateIdFor(atlas.game)`, so
+ * for a set's rooms to compile as `flash_seedling` (the substrate the player's
+ * registry and `flashSeedlingLibrary` know) the game has to be this word.
+ * ⛔ `substrateIdFor` is a slug function and cannot be inverted, so the value
+ * is PINNED against the registry id rather than derived from it
+ * (`mazeSetLab.test.js`, `watchSetIdentity.test.js`). It lives HERE, on the
+ * Seedling side, because it is a fact about Seedling; the maze lab re-exports
+ * it and the watch page's set adapter reads it (lab-set-seedling-identity,
+ * ⚖ Robert 2026-11-19: "a lab set is Seedling, with its own fingerprint").
+ * It is also this derivation's own default `game`.
+ */
+export const SEEDLING_ATLAS_GAME = 'seedling';
+
 export const LINK_TAGS = Object.freeze(['teleporter', 'stairsup', 'stairsdown']);
 
 /** The tile type a Pit paints, in `seedlingSemantics`' numbering. */
@@ -88,6 +105,14 @@ export const ITEM_FOR_TAG = Object.freeze({
     totempart: 'Totem Shard', chest: 'Seal',
 });
 export const ITEM_FOR_KEY = Object.freeze(['Red Key', 'Green Key', 'Purple Key', 'Blue Key', 'Yellow Key']);
+/**
+ * ⛓ R4b — the vanilla item at a BOSS location (⚖ the user 2026-10-19, "Both, default Seal/16"): a Seal, as
+ * upstream's `boss_locations` adds one per boss (23 in all). The world's `boss_location_items: filler` option
+ * swaps these for `BOSS_FILLER_ITEM` at generation; the committed presets are the default.
+ */
+export const BOSS_LOCATION_ITEM = ITEM_FOR_TAG.chest;
+/** Upstream Seedling's filler (`worlds/seedling` `get_filler_item_name`). */
+export const BOSS_FILLER_ITEM = 'Nothing';
 /** The ending. Not a Seedling pickup flag — the AP goal, so it needs its own item. */
 export const VICTORY_ITEM = 'The Seed';
 
@@ -143,7 +168,7 @@ export const labelFor = (row) => {
      * the label; every other arm reads a `kind` whose naming is a fact about
      * the vanilla game.
      */
-    if (row.kind === 'entity') return row.label;
+    if (row.kind === 'entity' || row.kind === 'boss') return row.label;
     if (row.kind === 'chest') return 'Chest';
     if (row.kind === 'key') return `Boss Key ${/bosskey(\d)@/.exec(row.id)[1]}`;
     if (row.kind === 'totempart') return `Totem Part ${/:(\d+),(\d+)$/.exec(row.id).slice(1).join(',')}`;
@@ -199,10 +224,15 @@ export function pitOf(room, { roomById, tileSize, tileTypeForPlacement }) {
             if (tileTypeForPlacement(p) !== PIT_TILE_TYPE) continue;
             // The game's own arithmetic, then the clamp `Player.as:581-582`
             // applies to every arrival anyway (the level rect is hard).
+            // ⛓ `fallInPitPos` is the pit Tile's own position, and a Tile is
+            // built at its CENTRE (`Tile.as:103`, `super(_x + w/2, _y + h/2)`):
+            // the corner gives a tile too high/left whenever the control offset
+            // is not a tile multiple (L70 → L69: (3,7), the game lands on (3,8)).
+            const centre = tileSize / 2;
             const ax = Math.min(dest.width - 1,
-                Math.floor(Math.max(p[0] * tileSize - offX, 0) / tileSize));
+                Math.floor(Math.max(p[0] * tileSize + centre - offX, 0) / tileSize));
             const ay = Math.min(dest.height - 1,
-                Math.floor(Math.max(p[1] * tileSize - offY, 0) / tileSize));
+                Math.floor(Math.max(p[1] * tileSize + centre - offY, 0) / tileSize));
             const key = `${ax},${ay}`;
             if (!byArrival.has(key)) byArrival.set(key, { arrival: [ax, ay], tiles: [] });
             byArrival.get(key).tiles.push([p[0], p[1]]);
@@ -365,6 +395,13 @@ export function entityForLedgerRow(room, row) {
     } else if (row.kind === 'ending') {
         entity = room.entities.find((e) => e.type === 'seed');
         item = VICTORY_ITEM;
+    } else if (row.kind === 'boss') {
+        // ⛓ R4b — a boss kill stands on its body's tile (`row.entity`: the type, plus the attrs that tell
+        // L32's boss rock from any other). Its item is `BOSS_LOCATION_ITEM`, the option's default.
+        const want = row.entity ?? {};
+        entity = room.entities.find((e) => e.type === want.type
+            && Object.entries(want.attrs ?? {}).every(([k, v]) => e.attrs?.[k] === v));
+        item = BOSS_LOCATION_ITEM;
     } else if (row.kind === 'encounter') {
         // The two grants with no pickup entity of their own: Fire is a
         // BobBoss DROP (`BobBoss.as:194`) and the Dark Sword is the Witch's
@@ -431,11 +468,14 @@ export function locationsFor(room, overlay = {}, deps = {}) {
  *   the three AUTHORED things §16.3 names. Everything else is derived.
  * @param {{tileSize: number, tileTypeForPlacement: Function,
  *          resolveCondition?: Function, note?: Function, onGuard?: Function,
- *          atlas?: object, namedRooms?: object}} deps
+ *          atlas?: object, namedRooms?: object, pitOutcome?: Function}} deps
  *   `atlas` is the envelope handed to `createEmptyAtlas` (game, name,
  *   description, mapSource, mapDocument). ⛓ `namedRooms` is the SET manifest's
  *   own `named_rooms` (EDITOR v3 E5) — OPTIONAL, and absent for the playthrough
  *   generator, which is what keeps the committed atlas's bytes where they are.
+ *   ⛓ `pitOutcome(room, {to, arrival, tiles})` → `{to, arrival}` | null — where a
+ *   pit group's fall really ENDS (RULES patched-set: a descent that fires a live
+ *   door ends at that door's target). OPTIONAL: absent, the landing is the end.
  * @returns {{atlas: object, dropped: string[], stats: object}} the atlas
  *   document, UNSTAMPED — the caller owns identity, and stamping on a path that
  *   did not stamp before would move ten committed ids (D0a §18.9 hard #3).
@@ -458,13 +498,16 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
     const neverEnterCite = overlay.neverEnter?.cite ?? {};
 
     /**
-     * ⛓ `game: 'seedling'` IS SPELLED, not defaulted (E3b, §26.9). It is FIRST
-     * so `deps.atlas` still overrides it — a caller deriving into a differently
-     * named document (the editor's `seedling-watch-edit`, the arm's own) still
-     * wins, which is the behaviour every existing caller already relies on.
+     * ⛓ `game: SEEDLING_ATLAS_GAME` IS SPELLED, not defaulted (E3b, §26.9). It is
+     * FIRST so `deps.atlas` still overrides it — a caller deriving into a
+     * differently named document still wins. ⚠ Since lab-set-seedling-identity
+     * no caller in the tree overrides the GAME (the watch page's set adapter
+     * passes this same constant); what `deps.atlas` still carries is the
+     * `mapDocument` LABEL (`'watch.html set editor'`), which is a document name,
+     * not a game.
      */
     const session = new AtlasSession(createEmptyAtlas({
-        game: 'seedling', tileSize, ...(deps.atlas ?? {}),
+        game: SEEDLING_ATLAS_GAME, tileSize, ...(deps.atlas ?? {}),
     }));
 
     /**
@@ -475,8 +518,8 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
      * `flash_<game>` in the tree, and the standing per-game-substrate ruling of
      * 2026-07-25 lives in it. Writing `'flash_seedling'` here would be a SECOND
      * spelling that happens to agree today: the moment `deps.atlas.game`
-     * overrides the default (the editor's `seedling-watch-edit`, the arm's own
-     * document — every existing caller relies on that override), the literal
+     * overrides the default (the watch page did, with `seedling-watch-edit`,
+     * until lab-set-seedling-identity moved it to `SEEDLING_ATLAS_GAME`), the literal
      * would name a substrate the compile is not defaulting to, and the compiler
      * would refuse the whole atlas by name because its table has no such row.
      * So it is read off the SESSION'S atlas, after the override has applied.
@@ -528,17 +571,25 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
             note?.(`L${room.level} pits -> L${pit.to}: NOT WIRED — trap room, never-enter`);
         } else if (pit) {
             for (const g of pit.groups) {
-                const outId = `out_pit_${g.arrival[0]}_${g.arrival[1]}`;
-                const inId = `in_pit_L${room.level}_${g.arrival[0]}_${g.arrival[1]}`;
+                // ⛓ RULES patched-set — a fall whose descent fires a live door ends at THAT door's target,
+                // not on the landing tile: the caller's `pitOutcome` (the generator's descent census) says
+                // where the fall really ends, and the exit goes there. Absent, the landing is the end.
+                const end = deps.pitOutcome?.(room, { to: pit.to, ...g }) ?? { to: pit.to, arrival: g.arrival };
+                if (neverEnter.includes(end.to)) {
+                    note?.(`L${room.level} pit -> L${pit.to} chains to L${end.to}: NOT WIRED — trap room, never-enter`);
+                    continue;
+                }
+                const outId = `out_pit_${end.arrival[0]}_${end.arrival[1]}`;
+                const inId = `in_pit_L${room.level}_${end.arrival[0]}_${end.arrival[1]}`;
                 session.addExit(regionIdFor(room.level), {
                     exit_id: outId, tiles: g.tiles, kind: 'teleporter',
                 });
-                session.addExit(regionIdFor(pit.to), {
-                    exit_id: inId, tiles: [g.arrival], kind: 'teleporter',
+                session.addExit(regionIdFor(end.to), {
+                    exit_id: inId, tiles: [end.arrival], kind: 'teleporter',
                 });
                 session.connect(
                     [regionIdFor(room.level), outId],
-                    [regionIdFor(pit.to), inId],
+                    [regionIdFor(end.to), inId],
                     { one_way: true },
                 );
             }
@@ -592,8 +643,12 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
                 + `arrives in a trap room, never-enter (${neverEnterCite[row.to]})`);
             continue;
         }
+        // ⛓ RULES game-truth-gaps — the warp's door stands at the trigger's position plus the manifest
+        //    row's `exitOffset` (the AS3's own arithmetic; none = on the trigger, the old answer).
+        const offset = NAMED_ROOMS[row.key].exitOffset ?? { x: 0, y: 0 };
         session.addExit(regionIdFor(row.from), {
-            exit_id: outId, tiles: [tileOf(row.entity, tileSize)], kind: 'teleporter',
+            exit_id: outId, tiles: [tileOf({ x: row.entity.x + offset.x, y: row.entity.y + offset.y }, tileSize)],
+            kind: 'teleporter',
         });
         const inId = namedInExitId(row.key, row.from, row.arrival.x, row.arrival.y);
         const key = `${row.to}/${inId}`;
@@ -675,3 +730,88 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
  * and the compiler treating it as free"* — is every substrate's.
  */
 export { applyOverlayRules } from '../procgenCore/setOverlay.js';
+
+/** ⛓ How many compiled atlases the door remembers, newest kept (a report compiles one). */
+const DOOR_MEMORY = 8;
+
+/**
+ * ⛓⛓ **THE LAB ATLAS DOOR, GAME-NEUTRAL: ONE COPY FOR BOTH LABS** (document library B4, lab-maze-library-writer).
+ * ⛓ HERE, not in `watchSetIdentity.js`, because this module is already in BOTH labs' static import graphs (the maze
+ * lab's through `mazeSetLab.js`), so neither standalone boot fetches a new module for it (js-29 B4 #7).
+ * `watchSetIdentity.labSetIdentity` is this door with the Seedling lab's arguments; the maze lab (`mazeRoom/mazeSetLab.js`
+ * `mazeLabAtlasDoor`) passes its own. The rules are `watchSetIdentity.js`'s docblock (§2), for both labs:
+ *   · `stamp(atlas, options)`: a COPY with `tile_space.map_source = '<roomsSource>-<8 hex FNV-1a of roomsOf(options)>'`,
+ *     then the INJECTED `stampAtlasIdentity(copy, base)`. ⛔ The rooms are required: a derived atlas does not see a
+ *     room's tiles (measured on both labs), so an id made without them would give two sets one fingerprint.
+ *   · `compileRegionAtlas(atlas, options)`: compiles the stamped copy (so `region_atlas[p].atlas_id` and every
+ *     `atlas_ref` carry the stamped id by construction), remembers it under its id, then `afterCompile(out, stamped,
+ *     options)` may add slot fields (Seedling's `level_set`; the maze adds none).
+ *   · `atlasAtDoor(atlas, rules)`: the stamped atlas the rules were compiled from, refused by name otherwise.
+ *
+ * @param {object} o
+ * @param {Function} o.compileRegionAtlas  `procgenPipeline/regionAtlasCompiler.js`'s (injected)
+ * @param {Function} o.stampAtlasIdentity  `procgenPipeline/regionAtlasValidator.js`'s (injected)
+ * @param {string} o.base         the id base (`<base>-<8 hex>`)
+ * @param {string} o.roomsSource  the `map_source` prefix
+ * @param {Function} o.roomsOf    `(options) => rooms` — what the fingerprint covers; it throws by name when absent
+ * @param {object} [o.compileOptions]  options the door adds to every compile
+ * @param {Function} [o.compileArgs]   `(options) => options` handed to the compile (default: as given)
+ * @param {Function} [o.afterCompile]  `(out, stamped, options) => void`
+ */
+export function labAtlasDoor({
+    compileRegionAtlas, stampAtlasIdentity, base, roomsSource, roomsOf,
+    compileOptions = {}, compileArgs = (options) => options, afterCompile = null,
+} = {}) {
+    if (typeof compileRegionAtlas !== 'function' || typeof stampAtlasIdentity !== 'function') {
+        throw new Error('watchSetIdentity: labSetIdentity needs `compileRegionAtlas` and '
+            + '`stampAtlasIdentity` injected. Both live in `procgenPipeline/`, and this module '
+            + 'names no pipeline dependency of its own');
+    }
+    if (typeof base !== 'string' || !base || typeof roomsSource !== 'string' || !roomsSource
+        || typeof roomsOf !== 'function') {
+        throw new Error('watchSetIdentity: labAtlasDoor needs a `base`, a `roomsSource` and a `roomsOf`');
+    }
+    const stamp = (atlas, options) => {
+        const rooms = roomsOf(options);
+        const copy = structuredClone(atlas);
+        copy.tile_space = {
+            ...(copy.tile_space ?? {}),
+            map_source: `${roomsSource}-${fnv1a32(stableStringify(rooms))}`,
+        };
+        return stampAtlasIdentity(copy, base);
+    };
+    const made = new Map();
+    const remember = (stamped) => {
+        made.delete(stamped.atlas_id);
+        made.set(stamped.atlas_id, stamped);
+        while (made.size > DOOR_MEMORY) made.delete(made.keys().next().value);
+    };
+    const sameRegions = (a, b) => stableStringify(a?.regions ?? null) === stableStringify(b?.regions ?? null);
+    return Object.freeze({
+        stamp,
+        compileRegionAtlas: (atlas, options = {}) => {
+            const stamped = stamp(atlas, options);
+            const out = compileRegionAtlas(stamped, { ...compileArgs(options), ...compileOptions });
+            remember(stamped);
+            afterCompile?.(out, stamped, options);
+            return out;
+        },
+        atlasAtDoor: (atlas, rules) => {
+            const refs = Object.values(rules?.region_atlas ?? {});
+            if (refs.length !== 1 || typeof refs[0]?.atlas_id !== 'string') {
+                throw new Error(`the rules name ${refs.length} region atlas(es), not one, so the `
+                    + 'bundle cannot say which atlas they were compiled from');
+            }
+            const hit = made.get(refs[0].atlas_id);
+            if (!hit) {
+                throw new Error(`no compile on this page made the atlas the rules name `
+                    + `(\`${refs[0].atlas_id}\`); press REPORT and bundle again`);
+            }
+            if (!sameRegions(hit, atlas)) {
+                throw new Error(`the atlas \`${refs[0].atlas_id}\` the rules were compiled from `
+                    + 'does not match the report\'s atlas; press REPORT and bundle again');
+            }
+            return structuredClone(hit);
+        },
+    });
+}

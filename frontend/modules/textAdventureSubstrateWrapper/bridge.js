@@ -14,7 +14,9 @@
  *  - Click an item  → dispatch user:locationCheck via host.
  *  - Inventory      → mirror snapshot.inventory into engine sidebar.
  *  - Collected      → mark engine items collected from snapshot.checkedLocations.
- *  - Accessibility  → deferred (everything accessible by default).
+ *  - Accessibility  → each room's access rules against the snapshot;
+ *                     inaccessible until a snapshot arrives. A rule that
+ *                     throws stays passable but is marked (`ruleErrorMarker.js`).
  *  - Discovery / fog → deferred.
  */
 
@@ -23,13 +25,18 @@ import { TextAdventureEngine } from '../textAdventureEngine/engine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { installPlaybackBridge } from './playbackBridge.js';
+import { roomAccessibility } from './roomAccessibility.js';
+import { markRuleErrors } from './ruleErrorMarker.js';
 import {
-    customRegionEnterMessage,
     customLocationCheckMessage,
     customLocationInaccessibleMessage,
     customLocationAlreadyCheckedMessage,
     customExitMoveMessage,
     customExitInaccessibleMessage,
+    composeProse,
+    arrivalLine,
+    exitLabel,
+    thingLines,
 } from './templating.js';
 
 const statusEl = document.getElementById('status');
@@ -91,17 +98,114 @@ const _exitSideOverrides = new Map();
 // a value (typically after stateManager:rawJsonDataLoaded fires).
 let _customData = null;
 export function getCustomData() { return _customData; }
+// ⛓ Concept library T2 — each procgen region's OWN prose (its sidecar
+// payload's `prose`, carried onto the deserialized world that
+// textAdventure:loadRegion delivers), keyed by regionName, its exits keyed
+// by exit_id with the exit_id → engine exit-name map beside it. Every message resolves
+// through proseDocFor: this region's prose → the per-game file → generic.
+const _regionProse = new Map();
+
+function captureRegionProse(regionName, world) {
+    if (!regionName) return;
+    const prose = world?.prose;
+    if (!prose) { _regionProse.delete(regionName); return; }
+    const names = new Map();
+    const exits = world?.exits instanceof Map ? [...world.exits.values()] : (world?.exits ?? []);
+    for (const e of exits) if (e?.exit_id) names.set(e.exit_id, e.exitName ?? e.exit_id);
+    _regionProse.set(regionName, { prose, exitNameOf: (id) => names.get(id) ?? id });
+}
+
+// ⛓ CONTENT SETS S1 — EVERY room's extras, from the host (`roomExtrasOf` over the
+// whole document, delivered in initialState): `{<region>: {name?, description?,
+// things?}}`. The host holds every payload when the document loads; the bridge
+// otherwise learns a payload only for the region it enters. So an exit can name
+// its target's place before that room was ever entered.
+let _roomExtras = {};
+
+/**
+ * ⛓ CONTENT SETS R1 — the room's own PLACE, from its payload prose: `{name?,
+ * description?}` (a theme's `place` concept, baked at generation). Read off the
+ * region's payload (the one `textAdventure:loadRegion` carried, else — ⛓ S1 —
+ * the host's table of every room) — the per-game file's
+ * `regions.<name>.description` is not a world document and stays unread.
+ */
+function ownPlaceOf(regionName) {
+    const prose = _regionProse.get(regionName)?.prose;
+    const extras = _roomExtras?.[regionName];
+    const text = (v) => (typeof v === 'string' && v !== '' ? v : null);
+    return {
+        name: text(prose?.name) ?? text(extras?.name),
+        description: text(prose?.description) ?? text(extras?.description),
+    };
+}
+
+/** ⛓ S1 — the name a region is called by in an exit label or `{destinationRegion}`: its place, else its id. */
+function placeNameOf(regionName) {
+    return ownPlaceOf(regionName).name ?? regionName;
+}
+
+// ⛓ CONTENT SETS S1 — a room's THINGS (not AP checks) become engine items whose
+// id carries this prefix, so one can never be taken for an AP location name.
+const THING_ITEM_PREFIX = 'thing:';
+const isThingItemId = (id) => typeof id === 'string' && id.startsWith(THING_ITEM_PREFIX);
+
+/**
+ * ⛓ S1 — the engine items for a room's things (the host's table, which holds the
+ * whole document): never collected, no rule, discovered on entry. They are laid
+ * on the world when it is BUILT — the engine makes an item's state slots in
+ * `loadWorld`, so a thing added later would never render.
+ */
+function thingItemsOf(regionName) {
+    const things = _roomExtras?.[regionName]?.things;
+    return (Array.isArray(things) ? things : []).map((t) => ({
+        id: `${THING_ITEM_PREFIX}${t.id}`,
+        label: t.name,
+        kind: t.kind,
+        thing: t,
+    }));
+}
+
+/**
+ * ⛓ CONTENT SETS R1 — a room's title is its place's name when its payload
+ * carries one, else its region id (as before). Applied to the engine's room
+ * when the world is built and whenever a region's payload arrives.
+ */
+function applyOwnPlaceToWorld(regionName) {
+    const room = _activeWorld?.rooms?.[regionName];
+    if (!room) return;
+    room.title = ownPlaceOf(regionName).name ?? regionName;
+}
+
+/** The prose document for one room: its payload prose laid over the per-game file. */
+function proseDocFor(regionName) {
+    const own = _regionProse.get(regionName);
+    return own ? composeProse(_customData, regionName, own.prose, own.exitNameOf) : _customData;
+}
+
+/** ⛓ S1 — re-label every exit of the built world by its target's place (a place may arrive after the build). */
+function applyExitLabelsToWorld() {
+    for (const room of Object.values(_activeWorld?.rooms ?? {})) {
+        for (const exit of room.exits ?? []) {
+            if (exit.targetRoomId && exit.targetRoomId !== room.id) exit.label = exitLabel(exit.id, placeNameOf(exit.targetRoomId));
+        }
+    }
+}
 
 /**
  * Pull per-exit side info out of a procgen sidecar payload. The
  * payload shape varies slightly between substrates; check both
  * exitName and exit_id key names so this works with both engine-
  * native and bridge-native exit ids.
+ *
+ * ⛓ PRESET SIDECARS G2a: `world` is the DESERIALIZED world (procgenPlayer's
+ * warehouse), whose `exits` is a Map — the array-only guard that stood here
+ * returned early on every region, so no procgen exit ever reached the compass.
  */
 function captureExitSidesFromSidecar(regionName, world) {
-    if (!regionName || !world || !Array.isArray(world.exits)) return;
+    const exits = world?.exits instanceof Map ? [...world.exits.values()] : world?.exits;
+    if (!regionName || !Array.isArray(exits)) return;
     const map = new Map();
-    for (const exit of world.exits) {
+    for (const exit of exits) {
         const name = exit?.exitName ?? exit?.exit_id;
         const side = exit?.side;
         if (name && (side === 'N' || side === 'E' || side === 'S' || side === 'W')) {
@@ -165,12 +269,13 @@ function buildWorldFromStaticData(staticData, currentRegion) {
             description: `You are in ${regionName}.`,
             exits: (regionData.exits ?? []).map(e => ({
                 id: e.name,
+                // ⛓ S1: the target's place name when its payload names one, else its region id
                 label: e.connected_region
-                    ? `${e.name} (to ${e.connected_region})`
+                    ? exitLabel(e.name, placeNameOf(e.connected_region))
                     : e.name,
                 targetRoomId: e.connected_region ?? regionName,
             })),
-            items: (regionData.locations ?? []).map(loc => ({
+            items: [...(regionData.locations ?? []).map(loc => ({
                 id: loc.name,
                 label: loc.name,
                 // itemName is the AP item the location contains (e.g.
@@ -183,7 +288,7 @@ function buildWorldFromStaticData(staticData, currentRegion) {
                 description: loc.item?.name
                     ? `${loc.name} — checking sends '${loc.item.name}'.`
                     : loc.name,
-            })),
+            })), ...thingItemsOf(regionName)],
         };
         accessRules[regionName] = {
             exits: Object.fromEntries(
@@ -218,8 +323,14 @@ function applyInventoryFromSnapshot(engine, snapshot) {
 
 /**
  * Evaluate access rules for one room's exits and items, push results
- * to the engine. Defaults to accessible=true if a rule is null or
- * evaluation throws.
+ * to the engine. Before there is a snapshot (and static data) to
+ * evaluate against, every exit and item is pushed INACCESSIBLE — the
+ * engine's own `loadWorld` default is accessible, and the world is
+ * built from static data that can land before the snapshot does
+ * (`roomAccessibility.js` has the measurement). A rule that throws
+ * still defaults to accessible, and is logged (once per pass) and marked
+ * on its link: its message is kept in `ruleErrorsByRoom` for the marker,
+ * which re-applies after every engine render.
  *
  * Procgen note: obstacles are not evaluated here as a separate gate.
  * The procgen pipeline (shared/procgen/pathsAndObstaclesCompiler.js)
@@ -231,41 +342,30 @@ function applyInventoryFromSnapshot(engine, snapshot) {
  * raw sidecar data; the wrapper consumes staticData and gets the
  * compiled equivalent.
  */
+/** roomId → the latest pass's `ruleErrors`, read by `markRuleErrors` after each render. */
+const ruleErrorsByRoom = new Map();
+
 function evaluateAccessibilityForRoom(engine, client, world, roomId) {
     if (!world || !roomId) return;
     const room = world.rooms[roomId];
     const rules = world.accessRules?.[roomId];
     if (!room || !rules) return;
-    const snapshot = client.getStateSnapshot();
-    const staticData = client.getStaticData();
-    if (!snapshot || !staticData) return;
-
-    let ctx;
-    try {
-        ctx = createSnapshotInterface(snapshot, staticData, {});
-    } catch (err) {
-        log('warn', 'createSnapshotInterface failed:', err);
-        return;
-    }
-
-    function evalRule(rule) {
-        if (rule == null) return true;
-        try {
-            return !!evaluateRule(rule, ctx);
-        } catch (err) {
-            log('debug', 'rule eval threw, defaulting accessible:', err);
-            return true;
-        }
-    }
+    const acc = roomAccessibility(room, rules, client.getStateSnapshot(), client.getStaticData(), {
+        createContext: createSnapshotInterface,
+        evaluate: evaluateRule,
+        log,
+    });
 
     engine.batchUpdate(() => {
         for (const exit of room.exits) {
-            engine.setExitAccessible(roomId, exit.id, evalRule(rules.exits[exit.id]));
+            engine.setExitAccessible(roomId, exit.id, acc.exits[exit.id]);
         }
         for (const item of room.items) {
-            engine.setItemAccessible(roomId, item.id, evalRule(rules.items[item.id]));
+            engine.setItemAccessible(roomId, item.id, acc.items[item.id]);
         }
     });
+    ruleErrorsByRoom.set(roomId, acc.ruleErrors);
+    markRuleErrors(appEl, ruleErrorsByRoom);
 }
 
 function applyCheckedLocationsFromSnapshot(engine, snapshot, world) {
@@ -301,6 +401,12 @@ async function main() {
     log('info', 'Connected to host');
 
     const engine = new TextAdventureEngine(appEl, { managed: true });
+    // The engine re-renders the room as innerHTML on every state change, which
+    // drops the rule-error marker; re-apply it after each render. The callback
+    // runs at the microtask checkpoint, before paint, and only changes
+    // attributes, so it does not observe itself.
+    new MutationObserver(() => markRuleErrors(appEl, ruleErrorsByRoom))
+        .observe(appEl, { childList: true, subtree: true });
 
     // Engine → AP: translate command events into dispatcher publishes.
     // Payload shapes match what gameState/locations expect (see
@@ -309,8 +415,8 @@ async function main() {
         log('debug', 'engine command:move', { fromRoomId, exitId, targetRoomId });
         // Push the exit's move prose (custom or generic) before
         // dispatching, so the message lands before the region change.
-        const templated = customExitMoveMessage(_customData, exitId, {
-            destinationRegion: targetRoomId,
+        const templated = customExitMoveMessage(proseDocFor(fromRoomId), exitId, {
+            destinationRegion: placeNameOf(targetRoomId),
         });
         if (templated) {
             engine.displayMessage(templated, 'normal', { html: true });
@@ -327,6 +433,23 @@ async function main() {
 
     engine.on('command:examine', ({ roomId, itemId }) => {
         log('debug', 'engine command:examine', { roomId, itemId });
+        // ⛓ CONTENT SETS S1 — a THING is not an AP check: show its text and tell
+        // the app it was read (the clue seam), never publish user:locationCheck.
+        // Nothing is collected, so it can be examined again.
+        if (isThingItemId(itemId)) {
+            const thing = world?.rooms[roomId]?.items.find(i => i.id === itemId)?.thing;
+            if (!thing) return;
+            for (const line of thingLines(thing)) engine.displayMessage(line, 'normal', { html: true });
+            client.publishEventBus('content:thingExamined', {
+                region: roomId,
+                thing: thing.id,
+                kind: thing.kind,
+                concept: thing.concept,
+                info: thing.info?.concept ?? null,
+                originator: 'textAdventureSubstrateWrapper',
+            });
+            return;
+        }
         // Resolve the item the location contains (loc.item.name) vs.
         // the location name itself. Templates expect {item} = the
         // actual reward and {locationName} = the spot being searched;
@@ -337,7 +460,7 @@ async function main() {
         const item = world?.rooms[roomId]?.items.find(i => i.id === itemId);
         const locationName = item?.label ?? itemId;
         const itemNameRaw = item?.itemName ?? null;
-        const templated = customLocationCheckMessage(_customData, itemId, {
+        const templated = customLocationCheckMessage(proseDocFor(roomId), itemId, {
             item: itemNameRaw ?? 'something',
             wasUnchecked: true,
         });
@@ -360,6 +483,7 @@ async function main() {
             locationName: itemId,
             regionName: roomId,
             originator: 'textAdventureSubstrateWrapper',
+            reportedByGame: true, // the engine's own examine (it blocks inaccessible items itself; client/core/checkGate.js)
         });
     });
 
@@ -367,14 +491,14 @@ async function main() {
         const item = world?.rooms[roomId]?.items.find(i => i.id === itemId);
         const itemLabel = item?.label ?? itemId;
         if (reason === 'collected') {
-            const t = customLocationAlreadyCheckedMessage(_customData, itemId, { item: itemLabel });
+            const t = customLocationAlreadyCheckedMessage(proseDocFor(roomId), itemId, { item: itemLabel });
             engine.displayMessage(
                 t ?? `${itemLabel}: already examined.`,
                 'system',
                 t ? { html: true } : {},
             );
         } else {
-            const t = customLocationInaccessibleMessage(_customData, itemId, { item: itemLabel });
+            const t = customLocationInaccessibleMessage(proseDocFor(roomId), itemId, { item: itemLabel });
             engine.displayMessage(
                 t ?? `You can't interact with that: ${itemLabel}.`,
                 'error',
@@ -386,8 +510,8 @@ async function main() {
     engine.on('command:moveBlocked', ({ fromRoomId, exitId, targetRoomId }) => {
         const exit = world?.rooms[fromRoomId]?.exits.find(e => e.id === exitId);
         const exitLabel = exit?.label ?? exitId;
-        const t = customExitInaccessibleMessage(_customData, exitId, {
-            destinationRegion: targetRoomId,
+        const t = customExitInaccessibleMessage(proseDocFor(fromRoomId), exitId, {
+            destinationRegion: placeNameOf(targetRoomId),
         });
         engine.displayMessage(
             t ?? `You can't go that way: ${exitLabel}.`,
@@ -470,6 +594,8 @@ async function main() {
             // which case the overrides got cached but couldn't be
             // applied. Apply them now so the first compass render is
             // correct.
+            for (const regionName of Object.keys(w.rooms)) applyOwnPlaceToWorld(regionName);
+            applyExitLabelsToWorld();
             for (const regionName of _exitSideOverrides.keys()) {
                 applyExitSideOverridesToWorld(regionName);
             }
@@ -482,6 +608,10 @@ async function main() {
                     // enter message fires on the initial mount too,
                     // not just on subsequent gameState transitions.
                     applyRegionChange(currentRegion, 'rebuildWorld');
+                } else {
+                    // loadWorld showed the start room with the engine's
+                    // accessible-by-default slots; replace them now.
+                    evaluateAccessibilityForRoom(engine, client, w, w.startRoomId);
                 }
             });
             // Re-apply any initialState that arrived before the world
@@ -504,9 +634,7 @@ async function main() {
             applyInventoryFromSnapshot(engine, snapshot);
             applyCheckedLocationsFromSnapshot(engine, snapshot, world);
         });
-        if (lastSeenRegion) {
-            evaluateAccessibilityForRoom(engine, client, world, lastSeenRegion);
-        }
+        evaluateAccessibilityForRoom(engine, client, world, lastSeenRegion ?? world.startRoomId);
     }
 
     // AP → engine: subscribe to host events.
@@ -550,9 +678,24 @@ async function main() {
         // the rebuild with both the new procgen state and fresh
         // staticData in place.
         _procgenMode = !!data.procgenMode;
+        // A standalone document has no sidecars, so no region prose.
+        if (!_procgenMode) _regionProse.clear();
         _procgenSidecarRegions = Array.isArray(data.procgenSidecarRegions)
             ? new Set(data.procgenSidecarRegions)
             : null;
+        // ⛓ S1 — every room's place and things (a standalone document has none).
+        if ('roomExtras' in data) {
+            // ⛔ No rebuild here (the comment above): the table rides in with the
+            // document's initialState, which lands before its rulesLoaded, and
+            // that rebuild lays the things on the new world. A rebuild started
+            // here would read the PREVIOUS document's staticData and, in flight,
+            // make the rulesLoaded rebuild skip (rebuildInFlight).
+            _roomExtras = _procgenMode && data.roomExtras && typeof data.roomExtras === 'object' ? data.roomExtras : {};
+            if (world) {
+                for (const regionName of Object.keys(world.rooms)) applyOwnPlaceToWorld(regionName);
+                applyExitLabelsToWorld();
+            }
+        }
         if (!world) return;
         engine.batchUpdate(() => {
             for (const regionName of data.discoveredRegions ?? []) {
@@ -642,13 +785,17 @@ async function main() {
             // setCurrentRoom — the engine's managed mode skips its
             // own room description, so this is the only enter prose
             // the player sees.
-            const templated = customRegionEnterMessage(_customData, newRegion);
             engine.displayMessage(
-                templated ?? `You are in ${newRegion}.`,
+                arrivalLine(proseDocFor(newRegion), newRegion, ownPlaceOf(newRegion)),
                 'normal',
-                templated ? { html: true } : {},
+                { html: true },
             );
             engine.setCurrentRoom(newRegion);
+            // ⛓ S1 — a room's things are discovered when it is entered (the
+            // discovery module knows AP locations only, so nothing else would).
+            for (const item of world.rooms[newRegion].items) {
+                if (isThingItemId(item.id)) engine.setItemDiscovered(newRegion, item.id, true);
+            }
             evaluateAccessibilityForRoom(engine, client, world, newRegion);
         } else {
             log('warn', `${source} for unknown room`, newRegion);
@@ -656,6 +803,15 @@ async function main() {
     }
 
     client.subscribeEventBus('gameState:regionChanged', (data) => {
+        // A `resync` is not a move: gameState and the iframe adapter publish one to EVERY iframe whenever ANY
+        // iframe connects or announces ready, naming where the player already is. Applied, each one printed the
+        // room's arrival line again (TAARR-1: ~7–10 copies at boot, one per iframe in the layout). One naming
+        // the room already shown changes nothing, so skip it; one naming a DIFFERENT room still applies (it is
+        // how this panel catches up with the host). Same rule as flashSubstrate/bridge.js and loops/loopState.js.
+        if (data?.resync === true && world && data.newRegion && engine.state?.currentRoomId === data.newRegion) {
+            lastSeenRegion = data.newRegion;
+            return;
+        }
         applyRegionChange(data?.newRegion, 'gameState:regionChanged');
     });
 
@@ -668,7 +824,11 @@ async function main() {
     client.subscribeEventBus('textAdventure:loadRegion', (data) => {
         const regionName = data?.region_id;
         captureExitSidesFromSidecar(regionName, data?.world);
+        captureRegionProse(regionName, data?.world);
         applyExitSideOverridesToWorld(regionName);
+        applyOwnPlaceToWorld(regionName);
+        // a newly loaded place renames every exit that leads here
+        applyExitLabelsToWorld();
         applyRegionChange(regionName, 'textAdventure:loadRegion');
     });
 
@@ -684,6 +844,7 @@ async function main() {
         getWorld: () => world,
         getCurrentRegion: () => lastSeenRegion,
         log,
+        showMessage: (text, kind) => engine.displayMessage(text, kind),
     });
 
     client.notifyAppReady();

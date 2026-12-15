@@ -27,7 +27,9 @@ import {
     perTickVerdictOf, remapStreamRooms, roomOfGeneratedLevel, stagesOf, VERDICT_SCOPE,
     verdictBlock, verdictLine, verdictOf, WASM_PAGE, WASM_STAGES, concatDrains,
     continuationTape,
+    wasmPageFor, holdCapabilityOf,
 } from './watchWasm.js';
+import { frameWindow, gameUp, runtimeUp } from '../flashPanel/wasmGamePage.js';
 import { LOAD_FADE_FRAMES } from './gameClock.js';
 import { BOOT_PRESWAP_FRAMES } from './r7Acceptance.js';
 
@@ -79,7 +81,7 @@ describe('the stage vocabulary', () => {
         // §18.14.5: the gate's REFERENCED view scans for `wasm/<name>/`, and a
         // name composed from a variable is invisible to it — which would clear
         // a build for retirement while this page still loaded it (trap 411).
-        expect(WASM_PAGE).toBe('../flashPanel/wasm/seedling_bot_ap_p4c/game.html');
+        expect(WASM_PAGE).toBe('../flashPanel/wasm/seedling_bot_ap_p4h/game.html');
     });
 });
 
@@ -320,6 +322,12 @@ describe('E3 — `publishShip` projects the verdict NOTE, so a claim about the r
         expect(projectionKeys()).toContain('note');
     });
 
+    it('⛓ R9 slice P4E: carries `hold` — measured MISSING on the first p4e ship-gate run '
+        + '(the CHAIN arm read `wasm.hold` null while every window reported its hold)', () => {
+        expect(projectionKeys()).toContain('hold');
+        expect(projectionKeys()).toContain('windows');
+    });
+
     /**
      * ⛔⛔⛔ R9 SLICE 3 — **THE GAME-VISIBLE PROJECTION, ON THE SHIP PATH.**
      *
@@ -358,10 +366,12 @@ describe('E3 — `publishShip` projects the verdict NOTE, so a claim about the r
             expect(line).not.toMatch(/JSON\.stringify\(w\.tape\)/);
         }
         // ⛔ …and BOTH projections are on the path, by name — one per window kind
-        const chose = live.filter((l) => /continuationTape\(w\.tape\)/.test(l));
+        // ⛓ R9 slice P4E: the window tape is `wTape` — `w.tape`, or its
+        // `holdingWindowTape` stamp on a build that holds.
+        const chose = live.filter((l) => /continuationTape\(wTape\)/.test(l));
         expect(chose.length).toBeGreaterThan(0);
         expect(chose.join('\n')).toMatch(/k > 0/);
-        expect(live.filter((l) => /gameVisibleTape\(w\.tape\)/.test(l)).length)
+        expect(live.filter((l) => /gameVisibleTape\(wTape\)/.test(l)).length)
             .toBeGreaterThan(0);
     });
 
@@ -408,7 +418,9 @@ describe('E3 — `publishShip` projects the verdict NOTE, so a claim about the r
         expect(g8.tape_version).toBe(8);
         expect(g8).not.toHaveProperty('despawn');
         expect(g8).not.toHaveProperty('tick0');
-        const { despawn, tick0, ...rest } = v8;
+        // ⛓ R9 slice P4E: `hold: false` is dropped too (a non-holding tape).
+        expect(g8).not.toHaveProperty('hold');
+        const { despawn, tick0, hold, ...rest } = v8;
         expect(JSON.stringify(g8)).toBe(JSON.stringify(rest));
     });
 
@@ -420,7 +432,7 @@ describe('E3 — `publishShip` projects the verdict NOTE, so a claim about the r
      */
     it('⛔ and the projection is these keys, exactly', () => {
         expect(projectionKeys().sort()).toEqual([
-            'drain', 'label', 'note', 'reached', 'refusal', 'scope', 'set', 'stage',
+            'drain', 'hold', 'label', 'note', 'reached', 'refusal', 'scope', 'set', 'stage',
             'stages', 'status', 'verdict',
             // ⛓ R9 slice 2: the SEQUENCE's per-window rows — admission, the
             // per-window verdict, `continuationFindings`, the keys the boundary
@@ -887,7 +899,7 @@ describe('⛓⛓⛓ the continuation projection — the TICK-0 WRITE, AFTER the 
         // Asserted at the call site rather than here: `shipToWasm` uses
         // `gameVisibleTape` for window 1 and `continuationTape` only for k > 0.
         const body = source('watchWasm.js');
-        expect(body).toMatch(/k > 0 \? continuationTape\(w\.tape\)/);
+        expect(body).toMatch(/k > 0 \? continuationTape\(wTape\)/);
     });
 
     it('⛓ the write COMPOSES with the timed-row withholding', () => {
@@ -911,55 +923,173 @@ describe('⛓⛓⛓ the continuation projection — the TICK-0 WRITE, AFTER the 
 
 
 /**
- * ⛓⛓ **THE `pending`/`ok` CONTRACT** (EDITOR INTEGRATION M1; plan §17.2.5,
- * trap 954).
+ * ⛓⛓⛓ **THE READINESS PAIR IS SHARED WITH THE PANEL** (maze-lab arms F-b /
+ * plan §17.1 F4).
+ *
+ * Four properties of ONE page were answering two questions with a different
+ * witness on each host: the lab waited on `__runtimeReady` then on
+ * `bot('botStatus') !== null`; the panel waited on `__swfBridge` existing then
+ * on `game.wireCheck` being a function. MEASURED on the live p4d page, real-GPU
+ * Windows Chrome, one boot, `performance.now()` at first sight of each:
+ *
+ *     __swfBridge      0.3 ms   |   game.wireCheck   2024.8 ms
+ *     __runtimeReady 271.5 ms   |   game.botStatus   3567.1 ms
+ *
+ * ⇒ the panel called the game up **1,542 ms** before this page would have. The
+ * predicates are now `flashPanel/wasmGamePage.js`'s, imported by both.
+ *
+ * ⛔ THE ROWS BELOW ARE THIS PAGE'S SIDE OF THAT, AND THEY ARE DRIVEN. The
+ * `until` calls themselves cannot be (`shipToWasm` needs an iframe and a live
+ * game — the same reason the ▶ Start law and the chunk loop are asserted over
+ * the source), so the WITNESS is driven here on the page shapes the boot really
+ * passes through, and a source row says the call sites read it. A mutant in the
+ * shared predicate reds BOTH files; one that stays green on one side is a side
+ * that is not reading it.
+ */
+describe('the readiness pair — the LAB\'s side of one shared question', () => {
+    const AT_SHIM = { __swfBridge: { game: {} }, __runtimeReady: false };
+    const AT_RUNTIME = { __swfBridge: { game: {} }, __runtimeReady: true };
+    const AT_WIRECHECK = {
+        __swfBridge: { game: { wireCheck() {}, configure() {}, readState() {} } },
+        __runtimeReady: true,
+    };
+    const AT_BOTSTATUS = {
+        __swfBridge: { game: { wireCheck() {}, botStatus() {}, botLoadLevels() {} } },
+        __runtimeReady: true,
+    };
+
+    it('the `runtime` stage does not pass on the shim alone — ▶ Start is not pressable at 0.3 ms', () => {
+        expect(runtimeUp(AT_SHIM)).toBe(false);
+        expect(runtimeUp(AT_RUNTIME)).toBe(true);
+    });
+
+    it('⛔ the `start` stage does not pass on BridgeGeneric\'s batch — botStatus is 1,542 ms later', () => {
+        expect(gameUp(AT_WIRECHECK)).toBeNull();
+        expect(gameUp(AT_BOTSTATUS)).toBe(AT_BOTSTATUS.__swfBridge.game);
+    });
+
+    it('⛓ and a retired frame answers "not up" rather than throwing', () => {
+        const el = { get contentWindow() { throw new Error('cross-origin'); } };
+        expect(runtimeUp(frameWindow(el))).toBe(false);
+        expect(gameUp(frameWindow(el))).toBeNull();
+    });
+
+    /**
+     * ⛔ ASSERTED OVER THE SOURCE, for the reason the two rows above cannot be:
+     * that the two `until` calls actually ASK these predicates. Without this,
+     * the rows above are a second test of `wasmGamePage.js` and say nothing
+     * about this file.
+     */
+    describe('the call sites read them — the import is not decorative', () => {
+        const code = () => source('watchWasm.js').split('\n')
+            .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+            .join('\n');
+
+        it('both `until` calls are the shared predicates, and the old inline witnesses are gone', () => {
+            const body = code();
+            expect(body).toMatch(/until\('__runtimeReady',\s*\(\)\s*=>\s*runtimeUp\(win\(\)\)\)/);
+            expect(body).toMatch(/\(\)\s*=>\s*gameUp\(win\(\)\)/);
+            expect(body).toMatch(/from '\.\.\/flashPanel\/wasmGamePage\.js'/);
+        });
+
+        it('⚠ and the scan is NOT vacuous — it sees the old inline forms when they are there', () => {
+            const mutant = "        await until('__runtimeReady', () => win() && win().__runtimeReady);\n"
+                + "            () => bot('botStatus') !== null);";
+            expect(/until\('__runtimeReady',\s*\(\)\s*=>\s*runtimeUp\(win\(\)\)\)/.test(mutant)).toBe(false);
+            expect(/\(\)\s*=>\s*gameUp\(win\(\)\)/.test(mutant)).toBe(false);
+        });
+    });
+});
+
+
+/**
+ * ⛓⛓ **THE `pending`/`ok` CONTRACT — AND IT IS NO LONGER THIS FILE'S**
+ * (EDITOR INTEGRATION M1, plan §17.2.5, trap 954; hoisted by maze-lab arms F-b
+ * / plan §17.1 F1).
  *
  * `Bot.botLoadLevels` answers `"pending"` for every chunk but the last and
  * `"ok"` only on the one that COMPLETES the delivery. This file's chunk loop
  * read `if (said !== 'ok') throw` for a year — refusing the FIRST chunk of any
- * multi-chunk delivery with the message `botLoadLevels: pending`. It never bit
- * because every set THIS page ships is one chunk; the vanilla 116 is nine, and
- * H7/H8's browser gate is what found it.
+ * multi-chunk delivery. It never bit because every set THIS page ships is one
+ * chunk; the vanilla 116 is nine, and the PANEL's copy of the same loop is what
+ * found it, in H7/H8's browser gate.
  *
- * ⛔ ASSERTED OVER THE SOURCE, for the same reason the ▶ Start law above is:
- * `shipToWasm` needs `fetch` and a live game frame, so there is no node moment
- * at which this loop can be driven. The BEHAVIOUR of the identical contract is
- * driven at runtime by `seedlingLevelSetDelivery.test.js`, whose loop this one
- * now matches, and in the browser by `check-seedling-generated-set.mjs`.
+ * ⛔ **THAT IS THE ARGUMENT FOR ONE OWNER, AND IT IS NOW ONE OWNER.** The loop
+ * and the readback are `flashPanel/seedlingLevelSetDelivery.deliverChunks`,
+ * called by this page's `levels` stage and by the panel's `deliver()`. So the
+ * CONTRACT is driven — over an injected `bot`, in
+ * `seedlingLevelSetDelivery.test.js` — where it could only ever be SCANNED
+ * before (`shipToWasm` needs an iframe and a live game, so there is no node
+ * moment at which the old inline loop could be run).
+ *
+ * ⛓ What stays here is the claim the drive cannot make: that this page's stage
+ * calls it, and refuses in its OWN vocabulary when it says no.
  */
-describe('the chunk loop accepts `pending` for every chunk but the last', () => {
-    const CHUNK_LOOP = /botLoadLevels[\s\S]{0,400}?\n\s*\}/;
-
-    /** The old form, and the shape a regression would take. */
-    const REFUSES_PENDING = /said\s*!==\s*'ok'/;
-
-    /**
-     * ⛔ COMMENTS ARE STRIPPED FIRST, and a row caught me needing it: the fix's
-     * own docblock QUOTES the line it replaced, so a scan that could not tell
-     * code from prose reported a false finding about the code — trap 395's
-     * family, and the same discipline the ▶ Start law above uses.
-     */
+describe('the `levels` stage delegates the contract, and keeps its own codes', () => {
     const code = () => source('watchWasm.js').split('\n')
         .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
         .join('\n');
 
-    it('no longer demands `ok` from every chunk', () => {
-        expect(REFUSES_PENDING.test(code())).toBe(false);
-    });
+    /** The old inline forms, and the shape a regression would take. */
+    const REFUSES_PENDING = /said\s*!==\s*'ok'/;
+    const INLINE_LOOP = /bot\('botLoadLevels'/;
 
-    it('asks for `ok` on the LAST chunk and `pending` on the others', () => {
+    it('the stage CALLS the shared protocol and no longer spells the loop', () => {
         const body = code();
-        // The predicate is the expectation the loop computes, not the whole
-        // loop: `last ? 'ok' : 'pending'` is the entire contract in one line.
-        expect(body).toMatch(/last\s*\?\s*'ok'\s*:\s*'pending'/);
-        expect(CHUNK_LOOP.test(body)).toBe(true);
+        expect(body).toMatch(/deliverChunks\(\{\s*bot,\s*chunks: list,\s*set: levelSet\s*\}\)/);
+        expect(body).toMatch(/from '\.\.\/flashPanel\/seedlingLevelSetDelivery\.js'/);
+        expect(REFUSES_PENDING.test(body)).toBe(false);
+        expect(INLINE_LOOP.test(body)).toBe(false);
     });
 
-    it('⚠ and the scan is NOT vacuous — it sees the old line when one is there', () => {
-        // The mutant, inline. Without this the row above passes on a file that
-        // no longer mentions botLoadLevels at all, or on a broken regex.
-        const mutant = "                if (said !== 'ok') throw new Error(`botLoadLevels: ${said}`);";
+    /**
+     * ⛔ THE CODES ARE THE PAGE'S, NOT THE PROTOCOL'S.
+     * `set-readback-disagrees` is read by `watchSummary.test.js` and by
+     * `docs/json/developer/procgen/seedling-bot.md`; a shared function that
+     * worded the refusal would have taken them with it.
+     */
+    it('a readback failure still refuses by the CODE the summary and the docs read', () => {
+        const body = code();
+        expect(body).toMatch(/refuse\('levels', 'set-readback-disagrees'/);
+        expect(body).toMatch(/out\.stage === 'readback'/);
+    });
+
+    it('⚠ and the scan is NOT vacuous — it sees the old inline loop when one is there', () => {
+        const mutant = "            const said = bot('botLoadLevels', JSON.stringify(list[i]));\n"
+            + "                if (said !== 'ok') throw new Error(`botLoadLevels: ${said}`);";
         expect(REFUSES_PENDING.test(mutant)).toBe(true);
-        expect(/last\s*\?\s*'ok'\s*:\s*'pending'/.test(mutant)).toBe(false);
+        expect(INLINE_LOOP.test(mutant)).toBe(true);
+        expect(/deliverChunks\(\{/.test(mutant)).toBe(false);
+    });
+});
+
+describe('R9 slice P4E — the director HOLDS on a build that declares it', () => {
+    const manifest = { builds: [
+        { name: 'seedling_bot_ap_p4d', capabilities: ['arm', 'apitem'] },
+        { name: 'candidate_probe', capabilities: ['arm', 'apitem', 'hold', 'tag'] },
+    ] };
+
+    it('`wasmPageFor` names another build only by a plain directory name', () => {
+        expect(wasmPageFor('')).toBe(WASM_PAGE);
+        // ⚠ a PROBE name, never a real build: a `wasm/<name>` literal here would
+        // pin it (`check-seedling-wasm-pins.mjs`, spelling 1).
+        expect(wasmPageFor('?wasm=candidate_probe')).toMatch(/\/candidate_probe\/game\.html$/);
+        expect(wasmPageFor('?wasm=../../etc')).toBe(WASM_PAGE);
+        expect(wasmPageFor('?wasm=')).toBe(WASM_PAGE);
+    });
+
+    it('`holdCapabilityOf` reads the manifest — never the name', () => {
+        expect(holdCapabilityOf(manifest, WASM_PAGE).capable).toBe(false);
+        expect(holdCapabilityOf(manifest, wasmPageFor('?wasm=candidate_probe')).capable)
+            .toBe(true);
+        const none = holdCapabilityOf(null, wasmPageFor('?wasm=candidate_probe'));
+        expect(none.capable).toBe(false);
+        expect(none.why).toMatch(/no entry/);
+    });
+
+    it('the stamp is on windows WITH a successor, and only when capable (source)', () => {
+        const body = source('watchWasm.js');
+        expect(body).toMatch(/rec\.hold = state\.hold\.capable && k < windows\.length - 1;/);
+        expect(body).toMatch(/const wTape = rec\.hold \? holdingWindowTape\(w\.tape\) : w\.tape;/);
     });
 });

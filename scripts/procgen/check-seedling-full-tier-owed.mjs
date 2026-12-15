@@ -5,7 +5,7 @@
  *
  * ── ⛔⛔ WHAT THIS EXISTS FOR ──────────────────────────────────────────
  *
- * `roster: --win --tier=full` is a ⚖ 40 CHECKPOINT row: 149 tapes driven
+ * `roster: --tier=full` (`roster: --win --tier=full` until H2) is a ⚖ 40 CHECKPOINT row: 149 tapes driven
  * through the real game on a Windows GPU, 143 minutes, and a headless `--check`
  * can never re-run it. So it sits in `standing-values.json` carrying the head
  * it was measured at — and NOTHING notices when the tree moves out from under
@@ -26,8 +26,12 @@
  *         see. §47.11 (3) (c): *"nothing short of a full tier can see a
  *         dead-frame accounting literal."* The population is DERIVED by
  *         grepping for `BOOT_PRESWAP_FRAMES`, which is where the three seeds
- *         live (`r5Acceptance.preSwapCorrection`, `-ship` CLAIM 6's site,
- *         `derive-seedling-tick0.mjs`) — never hand-listed.
+ *         live (`r5Acceptance.js`'s dead-frame constants, `-ship` CLAIM 6's
+ *         site, `derive-seedling-tick0.mjs`) — never hand-listed. ⛓ Since
+ *         slice R2 (2026-09-12) `r5Acceptance.js` no longer IMPORTS the
+ *         constant (`preSwapCorrection` was folded into p4d-measured
+ *         constants); its docblock still names it, and `git grep` reads
+ *         comments, so the file stays in the population.
  *
  * ── ⛓⛓⛓ (iii) IS A PROJECTION COMPARE, NOT A BYTE COMPARE ────────────
  *
@@ -42,6 +46,74 @@
  * `gameVisibleTape` OR `stagingFromTape` moves, both MEASURED at the baseline
  * SHA, and the invisible movers are PRINTED as excluded rather than dropped in
  * silence (a bound must name what it bounds).
+ *
+ * ── ⚖⚖ THE MANIFEST-PROSE EXEMPTION — THE ONE CARVE-OUT ON (i) ───────
+ *
+ * ⚖ RULED BY THE USER, 2026-08-30 (EDITOR INTEGRATION slice P4), and written
+ * HERE because this is the gate that prices the tier — a rule that lives only
+ * in a plan is a rule the person reading a red row does not have:
+ *
+ *   **A gitlink bump whose submodule diff touches ONLY `builds.json` AND whose
+ *   per-build payload md5s are byte-identical owes the pins gate plus the
+ *   bounded reach, NOT the full-tier drive — the md5 identity is QUOTED in the
+ *   outer commit as the licence.**
+ *
+ * The reasoning is (i)'s own: the population exists because *a different game
+ * was built*. `builds.json` is the manifest ABOUT the builds — `namedBy`
+ * prose, a `capabilities` declaration, a `$comment`. No byte the game runs is
+ * in it, and no byte the game runs moved. ⇒ every tape's verdict is still
+ * about the artifact it was measured on, and 143 minutes of GPU would
+ * re-measure a thing that did not move.
+ *
+ * ⛔ THE BOUNDARY IS THE PREMISE, AND IT IS ALL THREE CLAUSES. Miss one and
+ * the exemption does not apply:
+ *
+ *   ONLY `builds.json`   a build directory, an `.gitignore` whitelist line or
+ *                        any other file in the same submodule commit ⇒ NOT
+ *                        exempt. The single-file diff is what makes "no
+ *                        payload moved" checkable at a glance.
+ *   md5s BYTE-IDENTICAL  compared per build against the PARENT commit's
+ *                        manifest, not merely re-derived from the files on
+ *                        disk — a manifest may be edited to agree with a
+ *                        payload that moved, which is the one way clause 1
+ *                        alone could be satisfied by a real rebuild.
+ *   QUOTED IN THE COMMIT the outer commit carries the identity and the pins
+ *                        run. An exemption nobody can audit from the history
+ *                        is an exemption that will be claimed for the next
+ *                        bump too.
+ *
+ * ⚠ AND THIS GATE STILL REDS — deliberately, and it is not a defect. (i) is a
+ * BYTE compare and stays one: teaching this file to parse a submodule diff
+ * would put the carve-out in the same place as the check it excuses, and the
+ * whole design above is that a bound is stated where a human reads it. What
+ * the exemption licenses is the DISCHARGE — re-quoting each part's
+ * `measuredAt` at the merged head with `record-standing-value.mjs` instead of
+ * driving — and the commit's quoted identity is the evidence for that call.
+ * ⛓ Same direction of error as the paragraph below: a spurious "re-measure"
+ * costs a human ten seconds of reading; a missed one costs a standing value
+ * that is quietly wrong for a campaign.
+ *
+ * ── ⛓⛓ (i)'s ONE CLEAR: THE SAME TREE OUTSIDE `docs/history.md` (C3) ──
+ *
+ * ⚖ user 2026-09-14, *"I want to finish all four of these items."* (plan §22
+ * item 1). A seedling-wasm history SHED moves the gitlink onto an orphan whose
+ * tree is byte-identical apart from the dated section the shed policy APPENDS
+ * to `docs/history.md` — §21.3's `7ae2d5a -> 8c20769`, discharged by a hand
+ * re-quote of three parts. So when the SHAs differ, (i) asks
+ * `submoduleIdentity.submoduleTreeIdentity` a second question and CLEARS only
+ * when BOTH commits are in the submodule checkout AND `git diff <before> <now>
+ * -- . ':!docs/history.md'` is empty, printing both SHAs and "the same game".
+ * ⛔ That is NOT the manifest-prose exemption above: `builds.json`, the README
+ * or any other path is still a build change and still reds. And where the old
+ * object is absent — a CI fresh clone after a shed — the line says "cannot
+ * compare (object <sha> absent)" and the category stays owed, today's answer.
+ *
+ * Run: node scripts/procgen/check-seedling-full-tier-owed.mjs
+ *   node scripts/procgen/check-seedling-full-tier-owed.mjs --base=<commit>
+ *     ⛓ `--base=` judges EVERY category against <commit> instead of its part's
+ *     own `measuredAt` — a what-if for proving a clause on a real pair (C3: the
+ *     parent of the shed bump `9ba9b4918e^`, gitlink `7ae2d5a`). It reads the
+ *     same row and writes nothing; a verdict under it is NOT the row's verdict.
  *
  * ── ⚠ IT IS DELIBERATELY OVER-INCLUSIVE ON (i), (ii) AND (iv) ────────
  *
@@ -87,6 +159,28 @@
  *
  * ⛓ It is CHEAP and HEADLESS: no browser, no Windows, no `:8000`, no latch
  * cache — `git` and the tapes on disk. It takes no box lock, and must not.
+ *
+ * ⛓⛓⛓ **THE BANK IS THIS ROW'S SUBJECT, SO THIS ROW DECLARES IT** (⚖ 72 (c),
+ * R9 slice S1). `standing-values.json` was in the DERIVED `data` population of
+ * 31 of 34 keyed rows — measured — so banking a write re-armed a near-full
+ * re-drive; `rowInputKey.DERIVED_DATA_EXCLUDED` took it out of the derived
+ * rules. But this gate READS the composite row back out of it
+ * (`readStandingValues`, `compositeParts`) to decide what is owed, so its
+ * bytes really are an input HERE, and a derivation-wide exclusion without this
+ * line would be exactly the stale green that file's docblock exists to refuse.
+ *
+ * @key-inputs data: scripts/procgen/standing-values.json
+ *
+ * ⛔⛔ **AND CI CANNOT ASK THIS GATE'S QUESTION AT ALL** (S4, ⚖ 72; trap
+ * 1058). Every verdict here is a diff against a BASELINE COMMIT, and
+ * `actions/checkout` clones at depth 1 — the resolve below already refuses by
+ * name when the baseline is not in the clone, and the reading CI publishes is
+ * `2/0/1` against a banked `5/0` at every head, forever. The declaration on
+ * the next line is what keeps this row out of the CI-sourced set: before S4
+ * the only thing excluding it was `cheap` (1.7 s), a MEASURED TIMING band
+ * that says nothing about whether the answer is true.
+ *
+ * @ci-shallow every verdict is a diff against a baseline commit, and a depth-1 checkout carries none of them
  */
 
 import { execFileSync } from 'node:child_process';
@@ -94,10 +188,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describeFullTierEstimate, rosterLabels, tickSumOf } from './fullTierEstimate.js';
+import { githubRepoOf, rosterLabels } from './fullTierEstimate.js';
+import { reDriveAdvice as sharedReDriveAdvice, tierCostsOf } from './fullTierShards.js';
 import {
-    FILE, compositeParts, compositeValue, compositeWhy, readStandingValues,
+    FILE, ROSTER_ROW_KEY, compositeParts, compositeValue, compositeWhy, readStandingValues,
 } from './standingValues.js';
+import { submoduleTreeIdentity } from './submoduleIdentity.js';
 import { ROSTER_CATEGORIES, assertTiersComplete } from
     '../../frontend/modules/seedlingDemo/fixtures/tiers.js';
 import { fixtureNames } from '../../frontend/modules/seedlingDemo/fixtures/index.js';
@@ -112,7 +208,8 @@ const TAPES_REL = 'frontend/modules/seedlingDemo/fixtures/tapes';
 const TAPES = join(REPO, TAPES_REL);
 const WASM_SUBMODULE = 'frontend/modules/flashPanel/wasm';
 const DRIVER = 'scripts/procgen/seedling-bot-replay-win.py';
-const ROSTER_KEY = 'roster: --win --tier=full';
+/** ⛓ H2 — the key is IMPORTED, so a rename has one spelling to move. */
+const ROSTER_KEY = ROSTER_ROW_KEY;
 /** ⛓ The token the dead-frame accounting is spelled with, in one place. */
 const DEAD_FRAME_TOKEN = 'BOOT_PRESWAP_FRAMES';
 
@@ -145,6 +242,18 @@ const refuse = (name, detail) => {
 
 const git = (...args) => execFileSync('git', args,
     { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 27 }).trim();
+
+/**
+ * ⛓ F1 — THE PRICE AND THE WAY TO PAY IT, together. A debt names the CI
+ * dispatch beside the box drive, and every estimate prints box · CI single ·
+ * CI sharded (`fullTierEstimate.describeTierCosts`, each calibrated on a run).
+ */
+const ORIGIN_REPO = (() => {
+    try { return githubRepoOf(git('remote', 'get-url', 'origin')); } catch { return null; }
+})();
+const costsOf = (labels) => tierCostsOf(labels, { tapesDir: TAPES });
+const reDriveAdvice = (category, labels) => sharedReDriveAdvice({
+    tier: category, labels, tapesDir: TAPES, repo: ORIGIN_REPO });
 
 /* ── the baseline: the head the standing row was measured at ─────────── */
 
@@ -236,11 +345,17 @@ if (parts.length) {
  * whose file predates it must get a verdict rather than a crash, and the line
  * says which shape it read.
  */
-const JUDGED = parts.length
+const BASE_OVERRIDE = process.argv.find((a) => a.startsWith('--base='))?.slice('--base='.length) ?? null;
+const JUDGED = (parts.length
     ? parts.map((p) => ({ category: p.category, base: p.measuredAt, tapes: CATEGORIES[p.category],
         part: p }))
     : [{ category: 'full', base: row.measuredAt, tapes: roster, part: null,
-        legacyShape: true }];
+        legacyShape: true }])
+    .map((j) => (BASE_OVERRIDE ? { ...j, base: BASE_OVERRIDE } : j));
+if (BASE_OVERRIDE) {
+    console.log(`⛓ --base=${BASE_OVERRIDE}: EVERY category is judged against that commit, not its `
+        + 'part\'s own head — a what-if; this verdict is NOT the standing row\'s.\n');
+}
 if (!parts.length) {
     console.log('⛓ THE ROW CARRIES NO CATEGORY PARTS — it predates R9 slice CAT, so it is '
         + 'judged as ONE category called `full` against its own head. The verdict is the '
@@ -362,11 +477,15 @@ for (const judged of JUDGED) {
     /* (i) THE GAME BUILD — a different game; only the full tier can see it. */
     const wasmBefore = gitlinkAt(base);
     const wasmNow = gitlinkAt(HEAD);
-    if (wasmBefore !== wasmNow) {
+    const identity = wasmBefore === wasmNow ? null
+        : submoduleTreeIdentity({ dir: join(REPO, WASM_SUBMODULE), before: wasmBefore, now: wasmNow });
+    if (identity && !identity.same) {
         debts.push(`⛔ (i) THE GAME BUILD moved — ${WASM_SUBMODULE} `
             + `${wasmBefore.slice(0, 12)} -> ${wasmNow.slice(0, 12)}: a different game was `
             + 'built, so every tape\'s verdict is about the old one. This is what only the '
-            + 'FULL tier can test (⚖ 70 (f))');
+            + `FULL tier can test (⚖ 70 (f)) — ${identity.line}`);
+    } else if (identity) {
+        cleared.push(`(i) build: ${identity.line} (C3)`);
     } else cleared.push(`(i) build @${wasmBefore.slice(0, 12)}`);
 
     /* (ii) THE DRIVER — how the tapes reach the game at all. */
@@ -413,17 +532,14 @@ for (const judged of JUDGED) {
         debts.push(`⛔ (iv) THE DEAD-FRAME ACCOUNTING moved — ${withCommits(acc.hit)}`);
     } else cleared.push('(iv) dead-frame accounting');
 
-    const ticks = tickSumOf(judged.tapes, { tapesDir: TAPES });
     check(debts.length === 0,
         `⛓ the \`${judged.category}\` category is still about THIS tree — `
-            + `judged against its OWN head @${base.slice(0, 9)}`,
+            + (BASE_OVERRIDE ? `judged against --base=${BASE_OVERRIDE} (what-if) @${base.slice(0, 9)}`
+                : `judged against its OWN head @${base.slice(0, 9)}`),
         debts.length
-            ? `${debts.join('\n      ')}\n      ⛓ RE-DRIVE IT: `
-                + `node scripts/procgen/verify-seedling-bot-differential.mjs --win `
-                + `--tier=${judged.category} — ${describeFullTierEstimate(
-                    { tapes: judged.tapes.length, ticks })}`
+            ? `${debts.join('\n      ')}\n      ${reDriveAdvice(judged.category, judged.tapes)}`
             : `${cleared.join(', ')} — nothing this category is measured under has moved`);
-    if (debts.length) owedCategories.push({ ...judged, base, ticks });
+    if (debts.length) owedCategories.push({ ...judged, base });
     if (acc.all.files.length) {
         console.log(`   ⛓ CONTEXT, not a verdict: ${acc.all.files.length} of `
             + `${deadFrameFiles.length} dead-frame file(s) moved AT ALL since `
@@ -452,13 +568,10 @@ if (invisibleAll.length) {
 
 /* ── the estimate, so the cost is beside the decision ────────────────── */
 
-console.log(`\n## THE WHOLE ROSTER, IF IT IS EVER OWED: ${describeFullTierEstimate(
-    { tapes: roster.length, ticks: tickSumOf(roster, { tapesDir: TAPES }) })}`);
+console.log(`\n## THE WHOLE ROSTER, IF IT IS EVER OWED: ${costsOf(roster)}`);
 if (owedCategories.length) {
-    const tapes = owedCategories.reduce((n, c) => n + c.tapes.length, 0);
-    const ticks = owedCategories.reduce((n, c) => n + c.ticks, 0);
     console.log(`## WHAT IS ACTUALLY OWED HERE: ${owedCategories.map((c) => c.category)
-        .join(' + ')} — ${describeFullTierEstimate({ tapes, ticks })}`);
+        .join(' + ')} — ${costsOf(owedCategories.flatMap((c) => c.tapes))}`);
 }
 console.log('## ⛔ AN ESTIMATE IS NEVER THE MEASUREMENT. A standing value is what a run '
     + 'PRODUCED; this number exists only to price the decision to run one.');

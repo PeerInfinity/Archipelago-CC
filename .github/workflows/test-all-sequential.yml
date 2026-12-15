@@ -168,7 +168,7 @@ jobs:
           fi
 
       - name: Cache Python virtual environment for setup
-        if: inputs.template_type == 'apworld'
+        if: inputs.template_type == 'apworld' || inputs.template_type == 'worldgen'
         uses: actions/cache@v6.1.0
         id: cache-venv-setup
         with:
@@ -176,7 +176,7 @@ jobs:
           key: venv-${{ runner.os }}-py3.12-${{ hashFiles('requirements.txt') }}
 
       - name: Create virtual environment and install dependencies for setup
-        if: inputs.template_type == 'apworld' && steps.cache-venv-setup.outputs.cache-hit != 'true'
+        if: (inputs.template_type == 'apworld' || inputs.template_type == 'worldgen') && steps.cache-venv-setup.outputs.cache-hit != 'true'
         run: |
           python -m venv .venv
           source .venv/bin/activate
@@ -184,7 +184,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run ModuleUpdate for setup
-        if: inputs.template_type == 'apworld'
+        if: inputs.template_type == 'apworld' || inputs.template_type == 'worldgen'
         run: |
           source .venv/bin/activate
           python ModuleUpdate.py --yes
@@ -271,6 +271,12 @@ jobs:
         if: inputs.template_type == 'worldgen'
         run: |
           source .venv/bin/activate
+          # Players/Templates is gitignored: a fresh runner has none, and the
+          # generate-test-worlds phase reads its template list from there.
+          python -c "from Options import generate_yaml_templates; generate_yaml_templates('Players/Templates')"
+          # skip_required_files (host.yaml) lets ROM-requiring games generate on a
+          # ROM-less runner via the romless patches — every generating step sets it.
+          python scripts/setup/update_host_settings.py minimal-spoilers
           python scripts/test/test-world-generator.py \
             --seed ${{ inputs.start_seed }} \
             --phase generate-test-worlds \

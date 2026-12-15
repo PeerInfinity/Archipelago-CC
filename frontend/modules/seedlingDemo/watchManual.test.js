@@ -33,6 +33,7 @@ import { buildStagedTape } from './botDriverV1.js';
 import { KEY_NAMES, parseTape } from './tapeFormat.js';
 import { checkSolveDespawns, createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tape = (name) =>
@@ -266,37 +267,69 @@ describe('⛓⛓⛓ ACCEPTANCE 1 — a hand-driven session REPLAYS frame-for-fra
         expect(parseTape(t).tick_count).toBe(115);
     });
 
-    it('⛓⛓ A REFUSED DRIVE ROUND-TRIPS ITS REFUSAL — same tick, same message', () => {
+    it('⛓⛓ A DRIVE INTO A LETHAL PIT DIES AND ROUND-TRIPS ITS DEATH — same tick, same respawn', () => {
         /**
-         * ⛔ THE CASE A HAND DRIVER MEETS CONSTANTLY, and the one a
-         * pass/fail round trip would have reported as a broken fold. L4's
-         * pit is LETHAL FLOOR (no control block), so walking into it is a
-         * named refusal from `levelRun` — everything up to it was really
-         * driven, so it folds, and the tape must meet the same wall.
+         * ⛔ THE CASE A HAND DRIVER MEETS CONSTANTLY. L4's pit is LETHAL FLOOR
+         * (no control block). Until swim R3 walking into it was a named
+         * REFUSAL from `levelRun` and this row asserted the refusal round-tripped
+         * (tick 272); since R3 the run DIES the game's way (`checkFallingInPit`
+         * → `die()` → `restartLevel()`), so the drive goes on after the respawn
+         * and the tape must meet the same death on the same tick.
          *
-         * Found by the BROWSER row, not by inspection: a first cut at
-         * `speed=4` walked far enough to fall in, and the check reported
-         * "ROUND TRIP FAILED" with an EMPTY mismatch list — which is the
-         * shape of a verdict answering the wrong question.
+         * ⚠ The refusal arm of `foldRoundTrip` (`reproduced`) lost its only
+         * witness with this re-aim — a mid-drive refusal a hand driver can
+         * still reach is owed (swim plan §18.19, residue for R2).
          */
-        const s = createManualSession({
-            levelSource, staging: stagingOf('r8-solve-4'), name: 'refused',
-        });
-        expect(() => drive(s, [
+        const s = drive(createManualSession({
+            levelSource, staging: stagingOf('r8-solve-4'), name: 'pit-death',
+        }), [
             [['ArrowRight'], 84], [[], 29], [['ArrowDown'], 72],
             [['KeyX'], 19], [[], 36], [['ArrowLeft'], 60],
-        ])).toThrow(/fell into a pit in level 4/);
-        expect(s.refusal.tick).toBe(272);
-        expect(s.tick).toBe(273);
-        // ⚠ ONE LONGER than the observations, and that is correct: the tick
-        // WAS dispatched, there is simply no state after it.
-        expect(s.observations).toHaveLength(273);
+        ]);
+        expect(s.refusal).toBeNull();
+        expect(s.tick).toBe(300);
+        expect(s.observations).toHaveLength(301);
+        expect(s.run.playerDeaths).toEqual([{
+            t: 273, level: 4, source: 'pit', id: 'pit@0,64', hits: 0, respawn: { x: 24, y: 24 },
+        }]);
+        // the observation the death lands on IS the respawn (the swap is end-of-tick)
+        expect([s.observations[273].x, s.observations[273].y]).toEqual([24, 24]);
 
         const trip = foldRoundTrip(s, levelSource);
         expect(trip.faithful).toBe(true);          // the fold lost nothing
         expect(trip.mismatches).toEqual([]);
-        expect(trip.reproduced).toBe(true);        // …and the wall is still there
-        expect(trip.error.message).toBe(s.refusal.message);
+        expect(trip.error).toBeNull();
+        expect(trip.collected.run.playerDeaths).toEqual(s.run.playerDeaths);
+        expect(trip.ok).toBe(true);
+    });
+
+    it('⛓⛓ R2-swim D4: A MID-DRIVE REFUSAL ROUND-TRIPS — the replay refuses on the same tick, same words', () => {
+        /**
+         * The witness `foldRoundTrip`'s refusal arm (`reproduced`) lost when R3
+         * turned the L4 pit drive into a death. A hand driver still meets a
+         * refusal walking out of L113's south door into L112 on a tape with
+         * `rng.split` off: the Owl fight's stream is not modelled without the
+         * split (`finalBossRng.assertOwlStreamPremises`, an R4 item). The
+         * staging is `r2-two-teleporters`' (L113, `rng: {seed: 1, split: false}`).
+         */
+        const s = createManualSession({
+            levelSource, staging: stagingOf('r2-two-teleporters'), name: 'owl-refusal',
+            // ⛓ P2: the refusal is p4g's (its seeded Owl stream needs the split); p4h (the default since P2) draws
+            // the fight from `Pattern.vdc` and owes no split, so the row names its build.
+            capabilities: P4G_CAPABILITIES,
+        });
+        expect(() => drive(s, [
+            [['ArrowDown'], 30], [['ArrowRight'], 35], [['ArrowDown'], 100],
+        ])).toThrow(/the Owl fight in level 112 needs `rng: \{ split: true \}`/);
+        expect(s.refusal).not.toBeNull();
+        expect(s.refusal.tick).toBe(122);
+        expect(s.perTick).toHaveLength(s.observations.length);
+
+        const trip = foldRoundTrip(s, levelSource);
+        expect(trip.faithful).toBe(true);           // the fold lost nothing before the wall
+        expect(trip.mismatches).toEqual([]);
+        expect(trip.error?.message).toBe(s.refusal.message);
+        expect(trip.reproduced).toBe(true);
         expect(trip.ok).toBe(true);
     });
 
@@ -353,9 +386,14 @@ describe('⛓⛓⛓ THE ONE FOLD DERIVES ITS OWN VERSION (slice 5)', () => {
          * family, two rows in L8 — `{8,0}` and `{8,1}` — at 246 and 645 where
          * the hand walk had 380 and 932. The tick values are the WALK; the
          * claim is the FAMILY, and the family still has a witness here.
+         * ⛓ SEEDLING FIDELITY F5: `r8-solve-8` declares NO timed row now (the
+         * model computes the sandtraps' death, F4, and the re-solve earns both
+         * tags), so it folds to v8 and leaves; the L8 family's witness here is
+         * `f4-l8-sandtraps`, which declares `{8,0}`/`{8,1}` game-sourced at the
+         * game's removal ticks, 248 and 648.
          */
         const five = ['r7-act2-5', 'r7-act2-full',
-            'r8-solve-5', 'r8-solve-8', 'r8-solve-18'];
+            'r8-solve-5', 'f4-l8-sandtraps', 'r8-solve-18'];
         for (const n of five) {
             const committed = tape(n);
             // ⚠ `solveStaging`, because that is what the callers hand over —
@@ -440,9 +478,28 @@ describe('⛓⛓⛓ THE ONE FOLD DERIVES ITS OWN VERSION (slice 5)', () => {
         //   covered hand tapes. The sweep READS THE DIRECTORY, so this list
         //   reds the moment the two disagree — which is exactly what it did
         //   when the deletion landed, by name, before the list was moved.
+        // ⛓ R9 slice L18b: `r9-solve-18` joined — the campaign's L18 segment
+        //   declares the kill lock's timed `{18,0}@342`, as `r8-solve-18` does.
+        // ⛓ R2-swim D3(c): `r2-terrain-killlock` joined — L5's kill lock, opened
+        //   by a terrain death, declared at the removal tick (`{5,0}@283`).
+        // ⛓ fidelity F1 D1c: `f1-l5-lock-removal` joined — L5's kill lock after
+        //   an arrow kill, game-sourced at the removal + 100 (`{5,0}@301`).
+        // ⛓ fidelity F1c: `f1c-l18-lock-removal` (L18's kill lock, game-sourced
+        //   `{18,0}@416`) and `f1c-l18-phase42` (the rung's solve, `{18,0}@452`) joined.
+        // ⛓ Seedling fidelity F4: `f4-l8-sandtraps` joined — L8's two sandtrap
+        //   clears, game-sourced at the removal ticks (`{8,0}@248`, `{8,1}@648`).
+        // ⛓ Seedling fidelity F5: `r8-solve-8` LEFT — its re-solve declares no
+        //   sandtrap clear (the run computes the death, F4, and earns both tags).
+        // ⛓ Seedling hammer-phase A: `hammer-a-l18-escape21` (`{18,0}@408`) and
+        //   `hammer-a-l18-escape15` (`{18,0}@412`) joined — L18's kill lock, model-sourced.
+        // ⛓ Seedling hammer-phase B1: `hammer-b1-l18-approach40` (`{18,0}@305`) joined, the same.
+        // ⛓ Seedling hammer-phase B2: `hammer-b2-l18-fight40` (`{18,0}@317`) joined, the same.
         expect(byAt.sort()).toEqual([
-            'r7-act2-5', 'r7-act2-full',
-            'r8-d2', 'r8-solve-18', 'r8-solve-5', 'r8-solve-8',
+            'f1-l5-lock-removal', 'f1c-l18-lock-removal', 'f1c-l18-phase42',
+            'f4-l8-sandtraps', 'hammer-a-l18-escape15', 'hammer-a-l18-escape21', 'hammer-b1-l18-approach40',
+            'hammer-b2-l18-fight40',
+            'r2-terrain-killlock', 'r7-act2-5', 'r7-act2-full',
+            'r8-d2', 'r8-solve-18', 'r8-solve-5', 'r9-solve-18',
         ]);
         expect(byDespawn.sort()).toEqual(['r7-act2-6', 'r7-act2-full']);
         expect(names.length).toBeGreaterThan(140);   // and the sweep really swept

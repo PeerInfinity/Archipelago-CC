@@ -27,9 +27,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-    FADE_STATS, LEGACY_FADE_PER_LOAD, MAX_HALF_WIDTH, SPREAD_PER_SQRT_LOAD,
-    describeFadeBand, fadeBand, legacyFadeBand,
+    FADE_STATS, LEGACY_FADE_PER_LOAD, MAX_HALF_WIDTH, MIN_FLOOR_HALF_WIDTH, SPREAD_PER_SQRT_LOAD,
+    deadFrameBudget, describeFadeBand, fadeBand, legacyFadeBand, skipPathBoot,
 } from './deadFrameBand.js';
+import { LOAD_FADE_FRAMES, PAGE_BOOT_TIME } from './gameClock.js';
 import { CEREMONY_DEAD_FRAMES } from './sealCeremony.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -42,7 +43,8 @@ const DEFECT = CEREMONY_DEAD_FRAMES.pickup;
 describe('the banked observations are what the module says they are', () => {
     it('⛔ the stats match the file, so a remembered number cannot drift in', () => {
         // §24.85's prose said mean 19.31 / σ 0.85 / 181 observations and
-        // the sweep it quoted says 19.1275 / 0.4117 / 557. The failure
+        // the sweep it quoted says 19.1275 / 0.4117 / 557 (re-derived
+        // 2026-10-02 from the headless full tier: 19.2632 / 0.5734 / 589). The failure
         // mode is not arithmetic, it is a constant that outlives the
         // measurement it came from, so both live in one file and this
         // check joins them.
@@ -55,8 +57,8 @@ describe('the banked observations are what the module says they are', () => {
     });
 
     it('the observations are the full roster, one row per tape', () => {
-        expect(BANKED.observations).toHaveLength(79);
-        expect(BANKED.observations.reduce((n, o) => n + o.loads, 0)).toBe(557);
+        expect(BANKED.observations).toHaveLength(FADE_STATS.tapes);
+        expect(BANKED.observations.reduce((n, o) => n + o.loads, 0)).toBe(FADE_STATS.loads);
         for (const o of BANKED.observations) {
             expect(o.residue).toBe(o.dead - o.modelled);
             expect(o.loads).toBeGreaterThan(0);
@@ -65,7 +67,7 @@ describe('the banked observations are what the module says they are', () => {
 });
 
 describe('ADMITS — every recorded residue is inside the band', () => {
-    it('all 79, two-sidedly', () => {
+    it(`all ${BANKED.observations.length}, two-sidedly`, () => {
         const outside = BANKED.observations.filter((o) => {
             const b = fadeBand(o.loads);
             return o.residue < b.lo || o.residue > b.hi;
@@ -73,12 +75,20 @@ describe('ADMITS — every recorded residue is inside the band', () => {
         expect(outside.map((o) => o.name)).toEqual([]);
     });
 
-    it('⛓ and the old floor\'s flake is admitted — 50 at three loads', () => {
+    it('⛓ and the old floor\'s flake is the BOOT FADE\'s — any k at three loads is owed back', () => {
         // `transition-west-return` reported 50 once and 56 on four solo
-        // re-runs. The old floor was 51: zero margin, so the STARVED run
-        // went red. This is the observation the half-width is SET from.
-        const b = fadeBand(3);
-        expect(50).toBeGreaterThanOrEqual(b.lo);
+        // re-runs; the old floor was 51 and the starved run went red. ⛓ R6
+        // lockstep: it boots at the page's spawn, so it pays `60 − k` where k
+        // is the page's pre-arm share of its own boot fade — and the budget
+        // now owes k back, so every k the clamp allows lands on the centre.
+        const tape = { tick_count: 40, boot: { level: 0, x: 80, y: 128 } };
+        for (let k = 0; k < LOAD_FADE_FRAMES; k++) {
+            const { modelled } = deadFrameBudget({ tape, expected: {}, transitions: 2,
+                armedAt: PAGE_BOOT_TIME + k });
+            const residue = (3 * LOAD_FADE_FRAMES - k) - modelled;
+            expect(residue).toBeGreaterThanOrEqual(fadeBand(3).lo);
+            expect(residue).toBeLessThanOrEqual(fadeBand(3).hi);
+        }
         expect(legacyFadeBand(3).lo).toBeGreaterThan(50);
     });
 });
@@ -96,7 +106,7 @@ describe('CATCHES — a ±150-frame ceremony error is rejected on every tape', (
         expect(missed.map((o) => o.name)).toEqual([]);
     });
 
-    it('⛔⛔ and the LEGACY band was blind to a missed freeze on the four full walks', () => {
+    it('⛔⛔ and the LEGACY band was blind to a missed freeze on the full walks', () => {
         // The finding that makes this a strengthening rather than a
         // loosening. The old ceiling is 24/load against a fade of 19, so
         // its slack grows ~5 frames per load and passes 150 at 30 loads —
@@ -105,8 +115,11 @@ describe('CATCHES — a ±150-frame ceremony error is rejected on every tape', (
             .filter((o) => o.residue + DEFECT <= legacyFadeBand(o.loads).hi)
             .map((o) => o.name)
             .sort();
+        // Four at the first derivation; `r1-walk-full` (79 loads) RETIRED
+        // under ⚖ ruling 26 (`c828cee1a5`), so the re-derived bank has three.
+        // ⛓ At 20/load the ceiling's slack is 4/load: blind from 38 loads.
         expect(legacyBlind).toEqual([
-            'r1-walk-full', 'r2-walk-full', 'r3-walk-full', 'r4-walk-full',
+            'r2-walk-full', 'r3-walk-full', 'r4-walk-full',
         ]);
         // …and the new band catches every one of them.
         for (const name of legacyBlind) {
@@ -124,9 +137,12 @@ describe('CATCHES — a ±150-frame ceremony error is rejected on every tape', (
         expect(o.residue).toBeGreaterThanOrEqual(b.lo);
         expect(o.residue).toBeLessThanOrEqual(b.hi);
         expect(o.residue).toBeGreaterThanOrEqual(l.lo);
-        // the spurious ceremony is caught by BOTH — this is the case
-        // §24.85 said a naive widening would lose
-        expect(o.residue - DEFECT).toBeLessThan(l.lo);
+        // the spurious ceremony is caught by the √N band — the case §24.85
+        // said a naive widening would lose. ⛓ R6 lockstep: and the LEGACY
+        // floor no longer catches it. At 20/load its 17/load floor has 3/load
+        // of slack, 159 frames at 53 loads: the linear band is now blind on
+        // BOTH sides of the roster's longest walks.
+        expect(o.residue - DEFECT).toBeGreaterThanOrEqual(l.lo);
         expect(o.residue - DEFECT).toBeLessThan(b.lo);
     });
 });
@@ -161,14 +177,43 @@ describe('the shape, and the cap that keeps detection unconditional', () => {
         expect(fadeBand(1000).capped).toBe(true);
     });
 
-    it('the flake margin is real but not generous — 4.26 needed, 4.5 shipped', () => {
-        // The number `SPREAD_PER_SQRT_LOAD` is derived from, restated as a
-        // test so a future edit has to argue with it: admitting 50 at
-        // three loads needs (19.1275*3 − 50)/√3.
-        const needed = (FADE_STATS.mean * 3 - 50) / Math.sqrt(3);
-        expect(needed).toBeCloseTo(4.26, 2);
-        expect(SPREAD_PER_SQRT_LOAD).toBeGreaterThan(needed);
-        expect(SPREAD_PER_SQRT_LOAD).toBeLessThan(needed * 1.5);
+    it('⛓ 4.5·√N is HEADROOM now: the worst all-pinned residual is far inside it', () => {
+        // Replaces the flake-margin row: 4.5 was set from a 6-frame STARVED
+        // run, and that starvation was the skip-path boot fade, owed back by
+        // name since the R6 lockstep. What is left is fenceposts.
+        const worst = Math.max(...BANKED.observations.map(
+            (o) => Math.abs(o.residue - FADE_STATS.mean * o.loads) / Math.sqrt(o.loads)));
+        expect(worst).toBeLessThan(SPREAD_PER_SQRT_LOAD / 2);
+    });
+
+    it('⛓⛓ trap 1484: a single-load tape reading 14 (k = 6) is owed back by name, not by a floor', () => {
+        const b = fadeBand(1);
+        // the band alone no longer admits it…
+        expect(14).toBeLessThan(b.lo);
+        // …the budget does, because the page spent 6 of the boot fade before the arm
+        const { modelled } = deadFrameBudget({
+            tape: { tick_count: 40, boot: { level: 0, x: 80, y: 128 } },
+            expected: {}, transitions: 0, armedAt: PAGE_BOOT_TIME + 6,
+        });
+        expect(14 - modelled).toBeGreaterThanOrEqual(b.lo);
+        expect(14 - modelled).toBeLessThanOrEqual(b.hi);
+    });
+
+    it('⛔ the wider floor still CATCHES a load the model invented, below four loads', () => {
+        // An invented load (a death or reboot the game did not take) puts the
+        // game's residue one fade below the model's centre.
+        for (const n of [2, 3]) {
+            const invented = FADE_STATS.mean * (n - 1);
+            expect(invented).toBeLessThan(fadeBand(n).lo - 5);
+        }
+    });
+
+    it('⛓ the floor minimum is RETIRED: the band is symmetric at every load count', () => {
+        expect(MIN_FLOOR_HALF_WIDTH).toBe(SPREAD_PER_SQRT_LOAD);
+        for (const n of [1, 2, 3, 4, 9, 53, 79]) {
+            const b = fadeBand(n);
+            expect(b.centre - b.lo).toBeCloseTo(b.hi - b.centre, 6);
+        }
     });
 
     it('rejects a load count that is not a positive integer', () => {
@@ -181,5 +226,35 @@ describe('the shape, and the cap that keeps detection unconditional', () => {
         expect(describeFadeBand(4)).toContain('4.5·√4');
         expect(describeFadeBand(4)).toContain('4 load(s)');
         expect(LEGACY_FADE_PER_LOAD.min).toBe(17);
+    });
+});
+
+describe('⛓⛓ R6 lockstep: the boot fade the page spent before botStart (`bootFadeSpent`)', () => {
+    const SPAWN = { level: 0, x: 80, y: 128 };
+    const budget = (tape, armedAt) => deadFrameBudget({
+        tape: { tick_count: 40, ...tape }, expected: {}, transitions: 0, armedAt,
+    });
+
+    it('a tape at the page\'s spawn takes the skip path; anywhere else, or with a declared clock, does not', () => {
+        expect(skipPathBoot({ boot: SPAWN })).toBe(true);
+        expect(skipPathBoot({ boot: { ...SPAWN, x: 81 } })).toBe(false);
+        expect(skipPathBoot({ boot: { level: 38, x: 80, y: 128 } })).toBe(false);
+        // `seam.time` writes Main.time before the arm, so armed_at stops counting the page's frames.
+        expect(skipPathBoot({ boot: SPAWN, seam: { time: 9000 } })).toBe(false);
+    });
+
+    it('is k = armed_at − PAGE_BOOT_TIME, and it is taken OFF the modelled side (the residue owes it back)', () => {
+        // The first all-pinned full tier: straight-run armed at 4806 and read 14 = 20 − 6.
+        const b = budget({ boot: SPAWN }, PAGE_BOOT_TIME + 6);
+        expect(b.bootFadeSpent).toBe(6);
+        expect(b.modelled).toBe(-6);
+        expect(14 - b.modelled).toBe(LOAD_FADE_FRAMES);
+    });
+
+    it('is clamped to one fade, and is zero without an arm time or off the skip path', () => {
+        expect(budget({ boot: SPAWN }, PAGE_BOOT_TIME + 99).bootFadeSpent).toBe(LOAD_FADE_FRAMES);
+        expect(budget({ boot: SPAWN }, PAGE_BOOT_TIME - 3).bootFadeSpent).toBe(0);
+        expect(budget({ boot: SPAWN }, null).bootFadeSpent).toBe(0);
+        expect(budget({ boot: { level: 38, x: 144, y: 300 } }, PAGE_BOOT_TIME + 6).bootFadeSpent).toBe(0);
     });
 });

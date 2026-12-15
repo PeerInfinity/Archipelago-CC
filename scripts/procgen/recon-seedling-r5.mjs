@@ -3,7 +3,7 @@
  * recon-seedling-r5 — slice-0 instruments for the ENEMIES rung.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 0. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §4.0.
+ * the R5 kickoff §4.0.
  *
  * ── THE QUESTIONS ─────────────────────────────────────────────────────
  *
@@ -55,6 +55,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { seedlingSourceOrExit } from './seedlingSource.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -94,8 +95,15 @@ const LEVEL_COUNT = 116;
 const placementOf = combatPlacementOf;
 const censusOf = (rec) => combat.combatCensus(rec, { placementOf });
 
-/** The fork the tables were transcribed from, for the recon's own header. */
-const SEEDLING_SRC = join(process.env.HOME ?? '/home/robert', 'CC', 'seedling', 'src');
+/**
+ * The fork the tables were transcribed from, for the recon's own header. The
+ * source is the `vendor/seedling` submodule (`seedlingSource.js`), and the refusal is LAZY: only
+ * `--kill-locks` reads the fork, so a bare import and every other mode run
+ * with the submodule uninitialised.
+ */
+function seedlingSrc() {
+    return join(seedlingSourceOrExit(null, { tool: 'recon-seedling-r5.mjs' }), 'src');
+}
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -179,7 +187,7 @@ function runKillLocks() {
     console.log('## the ten kill locks, and the bill each opens on\n');
 
     // The whitelist partitions the class directory — asserted, not claimed.
-    const dirClasses = readdirSync(join(SEEDLING_SRC, 'Enemies'))
+    const dirClasses = readdirSync(join(seedlingSrc(), 'Enemies'))
         .filter((f) => f.endsWith('.as')).map((f) => f.replace(/\.as$/, ''));
     const partition = combat.assertTotalEnemiesTable(dirClasses);
     if (partition.length > 0) {

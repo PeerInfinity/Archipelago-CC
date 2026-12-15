@@ -4,6 +4,8 @@
  * TEXT DUMP, so a slice can say "byte-identical" about them rather than about
  * a suite that happens to pass.
  *
+ * @ci-box the user moved the kind-pair censuses off push (⚖ 2026-10-21, 0/72 red in CI): the box answers these rows (`node scripts/procgen/standing-values.mjs --write --only=pairs`), and CI runs no arm for them.
+ *
  * CONSTRUCTIVE-MODE arc, slice 7. Slice 6 (kickoff §13.8) ran exactly this
  * comparison from a scratch file — 80 rows, `empty` x seeds 1..40 x both
  * palettes, md5 `a9d9d2f84112686a09436b4fc9b1bb30` — and the next slice had to
@@ -68,7 +70,9 @@ if (DASH_NOTE) console.error(DASH_NOTE);
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
 const mod = async (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 
-const { BIOME_NAMES, paletteFor } = await mod('frontend/modules/seedlingDemo/watchGenerate.js');
+const {
+    BIOME_NAMES, DEFAULT_CENSUS_BIOMES, paletteFor,
+} = await mod('frontend/modules/seedlingDemo/watchGenerate.js');
 const { generateSeedlingLevel, seedlingSkeletonSpec } =
     await mod('frontend/modules/seedlingDemo/procgenSeedling.js');
 const { parseSkeleton } = await mod('frontend/modules/procgenCore/skeletonKinds.js');
@@ -89,10 +93,12 @@ const KINDS = arg('kinds', 'empty').split(',').map((s) => s.trim()).filter(Boole
 const SEEDS = seedRange(arg('seeds', '1-40'));
 const COUNT = Number(arg('count', '3'));
 /**
- * ⛔ THE DEFAULT IS THE FULL LIST, NOT A COPY OF IT — so the both-palette dump is
- * the same iteration it always was and the md5 cannot drift with this edit.
+ * ⛔ THE DEFAULT IS `DEFAULT_CENSUS_BIOMES`, NOT A COPY OF IT — so the both-palette
+ * dump is the same iteration it always was and the md5 cannot drift. ⛓ S1: it
+ * WAS `BIOME_NAMES`, and the day `post-shield` joined that list the default
+ * would have become a three-palette dump; the census default is its own list.
  */
-const BIOMES = arg('biomes', BIOME_NAMES.join(','))
+const BIOMES = arg('biomes', DEFAULT_CENSUS_BIOMES.join(','))
     .split(',').map((s) => s.trim()).filter(Boolean);
 const unknown = BIOMES.filter((b) => !BIOME_NAMES.includes(b));
 if (unknown.length || BIOMES.length === 0) {

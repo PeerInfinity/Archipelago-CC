@@ -3,7 +3,7 @@
  * whose effect is a wall going away.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 5. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §17.
+ * the R5 kickoff §17.
  *
  * ── WHY THIS EXISTS NOW ───────────────────────────────────────────────
  *
@@ -51,13 +51,15 @@
  * lifetime is where it lives.
  */
 
+import { PROFILE } from './seedlingProfile.js';
+
 export class BreakableRockError extends Error {
     constructor(message) { super(message); this.name = 'BreakableRockError'; }
 }
 const fail = (m) => { throw new BreakableRockError(m); };
 
 /** `Game.as:525`. Restated so the out-of-band arithmetic can be read here. */
-export const TAGS_PER_LEVEL = 30;
+export const TAGS_PER_LEVEL = PROFILE.tagsPerLevel;
 
 /** `add("break", [0, 1, 2, 3], 20)` — `BreakableRock.as:40`. */
 export const BREAK_ANIM = Object.freeze({ frames: 4, frameRate: 20 });
@@ -74,7 +76,7 @@ export const BREAK_ANIM = Object.freeze({ frames: 4, frameRate: 20 });
  * be a coincidence this arc has been bitten by before, so the test drives
  * both.
  */
-export const FP_MAX_ELAPSED = 0.0333;
+export const FP_MAX_ELAPSED = PROFILE.fpMaxElapsed;
 
 /**
  * Ticks from the `play("break")` to the `endAnim` callback, by SIMULATING
@@ -137,6 +139,23 @@ export function animCallbackTick(anim = BREAK_ANIM, elapsed = FP_MAX_ELAPSED) {
 export const HIT_TO_GONE_TICKS = animCallbackTick();
 
 /**
+ * ⛓⛓⛓ fidelity KNOCKBACK376 D1 (`CONTACT_FIDELITY.rockGoneFencepost`) — `goneAt` IS `endAnim`'s FRAME, AND THE SOLID
+ * OUTLIVES IT BY TWO OBSERVATIONS, MEASURED. `goneAt` = `fired + HIT_TO_GONE_TICKS` is the update that runs `endAnim`
+ * (the update ENTERING at `ticksCompleted = goneAt`): CLEARTAG's cut witnesses pin the persistence write there on the
+ * game (cut after `goneAt` ticks: unwritten; after `goneAt + 1`: written). The CELL is another matter, two fenceposts:
+ *   +1 — the query. `brokenRockIds(…, ticksCompleted + 1)` (the bridges' observation convention) calls the rock gone on
+ *        the update entering at `goneAt − 1`, the frame BEFORE `endAnim` runs. SLOTS D4a measured the same off-by-one
+ *        for the burnable tree and moved its query to `ticksCompleted`; the rocks' kept the `+ 1` ("nothing here
+ *        measured it").
+ *   +1 — the removal. `endAnim`'s `FP.world.remove(this)` only queues (`World.as:118-124`); `Engine.update` runs
+ *        `updateLists` after `World.update` (`Engine.as:69-78`), so `endAnim`'s own frame still collides with the rock
+ *        and the cell is free from the update entering at `goneAt + 1`.
+ * ⇒ ON, `brokenRockIds` lags the solid by these two (`lag`): the move enters the cell on observation `goneAt + 2` =
+ * `fired + 9`. Witnessed on p4g (`fidelityRockGone.js`): a plain swing, a dash, and sweep leg 376's own play.
+ */
+export const ROCK_GONE_FENCEPOST_TICKS = 2;
+
+/**
  * The leg obligation: how long after the press a leg must wait before it
  * may plan through the cell.
  *
@@ -146,7 +165,7 @@ export const HIT_TO_GONE_TICKS = animCallbackTick();
  * order leaves open. 20 is ~3x the animation and costs a fifth of a
  * second of tape.
  */
-export const WAIT_AFTER_PRESS_TICKS = 20;
+export const WAIT_AFTER_PRESS_TICKS = PROFILE.waitAfterPressTicks;
 
 /**
  * ⛔ `Game.setPersistence(tag, o)` RESOLVED, including for `tag < 0`.
@@ -232,10 +251,15 @@ export function hitRock(state, rock, firedTick) {
     return { id, started: true, goneAt: entry.goneAt };
 }
 
-/** The ids that are GONE as of `observation`. The `openBridgeIds` shape. */
-export function brokenRockIds(state, observation) {
+/**
+ * The ids that are GONE as of `observation`. The `openBridgeIds` shape.
+ *
+ * `lag` (⛓ KNOCKBACK376, `ROCK_GONE_FENCEPOST_TICKS` under `CONTACT_FIDELITY.rockGoneFencepost`; the caller decides):
+ * the observations the SOLID outlives `goneAt` by. 0, the default, is the OFF arithmetic.
+ */
+export function brokenRockIds(state, observation, { lag = 0 } = {}) {
     const gone = new Set();
-    for (const [id, r] of state) if (observation >= r.goneAt) gone.add(id);
+    for (const [id, r] of state) if (observation >= r.goneAt + lag) gone.add(id);
     return gone;
 }
 

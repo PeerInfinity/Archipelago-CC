@@ -17,9 +17,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { register } from './index.js';
-import { AP_ITEM_FOUND_EVENT } from './seedlingRegionGlue.js';
+import { initialize, register, setActivePanelInstance } from './index.js';
+import { AP_ITEM_FOUND_EVENT, DOOR_LOCKED_EVENT } from './seedlingRegionGlue.js';
 import { FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
+import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
 
 /** A registrationApi that records rather than registers. */
 function recordRegistration() {
@@ -80,12 +82,92 @@ describe('the flashPanel module\'s bus registration', () => {
         for (const m of src.matchAll(/publish(?:As)?\??\.?\(\s*([A-Z_][A-Z0-9_]*)\s*,/g)) {
             published.add(m[1]);
         }
-        // Resolve the constants this module owns to their values.
-        const known = { AP_ITEM_FOUND_EVENT, FLASH_SEEDLING_LOAD_REGION_EVENT };
-        const names = [...published].filter((n) => n in known).map((n) => known[n]);
-        expect(names.length).toBeGreaterThan(0);
+        // Resolve the constants this module owns to their values — off the
+        // glue module's own EXPORTS, not a typed list. ⛓ Seedling generated G4:
+        // the typed list `{AP_ITEM_FOUND_EVENT, …}` FILTERED every other name
+        // out, so a new `publish(DOOR_LOCKED_EVENT, …)` passed this row while
+        // the page dropped it (the box gate caught it). A name that resolves to
+        // nothing now FAILS instead of vanishing.
+        const glueExports = await import('./seedlingRegionGlue.js');
+        const known = {
+            ...Object.fromEntries(Object.entries(glueExports).filter(([, v]) => typeof v === 'string')),
+            FLASH_SEEDLING_LOAD_REGION_EVENT,
+            // ⛓ Seedling JS J2 — the playback controller's late refusal.
+            PLAYBACK_WALK_FAILED_EVENT,
+            // ⛓ solver-walk S2 — the live walk's note ("solving…").
+            PLAYBACK_WALK_NOTE_EVENT,
+            // ⛓ SOLVE AHEAD — the chain's events (adopted / mismatch / …), relayed by the playback controllers.
+            SOLVE_AHEAD_EVENT,
+        };
+        expect([...published].filter((n) => !(n in known)), 'published names this row cannot resolve').toEqual([]);
+        const names = [...published].map((n) => known[n]);
+        expect(names).toContain(DOOR_LOCKED_EVENT);
         for (const event of names) {
             expect(seen.publishers, `${event} is published but not registered`).toContain(event);
         }
+    });
+});
+
+/**
+ * ⛓ SEEDLING T2b (U1) — a `flashSeedling:loadRegion` brings the panel forward,
+ * as every other substrate panel's load does. Driven through the module's real
+ * `initialize()` with a recording bus: the handler that runs is the one the
+ * page subscribes, not a helper called by hand.
+ */
+describe('the flashPanel module activates itself on a region load (U1)', () => {
+    function boot({ locked = false } = {}) {
+        const subs = new Map();
+        const published = [];
+        const bus = {
+            subscribe: (ev, fn) => { subs.set(ev, [...(subs.get(ev) ?? []), fn]); return () => {}; },
+            unsubscribe: () => {},
+            publish: (ev, data) => published.push({ ev, data }),
+        };
+        const stop = initialize('flashPanel', 0, {
+            getDispatcher: () => null,
+            getEventBus: () => bus,
+            getModuleFunction: (mod, fn) => (mod === 'loops' && fn === 'isFocusLocked' ? () => locked : null),
+        });
+        const fire = (ev, payload) => { for (const fn of subs.get(ev) ?? []) fn(payload); };
+        return { published, fire, stop };
+    }
+
+    it('registers the ui:activatePanel publisher it needs', () => {
+        expect(recordRegistration().publishers).toContain('ui:activatePanel');
+    });
+
+    it('a region load publishes ui:activatePanel for the flash panel', () => {
+        const { published, fire, stop } = boot();
+        fire(FLASH_SEEDLING_LOAD_REGION_EVENT, { region_id: 'r', world: null });
+        stop();
+        expect(published.filter((p) => p.ev === 'ui:activatePanel'))
+            .toEqual([{ ev: 'ui:activatePanel', data: { panelId: 'flashPanel', ensure: false } }]);
+    });
+
+    it('…and gives the GAME the keyboard with it (U2a): the load asks the panel to focus the game', () => {
+        const asked = [];
+        setActivePanelInstance({ focusGame: (why) => asked.push(why) });
+        const { fire, stop } = boot();
+        fire(FLASH_SEEDLING_LOAD_REGION_EVENT, { region_id: 'r', world: null });
+        stop();
+        setActivePanelInstance(null);
+        expect(asked).toEqual(['a region load activated the panel']);
+    });
+
+    it('…neither the tab nor the keyboard under a focus lock', () => {
+        const asked = [];
+        setActivePanelInstance({ focusGame: (why) => asked.push(why) });
+        const { fire, stop } = boot({ locked: true });
+        fire(FLASH_SEEDLING_LOAD_REGION_EVENT, { region_id: 'r', world: null });
+        stop();
+        setActivePanelInstance(null);
+        expect(asked).toEqual([]);
+    });
+
+    it('…and does NOT when loops pins another panel (isFocusLocked)', () => {
+        const { published, fire, stop } = boot({ locked: true });
+        fire(FLASH_SEEDLING_LOAD_REGION_EVENT, { region_id: 'r', world: null });
+        stop();
+        expect(published.filter((p) => p.ev === 'ui:activatePanel')).toEqual([]);
     });
 });

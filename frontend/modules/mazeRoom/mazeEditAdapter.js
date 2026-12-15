@@ -1,7 +1,7 @@
 /**
  * mazeRoom/mazeEditAdapter — **THE MAZE, AS AN `editCore` ADAPTER.**
  *
- * EDITOR v3 arc, slice A1 (`NewDocs/plans/seedling-editor-v3.md` §7.2, §8.1).
+ * EDITOR v3 arc, slice A1 (the EDITOR v3 plan §7.2, §8.1).
  * ⛔ A THIN WRAPPER AND NOTHING MORE: every rule about what a maze edit MEANS
  * already lives in `mazeRoomEditor.applyEditOp` (the ONE application path a
  * press and a replay both take), every rule about what a maze world IS lives in
@@ -62,6 +62,8 @@ import {
 import {
     getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
 } from './mazeRoomEngine.js';
+import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
+import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -87,7 +89,7 @@ const NAME_OF_TILE = Object.freeze(Object.fromEntries(
  * reported as `flag` and not as `item` — `indexOfFlagId` is what tells them
  * apart, by searching the allocator.
  */
-export function readMazeCell(world, x, y) {
+export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     const parts = {};
     if (isEntrance(world, x, y)) parts.entrance = true;
     const item = getItem(world, x, y);
@@ -96,14 +98,33 @@ export function readMazeCell(world, x, y) {
         if (flag === null) parts.item = item; else parts.flag = flag;
     }
     const obstacle = getObstacle(world, x, y);
-    if (obstacle) parts.obstacle = obstacle;
+    // ⛓ PASS-2 — a needs kind's own gate is the KIND's lowering, not an entity of the cell: a paste re-lowers it under
+    //   the destination's own derived id (`setTileKind`), so copying the id would plant a gate no kind owns.
+    if (obstacle && !(world.tileKinds?.has(`${x},${y}`) && obstacle === tileKindGateId(x, y))) parts.obstacle = obstacle;
     if (getBlock(world, x, y)) parts.block = true;
     const button = getButton(world, x, y);
     if (button) parts.button = indexOfGuardId(button);
+    // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
+    const tileKind = world.tileKinds?.get(`${x},${y}`);
+    if (tileKind) parts.tileKind = tileKind;
+    // ⛓ LEDGE-1 — a one-way kind placed at a turn other than its base carries that turn's dirs, so a paste keeps it
+    //   (⚖ Robert 2026-12-01, Q2). Only with the declared kinds in hand, and only for an allowed turn: every other
+    //   descriptor is unchanged.
+    const turned = tileKind ? placedTurnDirs(world, x, y, tileKinds?.[tileKind]) : null;
+    if (turned) parts.tileKindDirs = turned;
     return {
-        tile: NAME_OF_TILE[getTile(world, x, y)] ?? null,
+        // ⛓ CONTENT SETS PASS-1 — a placed kind OWNS the tile under it (a blocked one lowered it to a wall), so the
+        //   cell's own tile is the floor the kind took: a paste writes floor, then `setTileKind` lowers it again.
+        tile: tileKind ? 'floor' : (NAME_OF_TILE[getTile(world, x, y)] ?? null),
         entity: Object.keys(parts).length === 0 ? null : parts,
     };
+}
+
+/** ⛓ LEDGE-1 — (x, y)'s baked one-way dirs when they are an allowed turn of `declared` other than its base, else null. */
+function placedTurnDirs(world, x, y, declared) {
+    if (!declared || tileKindPassAt(world, x, y) !== ONE_WAY_PASS) return null;
+    const turning = kindTurningOf(declared, tileKindDirsAt(world, x, y));
+    return turning && turning.turn !== 0 ? turning.dirs : null;
 }
 
 /**
@@ -137,7 +158,52 @@ export function mazeWriteOps(desc, x, y) {
         if (e.obstacle !== undefined) out.push({ op: 'setObstacle', x, y, id: e.obstacle });
         if (e.block) out.push({ op: 'setBlock', x, y });
         if (e.button !== undefined) out.push({ op: 'setButton', x, y, index: e.button });
+        if (e.tileKind !== undefined) {
+            out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
+        }
         if (e.entrance) out.push({ op: 'setEntrance', x, y });
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓ **THE OPS THAT EMPTY A MAZE CELL** — `editCore`'s optional `clearOps`
+ * (maze editor tools, step B2): what the maze lab's CLEAR and a MOVE's cut are
+ * made of.
+ *
+ * `fields` is a subset of the descriptor's `['tile', 'entity']` (`null`: both).
+ *
+ *  · **`entity` → one `clearEntity`**, and only when the cell holds a part
+ *    that op removes. ⛔ The ENTRANCE is not one of them (bound 4 above: it has
+ *    nowhere to go), so a cell whose only part is the entrance clears to
+ *    NOTHING — and a CLEAR over it says "nothing to clear" rather than
+ *    recording an op that changes no world.
+ *  · **`tile` → `setTile floor` on a WALL.** A maze cell always HAS a tile
+ *    (`readMazeCell` never answers `tile: null` for an in-bounds cell), so the
+ *    empty tile is FLOOR — the tile every other part stands on. A floor cell
+ *    has no tile to clear.
+ *
+ * ⛔ THE ORDER IS `mazeWriteOps`' ORDER, for the same refusal: entities first,
+ * then the tile. (A wall cannot hold an entity, so on a valid world the two
+ * never meet in one cell; the order is kept so a world that broke that rule
+ * still clears instead of refusing on its own leftovers.)
+ *
+ * ⚠ `incoming` (the descriptor a REPLACE paste is about to write) skips a
+ * field that paste will write anyway, as Seedling's does. The maze lab offers
+ * no REPLACE paste — `mazeWriteOps` already EMPTIES the entity field before it
+ * writes one (its `clearEntity`), and always writes the tile, so a REPLACE
+ * would land the same world as an ADD (pinned in `mazeEditTools.test.js`).
+ */
+export function mazeClearOps(record, x, y, { fields = null, incoming = null } = {}) {
+    const want = (f) => fields === null || fields.includes(f);
+    const cell = readMazeCell(record, x, y);
+    const out = [];
+    if (want('entity') && cell.entity
+        && Object.keys(cell.entity).some((k) => k !== 'entrance')) {
+        out.push({ op: 'clearEntity', x, y });
+    }
+    if (want('tile') && cell.tile === 'wall' && !incoming?.tile) {
+        out.push({ op: 'setTile', x, y, tile: 'floor' });
     }
     return out;
 }
@@ -147,8 +213,14 @@ export function mazeWriteOps(desc, x, y) {
  * does not carry (`applyEditOp`'s own note), so it is a construction parameter
  * here rather than a default this file invents.
  */
-export function createMazeEditAdapter({ locationNameFormat = undefined } = {}) {
-    const opts = locationNameFormat ? { locationNameFormat } : {};
+export function createMazeEditAdapter({ locationNameFormat = undefined, tileKinds = undefined } = {}) {
+    const base = locationNameFormat ? { locationNameFormat } : {};
+    // ⛓ TILE-3 — the loaded packs' declared tile kinds, which `setTileKind` is checked against: an object, or a
+    //   function answering the current one (a page whose packs load after the adapter is built).
+    const optsNow = () => {
+        const declared = typeof tileKinds === 'function' ? tileKinds() : tileKinds;
+        return declared === undefined ? base : { ...base, tileKinds: declared };
+    };
     return Object.freeze({
         name: 'maze',
         /**
@@ -167,7 +239,7 @@ export function createMazeEditAdapter({ locationNameFormat = undefined } = {}) {
          */
         apply(record, op) {
             const next = cloneWorld(record);
-            const res = applyEditOp(next, op, opts);
+            const res = applyEditOp(next, op, optsNow());
             if (!res.ok) {
                 return { ok: false, description: `maze: ${res.description}`, reason: res.reason };
             }
@@ -175,8 +247,10 @@ export function createMazeEditAdapter({ locationNameFormat = undefined } = {}) {
         },
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
-        readCell: readMazeCell,
+        // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).
+        readCell: (record, x, y) => readMazeCell(record, x, y, { tileKinds: optsNow().tileKinds ?? null }),
         writeOps: mazeWriteOps,
+        clearOps: mazeClearOps,
     });
 }
 

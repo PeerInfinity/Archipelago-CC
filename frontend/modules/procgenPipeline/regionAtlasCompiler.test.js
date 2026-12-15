@@ -22,6 +22,7 @@ import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
 import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
 import { MAZE_SUBSTRATE } from './regionAtlasMazeProjection.js';
+import { generateSphereLog, SphereLogNotEvaluableError } from '../shared/procgen/forwardSimulator.js';
 import { apRegionName, stampAtlasIdentity } from './regionAtlasValidator.js';
 import {
     compileRegionAtlas,
@@ -33,6 +34,7 @@ import {
     substrateIdFor,
     regionSubstrateOf,
     compileDefaultSubstrate,
+    regionAtlasReference,
     REGION_ATLAS_LOCATION_ID_BASE,
     REGION_ATLAS_ITEM_ID_BASE,
 } from './regionAtlasCompiler.js';
@@ -180,10 +182,10 @@ describe('compiling the Phase-1 fixture (subgraphs, internal exits, start sub-re
     });
 
     it('records the atlas it came from, hash and all', () => {
-        expect(rules.region_atlas).toEqual({ atlas_id: FIXTURE.atlas_id, game: 'seedling' });
+        expect(rules.region_atlas['1']).toEqual({ atlas_id: FIXTURE.atlas_id, game: 'seedling' });
         expect(rules.game_name).toBe('seedling');
         expect(rules.world['1'].world_directory).toBe('seedling');
-        expect(rules.world_classes['1']).toBe('SeedlingWorld');
+        expect(rules.world['1'].world_class_name).toBe('SeedlingWorld');
     });
 
     it('emits NO preset_sidecars — Phase 3 is graph-only (ruled 2026-07-27)', () => {
@@ -243,9 +245,10 @@ describe('compiling the real Seedling starter atlas', () => {
         expect(exitTo(rules, 'owls_nest_entrance', 'overworld_start__r8c0')).toBeTruthy();
         expect(exitTo(rules, 'owls_nest_entrance', 'dungeon1_room1__r0c4')).toBeTruthy();
         expect(exitTo(rules, 'dungeon1_room1__r0c4', 'owls_nest_entrance')).toBeTruthy();
-        // 3 connections x 2 directions + GameStart + 16 internal-exit edges
-        // (9 rows, 7 of them bidirectional).
-        expect(report.exits).toBe(23);
+        // 3 connections x 2 directions + GameStart + 14 internal-exit edges
+        // (8 rows, 6 of them bidirectional — the house's r1c6 <-> r8c0 is
+        // model-sealed, RULES starter-atlas-links).
+        expect(report.exits).toBe(21);
     });
 
     it('places the one vanilla item the starter atlas records', () => {
@@ -256,7 +259,7 @@ describe('compiling the real Seedling starter atlas', () => {
     });
 
     it('carries the atlas identity, map document included', () => {
-        expect(rules.region_atlas).toEqual({
+        expect(rules.region_atlas['1']).toEqual({
             atlas_id: STARTER.atlas_id, game: 'seedling', map_document: 'seedling-map.json',
         });
     });
@@ -351,8 +354,8 @@ describe('projection 3 — play-time sidecars (Phase 4)', () => {
     });
 
     it('stamps the flashPanel wiring so a regeneration can no longer drop it', () => {
-        expect(rules.flash_panel).toEqual({
-            config: 'seedling.json', wasm: 'seedling_bot_ap_p4d/game.html',
+        expect(rules.flash_panel['1']).toEqual({
+            config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html',
         });
         // The flavour is named now that there are two of them (Phase 5b).
         expect(formatCompileReport(report).join('\n'))
@@ -421,7 +424,7 @@ describe('projection 3 — play-time sidecars (Phase 4)', () => {
             substrateId: 'flash_other', flashPanel: { config: 'other.json' },
         });
         expect(over.preset_sidecars['1'].starting_house.substrate).toBe('flash_other');
-        expect(over.flash_panel).toEqual({ config: 'other.json' });
+        expect(over.flash_panel['1']).toEqual({ config: 'other.json' });
     });
 });
 
@@ -496,7 +499,7 @@ describe('per-region substrate dispatch (EDITOR INTEGRATION W1)', () => {
         const mixed = compileRegionAtlas(twoRegionAtlas(MAZE_SUBSTRATE), {
             mapDoc: MAP_DOC, mazeProjection: mazeDeps(),
         });
-        expect(mixed.rules.flash_panel).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4d/game.html' });
+        expect(mixed.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html' });
 
         const allMaze = compileRegionAtlas(twoRegionAtlas(undefined), {
             mapDoc: MAP_DOC, sidecarFlavor: 'maze', mazeProjection: mazeDeps(),
@@ -516,7 +519,7 @@ describe('per-region substrate dispatch (EDITOR INTEGRATION W1)', () => {
             mapDoc: MAP_DOC, sidecarFlavor: 'maze', mazeProjection: mazeDeps(),
         });
         expect(reverse.report.substrates).toEqual({ flash_seedling: 1, [MAZE_SUBSTRATE]: 1 });
-        expect(reverse.rules.flash_panel).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4d/game.html' });
+        expect(reverse.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html' });
     });
 
     it('the SAME atlas compiled --maze yields two maze sidecars — the field agrees with the default', () => {
@@ -666,7 +669,7 @@ describe('per-region substrate dispatch (EDITOR INTEGRATION W1)', () => {
         expect(sidecars.starting_house.substrate).toBe('flash_seedling');
         expect(sidecars.owls_nest_entrance.substrate).toBe('flash_other');
         expect(report.substrates).toEqual({ flash_seedling: 1, flash_other: 1 });
-        expect(rules.flash_panel).toEqual({ config: 'other.json' });
+        expect(rules.flash_panel['1']).toEqual({ config: 'other.json' });
     });
 });
 
@@ -800,6 +803,41 @@ describe('schema conformance', () => {
     });
 });
 
+// ⛓ RULES RA (after F1) — the bidirectional flag is DECLARED by the caller that
+// measured its graph, into its one home `exporter["1"]`; never inferred here.
+describe('assumeBidirectionalExits — declared per player, only when stated', () => {
+    it('omitted: nothing is written, so every other atlas compile is byte-inert', () => {
+        const { rules } = compileStarter();
+        expect(rules.exporter).toEqual({});
+        expect(rules).not.toHaveProperty('assume_bidirectional_exits');
+    });
+
+    it('false (or true): exporter["1"] carries exactly that, and the document stays schema-valid', () => {
+        for (const value of [false, true]) {
+            const { rules } = compileStarter({ assumeBidirectionalExits: value });
+            expect(rules.exporter).toEqual({ 1: { assume_bidirectional_exits: value } });
+            expect(rules).not.toHaveProperty('assume_bidirectional_exits');
+            expect(rulesJsonSchemaErrors(rules, loadRulesSchema())).toEqual([]);
+        }
+    });
+
+    it('the committed seedling_playthrough rules declare false (its producer passes it; strand 0)', () => {
+        const rules = read('../../presets/seedling_playthrough/AP_1/AP_1_rules.json');
+        // ⛓ RETURN TO MENU: and, beside it, return_to_menu (procgenCore/restartWarp.js) — its producer passes both.
+        expect(rules.exporter).toEqual({ 1: { assume_bidirectional_exits: false, return_to_menu: true } });
+    });
+});
+
+describe('returnToMenu — a per-player FLAG, never an edge (procgenCore/restartWarp.js)', () => {
+    it('writes exporter["1"].return_to_menu only when passed, and the graph is the same either way', () => {
+        const plain = compileStarter().rules;
+        const flagged = compileStarter({ returnToMenu: true }).rules;
+        expect(plain.exporter).toEqual({});
+        expect(flagged.exporter).toEqual({ 1: { return_to_menu: true } });
+        expect(flagged.regions).toEqual(plain.regions);
+    });
+});
+
 describe('determinism', () => {
     it('compiling the same atlas twice is byte-identical', () => {
         expect(stringifyRulesJson(compileStarter().rules))
@@ -811,9 +849,68 @@ describe('determinism', () => {
     it('the COMMITTED seedling_atlas preset is exactly what the atlas compiles to', () => {
         // The gate scripts/procgen/region-atlas-compile.mjs --check enforces on
         // the command line, enforced here too: an atlas edit that is not
-        // followed by a recompile fails the suite.
+        // followed by a recompile fails the suite. The preset is compiled WITH
+        // its sphere log (`--embed-sphere-log`; see 'the opt-in sphere log') and, as the CLI compiles a Seedling atlas in
+        // its own substrate, the return_to_menu flag (see 'returnToMenu').
         expect(readFileSync(PRESET_PATH, 'utf8'))
-            .toBe(`${stringifyRulesJson(compileStarter().rules)}\n`);
+            .toBe(`${stringifyRulesJson(compileStarter({ embedSphereLog: true, returnToMenu: true }).rules)}\n`);
+    });
+});
+
+/**
+ * The opt-in sphere log (⚖ the user, 2026-10-03: "built using one of the
+ * existing tools that create a sphere log, rather than constructing one
+ * manually"). The tool is the forward simulator's generateSphereLog — the
+ * procgen engine's own embedder — run over the compiled graph.
+ */
+describe('the opt-in sphere log (embedSphereLog)', () => {
+    const presetRules = (name) => read(`../../presets/${name}/AP_1/AP_1_rules.json`);
+
+    it('is OFF by default: a plain compile carries no sphere_log and no report row', () => {
+        const { rules, report } = compileStarter();
+        expect(rules).not.toHaveProperty('sphere_log');
+        expect(report).not.toHaveProperty('sphere_log_entries');
+        expect(formatCompileReport(report).some((l) => l.startsWith('sphere_log:'))).toBe(false);
+    });
+
+    it('CONTROL: the same tool reproduces the committed logs of the other atlas presets', () => {
+        // Whatever wrote these, the tool regenerates them exactly — so the log
+        // the compiler embeds is the shape the committed atlas presets already
+        // carry, not a new dialect.
+        for (const name of ['seedling_atlas_location', 'seedling_atlas_host']) {
+            const rules = presetRules(name);
+            expect(Array.isArray(rules.sphere_log), name).toBe(true);
+            expect(generateSphereLog(rules, { playerId: 1 }), name).toEqual(rules.sphere_log);
+        }
+    });
+
+    it('embeds the walk of the compiled graph: hub regions + the chest, then its Seal', () => {
+        const { rules, report } = compileStarter({ embedSphereLog: true });
+        const log = rules.sphere_log;
+        expect(log).toEqual(generateSphereLog({ ...rules, sphere_log: undefined }, { playerId: 1 }));
+        expect(report.sphere_log_entries).toBe(log.length);
+        expect(log.map((e) => e.sphere_index ?? e.type)).toEqual(['metadata', '0', '0.1']);
+        expect(log[0]).toMatchObject({ seed: rules.generation_seed, seed_name: rules.seed_name });
+        expect(log[1].player_data['1'].new_accessible_locations).toEqual(['Starting House - Chest']);
+        expect(log[1].player_data['1'].new_accessible_regions).toContain('starting_house');
+        expect(log[2].player_data['1'].sphere_locations).toEqual(['Starting House - Chest']);
+        expect(log[2].player_data['1'].new_inventory_details.base_items).toEqual({ Seal: 1 });
+    });
+
+    it('REFUSES by name, never a guessed log, when an inventory cannot decide a rule', () => {
+        const atlas = clone(STARTER);
+        // CanReachLocation: CanReachRegion is DECIDED (from the reached set,
+        // AP's semantics, ⚖ 2026-10-04), so it can no longer drive a refusal.
+        for (const loc of atlasRegion(atlas, 'starting_house').locations) {
+            loc.access_rule = { rule: 'CanReachLocation', args: { location_name: loc.name } };
+        }
+        // allowInvalid: the validator has its own view of this rule; the row is
+        // about the walk's refusal, so get past the validator to reach it.
+        const opts = { mapDoc: MAP_DOC, allowInvalid: true };
+        expect(() => compileRegionAtlas(clone(atlas), { ...opts, embedSphereLog: true }))
+            .toThrow(SphereLogNotEvaluableError);
+        // …and without the opt-in the same atlas still compiles.
+        expect(compileRegionAtlas(clone(atlas), opts).rules).not.toHaveProperty('sphere_log');
     });
 });
 
@@ -845,5 +942,194 @@ describe('refusals', () => {
         atlasRegion(collide, 'starting_house').region_id = MENU_REGION;
         expect(() => compileRegionAtlas(collide, { mapDoc: MAP_DOC, allowInvalid: true }))
             .toThrow(/reserves for the start region/);
+    });
+});
+
+/**
+ * ⛓⛓⛓ APWORLD EDITOR HUB slice H5 — **THE `region_atlas` BLOCK IS ONE
+ * DERIVATION, AND THE COMPILER IS ITS ONLY AUTHOR.** The hub's Document-tab
+ * door writes this block too (when the marking tool hands a saved atlas back),
+ * so the rows below pin the two together: the function must reproduce what a
+ * full compile emits, or the second door writes a reference the first one would
+ * not recognise.
+ */
+describe('regionAtlasReference — the block the compiler writes, hoisted', () => {
+    it('⛓⛓ is BYTE-EQUAL to what a full compile puts in rules.region_atlas', () => {
+        for (const atlas of [FIXTURE, STARTER]) {
+            const { rules } = compileRegionAtlas(atlas, { mapDoc: MAP_DOC, allowInvalid: true });
+            expect(regionAtlasReference(atlas)).toEqual(rules.region_atlas['1']);
+        }
+    });
+
+    it('⛓ carries the atlas id, the game, and map_document only when the atlas '
+        + 'declares a tile space', () => {
+        // The starter declares one; the fixture does not (measured on disk).
+        expect(regionAtlasReference(STARTER)).toEqual({
+            atlas_id: STARTER.atlas_id,
+            game: STARTER.game,
+            map_document: STARTER.tile_space.map_document,
+        });
+        expect(FIXTURE.tile_space?.map_document).toBeUndefined();
+        expect(regionAtlasReference(FIXTURE)).toEqual({
+            atlas_id: FIXTURE.atlas_id, game: FIXTURE.game,
+        });
+        expect('map_document' in regionAtlasReference(FIXTURE)).toBe(false);
+    });
+
+    it('⛔ reads the STAMPED id, so a restamp moves the reference', () => {
+        const edited = clone(STARTER);
+        edited.regions = edited.regions.slice(0, 1);
+        const restamped = stampAtlasIdentity(edited, 'seedling');
+        expect(restamped.atlas_id).not.toBe(STARTER.atlas_id);
+        expect(regionAtlasReference(restamped).atlas_id).toBe(restamped.atlas_id);
+    });
+
+    it('⛔ the COMMITTED carriers hold a REFERENCE and no atlas — the fact the '
+        + "hub's door is built on", () => {
+        // Three presets carry `region_atlas`; every one of them is exactly the
+        // three-field reference, so nothing downstream can rebuild the atlas.
+        for (const name of ['seedling_atlas', 'seedling_atlas_maze', 'seedling_playthrough']) {
+            const doc = read(`../../presets/${name}/AP_1/AP_1_rules.json`);
+            expect(Object.keys(doc.region_atlas['1']).sort())
+                .toEqual(['atlas_id', 'game', 'map_document']);
+            expect(doc.region_atlas['1'].regions).toBeUndefined();
+        }
+    });
+});
+
+/**
+ * ⛓⛓ rules F2 — **THE THREE BLOCKS ARE THE SLOT'S.** `region_atlas`,
+ * `flash_panel` and `provenance` are `{"<p>": block}` keyed by the scaffold's
+ * ONE slot (the compile no longer types `'1'`), so a second Seedling slot can
+ * name its own and a `_P<n>` slice carries only its own. The schema agrees.
+ */
+describe('rules F2 — the compile writes slot maps', () => {
+    it('⛓ every per-slot block is keyed by the slot `player_names` names, and nothing else', () => {
+        const { rules } = compileStarter({ provenance: { generator: 'this row' } });
+        const slots = Object.keys(rules.player_names);
+        expect(slots).toHaveLength(1);
+        for (const key of ['region_atlas', 'flash_panel', 'provenance', 'regions', 'preset_sidecars']) {
+            expect(Object.keys(rules[key]), key).toEqual(slots);
+        }
+        expect(rules.provenance[slots[0]]).toEqual({ generator: 'this row' });
+        expect(rules.world[slots[0]].world_directory).toBe(rules.game_directory);
+        expect(rulesJsonSchemaErrors(rules, loadRulesSchema())).toEqual([]);
+    });
+
+    it('⛔ the schema refuses a DOCUMENT-LEVEL block of any of the three', () => {
+        const { rules } = compileStarter({ provenance: { generator: 'this row' } });
+        for (const key of ['region_atlas', 'flash_panel', 'provenance']) {
+            const flat = { ...rules, [key]: rules[key]['1'] };
+            expect(rulesJsonSchemaErrors(flat, loadRulesSchema()).join(' | '), key).toMatch(new RegExp(key));
+        }
+    });
+});
+
+/**
+ * ⛓ RULES obstacle-events — derived EVENTS and EXIT GATES (`options.events`, `options.exitGates`): the
+ * event is the exporter's own shape (id-less, locked, `event: true`, group `Event`), the gate is ANDed
+ * onto the one wired departure it names, and a gate naming no wired exit throws.
+ */
+describe('compileRegionAtlas — derived events and exit gates', () => {
+    const conn = FIXTURE.vanilla_layout.connections[0];
+    const [regionId, exitId] = conn.from;
+    const has = (n) => ({ rule: 'Has', args: { item_name: n } });
+
+    it('an event location + item in the exporter\'s event shape, extra fields riding along', () => {
+        const { rules, report } = compileFixture({ events: [{
+            region_id: regionId, name: 'L9 flag 1: rock cleared', access_rule: has('Sword'),
+            fields: { event_id: 'flag:L9:1', event_kind: 'game_state' },
+        }] });
+        const target = apRegionNameForBinding(atlasRegion(FIXTURE, regionId), undefined);
+        const loc = regionsOf(rules)[target].locations.find((l) => l.name === 'L9 flag 1: rock cleared');
+        expect(loc).toEqual({
+            name: 'L9 flag 1: rock cleared', id: null, access_rule: has('Sword'),
+            item: { name: 'L9 flag 1: rock cleared', player: 1, advancement: true, type: 'Event' },
+            locked: true, event: true, event_id: 'flag:L9:1', event_kind: 'game_state',
+        });
+        expect(rules.items['1']['L9 flag 1: rock cleared']).toEqual({ name: 'L9 flag 1: rock cleared', id: null,
+            groups: ['Event'], classification: 'progression', event: true, type: 'Event', max_count: 1 });
+        expect(report.events).toBe(1);
+        expect(rulesJsonSchemaErrors(rules, loadRulesSchema())).toEqual([]);
+    });
+
+    it('a gate is ANDed onto exactly the departure it names; without options nothing moves', () => {
+        const plain = compileFixture().rules;
+        const gated = compileFixture({ exitGates: [{ region_id: regionId, exit_id: exitId, rule: has("E") }] }).rules;
+        const diff = [];
+        for (const [name, r] of Object.entries(regionsOf(plain))) {
+            r.exits.forEach((e, i) => {
+                const g = regionsOf(gated)[name].exits[i];
+                if (JSON.stringify(g) !== JSON.stringify(e)) diff.push([e.access_rule, g.access_rule]);
+            });
+        }
+        expect(diff).toHaveLength(1);
+        const [[before, after]] = diff;
+        expect(after).toEqual(before.rule === 'True_' ? has('E') : { rule: 'And', children: [before, has('E')] });
+    });
+
+    it('a gate whose exit vanished throws (a silent hole, not a no-op)', () => {
+        expect(() => compileFixture({ exitGates: [{ region_id: regionId, exit_id: 'out_nothing_0_0', rule: has('E') }] }))
+            .toThrow(/names no wired departure exit/);
+    });
+});
+
+/**
+ * ⛓ RULES lock-events — `options.internalExitRules`: a ONE-WAY internal exit compiles with the caller's rule
+ * (a latched lock's return priced as its event), guarded by the rule it was derived from; the atlas is not edited.
+ */
+describe('compileRegionAtlas — internal exit rules', () => {
+    const has = (n) => ({ rule: 'Has', args: { item_name: n } });
+    const oneWay = { region_id: 'overworld_south', from: 'shore', to: 'pit' };
+    const name = (sub) => apRegionName('overworld_south', sub);
+
+    it('replaces exactly the named one-way internal exit; without options nothing moves; the atlas is untouched', () => {
+        const atlas = clone(FIXTURE);
+        const before = JSON.stringify(atlas);
+        const plain = compileRegionAtlas(clone(FIXTURE)).rules;
+        const swapped = compileRegionAtlas(atlas, { internalExitRules: [{ ...oneWay, expect: null, rule: has('E') }] }).rules;
+        expect(JSON.stringify(atlas)).toBe(before);
+        expect(exitTo(swapped, name('shore'), name('pit')).access_rule).toEqual(has('E'));
+        const diff = Object.entries(regionsOf(plain)).flatMap(([n, r]) => r.exits
+            .filter((e, i) => JSON.stringify(e) !== JSON.stringify(regionsOf(swapped)[n].exits[i])).map(() => n));
+        expect(diff).toEqual([name('shore')]);
+    });
+
+    it('refuses by name: a row whose atlas rule moved, a bidirectional row, a row naming no exit, a duplicate', () => {
+        expect(() => compileFixture({ internalExitRules: [{ ...oneWay, expect: has('X'), rule: has('E') }] }))
+            .toThrow(/is not the one the replacement was derived from/);
+        expect(() => compileFixture({ internalExitRules: [{ region_id: 'overworld_south', from: 'shore', to: 'island',
+            expect: has('Progressive Swim'), rule: has('E') }] })).toThrow(/is bidirectional/);
+        expect(() => compileFixture({ internalExitRules: [{ ...oneWay, to: 'nowhere', expect: null, rule: has('E') }] }))
+            .toThrow(/names no one-way internal exit/);
+        expect(() => compileFixture({ internalExitRules: [{ ...oneWay, expect: null, rule: has('E') }, { ...oneWay, expect: null, rule: has('F') }] }))
+            .toThrow(/two internal exit rules/);
+    });
+});
+
+/**
+ * ⛓ RULES l63-pole-crossings — `options.internalExitGates`: ONE DIRECTION of an internal crossing (either direction of a
+ * bidirectional row) carries `And(<its rule>, gate)` — a struck block's crossing that one side pays more for.
+ */
+describe('compileRegionAtlas — internal exit gates', () => {
+    const has = (n) => ({ rule: 'Has', args: { item_name: n } });
+    const name = (sub) => apRegionName('overworld_south', sub);
+
+    it('gates exactly the named direction of a bidirectional row; the other direction and the atlas are untouched', () => {
+        const atlas = clone(FIXTURE);
+        const before = JSON.stringify(atlas);
+        const plain = compileRegionAtlas(clone(FIXTURE)).rules;
+        const gated = compileRegionAtlas(atlas, { internalExitGates: [{ region_id: 'overworld_south', from: 'island', to: 'shore', rule: has('E') }] }).rules;
+        expect(JSON.stringify(atlas)).toBe(before);
+        const own = exitTo(plain, name('island'), name('shore')).access_rule;
+        expect(exitTo(gated, name('island'), name('shore')).access_rule).toEqual({ rule: 'And', children: [own, has('E')] });
+        expect(exitTo(gated, name('shore'), name('island')).access_rule).toEqual(exitTo(plain, name('shore'), name('island')).access_rule);
+    });
+
+    it('refuses by name: a gate naming no crossing, a second gate for one crossing', () => {
+        expect(() => compileFixture({ internalExitGates: [{ region_id: 'overworld_south', from: 'shore', to: 'nowhere', rule: has('E') }] }))
+            .toThrow(/names no internal crossing/);
+        const g = { region_id: 'overworld_south', from: 'island', to: 'shore', rule: has('E') };
+        expect(() => compileFixture({ internalExitGates: [g, g] })).toThrow(/two internal exit gates/);
     });
 });

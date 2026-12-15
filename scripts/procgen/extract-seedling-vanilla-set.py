@@ -31,7 +31,11 @@ Outputs (paths relative to the repo root):
       validator reads and of nothing else. It proves the real cross-reference
       graph validates; it does not prove a room loads, and it is not a level.
 
-Usage:  python3 scripts/procgen/extract-seedling-vanilla-set.py [--seedling DIR]
+Usage:  python3 scripts/procgen/extract-seedling-vanilla-set.py --seedling DIR
+
+DIR is a checkout of the PeerInfinity/Seedling fork; without --seedling the script
+reads the vendor/seedling submodule, and refuses by name (exit 2) when that is not
+initialised (git submodule update --init vendor/seedling).
 """
 import argparse
 import json
@@ -45,7 +49,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FIXTURES = os.path.join(REPO, "frontend", "modules", "seedlingDemo", "fixtures")
 
 # ⛔ THE VANILLA CONSTANTS ARE READ AT THE COMMIT BEFORE THIS ARC TOUCHED THEM.
-# `7514b96` is the pre-arc base of ~/CC/seedling's `bot` branch: phase 3b then
+# `7514b96` is the pre-arc base of the seedling fork's `bot` branch: phase 3b then
 # DELETED every literal this script parses out of Game.as (the 116-entry
 # levelMusics at :199, menuLevels at :449, `level == 45`, `level != 10`, the
 # start level) and moved them into src/VanillaSet.as — the AS3 manifest that
@@ -131,6 +135,21 @@ def need(pattern, text, what):
     return m
 
 
+def seedling_checkout(given, tool):
+    """The fork checkout: --seedling, then the `vendor/seedling` submodule when it
+    is initialised (it holds a `.git` entry), else REFUSE by name, exit 2 — the
+    order and words `scripts/procgen/seedlingSource.js` spells, and
+    `seedlingSource.test.js` holds this copy to them. No layout default."""
+    if given:
+        return os.path.abspath(given)
+    submodule = os.path.join(REPO, "vendor", "seedling")
+    if os.path.exists(os.path.join(submodule, ".git")):
+        return submodule
+    sys.stderr.write(f"{tool}: the Seedling submodule is not initialised — "
+                     "git submodule update --init vendor/seedling\n")
+    sys.exit(2)
+
+
 def git_show(repo, ref, path):
     """One file as of one commit. Raises the reason, never returns a guess."""
     r = subprocess.run(["git", "-C", repo, "show", f"{ref}:{path}"],
@@ -143,12 +162,13 @@ def git_show(repo, ref, path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seedling", default=os.path.expanduser("~/CC/seedling"),
-                    help="the AS3 fork (branch 'bot')")
+    ap.add_argument("--seedling", default=None,
+                    help="a Seedling fork checkout (default: the vendor/seedling submodule)")
     ap.add_argument("--pristine", default=PRISTINE_REF,
                     help="commit to read the vanilla constants from (see the module docstring)")
     ap.add_argument("--stdout", action="store_true", help="print instead of writing")
     args = ap.parse_args()
+    args.seedling = seedling_checkout(args.seedling, "extract-seedling-vanilla-set.py")
 
     src = os.path.join(args.seedling, "src")
     assets = os.path.join(args.seedling, "assets")
@@ -161,20 +181,6 @@ def main():
     # from it by phase 3b.
     game = git_show(args.seedling, args.pristine, "src/Game.as")
 
-    # …and the rooms themselves are read from the working tree, so this must
-    # hold or the manifest would describe rooms the pristine source never saw.
-    drift = subprocess.run(
-        ["git", "-C", args.seedling, "diff", "--name-only", args.pristine, "HEAD", "--", "assets/"],
-        capture_output=True, text=True)
-    if drift.returncode != 0:
-        sys.exit(f"EXTRACTION FAILED: git diff against {args.pristine} — {drift.stderr.strip()}")
-    if drift.stdout.strip():
-        sys.exit(f"EXTRACTION FAILED: assets/ has changed since {args.pristine}:\n"
-                 + drift.stdout
-                 + "The constants are read at that commit and the rooms from the "
-                   "working tree; if the rooms have moved on, the two halves of "
-                   "this fixture describe different games.")
-
     embeds = {}
     for m in re.finditer(
         r"\[Embed\(\s*source\s*=\s*'([^']+)'[^\]]*\]\s*public static var (\w+):Class", game
@@ -184,6 +190,28 @@ def main():
     names = [s.strip() for s in need(
         r"public static const levels:Array = new Array\((.*?)\);", game, "levels array"
     ).group(1).split(",") if s.strip()]
+
+    # …and the rooms themselves are read from the working tree, so the ROOM FILES
+    # this fixture reads must be the pristine commit's, or the manifest would
+    # describe rooms the pristine source never saw. ⛓ Only those files (slice
+    # seedling-headless-V1): the guard used to diff all of assets/ between the
+    # pristine commit and HEAD, and the AP mod's new ArchipelagoLogo.png — an
+    # asset no room reads — refused every extraction at the pinned source. It
+    # compares against the WORKING TREE, so an uncommitted room edit is drift too.
+    room_paths = sorted({
+        os.path.relpath(os.path.normpath(os.path.join(src, embeds[n])), args.seedling)
+        for n in names if n in embeds})
+    drift = subprocess.run(
+        ["git", "-C", args.seedling, "diff", "--name-only", args.pristine, "--", *room_paths],
+        capture_output=True, text=True)
+    if drift.returncode != 0:
+        sys.exit(f"EXTRACTION FAILED: git diff against {args.pristine} — {drift.stderr.strip()}")
+    if drift.stdout.strip():
+        sys.exit(f"EXTRACTION FAILED: a room file has changed since {args.pristine}:\n"
+                 + drift.stdout
+                 + "The constants are read at that commit and the rooms from the "
+                   "working tree; if the rooms have moved on, the two halves of "
+                   "this fixture describe different games.")
     musics = [int(s.strip()) for s in need(
         r"public static var levelMusics:Array = new Array\((.*?)\);", game, "levelMusics"
     ).group(1).split(",") if s.strip()]

@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/r7Acceptance — R7's ledgers, DERIVED, as pure functions.
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` (§3.2 the seam,
+ * Brief: the R7 kickoff (§3.2 the seam,
  * §3.3 the goal ledger, §3.4 the batch, §7 the gates, §8 slice 0's
  * as-built).
  *
@@ -58,6 +58,7 @@ import {
 // subtracted from. `rng.js` is the transcription the whole arc already trusts
 // (asserted against the live game in `rng.test.js`).
 import { step } from './rng.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class R7AcceptanceError extends Error {
     constructor(message) {
@@ -330,7 +331,9 @@ export const SEAM_SIGNATURE = Object.freeze([
         field: 'rng.cosmetic', group: 'rng', comparable: 'split-qualified-equality',
         qualifier: 'static.Rng.split', prebuild: true,
         readout: 'Rng.cosmeticState / the cosmetic hooks', cite: 'Rng.as:98-116',
-        why: '⛔⛔ THE SECOND GENERATOR IS NOT RUNNING WHILE `split` IS OFF, and R7 '
+        why: '⛔⛔ THE SECOND GENERATOR IS NOT READ WHILE `split` IS OFF (p4f: its '
+            + 'position may be non-zero, from the tapeless boot that now runs split by '
+            + 'default — still not part of an unsplit window), and R7 '
             + 'slice 2\'s seam probe is what made that a checkable fact instead of a '
             + 'sentence. With `Rng.split` false (the default, and what all 118 fixtures '
             + 'run), `Rng.cos()` draws from the GAMEPLAY stream and `cosmeticState` '
@@ -649,7 +652,7 @@ export const SEAM_PREBUILD_FIELDS = Object.freeze(
  * is an EQUALITY that would redden the moment it stopped being zero. So the
  * clock is corrected and the stream is asserted.
  */
-export const BOOT_PRESWAP_FRAMES = 1;
+export const BOOT_PRESWAP_FRAMES = PROFILE.bootPreswapFrames;
 
 /**
  * ⛔⛔⛔ THE EXIT SIDE, AND WHICH INSTANT EACH ROW IS READ AT. R7 slice 2b.
@@ -1121,15 +1124,17 @@ export function segmentBootFromLatch(envelope) {
     // ⛔ A COSMETIC STATE WITH NO SPLIT IS A DECLARATION THE GAME DROPS.
     // `botStart` writes it only under `if (rngSplit)` (`Bot.as:1698`), so a
     // tape naming one without `split` names a state that never lands — the
-    // silent-ignore shape the whole tape format exists to refuse. With
-    // `split` false the generator is not running at all and its 0 is
-    // correct, which is why this refuses only the NON-zero case.
-    if (!rng.split && rng.cosmetic !== 0) {
-        refuse(`⛔ the latch carries \`rng.cosmetic\` ${rng.cosmetic} with `
-            + '`static.Rng.split` false. `botStart` applies a cosmetic state only under '
-            + '`if (rngSplit)`, so a segment declaring this would boot a state the game '
-            + 'silently drops.');
-    }
+    // silent-ignore shape the whole tape format exists to refuse.
+    // ⛓ p4f (seedling-wasm-leak L4 3′b): the split is ON by default when no tape
+    // is armed, so the page's TAPELESS boot world now draws from the cosmetic
+    // generator before any window starts, and an UNSPLIT latch carries its
+    // non-zero position (605713666 for the bot builds' boot). That state is
+    // NOT part of an unsplit segment: its window never reads the generator
+    // (`Rng.cos()` is `Math.random()` there), and the seam row qualifies
+    // `rng.cosmetic` on `static.Rng.split` for exactly that reason (N/A). So the
+    // inverse agrees with the seam: an unsplit latch boots `cosmetic: 0`, the
+    // format's "not declared" value — it is not carried, rather than refused.
+    if (!rng.split) rng.cosmetic = 0;
 
     // ── the v8 block, keyed by SEAM_BOOT_SPEC, refusing what it cannot say
     const flat = {};
@@ -1393,17 +1398,52 @@ export const R7_GOAL_LEDGER = Object.freeze([
         id: 'seed@L115', kind: 'ending', tag: 'seed', level: 115, flag: 'cutscene[2]',
         cite: 'End/4.oel:131', gate: 'FinalDoor: all 16 seals + {114,0}',
     }),
+    // ⛓ R4b (rules-boss-locations) — the two encounters carry a FIXED REPORT ADDRESS. The R4 AS3
+    // (PeerInfinity/Seedling `r4-boss-report`) makes both REPORT a location instead of granting: the Fire
+    // drop clears `(32, Fire.BOSS_DROP_TAG = 4)` and the Witch's dark sword clears `(12, DarkSword.WITCH_TAG
+    // = 1)`. No entity in the room carries that tag, so the address is the row's own field, not a lookup.
     Object.freeze({
         id: 'fire@L32', kind: 'encounter', tag: null, level: 32, flag: 'hasFire',
-        cite: 'BobBoss.as:194, tag -1',
+        address: Object.freeze({ level: 32, tag: 4 }),
+        cite: 'BobBoss.as:194, tag -1; r4-boss-report: Fire.BOSS_DROP_TAG = 4',
         gate: 'D3, boss key 1; non-persistent SPAWN, persistent FLAG',
     }),
     Object.freeze({
         id: 'darksword@L12', kind: 'encounter', tag: null, level: 12, flag: 'hasDarkSword',
-        cite: 'Witch.as:32-52',
+        address: Object.freeze({ level: 12, tag: 1 }),
+        cite: 'Witch.as:32-52; r4-boss-report: DarkSword.WITCH_TAG = 1',
         gate: '`hasWand && !hasDarkSword`, dialogue to completion; ⚠ constructed tag -1, '
             + 'so its persistence write lands on the PREVIOUS level\'s tag 29',
     }),
+    // ⛓⛓ R4b (rules-boss-locations; ⚖ the user 2026-10-19, "All 7 bosses") — THE BOSS KILLS ARE
+    // LOCATIONS, as upstream's `boss_locations` defines them (`worlds/seedling/Locations.py`, ids
+    // 20000008/13/18/23/33/38/43). Each REPORTS through the one mechanism every check uses: a persistence
+    // CLEAR at a fixed `(level, tag)` (rules-boss-report-as3 D1/D2). Six bosses already clear their own OEL
+    // tag on the kill; Times (Bob) clears `BobBoss.KILLED_TAG = 3` on the R4 AS3. `entity` names the body
+    // whose tile the location stands on (the fight's own placement, never a hand tile); `label` is
+    // upstream's location name. The vanilla item is the `bossLocationItems` option's (default Seal).
+    ...[
+        ['owl', 112, { type: 'finalboss' }, 0, 'Owl', 'Enemies/FinalBoss.as:219-222 (endAnim clears tag, tag+1)',
+            'End/Boss arena; the Owl dies to shoves into lava'],
+        ['shieldspire', 19, { type: 'shieldboss' }, 0, 'Shieldspire', 'Enemies/ShieldBoss.as:64-68 (startDeath)',
+            'Dungeon2/6; the ShieldBoss body is the door'],
+        ['times', 32, { type: 'fallrocklarge', attrs: { bossrock: '1', thirdboss: '1' } }, 3, 'Times',
+            'r4-boss-report: BobBoss.death bossType 2 clears KILLED_TAG = 3 (FallRockLarge.as starts the fight)',
+            'D3, boss key 1; the third BobBoss'],
+        ['tentacledbeast', 57, { type: 'tentaclebeast' }, 0, 'Tentacled Beast',
+            'Enemies/TentacleBeast.as:96-104 (maxTentacles <= 0 clears tag)', 'Dungeon5/Boss; cut every Tentacle'],
+        ['totem', 43, { type: 'bosstotem' }, 5, 'Totem of Lacste', 'Enemies/BossTotem.as:466-480 (removed)',
+            'Dungeon4/Boss; all five totem parts (r4-boss-report ccdf189) + the Wand (`onlyHitBy = "Wand"`)'],
+        ['lights', 69, { type: 'lightbosscontroller' }, 0, 'Lights',
+            'Enemies/LightBossController.as:103-108 (endState)', 'Dungeon6/Boss; kill every LightBoss flier'],
+        ['kingoffire', 82, { type: 'lavaboss' }, 0, 'King of Fire', 'Enemies/LavaBoss.as:131-141 (startDeath)',
+            'Dungeon7/Boss; reflect a LavaBall into it, then strike'],
+    ].map(([key, level, entity, tag, label, cite, gate]) => Object.freeze({
+        id: `${key}@L${level}`, kind: 'boss', tag: entity.type, level, label,
+        entity: Object.freeze({ ...entity, ...(entity.attrs ? { attrs: Object.freeze({ ...entity.attrs }) } : {}) }),
+        address: Object.freeze({ level, tag }),
+        flag: `levelPersistence {${level},${tag}} cleared`, cite, gate,
+    })),
 ]);
 
 /**
@@ -1456,7 +1496,22 @@ export function goalHeldBy(row, fields) {
             ? (typeof fields['save.hitsMax'] === 'number' ? fields['save.hitsMax'] : null)
             : bool(fields[`save.${row.flag}`]);
     case 'encounter':
+        // ⛓ R7 (the p4g rebuild, R4 AS3 `r4-boss-report`): an encounter with a fixed report `address` is
+        // held once that address is CLEARED, exactly like a boss. The game now REPORTS the location (the Fire
+        // drop clears {32,4}, the Witch's sword {12,1}) and grants NOTHING — `hasFire` / `hasDarkSword` arrive
+        // from the host. That is unconditional on the game, whatever `apReportBosses` says about the model.
+        if (row.address) {
+            const clears = fields['save.levelPersistence'];
+            return Array.isArray(clears)
+                ? bool(clears.some((c) => c.level === row.address.level && c.tag === row.address.tag)) : null;
+        }
         return bool(fields[`save.${row.flag}`]);
+    case 'boss': {
+        // ⛓ R4b — a boss kill is held once its report address is CLEARED; the save's own readout.
+        const clears = fields['save.levelPersistence'];
+        return Array.isArray(clears)
+            ? bool(clears.some((c) => c.level === row.address.level && c.tag === row.address.tag)) : null;
+    }
     case 'key': {
         const arr = fields['save.hasKey'];
         const kt = Number(/\[(\d)\]/.exec(row.flag)?.[1]);
@@ -1493,14 +1548,30 @@ export function goalHeldBy(row, fields) {
  * clear in its own level; the Seed's `End/4.oel` placement is tag -1 and its
  * readout is `cutscene[2]`. An exemption with no reason is a hole, so each
  * is named here rather than defaulted.
+ *
+ * ⛓⛓ SWIM R5, D4 — A KEY IS ITS OWN PLACEMENT WITNESS. Every vanilla
+ * `bosskey` carries tag -1 (`BossKey.removed()` writes a clear only when
+ * `tag >= 0`), so no key ever writes a clear in its level, and L19's key was
+ * credited only because the ShieldBoss clears {19,0}/{19,1} in the same
+ * window. The Green Key in L29 was HELD (`hasKey[1]` 0 → 1 on the game,
+ * `r9-solve-29`) and read UNCLAIMED. The flip itself names the placement:
+ *   · `BossKey.removed()` is the only writer of `hasKey[kt] = true` during
+ *     play (`Pickups/BossKey.as:66`; `Bot.as`'s writes are the v6 `save`
+ *     boot staging, before tick 0, and `Main.as`'s are the save's load);
+ *   · each `keyType` has exactly ONE vanilla placement (the atlas: 0 in L19,
+ *     1 in L29, 2 in L40, 3 in L55, 4 in L67), which is the row's level.
+ * And a declaration cannot fake it: the boot block may say `keys: [1]`, but
+ * then the flag never flips between the boot and the latch.
  */
 export const GOAL_PLACEMENT_WITNESS = Object.freeze({
     pickup: true,
     chest: true,
-    key: true,
+    key: false,
     totempart: true,
     encounter: false,
     ending: false,
+    // ⛓ R4b — the clear at the report address IS the held reading, so it names its own placement.
+    boss: false,
 });
 
 /**
@@ -1529,7 +1600,10 @@ export function goalEarnedWitness(row, boot, latch) {
     const gained = [...clearsOf(latch)]
         .filter((k) => !had.has(k) && Number(k.split(',')[0]) === row.level);
     if (GOAL_PLACEMENT_WITNESS[row.kind] && gained.length === 0) return null;
-    return `${row.flag} ${before} -> ${after}`
+    // ⛓ R7: a reported encounter's held reading is its address, not its flag (`goalHeldBy`), so the sentence says so.
+    const what = row.kind === 'encounter' && row.address
+        ? `levelPersistence {${row.address.level},${row.address.tag}} cleared (the ${row.flag} report)` : row.flag;
+    return `${what} ${before} -> ${after}`
         + (gained.length ? `, and levelPersistence gains ${gained.map((k) => `{${k}}`)
             .join(' ')} in level ${row.level}` : '');
 }
@@ -1677,7 +1751,7 @@ export function r7GoalCriteria(earnedBy = {}, roster) {
  * `{ticks: [{t, x, y, level}], transitions: [{t, from_level, to_level}]}` —
  * 142,774 ticks, zero occurrences of `saw_auto_advance`. What asserts it
  * is the SWEEP, which re-derives `wantAutoAdvance` from the model per run
- * (`verify-seedling-bot-differential.mjs:798-800`).
+ * (`check-seedling-bot-differential.mjs:798-800`).
  *
  * And the counter is the only thing version-scoped: `autoAdvance`'s
  * `dispatchKey` presses are UNCONDITIONAL on all three arms
@@ -1704,7 +1778,7 @@ export const R7_BATCH = Object.freeze({
             cite: 'Bot.as:2153-2212',
             streamEffect: 'IDENTICAL — the counter is scoped, `dispatchKey` is not',
             valueEffect: 'v<=3 tapes that raise a Help or dialogue go 0 -> 1',
-            coChange: 'verify-seedling-bot-differential.mjs must drop the '
+            coChange: 'check-seedling-bot-differential.mjs must drop the '
                 + '`tape_version >= 4` scoping from `wantAutoAdvance`, or the three '
                 + 'named tapes go red BY BEING CORRECT',
         }),
@@ -1854,6 +1928,14 @@ export const R7_SECOND_BATCH = Object.freeze({
      * whose boot state is authored FROM a latch, so it is the only one a
      * change in what the latch offers can move. The two `from` values are
      * what is on disk at `acfe939f7`; `to` is what the batch predicts.
+     *
+     * ⛓ A RECORD, NOT A PIN OF TODAY'S TAPE (seedling-wasm-leak L4, 2026-10-04).
+     * `r7-ends-meet-2`'s committed `rng.seed` has since moved 2258182 →
+     * 1410304934 — ⚖ user 2026-10-04: 3′b page-boot re-declarations licensed.
+     * p4f runs tapeless play split, so the page boot no longer feeds the tile
+     * draws to the gameplay stream that `r7-ends-meet-1` (seed 0) inherits.
+     * These numbers stay what R7 measured: rewriting them would falsify the
+     * prediction/outcome pair and break the 1562-step relation below.
      */
     predictedTapeChange: Object.freeze({
         tape: 'r7-ends-meet-2',

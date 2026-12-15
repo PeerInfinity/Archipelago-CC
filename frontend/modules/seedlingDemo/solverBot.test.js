@@ -37,6 +37,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { withContactFidelity } from './contactFidelity.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -44,6 +45,8 @@ import { dirname, join } from 'node:path';
 import { parseTape } from './tapeFormat.js';
 import { createLevelRun } from './levelRun.js';
 import { atlasLevelSource } from './levelSource.js';
+import { loadTape } from './fixtures/index.js';
+import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 import { buildTape } from './botDriverV1.js';
 import { plannerObstacleAt, planWaypoints } from './botDriverV2.js';
 // ⛓ R9 slice 12d′: the chest control derives its band from the mechanism.
@@ -241,6 +244,33 @@ describe('the battery rooms, in-model (the differential is the game-side gate)',
         expect(rec.collectedAt).toBeGreaterThan(0);
         expect(out.transitions[out.transitions.length - 1].to_level).toBe(10);
     });
+
+    /**
+     * ⛓⛓ SEEDLING SWIM U10, D4 — a goal satisfied BEFORE it was asked. The
+     * sword's placement is asked for twice: the first goal takes it, so the
+     * second finds it in the run's own `takenPickups` and records
+     * `collected-in-passing` instead of walking at a pickup that is gone
+     * (which `runCollect` read as "walked at … without touching it" once its
+     * 400-tick budget ran out).
+     */
+    it('a collect goal whose pickup is already taken is met in passing, not re-walked', () => {
+        const { run, committed } = runFromCommitted('r8-solve-10');
+        const out = solveSegment({
+            run,
+            goals: [
+                { kind: 'collect-placement', placement: { x: 48, y: 48 } },
+                { kind: 'collect-placement', placement: { x: 48, y: 48 } },
+                { kind: 'reach-exit', exit: { x: 48, y: 16 } },
+            ],
+            name: 'r8-solve-10', boot: committed.boot,
+        });
+        const collects = out.records.filter((r) => r.goal === 'collect-placement');
+        expect(collects.map((r) => r.arm ?? null)).toEqual([null, 'collected-in-passing']);
+        expect(collects[1].pickup).toEqual({ tag: collects[0].pickup.tag, x: 48, y: 48 });
+        expect(collects[1].why).toMatch(/already taken before this goal began/);
+        expect(run.collected.length).toBe(1);
+        expect(out.transitions[out.transitions.length - 1].to_level).toBe(11);
+    });
 });
 
 describe('the trace producer — the first real producer of the slice-0 schema', () => {
@@ -370,59 +400,38 @@ describe('the refusal shapes — never a silent stall', () => {
     });
 
     /**
-     * ⛓⛓⛓ R8 SLICE 4 — AND WITH ITS CLEARS **UNDECLARED**, L8 RAISES THE
-     * DECLARATION IT NEEDS INSTEAD OF STALLING.
+     * ⛓⛓⛓ R8 SLICE 4 — AND WITH ITS CLEARS **UNDECLARED**, L8 RAISED THE
+     * DECLARATION IT NEEDED INSTEAD OF STALLING.
      *
-     * This is the state the two-pass loop's first pass is in on purpose. The
-     * ladder still climbs every rung and still names each one's reason; what
-     * changed is the top rung's answer for a STATIC body: the room's own
-     * ceiling is held for the mechanism's bound, and then the tick is asked
-     * of the GAME rather than invented (§11.4 unweakened — the model computes
-     * nothing about a `SandTrap`'s death).
+     * ⛓⛓ SEEDLING FIDELITY F4 — AND NOW IT SOLVES. The run computes
+     * `SandTrap`'s arrow death (the game's own ticks, `f4-l8-sandtraps`): the
+     * ceiling is held, the run removes each body on the tick the game does, and
+     * the hold ends by itself. No declaration is owed and no §11.4 refusal is
+     * raised for this class (every other static class keeps it).
      */
-    it('⛔ L8 with its clears UNDECLARED raises a GAME-sourced pending declaration', () => {
+    it('⛓ L8 with its clears UNDECLARED solves on the run\'s own sandtrap deaths (F4)', () => {
         const { run, committed } = runFromCommitted('r8-solve-8', {
             persistence: [{ level: 5, tag: 0 }],
         });
-        let refusal = null;
-        try {
-            solveSegment({
-                run, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
-                name: 'probe-l8-pending', boot: committed.boot,
-            });
-        } catch (e) { refusal = e; }
-        expect(refusal).toBeInstanceOf(SolverRefusal);
-        expect(refusal.name).toBe('PendingDeclaration');
-        expect(refusal.pending).toMatchObject({ level: 8, tag: 0, source: 'game' });
-        expect(refusal.pending.body).toBe('sandtrap@96,80');
-        // ⛔ The refusal carries the TICKS IT SPENT — the prefix the game is
-        // handed. A pending declaration whose walk nobody kept could not be
-        // measured against anything.
-        expect(refusal.perTick.length).toBeGreaterThan(300);
-        expect(refusal.message).toMatch(/§11\.4 refuses/);
-        // ⛓ And the FIRST shove is derived on this arm too — the ladder's
-        // kill rung fires on the way to the SECOND shove's stance, which is
-        // §12.10.2's measured wall, now answered rather than reported.
-        const shoves = refusal.rows.filter((r) => r.strategy.verb === 'shove');
-        expect(shoves.map((r) => r.obstacle.id))
-            .toEqual(['pushableblock@112,48', 'pushableblock@96,112']);
+        const out = solveSegment({
+            run, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
+            name: 'probe-l8-pending', boot: committed.boot,
+        });
+        expect(run.level).toBe(9);
+        expect(run.playerHits).toEqual([]);
+        expect(out.perTick.length).toBe(827);
+        expect(run.staticBodyDeaths.map((d) => [d.id, d.removedAt, d.write])).toEqual([
+            ['sandtrap@96,80', 248, 'earned'], ['sandtrap@96,128', 648, 'earned'],
+        ]);
+        // ⛓ The FIRST shove is derived, and the kill rung fires once per
+        // sandtrap. ⚠ The second block is NOT a frontier obstacle any more:
+        // with `sandtrap@96,80` gone on t248 the walk south pushes it along,
+        // as on the declared arm above.
+        const shoves = out.trace.rows.filter((r) => r.strategy.verb === 'shove');
+        expect(shoves.map((r) => r.obstacle.id)).toEqual(['pushableblock@112,48']);
         expect(shoves[0].strategy).toMatchObject({ k: 2, dir: 'W', to: { tx: 5, ty: 3 } });
-        /**
-         * ⛓⛓⛓ AND THE SECOND BLOCK IS SUNK — BY EXHAUSTION, NOT BY
-         * PREFERENCE. ⚖ Ruling 1(a) reserves a destructive resting cell for
-         * an explicit LAST RESORT, and L8 is the arc's first room to reach
-         * one: column 6 is the only way south, so every non-destructive cell
-         * in every direction leaves the block in the corridor, and the one
-         * direction that would park it clear (E, to `(7,7)`) has its
-         * near-side stance in the water. `(5,7)` is what is left — which is
-         * also the hand answer's cell.
-         *
-         * ⛔ AND THE OFF-THE-MAP REJECTION IS WHAT MAKES THE LAST RESORT
-         * REACHABLE. Before slice 4 the guard compared a TILE index to a
-         * PIXEL width, so the southward scan ran out of the room and returned
-         * a `k` the block cannot physically reach.
-         */
-        expect(shoves[1].strategy).toMatchObject({ dir: 'W', destroys: true });
+        expect(out.trace.rows.filter((r) => r.strategy.verb === 'kill').map((r) => r.obstacle.id))
+            .toEqual(['sandtrap@96,80', 'sandtrap@96,128']);
     });
 
     it('a collect-placement with nothing standing there refuses as a MACRO-layer error', () => {
@@ -644,7 +653,8 @@ describe('the refusal shapes — never a silent stall', () => {
         expect(refusal.name).toBe('PendingDeclaration');
         expect(refusal.pending).toMatchObject({ level: 5, tag: 0, source: 'model' });
         expect(refusal.pending.at).toBe(refusal.pending.removedAt + refusal.pending.fade);
-        expect(refusal.pending.fade).toBe(101);
+        // ⛓ F1b: the v9 `at` spelling of `opensOnTick`'s fade (`fidelityF1b.test.js`).
+        expect(refusal.pending.fade).toBe(opensOnTick(RESPONDERS.lock.fade) - 1);
         // ⛔ Every counted body really is gone — the declaration is about the
         // FADE, not about a room the policy gave up on.
         expect(run.chaserKills.length + run.chaserTerrainDeaths.length).toBe(3);
@@ -701,18 +711,23 @@ describe('A3 — a kill refusal names the PRESS arm, on a room with no arrow tra
         spinnerBodies: [],
         chasers: [],
         chaserRoomVerdict: () => ({ stepped: false }),
+        // ⛓ ENGINE-PREP C3: the family reads these through the one query
+        entities(family) { return this[family]; },
     });
 
     it('⛔ reports BOTH arms, the PRESS arm FIRST', () => {
         const out = resolveKillStrategy(roomWithNoTrap(), { id: 'lock@3,4' }, []);
         expect(out.weapon).toBe(null);
-        expect(out.rejected).toHaveLength(2);
+        // ⛓ KILLLOCK K3 `chaserKillArm` (ON since the wave-8 harvest) asks its arm between the two.
+        expect(out.rejected).toHaveLength(3);
         /** ⛓⛓ THE ORDER IS THE CLAIM: the arm that was tried first is the one
          *  a reader needs first. */
         expect(out.rejected[0].option).toBe('press a body');
         expect(out.rejected[0].why).toMatch(/tracks NO live spinner bodies/);
-        expect(out.rejected[1].option).toBe('kill-by-ceiling');
-        expect(out.rejected[1].why).toMatch(/has NO arrow trap/);
+        expect(out.rejected[1].option).toBe('kill the chasers by press (KILLLOCK K3)');
+        expect(out.rejected[1].why).toMatch(/is not a live body this run steps/);
+        expect(out.rejected[2].option).toBe('kill-by-ceiling');
+        expect(out.rejected[2].why).toMatch(/has NO arrow trap/);
     });
 
     /** ⛔⛔ THE REGRESSION, SAID AS AN ABSENCE: the ceiling sentence must not be
@@ -735,12 +750,18 @@ describe('A3 — a kill refusal names the PRESS arm, on a room with no arrow tra
      *  module and deliberately unconverted, so the claim keeps a live subject
      *  instead of quietly becoming vacuous. */
     it('⛓ an un-modelled body\'s own sentence survives the fallthrough', () => {
+        // ⛓ KILLLOCK K1 (ON since the wave-8 harvest) made `jellyfish` modelled; the unconverted subject was
+        // `lavarunner` (K2 OFF), the same depth in the same module.
+        // ⛓ K2PREP D3: K2 makes `lavarunner` modelled, and the press arm then asks the stub run for its weapon
+        // (`run.progress is not a function` — the stub assumed K2 OFF). The subject is `icetrap` now: `canHit =
+        // false` in the game, so its row can never become `modelled` and this sentence keeps a live subject.
+        // (It is uncounted in the game; `counted: true` here is the fixture's, so the kill order asks about it.)
         const run = roomWithNoTrap();
-        run.world.combat.enemies = [{ tag: 'jellyfish', x: 5, y: 5, counted: true }];
-        run.spinnerBodies = [{ id: 'jellyfish@5,5', x: 5, y: 5 }];
+        run.world.combat.enemies = [{ tag: 'icetrap', x: 5, y: 5, counted: true }];
+        run.spinnerBodies = [{ id: 'icetrap@5,5', x: 5, y: 5 }];
         const { rejected } = resolveKillStrategy(run, { id: 'lock@3,4' }, []);
         expect(rejected[0].option).toMatch(/^press /);
-        expect(rejected[0].why).toMatch(/KILL_ARM_POLICY/);
+        expect(rejected[0].why).toMatch(/KILL_ARM_POLICY\.IceTrap` is "refused"/);
         expect(rejected.at(-1).option).toBe('kill-by-ceiling');
     });
 });
@@ -795,8 +816,13 @@ describe('the strategy catalog seam (slice 3 extends, never restructures)', () =
         // real verb — `botDriverV2.runFire` — and no solver executor), so the
         // claim "a strategy may be named by the table and absent from the
         // registry" still has something that can make it false.
+        //
+        // ⛓⛓ SEEDLING FIDELITY FRONTIER3 ADDED `bait` — `solid:crusher`'s verb
+        // (`crusher.CRUSHER_VERBS`), driven only as R5's hand-searched
+        // choreographies and never as a solver executor; L42's six-bait pursuit
+        // (`r5Totem.L42_PART4`) is the room that asks for it.
         const pending = [...selected].filter((v) => !STRATEGY_EXECUTORS[v]).sort();
-        expect(pending).toEqual(['wand']);
+        expect(pending).toEqual(['bait', 'wand']);
     });
 });
 
@@ -928,23 +954,25 @@ describe('the shove scan\'s off-the-map bound — units, measured', () => {
         expect(run.world.world.height).toBeGreaterThan(run.world.height);
     });
 
-    it('⛓ the derived second shove SINKS the block — the last resort, reached by exhaustion', () => {
+    /**
+     * ⛓ F4: this row measured the derived second shove's last-resort sink on
+     * L8's UNDECLARED pass, where `sandtrap@96,80` never died in the model and
+     * the second block was a frontier obstacle. The run now removes the body on
+     * t248 (the game's tick), the walk pushes the block along, and no room on
+     * the map reaches the sink any more: a bounded vacuity, named in the F4
+     * report. What remains measurable is the shape below.
+     */
+    it('⛓ F4: undeclared, L8 derives NO second shove — the walk pushes the block once the sandtrap is gone', () => {
         const { run, committed } = runFromCommitted('r8-solve-8', {
             persistence: [{ level: 5, tag: 0 }],
         });
-        let refusal = null;
-        try {
-            solveSegment({
-                run, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
-                name: 'probe-l8-sink', boot: committed.boot,
-            });
-        } catch (e) { refusal = e; }
-        const shoves = refusal.rows.filter((r) => r.strategy.verb === 'shove');
-        const second = shoves.find((r) => r.obstacle.id === 'pushableblock@96,112');
-        // ⛔ Before the units fix this read `{ dir: 'S', k: 6, destroys: false }`
-        // — a destination six tiles below a block that never moved.
-        expect(second.strategy).toMatchObject({ dir: 'W', destroys: true });
-        expect(second.strategy.to).toEqual({ tx: 5, ty: 7 });
+        const out = solveSegment({
+            run, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
+            name: 'probe-l8-sink', boot: committed.boot,
+        });
+        expect(out.trace.rows.some((r) => r.strategy.verb === 'shove'
+            && r.obstacle.id === 'pushableblock@96,112')).toBe(false);
+        expect(run.level).toBe(9);
     });
 });
 
@@ -1108,19 +1136,33 @@ describe('⚖ slice 10: `SolverRefusal` carries the danger record', () => {
     /**
      * ⛔ NON-VACUOUS: the refusal must carry a POSITIVE population, or the
      * test would pass just as well against a field nobody ever filled. The
-     * driven case is the route's own step 18 — L16, whose CLIMB reaches every
-     * rung of the ladder and refuses at the top (`refuse()` inside
-     * `climbLadder`, which is a closure arm and therefore one that CAN see
-     * the recorder). Its boot is the survey's staged construction: the
-     * campaign's own post-sword block re-pointed at the room's arrival.
+     * driven case is L16, whose CLIMB reaches every rung of the ladder and
+     * refuses at the top (`refuse()` inside `climbLadder`, which is a closure
+     * arm and therefore one that CAN see the recorder).
+     *
+     * ⛓ R9 SLICE L16 MOVED IT: this was route step 18 from the campaign's
+     * POST-sword block, and the rope's PULL now SOLVES that room. The same
+     * arrival from the PRE-sword block (`r8-solve-10`'s — the campaign's own
+     * state before L10), aiming at the L17 stairs under the lanes, still climbs
+     * AVOID → TIME → BAIT → KILL and refuses at the top: no sword means no
+     * press arm for the bobs and no swing at the rope.
+     *
+     * ⛓ FIDELITY L14 (the DETOUR rung) added a fifth rung to this climb, and
+     * its search is the whole cost of this refusal (~10-14 s alone, 34-42 s on a
+     * loaded box, against the 60 s test budget, three times). These rows are
+     * about the refusal's DANGER RECORD, not about DETOUR (`fidelityL14` and
+     * `solverDeadline` own that), so they bound the rung with its own deadline
+     * site: the climb still refuses EXHAUSTED by name, now with the ⏱ clause,
+     * and the record still carries every query the earlier rungs asked.
      */
     const L16_BOOT = { level: 16, x: 32, y: 64 };
     const refuseInL16 = () => {
-        const { run } = runFromCommitted('r8-solve-11', { boot: { ...L16_BOOT } });
+        const { run } = runFromCommitted('r8-solve-10', { boot: { ...L16_BOOT } });
         try {
             solveSegment({
-                run, goals: [{ kind: 'reach-exit', exit: { x: 352, y: 80 } }],
+                run, goals: [{ kind: 'reach-exit', exit: { x: 112, y: 64 } }],
                 name: 'slice10-danger-on-refusal', boot: { ...L16_BOOT },
+                shouldStop: (site) => site === 'detour',
             });
         } catch (e) { return e; }
         return null;
@@ -1843,7 +1885,13 @@ describe('R9 slice 12c: the DASH, MODELLED — the oracle steps it and the polic
         for (const row of yielded) expect(row.plannedSkipped.why).toMatch(/NOT CERTIFIED/);
         // ⛓ …and the BODY-GATED arm still refuses every dash it is offered,
         // which is the retirement being non-vacuous on the same fixture.
-        expect(r.policy.dashRefusals).toHaveLength(11);
+        // ⛓ SEEDLING FIDELITY DASHFLIP: 11 -> 22, measured (the reading, not
+        // traced: a dash now ends one tick sooner, the game's four tests, so the
+        // opportunistic arm is offered on more ticks). Every offer is still
+        // refused, and the zero hits above did not move.
+        // ⛓ fidelity FLIP14: 22 -> 27 with `strikeIframeLapse` ON (⚖ the wave-14 flip, user 2026-10-12): a press is now
+        // admitted while a body's i-frame lapses inside its window, so the walk differs and the arm is offered more ticks.
+        expect(r.policy.dashRefusals).toHaveLength(27);
         for (const row of r.policy.dashRefusals) {
             expect(row.dashRefused.opportunistic).toBe(true);
         }
@@ -1873,24 +1921,38 @@ describe('R9 slice 12c: the DASH, MODELLED — the oracle steps it and the polic
      */
     it('⛓ …and at §23b.3\'s stance the certification still TAKES dashes — it is not a blanket '
         + 'no, and the stand is HIT ONCE in 400 ticks', () => {
-        const run = stance();
-        expect({ x: run.state.x, y: run.state.y }).toEqual({ x: 88, y: 72 });
-        const policy = policyFor(true, dashChainPlan(430));
-        for (let t = 0; t < 400; t += 1) {
-            const d = policy.decide(run.state, run.strikeBodies, run.ticksCompleted,
-                new Set(), { slash: run.slashInfo });
-            run.advance(d.held);
-        }
+        const stand400 = () => {
+            const run = stance();
+            expect({ x: run.state.x, y: run.state.y }).toEqual({ x: 88, y: 72 });
+            const policy = policyFor(true, dashChainPlan(430));
+            for (let t = 0; t < 400; t += 1) {
+                const d = policy.decide(run.state, run.strikeBodies, run.ticksCompleted,
+                    new Set(), { slash: run.slashInfo });
+                run.advance(d.held);
+            }
+            return { run, policy };
+        };
         // ⛓ R9 slice 12e″ — RE-DERIVED under the deferred impulse: 44 -> 45
         // dashes, 62 -> 63 planned presses, 15 -> 14 yields. ⛔ THE HIT IS
         // STILL THERE, and that is what keeps this row non-vacuous: the
         // certification is not a blanket refusal wearing a `why`, and it is
         // not a blanket permission either.
-        expect(policy.dashes).toBe(45);
-        expect(run.dashes.length).toBe(45);
-        expect(policy.plannedPresses).toHaveLength(63);
-        expect(policy.plannedSkipped).toHaveLength(14);
-        expect(run.playerHits).toHaveLength(1);
+        // ⛓ fidelity FLIP14 — that measurement is the pre-flip strike gate's, kept as the control (`strikeIframeLapse` OFF).
+        const off = withContactFidelity({ strikeIframeLapse: false }, stand400);
+        expect(off.policy.dashes).toBe(45);
+        expect(off.run.dashes.length).toBe(45);
+        expect(off.policy.plannedPresses).toHaveLength(63);
+        expect(off.policy.plannedSkipped).toHaveLength(14);
+        expect(off.run.playerHits).toHaveLength(1);
+        // ⛓ fidelity FLIP14 — ON (⚖ the wave-14 flip, user 2026-10-12) a press lands while a body's i-frame lapses, the
+        // bodies die sooner and the stand is NOT hit: 55 dashes, 69 planned presses, 5 yields. The yields keep the
+        // "not a blanket permission" half; the dashes keep the "not a blanket refusal" half.
+        const { run, policy } = stand400();
+        expect(policy.dashes).toBe(55);
+        expect(run.dashes.length).toBe(55);
+        expect(policy.plannedPresses).toHaveLength(69);
+        expect(policy.plannedSkipped).toHaveLength(5);
+        expect(run.playerHits).toHaveLength(0);
     });
 
     /**
@@ -1918,7 +1980,10 @@ describe('R9 slice 12c: the DASH, MODELLED — the oracle steps it and the polic
         const swallowed = policy.trace.filter((r) => r.pressWouldBe === 'swallowed');
         // ⛓ NON-VACUOUS: the branch is reached, and reached often.
         // ⛓ R9 slice 12e″: 64 -> 68, the same re-pricing as the rows above.
-        expect(swallowed.length).toBe(68);
+        // ⛓ SEEDLING FIDELITY DASHFLIP: 68 -> 51, measured (the reading: a dash's
+        // animation is the game's four ticks now, so one tick fewer per dash lies
+        // inside it for a press to be swallowed on).
+        expect(swallowed.length).toBe(51);
         for (const r of swallowed) {
             expect(r.decision).toBe('none');
             expect(r.why).toMatch(/No window opens/);
@@ -2473,7 +2538,9 @@ describe('R9 slice 12b′: the DERIVED STANCE — scored, iterative, refuses by 
         // SCORE picks a different cell; the claim below — out of leash from
         // the walk, inside it from the stance — is what the row is about and
         // is untouched.
-        expect(stance).toEqual({ x: 40, y: 56 });
+        // ⛓ fidelity FLIP14 — (40,56)/115/193 before the wave-14 flip (⚖ user 2026-10-12): with `strikeIframeLapse` ON the
+        // forecast's presses land while i-frames lapse, the kill ticks move, and the score picks (40,24). The claim is untouched.
+        expect(stance).toEqual({ x: 40, y: 24 });
         expect(stance).not.toEqual({ x: run.state.x, y: run.state.y });
 
         const body = run.strikeBodies.find((b) => b.id === 'bob@32,32');
@@ -2488,8 +2555,8 @@ describe('R9 slice 12b′: the DERIVED STANCE — scored, iterative, refuses by 
         expect(dist(stance, centre)).toBeLessThanOrEqual(leash);
         // ⛓ R9 slice 12c‴ — 109/202 at 12c″'s head; the cured preview re-scored
         // the scan and the stance moved with it (see the note above).
-        expect(ticks).toBe(115);
-        expect(why).toMatch(/dies at tick 193/);
+        expect(ticks).toBe(106);
+        expect(why).toMatch(/dies at tick 234/);
     });
 
     /**
@@ -2519,10 +2586,12 @@ describe('R9 slice 12b′: the DERIVED STANCE — scored, iterative, refuses by 
         const { run, stance, why, ticks } = derive('bob@64,64');
         // ⛓ R9 slice 12c‴ — (56,88)/115/182 at 12c″'s head. The cured preview
         // re-scored the scan; the CLAIM is the shape below, not the cell.
-        expect(stance).toEqual({ x: 72, y: 88 });
-        expect(ticks).toBe(109);
-        expect(why).toMatch(/16.0 px away, inside its 80 px leash, so it CHASES/);
-        expect(why).toMatch(/dies at tick 170/);
+        // ⛓ fidelity FLIP14 — (72,88)/109/16.0 px/170 before the wave-14 flip (⚖ user 2026-10-12, `strikeIframeLapse` ON):
+        // the lapse-admitted presses re-score the scan; the stance now also clears `bob@96,48` with it.
+        expect(stance).toEqual({ x: 88, y: 40 });
+        expect(ticks).toBe(190);
+        expect(why).toMatch(/35.8 px away, inside its 80 px leash, so it CHASES/);
+        expect(why).toMatch(/dies at tick 241/);
         expect(why).toMatch(/NO body reaches the player at any tick of either half/);
         // ⛓ AND IT IS THE SAME BODY THAT REFUSED: out of press reach from the
         // walk, which is why a stance was needed at all.
@@ -2552,12 +2621,16 @@ describe('R9 slice 12b′: the DERIVED STANCE — scored, iterative, refuses by 
      */
     it('⛓ takes the BEST stance, not the first viable one — and carries the runners-up', () => {
         const { run, stance, runnersUp, clears, ticks } = derive('bob@176,112');
-        expect(stance).toEqual({ x: 168, y: 120 });
+        // ⛓ fidelity FLIP14 — (168,120), all three runners-up nearer, before the wave-14 flip (⚖ user 2026-10-12,
+        // `strikeIframeLapse` ON). The winner is now (184,104), 35.8 px away, and ONE runner-up, (168,104) at 32.0 px,
+        // is nearer: the scan's nearest qualifying cell is still not the winner, which is the claim — "every" was
+        // the sharpness the old measurement allowed, not the claim.
+        expect(stance).toEqual({ x: 184, y: 104 });
         expect(runnersUp.length).toBeGreaterThan(0);
         const nearer = runnersUp.filter((r) => dist(run.state, r) < dist(run.state, stance));
-        // ⛔ EVERY runner-up is nearer, so a first-viable pick could not have
-        // produced this winner under any tie-break.
-        expect(nearer.length).toBe(runnersUp.length);
+        // ⛔ A runner-up is nearer, so a first-viable pick (the nearest qualifying
+        // cell) could not have produced this winner under any tie-break.
+        expect(nearer.map((r) => ({ x: r.x, y: r.y }))).toEqual([{ x: 168, y: 104 }]);
         // …and every runner-up's kill is LATER than the winner's whole dwell,
         // which is what the score says and what a distance order cannot.
         for (const r of runnersUp) expect(r.deathAt).toBeGreaterThan(ticks);
@@ -2586,8 +2659,10 @@ describe('R9 slice 12b′: the DERIVED STANCE — scored, iterative, refuses by 
         // re-scored every one of them. THREE are above the formula and one is
         // below, so the difference is still not a margin anybody could have
         // added — which is the row's actual claim.
+        // ⛓ fidelity FLIP14 — 115/126/105/120 before the wave-14 flip (⚖ user 2026-10-12, `strikeIframeLapse` ON):
+        // two above the formula and two below now; the claim (the bound is the forecast's) is unchanged.
         const bounds = {
-            'bob@32,32': 115, 'bob@128,64': 126, 'bob@96,48': 105, 'bob@176,112': 120,
+            'bob@32,32': 106, 'bob@128,64': 125, 'bob@96,48': 101, 'bob@176,112': 116,
         };
         for (const [id, want] of Object.entries(bounds)) {
             expect(derive(id).ticks).toBe(want);
@@ -3097,10 +3172,15 @@ describe('R9 slice 12c′: the PLANNER dashes toward the exit', () => {
          * relies on. `null` and `0` are NOT absent and must still fail.
          */
         for (const bad of ['nome', 'ALL', '', null, 0]) {
-            expect(() => strikePolicyFor({ inventory: { hasSword: true }, strikeBodies: [] },
+            expect(() => strikePolicyFor({
+                inventory: { hasSword: true }, strikeBodies: [],
+                // ⛓ ENGINE-PREP C4 (and C3): the family reads these through the queries
+                progress(field) { return this[field]; },
+                entities(family) { return this[family]; },
+            },
                 { dashMode: bad })).toThrow(/is not a dash mode/);
         }
-        expect(strikePolicyFor({ inventory: { hasSword: false } },
+        expect(strikePolicyFor({ inventory: { hasSword: false }, progress(field) { return this[field]; } },
             { dashMode: undefined })).toBe(null);
         // ⛓ and the message names the three states, so the fix is in the error.
         expect(() => dashPrefixesFor('nome')).toThrow(/none \| full \| all/);
@@ -3299,6 +3379,33 @@ describe('R9 12d″: the touch lean is the mechanism OWN probe', () => {
         const run = at(168.12, 24.44);
         expect(() => STRATEGY_EXECUTORS.touch(run, [], order(run, { tag: 'lock' }),
             { what: 'fixture' })).toThrow(/is a `lock`, and .*carries no PROBE for that class/s);
+    });
+});
+
+/**
+ * ⛓ R9 SLICE L16 — **A MISSING SHIELD IS A REFUSAL ABOUT THE LEVEL, NOT A
+ * THROW.** The parallel elements slice's W0 measured `execTouch`'s
+ * `held: false` arm raising a `SolverBotError` (with `undefined` where the
+ * lock's id belonged), which `procgenOracle.solve` re-throws, so a generated
+ * room's without-shield arm graded WEAK and `require: ['hasShield']` could
+ * never be met. The corridor is `r8-d2-20`'s own: its boot holds no shield,
+ * and the way out to L13 crosses `shieldlocknorm@176,16`.
+ */
+describe('R9 L16: a touch lock without its item REFUSES by name', () => {
+    it('⛓ r8-d2-20\'s boot, straight for the L13 exit: a SolverRefusal naming Player.hasShield', () => {
+        const tape = loadTape('r8-d2-20');
+        const run = createRunForStaging(stagingFromTape(tape), levelSource);
+        expect(run.inventory.hasShield).toBe(false);
+        const exit = levelSource(20).entities.find((e) => Number(e.attrs?.to) === 13
+            && ['stairsup', 'stairsdown', 'teleporter'].includes(e.type));
+        let err = null;
+        try {
+            solveSegment({ run, goals: [{ kind: 'reach-exit', exit: { x: exit.x, y: exit.y } }],
+                name: 'l16-touch-refusal', boot: tape.boot });
+        } catch (e) { err = e; }
+        expect(err).toBeInstanceOf(SolverRefusal);
+        expect(err.message).toMatch(/touch: shieldlocknorm@176,16 needs `Player\.hasShield`/);
+        expect(err.obstacle).toEqual({ kind: 'solid', id: 'shieldlocknorm@176,16' });
     });
 });
 
@@ -3530,14 +3637,21 @@ describe('R9 slice 12d′: ⚖ 47 — the fade is spent walking, and the wait is
      * segment boots, which is what puts the last strike near the lock and makes
      * the walk shorter than the fade. The wait is then the remainder and
      * nothing else: `clearTick − arrivedAt`, exactly.
+     *
+     * ⛓ SEEDLING SWIM U6 (D3) — the boot moved (128,112) → (120,112), one tile
+     * west. With `stepToward` scoring the diagonals, (128,112) walks into the
+     * step-out wall (*"There is no step out."* at (88.22,34.57): a dash press
+     * lands, the body rebounds off the wall at +5.12 px/tick, and every key set
+     * meets it). (120,112) keeps the property this row is about: it arrives at
+     * 331, clears at 406 and waits 75 (measured; 410 t, zero hits).
      */
     it('⛓ a walk that beats the fade waits the ARITHMETIC remainder, not a margin', () => {
-        const { run } = runFromCommitted('r8-solve-18', { boot: { level: 18, x: 128, y: 112 } });
+        const { run } = runFromCommitted('r8-solve-18', { boot: { level: 18, x: 120, y: 112 } });
         const L18 = levelSource(18);
         const exit = (L18.entities ?? []).find((e) => Number(e.attrs?.to) === 19);
         const out = solveSegment({
             run, goals: [{ kind: 'reach-exit', exit: { x: exit.x, y: exit.y } }],
-            name: 'L18 from the lock\'s own chamber', boot: { level: 18, x: 128, y: 112 },
+            name: 'L18 from the lock\'s own chamber', boot: { level: 18, x: 120, y: 112 },
             economies: true,
         });
         const kill = out.records.find((r) => r.verb === 'kill');

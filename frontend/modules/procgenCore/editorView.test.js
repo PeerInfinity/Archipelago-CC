@@ -1,7 +1,7 @@
 /**
  * ⛓⛓⛓ **THE EDITOR VIEW, AGAINST A TOY SUBSTRATE AND A HAND-BUILT DOM.**
  *
- * EDITOR v3 arc, slice A2 (`NewDocs/plans/seedling-editor-v3.md` §10). Two
+ * EDITOR v3 arc, slice A2 (the EDITOR v3 plan §10). Two
  * things are hand-built here and each for its own reason:
  *
  *  · **the toy substrate** — the same discipline `editCore.test.js` follows: a
@@ -25,7 +25,10 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalJson, createEditSession, describeOps } from './editCore.js';
 import { createLifetime } from './pageLifetime.js';
-import { EditorViewError, SHAPE_KINDS, TOOLS, assertShape, mountEditorView } from './editorView.js';
+import {
+    EDIT_TOOLS, EditorViewError, PASTE_MODES, SHAPE_KINDS, TOOLS, assertShape, mountEditorView,
+} from './editorView.js';
+import { FakeElement } from './fakeEditorDom.testkit.js';
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓ THE TOY SUBSTRATE — `editCore.test.js`'s, in the smallest form this
@@ -1092,5 +1095,190 @@ describe('⛔ the view test imports nothing substrate-side', () => {
     it('the scan is not vacuous', () => {
         expect(specifiers).toContain('./editorView.js');
         expect(BINDING.test('../mazeRoom/mazeEditAdapter.js')).toBe(true);
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ EDITOR TOOLS B1 — FILL · CLEAR · MOVE AND THE PASTE MODE, OPT-IN
+ * ══════════════════════════════════════════════════════════════════════ */
+
+describe('⛓⛓⛓ the SHARED tools are opt-in, named by id among the page\'s own (editor tools B1)', () => {
+    const fakeDoc = { createElement: (t) => new FakeElement(t) };
+    const select = () => new FakeElement('select');
+
+    /** MUTANT: append the shared tools after the page's — the table's order (and so every button) moves. */
+    it('⛓ a STRING in `tools` mounts that shared tool, IN THE PAGE\'S ORDER, with E1\'s label and key', () => {
+        const t = harness({
+            tools: [EDIT_TOOLS.FILL, { id: 'mine', label: 'MINE', key: 'q', at: () => {} }, EDIT_TOOLS.MOVE],
+        });
+        expect(t.view.commands.map((r) => [r.id, r.label, r.key])).toEqual([
+            ...Object.values(TOOLS).map((id) => [id, expect.any(String), expect.any(String)]),
+            ['fill', 'FILL a rectangle', 'l'],
+            ['mine', 'MINE', 'q'],
+            ['move', 'MOVE the selection', 'm'],
+            ['escape', 'CLEAR the armed tool', 'Escape'],
+        ]);
+        t.keyTarget.dispatch('keydown', { key: 'l' });
+        expect(t.view.tool).toBe(EDIT_TOOLS.FILL);
+    });
+
+    it('⛔ an unknown shared-tool name refuses BY NAME at mount', () => {
+        expect(() => harness({ tools: ['spray'] })).toThrow(/"spray" is not one of \[fill, clear, move\]/);
+    });
+
+    /** MUTANT: mount the selects or the tools by default — the maze's table and its keys grow. */
+    it('⛓ with none named nothing moved: the four, Escape, no `l`/`x`/`m`, no paste mode', () => {
+        const t = harness();
+        expect(t.view.commands.map((r) => r.id)).toEqual([...Object.values(TOOLS), 'escape']);
+        expect(['l', 'x', 'm'].some((k) => t.view.keys.has(k))).toBe(false);
+        expect(t.view.pasteMode).toBe(null);
+        expect(t.view.clipSpent).toBe(false);
+    });
+
+    /** MUTANT: FILL with a target in hand builds per cell — `ops()` grows by the cell count, not by 1. */
+    it('⛓ FILL is two clicks and ONE group; the corner is drawn AFTER the page\'s shapes', () => {
+        const t = harness({ tools: [EDIT_TOOLS.FILL], shapes: () => [{ kind: 'rect', x: 5, y: 4, w: 1, h: 1 }] });
+        t.view.setTool(EDIT_TOOLS.FILL);
+        t.click(0, 0);
+        expect(t.last().text).toBe('FILL corner 1 at (0,0) — click the opposite corner');
+        expect(t.painted[t.painted.length - 1].map((s) => [s.x, s.y])).toEqual([[5, 4], [0, 0]]);
+        t.click(2, 1);
+        expect(t.session.ops()).toHaveLength(1);
+        expect(t.session.ops()[0].ops).toHaveLength(12);   // 6 cells × the target's two fields
+        expect(toyAdapter.readCell(t.session.record(), 2, 1).tile).toBe('b');
+    });
+
+    it('⛓ FILL with no target says the PAGE\'s sentence, or this file\'s own when it gave none', () => {
+        const own = harness({ tools: [EDIT_TOOLS.FILL], floodTarget: () => null });
+        own.view.setTool(EDIT_TOOLS.FILL);
+        own.click(0, 0); own.click(1, 1);
+        expect(own.last()).toEqual({ text: 'FILL has no target — the page\'s palette selection does not name one', bad: true });
+        const page = harness({ tools: [EDIT_TOOLS.FILL], floodTarget: () => null, editTools: { fillRefusal: 'pick a brush' } });
+        page.view.setTool(EDIT_TOOLS.FILL);
+        page.click(0, 0); page.click(1, 1);
+        expect(page.last()).toEqual({ text: 'pick a brush', bad: true });
+        expect(page.session.ops()).toEqual([]);
+    });
+
+    it('⛓ `isRefusal` names the page\'s own refusal class; anything else is RETHROWN as a defect', () => {
+        class PageRefusal extends Error {}
+        const boom = (cls) => () => { throw new cls('the record says no'); };
+        const t = harness({ tools: [EDIT_TOOLS.FILL], floodTarget: boom(PageRefusal), editTools: { isRefusal: (e) => e instanceof PageRefusal } });
+        t.view.setTool(EDIT_TOOLS.FILL);
+        t.click(0, 0); t.click(1, 1);
+        expect(t.last()).toEqual({ text: 'the record says no', bad: true });
+        const u = harness({ tools: [EDIT_TOOLS.FILL], floodTarget: boom(TypeError) });
+        u.view.setTool(EDIT_TOOLS.FILL);
+        u.click(0, 0);
+        expect(() => u.click(1, 1)).toThrow(TypeError);
+    });
+
+
+
+    /*
+     * ⛓⛓ editor-corner-reset — A CORNER BELONGS TO THE TOOL THAT SET IT. Before it, FILL and CLEAR
+     * shared one corner across a switch: `l`, click, `x`, click CLEARED a rectangle from FILL's corner.
+     * MUTANT (each row below is red under it): `setTool` drops the corner only when the new tool is
+     * neither FILL nor CLEAR (the B1 clause, which lived in `changed()`).
+     */
+    const shared = () => harness({ tools: [EDIT_TOOLS.FILL, EDIT_TOOLS.CLEAR, EDIT_TOOLS.MOVE] });
+    it('⛓ FILL → CLEAR: FILL\'s corner is gone, and CLEAR\'s first click is a NEW corner 1', () => {
+        const t = shared();
+        t.view.setTool(EDIT_TOOLS.FILL); t.click(1, 1);
+        t.view.setTool(EDIT_TOOLS.CLEAR); t.click(3, 2);
+        expect(t.last()).toEqual({ text: 'CLEAR corner 1 at (3,2) — click the opposite corner', bad: false });
+        expect(t.session.ops()).toEqual([]);
+    });
+    it('⛓ CLEAR → FILL: CLEAR\'s corner is gone, and FILL\'s first click is a NEW corner 1, applying nothing', () => {
+        const t = shared();
+        t.view.setTool(EDIT_TOOLS.CLEAR); t.click(1, 1);
+        t.view.setTool(EDIT_TOOLS.FILL); t.click(3, 2);
+        expect(t.last()).toEqual({ text: 'FILL corner 1 at (3,2) — click the opposite corner', bad: false });
+        expect(t.session.ops()).toEqual([]);
+        t.click(4, 3);   // ⛓ and the rectangle it then makes starts at ITS corner, not CLEAR's
+        expect(t.last().text).toBe('fill 2x2 at (3,2) (8 op(s))');
+    });
+    it('⛓ a corner does not come back on a round trip: X → any other tool → X starts at corner 1', () => {
+        const all = [...Object.values(TOOLS), EDIT_TOOLS.FILL, EDIT_TOOLS.CLEAR, EDIT_TOOLS.MOVE];
+        for (const from of [EDIT_TOOLS.FILL, EDIT_TOOLS.CLEAR]) {
+            for (const to of all.filter((x) => x !== from)) {
+                const t = shared();
+                t.view.setTool(from); t.click(1, 1);
+                t.view.setTool(to); t.view.setTool(from); t.click(3, 2);
+                expect(t.last().text, `${from} → ${to} → ${from}`)
+                    .toBe(`${from.toUpperCase()} corner 1 at (3,2) — click the opposite corner`);
+            }
+        }
+    });
+    /**
+     * ⛓ Re-arming the SAME tool is not a switch: the corner stays, as a LINK/NODE pick does on the
+     * Seedling page. MUTANT: drop the corner on every change of a pending corner — red here.
+     */
+    it('⛓ FILL → FILL keeps the corner: the second click completes the rectangle', () => {
+        const t = shared();
+        t.view.setTool(EDIT_TOOLS.FILL); t.click(1, 1);
+        t.view.setTool(EDIT_TOOLS.FILL); t.click(3, 2);
+        expect(t.last().text).toBe('fill 3x2 at (1,1) (12 op(s))');
+    });
+
+    /** MUTANT: drop the corner reset from `setTool` — the switch's own repaint still draws the corner. */
+    it('⛓ a FILL corner dies with its tool, and the switch\'s own repaint no longer draws it', () => {
+        const t = harness({ tools: [EDIT_TOOLS.FILL] });
+        t.view.setTool(EDIT_TOOLS.FILL);
+        t.click(0, 0);
+        t.view.setTool(TOOLS.RECT);
+        // ⛓ editor-corner-reset: B1 kept E1's order, and this repaint still showed the dead corner
+        expect(t.painted[t.painted.length - 1]).toEqual([]);
+        t.view.repaint();
+        expect(t.painted[t.painted.length - 1]).toEqual([]);
+    });
+    /** MUTANT: as above — red at FILL → CLEAR, the case the user hit. */
+    it('⛓ FILL → CLEAR: the switch draws no corner; re-arming FILL still draws FILL\'s', () => {
+        const t = shared();
+        t.view.setTool(EDIT_TOOLS.FILL); t.click(1, 1);
+        t.view.setTool(EDIT_TOOLS.FILL);
+        expect(t.painted[t.painted.length - 1]).toEqual([{ kind: 'rect', x: 1, y: 1, w: 1, h: 1 }]);
+        t.view.setTool(EDIT_TOOLS.CLEAR);
+        expect(t.painted[t.painted.length - 1]).toEqual([]);
+    });
+
+    it('⛓ the PASTE MODE select is filled with PASTE_MODES at `add`; at `replace` the paste carries it', () => {
+        const pasteMode = select();
+        const t = harness({ tools: [EDIT_TOOLS.MOVE], editTools: { pasteMode }, doc: fakeDoc });
+        expect(pasteMode.options.map((o) => [o.value, o.textContent])).toEqual([
+            ['add', 'ADD to the cell (the default)'], ['replace', 'REPLACE the cell'],
+        ]);
+        expect(PASTE_MODES).toEqual(['add', 'replace']);
+        expect(t.view.pasteMode).toBe('add');
+        t.view.setTool(TOOLS.BRUSH); t.click(0, 0);
+        t.view.setTool(TOOLS.RECT); t.click(0, 0); t.click(0, 0);
+        pasteMode.value = 'replace';
+        t.view.setTool(TOOLS.PASTE); t.click(3, 3);
+        // ⛓ the toy adapter has no `clearOps`, so the core's REPLACE refusal is the proof `replace` arrived
+        expect(t.last().text).toMatch(/declares no `clearOps`, so a REPLACE paste cannot be built/);
+        pasteMode.value = 'add';
+        t.click(3, 3);
+        expect(t.session.ops()).toHaveLength(2);
+    });
+
+    it('⛓ CLEAR\'s scope select is the descriptor\'s fields, refilled on request, keeping a pick that still exists', () => {
+        const clearWhat = select();
+        const t = harness({ tools: [EDIT_TOOLS.CLEAR], editTools: { clearWhat }, doc: fakeDoc });
+        expect(clearWhat.options.map((o) => o.value)).toEqual(['', 'tile', 'entity']);
+        clearWhat.value = 'entity';
+        t.view.refreshEditTools();
+        expect(clearWhat.value).toBe('entity');
+        t.view.setTool(EDIT_TOOLS.CLEAR); t.click(0, 0); t.click(1, 1);
+        expect(t.last().text).toMatch(/declares no `clearOps`, so a CLEAR cannot be built/);
+    });
+
+    it('⛓ MOVE refuses with nothing selected, by name', () => {
+        const t = harness({ tools: [EDIT_TOOLS.MOVE] });
+        t.view.setTool(EDIT_TOOLS.MOVE);
+        t.click(1, 1);
+        expect(t.last()).toEqual({
+            text: 'nothing to MOVE — arm RECT and click two opposite corners first; the selection is what moves',
+            bad: true,
+        });
     });
 });

@@ -58,6 +58,7 @@ import {
     playerBoxAt,
     resolveTerrainState,
     resolveTerrainState as getState,
+    deathRefusal,
     step,
     terrainProbeRect,
     updateTeleporters,
@@ -496,15 +497,31 @@ describe('the seams that must stay loud', () => {
         expect(clear.y).toBeLessThan(40);
     });
 
-    it('THROWS when two teleporters fire on the same tick', () => {
+    it('⛓ R2-swim D3(b): two BARE teleporters on one tick — the FIRST `.oel` placement wins', () => {
         // `FP.world =` only records a `_goto`, so the LAST teleporter to
-        // update wins — and that order is FlashPunk's prepend order, which
-        // this module deliberately does not transcribe. The player's box at
-        // the centre of (2,1) is [38,42)x[22,27), which reaches into both of
-        // these 16x16 volumes.
+        // update wins; `addUpdate` PREPENDS, so that is the FIRST placement
+        // (`r2-two-teleporters` is the game's word: L113's `(16,0)` beats
+        // `(32,0)`). The player's box at the centre of (2,1) is
+        // [38,42)x[22,27), which reaches into both of these 16x16 volumes.
         const w = world({
             entities: [
                 { type: 'teleporter', x: 32, y: 16, attrs: { to: 94, playerx: 0, playery: 0 } },
+                { type: 'teleporter', x: 32, y: 8, attrs: { to: 12, playerx: 0, playery: 0 } },
+            ],
+        });
+        const { x, y } = centre(2, 1);
+        const r = step({ x, y, vx: 0, vy: 0, terrain: 0 }, held(), { level: w });
+        expect(r.transition.to_level).toBe(94);
+        expect(r.transition.alsoFired).toEqual([1]);
+    });
+
+    it('THROWS when a STAIR fires on the same tick as a teleporter', () => {
+        // Stairs are added in their own `loadlevel` loops above the
+        // teleporters, and the world does not carry which of the two a stair
+        // is — so a mixed tick stays refused by name.
+        const w = world({
+            entities: [
+                { type: 'stairsdown', x: 32, y: 16, attrs: { to: 94, playerx: 0, playery: 0 } },
                 { type: 'teleporter', x: 32, y: 8, attrs: { to: 12, playerx: 0, playery: 0 } },
             ],
         });
@@ -849,6 +866,45 @@ describe('R1: the pit transport, hand-derived from Player.as', () => {
             { level: L83, noclip: true, noHazards: R1 }))
             .toThrow(/while a pit transport was in flight/);
     });
+
+    // ⛓⛓⛓ seedling fidelity DESCENT: the refusal above is the FALL-OUT's. A
+    // descent is the new Game's arrival, and `Teleporter.update` has no
+    // `fallFromCeiling` guard — so a door the descent crosses fires.
+    // (Game-witnessed: `fidelityDescent.test.js`.)
+    const descendOnto = (level, ctor) => {
+        let s = arriveFromFall(level, ctor);
+        const rows = [s];
+        for (let i = 0; i < 120 && s.fall && !s.transition; i += 1) {
+            s = step(s, new Set(['left', 'down']), { level, noclip: true, noHazards: R1 });
+            rows.push(s);
+        }
+        return rows;
+    };
+
+    it('a DESCENT landing on a door: latched by the arrival frame, released by the drop, FIRED on the way down', () => {
+        // Level 83's teleporter (32,64): a fall whose ctor IS that tile.
+        const door = L83.teleporters.findIndex((tp) => tp.x === 32 && tp.y === 64);
+        expect(door).toBeGreaterThanOrEqual(0);
+        const rows = descendOnto(L83, { x: 32, y: 64 });
+        expect([...rows[0].latched]).toEqual([door]);        // check() saw the CTOR position
+        expect(rows[1].latched.has(door)).toBe(false);       // 83 px up: released on the first update
+        const last = rows.at(-1);
+        expect(last.transition).toMatchObject({
+            kind: 'teleporter', from_level: 83, to_level: L83.teleporters[door].to, index: door,
+        });
+        expect(last.fall).toBeNull();                        // the door's arrival ends the fall
+        // the held keys did nothing: x never left the ctor column
+        expect(new Set(rows.map((r) => r.x))).toEqual(new Set([40]));
+    });
+
+    it('a DEACTIVATED door on the descent column neither fires nor stops the landing', () => {
+        const dead = Object.create(L83, {
+            teleporters: { value: L83.teleporters.map((tp) => ({ ...tp, deactivated: true })) },
+        });
+        const rows = descendOnto(dead, { x: 32, y: 64 });
+        expect(rows.some((r) => r.transition)).toBe(false);
+        expect(rows.at(-1).fall).toBeNull();                 // it landed (or bounced and landed)
+    });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -1076,22 +1132,33 @@ describe('R4: checkDrowning, and the timer that never resets', () => {
         expect(drownStep({ timer: 0.5, drowning: true }).dead).toBe(true);
     });
 
-    it('THROWS rather than modelling the death', () => {
-        // A death is a ROUTE failure, not a physics outcome to reproduce:
-        // an armed hazard is planner-forbidden floor. Naming it at the tick
-        // it happens is what turns "the recording diverged 2000 ticks later"
-        // into "leg 31 stood on lava".
+    it('⛓⛓⛓ R3-swim D2: the latch tick does not spin, the spiral stands still, and the twentieth spin is the DEATH', () => {
+        // `checkDrowning` is `if (drowning) drown(); else {…}` and `drown()`
+        // sets `dying`, which skips `super.update()`. The run reboots the
+        // death (`r3-drown`, `r3-lava` on the game); a PREVIEW refuses it
+        // with the old words (`deathRefusal`).
         const w = world({ rows: ['lava', 'lava', 'lava', 'lava'] });
         let s = {
             x: 40, y: 8, vx: 0, vy: 0, terrain: INITIAL_TERRAIN_STATE,
             hazard: INITIAL_HAZARD_FLAGS, drown: { timer: 0, drowning: false },
             latched: new Set(),
         };
-        expect(() => {
-            for (let i = 0; i < 40; i++) {
-                s = step(s, held(), { level: w, noclip: true, inventory: {}, ...PINNED });
-            }
-        }).toThrow(/DROWNED/);
+        const rows = [];
+        for (let i = 0; i < 40 && !s.death; i++) {
+            s = step(s, held('right'), { level: w, noclip: true, inventory: {}, ...PINNED });
+            rows.push(s);
+        }
+        const latch = rows.findIndex((r) => r.drown.drowning);
+        // The latch tick took no spin: its timer is the 0 it latched at.
+        expect(rows[latch].drown.timer).toBe(0);
+        expect(rows[latch + 1].drown.timer).toBe(9.5);
+        // Twenty spins, every one at the latch tick's position.
+        expect(rows.length - 1 - latch).toBe(20);
+        for (const r of rows.slice(latch + 1)) {
+            expect({ x: r.x, y: r.y }).toEqual({ x: rows[latch].x, y: rows[latch].y });
+        }
+        expect(s.death.source).toBe('lava');
+        expect(() => { throw deathRefusal(w, s, s.death); }).toThrow(/DROWNED/);
         // With the dark suit the same forty ticks are an ordinary slow walk.
         let safe = {
             x: 40, y: 8, vx: 0, vy: 0, terrain: INITIAL_TERRAIN_STATE,

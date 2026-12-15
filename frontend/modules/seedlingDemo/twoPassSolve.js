@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/twoPassSolve — THE TWO-PASS AUTHORING LOOP. R8 slice 4,
- * kickoff `NewDocs/plans/seedling-bot-r8-opus-kickoff.md` §12.10.3 (the
+ * the R8 kickoff §12.10.3 (the
  * machinery slice 3b named and refused to half-build) and §12.10.2 (the same
  * shape one oracle over).
  *
@@ -14,8 +14,10 @@
  *   L5  `lock@48,112` is `tset == -1`; three arrow kills take
  *       `Game.totalEnemies()` to zero, `checkEnemies()` arms the lock, and
  *       101 alpha steps later `turnOff()` writes `{5,0}`. The model COMPUTES
- *       the removal (`chaserKillLockOpens`) and `activators.opensOnTick`
- *       computes the fade — but it deliberately does not WRITE the flag
+ *       the removal (`chaserKillLockOpens`, the tick the last body leaves the
+ *       world — fidelity F1b) and `activators.opensOnTick` computes the fade,
+ *       declared as removal + 100 in the v9 `at` spelling — but it
+ *       deliberately does not WRITE the flag
  *       (§11.5: one writer per persistence slot).
  *   L8  two `SandTrap` bodies die to `arrowtrap@96,16`'s column. §11.4
  *       REFUSES to compute that death at all, so the model may not invent the
@@ -58,8 +60,14 @@
  * over: `passes` is returned and the caller states it.
  */
 
-import { PENDING_AT, PendingDeclaration, solveSegment } from './solverBot.js';
+import {
+    ESCAPE_CROSS_PASS_CACHE, HAMMER_FIGHT, HAMMER_FIGHT_FALLBACK, PENDING_AT, PendingDeclaration,
+    escapeCrossPassScope, fightFallbackRefused, isFightFallbackRefusal, solveSegment, withEscapeCrossPassScope,
+    withHammerFight,
+} from './solverBot.js';
 import { assertTwoPassPrefixAgrees } from './r8Acceptance.js';
+// ⛓ STRATEGY SWITCH r1 — the escape-cache scope's key for a `disable` list captured at entry.
+import { disableKeyOf } from './strategySwitch.js';
 
 export class TwoPassError extends Error {
     constructor(message) { super(message); this.name = 'TwoPassError'; }
@@ -135,6 +143,14 @@ export async function twoPassSolve({
      * byte-inert for every producer that does not pass one.
      */
     dashMode,
+    /**
+     * ⛓ STRATEGY SWITCH r1 — FORWARDED to every pass's `solveSegment`, never defaulted (absent: no key, no install).
+     * ⛔ CAPTURED AT ENTRY (hammer-2's option (a)): the passes all solve under this one list and the cross-pass escape
+     * cache is created under its key, so the disable scope is OUTSIDE the cache's; a pass under any other set refuses
+     * `STRATEGY_DISABLED_SCOPE_CHANGED`. The scope itself is synchronous, so it is installed per pass, never across
+     * the `gameTick` await.
+     */
+    disable,
 }) {
     if (typeof makeRun !== 'function') {
         fail('twoPassSolve needs `makeRun(persistence)` — a FRESH run per pass. Re-using '
@@ -154,6 +170,16 @@ export async function twoPassSolve({
      * produces any, whether it SOLVES or raises the next declaration.
      */
     let measured = null;
+    /**
+     * ⛓⛓⛓ HAMMER-PHASE XC — THE CROSS-PASS ESCAPE CACHE'S SCOPE IS THIS CALL (`ESCAPE_CROSS_PASS_CACHE`, OFF):
+     * created here, installed around each pass's synchronous solve (never across the `gameTick` await, so two loops
+     * interleaved by their awaits never share one), and serving only the runs this call's `makeRun` built. OFF:
+     * `null`, and `runFor` is `makeRun`.
+     */
+    const passDisable = disable === undefined ? undefined : Object.freeze([...disable]);
+    const escapeScope = ESCAPE_CROSS_PASS_CACHE.enabled
+        ? escapeCrossPassScope(passDisable === undefined ? undefined : { disabled: disableKeyOf(passDisable) }) : null;
+    const runFor = (rows) => (escapeScope === null ? makeRun(rows) : escapeScope.adopt(makeRun(rows)));
     /** Which (level, tag) has already been measured — the convergence guard. */
     const raisedTwice = new Map();
     const checkPrefix = (perTick, how) => {
@@ -170,8 +196,43 @@ export async function twoPassSolve({
     for (let pass = 1; pass <= MAX_PASSES; pass += 1) {
         let out = null;
         let raised = null;
+        const passRows = rows;
+        // ⛓ CRUSHER: `forkRun` lets a verb try a choreography on a fresh replay
+        // before committing it, and (HAMMER-PHASE B3) the fight fallback rewind the
+        // pass to a press kill's first tick (`solveSegment`'s docblock).
+        const solvePass = () => withEscapeCrossPassScope(escapeScope, () => solveSegment({ run: runFor(passRows),
+            goals, name, boot, dashMode, forkRun: () => runFor(passRows),
+            ...(passDisable === undefined ? {} : { disable: passDisable }) }));
         try {
-            out = solveSegment({ run: makeRun(rows), goals, name, boot, dashMode });
+            try {
+                out = solvePass();
+            } catch (e) {
+                /**
+                 * ⛓⛓ HAMMER-PHASE B3 — THE WHOLE-PASS RETRY, the fight fallback where no rewind answered
+                 * (`HAMMER_FIGHT_FALLBACK.mode === 'whole'`): a press-kill refusal re-solves this pass from a fresh
+                 * run with the fight on, once. Only a SOLVE (or the next declaration) replaces it; otherwise the
+                 * refusal stands, one sentence longer. Recorded as its own `passes` row.
+                 */
+                if (!(HAMMER_FIGHT_FALLBACK.enabled && !HAMMER_FIGHT.enabled && isFightFallbackRefusal(e))) throw e;
+                const row = { t: null, how: 'whole', refused: e.code };
+                try {
+                    out = withHammerFight(true, solvePass);
+                    row.verdict = 'solved';
+                } catch (e2) {
+                    if (e2 instanceof PendingDeclaration || e2?.undeclaredKillLock) {
+                        row.verdict = 'solved';
+                        row.raised = e2?.undeclaredKillLock ? 'undeclaredKillLock' : e2.name;
+                        passes.push({ pass, kind: 'fight-fallback', ...row });
+                        throw e2;
+                    }
+                    row.verdict = 'refused';
+                    row.retryRefused = e2?.code ?? e2?.name ?? 'Error';
+                    row.why = String(e2?.message ?? e2).split('\n')[0].slice(0, 240);
+                    passes.push({ pass, kind: 'fight-fallback', ...row });
+                    throw fightFallbackRefused(e, row);
+                }
+                passes.push({ pass, kind: 'fight-fallback', ...row });
+            }
         } catch (e) {
             /**
              * ⛓⛓⛓ THE DISCOVERY ARM. `levelRun` throws BY NAME when a chaser
@@ -203,7 +264,9 @@ export async function twoPassSolve({
         }
         if (out) {
             checkPrefix(out.perTick, 'the solving pass');
-            passes.push({ pass, kind: 'solve', ticks: out.perTick.length });
+            passes.push({ pass, kind: 'solve', ticks: out.perTick.length,
+                // ⛓ hammer-phase B3 — the press kills this pass redid by rewinding (only when the fallback ran)
+                ...(out.fightFallbacks ? { fightFallbacks: out.fightFallbacks.length } : {}) });
             log(`  pass ${pass}: SOLVED in ${out.perTick.length} ticks`);
             return {
                 out,

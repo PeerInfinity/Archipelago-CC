@@ -45,6 +45,7 @@ import {
     wireSphereWaves,
     placeSphereTreeItems,
     realiseSphereBatchGen,
+    yieldedWait,
     resolveSphereLibrarySources,
     resolveSphereAtlasSources,
     compactSphereTree,
@@ -55,10 +56,13 @@ import {
     stitchGrid,
     wallOffUnusedExits,
     rebuildEnvelopeFromRulesJson,
+    recordedConceptsOf,
     reRollSphereRegion,
     getRegionExits,
+    parentExitIdTowardChild,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { recordedContentOf } from './worldContent.js';
 import {
     planSpheres,
     computeItemSpheres,
@@ -79,10 +83,15 @@ import {
     deserializeEnvelope as deserializeEnvelopeGeneric,
     invalidateFromStep as invalidateFromStepGeneric,
     editsBehindStep as editsBehindStepGeneric,
+    FIELD_VISIBILITY,
+    envelopeSchema,
 } from './steppedPipeline.js';
 // Recorded layout edits — the op vocabulary + replay. This module supplies the
 // SPHERE binding (below); layoutEdits.js stays envelope-agnostic.
 import { deriveSphereRerollSeed, reRollCountFor } from './layoutEdits.js';
+import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { scheduleSphereIntroductions } from './sphereIntroductions.js';
 
 /** Step names in run order; index === the `completed` value the step yields. */
 export const SPHERE_STEPS = Object.freeze([
@@ -122,7 +131,6 @@ export function growConfigFrom(config, plan) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         consumableTileOpts: config.consumableTileOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
@@ -320,6 +328,10 @@ function stepTopology(env) {
 function stepItems(env) {
     for (const nd of env.nodes) nd.items = [];
     placeSphereTreeItems(env.plan, env.nodes);
+    // ⛓ ITEM INTRODUCTION — the planner's requests, after the deal and before ③ (`sphereIntroductions.js`).
+    scheduleSphereIntroductions(env.plan, env.nodes, {
+        regionParams: env.config.regionParams ?? {}, entryOf: (id) => substrateRegistry.get(id),
+    });
     env.tree = {
         nodes: env.nodes,
         substrateCounts: env.substrateCounts,
@@ -347,7 +359,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     const batchStart = env.grow?.grid ? (env.batchStart ?? 0) : 0;
     const {
         regionSize, itemLib = DEFAULT_ITEMS, obstacleLib = DEFAULT_OBSTACLES,
-        regionParams = {}, hazardOpts = null, consumableTileOpts = null,
+        regionParams = {}, consumableTileOpts = null,
     } = growConfig;
     const { teleporterMinGap = 2, assumeBidirectional = true } = growConfig.growthParams;
 
@@ -424,17 +436,17 @@ async function stepRegions(env, { onProgress = null } = {}) {
         itemLib,
         obstacleLib,
         regionParams,
-        hazardOpts,
         consumableTileOpts,
         assumeBidirectional,
         stats,
         librarySources: env.librarySources,
+        spherePlan: env.plan,
     });
     let r = gen.next();
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
 
@@ -476,7 +488,7 @@ function stepCompile(env) {
         seed: c.seed,
         itemLib: c.itemLib,
         startingItems,
-        lockedCanonicalItems: c.lockedCanonicalItems ?? [],
+        pinnedCanonicalItems: c.pinnedCanonicalItems ?? [],
         // A starting item is placed at no location, so the compiled pool
         // doesn't carry it — backfill its definition (ids 999↓ stay clear
         // of the compiled pool's upward numbering).
@@ -487,6 +499,8 @@ function stepCompile(env) {
         } : {}),
         enableLoopMode: c.enableLoopMode,
         regionXpEffect: c.regionXpEffect,
+        discoveryMode: c.discoveryMode ?? 'follow',
+        procgenParams: c.procgenParams ?? null,
         completionConditionItem: c.victoryItem,
         procgenMetadata: {
             driver: 'sphere-growth',
@@ -504,9 +518,18 @@ function stepCompile(env) {
             // Compact abstract tree (no grid) so a new sphere can be wired onto
             // this finished world straight from rules.json (Phase 4 append).
             ...(env.tree ? { sphere_tree: compactSphereTree(env.tree) } : {}),
+            // ⛓ T0b — the world's concept list, so a rebuild realises its
+            // appended gates as the concepts (omitted when it names none).
+            ...recordedConceptsOf(c.regionParams),
+            // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
+            ...recordedContentOf(c.regionParams),
         },
     });
     const oracleErrors = compareSpheresToPlan(computeItemSpheres(rulesJson), env.plan);
+    // The goal invariant (⚖ 2026-10-11): completion names an item some location
+    // holds — else the world could never be beaten.
+    const unplaced = unplacedGoalSentence(rulesJson);
+    if (unplaced) throw new Error(`sphere growth: ${unplaced}`);
     env.compile = { rulesJson, oracleErrors };
     env.completed = 5;
     return env;
@@ -627,8 +650,8 @@ export function deserializeEnvelope(obj) {
 /**
  * Produce a live, resumable envelope from EITHER shape a user can load (§2.3):
  *   • a serialized envelope (has a `config` block) → deserializeEnvelope;
- *   • a finalized sphere-growth rules.json (has `procgen_metadata`, no
- *     `config`) → rebuildEnvelopeFromRulesJson, which reconstructs an
+ *   • a finalized sphere-growth rules.json (has `procgen_metadata[opts.playerId ?? '1']`,
+ *     no `config`) → rebuildEnvelopeFromRulesJson, which reconstructs an
  *     append-ready envelope from sphere_tree/sphere_plan + preset_sidecars.
  *     This is what the APWorld Editor emits, so an edited world can be grown
  *     further without a saved envelope. Procedural substrates only — a zone
@@ -638,7 +661,7 @@ export function deserializeEnvelope(obj) {
  * Returns { env, fromRulesJson } so callers can label the source.
  */
 export function importSphereEnvelope(rawJson, opts = {}) {
-    const fromRulesJson = !rawJson?.config && !!rawJson?.procgen_metadata;
+    const fromRulesJson = !rawJson?.config && !!rawJson?.procgen_metadata?.[opts.playerId ?? '1'];
     const env = fromRulesJson
         ? rebuildEnvelopeFromRulesJson(rawJson, opts)
         : deserializeEnvelope(rawJson);
@@ -764,6 +787,7 @@ function sphereReRoll(env, edit) {
         regionSize: growConfig.regionSize,
         regionParams: growConfig.regionParams,
         assumeBidirectional: growConfig.growthParams?.assumeBidirectional ?? true,
+        spherePlan: env.plan,
     });
     return `Re-rolled "${node.region_id}" (#${edit.n})`;
 }
@@ -861,7 +885,41 @@ const STEP_OUTPUT_PRESENT = {
 // The sphere mode descriptor — the whole per-mode surface the harness needs.
 // nextStep is the batch-aware loop (nextSphereStep); everything else is the
 // step list, runners, presence probes, and the non-plain artifact codecs.
+/**
+ * ⛓ EVERY TOP-LEVEL FIELD a serialized sphere envelope may carry (§5au item
+ * 9; the contract is THE FIELDS in steppedPipeline.js). `step` is the first
+ * step that writes the field; the schema under `frontend/schema/envelopes/`
+ * is generated from this table.
+ */
+export const SPHERE_ENVELOPE_FIELDS = Object.freeze({
+    config: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'The resolved world config the steps run on (seed, regionSize, item pool, quotas, sphere count, …).' },
+    completed: { type: 'integer', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'Index into SPHERE_STEPS of the last step run; -1 = none.' },
+    edits: { type: 'array', visibility: FIELD_VISIBILITY.PUBLIC, step: null, about: 'Recorded layout edits, replayed after the step each one belongs to.' },
+    draft: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'plan', about: 'The drafted spheres: what each sphere holds before allocation.' },
+    rng: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'plan', about: 'The main rng position, threaded between steps.' },
+    topologyWarnings: { type: 'array', visibility: FIELD_VISIBILITY.PUBLIC, step: 'plan', about: 'Topology warnings from the last topology step.' },
+    placed: { type: 'array', visibility: FIELD_VISIBILITY.INTERNAL, step: 'plan', about: 'Node indices already placed on the grid (batch bookkeeping).' },
+    prevCount: { type: 'integer', visibility: FIELD_VISIBILITY.INTERNAL, step: 'plan', about: 'Node count before the current batch (batch bookkeeping).' },
+    batchStart: { type: 'integer', visibility: FIELD_VISIBILITY.INTERNAL, step: 'plan', about: 'The first wave of the next batch (batch cursor).' },
+    plan: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'allocate', about: 'The sphere plan: seed and per-sphere contents.' },
+    startingItems: { type: 'array', visibility: FIELD_VISIBILITY.PUBLIC, step: 'allocate', about: 'Items the player starts with.' },
+    allocation: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'allocate', about: 'Regions and fillers per wave.' },
+    opts: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'allocate', about: 'The runner options derived from config.' },
+    totalNodes: { type: 'integer', visibility: FIELD_VISIBILITY.INTERNAL, step: 'allocate', about: 'Node count the topology will reach.' },
+    dims: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'allocate', about: 'Grid dimensions {width, height}.' },
+    startCell: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'allocate', about: 'The start cell {gx, gy}.' },
+    nodes: { type: 'array', visibility: FIELD_VISIBILITY.INTERNAL, step: 'topology', about: 'The topology nodes (aliased by tree.nodes).' },
+    substrateCounts: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'topology', about: 'Regions per substrate.' },
+    quotaFallbacks: { type: 'integer', visibility: FIELD_VISIBILITY.PUBLIC, step: 'topology', about: 'How many regions fell back from their quota substrate.' },
+    regionsRng: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'topology', about: 'The regions rng position.' },
+    tree: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'items', about: 'The item tree over the nodes.' },
+    grow: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'regions', internalKeys: ['grid'], about: 'The grown world: stats and startCell (public) and the tagged Grid encoding (grid, internal).' },
+    librarySources: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'regions', about: 'Library-source bookkeeping for library quotas.' },
+    compile: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'compile', about: 'The compiled result: rulesJson and oracleErrors.' },
+});
+
 const SPHERE_DESCRIPTOR = {
+    kind: 'sphere-envelope',
     steps: SPHERE_STEPS,
     runners: RUNNERS,
     present: STEP_OUTPUT_PRESENT,
@@ -869,7 +927,11 @@ const SPHERE_DESCRIPTOR = {
     nextStep: nextSphereStep,
     editBinding: SPHERE_EDIT_BINDING,
     dropOutputs: SPHERE_DROP_OUTPUTS,
+    fields: SPHERE_ENVELOPE_FIELDS,
 };
+
+/** The JSON Schema of a serialized envelope of this mode (from its `fields`). */
+export const sphereEnvelopeSchema = () => envelopeSchema(SPHERE_DESCRIPTOR);
 
 /**
  * Roll the envelope back so `stepName` (and everything after it) re-runs — the
@@ -931,12 +993,25 @@ export function truncateSphereWorld(env, keepWaves) {
     const grid = env.grow?.grid;
     for (let i = cut; i < nodes.length; i++) {
         const nd = nodes[i];
-        if (grid && nd.cell && grid.hasRegion(nd.cell)) grid.removeRegion(nd.cell);
-        if (grid && nd.isTeleporter && nd.parent != null) {
+        if (grid && nd.cell && grid.hasRegion(nd.cell)) {
+            // A dropped region takes its own exits' teleporter entries with it
+            // (read BEFORE it leaves the grid — Grid.deleteTeleportersOf says why).
+            grid.deleteTeleportersOf(nd.cell);
+            grid.removeRegion(nd.cell);
+        }
+        if (grid && nd.isTeleporter && nd.parent != null && nd.parent < cut) {
+            // A KEPT parent: keyed by EXIT, drop only the parent exit that led to
+            // THIS node, so a surviving same-side sibling keeps its teleporter.
+            // (A dropped parent's entries went with its region above.)
             const parent = nodes[nd.parent];
-            if (parent?.cell) {
-                grid.teleporters.delete(`${parent.cell.gx},${parent.cell.gy}:${nd.side}`);
-            }
+            const parentRegion = parent?.cell ? grid.getRegion(parent.cell) : null;
+            const exitId = parentRegion ? parentExitIdTowardChild(parentRegion, nd) : null;
+            // ⛓ C1 (2026-09-14): `exitId` null with a kept parent is UNREACHED by
+            // the driver — 0 of 15 kept-parent teleporter children over 16 dense
+            // maze sphere worlds × every kept-wave count (the parent is realised
+            // with one forward exit per child, on the child's side, at it). It
+            // deletes nothing rather than guess an exit on that side.
+            if (exitId != null) grid.deleteTeleporter(parent.cell, exitId);
         }
     }
     env.nodes = nodes.slice(0, cut);

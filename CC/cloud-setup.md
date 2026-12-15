@@ -6,6 +6,41 @@ This guide provides instructions for setting up the Archipelago JSON Export Tool
 
 When working in the Claude Code cloud interface, you'll be setting up your development environment from scratch in a fresh container. This guide walks you through the complete setup process needed before you can begin working on game implementations or debugging.
 
+## Preferred: a cloud environment with a setup script
+
+Two versioned scripts do all of the steps below:
+
+- **`scripts/cloud/env_setup.sh`** — paste it into claude.ai/code → cloud icon →
+  environment → *Setup script* (network: Trusted or wider). It runs as root before
+  Claude starts and its result is cached. It builds a venv, `node_modules`,
+  Playwright's Chromium (with its apt deps) and a mirror of
+  `PeerInfinity/archipelago-shared` under `/root/CC`, without needing the repo
+  checkout. Re-paste it whenever the file changes. Status is in `/root/CC/SETUP_STATUS`.
+- **`scripts/cloud/session_bootstrap.sh`** — run it from the repo root at the start
+  of the session. It links the cached pieces in and repairs whatever moved since
+  the cache was built (requirements, lockfile, the submodule pin). It also writes
+  `Players/Templates` and `host.yaml` and prints `READY` or what is missing. It
+  falls back to installing from scratch when no setup script ran.
+  By default it checks out `frontend/modules/shared` and `frontend/modules/bulletml-dodge`
+  (the noiz2sa substrate: without it `generate-procgen-reference.mjs --check` FAILs four
+  regions and `--write` silently drops the noiz2sa registry entry).
+  Pass `--seedling` to also check out the Seedling wasm builds
+  (`frontend/modules/flashPanel/wasm`) and AS3 source (`vendor/seedling`), plus the
+  Python Playwright the headless Seedling drivers use. Pass `--all` for every submodule.
+  The environment script mirrors every submodule repo `.gitmodules` names, so any of them checks out
+  offline. A Seedling tape replay then needs only a dev server on its own port and
+  `SEEDLING_PORT=<port> node scripts/procgen/check-seedling-bot-differential.mjs --tier=fast`.
+  It needs no build step. A change to `Bot.as` needs a wasm REBUILD, which can't be
+  done in the cloud.
+
+Measured locally 2026-09-28: the environment script took 108 s (excluding Chromium),
+and the bootstrap took 44 s, after which `test-all-templates.py` passed APQuest and
+A Short Hike. The manual steps below are the same work, done by hand in-session.
+
+⚠ `requirements.txt` has TWO kivymd lines: the `git+` one and `kivymd>=2.0.1.dev0`,
+a dev release PyPI does not carry. Both must be commented out (the sed below does
+both), or `pip install` aborts on a fresh machine.
+
 ## Prerequisites
 
 The cloud environment comes pre-installed with:
@@ -56,8 +91,8 @@ source .venv/bin/activate
 
 # Cloud-only: disable git-sourced deps the sandbox git relay can't clone (403).
 for f in requirements.txt worlds/*/requirements.txt; do
-  if grep -qE 'git\+' "$f" 2>/dev/null; then
-    sed -i -E 's|^([^#].*git\+)|# \1|' "$f"
+  if grep -qE '^([^#].*git\+|kivymd)' "$f" 2>/dev/null; then
+    sed -i -E 's/^([^#].*git\+|kivymd)/# \1/' "$f"
     git update-index --skip-worktree "$f"   # keep the edit local & uncommittable
   fi
 done
@@ -178,7 +213,7 @@ This installs Playwright and other testing dependencies defined in `package.json
 
 ### Step 8: Playwright Browser Setup
 
-The cloud environment typically has cached Playwright browsers from previous sessions. The project uses Playwright 1.56.0 which requires browser build 1194.
+The cloud environment typically has cached Playwright browsers from previous sessions. The project uses Playwright 1.63.0 which requires browser build 1243 (it was 1.56.0 / 1194 until 2026-10; an older cached `chromium-1194` will not do).
 
 **Check for cached browsers first:**
 
@@ -186,7 +221,7 @@ The cloud environment typically has cached Playwright browsers from previous ses
 ls ~/.cache/ms-playwright/
 ```
 
-If you see `chromium-1194` in the output, the browser is already cached and you can skip the download step.
+If you see `chromium-1243` in the output, the browser is already cached and you can skip the download step.
 
 **If cached browsers exist but tests fail:**
 
@@ -196,15 +231,15 @@ If tests fail with "Executable doesn't exist" errors, the Playwright version may
 npx playwright install --dry-run chromium 2>&1 | head -3
 ```
 
-This shows the browser build number Playwright expects (e.g., `chromium-1194`). If it doesn't match the cached version, you have two options:
+This shows the browser build number Playwright expects (e.g., `chromium-1243`). If it doesn't match the cached version, you have two options:
 
 1. **Match Playwright to cached browser** (recommended for cloud environments):
    ```bash
    # Find your cached browser version
    ls ~/.cache/ms-playwright/ | grep chromium
 
-   # If you have chromium-1194, ensure Playwright 1.56.0 is installed
-   npm install @playwright/test@1.56.0 --save-dev
+   # If you have chromium-1243, ensure Playwright 1.63.0 is installed
+   npm install @playwright/test@1.63.0 --save-dev
    ```
 
 2. **Download new browser** (may be blocked in cloud environments):
@@ -216,6 +251,7 @@ This shows the browser build number Playwright expects (e.g., `chromium-1194`). 
 
 | Playwright Version | Browser Build |
 |-------------------|---------------|
+| 1.63.0            | 1243          |
 | 1.56.0            | 1194          |
 | 1.55.0            | 1187          |
 | 1.53.0            | 1178          |
@@ -309,10 +345,10 @@ Error: Download failed: server returned code 403 body 'Host not allowed'
 ls ~/.cache/ms-playwright/ | grep chromium
 ```
 
-Then install a matching Playwright version. For example, if you have `chromium-1194`:
+Then install a matching Playwright version. For example, if you have `chromium-1243`:
 
 ```bash
-npm install @playwright/test@1.56.0 --save-dev
+npm install @playwright/test@1.63.0 --save-dev
 ```
 
 ### Issue: Playwright "Executable doesn't exist" Error
@@ -400,8 +436,8 @@ source .venv/bin/activate
 # AND stops Generate.py's ModuleUpdate check from prompting. Kept local via
 # skip-worktree (do NOT commit). See Step 2.
 for f in requirements.txt worlds/*/requirements.txt; do
-  if grep -qE 'git\+' "$f" 2>/dev/null; then
-    sed -i -E 's|^([^#].*git\+)|# \1|' "$f"
+  if grep -qE '^([^#].*git\+|kivymd)' "$f" 2>/dev/null; then
+    sed -i -E 's/^([^#].*git\+|kivymd)/# \1/' "$f"
     git update-index --skip-worktree "$f"
   fi
 done
@@ -424,8 +460,8 @@ git submodule update --init frontend/modules/shared
 npm install
 
 # Check for cached Playwright browser
-if [ -d ~/.cache/ms-playwright/chromium-1194 ]; then
-    echo "Found cached Playwright browser (chromium-1194)"
+if [ -d ~/.cache/ms-playwright/chromium-1243 ]; then
+    echo "Found cached Playwright browser (chromium-1243)"
 else
     echo "No cached browser found, attempting download..."
     PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium || \

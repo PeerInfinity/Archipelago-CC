@@ -75,20 +75,30 @@ import { treeBuiltIn } from './burnableTree.js';
 // ⛓ R9 slice 12e‴: the PLACED-NPC talk table. `dialogue.js` imports nothing at
 // all, so this is the leaf-most edge in the file — same care as the two above.
 import { PLACED_NPC_TALK, TALK_OWNED_ELSEWHERE } from './dialogue.js';
+import { PROFILE } from './seedlingProfile.js';
+// ⛓ Seedling fidelity F6: the out-of-band writer registry, for the build's
+// acceptance of a game-written `{L, 29}`. `outOfBandLedger.js` imports only
+// `breakableRocks.js` — leaf-ward again, not a cycle.
+import { outOfBandFlagForWriter } from './outOfBandLedger.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
+import { reportSlotsReadBy } from './apReportBosses.js';
+import { lightsWorldRows } from './lightBossWorld.js';
+import { declaresApChest } from './apChestRoster.js';
+import { resolveModelCapabilities } from './modelBuild.js';
 
 /**
  * The player hitbox origin, for recovering the entity position from a box.
  * Transcribed rather than imported: this module stays dependency-free of the
  * physics (`Player.as:295` normalHitbox = (2, 2, 4, 5)).
  */
-const HITBOX_ORIGIN_X = 2;
-const HITBOX_ORIGIN_Y = 2;
+const HITBOX_ORIGIN_X = PROFILE.hitboxOriginX;
+const HITBOX_ORIGIN_Y = PROFILE.hitboxOriginY;
 
 /** `Tile.types` index for a Pit — the transport primitive, R1. */
 const PIT_STATE = HAZARD_STATES.pit;
 
 /** `Tile.types` index for a Bridge — Solid until something spears it. */
-const BRIDGE_STATE = 29;
+const BRIDGE_STATE = PROFILE.bridgeState;
 
 /**
  * The two terrain types that KILL rather than merely slowing (R4).
@@ -97,10 +107,10 @@ const BRIDGE_STATE = 29;
  * the item that survives them lands: `canSwim` (the conch, R5) for water
  * and `hasDarkSuit` for lava. See `lethalTerrainTiles`.
  */
-const WATER_STATE = 1;
-const LAVA_STATE = 17;
+const WATER_STATE = PROFILE.waterState;
+const LAVA_STATE = PROFILE.lavaState;
 /** R4: `Player.input()`'s waterfall push — see `waterfallTiles`. */
-const WATERFALL_STATE = 25;
+const WATERFALL_STATE = PROFILE.waterfallState;
 
 export class LevelWorldError extends Error {
     constructor(message) {
@@ -190,7 +200,13 @@ export const SOLIDS_BY_MOVER = Object.freeze({
      * the table that recorded it: solidity is per MOVER, and "the subclasses
      * add nothing" is per SUBCLASS.
      */
+    // ⛓ fidelity-bobsoldier: and the BobSoldier's — `BobSoldier.as`'s ctor pushes nothing either.
     enemy: Object.freeze([...SOLID_ENTITY_TYPES]),
+    /**
+     * ⛓ fidelity LAPSECOST D2 — `Flyer.as:45` `solids = new Array()`: NOTHING stops it (no tile, no Solid, no Enemy).
+     * A chaser whose list is empty is swept free (`levelRun`'s chaser sweep asks nothing).
+     */
+    none: Object.freeze([]),
     /**
      * ⛓⛓⛓ R8 SLICE 1 — THE CHASER, AND THE ONE TYPE THAT SEPARATES IT.
      *
@@ -207,6 +223,13 @@ export const SOLIDS_BY_MOVER = Object.freeze({
      * away by room rather than over-approximating it.
      */
     chaser: Object.freeze([...SOLID_ENTITY_TYPES, 'Enemy']),
+    /**
+     * ⛓⛓⛓ U7-swim — `Puncher.as:48`, `solids.push("Enemy", "Player")`: the
+     * pushable's list, on a chaser. A puncher's own sweep stops against the
+     * PLAYER, so it closes to touching and never overlaps by its own move;
+     * `levelRun`'s chaser sweep models the `"Player"` half itself.
+     */
+    puncher: Object.freeze([...SOLID_ENTITY_TYPES, 'Enemy', 'Player']),
     /**
      * ⛔⛔ R6 SLICE 2: `WandShot.as:69` — `solids.push("Enemy")`, and the
      * FOURTH mover. `Mobile.solids` plus `"Enemy"`, WITHOUT the player's
@@ -700,11 +723,31 @@ export const PICKUP_CLEARS_OWN_TAG = Object.freeze({
     darksword: 'Pickups/DarkSword.as:49',
 });
 
-/** The three placed pickup classes that write no persistence, and why. */
+/**
+ * The three placed pickup classes that write no persistence IN THE VANILLA
+ * GAME, and why. ⛓ R9 slice P4E: a build declaring the `tag` capability
+ * gives all three an OPTIONAL `@tag` — see `PICKUP_CLEARS_OPTIONAL_TAG` — but
+ * no vanilla `.oel` carries one, so on every vanilla level this table is
+ * still the whole truth.
+ */
 export const PICKUP_WRITES_NO_TAG = Object.freeze({
     bosskey: 'BossKey.removed() writes Player.hasKeySet(keyType, true) instead',
     totempart: 'BossTotemPart.removed() writes Player.hasTotemPartSet instead',
     seed: 'Seed ends the game; Pickups/Seed.as:73,80,85 reboot the world',
+});
+
+/**
+ * ⛓ R9 slice P4E (C4, plan ⚖ Q3 option B) — the same three, on a build
+ * declaring `tag`: each ctor takes `_tag:int = -1` (`Game.optionalTag`,
+ * `-1` for an absent attribute, never `int("") = 0`), and collection writes
+ * `Game.setPersistence(tag, false)` when `tag >= 0` — the `pendingCheck`
+ * choke point. A HOST writes the tag (`seedlingAtlasCheckTable`'s
+ * `allocateTag`); the vanilla map document carries none.
+ */
+export const PICKUP_CLEARS_OPTIONAL_TAG = Object.freeze({
+    bosskey: 'Pickups/BossKey.as removed(), after hasKeySet — iff @tag >= 0',
+    totempart: 'Pickups/BossTotemPart.as removed(), after hasTotemPartSet — iff @tag >= 0',
+    seed: 'Pickups/Seed.as removeSelf(), before the freeze — iff @tag >= 0',
 });
 
 const pickup = (as3, src, w, h, originX, originY) => Object.freeze({
@@ -777,7 +820,7 @@ const notSolid = (as3, src, type, why) => Object.freeze({
  * has one field for and the game answers per mover.
  *
  * Every entry cites the source it was transcribed from. The source is out
- * of repo (MIT, `~/CC/seedling`), so drift cannot be caught by a diff —
+ * of repo (the `PeerInfinity/Seedling` fork, MIT), so drift cannot be caught by a diff —
  * the alarm is the census test, which forces every entity tag in the
  * committed extract for a fixture level to appear here.
  */
@@ -978,14 +1021,42 @@ export const ENTITY_CLASSES = Object.freeze({
         //
         // The volume is `FP.distance(x, y, p.x, p.y) <= talkRange` with
         // talkRange 24 (`NPC.as:27`), measured from the NPC's own centre,
-        // which for a Watcher is the ctor's half-tile (`NPC.as:47`). A
-        // CIRCLE, bounded here by its square — an over-approximation, which
-        // is the safe direction for an avoid volume.
+        // which for a Watcher is the ctor's half-tile (`NPC.as:47`).
+        //
+        // ⛓⛓⛓ SEEDLING FIDELITY WATCHER: AND IT IS PRICED AS THE CIRCLE, not
+        // its square. The 48x48 square was an over-approximation "in the safe
+        // direction", and it was not safe: L114's corridor is two tiles wide,
+        // its top cell's centre is 25.3 px from the watcher (outside the
+        // circle, inside the square), so a walk booted there was treated as
+        // ALREADY in contact, exempted from the volume, walked into the circle
+        // and stalled in a dialogue nobody paged. `inRange` is a Boolean of a
+        // Number compare, so the disc is INCLUSIVE (`<=`), unlike the
+        // `int`-truncated discs (`r` carries their +1).
         hazard: {
-            dx: 8 - 24, dy: 8 - 24, w: 48, h: 48, originX: 0, originY: 0,
+            point: { dx: 8, dy: 8, r: 24, inclusive: true },
             kind: 'auto-talk',
             effect: 'Game.freezeObjects = true, dismissed only by Input.released(V) '
                 + "during frozen frames — which the bot's tick counter skips",
+            /**
+             * ⛓⛓⛓ SEEDLING FIDELITY WATCHER — **A WATCHER WITH NO TEXT NEVER
+             * TALKS**, so its circle is not a volume at all.
+             *
+             * `NPC.talk()` opens with `if (p && myText[0].length > 0)`
+             * (`NPCs/NPC.as:188`), and `myText` is `prepNewText(_text)`
+             * (`:68`): `addText("")` pushes one empty page. So a placement whose
+             * `text` attribute is empty runs no range test, no `startTalking()`
+             * and no freeze, whatever its tag says; and `Watcher.hit()` is gated
+             * on `text != ""` (`Watcher.as:119`), so the sword does nothing to it
+             * either. TEN of the extract's eleven watchers are such placements
+             * (L12, L32, L37, L43, L57, L69, L82, L89, L94, L103); only L114's
+             * speaks. Pricing all eleven as auto-talk volumes refused route
+             * steps 95 and 101 on L37's `watcher@104,264`, a body the game lets
+             * the player walk through.
+             *
+             * The attribute the dialogue is read from. An empty one makes the
+             * placement SILENT (`silentHazards`), never an avoid volume.
+             */
+            speaksFrom: 'text',
         },
     },
     moonrock: {
@@ -1086,6 +1157,22 @@ export const ENTITY_CLASSES = Object.freeze({
     // frame) and `BossTotemPart` writes save state.
     totempart: pickup('BossTotemPart', 'Game.as:2131 + Pickups/BossTotemPart.as',
         16, 16, 8, 8),
+    // ⛓ SEEDLING JS J1 (⚖ user, 2026-10-01): the Archipelago placement pickup
+    // a delivered level set writes into every randomized location. Its ctor
+    // never sets `special`, so `Pickup.update` → `pick_up()` takes the
+    // `removeSelf()` arm on CONTACT — no freeze, no text, no item — and
+    // `removed()` writes `setPersistence(tag, false)`, which the host reads as
+    // `pendingCheck`. ⛔ So it carries NO `pickup` role entry: a run would
+    // charge it a ceremony the game never spends. Its contact box is
+    // `apItem`, read by the JS runtime page (`jsRuntimeCore.js`), which owns
+    // the report; on every vanilla level this row is unreachable.
+    apitem: {
+        as3: 'APItem', roles: ROLES, collider: 'none', type: '',
+        src: 'Pickups/APItem.as:98-104 (super(_x + Tile.w/2, _y + Tile.h/2, …, false); '
+            + 'setHitbox(8, 8, 4, 4)) + Pickups/Pickup.as:50-122',
+        why: 'a Pickup: Mobile assigns no type, so it is in no solids list',
+        apItem: { special: false, dx: 8, dy: 8, w: 8, h: 8, originX: 4, originY: 4 },
+    },
 
     // --- PROXIMITY HAZARDS -------------------------------------------
     // The test applied to every tag: with `noDamage` and `noHazards` on and
@@ -2276,6 +2363,71 @@ export const ACTIVATOR_RESPONDERS = new Set([
 export const ACTIVATOR_PRESSERS = new Set(['button', 'buttonroom']);
 
 /**
+ * ⛓ fidelity PRESSERLOOP D1 (wave 62, `CONTACT_FIDELITY.presserRecursionHang`) — THE GROUPS WHOSE SETTERS RECURSE.
+ *
+ * Three `Activators` setters RE-PUBLISH to every other `Activators` of their `t` (the full census of the thirteen
+ * subclasses: the other ten store the flag and stop):
+ *   · `Button.set activate` → `activateAll(this, t, activate)` (`Puzzlements/Button.as:42-61`), every value;
+ *   · `RopeStart.set activate` (`Puzzlements/RopeStart.as:79-91`), every value;
+ *   · `ButtonRoom.set activate` with `room == -1` (`Puzzlements/ButtonRoom.as:67-98`), only `if (a)`, and what it
+ *     publishes is `persist = a` flipped by `flip`: a flip-0 one answers a true with a true, a flip-1 one with a FALSE.
+ * So a value goes round for ever when it can reach a second re-publisher that hands it on:
+ *   · a FALSE loops between two pass-throughs (Button or RopeStart): `falseLoops` = pass ≥ 2;
+ *   · a TRUE loops among the pass-throughs and the flip-0 ButtonRooms: `trueLoops` = pass + br0 ≥ 2 (a flip-1 one
+ *     turns it into a false, which loops only where `falseLoops` does — and that implies `trueLoops`).
+ * `Button.update` publishes its own overlap EVERY frame, so a group with a Button and `falseLoops` recurses on the first
+ * live frame (`firstFrame`). A `check()` that publishes — a pulled rope (`RopeStart.as:31-38` → `hit()`), a pressed
+ * ButtonRoom (`ButtonRoom.as:40-50`) — recurses on the build's first frame, before any `update()` (`bootBy`).
+ * Every other publish (a press, a pull, the wand) recurses on the frame it lands in `trueLoops` (a true) or
+ * `falseLoops` (a flip-1 press's false). A cross-room ButtonRoom (`room >= 0`) publishes nothing here.
+ * MEASURED on the game (p4g and p4d, `CC/docs/cloud-reports/seedling-fidelity-presserloop.md` § D1): every shape
+ * throws `Maximum call stack size exceeded` once, and NO later frame runs.
+ *
+ * @param {{pressers?: object[], solids?: object[]}} world  a built world (or the two lists `buildLevelWorld` builds)
+ * @returns {object[]} `[{t, members: [{id, kind, boot}], trueLoops, falseLoops, firstFrame, bootBy}]`, one per group
+ *   that can recurse at all (`trueLoops`), by `t`
+ */
+export function presserRecursionGroups({ pressers = [], solids = [] } = {}) {
+    const byT = new Map();
+    const add = (t, m) => {
+        if (!byT.has(t)) byT.set(t, []);
+        byT.get(t).push(m);
+    };
+    for (const p of pressers ?? []) {
+        if (p.tag === 'button') add(p.t, { id: `button@${p.x},${p.y}`, kind: 'button', boot: null });
+        else if (p.tag === 'buttonroom' && !(p.room >= 0)) {
+            add(p.t, { id: `buttonroom@${p.x},${p.y}`, kind: p.flip ? 'br1' : 'br0', boot: p.bootPressed === true ? !p.flip : null });
+        }
+    }
+    for (const s of solids ?? []) {
+        if (s.ropeId) add(s.ropeT, { id: s.ropeId, kind: 'rope', boot: s.bootPulled === true ? true : null });
+    }
+    const out = [];
+    for (const [t, members] of byT) {
+        const count = (k) => members.filter((m) => m.kind === k).length;
+        const pass = count('button') + count('rope');
+        const trueLoops = pass + count('br0') >= 2;
+        if (!trueLoops) continue;
+        const falseLoops = pass >= 2;
+        const firstFrame = count('button') >= 1 && falseLoops;
+        const bootBy = members.find((m) => m.boot === true || (m.boot === false && falseLoops)) ?? null;
+        out.push({ t, members, trueLoops, falseLoops, firstFrame, bootBy });
+    }
+    return out.sort((a, b) => a.t - b.t);
+}
+
+/** Does a `value` published into recursion group `g` go round for ever? (`presserRecursionGroups`.) */
+export const presserRecursionHangsOn = (g, value) => Boolean(g && (value ? g.trueLoops : g.falseLoops));
+
+/** The one message for a recursion the game hangs on: the group, its re-publishers, the cites and the witness. */
+export function presserRecursionMessage(where, g, what) {
+    return `${where}: activator group ${g.t} holds ${g.members.map((m) => `${m.id} [${m.kind}]`).join(', ')}, whose `
+        + `setters re-publish to each other without end (Button.as:42-61, RopeStart.as:79-91, ButtonRoom.as:67-98) — ${what}. `
+        + 'The game throws "Maximum call stack size exceeded" there and runs NO later frame (measured, p4g/p4d: '
+        + 'seedling-fidelity-presserloop). PRESSER RECURSION HANG (presserRecursionHang).';
+}
+
+/**
  * ── R4: THE CLASSES A PRESS ANSWERS, and why this list is short ───────
  *
  * `Player.genericHit` (`Player.as:1053-1112`) is one if/else chain of
@@ -2874,20 +3026,43 @@ export const PERSISTENCE_RESPONSE = Object.freeze({
     health: 'despawn',                // Pickups/HealthPickup.as:38
     torchpickup: 'despawn',           // Pickups/Torch.as (Pickup.check)
     firewand: 'despawn',              // Pickups/FireWand.as (Pickup.check)
+    /**
+     * ⛓⛓ SEEDLING FIDELITY F2, D1b: the Archipelago placement pickup, which
+     * a delivered set writes into every randomized location. Its own
+     * `check()` is the vanilla pickups' shape: `if (tag >= 0 &&
+     * !Game.checkPersistence(tag)) { doActions = false; FP.world.remove(this); }`
+     * (`Pickups/APItem.as:135-143`), and `doActions = false` keeps `removed()`
+     * (`:127-133`) from writing the slot again. `Game.update`'s first frame
+     * runs `check()` on every entity (`Game.as:869-879`), so a room re-entered
+     * after the take holds no apitem. Until F2 a clear naming one refused the
+     * build ("no declared persistence response"), so the JS arc lifted the
+     * clear out of the model's staging (`wasmWalkTape.js:103-112`).
+     */
+    apitem: 'despawn',                // Pickups/APItem.as:135-143 (+ Game.as:2307 add, :869-879 the check() sweep)
 
-    // ── declared, and REFUSED ─────────────────────────────────────────
+    // ── declared, and BUILT from the other side of the flag ───────────
     // ⚠ `MoonrockPile` is a FallRock in a mirror: `check()` removes it while
     // the flag is TRUE ("false = there, true = not there", its own comment),
     // so a fresh boot has none and a CLEAR builds a 32x16 Solid. Its ctor
     // also forces `tag = 0` (`Scenery/MoonrockPile.as:23`) whatever the .oel
     // says — the second forced constructor value in this file. One exists,
     // in L2, which is the third level of the walk.
+    // ⛓⛓ SEEDLING FIDELITY F6 (I02): and the clear is BUILT, no longer
+    // refused. `{2,0}` is the game's own write — L0's set moonrock finds the
+    // stairs under it (`Moonrock.as:131-136`, `moonrock_target`) — so every
+    // window after the rock sets carries it, and L2 was closed to the model
+    // from then on. The pile is an ordinary `moonrockpile` row
+    // (`ENTITY_CLASSES`, 32x16 at the placement), and it covers L2's
+    // `stairsup@48,16`, the stairs back to L0.
     moonrockpile: 'appear',           // Scenery/MoonrockPile.as:23-32
     // ⚠ `ButtonRoom` reads `_active = !checkPersistence(tag)`
     // (`Puzzlements/ButtonRoom.as:43`), so a cleared tag boots it ALREADY
-    // PRESSED and its group starts fading from frame one. `activators.js`
-    // presses on the player alone and would report those locks shut for the
-    // whole run.
+    // PRESSED and its group starts fading from frame one.
+    // ⛓⛓ SEEDLING FIDELITY F6 (I03): modelled, no longer refused. The presser
+    // row carries `bootPressed`, and `activators.createActivatorState` runs
+    // the setter `check()` runs (`:44`, `activate = _active`): a `room = -1`
+    // press LATCHES its group, a cross-room one re-writes flags that already
+    // hold those values.
     buttonroom: 'press',              // Puzzlements/ButtonRoom.as:43
     // `Watcher.update` runs `super.update()` only while the flag holds
     // (`NPCs/Watcher.as:62-66`), so a clear SILENCES it — the talk circle
@@ -2895,12 +3070,64 @@ export const PERSISTENCE_RESPONSE = Object.freeze({
     // circle, which over-avoids in the safe direction. Allowed, recorded.
     watcher: 'silence',               // NPCs/Watcher.as:44-66
     // `LightPole.activate = !checkPersistence(tag)` drives a light radius;
-    // its type is "LightPole", which is in no solids list, and nothing this
-    // model consults reads `activate`.
-    lightpole: 'cosmetic',            // Scenery/LightPole.as:50
+    // its type is "LightPole", which is in no solids list, so a clear moves
+    // no GEOMETRY — but it is not cosmetic: a cleared tag boots the pole LIT
+    // (`levelRun`'s pole state, `activate` from the flag), and a lit light
+    // within `radiusMin` of a `DarkTrap` kills it. Read by
+    // `levelRun.stepDarkTrapsNow` (`CONTACT_FIDELITY.darkTrapLight`, ON),
+    // `solverBot.deriveLightPole` (the kill rung's light arm) and the rules'
+    // `seedlingObstacleEvents.poleKillsOf` (the cross-room press that lights
+    // it). ⛓ housekeep D2: this label read 'cosmetic' ("nothing this model
+    // consults reads `activate`") from R4 until darkTrapLight made it stale;
+    // no reader branches on it ('light' and 'cosmetic' both build no solid).
+    lightpole: 'light',               // Scenery/LightPole.as:50
     // `Oracle` picks which of two strings it says. Its collider does not move.
     oracle: 'cosmetic',               // NPCs/Oracle.as:26
 });
+
+/**
+ * ⛓ APFLIP D4 (H2, `CONTACT_FIDELITY.apReportBosses`): the four boss rooms that had NO response, so a build handed
+ * their cleared slot threw. Under R4 every one of those slots is a location a server can stage (`AP_REPORT_ROWS`),
+ * so the rows are read from the AS3 @ccdf189776, three different answers:
+ *   finalboss            `Enemies/FinalBoss.as:68-74` `check()`: `if (tag >= 0 && !checkPersistence(tag))
+ *                        FP.world.remove(this)` — GONE (and with it the fight and its tset-0 publish)
+ *   bosstotem            `Enemies/BossTotem.as:462-468` `check()`: `doActions = false; FP.world.remove(this)` — GONE,
+ *                        and `removed()` writes nothing (`doActions`)
+ *   tentaclebeast        `Enemies/TentacleBeast.as:52-60` ctor: `dead = true`, no tentacles or whirlpools,
+ *                        `createMouthEntrance()` — built DEAD and STILL a `pixelmask` Solid (the model's whole
+ *                        beast); ⚠ the mouth `Teleporter` it adds (`:211-214`, `tentacle_beast_mouth`) is NOT built
+ *   lightbosscontroller  `Enemies/LightBossController.as:48-63` `check()`: no text, no totem, no fliers — `endState()`
+ *                        instead; the controller is `notSolid` in the model, so nothing changes; ⚠ the exit
+ *                        `Teleporter` `endState()` adds (`:102-107`, `light_boss_exit`) is NOT built (L69 is a room
+ *                        the rules never enter)
+ * OFF, `persistenceResponseOf` is the table above, verbatim.
+ */
+export const AP_BOSS_PERSISTENCE_RESPONSE = Object.freeze({
+    finalboss: 'despawn',
+    bosstotem: 'despawn',
+    tentaclebeast: 'built-dead',
+    lightbosscontroller: 'end-state',
+});
+
+/**
+ * ⛓ fidelity YETI (`CONTACT_FIDELITY.yetiTalk`): `NPCs/NPC.as:119-126` `check()` — `if (!Game.menu && tag >= 0 &&
+ * !Game.checkPersistence(tag)) FP.world.remove(this)` — so a Yeti whose own tag its `doneTalking()` cleared
+ * (`NPCs/Yeti.as:46`, `{58,0}` in DeadBoss.oel) is GONE from the next `Game`: no Solid, no talk circle. OFF the
+ * response is undeclared and a build handed `{58,0}` throws by name, as before.
+ */
+export const YETI_PERSISTENCE_RESPONSE = Object.freeze({
+    yeti: 'despawn',
+});
+
+/**
+ * `PERSISTENCE_RESPONSE`, plus `AP_BOSS_PERSISTENCE_RESPONSE` under `CONTACT_FIDELITY.apReportBosses`, plus
+ * `YETI_PERSISTENCE_RESPONSE` under `CONTACT_FIDELITY.yetiTalk`.
+ */
+export function persistenceResponseOf(type) {
+    return PERSISTENCE_RESPONSE[type]
+        ?? (CONTACT_FIDELITY.apReportBosses === true ? AP_BOSS_PERSISTENCE_RESPONSE[type] : undefined)
+        ?? (CONTACT_FIDELITY.yetiTalk === true ? YETI_PERSISTENCE_RESPONSE[type] : undefined);
+}
 
 /**
  * ⛔⛔⛔ R7 SLICE 6f — ONE BODY, ONE ANSWER: does a CLEARED tag take this
@@ -2927,11 +3154,44 @@ export const PERSISTENCE_RESPONSE = Object.freeze({
  * below keeps its own throw for an UNDECLARED response, because that check
  * is about the table's completeness rather than about this entity.
  */
+/**
+ * ⛓ SEEDLING FIDELITY ENCOUNTERS, D2: is `e` the BobBoss arena's rock — a
+ * `fallrocklarge` with BOTH `bossrock` and `thirdboss` set, the pair
+ * `FallRockLarge.update`'s `cameraTimer == 0` arm needs to add the boss?
+ */
+export function arenaRockOf(e) {
+    // `Boolean(int(o.@bossrock))` (`Game.as:2354`): an absent attribute is NaN here, false there.
+    return e?.type === 'fallrocklarge' && Boolean(Number(e.attrs?.bossrock))
+        && Boolean(Number(e.attrs?.thirdboss));
+}
+
+/**
+ * ⛓⛓ fidelity L74LEG624 D2 (`CONTACT_FIDELITY.fallRockPostFall`, OFF by default): is `e` a NON-ARENA `FallRock` whose
+ * cleared tag this build may BUILD FALLEN? `FallRock.as:42-47` is the whole post-fall state — `y = fallTo`, `type =
+ * "Solid"`, `_active = true` — and `fallRock.createFallRock(…, true)` already transcribes it; what refused it was this
+ * build, not the run. `FallRockLarge` stays out (L82's `bossrock` has its own `update` arm, unread here).
+ */
+export function postFallRockOf(e) {
+    return CONTACT_FIDELITY.fallRockPostFall === true && e?.type === 'fallrock';
+}
+
+/**
+ * ⛓ seedling-fidelity-bosskills D2 (`CONTACT_FIDELITY.kingOfFireFight`): is `e` L82's arena rock — a `fallrocklarge`
+ * with `bossrock` and NOT `thirdboss` — whose cleared tag this build may BUILD FALLEN? Its ctor's `!checkPersistence`
+ * arm is the whole post-fall state (`y = fallTo`, `type = "Solid"`, `cameraTimer = 0`, and no `thirdboss` spawn), the
+ * state the game rebuilds after a death in the King of Fire's room; `levelRun`'s arena-rock arm owns the Solid
+ * (`fallenRocksNow`). OFF it stays refused, as before.
+ */
+export function lavaArenaRockOf(e) {
+    return CONTACT_FIDELITY.kingOfFireFight === true && e?.type === 'fallrocklarge'
+        && Boolean(Number(e.attrs?.bossrock)) && !Boolean(Number(e.attrs?.thirdboss));
+}
+
 export function clearedAwayByTag(e, clearedTags) {
     if (!clearedTags) return false;
     const entityTag = tagOf(e.type, e.attrs);
     if (!(entityTag >= 0) || !clearedTags.has(entityTag)) return false;
-    const response = PERSISTENCE_RESPONSE[e.type];
+    const response = persistenceResponseOf(e.type);
     if (response === 'despawn') return true;
     if (response === 'lock-despawn') return tSetOf(e.type, e.attrs) < 0;
     return false;
@@ -3084,13 +3344,80 @@ export const UNTOUCHABLE_CLEARS = Object.freeze([
     }),
 ]);
 
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY F6 (I01) — THE MAP-PLACED `tag = -1` WRITERS, BY
+ * ENTITY TYPE, and the `OUT_OF_BAND_WRITERS` member each one IS.
+ *
+ * `Main.levelPersistenceSet` indexes `level * 30 + tag` with no bounds check,
+ * so a writer carrying the sentinel lands on the PREVIOUS level's last slot
+ * (`outOfBandLedger`). The run REPORTS such a write and never applies it
+ * (`levelRun`'s spinner arm: "a ledger entry, never a permission"); but the
+ * GAME's latch carries it, so the next tape whose `persistence` was read out of
+ * that latch names `{L, 29}` — and the build used to refuse it as an orphan.
+ * L18's two `tag="-1"` spinners write `{17,29}`, which closed L17 (the sphere
+ * 0.3 Seal) to every chain window after 19 (I1's I01).
+ *
+ * ⚠ BY NAME AND BY CITATION, never "a class that writes its tag": each row's
+ * write site is `OUT_OF_BAND_WRITERS[as3]`'s, and the subclasses are listed
+ * because they inherit it — `WandLock`, `GrassLock` and `ShieldLock` extend
+ * `Lock` (`Puzzlements/*.as:8`) and `ShieldLock.turnOff` calls
+ * `super.turnOff()` first (`:43-45`).
+ *
+ * ⚠ ONLY AN EXPLICIT `tag` ATTRIBUTE COUNTS. `tagOf` reads a missing attribute
+ * as −1, while `Game.as:2333`'s `o.@tag` on a missing attribute is `int("")`
+ * = 0 — an in-band write. Provenance that rested on that default would accept
+ * a clear the game cannot have made. In the vanilla extract the explicit −1
+ * writers are L18's two spinners (→ `{17,29}`) and L92's spinner and two
+ * breakable rocks (→ `{91,29}`).
+ *
+ * ⚠ THE RUNTIME SPAWNS ARE NOT HERE. `BobBoss.death` adds `new Fire(…, -1)`
+ * (→ `{31,29}`) and `Witch.doneTalking` a `DarkSword` with the default −1
+ * (→ `{11,29}`); neither writer is in any `.oel`, so their landing has no
+ * map-placed provenance and stays refused at build — a named residue, not a
+ * silence.
+ */
+export const OUT_OF_BAND_WRITER_CLASSES = Object.freeze({
+    spinner: 'Spinner',                 // Enemies/Spinner.as:57-64 removed()
+    breakablerock: 'BreakableRock',     // Puzzlements/BreakableRock.as:66-70 endAnim()
+    breakablerockghost: 'BreakableRock',
+    burnabletree: 'BurnableTree',       // Scenery/BurnableTree.as:52-57 removed()
+    rope: 'RopeStart',                  // Puzzlements/RopeStart.as:41-49 hit()
+    lock: 'Lock',                       // Puzzlements/Lock.as:90-107 turnOff()/returnToNormal()
+    wandlock: 'Lock',
+    grasslock: 'Lock',
+    shieldlock: 'Lock',
+    shieldlocknorm: 'Lock',
+});
+
+/**
+ * The map-placed writers in `nextLevelRecord` whose `tag = -1` write lands in
+ * `level` — `[{id, type, as3, from, slot}]`, `slot` the tag it lands on.
+ *
+ * `nextLevelRecord` must be level `level + 1`'s record: a −1 write lands one
+ * level BACK, so that is the only level whose writers can reach this one.
+ */
+export function outOfBandWritersOnto(level, nextLevelRecord) {
+    if (!nextLevelRecord) return [];
+    if (nextLevelRecord.level !== level + 1) {
+        fail(`outOfBandWritersOnto: a tag -1 write lands one level back, so level ${level}'s `
+            + `writers are level ${level + 1}'s — got the record of level ${nextLevelRecord.level}`);
+    }
+    const out = [];
+    for (const e of nextLevelRecord.entities ?? []) {
+        const as3 = OUT_OF_BAND_WRITER_CLASSES[e.type];
+        if (!as3 || e.attrs?.tag === undefined) continue;
+        const tag = tagOf(e.type, e.attrs);
+        if (!(tag < 0)) continue;
+        const flag = outOfBandFlagForWriter({ as3, level: nextLevelRecord.level, tag });
+        if (flag.level !== level) continue;
+        out.push({ id: `${e.type}@${e.x},${e.y}`, type: e.type, as3, from: nextLevelRecord.level, slot: flag.tag });
+    }
+    return out;
+}
+
 export const REFUSED_CLEAR_RESPONSES = Object.freeze({
     arm: 'clearing it does not remove it — it BUILDS IT FALLEN, Solid and live, '
         + "and its update writes the player's y",
-    appear: 'it exists ONLY while its flag is false, so a clear ADDS a 32x16 Solid '
-        + 'that a fresh boot does not have',
-    press: 'a cleared tag boots it ALREADY PRESSED, so its whole Activators group '
-        + 'starts fading from frame one — which `activators.js` does not model',
 });
 
 /**
@@ -3133,7 +3460,7 @@ export function persistenceClearsFor(levelRecord) {
             refused.push({ level, tag, why: untouchable.why });
             continue;
         }
-        const unclassified = entities.filter((e) => !PERSISTENCE_RESPONSE[e.type]);
+        const unclassified = entities.filter((e) => !persistenceResponseOf(e.type));
         if (unclassified.length > 0) {
             refused.push({
                 level,
@@ -3144,7 +3471,7 @@ export function persistenceClearsFor(levelRecord) {
             continue;
         }
         const blocked = entities
-            .map((e) => ({ e, response: PERSISTENCE_RESPONSE[e.type] }))
+            .map((e) => ({ e, response: persistenceResponseOf(e.type) }))
             .find(({ response }) => REFUSED_CLEAR_RESPONSES[response]);
         if (blocked) {
             refused.push({
@@ -3173,7 +3500,7 @@ export function persistenceClearsFor(levelRecord) {
         // way. A `lock` only counts when its `tSet` is negative, which is
         // the same test `buildLevelWorld` applies.
         const removes = entities.filter((e) => {
-            const response = PERSISTENCE_RESPONSE[e.type];
+            const response = persistenceResponseOf(e.type);
             if (response === 'lock-despawn') return tSetOf(e.type, e.attrs) < 0;
             if (response === 'shrink') return true;
             if (response !== 'despawn') return false;
@@ -3482,6 +3809,14 @@ export const LIVE_GEOMETRY_KEYS = Object.freeze([
     // now carries it too, because a normalised bag is handed BACK to the
     // query as its whole options object — see the brand note below.
     'fallenRocks',
+    // ⛓ fidelity BEAMTOWER D1 (`CONTACT_FIDELITY.beamTowerDrift`): a `BeamTower`'s drifting Solid, by
+    // `solid.beamTowerId` — `{rect}` where the run's drift left it. `null` (switch OFF, or no tower) is the
+    // placement rect, which is what every query read before the key existed.
+    'beamTowers',
+    // ⛓ seedling-fidelity-bosskills D2 (`CONTACT_FIDELITY.kingOfFireFight`): the King of Fire's body, by its
+    // `lavaboss@x,y` id — `{removed}`; the body is a wall until `FP.world.remove`. `null` (switch OFF, or no fight)
+    // is the placement rect, which is what every query read before the key existed.
+    'lavaBosses',
 ]);
 
 /**
@@ -3576,6 +3911,10 @@ export function normalizeLiveOpts(o) {
         pulledRopes: o.pulledRopes ?? null,
         pushables: o.pushables ?? null,
         fallenRocks: o.fallenRocks ?? null,
+        beamTowers: o.beamTowers ?? null,
+        // ⛓ fidelity LIGHTS D2: only carried when a caller passes one (OFF: the bag's keys as before).
+        ...(o.lightTotems ? { lightTotems: o.lightTotems } : {}),
+        lavaBosses: o.lavaBosses ?? null,
         beforeTypeFlip: o.beforeTypeFlip ?? false,
     };
 }
@@ -3635,8 +3974,346 @@ export function assertNormalizedLiveOpts(o, what) {
     return o;
 }
 
+/**
+ * `nearestWalkableTileWithTie`'s one scan, over the two lists it is handed — the world's own, or a
+ * `withTileWrites` overlay's (whose tiles carry the written `t`). See that method for the tie-break and the
+ * bridge's place at the head of the list.
+ */
+function nearestTileScan(tiles, walkableTiles, x, y, opts = {}) {
+    const { beforeTypeFlip = false, openBridges = null } = opts;
+    if (beforeTypeFlip || !NEAREST_TILE_INDEX.enabled) return nearestTileScanLinear(tiles, walkableTiles, x, y, opts);
+    return nearestTileScanIndexed(tiles, walkableTiles, x, y, openBridges);
+}
+
+/**
+ * ⛓⛓ SEEDLING FIDELITY SOLVECOST D2 — **THE NEAREST-TILE SCAN'S BROAD PHASE, AND IT ANSWERS EXACTLY WHAT THE
+ * LINEAR SCAN ANSWERS.**
+ *
+ * MEASURED (D1, `--cpu-prof` on survey step 177, L12 → teleporter@0,352): `resolveTerrainState` was 14 % of the
+ * solve's SELF time, and its body is this scan inlined — every walkable tile of the level, once per preview tick.
+ *
+ * ⛔ WHY IT IS EXACT, NOT APPROXIMATE. The linear pass's answer depends only on the tiles at the MINIMUM distance:
+ * `best` is the first of them in scan order, `tie` the first LATER one at that distance with a different `t`
+ * (a strictly nearer tile resets both, a farther one touches neither). So any tile whose distance is STRICTLY
+ * greater than the minimum is irrelevant. The indexed pass scans the open bridges first (the head of the list,
+ * unchanged), then only the walkable tiles whose centre lies within `R` of the probe on BOTH axes — by the same
+ * float subtraction the scan uses — in the linear pass's own order (descending index). Every tile left out has
+ * `|dx| > R` or `|dy| > R`, so `d >= R²`; the pass is accepted only when `bestDist < R²`, which makes every
+ * excluded tile strictly farther than the answer. Otherwise `R` doubles, and past the level's extent it is the
+ * linear pass itself.
+ *
+ * `NEAREST_TILE_INDEX.enabled = false` is the linear scan everywhere (the mutant and the A/B arm).
+ */
+export const NEAREST_TILE_INDEX = { enabled: true };
+
+const TILE_BUCKET = 16;
+/** One index per walkable-tile LIST (the world's own, or a `withTileWrites` overlay's), keyed by the array. */
+const walkableIndexes = new WeakMap();
+
+function walkableIndexFor(list) {
+    let ix = walkableIndexes.get(list);
+    if (ix && ix.length === list.length) return ix;
+    let bx0 = Infinity; let by0 = Infinity; let bx1 = -Infinity; let by1 = -Infinity;
+    for (const t of list) {
+        const bx = Math.floor(t.x / TILE_BUCKET);
+        const by = Math.floor(t.y / TILE_BUCKET);
+        if (!Number.isFinite(bx) || !Number.isFinite(by)) {
+            ix = { length: list.length, linear: true };
+            walkableIndexes.set(list, ix);
+            return ix;
+        }
+        if (bx < bx0) bx0 = bx;
+        if (by < by0) by0 = by;
+        if (bx > bx1) bx1 = bx;
+        if (by > by1) by1 = by;
+    }
+    const w = list.length ? bx1 - bx0 + 1 : 0;
+    const h = list.length ? by1 - by0 + 1 : 0;
+    const buckets = new Array(w * h);
+    for (let i = 0; i < list.length; i += 1) {
+        const k = (Math.floor(list[i].y / TILE_BUCKET) - by0) * w + (Math.floor(list[i].x / TILE_BUCKET) - bx0);
+        (buckets[k] ??= []).push(i);
+    }
+    ix = { length: list.length, linear: list.length === 0, bx0, by0, w, h, buckets,
+        // past this half-width the window holds every tile, so the indexed pass stops being cheaper
+        span: TILE_BUCKET * (Math.max(w, h) + 2) };
+    walkableIndexes.set(list, ix);
+    return ix;
+}
+
+function nearestTileScanIndexed(tiles, walkableTiles, x, y, openBridges) {
+    const ix = walkableIndexFor(walkableTiles);
+    if (ix.linear || !Number.isFinite(x) || !Number.isFinite(y)) {
+        return nearestTileScanLinear(tiles, walkableTiles, x, y, { openBridges });
+    }
+    const cand = [];
+    for (let R = TILE_BUCKET; R <= ix.span; R *= 2) {
+        let best = null;
+        let bestDist = Infinity;
+        let tie = null;
+        const scan = (tile) => {
+            const dx = tile.x - x;
+            const dy = tile.y - y;
+            const d = dx * dx + dy * dy;
+            if (d < bestDist) {
+                bestDist = d;
+                best = tile;
+                tie = null;
+            } else if (d === bestDist && best && tile.t !== best.t && !tie) {
+                tie = tile;
+            }
+        };
+        if (openBridges && openBridges.size > 0) {
+            for (const tile of tiles) {
+                if (tile.t === BRIDGE_STATE && openBridges.has(`${tile.tx},${tile.ty}`)) scan(tile);
+            }
+        }
+        // the buckets the window can touch, one wider than the arithmetic says (the filter below is the exact one)
+        const cx0 = Math.max(0, Math.floor((x - R) / TILE_BUCKET) - ix.bx0 - 1);
+        const cx1 = Math.min(ix.w - 1, Math.floor((x + R) / TILE_BUCKET) - ix.bx0 + 1);
+        const cy0 = Math.max(0, Math.floor((y - R) / TILE_BUCKET) - ix.by0 - 1);
+        const cy1 = Math.min(ix.h - 1, Math.floor((y + R) / TILE_BUCKET) - ix.by0 + 1);
+        cand.length = 0;
+        for (let cy = cy0; cy <= cy1; cy += 1) {
+            for (let cx = cx0; cx <= cx1; cx += 1) {
+                const b = ix.buckets[cy * ix.w + cx];
+                if (!b) continue;
+                for (const i of b) {
+                    const t = walkableTiles[i];
+                    if (Math.abs(t.x - x) <= R && Math.abs(t.y - y) <= R) cand.push(i);
+                }
+            }
+        }
+        // ⛔ the linear pass walks the list BACKWARDS (`addType` prepends), so the candidates do too
+        cand.sort((a, b) => b - a);
+        for (const i of cand) scan(walkableTiles[i]);
+        if (bestDist < R * R) return { tile: best, tie };
+    }
+    return nearestTileScanLinear(tiles, walkableTiles, x, y, { openBridges });
+}
+
+/**
+ * ⛓⛓ SEEDLING FIDELITY SOLVECOST D2 — **`collidesSolid`'s BROAD PHASE: A STATIC GRID OVER THE SOLIDS WHOSE LIVE
+ * RECT CAN ONLY BE THEIR OWN OR NONE.**
+ *
+ * MEASURED (D1, `--cpu-prof` on survey step 177): `collidesSolid` 37.5 % and `liveRectOf` 28.5 % of the solve's
+ * self time. The sweep asks once per pixel of travel and the query walked EVERY solid of the level (L12 holds
+ * thousands), running `liveRectOf`'s thirteen-arm chain on each.
+ *
+ * ⛔ WHY IT IS EXACT. `liveRectOf` answers `null` or `s.rect` for every family but four: a crusher, a turret, a
+ * rope (`shrunkRect`) and a pushable (`now.rect`) can occupy a box the build never gave them. Those four are
+ * `dynamic` and are ALWAYS candidates. Every other entry can only overlap the box through its own `s.rect`, and
+ * `rectsOverlap` is strict, so an overlap needs an interior point both rects hold — which lies in a grid cell both
+ * rects touch. The candidates are therefore a superset of every entry that can answer, and they are visited in
+ * ascending LIST order, so the first hit is the linear loop's first hit (callers compare blockers by identity).
+ * `liveRectOf` reads maps and sets only, so skipping it for an entry is not skipping a side effect.
+ *
+ * `null` (the linear loop) for a box the grid cannot place (a non-finite edge, or one spanning more cells than
+ * the list has entries). `SOLID_GRID.enabled = false` is the linear loop everywhere (the mutant and the A/B arm).
+ */
+export const SOLID_GRID = { enabled: true };
+
+const SOLID_CELL = 32;
+const SOLID_KEY_OFFSET = 1 << 15;
+const solidKey = (cx, cy) => (cx + SOLID_KEY_OFFSET) * 65536 + (cy + SOLID_KEY_OFFSET);
+/** One grid per solids LIST (a world's `solids`, its `objectSolids`), keyed by the array. */
+const solidGrids = new WeakMap();
+
+function solidGridFor(list) {
+    let g = solidGrids.get(list);
+    if (g && g.length === list.length) return g;
+    const cells = new Map();
+    const dynamic = [];
+    for (let i = 0; i < list.length; i += 1) {
+        const s = list[i];
+        // the four families whose live rect is not `s.rect` (see `liveRectOf`'s crusher, turret, rope and pushable arms)
+        // ⛓ fidelity BEAMTOWER D1: and a drifting tower (its live rect is within ~9 px of `s.rect`, not inside it).
+        if (s.crusherId || s.turretId || s.ropeId || s.pushableId || s.beamTowerId) { dynamic.push(i); continue; }
+        const r = s.rect;
+        const x0 = Math.floor(r.x / SOLID_CELL);
+        const x1 = Math.floor(r.right / SOLID_CELL);
+        const y0 = Math.floor(r.y / SOLID_CELL);
+        const y1 = Math.floor(r.bottom / SOLID_CELL);
+        if (![x0, x1, y0, y1].every(Number.isFinite) || (x1 - x0 + 1) * (y1 - y0 + 1) > 4096) {
+            dynamic.push(i);
+            continue;
+        }
+        for (let cy = y0; cy <= y1; cy += 1) {
+            for (let cx = x0; cx <= x1; cx += 1) {
+                const k = solidKey(cx, cy);
+                const b = cells.get(k);
+                if (b) b.push(i); else cells.set(k, [i]);
+            }
+        }
+    }
+    g = { length: list.length, cells, dynamic, stamp: new Uint32Array(list.length), query: 0, buf: [] };
+    solidGrids.set(list, g);
+    return g;
+}
+
+/**
+ * The indices of `list` whose live rect can overlap `box`, ascending — or `null` for the linear loop.
+ * ⚠ THE ARRAY IS THE GRID'S OWN BUFFER, reused by the next query on the same list: every caller consumes it before
+ * asking again (`liveRectOf` and `rectsOverlap` query nothing).
+ */
+function solidCandidates(list, box) {
+    const g = solidGridFor(list);
+    const x0 = Math.floor(box.x / SOLID_CELL);
+    const x1 = Math.floor(box.right / SOLID_CELL);
+    const y0 = Math.floor(box.y / SOLID_CELL);
+    const y1 = Math.floor(box.bottom / SOLID_CELL);
+    if (!(Number.isFinite(x0) && Number.isFinite(x1) && Number.isFinite(y0) && Number.isFinite(y1))) return null;
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > list.length) return null;
+    g.query = (g.query + 1) >>> 0;
+    if (g.query === 0) { g.stamp.fill(0); g.query = 1; }
+    const q = g.query;
+    const out = g.buf;
+    out.length = 0;
+    for (const i of g.dynamic) { g.stamp[i] = q; out.push(i); }
+    for (let cy = y0; cy <= y1; cy += 1) {
+        for (let cx = x0; cx <= x1; cx += 1) {
+            const b = g.cells.get(solidKey(cx, cy));
+            if (!b) continue;
+            for (const i of b) {
+                if (g.stamp[i] === q) continue;
+                g.stamp[i] = q;
+                out.push(i);
+            }
+        }
+    }
+    if (out.length > 1) out.sort((a, b) => a - b);
+    return out;
+}
+
+/** The scan as the game walks it — the reference the indexed pass must equal, and its fallback. */
+function nearestTileScanLinear(tiles, walkableTiles, x, y, { beforeTypeFlip = false, openBridges = null } = {}) {
+    let best = null;
+    let bestDist = Infinity;
+    let tie = null;
+    const scan = (tile) => {
+        const dx = tile.x - x;
+        const dy = tile.y - y;
+        const d = dx * dx + dy * dy;
+        if (d < bestDist) {
+            bestDist = d;
+            best = tile;
+            tie = null;
+        } else if (d === bestDist && best && tile.t !== best.t && !tie) {
+            tie = tile;
+        }
+    };
+    // ── the list, in the order `nearestToPoint` walks it ─────────
+    if (openBridges && openBridges.size > 0 && !beforeTypeFlip) {
+        for (const tile of tiles) {
+            if (tile.t === BRIDGE_STATE && openBridges.has(`${tile.tx},${tile.ty}`)) {
+                scan(tile);
+            }
+        }
+    }
+    const list = beforeTypeFlip ? tiles : walkableTiles;
+    for (let i = list.length - 1; i >= 0; i -= 1) scan(list[i]);
+    return { tile: best, tie };
+}
+
+/**
+ * ⛓⛓⛓ seedling-fidelity-bulb D2 — A WORLD WHOSE TILES SOMETHING HAS WRITTEN THIS VISIT.
+ *
+ * `Bulb.endAnim`'s "drop" arm is `collidePoint("Tile", x, y).t = 17`: it writes the tile's `t` and NOTHING ELSE. The
+ * entity's `type` was fixed by its own first `update()` (`Tile.as:117-122`, then `active = false`), so collision is
+ * unchanged — but every reader of `t` sees lava from that frame on: `Player.getState`/`checkDrowning` (the drown and
+ * the lava hit), `getStatePos`, every `Enemy`'s terrain switch, a `LavaRunner`'s speed. A new `Game` rebuilds the
+ * tile from the `.oel`, so the write lasts the VISIT.
+ *
+ * The overlay is a prototype child of the built world (every other query is the world's own) with the tile lists
+ * and the four floor-policy getters re-read from the WRITTEN tiles, and `nearestWalkableTile[WithTie]` scanning
+ * them in the same list order (`nearestTileScan` — one implementation). `writes` is `Map<"tx,ty", t>`; an empty
+ * or absent map returns `world` itself, so a run with no write holds exactly the object it held before.
+ *
+ * ⛔ Only a tile whose entity is still typed `"Tile"` can be written — `collidePoint("Tile", …)` finds no other —
+ * so a write to a wall/solid cell is refused by name rather than silently changing a tile the game cannot reach.
+ */
+export function withTileWrites(world, writes) {
+    if (!writes || writes.size === 0) return world;
+    const byKey = new Map(world.tiles.map((t) => [`${t.tx},${t.ty}`, t]));
+    for (const [k, t] of writes) {
+        const tile = byKey.get(k);
+        if (!tile || tile.entityType !== 'Tile') {
+            fail(`withTileWrites: level ${world.level} tile (${k}) is ${tile ? `typed "${tile.entityType}"` : 'not built'}; `
+                + '`collidePoint("Tile", …)` cannot reach it, so the game writes nothing there');
+        }
+        if (!MODELLED_TILE_SET.has(t)) fail(`withTileWrites: type ${t} is not a modelled tile type`);
+    }
+    const swap = (tile) => {
+        const k = `${tile.tx},${tile.ty}`;
+        return writes.has(k) ? Object.freeze({ ...tile, t: writes.get(k), name: TILE_TYPE_NAMES[writes.get(k)] }) : tile;
+    };
+    const tiles = world.tiles.map(swap);
+    const walkableTiles = world.walkableTiles.map(swap);
+    const o = Object.create(world);
+    Object.defineProperties(o, {
+        tiles: { value: tiles, enumerable: true },
+        walkableTiles: { value: walkableTiles, enumerable: true },
+        tileWrites: { value: new Map(writes), enumerable: true },
+        pitTiles: { get: () => walkableTiles.filter((t) => t.t === PIT_STATE), enumerable: true },
+        lethalTerrainTiles: {
+            get: () => walkableTiles.filter((t) => t.t === WATER_STATE || t.t === LAVA_STATE), enumerable: true,
+        },
+        waterfallTiles: { get: () => walkableTiles.filter((t) => t.t === WATERFALL_STATE), enumerable: true },
+        bridgeTiles: { get: () => tiles.filter((t) => t.t === BRIDGE_STATE), enumerable: true },
+        nearestWalkableTileWithTie: {
+            value: (x, y, opts = {}) => nearestTileScan(tiles, walkableTiles, x, y, opts), enumerable: true,
+        },
+        nearestWalkableTile: {
+            value: (x, y, opts = {}) => nearestTileScan(tiles, walkableTiles, x, y, opts).tile, enumerable: true,
+        },
+    });
+    return o;
+}
+
+/**
+ * ⛓ seedling-fidelity-bosskills D3 — a world with RUNTIME teleporters ahead of its placed ones: a `Teleporter` an
+ * entity adds while the room runs (the Tentacled Beast's mouth, `TentacleBeast.createMouthEntrance`) is PREPENDED to
+ * the update list, so it is asked first — `playerPhysicsV2` walks `teleporters` in that order. Rows are
+ * `levelWorld`'s own teleporter shape. No rows: the world itself.
+ */
+export function withRuntimeTeleporters(world, rows) {
+    if (!rows || rows.length === 0) return world;
+    const teleporters = [...rows, ...world.teleporters];
+    const o = Object.create(world);
+    Object.defineProperties(o, {
+        teleporters: { value: teleporters, enumerable: true },
+        runtimeTeleporters: { value: rows.map((r) => ({ ...r })), enumerable: true },
+        teleporterHit: {
+            value: (box) => teleporters.filter((t) => !t.deactivated && rectsOverlap(box, t.rect)), enumerable: true,
+        },
+    });
+    return o;
+}
+
+/**
+ * ⛓⛓ seedling-fidelity-apchest — the element a build declaring `apchest` builds as `Pickups/APChest`
+ * (`Game.as:2333-2337`: `String(o.@kind) == "chest"`), read as the `chest` row it shares its rule with (`chest.js`
+ * `AP_CHEST`). Any other element, or any other build, is returned as it came (the same object).
+ */
+export function apChestAsChest(e, apChests) {
+    if (!apChests || e?.type !== 'apitem' || String(e.attrs?.kind ?? '') !== 'chest') return e;
+    return { type: 'chest', x: e.x, y: e.y, attrs: { tag: e.attrs.tag }, apChest: { id: `apitem@${e.x},${e.y}` } };
+}
+
+/**
+ * ⛓⛓ seedling-fidelity-apchest — the level record a build with these `capabilities` (`modelBuild.js`; null = the
+ * default build's) constructs: on `apchest`, each `<apitem kind="chest">` read as `apChestAsChest`. The SAME object
+ * when nothing converts (every p4g record), so `buildLevelWorld` stays a function of its record alone.
+ */
+export function apChestRecord(levelRecord, capabilities = null) {
+    if (!declaresApChest(resolveModelCapabilities(capabilities))) return levelRecord;
+    const entities = levelRecord?.entities ?? [];
+    if (!entities.some((e) => apChestAsChest(e, true) !== e)) return levelRecord;
+    return { ...levelRecord, entities: entities.map((e) => apChestAsChest(e, true)) };
+}
+
 export function buildLevelWorld(levelRecord, {
-    roles = PRE_R5_ROLES, cleared = null, inventory = null,
+    roles = PRE_R5_ROLES, cleared = null, inventory = null, nextLevelRecord = null,
 } = {}) {
     if (!levelRecord || typeof levelRecord !== 'object') {
         fail('buildLevelWorld needs a level record from seedling-map.json');
@@ -3660,6 +4337,9 @@ export function buildLevelWorld(levelRecord, {
     const tiles = [];
     const walkableTiles = [];
     const solids = [];
+    /** ⛓ SOLVECOST D2: the two floor-policy getters' filters, taken once on first read (see `pitTiles`). */
+    let pitTilesOnce = null;
+    let lethalTilesOnce = null;
     // Object entities only — the `solids` list minus everything a TILE
     // contributed. It exists for the first-tick type flip (see the query
     // methods' `beforeTypeFlip` option): a Tile is constructed
@@ -3672,6 +4352,8 @@ export function buildLevelWorld(levelRecord, {
     // The two R0 roles. Both are AVOID VOLUMES for a relaxed walk rather
     // than anything the physics consults — nothing here changes a tick.
     const pickups = [];
+    /** ⛓ F2: the placed `APItem`s — see the world's `apItems` docblock. */
+    const apItems = [];
     const proximityHazards = [];
     /**
      * ⛓ R6 SLICE 6b: hazards whose trigger is WORLD ENTRY rather than
@@ -3681,6 +4363,12 @@ export function buildLevelWorld(levelRecord, {
      * looking like a room with no hazard in it at all.
      */
     const entryHazards = [];
+    /**
+     * ⛓⛓⛓ SEEDLING FIDELITY WATCHER: placements of a TALKING hazard class
+     * (`hazard.speaksFrom`) whose dialogue attribute is empty, so the game's
+     * `talk()` never runs for them: `{tag, x, y, id, why}`. Ten watchers.
+     */
+    const silentHazards = [];
     /**
      * ⛓ R6 SLICE 6b: every placed `Watcher`, with the three attributes its
      * dialogue's LENGTH depends on. Eleven in the extract; L114's is the one
@@ -3764,6 +4452,12 @@ export function buildLevelWorld(levelRecord, {
     const pulsers = [];
     /** ⛔⛔ R5 slice 10: every `FallRock`/`FallRockLarge`, parked or landed. */
     const fallRocks = [];
+    /** ⛓ ENCOUNTERS D2: the arena rocks this build's clears leave FALLEN (`arenaRockOf`). */
+    const arenaRockFallen = new Set();
+    /** ⛓ fidelity L74LEG624 D2: the non-arena `FallRock`s this build's clears leave FALLEN (`postFallRockOf`). */
+    const postFallRocks = new Set();
+    /** ⛓ bosskills D2: L82's arena rock, built fallen from a cleared tag (`lavaArenaRockOf`, the switch ON). */
+    const lavaArenaFallen = new Set();
     /**
      * ⛔⛔ R5 slice 13: every live `Spinner` — the first ENEMY the run steps.
      *
@@ -3815,6 +4509,9 @@ export function buildLevelWorld(levelRecord, {
         // because it is per-tick state and this module builds static
         // geometry.
         if (o.openActivators && s.activatorId && o.openActivators.has(s.activatorId)) return null;
+        // ⛓ seedling-fidelity-p4hfix: a `RockLock` an `activateAll` faded out (`RockLock.as:56-67`). It is no
+        // `ACTIVATOR_RESPONDERS` member (nothing presses it); the run's activator state carries the row by this id.
+        if (o.openActivators && s.tag === 'rocklock' && o.openActivators.has(`rocklock@${s.x},${s.y}`)) return null;
         // ⛔ R6 slice 2: a `MagicalLock` whose destroy animation has WRAPPED.
         // Like a broken rock and unlike a lock-with-a-tSet, it leaves the
         // list entirely (`animEnd` is a bare `FP.world.remove`). ⚠ AND IT
@@ -3946,6 +4643,24 @@ export function buildLevelWorld(levelRecord, {
             const now = o.pushables.get(s.pushableId);
             return now.removed ? null : now.rect;
         }
+        // ⛓ fidelity BEAMTOWER D1: a `BeamTower` drifts its own `y` by `0.3·sin(worldFrame(100, 2)…)` on every
+        // unfrozen update (`BeamTower.as:100-103`) and its Solid moves with it. A missing entry is the placement.
+        if (o.beamTowers && s.beamTowerId) {
+            const now = o.beamTowers.get(s.beamTowerId);
+            if (now) return now.rect;
+        }
+        // ⛓ fidelity LIGHTS D2: the `LightBossTotem` — a wall until its `die` render writes `type = ""`. A missing entry is
+        // the standing totem.
+        if (o.lightTotems && s.lightTotemId) {
+            const now = o.lightTotems.get(s.lightTotemId);
+            if (now && now.gone) return null;
+        }
+        // ⛓ bosskills D2: the King of Fire leaves the type list at `FP.world.remove` (`LavaBoss.as:195`), never at
+        // `destroy` — the body is a wall for the whole death and fade.
+        if (o.lavaBosses && s.cls?.type === 'LavaBoss') {
+            const now = o.lavaBosses.get(`${s.tag}@${s.x},${s.y}`);
+            if (now && now.removed) return null;
+        }
         return s.rect;
     };
     /**
@@ -4016,6 +4731,8 @@ export function buildLevelWorld(levelRecord, {
      * wall, it is the only thing between the player and the ending.
      */
     const finalDoors = [];
+    /** ⛓ fidelity LIGHTS D2: the `lightbosscontroller`s (`lightBoss.lightsWorldRows`); only returned while ON. */
+    const lightsControllers = [];
     /**
      * ⛓ R5: the entities a HELD ITEM removed at build time.
      *
@@ -4180,6 +4897,14 @@ export function buildLevelWorld(levelRecord, {
         // this tag" would be wrong in two of the three.
         const entityTag = tagOf(e.type, e.attrs);
         let clearedHere = false;
+        // ⛓⛓⛓ SEEDLING FIDELITY LIGHTS D2 (`CONTACT_FIDELITY.lightsBossFight`; OFF: nothing). `check()` builds the
+        // totem (a 16x16 Solid) while the controller's tag holds, and `endState()`'s exit Teleporter once it is cleared.
+        if (e.type === 'lightbosscontroller' && CONTACT_FIDELITY.lightsBossFight) {
+            const rows = lightsWorldRows(e, x, y, entityTag, clearedTags);
+            if (rows.totem) solids.push(rows.totem);
+            if (rows.exit) teleporters.push(rows.exit);
+            lightsControllers.push(rows.controller);
+        }
         // ⚠ AN "APPEAR" CLASS IS ABSENT ON A FRESH BOOT, and that is the
         // exact mirror of a parked FallRock. `MoonrockPile.check()` is
         // `if (tag >= 0 && checkPersistence(tag)) remove(this)` — its own
@@ -4187,14 +4912,14 @@ export function buildLevelWorld(levelRecord, {
         // flag holds there is NO 32x16 Solid, and the model was building
         // one. Level 2 is the third level of the walk and its arrival tile
         // is the pile's; the route reported the whole map unreachable.
-        // Clearing the tag is refused (REFUSED_CLEAR_RESPONSES), so the
-        // "it is there" arm is unreachable rather than unmodelled.
+        // ⛓ F6 (I02): a CLEARED tag falls through to the ordinary build, which
+        // is the "it is there" arm — the class row's 32x16 Solid.
         if (PERSISTENCE_RESPONSE[e.type] === 'appear'
             && !(clearedTags && entityTag >= 0 && clearedTags.has(entityTag))) {
             continue;
         }
         if (clearedTags && entityTag >= 0 && clearedTags.has(entityTag)) {
-            const response = PERSISTENCE_RESPONSE[e.type];
+            const response = persistenceResponseOf(e.type);
             // ⚠ AN UNDECLARED RESPONSE IS A THROW, and it is the guard that
             // makes this table's completeness checkable rather than hoped
             // for. A clear is a flag, not an entity: it reaches EVERYTHING
@@ -4221,13 +4946,45 @@ export function buildLevelWorld(levelRecord, {
             // that the COMBAT CENSUS reaches the same verdict as this loop.
             clearedHere = clearedAwayByTag(e, clearedTags);
             const refusal = REFUSED_CLEAR_RESPONSES[response];
-            if (refusal) {
+            /**
+             * ⛓⛓ SEEDLING FIDELITY ENCOUNTERS, D2 — THE ARENA ROCK IS THE ONE
+             * `arm` CLASS THE RUN CAN BUILD FALLEN. `FallRockLarge`'s ctor reads
+             * `!checkPersistence(tag)` → `y = fallTo`, `type = "Solid"`,
+             * `cameraTimer = 0`; `levelRun`'s BobBoss arena already builds exactly
+             * that state for a death's reboot (`bobRocksFallen`, witnessed by
+             * `r3-bobboss-death`), and the rock's 32x32 Solid is the ARENA's
+             * (`fallenRocksNow`), not this build's. So a world built with L32's
+             * `bossrock` + `thirdboss` tag cleared — the live state after a death
+             * mid-fight — is admitted, and the roster row says so
+             * (`fallenAtBuild`). Every other `arm` rock (`fallrock`, L82's
+             * `bossrock`) stays refused: nothing here builds their fall.
+             */
+            if (refusal && arenaRockOf(e)) {
+                arenaRockFallen.add(`${e.type}@${x},${y}`);
+            } else if (refusal && lavaArenaRockOf(e)) {
+                lavaArenaFallen.add(`${e.type}@${x},${y}`);
+            } else if (refusal && postFallRockOf(e)) {
+                // ⛓ fidelity L74LEG624 D2: the rock the game leaves after its fall (the clear list is the game's live
+                // `persistence_cleared`, so {74,2} after L74's arrival button is TRUE state, not a staging choice).
+                postFallRocks.add(`${e.type}@${x},${y}`);
+            } else if (refusal) {
                 fail(`${where}: the tape clears tag ${entityTag}, which is a `
                     + `"${e.type}" at (${x},${y}) — response "${response}", and `
                     + `${refusal}. A clear list must never name it.`);
             }
         }
         if (clearedHere) continue;
+
+        // ⛓⛓ SEEDLING FIDELITY F2, D1a: an `apitem` is LISTED and nothing
+        // more. It has no role entry (its row), so no list the physics or
+        // the planner consults gains anything, and a cleared one never
+        // reaches here (`apitem: 'despawn'`, the `check()` sweep).
+        if (e.type === 'apitem') {
+            apItems.push({
+                id: `apitem@${x},${y}`, tag: tagOf(e.type, e.attrs), x, y,
+                look: e.attrs?.look ?? 'ap', rect: entityRect(cls.apItem, x, y),
+            });
+        }
 
         // ⚠ `control` is where a PIT GOES. It is not an entity — `loadlevel`
         // reads it as a parameter block (`Game.as:2050-2054`) into the
@@ -4265,7 +5022,11 @@ export function buildLevelWorld(levelRecord, {
                 // carried only for the fourteen classes whose `removed()`
                 // writes it — so a missing field on a `bosskey` is a loud
                 // absence rather than a `{19,-1}` nobody would notice.
+                // ⛓ P4E: and for the three OPTIONAL-tag classes only when the
+                // placement carries one (never on a vanilla level).
                 ...(PICKUP_CLEARS_OWN_TAG[e.type] !== undefined
+                    || (PICKUP_CLEARS_OPTIONAL_TAG[e.type] !== undefined
+                        && tagOf(e.type, e.attrs) >= 0)
                     ? { persistTag: tagOf(e.type, e.attrs) } : {}),
                 // R4: a `BossKey`'s `removed()` writes `Player.hasKeySet`
                 // rather than one of the fourteen item properties, so WHICH
@@ -4340,6 +5101,10 @@ export function buildLevelWorld(levelRecord, {
                     room: intAttr(e.attrs, 'room', -1),
                     flip: intAttr(e.attrs, 'flip', 0) !== 0,
                     persistTag: entityTag,
+                    // ⛓ F6 (I03): `check()`'s `_active = !checkPersistence(tag)`
+                    // (`ButtonRoom.as:43`) — a cleared tag boots it pressed.
+                    bootPressed: entityTag >= 0 && clearedTags !== null
+                        && clearedTags.has(entityTag),
                 } : {}),
             });
         }
@@ -4553,6 +5318,38 @@ export function buildLevelWorld(levelRecord, {
                 entryHazards.push({
                     cls, tag: e.type, x, y, entry: cls.hazard.entry, src: cls.src,
                 });
+            } else if (disposition === 'volume' && cls.hazard.speaksFrom
+                && !(e.attrs?.[cls.hazard.speaksFrom] ?? '')) {
+                // ⛓⛓⛓ FIDELITY WATCHER: a talker placed with no text. Recorded,
+                // not dropped, for the `entry` list's reason: "no hazard here"
+                // and "a hazard class whose placement cannot fire" must not
+                // print the same. See the `watcher` row's `speaksFrom`.
+                // ⛓ WATCHERFLIP: it is NO planner volume either. WATCHER held its
+                // old 48x48 square as one (`kind: 'held-silent'`) for the
+                // committed plans; the hold was released and `r9-solve-12`
+                // re-recorded on the game (2,419 -> 2,364 ticks).
+                silentHazards.push({
+                    tag: e.type, x, y, id: `${e.type}@${e.x},${e.y}`,
+                    why: `its \`${cls.hazard.speaksFrom}\` attribute is empty, and `
+                        + '`NPC.talk()` runs only `if (p && myText[0].length > 0)` '
+                        + '(`NPCs/NPC.as:188`)',
+                });
+            } else if (disposition === 'volume' && cls.hazard.speaksFrom
+                && PERSISTENCE_RESPONSE[e.type] === 'silence'
+                && clearedTags && entityTag >= 0 && clearedTags.has(entityTag)) {
+                // ⛓⛓⛓ FIDELITY WATCHER: the OTHER silent state, the one the
+                // run reaches by play. `Watcher.update` calls `super.update()`
+                // (and so `talk()`) only `if (Game.checkPersistence(tag))`
+                // (`Watcher.as:64-67`), and `doneTalking()` writes that tag
+                // false (`:126-135`), so a watcher talked to on an earlier
+                // visit stands silent on every later one. The build knows the
+                // state from the clears it was handed.
+                silentHazards.push({
+                    tag: e.type, x, y, id: `${e.type}@${e.x},${e.y}`,
+                    why: `its tag {${level},${entityTag}} is cleared, and \`Watcher.update\` `
+                        + 'runs `talk()` only `if (Game.checkPersistence(tag))` '
+                        + '(`NPCs/Watcher.as:64-67`)',
+                });
             } else if (disposition === 'volume') {
                 proximityHazards.push({
                     cls, tag: e.type, x, y,
@@ -4571,6 +5368,7 @@ export function buildLevelWorld(levelRecord, {
                             x: x + cls.hazard.point.dx,
                             y: y + cls.hazard.point.dy,
                             r: cls.hazard.point.r,
+                            ...(cls.hazard.point.inclusive ? { inclusive: true } : {}),
                         }
                         : null,
                     // ⚠ R4: A THIRD SHAPE, and it exists because the second
@@ -4784,6 +5582,19 @@ export function buildLevelWorld(levelRecord, {
                 y,
                 t: tSetOf(e.type, e.attrs),
                 persistTag: tagOf(e.type, e.attrs),
+                // ⛓ Swim U5: `Game.as:2331` passes `bossrock`/`thirdboss` to
+                // the ctor. Only a `thirdboss` rock spawns the BobBoss
+                // encounter (`bobBossFight.js`), and only L32 places one.
+                ...(cls.as3 === 'FallRockLarge' ? {
+                    bossRock: Boolean(Number(e.attrs?.bossrock ?? 0)),
+                    thirdBoss: Boolean(Number(e.attrs?.thirdboss ?? 0)),
+                } : {}),
+                // ⛓ ENCOUNTERS D2: present only when the build's clears felled it.
+                ...(arenaRockFallen.has(`${e.type}@${x},${y}`) ? { fallenAtBuild: true } : {}),
+                // ⛓ L74LEG624 D2: present only when the build's clears felled a non-arena rock (the switch ON).
+                ...(postFallRocks.has(`${e.type}@${x},${y}`) ? { postFall: true } : {}),
+                // ⛓ bosskills D2: present only when the build's clears felled L82's arena rock (the switch ON).
+                ...(lavaArenaFallen.has(`${e.type}@${x},${y}`) ? { lavaArenaFallen: true } : {}),
             });
         }
         /**
@@ -4854,8 +5665,9 @@ export function buildLevelWorld(levelRecord, {
                 y,
                 // The ENTITY point — `super(_x + Tile.w/2, _y + spr.height/2)`
                 // through `Activators(_x:int, _y:int, …)`, whose int params
-                // TRUNCATE the 2.5 to 2. `arrowTrap.ARROW_TRAP.ctor` is the
-                // one transcription; this is its consumer.
+                // TRUNCATE the 2.5 to 2. `combat.PUZZLEMENT_HAZARDS.arrowtrap.ctor`
+                // is the census row read here; `arrowTrap.ARROW_TRAP.ctor` is
+                // its value-identical twin (entityRecords.agreement.test.js).
                 ex: x + PUZZLEMENT_HAZARDS.arrowtrap.ctor.dx,
                 ey: y + PUZZLEMENT_HAZARDS.arrowtrap.ctor.dy,
                 t: tSetOf(e.type, e.attrs),
@@ -4935,6 +5747,8 @@ export function buildLevelWorld(levelRecord, {
                     // out-of-band family if the attribute is absent, and
                     // L38's carries tag 1.
                     persistTag: tagOf(e.type, e.attrs),
+                    // ⛓ apchest: a `Pickups/APChest` — its open is the AP location's take (`apItemId`).
+                    ...(e.apChest ? { apChest: true, apItemId: e.apChest.id } : {}),
                 });
             }
             if (cls.as3 === 'Pulser') {
@@ -4947,6 +5761,10 @@ export function buildLevelWorld(levelRecord, {
                     t: tSetOf(e.type, e.attrs),
                 });
             }
+            // ⛓ fidelity BEAMTOWER D1 (`CONTACT_FIDELITY.beamTowerDrift`): the tower's 16x32 Solid drifts with its
+            // `y` (`BeamTower.as:100-103`); the run holds the drift and `liveRectOf`'s `beamTowers` arm reads it.
+            // The join only — with the switch OFF the run passes no `beamTowers` and the arm is never taken.
+            if (cls.as3 === 'BeamTower') solid.beamTowerId = `${e.type}@${x},${y}`;
             // ⛓⛓⛓ R5 SLICE 15: THE CRUSHER, on the same `<id>` join as every
             // family since R4. `tset` is read through `tSetOf` rather than
             // hard-coded to -1 because the sentinel is the CLASS's meaning of
@@ -5163,6 +5981,13 @@ export function buildLevelWorld(levelRecord, {
                 // string. Named, not renamed: the collision is the game's.
                 ropeT: tSetOf(e.type, e.attrs),
                 ropeTag: entityTag,
+                // ⛓⛓ SEEDLING FIDELITY F7 (D-A): A CLEARED ROPE IS PULLED
+                // AGAIN AT BUILD. `RopeStart.check()` (`:31-38`) calls `hit()`
+                // on the first frame, so the shrink above is not all of it:
+                // `set activate` re-publishes the group too. The run reads this
+                // flag (`levelRun.bootPulledRopes`); the presser row's
+                // `bootPressed` is the same fact for a ButtonRoom.
+                bootPulled: clearedHere2(e, entityTag, clearedTags),
             };
             solids.push(solid);
             objectSolids.push(solid);
@@ -5281,14 +6106,47 @@ export function buildLevelWorld(levelRecord, {
     // its level is a bookkeeping error in the derivation — and the failure
     // it would otherwise cause is a route planned around a door that never
     // opened, which surfaces as a physics divergence 2000 ticks later.
+    //
+    // ⛓⛓⛓ SEEDLING FIDELITY F6 (I01): EXCEPT A SLOT THE GAME WROTE OUT OF BAND.
+    // An orphan is accepted — as INERT, and reported in `outOfBandClears` — only
+    // when a map-placed `tag = -1` writer in the NEXT level lands on exactly that
+    // slot (`outOfBandWritersOnto`). The provenance is the writer, not the slot
+    // number: `{17,29}` with L18's two spinners is the game's own latch and L17
+    // boots unchanged in the game; `{71,29}` with no writer in L72 is still the
+    // derivation error this throw exists for, and so is any clear when the
+    // caller passed no `nextLevelRecord`.
+    let outOfBandClears = [];
+    // ⛓ fidelity APBOSSES D2 (`CONTACT_FIDELITY.apReportBosses`): the R4 slots a RUNTIME entity reads — the arena rock
+    // {3, 4} (`FallRockLarge.as:118, 123` @0eda15f785), the Witch {1} (`Witch.as:50`) — are read, not orphans.
+    if (clearedTags && CONTACT_FIDELITY.apReportBosses) {
+        for (const t of reportSlotsReadBy(levelRecord.entities, arenaRockOf)) if (clearedTags.has(t)) clearsUsed.add(t);
+    }
     if (clearedTags) {
-        const orphans = [...clearedTags].filter((t) => !clearsUsed.has(t));
+        const raw = [...clearedTags].filter((t) => !clearsUsed.has(t));
+        const writers = raw.length > 0 ? outOfBandWritersOnto(level, nextLevelRecord) : [];
+        outOfBandClears = raw
+            .map((tag) => ({ tag, writers: writers.filter((w) => w.slot === tag).map((w) => w.id) }))
+            .filter((c) => c.writers.length > 0);
+        const orphans = raw.filter((t) => !outOfBandClears.some((c) => c.tag === t));
         if (orphans.length > 0) {
             fail(`${where}: the tape clears tag(s) ${orphans.join(', ')}, which no `
                 + 'entity in this level reads. A clear is derived from a named blocker; '
                 + 'one that matches nothing is a derivation error, not a harmless '
                 + 'extra. (Entities that read persistence here: '
                 + `${[...clearsUsed].sort((a, b) => a - b).join(', ') || 'none'}.)`);
+        }
+    }
+    // ⛓ fidelity PRESSERLOOP D2 (`presserRecursionHang`, OFF never read): a room the game cannot run one frame of.
+    if (CONTACT_FIDELITY.presserRecursionHang) {
+        for (const g of presserRecursionGroups({ pressers, solids })) {
+            if (g.bootBy) {
+                fail(presserRecursionMessage(where, g, `${g.bootBy.id}'s check() publishes ${g.bootBy.boot} on the `
+                    + "build's first frame, before any update() and before the first observation"));
+            }
+            if (g.firstFrame) {
+                fail(presserRecursionMessage(where, g, 'Button.update publishes its overlap every frame, so the '
+                    + 'first live frame recurses (after the arrival observation)'));
+            }
         }
     }
 
@@ -5319,6 +6177,13 @@ export function buildLevelWorld(levelRecord, {
         addedTimeRemoved,
         addedTimeKey: addedTimeKey(inventory),
         /**
+         * ⛓ Seedling fidelity F6 (I01): `[{tag, writers}]`, the cleared slots
+         * no entity here reads that a `tag = -1` writer in the next level
+         * wrote. Inert — nothing in this level changes — and listed so a
+         * caller can say which state it built.
+         */
+        outOfBandClears,
+        /**
          * Where a pit in THIS level drops the player, from its `control`
          * block: `{level, offsetX, offsetY, sign}`, or **null** when the
          * level has none — and null is not "no pits here", it is LETHAL.
@@ -5331,7 +6196,9 @@ export function buildLevelWorld(levelRecord, {
          */
         fallthrough,
         /** Pit tiles, for the planner's forbidden-floor policy. */
-        get pitTiles() { return walkableTiles.filter((t) => t.t === PIT_STATE); },
+        // ⛓ SOLVECOST D2: filtered ONCE (a built world's tiles are never rewritten in place — a write is a
+        // `withTileWrites` overlay), and still a FRESH array per read, so no caller can alias another's.
+        get pitTiles() { return (pitTilesOnce ??= walkableTiles.filter((t) => t.t === PIT_STATE)).slice(); },
         /**
          * Water and lava tiles, for R4's forbidden-floor policy.
          *
@@ -5352,7 +6219,7 @@ export function buildLevelWorld(levelRecord, {
          * `noDamage` does not guard.
          */
         get lethalTerrainTiles() {
-            return walkableTiles.filter((t) => t.t === WATER_STATE || t.t === LAVA_STATE);
+            return (lethalTilesOnce ??= walkableTiles.filter((t) => t.t === WATER_STATE || t.t === LAVA_STATE)).slice();
         },
         /**
          * ⚠ WATERFALL TILES, which are the THIRD floor policy and the one
@@ -5384,8 +6251,20 @@ export function buildLevelWorld(levelRecord, {
         pixelmasks,
         teleporters,
         pickups,
+        /**
+         * ⛓⛓ SEEDLING FIDELITY F2, D1a: the placed `APItem`s,
+         * `{id, tag, x, y, look, rect}` in `.oel` order. `rect` is the class
+         * row's `apItem` box, the one `jsRuntimeCore.apItemsOf` computes. The
+         * solver resolves a `collect-placement` here as strategy `apitem`
+         * (`solverBot.apItemTakenOnTick` is the contact). Nothing that steps a
+         * tick reads it: an apitem is a Pickup with no ceremony and no
+         * collider, so the run neither stops at one nor walks around one.
+         * Empty on every vanilla level.
+         */
+        apItems,
         proximityHazards,
         entryHazards,
+        silentHazards,
         watchers,
         /**
          * ⛓ R9 slice 12e‴: `{id, tag, x, y, ex, ey, persistTag, text,
@@ -5496,6 +6375,8 @@ export function buildLevelWorld(levelRecord, {
          * the run's per-visit business.
          */
         shieldBosses,
+        // ⛓ fidelity LIGHTS D2: present only while `CONTACT_FIDELITY.lightsBossFight` is ON (OFF: the world's keys as before).
+        ...(CONTACT_FIDELITY.lightsBossFight ? { lightsControllers } : {}),
         /**
          * ⛓⛓⛓ R6 slice 6c: the final door, `{id, tag, x, y, ex, ey,
          * persistTag, standingRect}`.
@@ -5620,10 +6501,13 @@ export function buildLevelWorld(levelRecord, {
                     // `dist < range + 1` and `r` already carries the +1.
                     // Needs the player's POSITION; a caller that only has a
                     // box gets it from the box's own origin.
-                    hit = Math.hypot(
+                    const d = Math.hypot(
                         (pos ? pos.x : box.x + HITBOX_ORIGIN_X) - h.disc.x,
                         (pos ? pos.y : box.y + HITBOX_ORIGIN_Y) - h.disc.y,
-                    ) < h.disc.r;
+                    );
+                    // ⛓ FIDELITY WATCHER: `NPC.talk()`'s `<= talkRange` is a
+                    // Number compare, so its disc includes its rim.
+                    hit = h.disc.inclusive ? d <= h.disc.r : d < h.disc.r;
                 } else if (h.line) {
                     // `World.collideLine` at precision 1: does the box
                     // CONTAIN one of the row's integer probes? See the `line`
@@ -5679,7 +6563,21 @@ export function buildLevelWorld(levelRecord, {
                     if (rectsOverlap(box, r.rect)) return { ...r, fallen: true };
                 }
             }
-            for (const s of (beforeTypeFlip ? objectSolids : solids)) {
+            const list = beforeTypeFlip ? objectSolids : solids;
+            // ⛓⛓ SOLVECOST D2: only the entries the box's grid cells can hold, in list order (`solidCandidates`).
+            const cand = SOLID_GRID.enabled ? solidCandidates(list, box) : null;
+            if (cand) {
+                for (let k = 0; k < cand.length; k += 1) {
+                    const s = list[cand[k]];
+                    const at = liveRectOf(s, live);
+                    if (at === null) continue;
+                    if (!rectsOverlap(box, at)) continue;
+                    if (at === s.rect) return s;
+                    return { ...s, rect: at, live: true };
+                }
+                return null;
+            }
+            for (const s of list) {
                 // ⛓⛓⛓ R5 SLICE 15: ONE CHAIN, SHARED WITH THE PLANNER AND
                 // WITH THE CRUSHER'S SIGHT LIST. See `liveRectOf`.
                 const at = liveRectOf(s, live);
@@ -5733,8 +6631,12 @@ export function buildLevelWorld(levelRecord, {
          *                        scanning crusher itself, and `moveX`'s
          *                        `collideTypes` excludes `this` too
          */
-        solidBoxesForMover(opts = {}, exclude = null) {
+        solidBoxesForMover(opts = {}, exclude = null, { objectOnly = false } = {}) {
             const live = assertNormalizedLiveOpts(normalizeLive(opts), 'levelWorld.solidBoxesForMover');
+            // ⛓ fidelity WANDSWINGDRILL D2: `objectOnly` walks `objectSolids` — the world on its FIRST frame, before
+            // any Tile's first `update()` wrote `type = types[t]` (`collidesSolid`'s `beforeTypeFlip` list). Only
+            // `levelRun.collideLineSolid` passes it, and only with `drillSightLineGame` ON; the default walks `solids`.
+            const list = objectOnly ? objectSolids : solids;
             const out = [];
             // ⛔⛔ R5 slice 10's family is in no `solids` entry at all — a
             // parked `FallRock` has `type = ""` at `y = -16` and a landed one
@@ -5746,7 +6648,7 @@ export function buildLevelWorld(levelRecord, {
                     out.push({ ...r.rect, id: r.id, tag: 'fallrock' });
                 }
             }
-            for (const s of solids) {
+            for (const s of list) {
                 if (s.cls && s.cls.type !== 'Solid') continue;
                 if (exclude !== null && s.crusherId === exclude) continue;
                 const at = liveRectOf(s, live);
@@ -5932,33 +6834,8 @@ export function buildLevelWorld(levelRecord, {
          * candidates lead somewhere different — as a finding in the stream
          * rather than as an abort.
          */
-        nearestWalkableTileWithTie(x, y, { beforeTypeFlip = false, openBridges = null } = {}) {
-            let best = null;
-            let bestDist = Infinity;
-            let tie = null;
-            const scan = (tile) => {
-                const dx = tile.x - x;
-                const dy = tile.y - y;
-                const d = dx * dx + dy * dy;
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = tile;
-                    tie = null;
-                } else if (d === bestDist && best && tile.t !== best.t && !tie) {
-                    tie = tile;
-                }
-            };
-            // ── the list, in the order `nearestToPoint` walks it ─────────
-            if (openBridges && openBridges.size > 0 && !beforeTypeFlip) {
-                for (const tile of tiles) {
-                    if (tile.t === BRIDGE_STATE && openBridges.has(`${tile.tx},${tile.ty}`)) {
-                        scan(tile);
-                    }
-                }
-            }
-            const list = beforeTypeFlip ? tiles : walkableTiles;
-            for (let i = list.length - 1; i >= 0; i -= 1) scan(list[i]);
-            return { tile: best, tie };
+        nearestWalkableTileWithTie(x, y, opts = {}) {
+            return nearestTileScan(tiles, walkableTiles, x, y, opts);
         },
 
         /**
@@ -6042,7 +6919,19 @@ export function buildLevelWorld(levelRecord, {
                         return { kind: 'pixelmask', blocker: p };
                     }
                 }
-                for (const s of solids) {
+                // ⛓⛓ SOLVECOST D2: `collidesSolid`'s broad phase, the same exactness argument (`solidCandidates`).
+                const cand = SOLID_GRID.enabled ? solidCandidates(solids, box) : null;
+                if (cand) {
+                    for (let k = 0; k < cand.length; k += 1) {
+                        const s = solids[cand[k]];
+                        const at = liveRectOf(s, live);
+                        if (at === null) continue;
+                        if (!rectsOverlap(box, at)) continue;
+                        if (at === s.rect) return { kind: 'solid', blocker: s };
+                        return { kind: 'solid', blocker: { ...s, rect: at, live: true } };
+                    }
+                }
+                for (const s of (cand ? [] : solids)) {
                     // ⛓⛓⛓ R5 SLICE 15: the SAME chain `collidesSolid` walks
                     // — `liveRectOf`. Until this slice the two were separate
                     // transcriptions of nine arms, which is the §28.2 defect
@@ -6063,7 +6952,22 @@ export function buildLevelWorld(levelRecord, {
                 }
             }
             if (probeRect) {
-                for (const tile of walkableTiles) {
+                // ⛓⛓ SOLVECOST D2: a walkable tile is a static rect, so the same grid finds every one the probe can
+                // overlap, in list order.
+                const near = SOLID_GRID.enabled ? solidCandidates(walkableTiles, probeRect) : null;
+                if (near) {
+                    // the linear loop coerces EVERY tile, so a `noHazards` it cannot iterate throws there too
+                    if (walkableTiles.length) coerceTerrainState(walkableTiles[0].t, noHazards);
+                    for (let k = 0; k < near.length; k += 1) {
+                        const tile = walkableTiles[near[k]];
+                        const effective = coerceTerrainState(tile.t, noHazards);
+                        if (!MODELLED_TILE_SET.has(effective)
+                            && rectsOverlap(probeRect, tile.rect)) {
+                            return { kind: 'terrain', blocker: tile };
+                        }
+                    }
+                }
+                for (const tile of (near ? [] : walkableTiles)) {
                     const effective = coerceTerrainState(tile.t, noHazards);
                     if (!MODELLED_TILE_SET.has(effective)
                         && rectsOverlap(probeRect, tile.rect)) {

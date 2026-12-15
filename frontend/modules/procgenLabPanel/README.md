@@ -16,7 +16,7 @@ standalone load never fetches it. That is measured, not asserted:
 `scripts/procgen/check-procgen-lab-hosting.mjs` claim 9 watches the network.
 
 ⚖ Constructive-mode arc, slice 4 —
-`NewDocs/plans/seedling-constructive-mode-kickoff.md` §3.5, ruling 6 (*"the
+the constructive-mode kickoff §3.5, ruling 6 (*"the
 iframe is the way to keep the layout consistent between the two modes"*).
 Layout consistency between hosted and standalone is free here because it is
 **the same document**.
@@ -36,6 +36,7 @@ bridges AND by this panel, so there is no second spelling of any field.
 | page → host | `procgenLab:stateChanged` | `{substrate, iframeId, url, source, seed, step, identity, certified, edits, directives}` |
 | page → host | `procgenLab:levelChanged` | `{substrate, iframeId, payload}` |
 | page → host | `procgenLab:selectTile` | `{substrate, iframeId, tx, ty}` |
+| page → host | `procgenLab:openInApworldEditor` | `{substrate, iframeId, rules, source}` |
 
 They are ordinary eventBus events carried over the adapter's existing
 `SUBSCRIBE_EVENT_BUS`/`PUBLISH_EVENT_BUS` — ⛔ **no new `MessageTypes`**, so
@@ -46,6 +47,18 @@ once and they share one bus: the adapter forwards a host publish to EVERY
 subscribed iframe, and an iframe publish reaches EVERY host subscriber. The
 `iframeId` is the address; `labProtocol.addressedTo` is the one routing
 predicate.
+
+**The eighth name is the only one that asks the app to DO something** (APWorld
+editor hub, H4c). The other seven are a host driving a page and a page reporting
+what it shows; `procgenLab:openInApworldEditor` carries the document the page
+itself compiled and asks for the APWorld Editor to be opened on it. It is a
+lab-protocol name rather than a direct publish because a lab page has no app
+`eventBus` at all — `apworldEditor:loadRules` exists only on the host side of the
+iframe boundary, and this vocabulary is the one transport across it. The panel
+FORWARDS it (`apworldEditor:loadRules`, then `ui:activatePanel`) and does not
+interpret it; `source` is the PAGE's own word for where the document came from,
+and the hub files the session under it. Both are registered publishers of this
+module — the bus drops an unregistered publisher with a warn line and no throw.
 
 ⚠ `certified` is `true` / `false` / **`null`**. `null` is *"nobody has asked"*
 and `false` is *"the oracle said no"* — different facts, kept apart end to end
@@ -74,7 +87,7 @@ last `levelChanged`).
 ## The ROOM-EDITOR DOOR (editor integration, W3)
 
 `labRoomEditor.js` beside this file is the host half of the **room-editor
-contract** (`NewDocs/plans/editor-integration.md` §3.2, §9): a substrate whose
+contract** (the editor-integration plan §3.2, §9): a substrate whose
 registry entry declares `roomEditor: {kind: 'lab', page, arm}` gets an
 `Edit ▸`-shaped door with **no second editor written**, because the door is the
 lab page this panel already hosts. Three moves, and **not one new
@@ -105,14 +118,16 @@ zeros — an unraised lab is a canvas the page itself refuses to map a click ont
 `levelChanged` therefore has TWO consumers now: this panel's TAKE box, and
 `labRoomEditor`'s wait for the room transition.
 
-## Registering it (the three places)
+## Registering it (the two places)
 
 1. `frontend/module-configs/modules.json` — `moduleDefinitions` **and**
    `loadPriority`.
 2. `frontend/layout-configs/layout_presets.json` — two entries in the default
    preset's stack, each with `"componentState": {"substrate": "maze"|"seedling"}`.
-3. `frontend/app/core/moduleMetadata.js` — the mobile/fallback `{title, icon,
-   name, column}`.
+
+The title, icon, name and column the mobile layout shows come from the module's
+own `moduleInfo` in `index.js` (the old mobile fallback
+table is gone).
 
 Plus `frontend/init-bundled.js` (`__BUNDLED_MODULES__` + the static import) —
 a module enabled in `modules.json` but missing there gets dynamically imported

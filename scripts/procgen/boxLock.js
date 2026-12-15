@@ -51,12 +51,19 @@
  *     run would deadlock against itself. The holder exports its token in the
  *     environment and a child carrying that token PASSES THROUGH, saying so.
  *  4. The lock is released on `exit` and on `SIGINT`/`SIGTERM`/`SIGHUP`, and
- *     only by the process that took it.
+ *     only by the process that took it. A taker still QUEUING holds nothing,
+ *     so a signal simply ends it (trap 1338: a listener cannot run inside the
+ *     synchronous queue loop, and while registered it kept a SIGTERM'd queued
+ *     taker alive to take the box later).
+ *
+ * ⛓ BEYOND THE INSTRUMENTS (BOX PROTOCOL P0): `npm test` takes this lock too
+ * (`scripts/test/testRunBox.js`), and `scripts/git-hooks/pre-commit` refuses a
+ * commit under another process's lock on the same tree.
  */
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -189,11 +196,24 @@ export function takeBoxLock({ name, kind, repo = BOX_LOCK_REPO, waitSec = 0,
                     say(`# box lock: BUSY — ${cur.name} (pid ${cur.pid}, ${cur.kind}) since `
                         + `${cur.since}; queuing for up to ${waitSec}s`);
                     announcedWait = true;
+                    /**
+                     * ⛔⛔ A QUEUED TAKER MUST DIE ON A SIGNAL (trap 1334, and
+                     * trap 1338 for why). This loop is SYNCHRONOUS, so a JS
+                     * signal listener cannot run until it ends — and a listener
+                     * being registered suppresses the default action. Measured
+                     * 2026-09-12: a SIGTERM'd queued taker lived on, took the
+                     * box when the holder went, ran its payload, and only then
+                     * exited. Nothing is held while queuing, so the default
+                     * action (terminate) is exactly right; the release
+                     * listeners come back once the loop ends.
+                     */
+                    detachSignalRelease();
                 }
                 /* ⛓ a coarse poll: the resource is measured in minutes. */
                 execFileSync('sleep', ['2']);
                 continue;
             }
+            attachSignalRelease();
             const held = Math.round((Date.now() - Date.parse(cur.since)) / 1000);
             throw new Error(`⛔ THE BOX IS TAKEN — ${name} (${kind}) refuses rather than `
                 + `perturbing a live measurement.\n`
@@ -207,20 +227,57 @@ export function takeBoxLock({ name, kind, repo = BOX_LOCK_REPO, waitSec = 0,
                 + `   ⛓ if that pid is gone, the next taker reclaims the lock `
                 + 'automatically — nothing has to be deleted by hand.');
         }
+        /* ⛓ …and BEFORE anything is written, so a signal from here on releases. */
+        attachSignalRelease();
         if (cur) {
-            /* ── rule 2: a dead holder is reclaimed, LOUDLY ── */
+            /**
+             * ── rule 2: a dead holder is reclaimed, LOUDLY ── by DELETING its
+             * file and then racing for an ATOMIC create like any other taker.
+             * The file is removed only if it is still the dead holder's (token
+             * re-read): a second reclaimer that lost the race must not delete
+             * the winner's fresh lock.
+             */
             say(`# box lock: RECLAIMED a stale lock from ${cur.name} (pid ${cur.pid}, `
                 + `${cur.kind}, since ${cur.since}) — that pid no longer exists`);
+            const still = readLock();
+            if (still && still.token === cur.token) rmSync(BOX_LOCK_FILE, { force: true });
         }
         const token = createHash('md5')
             .update(`${process.pid}:${name}:${process.hrtime.bigint()}`).digest('hex');
         const frozen = treeState({ repo });
         const entry = { token, pid: process.pid, name, kind, repo,
             hostname: hostname(), since: new Date().toISOString(), frozen };
-        writeFileSync(BOX_LOCK_FILE, `${JSON.stringify(entry, null, 2)}\n`);
-        /** ⛔ RE-READ: two takers that raced both wrote; only one is on disk. */
+        /**
+         * ⛔⛔ THE TAKE IS AN ATOMIC CREATE (trap 1435). It used to be
+         * `writeFileSync` then a re-read "did I win?" — and two takers that both
+         * read "free" each wrote and each re-read THEIR OWN token before the
+         * other wrote, so both won. Measured 2026-09-26: two `npm test` runs
+         * queued behind one holder both logged TAKEN and ran at once.
+         * Now the full entry is written to a private file and `link`ed into
+         * place: link(2) fails with EEXIST when the lock exists, so exactly one
+         * taker creates it, and a reader never sees a half-written file.
+         */
+        const mine = `${BOX_LOCK_FILE}.${process.pid}.${token}.tmp`;
+        writeFileSync(mine, `${JSON.stringify(entry, null, 2)}\n`);
+        let created = false;
+        try {
+            linkSync(mine, BOX_LOCK_FILE);
+            created = true;
+        } catch (e) {
+            if (e.code !== 'EEXIST') throw e;
+        } finally {
+            rmSync(mine, { force: true });
+        }
+        if (!created) {
+            /* ⛓ lost the race: back to the top — queue behind the winner, or
+             *  refuse by name. Nothing is held, so a signal ends us (trap 1338). */
+            detachSignalRelease();
+            execFileSync('sleep', ['0.1']);
+            continue;
+        }
+        /** ⛓ Belt and braces: the file on disk must be OURS. */
         const won = readLock();
-        if (!won || won.token !== token) continue;
+        if (!won || won.token !== token) { detachSignalRelease(); continue; }
         HELD = entry;
         process.env[BOX_LOCK_TOKEN_ENV] = token;
         if (!quiet) {
@@ -263,9 +320,17 @@ export function boxLockHolder() {
 }
 
 process.on('exit', release);
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(sig, () => { release(); process.exit(130); });
+const RELEASE_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+const onReleaseSignal = () => { release(); process.exit(130); };
+function attachSignalRelease() {
+    for (const sig of RELEASE_SIGNALS) {
+        if (!process.listeners(sig).includes(onReleaseSignal)) process.on(sig, onReleaseSignal);
+    }
 }
+function detachSignalRelease() {
+    for (const sig of RELEASE_SIGNALS) process.removeListener(sig, onReleaseSignal);
+}
+attachSignalRelease();
 
 /* ══════════════════════════════════════════════════════════════════════
  * THE PREAMBLE THE INSTRUMENTS CARRY, AND WHO IS SUPPOSED TO CARRY IT
@@ -318,7 +383,32 @@ export const BOX_LOCK_PREAMBLE_MARK = 'takeBoxLockOrExit(';
 export const BOX_LOCK_HOLDERS = Object.freeze([
     'gates.mjs', 'standing-values.mjs', 'record-standing-value.mjs',
     'rerecord-seedling-campaign.mjs',
+    /**
+     * ⛓ S3 (⚖ 72): `ci-gates.mjs` joins them, and for the SAME reason the
+     * other four are here — it spawns the roster's own arms, so no derivation
+     * over what a file drives can reach it. ⛔ On a runner nothing contends
+     * for the box; what the token buys there is SG1's demos dedup, which is
+     * licensed by `BOX.passthrough` and by nothing else. It takes the lock
+     * only when its selection actually holds a browser arm, which is the same
+     * `SPENDS_BOX` rule `gates.mjs` carries.
+     */
+    'ci-gates.mjs',
+    /**
+     * ⛓ BOX PROTOCOL P0: `npm test`'s runner joins by the same criterion — it
+     * drives no page itself, it spawns Playwright, which runs the roster's own
+     * in-app arms. It lives outside this directory, so it is named by its
+     * REPO-RELATIVE path (a name with a `/`; a bare name is a file here), and
+     * its take sits in the helper it imports (`testRunBox.js`), which the row
+     * that checks this list follows one import deep. It matches no
+     * `machineDrivers` file, so `expected` is unchanged by its presence.
+     */
+    'scripts/test/run-tests.js',
 ]);
+
+/** ⛓ Where a `BOX_LOCK_HOLDERS` entry lives: repo-relative if it has a `/`. */
+export function boxLockHolderPath(entry, { repo = BOX_LOCK_REPO } = {}) {
+    return entry.includes('/') ? join(repo, entry) : join(repo, 'scripts', 'procgen', entry);
+}
 
 /**
  * ⛓ AND THE ONE DRIVER THAT TAKES NOTHING, BY NAME.
@@ -337,7 +427,7 @@ export const BOX_LOCK_EXEMPT = Object.freeze(['seedling-bot-replay-win.py']);
  * ⛔⛔ WHAT THIS FIXES, AND IT WAS MEASURED. P3b derived this population from
  * `gateRoster` — i.e. from the files whose name begins `check-`. So the
  * instruments that hold the GPU LONGEST took no lock at all: a **142-minute**
- * `verify-seedling-bot-differential --win --tier=full` ran with NO
+ * `check-seedling-bot-differential --win --tier=full` ran with NO
  * `lock.json` on disk while three sessions worked beside it. **A lock whose
  * population is a naming convention is not a lock over a box.** The
  * population is now `machineDrivers` — every `scripts/procgen/*.mjs` that

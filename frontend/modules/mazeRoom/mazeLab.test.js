@@ -19,9 +19,17 @@ import {
     readLabParams, SKELETON_KIND_NAMES, DEFAULT_SKELETON, serializeMazeLevel,
     skeletonCatalogue, solveState, stepFromParams, undoEdit, writeLabParams,
     certifyInto, editBaseTag, openEditSession, projectSession, readRoomParam,
+    frameOf, framesForActions,
+    identityFields, labReadoutIdentity, labUrlFields,
+    DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, formatWallMaze, generateWallMaze, parseWallMaze,
+    wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
-import { deserializeMazeLevel } from './procgenMaze.js';
-import { TILE_FLOOR, TILE_WALL, getTile } from './mazeRoomEngine.js';
+import { generateMaze } from './mazeRoomEngine.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
+import { BIOMES, DEFAULT_BIOME_ID } from './mazeRoomBiomeLibrary.js';
+import { deserializeMazeLevel, mazeOracle, startStateFor } from './procgenMaze.js';
+import { TILE_FLOOR, TILE_WALL, getTile, step } from './mazeRoomEngine.js';
+import { locationCheckEntry, moveEntry, waitEntry } from './mazeKeys.js';
 import { UrlParamsError } from '../procgenCore/urlParams.js';
 import { describeKeptKind } from '../procgenCore/labView.js';
 
@@ -65,7 +73,7 @@ describe('mazeLab — the URL, ONE reader and ONE writer', () => {
     it('⛔ refuses an unknown ?source= rather than falling back to GENERATE', () => {
         expect(() => readLabParams('?source=drive')).toThrow(MazeLabError);
         expect(() => readLabParams('?source=drive'))
-            .toThrow(/is not one of \[generate, edit, solve, set\]/);
+            .toThrow(/is not one of \[generate, edit, solve, set, manual\]/);
     });
 
     /**
@@ -79,9 +87,26 @@ describe('mazeLab — the URL, ONE reader and ONE writer', () => {
         expect(SOURCES.SET).toBe('set');
         expect(readLabParams('?source=set').source).toBe(SOURCES.SET);
         expect(readLabParams('?source=SET').source).toBe(SOURCES.SET);
-        expect(Object.values(SOURCES)).toEqual(['generate', 'edit', 'solve', 'set']);
-        // ⛔ …and a near-miss still refuses, naming all four.
-        expect(() => readLabParams('?source=sets')).toThrow(/\[generate, edit, solve, set\]/);
+        expect(Object.values(SOURCES))
+            .toEqual(['generate', 'edit', 'solve', 'set', 'manual']);
+        // ⛔ …and a near-miss still refuses, naming all five.
+        expect(() => readLabParams('?source=sets'))
+            .toThrow(/\[generate, edit, solve, set, manual\]/);
+    });
+
+    /**
+     * ⛓⛓⛓ SLICE S2b — **AND THE FIFTH JOINS IT THE SAME WAY.** ⛔ The same
+     * ACCEPT-and-REFUSE pair against the SAME reader: a page that reached
+     * `manual` around the enum (a page-side `if (raw === 'manual')`) would open
+     * the arm while a typo still fell through to GENERATE, and only asserting
+     * both halves can tell those apart.
+     */
+    it('⛓ `?source=manual` is the FIFTH arm and it is read by the same enum', () => {
+        expect(SOURCES.MANUAL).toBe('manual');
+        expect(readLabParams('?source=manual').source).toBe(SOURCES.MANUAL);
+        expect(readLabParams('?source=MANUAL').source).toBe(SOURCES.MANUAL);
+        expect(() => readLabParams('?source=manuel'))
+            .toThrow(/\[generate, edit, solve, set, manual\]/);
     });
 
     /**
@@ -479,6 +504,27 @@ describe('mazeLab — EDIT (⚖ ruling 8 + §3.8)', () => {
         expect(describeState(state)).toMatch(/UNCERTIFIED/);
         expect(describeState(state))
             .toMatch(/the URL is NOT a reproduction of this construction/);
+    });
+
+    /**
+     * ⛓⛓⛓ SLICE S2b — **THE WITNESS CLAUSE IS A THIRD ARGUMENT AND NOTHING
+     * MORE.** ⛔ `describeState` decides WHERE the sentence goes and never what
+     * it says (that is `mazeLabWalk.witnessOf`'s, pinned in its own file), and it
+     * touches `certified` in neither direction — the tri-state and the clause
+     * are two facts and the line carries both.
+     */
+    it('⛓ the WITNESS clause rides on `describeState`\'s third argument, and '
+        + 'the certification is untouched', () => {
+        const state = generateStep({ seed: 3, step: 3, ...ROOM });
+        expect(state.certified).toBe(true);
+        expect(describeState(state)).not.toMatch(/a witness/);
+        expect(describeState(state, null, { clause: null })).not.toMatch(/a witness/);
+        const withWalk = describeState(state, null,
+            { clause: 'walked to the goal by hand in 7 move(s) — a witness, not the '
+                + "oracle's certification" });
+        expect(withWalk).toMatch(/walked to the goal by hand in 7 move\(s\)/);
+        expect(withWalk).toMatch(/CERTIFIED — the oracle walked/);
+        expect(state.certified).toBe(true);
     });
 
     /**
@@ -1472,6 +1518,194 @@ describe('mazeLab — planFrames, the SOLVE replay (⚖ design ruling 6 fn. 3)',
 });
 
 /* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ SLICE S1 — ONE STEPPER, ONE BOOT (dedup M1 + M2)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+describe('mazeLab — `startStateFor` is the boot the ORACLE certifies from (M1)', () => {
+    /**
+     * ⛔ THE DISCRIMINATOR IS A DOOR THE PLAYER ALREADY HAS THE KEY TO.
+     * A `startStateFor` that dropped the starting items would still be a
+     * plausible-looking boot on every level the v1 palette generates, because
+     * that palette starts the player EMPTY-handed (`MAZE_PALETTE.items: null`)
+     * — the two constructions would agree and the test would prove nothing.
+     * With `key_red` in hand the oracle plans STRAIGHT THROUGH `door_red`, and
+     * that plan is illegal from an empty start: `step` refuses at the door.
+     * Measured at seed 1 / step 2 / 5x5 — plan `SESS`, door at (1,2).
+     */
+    const doorKey = () => generateStep({ seed: 1, step: 2, ...ROOM });
+
+    it('⛔ carries the starting items, and the oracle\'s plan REPLAYS from it', () => {
+        const st = doorKey();
+        expect([...st.record.obstacles.values()]).toContain('door_red');
+        const solved = mazeOracle({ model: st.model, items: ['key_red'] }).solve(st.record);
+        expect(solved.verdict).toBe('SOLVED');
+        let s = startStateFor(st.record, ['key_red']);
+        expect([...s.inventory]).toEqual(['key_red']);
+        for (const input of solved.plan) {
+            const next = step(st.record, s, input);
+            expect(next).not.toBe(null);
+            s = next;
+        }
+        expect(s.player_pos).toEqual(st.model.goalPos);
+    });
+
+    it('⛔⛔ …and the SAME plan is ILLEGAL from a boot that dropped them — which is '
+        + 'what makes the row above a claim and not a tautology', () => {
+        const st = doorKey();
+        const solved = mazeOracle({ model: st.model, items: ['key_red'] }).solve(st.record);
+        let s = startStateFor(st.record, null);
+        let refusedAt = null;
+        for (const [i, input] of solved.plan.entries()) {
+            const next = step(st.record, s, input);
+            if (!next) { refusedAt = i; break; }
+            s = next;
+        }
+        expect(refusedAt).not.toBe(null);
+    });
+
+    it('⛓ `null` items and no items are the same empty boot', () => {
+        const st = doorKey();
+        expect([...startStateFor(st.record).inventory]).toEqual([]);
+        expect([...startStateFor(st.record, null).inventory]).toEqual([]);
+    });
+});
+
+describe('mazeLab — `framesForActions`, the ONE stepper (M1 + M2)', () => {
+    const walked = () => generateStep({ seed: 3, step: 3, ...ROOM });
+
+    it('⛔⛔ AGREES WITH THE HAND LOOP IT REPLACED, frame for frame — the walk did '
+        + 'not move when the stepper did', () => {
+        for (const st of [walked(), guarded()]) {
+            const solved = solveState(st);
+            const frames = planFrames(st, solved);
+            /**
+             * ⛓ THE OLD LOOP, SPELLED OUT HERE ON PURPOSE: `createState` +
+             * palette items + `step` per plan letter, which is exactly what
+             * `planFrames` and `planCells` each carried before S1. The three
+             * fields it produced are pinned; `turn` and `input` are what S1
+             * ADDED, and the row below names them.
+             */
+            let s = startStateFor(st.record, st.palette?.items ?? null);
+            const hand = [s].concat(solved.plan.map((input) => {
+                s = step(st.record, s, input);
+                return s;
+            })).map((t) => ({
+                player: { x: t.player_pos.x, y: t.player_pos.y },
+                blocks: t.blocks === undefined ? null : [...t.blocks],
+                inventory: [...t.inventory].sort(),
+            }));
+            expect(frames.map((f) => ({
+                player: f.player, blocks: f.blocks, inventory: f.inventory,
+            }))).toEqual(hand);
+        }
+    });
+
+    it('⛓ a frame carries FIVE fields — the three it always had, plus the ENGINE\'s '
+        + '`turn` and the ENTRY that produced it; frame 0\'s input is `null`', () => {
+        const st = walked();
+        const frames = planFrames(st, solveState(st));
+        expect(Object.keys(frames[0]).sort())
+            .toEqual(['blocks', 'input', 'inventory', 'player', 'turn']);
+        expect(frames[0].input).toBe(null);
+        expect(frames[0].turn).toBe(0);
+        expect(frames[1].input).toMatchObject({ actionType: 'move', substrate: 'maze' });
+        // ⛓ every move costs exactly one engine turn, so on a plan of moves the
+        //   two numbers agree — and `turn` is the one that keeps agreeing when
+        //   a hand walk (S2b) puts a `locationCheck` in the middle.
+        frames.forEach((f, i) => expect(f.turn).toBe(i));
+    });
+
+    it('⛓⛓ `planFrames` IS `framesForActions` over one `moveEntry` per plan letter — '
+        + 'the letters ARE the directions', () => {
+        const st = walked();
+        const solved = solveState(st);
+        expect(framesForActions(st, solved.plan.map((d) => moveEntry(d))))
+            .toEqual(planFrames(st, solved));
+    });
+
+    it('⛓⛓ `planCells` is a PROJECTION of the frames, not a second replay (M2)', () => {
+        const st = walked();
+        const solved = solveState(st);
+        expect(planCells(st, solved)).toEqual(planFrames(st, solved).map((f) => f.player));
+    });
+
+    it('⛔ a WAIT passes a turn and moves nobody — the ENGINE\'s answer (S2a), not '
+        + 'a page-side one', () => {
+        const st = walked();
+        const frames = framesForActions(st, [moveEntry('S'), waitEntry(), moveEntry('S')]);
+        expect(frames).toHaveLength(4);
+        expect(frames[2].player).toEqual(frames[1].player);
+        expect(frames[2].turn).toBe(frames[1].turn + 1);
+        expect(frames[3].player).not.toEqual(frames[2].player);
+    });
+
+    it('⛓ a `locationCheck` costs a FRAME and no engine TURN — which is why `turn` '
+        + 'is on the frame and the index is not enough', () => {
+        const st = walked();
+        const frames = framesForActions(st, [moveEntry('S'), locationCheckEntry('loc_1')]);
+        expect(frames).toHaveLength(3);
+        expect(frames[2].player).toEqual(frames[1].player);
+        expect(frames[2].turn).toBe(frames[1].turn);
+        expect(frames[2].input.actionType).toBe('locationCheck');
+    });
+
+    it('⛓⛓ `loops` is EXPANDED — a folded recording and the live queue it was '
+        + 'folded from give the same frames', () => {
+        const st = walked();
+        const folded = framesForActions(st, [moveEntry('S', 2)]);
+        const flat = framesForActions(st, [moveEntry('S'), moveEntry('S')]);
+        expect(folded).toEqual(flat);
+        expect(folded).toHaveLength(3);
+    });
+
+    it('⛔⛔ A REFUSAL IS `null` — an oracle plan that does not replay is a SEAM '
+        + 'DEFECT and an animation is not where one is discovered', () => {
+        const st = walked();
+        // ⛓ NORTH out of the entrance at (0,0) — off the grid, refused by `step`.
+        expect(framesForActions(st, [moveEntry('N')])).toBe(null);
+        expect(framesForActions(st, [moveEntry('S'), moveEntry('N'), moveEntry('N')])).toBe(null);
+    });
+
+    it('⛔⛔ …UNLESS THE ENTRY SAYS IT WAS REFUSED WHEN IT WAS RECORDED (plan §28, '
+        + 'R2) — then the frame REPEATS the previous engine state', () => {
+        const st = walked();
+        // ⛓ WEST from (0,1) is off the grid; NORTH would walk BACK to the
+        //   entrance, which is legal and would test nothing.
+        const refused = { ...moveEntry('W'), params: { refused: true } };
+        const frames = framesForActions(st, [moveEntry('S'), refused, moveEntry('S')]);
+        expect(frames).toHaveLength(4);
+        expect(frames[2].player).toEqual(frames[1].player);
+        expect(frames[2].blocks).toEqual(frames[1].blocks);
+        expect(frames[2].inventory).toEqual(frames[1].inventory);
+        // ⚠ `turn` REPEATS TOO: `step` returned nothing, so the engine's counter
+        //   did not advance. The turn a refusal costs is the PANEL's (hazards
+        //   tick either way) and is not this state's to spend.
+        expect(frames[2].turn).toBe(frames[1].turn);
+        expect(frames[2].input.params.refused).toBe(true);
+        expect(frames[3].player).not.toEqual(frames[2].player);
+    });
+
+    it('⛓ `null` for nothing to replay, and for a state with no world', () => {
+        const st = walked();
+        expect(framesForActions(st, [])).toBe(null);
+        expect(framesForActions(st, null)).toBe(null);
+        expect(framesForActions(st, [moveEntry('S', 0)])).toBe(null);
+        expect(framesForActions({}, [moveEntry('S')])).toBe(null);
+    });
+
+    it('⛓ `frameOf` freezes what it publishes — a caller cannot edit the frame the '
+        + 'picture was drawn from', () => {
+        const st = walked();
+        const f = frameOf(startStateFor(st.record, ['key_red']), moveEntry('S'));
+        expect(Object.isFrozen(f)).toBe(true);
+        expect(Object.isFrozen(f.player)).toBe(true);
+        expect(f.inventory).toEqual(['key_red']);
+        expect(f.input.actionId).toBe('S');
+        expect(frameOf(startStateFor(st.record)).input).toBe(null);
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ EDITOR v3 SLICE A2 — THE SESSION, THE BASE TAG, AND WHAT `LOAD` IS
  * ══════════════════════════════════════════════════════════════════════ */
 
@@ -1666,5 +1900,247 @@ describe('mazeLab — `?room=`, the SET arm\'s room selector', () => {
     it('⛔ a duplicate `?room=` is refused by the query-shape check, like every other '
         + 'parameter', () => {
         expect(() => readLabParams('?source=set&room=1&room=2')).toThrow();
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ DEDUP M4 — THE IDENTITY FIELD LIST, AND THE ROWS THAT MAKE THE
+ * RECORDED DEFECT UNREPEATABLE
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The defect: the list was restated FIVE times, and when `elements` was added
+ * it reached four of them and missed `mazeLabView.writeUrl` — the bar named no
+ * element, *"a link to a level it does not describe"*. Every row below is
+ * DERIVED over `Object.keys(identityFields(state))` rather than typed, so a
+ * field added to the projection is a field these rows immediately ask about.
+ * ⛔ A COUNT would not do it: four of five copies having a field is a count of
+ * four either way.
+ */
+describe('mazeLab — ONE identity field list, and every reader is a projection', () => {
+    const IDENTITY_FIXTURES = () => [
+        ['a plain ladder state', generateStep({ seed: 3, step: 2, ...ROOM })],
+        ['a DIRECTED state', applyDirective(generateStep({ seed: 6, step: 0, ...ROOM }), {
+            template: 'wall-segment', params: { ori: 'v', len: 2 }, anchor: null, bound: 4,
+        }, 0)],
+        ['a state naming every spec', guarded()],
+        ['a LOADED state', loadPayload(labPayload(guarded()))],
+    ];
+
+    it('⛔ the PAYLOAD carries every identity field — at the top level, or on `base` for '
+        + 'exactly the two that cannot be believed there', () => {
+        for (const [what, st] of IDENTITY_FIXTURES()) {
+            const fields = Object.keys(identityFields(st));
+            const pay = labPayload(st);
+            const top = Object.keys(pay);
+            const base = Object.keys(pay.base);
+            expect(fields.filter((k) => !top.includes(k) && !base.includes(k)), what).toEqual([]);
+            /**
+             * ⛔ …and the two on `base` ALONE are named. `loadPayload` puts a
+             * loaded level at step 0 and marks it `loaded: true`, so a
+             * top-level `step` would be a number no reader may believe — the
+             * absence is a decision, and this row is where it is stated.
+             */
+            expect(fields.filter((k) => !top.includes(k)), what).toEqual(['step', 'loaded']);
+        }
+    });
+
+    it('⛔ the READOUT block carries every identity field and nothing else', () => {
+        for (const [what, st] of IDENTITY_FIXTURES()) {
+            expect(Object.keys(labReadoutIdentity(st)).sort(), what)
+                .toEqual(Object.keys(identityFields(st)).sort());
+        }
+    });
+
+    it('⛔ the BAR omits EXACTLY `directives` and `loaded`, and adds nothing', () => {
+        for (const [what, st] of IDENTITY_FIXTURES()) {
+            const fields = Object.keys(identityFields(st));
+            const bar = Object.keys(labUrlFields(st));
+            expect(fields.filter((k) => !bar.includes(k)), what).toEqual(['directives', 'loaded']);
+            expect(bar.filter((k) => !fields.includes(k)), what).toEqual([]);
+        }
+    });
+
+    it('⛓⛓ …and `elements` — the field that DID drift — moves the bar it is written on', () => {
+        const url = (st) => writeLabParams('', { source: SOURCES.GENERATE, ...labUrlFields(st) });
+        const withGadget = guarded();
+        const without = guarded({ elements: undefined });
+        expect(url(withGadget)).toMatch(/elements=/);
+        expect(url(without)).not.toMatch(/elements=/);
+        expect(url(withGadget)).not.toBe(url(without));
+        // ⛓ …and the bar READS BACK as the level it describes, which is the
+        //   claim the missing line broke.
+        expect(readLabParams(`?${url(withGadget)}`).elements)
+            .toEqual(identityFields(withGadget).elements);
+    });
+
+    it('⛔ the BASE TAG omits `bounds`, `budget` and `roster` — NAMED RESIDUE, not drift', () => {
+        /**
+         * ⚠ `roster` is the one that bites: two runs of one seed and step under
+         * different rosters draw from different palettes and make different
+         * levels, and this tag calls them the same base. Adding a field would
+         * move every committed payload's `base` block, which is the byte gate
+         * D1 is written under — so the omission is ASSERTED rather than fixed
+         * silently, and a slice that fixes it will red this row on purpose.
+         */
+        for (const [what, st] of IDENTITY_FIXTURES()) {
+            const tag = editBaseTag(st);
+            expect(Object.keys(identityFields(st)).filter((k) => !(k in tag)), what)
+                .toEqual(['bounds', 'budget', 'roster']);
+        }
+    });
+
+    it('⛓ every reader agrees on the VALUE, not only on the key — the five copies did not',
+        () => {
+            /**
+             * ⛔ The readout used to say `state.skeleton ?? null` where the
+             * payload said `?? DEFAULT_SKELETON`: two spellings of one field,
+             * which is how a drift starts. One projection, one default arm.
+             */
+            for (const [what, st] of IDENTITY_FIXTURES()) {
+                const id = identityFields(st);
+                const pay = labPayload(st);
+                for (const k of ['skeleton', 'areas', 'elements', 'require', 'roster']) {
+                    expect(pay[k], `${what} — payload.${k}`).toEqual(id[k]);
+                    expect(labReadoutIdentity(st)[k], `${what} — readout.${k}`).toEqual(id[k]);
+                    expect(labUrlFields(st)[k], `${what} — bar.${k}`).toEqual(id[k]);
+                }
+            }
+        });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ `?wallmaze=` — THE PANEL'S WALL GENERATOR ON THE LAB (maze panel redesign S2)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⛔ The ANSWER beside every round trip is `mazeRoomEngine.generateMaze` called DIRECTLY with the panel's argument
+ * shape (`mazeRoomUI._runGeneration`'s), then `serializeMazeWorld` — never the panel's DOM and never the lab's own
+ * function, so a lab path that drifted from the panel's call goes red here.
+ */
+describe('mazeLab — ?wallmaze=, the panel\'s wall generator', () => {
+    const SIZE = { width: 16, height: 12 };
+    /** The panel's own call: `generateMaze` → `serializeMazeWorld`, nothing of the lab's. */
+    const panelRoom = (biome, seed, params = {}) => {
+        const { world, stats } = generateMaze({ ...SIZE, seed, biome: { id: biome }, params });
+        return { room: serializeMazeWorld(world), stats };
+    };
+    /** The lab, from the URL, the way the page boots it. */
+    const fromUrl = (search) => {
+        const p = readLabParams(search);
+        return generateWallMaze({
+            biome: p.wallMaze.biome, seed: p.seed, width: p.width, height: p.height, params: p.wallMaze.params,
+        });
+    };
+
+    it.each(Object.keys(BIOMES))('%s: a ?wallmaze= link opened twice is byte-equal, and it IS the panel\'s room',
+        (biome) => {
+            const search = `?wallmaze=${biome}&seed=3&width=${SIZE.width}&height=${SIZE.height}`;
+            const a = JSON.stringify(labPayload(fromUrl(search)));
+            const b = JSON.stringify(labPayload(fromUrl(search)));
+            expect(a).toBe(b);
+            const { room } = panelRoom(biome, 3);
+            const level = JSON.parse(a).level;
+            // the lab's level codec over the panel's room …
+            expect(level).toEqual(serializeMazeLevel(deserializeMazeLevel(room)));
+            // … and, independently of that codec, the panel's own fields.
+            expect(level.tiles).toEqual(room.tiles);
+            expect(level.entrance).toEqual(room.entrance);
+            expect(level.exits.map(({ x, y }) => ({ x, y }))).toEqual(room.exits.map(({ x, y }) => ({ x, y })));
+            expect(level.obstacles).toEqual(room.obstacles.map(({ x, y, id }) => ({ x, y, id })));
+            expect(level.items.map(({ x, y, id }) => ({ x, y, id })))
+                .toEqual(room.items.map(({ x, y, id }) => ({ x, y, id })));
+            expect(JSON.parse(a).wall_maze).toMatchObject({ biome, seed: 3, ...SIZE, params: {} });
+        });
+
+    it('opens in EDIT when the bar names no arm, keeps a named arm, and is null without the key', () => {
+        expect(readLabParams('?wallmaze=rooms').source).toBe(SOURCES.EDIT);
+        expect(readLabParams('?wallmaze=rooms&source=solve').source).toBe(SOURCES.SOLVE);
+        const plain = readLabParams('?seed=3');
+        expect(plain.wallMaze).toBeNull();
+        expect(plain.source).toBe(SOURCES.GENERATE);
+        expect(DEFAULT_WALL_MAZE_BIOME).toBe(DEFAULT_BIOME_ID);
+    });
+
+    it('refuses an unknown biome BY NAME, listing the table as it stands', () => {
+        let msg = '';
+        try { readLabParams('?wallmaze=spiral'); } catch (e) { msg = e.message; }
+        expect(msg).toContain('"spiral" is not a wall biome');
+        expect(msg).toContain(`[${Object.keys(BIOMES).join(', ')}]`);
+        expect(() => readLabParams('?wallmaze=spiral')).toThrow(MazeLabError);
+    });
+
+    it('refuses an unknown knob, a repeated one and an out-of-range value, each by name', () => {
+        expect(() => parseWallMaze('classic;speed=3'))
+            .toThrow(`[${WALL_MAZE_KNOBS.map((k) => k.key).join(', ')}]`);
+        const [k] = WALL_MAZE_KNOBS;
+        expect(() => parseWallMaze(`classic;${k.key}=5;${k.key}=6`)).toThrow(/twice/);
+        expect(() => parseWallMaze(`classic;${k.key}=${k.max + 1}`)).toThrow(/integer in/);
+        expect(() => parseWallMaze(`classic;${k.key}=x`)).toThrow(/integer in/);
+    });
+
+    it('refuses beside ?gen= and ?preset= — a link that names two rooms', () => {
+        expect(() => readLabParams('?wallmaze=classic&gen=x.json')).toThrow(/\?wallmaze= and \?gen=/);
+        expect(() => readLabParams('?wallmaze=classic&preset=p&region=r')).toThrow(/\?wallmaze= and \?preset=/);
+    });
+
+    /** ⛓ The knob pin: a measured seed and size, on the biome that reads the knobs (`classic` = `random_walls`). */
+    const KNOB_CASE = { biome: 'classic', seed: 1, ...SIZE };
+    it.each(WALL_MAZE_KNOBS.map((k) => [k.key, k]))('knob %s is read by generateMaze, and the URL carries it',
+        (key, knob) => {
+            const { biome, seed } = KNOB_CASE;
+            const dflt = panelRoom(biome, seed);
+            const set = panelRoom(biome, seed, { [key]: knob.min });
+            // the generator reads it (the declared list is not a list of dead keys) …
+            expect(set.stats.iterations).not.toBe(dflt.stats.iterations);
+            expect(set.room.tiles).not.toEqual(dflt.room.tiles);
+            // … and the lab reaches it from the bar, through the writer and back.
+            const st = generateWallMaze({ ...KNOB_CASE, params: { [key]: knob.min } });
+            const bar = writeLabParams('', { ...labUrlFields(st), wallMaze: wallMazeOfState(st) });
+            expect(new URLSearchParams(bar).get('wallmaze')).toBe(`${biome};${key}=${knob.min}`);
+            const again = fromUrl(`?${bar}`);
+            expect(JSON.stringify(labPayload(again))).toBe(JSON.stringify(labPayload(st)));
+            expect(labPayload(again).level.tiles).toEqual(set.room.tiles);
+            expect(again.wallMaze.stats).toEqual(set.stats);
+        });
+
+    it('the stats line is the GENERATOR\'s, in the panel\'s words, and the identity line carries it', () => {
+        const st = generateWallMaze({ biome: 'classic', seed: 3, ...SIZE });
+        const { stats } = panelRoom('classic', 3);
+        expect(st.wallMaze.stats).toEqual(stats);
+        const line = wallMazeStatsLine(st.wallMaze.stats);
+        expect(line).toBe(wallMazeStatsLine(stats));
+        expect(line).toContain(`iter ${stats.iterations}`);
+        expect(line).toContain(`accepted ${stats.accepted}`);
+        expect(line).toContain(`path ${stats.shortestPath}`);
+        expect(line.startsWith(`biome ${stats.biome}`)).toBe(true);
+        const id = describeState(st);
+        expect(id).toContain(`WALL MAZE ${formatWallMaze(st.wallMaze)}`);
+        expect(id).toContain(line);
+        expect(id).not.toMatch(/NOT a reproduction/);
+    });
+
+    it('a downloaded wall-maze payload LOADs back equal; an EDITED one loads without the recipe', () => {
+        const st = generateWallMaze({ biome: 'rooms', seed: 5, ...SIZE });
+        const saved = JSON.parse(JSON.stringify(labPayload(st)));
+        const back = loadPayload(saved);
+        expect(JSON.stringify(labPayload(back))).toBe(JSON.stringify(saved));
+        expect(wallMazeOfState(back)).not.toBeNull();
+        const edited = { ...saved, edits: [{ n: 1, op: { type: 'setTile' }, description: 'x' }] };
+        expect(wallMazeOfState(loadPayload(edited))).toBeNull();
+        expect(labPayload(loadPayload(edited)).wall_maze).toBeUndefined();
+    });
+
+    it('is UNCERTIFIED until SOLVE, and the panel\'s room SOLVES', () => {
+        const st = generateWallMaze({ biome: 'winding', seed: 2, ...SIZE });
+        expect(st.certified).toBeNull();
+        expect(solveState(st).verdict).toBe('SOLVED');
+    });
+
+    it('a ladder state carries no recipe: no wall_maze in the payload, no wallmaze in the bar', () => {
+        const st = generateStep({ seed: 3, step: 2, width: 11, height: 11 });
+        expect(wallMazeOfState(st)).toBeNull();
+        expect('wall_maze' in labPayload(st)).toBe(false);
+        const bar = writeLabParams('?wallmaze=classic&seed=3', { ...labUrlFields(st) });
+        expect(new URLSearchParams(bar).has('wallmaze')).toBe(false);
+        expect(writeLabParams('?seed=3', { ...labUrlFields(st) })).not.toContain('wallmaze');
     });
 });

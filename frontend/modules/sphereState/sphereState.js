@@ -66,6 +66,17 @@ export class SphereState {
     this.focusLocations = []; // Locations to focus on (only check these in focused mode)
     this.logHeader = null; // Header metadata from log_header event
     this.logMetadata = null; // The {type:'metadata'} entry (seed, event_*)
+    // Where the loaded log came from: 'file' (a preset's .jsonl, an embedded or
+    // uploaded log) or 'room' (the room's slot_data.spoiler_data, expanded by
+    // client/core/spoilerData.js). A file beats the room when it is for the room's
+    // seed (its metadata seed_name), or when either seed is unknown; a file for
+    // ANOTHER seed loses to the room's data. See _rivalDecision.
+    this.logOrigin = null;
+    // Bumped by reset(), so a load started for earlier rules can be dropped.
+    this.generation = 0;
+    // {path, reason} of the last loadSphereLog that returned false (stale, refused, or failed), for the
+    // module's "no log usable" report. null after reset().
+    this.lastLoadFailure = null;
   }
 
   /**
@@ -82,6 +93,9 @@ export class SphereState {
     this.focusLocations = [];
     this.logHeader = null;
     this.logMetadata = null;
+    this.logOrigin = null;
+    this.lastLoadFailure = null;
+    this.generation += 1;
     // Don't reset currentPlayerId as it comes from static data
 
     if (this.eventBus) {
@@ -93,9 +107,22 @@ export class SphereState {
    * Load sphere log from a file path or pre-loaded content
    * @param {string} filePath - Path to the sphere log JSONL file (used for display/reference)
    * @param {string} [preloadedContent] - Optional pre-loaded JSONL text content. If provided, skips fetch.
+   * @param {Object} [options]
+   * @param {'file'|'room'} [options.origin='file'] - 'room' for the room's spoiler data, which loads only
+   *   while no file's log is loaded.
+   * @param {number} [options.generation] - The generation the load was started for; it is dropped if the
+   *   state was reset since (rules reloaded while the fetch ran).
+   * @returns {Promise<boolean>} true when this log is now the loaded one
    */
-  async loadSphereLog(filePath, preloadedContent = null) {
+  async loadSphereLog(filePath, preloadedContent = null, { origin = 'file', generation } = {}) {
     log('info', `Loading sphere log from: ${filePath}${preloadedContent ? ' (pre-loaded content)' : ''}`);
+
+    const stale = () => generation !== undefined && generation !== this.generation;
+    const fail = (reason) => { this.lastLoadFailure = { path: filePath, reason }; return false; };
+    if (stale()) {
+      log('info', `Not loading ${filePath}: the rules it was started for were replaced.`);
+      return fail('the rules it was started for were replaced');
+    }
 
     try {
       let text;
@@ -111,8 +138,19 @@ export class SphereState {
         text = await response.text();
       }
 
+      if (stale()) {
+        log('info', `Dropping ${filePath}: the rules it was fetched for were replaced.`);
+        return fail('the rules it was fetched for were replaced');
+      }
+      const refusal = this._rivalDecision(origin, text);
+      if (refusal) {
+        log('info', `Not loading ${filePath}: ${refusal}`);
+        return fail(refusal);
+      }
+
       this.parseSphereLog(text);
       this.sphereLogPath = filePath;
+      if (this.sphereData.length > 0) this.logOrigin = origin;
 
       log('info', `Successfully loaded ${this.sphereData.length} sphere entries`);
 
@@ -129,8 +167,62 @@ export class SphereState {
       return true;
     } catch (error) {
       log('error', `Failed to load sphere log from ${filePath}:`, error);
-      return false;
+      return fail(error?.message || String(error));
     }
+  }
+
+  /**
+   * A file's log and the room's data compete: the file wins when it is for the room's seed. Compared on the
+   * metadata line's `seed_name` (the loaded log's, and the incoming text's). When either seed is unknown (no
+   * metadata line, or no seed_name in it) the file still wins, as it did before seeds were compared: a file with
+   * no seed may be a hand-made or uploaded log the user chose on purpose. Every committed preset's .jsonl names
+   * its seed_name, and the room's expanded log always does.
+   * @param {'file'|'room'} origin - The incoming log's origin
+   * @param {string} text - The incoming log's JSONL text
+   * @returns {string|null} why the incoming log is refused, or null to load it
+   */
+  _rivalDecision(origin, text) {
+    const held = this.logOrigin;
+    if (!held || held === origin) return null;
+    const heldSeed = this.logMetadata?.seed_name;
+    const incomingSeed = SphereState.peekSeedName(text);
+    const known = heldSeed != null && incomingSeed != null;
+    const sameSeed = known && String(heldSeed) === String(incomingSeed);
+    if (origin === 'room') {
+      // A file's log is loaded. The room replaces it only when the file is known to be for another seed.
+      if (known && !sameSeed) {
+        log('info', `The loaded sphere log (${this.sphereLogPath}) is for seed ${heldSeed}, not the room's ${incomingSeed}: using the room's data.`);
+        return null;
+      }
+      return known
+        ? `a file's sphere log for the room's seed ${heldSeed} is loaded (${this.sphereLogPath}), and it beats the room's data.`
+        : `a file's sphere log is loaded (${this.sphereLogPath}) and its seed or the room's is unknown, so the file is kept.`;
+    }
+    // The room's log is loaded and a file arrives. The file replaces it unless it is known to be for another seed.
+    if (known && !sameSeed) {
+      return `it is for seed ${incomingSeed}, and the room's data (seed ${heldSeed}) is loaded.`;
+    }
+    return null;
+  }
+
+  /**
+   * The `seed_name` of a sphere log's {type:'metadata'} line, or null. Reads lines only up to the first
+   * non-metadata entry (the metadata line comes first in every writer's output).
+   * @param {string} text - JSONL text
+   * @returns {string|null}
+   */
+  static peekSeedName(text) {
+    if (typeof text !== 'string') return null;
+    for (const raw of text.split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      let entry;
+      try { entry = JSON.parse(line); } catch { return null; }
+      if (entry?.type === 'log_header') continue;
+      if (entry?.type !== 'metadata') return null;
+      return entry.seed_name != null ? String(entry.seed_name) : null;
+    }
+    return null;
   }
 
   /**
@@ -286,7 +378,7 @@ export class SphereState {
         locations: sphereLocations,
         accessibleLocations: playerData?.accessible_locations || [],
         accessibleRegions: playerData?.accessible_regions || [],
-        inventoryDetails: playerData?.inventory_details || { base_items: {}, resolved_items: {} }
+        inventoryDetails: playerData?.inventory_details || { base_items: {}, resolved_items: {} },
       });
     }
   }
@@ -370,7 +462,7 @@ export class SphereState {
         locations: sphereLocations,
         accessibleLocations: Array.from(accumulated.accessibleLocations).sort(),
         accessibleRegions: Array.from(accumulated.accessibleRegions).sort(),
-        inventoryDetails: { ...accumulated.inventoryDetails }
+        inventoryDetails: { ...accumulated.inventoryDetails },
       });
     }
   }

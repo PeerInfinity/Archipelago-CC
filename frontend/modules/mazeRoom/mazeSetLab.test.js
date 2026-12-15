@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import {
     LAB_SUBSTRATE, SEEDLING_ATLAS_GAME, bindWorldParts, makeDrawRoomStill, mazeLibraryRows,
     mazeSetBindings, roomBaseTag, sniffSetDocument, worldDoorDisconnectOp, worldDoorOp,
+    roomOpenRefusal, interiorExportRefusal,
     worldAllMazeRulesJson, worldDoorPreview, worldDoorRows, worldDownloadMembers,
     worldPartDescriptors, worldSetBindings,
 } from './mazeSetLab.js';
@@ -46,7 +47,7 @@ import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { OVERVIEW } from '../procgenCore/setEditorCore.js';
-import { readSetCell, setRecord } from './mazeSetAdapter.js';
+import { createMazeSetAdapter, createSetSession, readSetCell, rulesJsonOf as unboundRulesJsonOf, setRecord } from './mazeSetAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { deserializeMazeLevel } from './procgenMaze.js';
 import { TILE_PX, drawWorld, plainView } from './mazeRoomRender.js';
@@ -92,7 +93,7 @@ describe('mazeSetLab — the served picker offers what this arm can OPEN', () =>
         const ids = rows.map((r) => r.library_id);
         expect(ids).toContain(MAZE_PACK.library_id);
         expect(ids).not.toContain(BOUNCE_PACK.library_id);
-        expect(ids).not.toContain(readJson(`${LIB_DIR}/demo-runner-pack.json`).library_id);
+        expect(ids).not.toContain(readJson(`${LIB_DIR}/demo-cloudberry-pack.json`).library_id);
         // ⛔ …and it is the DECLARED field that decides, not the file name.
         expect(INDEX.filter((r) => r.substrates.includes(LAB_SUBSTRATE)).length)
             .toBe(rows.length);
@@ -971,6 +972,26 @@ describe('⛓⛓⛓ W4 — the ALL-MAZE projection (M2)', () => {
         expect(after.atlas.regions.map((r) => r.substrate))
             .toEqual(['flash_seedling', 'flash_seedling', 'maze', 'maze']);
         expect(out.atlas.regions.every((r) => r.substrate === undefined)).toBe(true);
+        /**
+         * ⛓⛓⛓ DEDUP M9 — **AND IT IS THE SAME SHAPE THE OTHER `rules.json`
+         * PATH RETURNS.** This function was a second copy of
+         * `worldRulesJsonOf` and its copy DROPPED `stats` and `dropped`, so the
+         * same page had two rules.json paths with two shapes and a reader that
+         * asked this one for the derivation's own numbers got `undefined`. It
+         * is a three-line wrapper now; the row states the shape.
+         */
+        expect(Object.keys(out))
+            .toEqual(['rules', 'report', 'atlas', 'notes', 'displaced', 'stats', 'dropped']);
+        expect(out.stats.substrates).toEqual({ flash_seedling: 2, maze: 2 });
+        expect(out.stats.parts).toBe(2);
+        expect(out.dropped).toEqual([]);
+        /**
+         * ⛔ …and `stats` is the DERIVATION's, not the compile's: the atlas it
+         * counts still names both substrates, where `report.substrates` above
+         * says `{maze: 4}`. Two true sentences about two different objects, and
+         * the copy could say neither.
+         */
+        expect(out.report.substrates).toEqual({ maze: 4 });
     });
 });
 
@@ -1049,5 +1070,183 @@ describe('⛓⛓⛓ W4 — the REPORT rows a world can only answer PER PART', ()
             .map((r) => r.text);
         expect(after).toEqual(['part "seed": 0 location(s) in its own overlay',
             'part "mz": 1 location(s) in its own overlay']);
+    });
+
+    /**
+     * ⛓⛓⛓ DEDUP M10 — **THE ROWS READ THE ATLASES THE REPORT ALREADY
+     * DERIVED**, and the count is what says so. Every part's atlas was derived
+     * a second time here for rows that are byte-identical either way, so a
+     * claim about the ROWS cannot see this change at all — the subject is the
+     * NUMBER OF DERIVATIONS, counted with a spy on each part's own
+     * `deriveAtlasOf` and stated as a function of `parts.length` rather than
+     * typed.
+     *
+     * ⛔ The FALLBACK is exercised beside it: `reportOver` returns EARLY with no
+     * derivation when the world's atlas does not build, so rows called without
+     * a report must still derive for themselves — which is what makes a
+     * `derivedParts`-less call produce the SAME rows at the OLD price.
+     */
+    it('the per-part rows cost the report NOTHING to derive, and say the same thing', () => {
+        const h = w4Session();
+        let derives = 0;
+        const spied = h.parts.map((p) => ({
+            ...p,
+            deriveAtlasOf: (...a) => { derives++; return p.deriveAtlasOf(...a); },
+        }));
+        const b = worldSetBindings({
+            parts: spied,
+            deps: h.deps,
+            parseOel: parseOelLevel,
+            drawMazeStill: makeDrawRoomStill(),
+            compileOptions: {
+                mazeProjection: {
+                    ...MAZE_CONDITION_DEPS,
+                    gridFor: (region) => {
+                        if (partOfRegion(region.region_id) !== 'mz') return null;
+                        const entry = h.session.record().parts.mz.entries[region.map_ref];
+                        return entry ? mazeGridFor(entry.payload) : null;
+                    },
+                },
+            },
+            gameName: 'W4 World',
+        });
+        const rep = reportOver({
+            session: h.session,
+            deps: h.deps,
+            adapterFns: b.adapterFns,
+            document: b.document,
+            ruleKeys: b.ruleKeys,
+            compileRegionAtlas,
+            validateRegionAtlas,
+            atlasSchema: loadAtlasSchema(),
+        });
+        /**
+         * ⛓ The REPORT itself derives the world twice — once for the atlas it
+         * validates and once inside the compile — so its own price is
+         * `2 × parts`. What this row is about is the NEXT number.
+         */
+        const forReport = derives;
+        expect(forReport).toBe(2 * h.parts.length);
+        const withReport = b.reportRows(h.session.record(), rep);
+        expect(derives - forReport).toBe(0);
+        // ⛓ …and WITHOUT the report's derivation the rows are the same rows,
+        //   derived here — one per part, the price this change removed.
+        const before = derives;
+        const withoutReport = b.reportRows(h.session.record(), null);
+        expect(derives - before).toBe(h.parts.length);
+        expect(withoutReport).toEqual(withReport);
+        expect(withReport.filter((r) => r.kind === 'locations' && r.text.startsWith('part "'))
+            .map((r) => r.text)).toEqual(h.parts
+            .map((p) => `part "${p.id}": 0 location(s) in its own overlay`));
+    });
+});
+
+describe('⛓⛓⛓ DEDUP M11 — "another room is open", ONE rule for both open routes', () => {
+    /**
+     * ⛔⛔ **THIS IS THE PIN FOR D3'S ONE BEHAVIOUR CHANGE**, and it is here
+     * rather than in the browser gate for the reason `roomOpenRefusal`'s own
+     * docblock gives: the branch that moved needs the page to hold a LOCAL room
+     * session at an index whose cell reads as the OTHER substrate, which the
+     * page can barely reach — a browser row would be a fixture that cannot tell
+     * the two builds apart (⛓ the vacuous-mutant family). The rule is pure, so
+     * the state is just an argument.
+     */
+    const OPEN_NOTHING = { foreignRoomIndex: null, roomIndex: null, roomOps: 0 };
+
+    it('nothing open ⇒ every index opens', () => {
+        expect(roomOpenRefusal(OPEN_NOTHING, 0)).toBe(null);
+        expect(roomOpenRefusal(OPEN_NOTHING, 7)).toBe(null);
+        // ⛓ …and the DEFAULTS say the same thing, so a caller that knows of no
+        //   open room does not have to spell three nulls.
+        expect(roomOpenRefusal({}, 3)).toBe(null);
+        expect(roomOpenRefusal(undefined, 3)).toBe(null);
+    });
+
+    it('a FOREIGN room open blocks every OTHER index and exempts its own', () => {
+        const open = { ...OPEN_NOTHING, foreignRoomIndex: 2 };
+        expect(roomOpenRefusal(open, 3)).toBe('foreign');
+        expect(roomOpenRefusal(open, 0)).toBe('foreign');
+        expect(roomOpenRefusal(open, 2)).toBe(null);
+    });
+
+    it('a LOCAL room open with UNWRITTEN edits blocks every OTHER index', () => {
+        const open = { ...OPEN_NOTHING, roomIndex: 2, roomOps: 1 };
+        expect(roomOpenRefusal(open, 3)).toBe('local');
+        expect(roomOpenRefusal(open, 0)).toBe('local');
+    });
+
+    /**
+     * ⛓⛓⛓ **THE ROW THE ASYMMETRY WOULD RED.** Before D3 the FOREIGN route did
+     * not exempt the same index from the LOCAL guard: `openForeignRoomAt` asked
+     * `roomIndex !== null && ops > 0` where `openSetRoomAt` asked
+     * `roomIndex !== null && roomIndex !== index && ops > 0`. Reinstating the
+     * asymmetric spelling makes this row return `'local'`.
+     */
+    it('⛔ …and NOT its own index — the same-index exemption is in BOTH guards', () => {
+        expect(roomOpenRefusal({ ...OPEN_NOTHING, roomIndex: 2, roomOps: 1 }, 2)).toBe(null);
+        expect(roomOpenRefusal({ ...OPEN_NOTHING, roomIndex: 0, roomOps: 9 }, 0)).toBe(null);
+    });
+
+    it('a LOCAL room open with NO unwritten edit blocks nothing', () => {
+        const clean = { ...OPEN_NOTHING, roomIndex: 2, roomOps: 0 };
+        expect(roomOpenRefusal(clean, 3)).toBe(null);
+        expect(roomOpenRefusal(clean, 2)).toBe(null);
+    });
+
+    /** ⛓ …and the FOREIGN guard is asked FIRST, which is the order both routes
+     *  printed their sentences in. */
+    it('both open ⇒ the FOREIGN guard answers', () => {
+        expect(roomOpenRefusal({ foreignRoomIndex: 1, roomIndex: 2, roomOps: 1 }, 3))
+            .toBe('foreign');
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * F1 lab-maze-interior-exits — A SET HOLDING A ROOM WITH INTERIOR EXITS DOES NOT EXPORT
+ * (⚖ Robert 920710cc-753b-46a7-8568-2d2444cb1dee, 2026-12-06, STOP A "Refuse by name")
+ * ══════════════════════════════════════════════════════════════════════ */
+describe('⛔⛔ F1 — a set with a Seedling-derived room is refused BY NAME at the export, and nothing else moves', () => {
+    const PACK = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+        '../../region-libraries/demo-maze-pack.json'), 'utf8'));
+    const SPM = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+        '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8')).preset_sidecars['1'];
+    const SAYS = /^the room "room_4" \("level_4"\) cannot be exported: it carries interior exits \(\d+ — teleporters \/ doors \/ seams\)\. It is a Seedling-derived room, an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive rules for interior exits, so a rules file would be LOOSER than the room\. REFUSED by name \(the whole export, never a partial file\) until interior-exit export lands\.$/s; // ⚖ the maintainer 4cebe8b7
+    const RING = [
+        { from: [0, 'exit_1'], to: [1, 'exit_3'] }, { from: [1, 'exit_1'], to: [2, 'exit_3'] },
+        { from: [2, 'exit_1'], to: [3, 'exit_3'] }, { from: [3, 'exit_0'], to: [0, 'exit_2'] },
+    ];
+    const sessionOf = (library) => ({ record: () => ({ library, overlay: { ...emptyMazeOverlay(), links: RING } }), ops: () => [] });
+    const withSeedling = () => {
+        const s = createSetSession(createMazeSetAdapter({}), setRecord(JSON.parse(JSON.stringify(PACK)), { ...emptyMazeOverlay(), links: RING }));
+        const r = s.apply({ op: 'add-room', payload: SPM.level_4.playable_payload, name: 'level_4' });
+        expect(r.ok, r.description).toBe(true);
+        return s;
+    };
+    const b = mazeSetBindings({});
+
+    /** ⛔ MUTANT: the refusal removed → level_4 (shared_world, one of the 4 LOOSER rooms) exports (measured: 54 of
+     *  the 126 door documents export with it removed; 0 with it). */
+    it('the binding\'s `rulesJsonOf` refuses the whole set, naming the room and F2/F7', () => {
+        const s = withSeedling();
+        expect(() => b.adapterFns.rulesJsonOf(s, {}, { compileRegionAtlas })).toThrow(SAYS);
+    });
+
+    it('…and the REPORT\'s compile row says so, with rules.json disabled', () => {
+        const rep = reportOver({
+            session: withSeedling(), deps: {}, adapterFns: b.adapterFns, document: b.document, ruleKeys: b.ruleKeys,
+            compileRegionAtlas, validateRegionAtlas, atlasSchema: loadAtlasSchema(),
+        });
+        expect(rep.download.rules.allowed).toBe(false);
+        expect(rep.rows.filter((r) => r.kind === 'compile').map((r) => r.text)).toEqual([
+            expect.stringMatching(/^compileRegionAtlas REFUSED — the room "room_4" \("level_4"\) cannot be exported: it carries interior exits/),
+        ]);
+    });
+
+    it('a set with no such room compiles exactly as the unbound `rulesJsonOf` does (byte for byte)', () => {
+        const s = sessionOf(JSON.parse(JSON.stringify(PACK)));
+        const bound = b.adapterFns.rulesJsonOf(s, {}, { compileRegionAtlas });
+        const plain = unboundRulesJsonOf(s, {}, { compileRegionAtlas });
+        expect(JSON.stringify(bound.rules)).toBe(JSON.stringify(plain.rules));
+        expect(interiorExportRefusal(PACK.entries)).toBeNull();
     });
 });

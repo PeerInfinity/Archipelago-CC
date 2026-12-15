@@ -51,7 +51,7 @@
  *     statements.
  */
 
-import { heldKeysAt, KEY_NAMES, GAME_VISIBLE_DROPS } from './tapeFormat.js';
+import { heldKeysAt, KEY_NAMES, GAME_VISIBLE_DROPS } from './solverView.js';
 
 export class DecisionTraceError extends Error {}
 
@@ -81,6 +81,10 @@ export const SAW_REQUIRED = Object.freeze(['level', 'x', 'y']);
  */
 export const KNOWN_GOAL_KINDS = Object.freeze([
     'reach-exit', 'reach-cell', 'collect-placement', 'clear-tag', 'kill', 'survive',
+    // ⛓ Swim U1, D1: the solver's pit counterpart of `reach-exit` (`assertGoal`).
+    'reach-pit',
+    // ⛓ Swim U5, D1: a scripted fight whose DROP is the location (`assertGoal`).
+    'encounter',
 ]);
 export const KNOWN_STRATEGY_VERBS = Object.freeze([
     'walk', 'shove', 'hold', 'bait', 'touch', 'kill', 'chest', 'fire', 'spear',
@@ -92,6 +96,10 @@ export const KNOWN_STRATEGY_VERBS = Object.freeze([
     // driven for three rungs is neither. The reporting path keeps its own
     // test coverage against a synthetic unknown.
     'collect',
+    // ⛓ Swim U1, D2: walk PAST a stand-on presser whose press only drops a rock.
+    'skirt',
+    // ⛓ Fidelity STEP-OFF, D3: off the door the run stands latched on, before the crossing.
+    'step-off',
     /**
      * ⛓ R9 slice 4: the `break` verb — a sword swing that removes a
      * `BreakableRock` from the world. Listed for `collect`'s own reason (it is
@@ -106,6 +114,59 @@ export const KNOWN_STRATEGY_VERBS = Object.freeze([
      * the current answer.
      */
     'break',
+    // ⛓ Seedling fidelity F2, D1a: the `apitem` verb (`solverBot`'s
+    // `collect-placement` resolving a delivered set's APItem), listed in the
+    // slice that first drives it, for `break`'s reason.
+    'apitem',
+    // ⛓ Seedling fidelity BURN: the `burn` verb (`solverBot.execBurn`, a
+    // `burnabletree` on the frontier), listed in the slice that first drives
+    // it, for `break`'s reason.
+    'burn',
+    // ⛓ Seedling fidelity ROPE (planning-9's flip): the `rope` verb (`solverBot.execRope`, a `clear-tag` on a rope's own
+    // tag, or a rope across the frontier), listed at its flip for `break`'s reason.
+    'rope',
+    // ⛓ Seedling fidelity BOSSKILLS (planning-10's flip): the `lavaboss` verb (`solverBot.execLavaBoss`, L82's King of
+    // Fire fought on the frontier), listed at its flip for `break`'s reason.
+    'lavaboss',
+    // ⛓ Seedling fidelity LIGHTS (planning-10's flip): the `lights` verb (`solverBot.execLights`, L69's Lights fight on the
+    // frontier), listed at its flip for `break`'s reason.
+    'lights',
+    // ⛓ Seedling fidelity BOSSKILLS (planning-10's flip): the `tentaclebeast` verb (`solverBot.execTentacleBeast`, L57's
+    // Tentacled Beast fought on the frontier), listed at its flip for `break`'s reason.
+    'tentaclebeast',
+    // ⛓ Seedling fidelity WATCHER: the `talk` verb (`solverBot.execTalk`, a
+    // speaking watcher's circle on the frontier), listed in the slice that
+    // first drives it, for `break`'s reason.
+    'talk',
+    // ⛓ Seedling fidelity PROXIMITY: the `pulse` verb (`solverBot.execPulse`, a
+    // responder whose momentary button a Pulser parks a fire block on) and the
+    // `brave` verb (`solverBot.execBrave`, an ice turret's range crossed),
+    // listed in the slice that first drives them, for `break`'s reason.
+    'pulse',
+    'brave',
+    // ⛓ Seedling fidelity WAND: the `wand` verb (`solverBot.execWand`, a `MagicalLock` on the frontier, behind
+    // `WAND_VERB`), listed in the slice that first drives it, for `break`'s reason.
+    'wand',
+    // ⛓ Seedling fidelity FORCEDHIT: the `forced-hit` rung (`forcedHit.js`, behind `FORCED_HITS`) — every input
+    // sequence from the state is proven hit, and the least-damage crossing is planned with its hit billed.
+    'forced-hit',
+    // ⛓ Seedling fidelity LAPSECOST D1: the `narrow` rung (`solverBot`'s ladder, behind `strikeIframeLapse` ON) — the
+    // corridor walked with the pre-lapse strike admissions, listed in the slice that first drives it. (Above `pace`,
+    // which MOVINGWAIT pins as the list's last row.)
+    'narrow',
+    // ⛓ Seedling fidelity SEALDOOR D2: the `approach` verb (`solverBot.execApproach`, behind `sealDoorApproach`) — the
+    // FinalDoor opened by walking into its circle. (Above `pace`, which MOVINGWAIT pins as the list's last row.)
+    'approach',
+    // ⛓ Seedling fidelity ARROWLANE D2: the `arrow-lane` rung (`solverBot`'s ladder, behind `arrowLaneCrossing`) — an
+    // ARMED lane crossed with its arrows billed (⚖ "arrows aren't supposed to be dodgeable"). (Above `pace`.)
+    'arrow-lane',
+    // ⛓ Seedling fidelity L67BK4 D2 (`totem`, the L43 Totem fight) and L39SHAFT (`l39shaft`, L39's licensed special case)
+    // — listed at planning-13's wave-31 flip, when their switch-gated rows ship ON. (Above `pace`.)
+    'totem',
+    'l39shaft',
+    // ⛓ Seedling fidelity MOVINGWAIT: the `pace` row (`solverBot.planPacedWait`, behind `MOVING_WAIT`) — a LATCHED
+    // wait inside a lobber's reach that paces an out-and-back cycle instead of standing still.
+    'pace',
 ]);
 
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -1,6 +1,6 @@
 // Rows for the TOP-DOWN stepped runner's recorded layout edits (B-d).
 //
-// verify-topdown-steps.mjs already pins "stepped runner == monolith" and the
+// check-topdown-steps.mjs already pins "stepped runner == monolith" and the
 // codec round-trip; these are the edit-list rows, which are what the layout
 // editor never had. The load-bearing one is `replays AFTER ③, never before`:
 // finalizeTopDown reads layout.cellsByName, so an edit applied before it would
@@ -20,7 +20,7 @@ import {
 } from './topDownSteps.js';
 import { pushLayoutEdit, popLayoutEdit, replayLayoutEdits } from './layoutEdits.js';
 
-// The same synthetic source verify-topdown-steps.mjs uses: a Menu, a hub, three
+// The same synthetic source check-topdown-steps.mjs uses: a Menu, a hub, three
 // children and one gated deep room.
 function mazeSource() {
     const reg = (name, exits, locs) => ({ name, exits, locations: locs });
@@ -28,7 +28,7 @@ function mazeSource() {
     const T = { rule: 'True_' };
     return {
         start_regions: { 1: { default: ['Menu'] } },
-        assume_bidirectional_exits: true,
+        exporter: { '1': { assume_bidirectional_exits: true } },
         game_name: 'MazeStepCheck',
         regions: {
             1: {
@@ -292,12 +292,12 @@ describe('topDownSteps — recorded layout edits', () => {
     it('procgen_metadata carries the recording — and omits it when unedited', async () => {
         const clean = makeEnv();
         await runTopDownToStep(clean, 'compile');
-        expect('edits' in clean.compile.rulesJson.procgen_metadata).toBe(false);
+        expect('edits' in clean.compile.rulesJson.procgen_metadata['1']).toBe(false);
 
         const env = makeEnv();
         env.edits = [{ op: 're-roll', region_id: 'East', n: 1 }];
         await runTopDownToStep(env, 'compile');
-        expect(env.compile.rulesJson.procgen_metadata.edits).toEqual(env.edits);
+        expect(env.compile.rulesJson.procgen_metadata['1'].edits).toEqual(env.edits);
     });
 
     // A resume that does not re-produce an edit's artifact must not re-apply it
@@ -331,7 +331,7 @@ describe('topDownSteps — recorded layout edits', () => {
         expect(gridSha(round.finalize.grid)).toBe(gridSha(env.finalize.grid));
     });
 
-    it('an exit-side op on a maze region refuses BY NAME (zone substrates only)', async () => {
+    it('an exit-side op on a maze region refuses BY THE DECLARATION (its substrate declares no exitSides)', async () => {
         const env = makeEnv();
         await runTopDownToStep(env, 'finalize');
         const before = gridSha(env.finalize.grid);
@@ -339,7 +339,9 @@ describe('topDownSteps — recorded layout edits', () => {
             op: 'move-exit-side', cell: liveCell(env.finalize.grid, 'Hub'), exitId: 'toN', side: 'S',
         }, TD_EDIT_BINDING);
         expect(r.ok).toBe(false);
-        expect(r.error).toMatch(/zone substrates/);
+        expect(r.error).toBe('moveSphereExitSide: region "Hub"\'s substrate "maze" cannot have an exit moved to '
+            + 'another side — its registry entry declares no `exitSides`, so the pipeline cannot say what else in the '
+            + 'payload is keyed by side');
         expect(env.edits ?? []).toHaveLength(0);
         expect(gridSha(env.finalize.grid)).toBe(before);
     });

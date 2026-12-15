@@ -13,18 +13,14 @@
  *   node scripts/procgen/spiral-step.js content  -i s1.json -o s2.json
  *   node scripts/procgen/spiral-step.js regions  -i s2.json -o s3.json
  *   node scripts/procgen/spiral-step.js compile  -i s3.json -o s4.json --rules-out rules.json
- *
  *   # run the whole pipeline (or a range) in one process:
  *   node scripts/procgen/spiral-step.js run --quota maze=4 --quota jta=4 --start maze \
  *        --items key_red=2 --rules-out rules.json
- *
  *   # re-run from a step after hand-editing the envelope:
  *   node scripts/procgen/spiral-step.js run -i s1.json --from regions --rules-out rules.json
- *
  *   # auto-resume a partial / hand-edited envelope (no --from): runs from the
  *   # FIRST step whose output is missing (presence = keep, absence = recompute):
  *   node scripts/procgen/spiral-step.js run -i partial.json --rules-out rules.json
- *
  * World flags (arrange / run when starting fresh):
  *   --seed N                rng seed (default 1)
  *   --region WxH            per-region tile size (default 8x6)
@@ -35,9 +31,12 @@
  *   --no-bidirectional      disable assumeBidirectional (default on)
  *   --enable-loop-mode      compute loop_costs in the rules.json
  *   --region-xp-effect E    loop-mode xp effect (default cost)
- *   --victory-item NAME     completion item (default: first quota'd substrate's
- *                           registry victoryItem)
- *
+ *   --discovery-mode M      follow (default: discovery follows loop mode) | on | off
+ *   --param content=a,b     the world's own content stack (pack ids; recorded as
+ *                           procgen_metadata[p].content). The only --param key read.
+ *   --victory-item NAME     completion item for an envelope whose ③ predates the
+ *                           item layer; a fresh ③ names its own goal (`Victory`,
+ *                           or none), which ④ uses instead
  * JtA ② content dataset flags (arrange / run; Part 3 — generation is Node-only):
  *   --jta-dataset-file F    install a pre-generated dataset document as ② content
  *   --jta-generate          generate the dataset from the bundled-less fixtures
@@ -49,7 +48,6 @@
  *                                 original item (P2/S3; byte-inert default 1)
  *   --jta-dummy-item-ratio R      per-rep chance an award becomes the minted
  *                                 inert dummy item (P2; byte-inert default 0)
- *
  * Award-schedule knobs, GLOBAL (P2/S3 — one pair governs every generator;
  * the --jta-* spellings above override them for jta only):
  *   --original-item-weight W      per-award chance the original is kept
@@ -63,7 +61,6 @@
  *   --jta-free-zones N      zones requiring no perks (default 1)
  *   --jta-starting-perks N  perks the player starts with (default 0)
  *   --jta-perk-shuffle-seed N   seeded cross-zone perk placement
- *
  * X1 maze consumable-tile knobs (arrange / run; need a maze quota):
  *   --consumable-tiles N    per-maze-region cross-game consumable tiles
  *                           (byte-inert default 0). The foreign pool is the
@@ -75,25 +72,32 @@
  *   --mana-tiles N          per-maze-region mana-refill tiles (default 0)
  *   --mana-tile-amount N    mana per refill tile (default 0; a tile is only
  *                           placed when this is > 0)
- *
  * I/O flags (all subcommands):
  *   -i, --input <envelope.json>   prior step's envelope
  *   -o, --out <envelope.json>     where to write the resulting envelope ('-' = stdout)
  *   --rules-out <rules.json>      (compile / run) also write the bare rules.json
  *   --from <step>                 (run) resume from this step
  *   --to <step>                   (run) stop after this step (default compile)
+ *   --config PATH                 read flags from a JSON object (the keys a dump
+ *                                 echoes as `config`; flags given here win; exit 3
+ *                                 if it fails the schema); see cliFlags.js
+ *   --config-schema               print that JSON Schema and exit
+ *   --json-status PATH            write the run's status object (`-` = stdout); see cliRun.js
+ *   -h, --help                    print this and exit
+ *
+ * Exit codes (cliRun.js): 0 ok · 1 usage · 2 oracle mismatch · 3 input
+ * rejected · 4 internal.
  */
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Side-effect: register the spiral-capable substrates.
-import '../../frontend/modules/mazeRoom/mazeRoomLibrary.js';
-import '../../frontend/modules/textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
-import '../../frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
-import '../../frontend/modules/bounceDemo/bounceDemoLibrary.js';
-import '../../frontend/modules/runnerDemo/runnerDemoLibrary.js';
-import '../../frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js';
+import { argvHelp } from './argvHelp.js';
+import { KIND, W, flag, parseFlags } from './cliFlags.js';
+import { runCli, UsageError, parseOrUsage, readInputJson } from './cliRun.js';
+
+// Substrate libraries (procgenCore/substrateLibraries.js) — loaded by main, not on import.
+import { checkSubstrateIds, loadPipelineSubstrates } from './registerPipelineSubstrates.js';
 import { substrateRegistry } from '../../frontend/modules/shared/procgen/substrateRegistry.js';
 import { generateJtaDataset } from '../../frontend/modules/jtaSubstrateWrapper/generateDataset.js';
 import { generateOmsiAwardSchedule } from '../../frontend/modules/omsiSubstrateWrapper/generateAwardSchedule.js';
@@ -102,6 +106,13 @@ import {
     nextSpiralStep, detectSpiralCompleted, newSpiralEnvelope,
     serializeSpiralEnvelope, deserializeSpiralEnvelope,
 } from '../../frontend/modules/procgenPipeline/spiralSteps.js';
+import { discoveryModeConfig } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
+import {
+    RECORDED_CONTENT_KEY, attachContentSet, attachEnvelopeContent, contentListOf, envelopeSubstrateIds,
+} from '../../frontend/modules/procgenPipeline/worldContent.js';
+import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
+
+argvHelp(import.meta.url);
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -126,8 +137,54 @@ function generateJtaDatasetFromFixtures({ seed = 1, zones, theme, valueMode, awa
 
 // --- CLI parser ---
 
-function parseArgs(argv) {
-    const out = {
+/** ⛓ The flags this driver takes (cliFlags.js parses them). */
+const FLAGS = {
+    '--seed': W.seed,
+    '--region': W.region,
+    '--quota': W.quota,
+    '--start': W.start,
+    '--items': W.items,
+    '--obstacles': W.obstacles,
+    '--no-bidirectional': W.noBidirectional,
+    '--enable-loop-mode': W.enableLoopMode,
+    '--region-xp-effect': W.regionXpEffect,
+    '--discovery-mode': W.discoveryMode,
+    '--victory-item': flag('victoryItem', KIND.str),
+    '--param': W.param,
+    '-i': W.input,
+    '--input': W.input,
+    '-o': W.out,
+    '--out': W.out,
+    '--rules-out': W.rulesOut,
+    '--from': W.from,
+    '--to': W.to,
+    '--config': W.config,
+    '--config-schema': W.configSchema,
+    '--json-status': W.jsonStatus,
+    '--jta-dataset-file': flag('jtaDatasetFile', KIND.str),
+    '--jta-generate': flag('jtaGenerate', KIND.on),
+    '--jta-dataset-seed': flag('jtaDatasetSeed', KIND.int),
+    '--jta-dataset-zones': flag('jtaDatasetZones', KIND.int),
+    '--jta-dataset-theme': flag('jtaDatasetTheme', KIND.str),
+    '--jta-dataset-value-mode': flag('jtaDatasetValueMode', KIND.str),
+    '--jta-original-item-weight': flag('jtaOriginalItemWeight', KIND.float),
+    '--jta-dummy-item-ratio': flag('jtaDummyItemRatio', KIND.float),
+    '--original-item-weight': flag('originalItemWeight', KIND.float),
+    '--dummy-item-ratio': flag('dummyItemRatio', KIND.float),
+    '--consumable-tiles': W.consumableTiles,
+    '--consumable-count': W.consumableCount,
+    '--mana-tiles': W.manaTiles,
+    '--mana-tile-amount': W.manaTileAmount,
+    '--jta-emit-locations': flag('jtaEmitLocations', KIND.on),
+    '--jta-goal-zone': flag('jtaGoalZone', KIND.int),
+    '--jta-free-zones': flag('jtaFreeZones', KIND.int),
+    '--jta-starting-perks': flag('jtaStartingPerks', KIND.int),
+    '--jta-perk-shuffle-seed': flag('jtaPerkShuffleSeed', KIND.int),
+    '-h': W.help,
+};
+
+function parseArgs(argv, { configDoc = null } = {}) {
+    return parseFlags(argv, FLAGS, {
         subcommand: null,
         seed: 1,
         region: { width: 8, height: 6 },
@@ -139,6 +196,8 @@ function parseArgs(argv) {
         enableLoopMode: false,
         regionXpEffect: 'cost',
         victoryItem: null,
+        // ⛓ CONTENT SETS C4 — `--param content=a,b` (the only key a spiral reads; any other is refused).
+        params: {},
         // X1 maze consumable tiles — byte-inert defaults (all zero).
         consumableTiles: 0,
         consumableCount: 1,
@@ -163,70 +222,13 @@ function parseArgs(argv) {
         jtaFreeZones: undefined,
         jtaStartingPerks: undefined,
         jtaPerkShuffleSeed: undefined,
-    };
-    const parseWxH = (s) => {
-        const [w, h] = s.split('x').map((n) => parseInt(n, 10));
-        if (!Number.isFinite(w) || !Number.isFinite(h)) throw new Error(`expected WxH, got '${s}'`);
-        return { width: w, height: h };
-    };
-    const parseKv = (s) => {
-        const i = s.indexOf('=');
-        if (i < 0) throw new Error(`expected id=N, got '${s}'`);
-        return [s.slice(0, i), parseInt(s.slice(i + 1), 10)];
-    };
-    for (let i = 0; i < argv.length; i++) {
-        const a = argv[i];
-        const next = () => argv[++i];
-        if (i === 0 && !a.startsWith('-')) { out.subcommand = a; continue; }
-        switch (a) {
-            case '--seed': out.seed = parseInt(next(), 10); break;
-            case '--region': out.region = parseWxH(next()); break;
-            case '--quota': { const [id, n] = parseKv(next()); out.quotas[id] = n; break; }
-            case '--start': out.start = next(); break;
-            case '--items': { const [id, n] = parseKv(next()); out.items[id] = n; break; }
-            case '--obstacles': { const [id, n] = parseKv(next()); out.obstacles[id] = n; break; }
-            case '--no-bidirectional': out.bidirectional = false; break;
-            case '--enable-loop-mode': out.enableLoopMode = true; break;
-            case '--region-xp-effect': out.regionXpEffect = next(); break;
-            case '--victory-item': out.victoryItem = next(); break;
-            case '-i': case '--input': out.input = next(); break;
-            case '-o': case '--out': out.out = next(); break;
-            case '--rules-out': out.rulesOut = next(); break;
-            case '--from': out.from = next(); break;
-            case '--to': out.to = next(); break;
-            case '--jta-dataset-file': out.jtaDatasetFile = next(); break;
-            case '--jta-generate': out.jtaGenerate = true; break;
-            case '--jta-dataset-seed': out.jtaDatasetSeed = parseInt(next(), 10); break;
-            case '--jta-dataset-zones': out.jtaDatasetZones = parseInt(next(), 10); break;
-            case '--jta-dataset-theme': out.jtaDatasetTheme = next(); break;
-            case '--jta-dataset-value-mode': out.jtaDatasetValueMode = next(); break;
-            case '--jta-original-item-weight': out.jtaOriginalItemWeight = parseFloat(next()); break;
-            case '--jta-dummy-item-ratio': out.jtaDummyItemRatio = parseFloat(next()); break;
-            case '--original-item-weight': out.originalItemWeight = parseFloat(next()); break;
-            case '--dummy-item-ratio': out.dummyItemRatio = parseFloat(next()); break;
-            case '--consumable-tiles': out.consumableTiles = parseInt(next(), 10); break;
-            case '--consumable-count': out.consumableCount = parseInt(next(), 10); break;
-            case '--mana-tiles': out.manaTiles = parseInt(next(), 10); break;
-            case '--mana-tile-amount': out.manaTileAmount = parseFloat(next()); break;
-            case '--jta-emit-locations': out.jtaEmitLocations = true; break;
-            case '--jta-goal-zone': out.jtaGoalZone = parseInt(next(), 10); break;
-            case '--jta-free-zones': out.jtaFreeZones = parseInt(next(), 10); break;
-            case '--jta-starting-perks': out.jtaStartingPerks = parseInt(next(), 10); break;
-            case '--jta-perk-shuffle-seed': out.jtaPerkShuffleSeed = parseInt(next(), 10); break;
-            case '-h': case '--help':
-                process.stdout.write('See the header comment in scripts/procgen/spiral-step.js\n');
-                process.exit(0);
-                break;
-            default: throw new Error(`unknown flag '${a}'`);
-        }
-    }
-    return out;
+    }, { subcommand: true, metaUrl: import.meta.url, configDoc });
 }
 
 // --- file I/O ---
 
-function readJson(path) {
-    return JSON.parse(readFileSync(resolve(path), 'utf8'));
+function readJson(path, what) {
+    return readInputJson(path, what);
 }
 
 function writeOut(path, obj, fallbackName) {
@@ -269,7 +271,7 @@ function foreignAwardTypes(quotas) {
 function buildJtaSubstrateConfig(args) {
     let datasetDoc = null;
     if (args.jtaDatasetFile) {
-        datasetDoc = readJson(args.jtaDatasetFile);
+        datasetDoc = readJson(args.jtaDatasetFile, '--jta-dataset-file');
     } else if (args.jtaGenerate) {
         // Award-schedule knobs (P2/S3): only built when a knob departs from
         // its byte-inert default; the foreign pool is the co-present
@@ -391,7 +393,12 @@ function buildConsumableTileConfig(args, jtaCfg) {
 // spiralSteps consumes; config is exactly what arrangeShuffledSpiral takes).
 function buildEnv(args) {
     if (Object.keys(args.quotas).length === 0) {
-        throw new Error('arrange/run require at least one --quota id=N (or -i <envelope.json>)');
+        throw new UsageError('arrange/run require at least one --quota id=N (or -i <envelope.json>)');
+    }
+    const unread = Object.keys(args.params ?? {}).filter((k) => k !== RECORDED_CONTENT_KEY);
+    if (unread.length) {
+        throw new UsageError(`--param ${unread.join(', ')}: spiral-step reads only --param ${RECORDED_CONTENT_KEY}=<pack ids> `
+            + '(its regions take no other substrate param)');
     }
     const jtaCfg = buildJtaSubstrateConfig(args);
     const omsiCfg = buildOmsiSubstrateConfig(args, jtaCfg);
@@ -411,7 +418,6 @@ function buildEnv(args) {
                 ...(omsiCfg ? { omsi: omsiCfg } : {}),
             } } : {}),
         },
-        hazardOpts: null,
         // X1 consumable tiles — null at defaults, so the maze content pass
         // never runs and the spiral stays byte-identical to pre-X1.
         consumableTileOpts,
@@ -420,41 +426,104 @@ function buildEnv(args) {
         seed: args.seed,
         enableLoopMode: args.enableLoopMode,
         regionXpEffect: args.regionXpEffect,
+        ...discoveryModeConfig(args.discoveryMode),
         completionConditionItem: args.victoryItem ?? resolveVictory(args.quotas),
     };
     return newSpiralEnvelope({ config, compileIn });
 }
 
+/**
+ * ⛓ CONTENT SETS C4 — `--param content=a,b` names the world's own content stack: it is
+ * loaded (over the mix's default packs) onto the fresh envelope's `regionParams`, and the
+ * compile records it as `procgen_metadata[p].content`. No `--param content` ⇒ the envelope
+ * is untouched (`regionParams` stays `{}`, nothing is read); a stack of default packs only
+ * is built from the preload cache (`loadPipelineSubstrates`) at the region seam.
+ */
+async function attachArgsContent(env, args) {
+    const content = contentListOf(args.params?.[RECORDED_CONTENT_KEY]) ?? [];
+    if (!content.length) return env;
+    env.config.regionParams = await attachContentSet({ ...env.config.regionParams, [RECORDED_CONTENT_KEY]: content },
+        { substrateIds: envelopeSubstrateIds(env), ...nodePackIo() });
+    return env;
+}
+
 // --- main ---
 
-async function main() {
-    const args = parseArgs(process.argv.slice(2));
+/**
+ * The `run` subcommand's body: run `env` to `args.to` (default compile), from
+ * `args.from` or, without it, from the first step whose output is missing.
+ */
+async function runToEnd(env, args, { log }) {
+    const to = args.to ?? 'compile';
+    if (args.from) {
+        env.completed = SPIRAL_STEPS.indexOf(args.from) - 1;
+        await runSpiralToStep(env, to);
+    } else {
+        const at = detectSpiralCompleted(env) + 1;
+        if (at < SPIRAL_STEPS.length) {
+            log(`[spiral-step] auto-resume from ${SPIRAL_STEPS[at]}\n`);
+        }
+        await resumeSpiralEnvelope(env, to);
+    }
+}
+
+/** ⛓ A config OBJECT (the `--config` keys) → the parsed config of a `run`; for `runPipeline`. */
+export const resolveConfig = (doc) => ({ ...parseArgs([], { configDoc: doc }), subcommand: 'run' });
+
+/** ⛓ The substrate ids this driver's config names, and the layout that must place them. */
+export const SUBSTRATE_CHECK = Object.freeze({
+    layout: 'spiral', tool: 'spiral-step', counts: { quotas: '--quota' }, start: 'start',
+});
+
+/**
+ * `run`, in-process: a new envelope from the parsed config (or `envelope`, a
+ * serialized one to resume), run to `config.to` (default compile). Writes
+ * nothing (`--jta-dataset-file` is READ); the substrate libraries must
+ * already be loaded.
+ * @returns {Promise<{envelope: object, rulesJson: object|null, summary: object}>}
+ */
+export async function build(config, { envelope = null, log = () => {} } = {}) {
+    // ⛓ CONTENT SETS C3 — a fresh world's `regionParams` is `{}` unless `--param content=` names a stack (C4:
+    // `attachArgsContent`); a resumed envelope (one the panel saved) carries its content list, not the set: re-attach it.
+    const env = envelope
+        ? await attachEnvelopeContent(deserializeSpiralEnvelope(structuredClone(envelope)), nodePackIo())
+        : await attachArgsContent(buildEnv(config), config);
+    await runToEnd(env, config, { log });
+    const rulesJson = env.compile?.rulesJson ?? null;
+    return {
+        envelope: serializeSpiralEnvelope(env),
+        rulesJson,
+        summary: {
+            seed: env.config?.seed ?? null,
+            completed: SPIRAL_STEPS[env.completed] ?? null,
+            driver: rulesJson?.procgen_metadata?.['1']?.driver ?? null,
+            regions: rulesJson ? Object.keys(rulesJson.regions?.['1'] ?? {}).length : null,
+        },
+    };
+}
+
+async function main(status) {
+    const args = parseOrUsage(() => parseArgs(process.argv.slice(2)));
+    status.config = args;
     const sub = args.subcommand;
-    if (!sub) throw new Error(`missing subcommand (one of: ${SPIRAL_STEPS.join(', ')}, run)`);
+    status.subcommand = sub;
+    if (!sub) throw new UsageError(`missing subcommand (one of: ${SPIRAL_STEPS.join(', ')}, run)`);
     const isStep = SPIRAL_STEPS.includes(sub);
-    if (!isStep && sub !== 'run') throw new Error(`unknown subcommand '${sub}'`);
+    if (!isStep && sub !== 'run') throw new UsageError(`unknown subcommand '${sub}'`);
+    await loadPipelineSubstrates();
+    checkSubstrateIds(args, SUBSTRATE_CHECK);
 
     let env;
     if (args.input) {
-        env = deserializeSpiralEnvelope(readJson(args.input));
+        env = await attachEnvelopeContent(deserializeSpiralEnvelope(readJson(args.input, '-i')), nodePackIo());
     } else if (sub === 'arrange' || sub === 'run') {
-        env = buildEnv(args);
+        env = await attachArgsContent(buildEnv(args), args);
     } else {
-        throw new Error(`step '${sub}' requires -i <envelope.json> (or start with 'arrange')`);
+        throw new UsageError(`step '${sub}' requires -i <envelope.json> (or start with 'arrange')`);
     }
 
     if (sub === 'run') {
-        const to = args.to ?? 'compile';
-        if (args.from) {
-            env.completed = SPIRAL_STEPS.indexOf(args.from) - 1;
-            await runSpiralToStep(env, to);
-        } else {
-            const at = detectSpiralCompleted(env) + 1;
-            if (at < SPIRAL_STEPS.length) {
-                process.stderr.write(`[spiral-step] auto-resume from ${SPIRAL_STEPS[at]}\n`);
-            }
-            await resumeSpiralEnvelope(env, to);
-        }
+        await runToEnd(env, args, { log: (m) => process.stderr.write(m) });
     } else {
         await runSpiralStep(sub, env);
     }
@@ -464,9 +533,13 @@ async function main() {
     if (sub !== 'run' || args.out) {
         const outPath = writeOut(args.out, serializeSpiralEnvelope(env), sub);
         process.stderr.write(`[spiral-step] ${sub} → completed=${env.completed} → ${outPath}\n`);
+        status.outputs.envelope = outPath;
     } else {
         process.stderr.write(`[spiral-step] ${sub} → completed=${env.completed}\n`);
     }
+    status.completed = SPIRAL_STEPS[env.completed] ?? null;
+    status.next = nextSpiralStep(env) ?? null;
+    status.summary.seed = env.config?.seed ?? null;
     if (isStep && sub !== 'compile') {
         const n = nextSpiralStep(env);
         if (n) process.stderr.write(`[spiral-step] next: ${n}\n`);
@@ -477,18 +550,13 @@ async function main() {
         if (args.rulesOut) {
             const abs = writeOut(args.rulesOut, rulesJson, 'rules');
             process.stderr.write(`[spiral-step] rules.json → ${abs}\n`);
+            status.outputs.rules = abs;
         }
         const regions = Object.keys(rulesJson.regions?.['1'] ?? {}).length;
-        process.stderr.write(`[spiral-step] driver ${rulesJson.procgen_metadata?.driver} · ${regions} regions\n`);
+        status.summary.driver = rulesJson.procgen_metadata?.['1']?.driver ?? null;
+        status.summary.regions = regions;
+        process.stderr.write(`[spiral-step] driver ${rulesJson.procgen_metadata?.['1']?.driver} · ${regions} regions\n`);
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    main().catch((e) => {
-        process.stderr.write(`[spiral-step] ERROR: ${e.message}\n`);
-        process.exit(1);
-    });
-    // The engine's module graph leaves an unref'd worker/timer handle alive; the
-    // work is synchronous above, so exit explicitly once main resolves.
-    process.on('beforeExit', () => process.exit(0));
-}
+runCli('spiral-step', import.meta.url, main);

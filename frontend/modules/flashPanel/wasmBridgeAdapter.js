@@ -34,15 +34,28 @@
  */
 
 import { FlashBridgeAdapter } from './flashBridgeAdapter.js';
+import { pollUntil } from './pollUntil.js';
+import {
+  bridgeOf, callBot, frameWindow, gameUp, runtimeUp, RUNTIME_WITNESSES,
+} from './wasmGamePage.js';
 
 // Push cadence for host->game queue items. The game polls its local
 // getItemQueue every frame (~33ms); pushing less often just batches.
-const PUSH_INTERVAL_MS = 100;
+export const PUSH_INTERVAL_MS = 100;
+
+// What an aborted readiness wait throws. ⛔ ONE spelling: both waits refuse
+// with it, and `detach()` is the only thing that arms it.
+const DETACHED_MESSAGE = 'adapter detached';
 
 export class WasmBridgeAdapter extends FlashBridgeAdapter {
   constructor(opts) {
     super(opts);
     this._pushTimer = null;
+    // ⛓ GAME SPEED — the JS runtime at 2×/4× pushes as often in game ticks as at 1× (`setPushIntervalMs`).
+    this._pushIntervalMs = opts?.pushIntervalMs > 0 ? opts.pushIntervalMs : PUSH_INTERVAL_MS;
+    // ⛓ FIXED RESTART DELAY (slice seedling-solve-ahead, ⚖ Robert 2026-12-02 "Fix the restart delay") — the JS
+    // page only: the glue's arrival teleport is pushed in the very turn it is queued (`pushArrival`).
+    this._pushArrivalNow = opts?.pushArrivalNow === true;
     // Stable hook identity so installStateHook can detect (and survive)
     // an iframe reload, which replaces the whole __swfBridge object.
     // Mirrors the attached-gate of the real-Flash global shim.
@@ -51,38 +64,63 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
     };
   }
 
+  /**
+   * The frame's own window, re-read from the DOM on every call.
+   *
+   * ⛔ RE-READ, NEVER CAPTURED: a preset switch replaces the iframe under the
+   * SAME element id, and a captured window is the previous game's.
+   */
+  _getWin() {
+    return frameWindow(document.getElementById(this.flashObjectId));
+  }
+
   _getBridge() {
-    const el = document.getElementById(this.flashObjectId);
-    try {
-      return el?.contentWindow?.__swfBridge || null;
-    } catch {
-      // cross-origin access throws; the page must be same-origin
-      return null;
-    }
+    return bridgeOf(this._getWin());
   }
 
   // The inherited waitForBridge/configureBridge/wireCheck/readState all
   // probe `_getFlash()` for callback methods — return the wasm page's
   // callback surface (only once the game registered its callbacks,
   // which happens after the in-iframe Start click).
+  //
+  // ⛔⛔ THE GATE IS `wasmGamePage.gameUp` NOW, AND IT MOVED — this used to
+  // answer on `wireCheck` alone. MEASURED on the live p4d page (see that
+  // file's table): `wireCheck` registers 1,542 ms BEFORE `botStatus`, so for a
+  // second and a half this method handed out a `game` on which `botLoadLevels`
+  // and `botLevelSet` did not exist yet. The lab has always waited for
+  // `botStatus`; both hosts now ask the same question.
   _getFlash() {
-    const game = this._getBridge()?.game;
-    return game && typeof game.wireCheck === 'function' ? game : null;
+    return gameUp(this._getWin());
   }
 
   /**
-   * Wait for the page's __swfBridge shim itself (present as soon as
-   * the page loads, long before the game starts). Distinct from
+   * Wait for the page's RUNTIME (`wasmGamePage.runtimeUp`, Q1). Distinct from
    * waitForBridge, which waits for the game's registered callbacks.
+   *
+   * ⛔⛔ IT USED TO WAIT ON THE SHIM ALONE, AND THAT WAS 271 ms TOO EARLY —
+   * WHICH IS ALSO WHY IT IS NO LONGER CALLED `waitForShim`. `__swfBridge` is
+   * installed by a CLASSIC script before the wasm glue (measured at 0.3 ms,
+   * with `game` still `{}`), while `__runtimeReady` is what
+   * `Module.onRuntimeInitialized` sets and what ENABLES the ▶ Start button. So
+   * the caller's *"click ▶ Start in the game"* was printed over a disabled
+   * button. Q1 is the later of the two, and a method named for the earlier one
+   * would be the next reader's first wrong idea.
+   *
+   * ⛓ The TIMEOUT stays the caller's: 30 s here, 180 s in the lab. What is
+   * waited for is a fact about the page; how long is a judgement about a user.
    */
-  async waitForShim(maxMs) {
-    const start = Date.now();
-    while (Date.now() - start < maxMs) {
-      if (this._cancelled) throw new Error('adapter detached');
-      if (this._getBridge()) return true;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(`__swfBridge shim did not appear within ${maxMs}ms`);
+  async waitForRuntime(maxMs) {
+    await pollUntil(() => runtimeUp(this._getWin()), {
+      maxMs,
+      cancelled: () => this._cancelled,
+      cancelledMessage: DETACHED_MESSAGE,
+      timeoutMessage: `the wasm page's runtime did not come up within ${maxMs}ms `
+        + `(${RUNTIME_WITNESSES.join(' + ')})`,
+    });
+    // ⛔ `true`, not the bridge: the callers treat this as a stage gate, and
+    // handing out the bridge object would invite a second capture of the very
+    // reference `_getBridge()` exists to re-read.
+    return true;
   }
 
   // Same probe loop as the inherited version, plus the cancellation
@@ -91,14 +129,26 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
   // replacement iframe reuses the same element id, so a stale loop
   // would otherwise resolve against the NEW game page).
   async waitForBridge(maxMs) {
-    const start = Date.now();
-    while (Date.now() - start < maxMs) {
-      if (this._cancelled) throw new Error('adapter detached');
-      const el = this._getFlash();
-      if (el) return el;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(`bridge did not become ready within ${maxMs}ms`);
+    return pollUntil(() => this._getFlash(), {
+      maxMs,
+      cancelled: () => this._cancelled,
+      cancelledMessage: DETACHED_MESSAGE,
+      timeoutMessage: `bridge did not become ready within ${maxMs}ms`,
+    });
+  }
+
+  /**
+   * Call one of the game's registered verbs — `wasmGamePage.callBot`, which is
+   * the ONE statement of the rule (null for a verb that is not there, and the
+   * callback table re-read on every call).
+   *
+   * ⛔ IT IS A METHOD SO THE RE-READ IS THE ADAPTER'S. `flashPanelUI` used to
+   * capture `adapter._getFlash()` once and index it; after an iframe reload
+   * that captured object is the PREVIOUS game's. Hosts now hand
+   * `(n, a) => adapter.bot(n, a)` to whatever needs a bot.
+   */
+  bot(name, arg) {
+    return callBot(this._getWin(), name, arg);
   }
 
   /**
@@ -118,16 +168,72 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
   attach() {
     super.attach();
     if (!this._pushTimer) {
-      this._pushTimer = setInterval(() => this._pushTick(), PUSH_INTERVAL_MS);
+      this._pushTimer = setInterval(() => this._pushTick(), this._pushIntervalMs);
+    }
+  }
+
+  /** ⛓ GAME SPEED — re-time the push (a running timer restarts at the new interval). */
+  setPushIntervalMs(ms) {
+    const next = ms > 0 ? ms : PUSH_INTERVAL_MS;
+    if (next === this._pushIntervalMs) return;
+    this._pushIntervalMs = next;
+    if (this._pushTimer) {
+      clearInterval(this._pushTimer);
+      this._pushTimer = setInterval(() => this._pushTick(), this._pushIntervalMs);
     }
   }
 
   _pushTick() {
     const bridge = this._getBridge();
-    if (!bridge) return;
+    if (!bridge) return false;
     this.installStateHook();
+    // ⛓ SERVED LOCATION — a SWAP is an invocation from the invoke queue (a teleport: what the glue's
+    // `swapState().queued` counts), read before `_buildQueue` drains it. An ITEM write that is a method call
+    // (⛓ KEY DELIVERY: `Main.hasKeySet`) also carries `invocation`, but it swaps nothing: stamping it made a
+    // held room's guard (`releaseForSwap`) release the room for a swap that never came.
+    const swaps = this.invokeQueue.some((i) => i?.invocation);
     const items = this._buildQueue();
-    if (items.length > 0) bridge.queueItems(items);
+    if (items.length > 0) {
+      bridge.queueItems(items);
+      if (swaps) { this._stampInvocationPush(); return true; }
+    }
+    return false;
+  }
+
+  /**
+   * ⛓ ARRIVAL JITTER — push the queue NOW instead of at the next 100 ms tick (the seedling wasm playback,
+   * the turn it sees a door's begin record with the glue's teleport queued: `wasmPlayback.queuedSwapPush`).
+   * Returns whether an invocation went.
+   */
+  pushNow() {
+    try { return this._pushTick(); } catch { return false; }
+  }
+
+  /**
+   * ⛓ FIXED RESTART DELAY — the region glue's arrival (or bounce) teleport, pushed NOW on the transport that asked
+   * for it (`pushArrivalNow`: the JS page). The glue queues it from inside the page's crossing tick (the report
+   * hook), so the page's NEXT tick drains it and boots before stepping: the arrival boot lands k = 0 ticks after
+   * the crossing on every run, never at the 100 ms timer's wall-clock share (k ∈ {0,1,2}, measured). Its
+   * `seam.time` is then the crossing's clock, exactly predictable. Any other transport: a no-op (false).
+   */
+  pushArrival() {
+    if (!this._pushArrivalNow) return false;
+    return this.pushNow();
+  }
+
+  /**
+   * ⛓ W7 — the seedling wasm playback's GLUE QUERY (`SeedlingRegionGlue.swapState`):
+   * a pushed teleport's swap lands at the game's NEXT begin record, so each push
+   * that carried an invocation is stamped with the begin record live when it
+   * went (`botSeam().beginEntry`, ~0.1 ms; only on such pushes). An arrival
+   * whose begin record IS the stamp has a swap in flight behind it. A game
+   * without `botSeam` stamps null (no answer — never a guess).
+   */
+  _stampInvocationPush() {
+    let begin = null;
+    try { begin = JSON.parse(this._getFlash?.()?.botSeam?.() ?? 'null')?.beginEntry ?? null; } catch { begin = null; }
+    this.invocationPushes = (this.invocationPushes ?? 0) + 1;
+    this.lastInvocationPush = { seq: this.invocationPushes, begin };
   }
 
   detach() {

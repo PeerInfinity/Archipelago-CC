@@ -84,7 +84,8 @@
  *               order, fresh page per segment + a zero-tick run per
  *               segment; every boot field from the envelope.
  *   S2 WRITE    surgical text edits of exactly the predicted set.
- *   S3 RECORD   ONE `--win --record --only=<set>`; the producers' `--check`.
+ *   S3 RECORD   ONE `--record --only=<set>` (headless; `--win` opts into the real-GPU
+ *               channel — R9 slice L16); the producers' `--check`.
  *   S4 PROVE    the JS sequence gate · the wasm chain arms · the census.
  *   S5 REPORT   the sealed table with its measured column.
  *
@@ -128,7 +129,8 @@ import {
     certifyAgainstLatch, certificationCell, latchCacheCandidates, latchCell,
     renderTableMarkdown,
 } from './provisionalLatch.js';
-import { describeFullTierEstimate, tickSumOf } from './fullTierEstimate.js';
+import { githubRepoOf } from './fullTierEstimate.js';
+import { reDriveAdvice, tierCostsOf } from './fullTierShards.js';
 import { ROSTER_CATEGORIES, rosterCategories } from
     '../../frontend/modules/seedlingDemo/fixtures/tiers.js';
 import { buildInstruments } from './reference/instruments.mjs';
@@ -136,6 +138,10 @@ import {
     REHEARSAL_PLAN, buildRehearsalTree, readRehearsalMarker,
 } from './rehearsalTree.js';
 import { takeBoxLock } from './boxLock.js';
+import { throughSurveyDir } from './seedlingSurveyDir.js';
+import { RECORDING_ROUTE_REL, growRouteRefusal } from './recordingRoute.js';
+import { driverChannel } from './seedlingDriver.js';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 
 
 import { argvHelp } from './argvHelp.js';
@@ -501,7 +507,7 @@ async function buildContext(overrides = {}) {
         return { ref, asked: 'HEAD', source: "the head S0 was first flushed at" };
     });
     ctx.driveLatch = overrides.driveLatch
-        ?? ((label, completeTape) => windowsDriveLatch(ctx, label, completeTape));
+        ?? ((label, completeTape) => driveLatchOnChannel(ctx, label, completeTape));
 
     mkdirSync(ctx.runDir, { recursive: true });
     return ctx;
@@ -513,8 +519,8 @@ async function buildContext(overrides = {}) {
  * `tapeFormat`/`r7Acceptance`/`seamPosture`/`levelSource` functions — the
  * rehearsal exists to run THOSE against a subject it controls.
  *
- * ⛔⛔ AND THE WINDOWS DRIVER IS MADE UNREACHABLE BY NAME, not merely unused.
- * `ctx.rehearsal` is the tree's path, and `windowsDriveLatch` refuses when it
+ * ⛔⛔ AND THE LATCH DRIVER IS MADE UNREACHABLE BY NAME, not merely unused.
+ * `ctx.rehearsal` is the tree's path, and `driveLatchOnChannel` refuses when it
  * is set: the machine-global cache under `/mnt/c/playwright/` is shared across
  * trees and sessions (⚖ 47b (5)), so a rehearsal that reached it would write
  * latch files for tapes that do not exist.
@@ -1012,11 +1018,24 @@ async function predict(ctx) {
     return s0State;
 }
 
-// ── THE WINDOWS CHANNEL ───────────────────────────────────────────────
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+// ── THE DRIVER CHANNEL ────────────────────────────────────────────────
+/**
+ * ⛓⛓ R9 SLICE L16 (kickoff §59.4 D5) — HEADLESS LOGIC-ONLY BY DEFAULT, `--win`
+ * FOR THE REAL-GPU ARM. The 2026-09-12 ruling made headless the default and
+ * `seedlingDriver.driverChannel` runs the SAME `seedling-bot-replay-win.py` on
+ * either channel; S1/S2's latch drive and S3's `--record` were the pipeline's
+ * last Windows-only spellings. The page is the one `SEEDLING_PORT` serves (the
+ * differential's spelling), and S4's two `--host` gates are handed the same
+ * origin — a pipeline run from a worktree must drive ITS tree. ⛔ The latch
+ * CACHE is unchanged and machine-global: a latch is a pure function of the
+ * bytes the game is handed, not of the channel that measured it.
+ */
+const WIN = process.argv.includes('--win');
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
+const PAGE_HOST = `http://localhost:${PAGE_PORT}`;
+const PAGE_URL = `${PAGE_HOST}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const WSL = '/mnt/c/playwright';
-const DOS = 'C:\\playwright';
 const CACHE = join(WSL, 'rerecord-cache');
 
 /**
@@ -1044,7 +1063,7 @@ const CACHE = join(WSL, 'rerecord-cache');
  * says it did. The legacy arm therefore converges instead of decaying — and
  * nothing is ever deleted.
  */
-function windowsDriveLatch(ctx, label, completeTape) {
+function driveLatchOnChannel(ctx, label, completeTape) {
     /**
      * ⛔⛔ ASSERTED, NOT ASSUMED. A rehearsal supplies its own `driveLatch`, so
      * this is unreachable — and "unreachable" is exactly the kind of claim that
@@ -1053,7 +1072,7 @@ function windowsDriveLatch(ctx, label, completeTape) {
      * tapes that exist in no tree.
      */
     if (ctx.rehearsal) {
-        throw new Error(`⛔ ${label}: the WINDOWS latch driver was reached from a REHEARSAL `
+        throw new Error(`⛔ ${label}: the latch driver was reached from a REHEARSAL `
             + `(tree ${ctx.rehearsal}). A rehearsal spends no GPU and never touches the `
             + 'machine-global latch cache; reaching here means the fake driver was not '
             + 'installed on the context.');
@@ -1075,34 +1094,36 @@ function windowsDriveLatch(ctx, label, completeTape) {
     }
     const cached = join(ctx.cacheDir, `latch-${label}-${key}.json`);
     const shipped = JSON.stringify(projected);
-    mkdirSync(WSL, { recursive: true });
-    writeFileSync(join(WSL, 'seedling-bot-replay-win.py'),
-        readFileSync(join(HERE, 'seedling-bot-replay-win.py')));
-    writeFileSync(join(WSL, `rr-tape-${label}.json`), shipped);
-    const outWsl = join(WSL, `rr-stream-${label}.json`);
-    try { unlinkSync(outWsl); } catch { /* first run */ }
+    const channel = driverChannel({ win: WIN, winPy: '/mnt/c/Windows/py.exe',
+        driver: join(HERE, 'seedling-bot-replay-win.py'), chromiumArgs: HEADLESS_LOGIC_ONLY_ARGS });
+    channel.write(`rr-tape-${label}.json`, shipped);
+    channel.clear(`rr-stream-${label}.json`);
     const t0 = Date.now();
     let out;
     try {
-        out = ctx.exec('/mnt/c/Windows/py.exe', [
-            '-3.12', `${DOS}\\seedling-bot-replay-win.py`,
+        out = channel.run([
             '--url', PAGE_URL,
-            '--tape', `${DOS}\\rr-tape-${label}.json`,
-            '--out', `${DOS}\\rr-stream-${label}.json`,
+            '--tape', channel.path(`rr-tape-${label}.json`),
+            '--out', channel.path(`rr-stream-${label}.json`),
             '--deadline-sec', String(Math.ceil(parsed.tick_count * 1.5) + 180),
-        ], { cwd: WSL, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        ], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
-        throw new Error(`${label}: the Windows driver failed — ${e.message}\n`
+        channel.close({ keep: true });
+        throw new Error(`${label}: the ${channel.name} driver failed — ${e.message}\n`
             + [e.stdout, e.stderr].filter(Boolean).join('\n'));
     }
     out.replace(/\r/g, '').split('\n')
         .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
         .forEach((l) => console.log(`      ${l}`));
-    if (!existsSync(outWsl)) throw new Error(`${label}: the driver wrote no stream`);
-    const got = JSON.parse(readFileSync(outWsl, 'utf8'));
+    if (!existsSync(channel.local(`rr-stream-${label}.json`))) {
+        channel.close({ keep: true });
+        throw new Error(`${label}: the driver wrote no stream`);
+    }
+    const got = JSON.parse(channel.read(`rr-stream-${label}.json`));
+    channel.close();
     console.log(`    ${label}: ${got.stream.ticks.length} observations, `
         + `${got.status.dead_frames} dead, ${((Date.now() - t0) / 1000).toFixed(0)}s, `
-        + `key=${key}`);
+        + `key=${key} (${channel.name})`);
     if (!got.seam) throw new Error(`${label}: the driver returned no seam envelope`);
     const record = {
         envelope: got.seam,
@@ -1626,8 +1647,8 @@ function record(ctx, s0, s1, s2) {
         return;
     }
     shell(ctx, 'the differential RECORDS the derived set', 'node',
-        [ctx.scriptPath('verify-seedling-bot-differential.mjs'), '--win', '--record',
-            `--only=${set.join(',')}`]);
+        [ctx.scriptPath('check-seedling-bot-differential.mjs'), ...(WIN ? ['--win'] : []),
+            '--record', `--only=${set.join(',')}`]);
     flush(ctx, 'S3', { set, moved, appeared, vanished });
 }
 
@@ -1720,11 +1741,12 @@ function prove(ctx) {
     console.log('\n# S4 · PROVE — the chains play\n');
     const rows = [];
     rows.push(['the JS sequence gate', shell(ctx, 'the JS sequence gate', 'node',
-        [ctx.scriptPath('check-seedling-editor-sequence.mjs')]).ok]);
+        [ctx.scriptPath('check-seedling-editor-sequence.mjs'), `--host=${PAGE_HOST}`]).ok]);
     rows.push(['the census CONTINUES on every pair', shell(ctx, 'the census', 'node',
         [ctx.scriptPath('census-seedling-campaign.mjs')]).ok]);
     rows.push(['the wasm ship gate (CAMPAIGN arm)', shell(ctx, 'the wasm ship gate', 'node',
-        [ctx.scriptPath('check-seedling-wasm-ship.mjs')]).ok]);
+        [ctx.scriptPath('check-seedling-wasm-ship.mjs'), `--host=${PAGE_HOST}`,
+            ...(WIN ? ['--win'] : [])]).ok]);
     /**
      * ⛓⛓⛓ THE SOLVER-ROSTER GATE IS THE GAME-INVISIBILITY CLAIM, and the
      * roster is DERIVED from the tapes' own provenance (a solver-authored
@@ -1735,7 +1757,7 @@ function prove(ctx) {
     console.log(`## the solver roster: ${solver.length} tape(s), derived from the producers' `
         + 'own `--segments` (⚖ 17) plus the four hand witnesses');
     rows.push(['the solver-roster differential', shell(ctx, 'the solver-roster differential',
-        'node', [ctx.scriptPath('verify-seedling-bot-differential.mjs'), '--win',
+        'node', [ctx.scriptPath('check-seedling-bot-differential.mjs'),
             `--only=${solver.join(',')}`]).ok]);
     /**
      * ⛓⛓⛓ R9 P3 (C) — **THE THREE ⚖ 40 WITNESSES S4 NEVER COVERED** (§42.7 ii).
@@ -1755,7 +1777,7 @@ function prove(ctx) {
     console.log(`## the ⚖ 40 dash witnesses: ${DASH_WITNESSES.length} tape(s) — outside the `
         + 'solver roster by construction, and covered here rather than assumed');
     rows.push(['the ⚖ 40 dash witnesses', shell(ctx, 'the ⚖ 40 dash witnesses', 'node',
-        [ctx.scriptPath('verify-seedling-bot-differential.mjs'), '--win',
+        [ctx.scriptPath('check-seedling-bot-differential.mjs'),
             `--only=${DASH_WITNESSES.join(',')}`]).ok]);
     /**
      * ⛓⛓⛓ R9 P3b, §47.6 — **THE COMPLEMENT, DERIVED AND PRINTED, AND THE
@@ -1763,7 +1785,7 @@ function prove(ctx) {
      *
      * ⛔⛔ WHY THE ROW IS NOT UNCONDITIONAL. Measured at this tree the
      * complement is 120 tapes / 117,914 ticks — ninety per cent of a full
-     * tier. Driving it on every re-record would put a ~128-minute `--win`
+     * tier. Driving it on every re-record would put a ~128-minute box
      * sweep behind every tape move, which is EXACTLY ruling 33's per-move tape
      * tax that **⚖ 40 retired** on the user's word — and ⚖ 40 already says why
      * it is unnecessary: replaying tape X never reads tape Y, so a tape move
@@ -1786,12 +1808,12 @@ function prove(ctx) {
     for (const category of CATEGORIES) {
         const tapes = categoriesOf(ctx)?.[category];
         console.log(`## ⛓ --categories — the \`${category}\` category: ${tapes
-            ? `${tapes.length} tape(s), ${describeFullTierEstimate({ tapes: tapes.length,
-                ticks: tickSumOf(tapes, { tapesDir: ctx.tapesDir }) })}`
+            ? `${tapes.length} tape(s)\n   ${reDriveAdvice({ tier: category, labels: tapes,
+                tapesDir: ctx.tapesDir, repo: originRepoOf(ctx) })}`
             : 'size not derived in a rehearsal (see below)'}`);
         rows.push([`the \`${category}\` category${tapes ? ` (${tapes.length} tape(s))` : ''}`,
             shell(ctx, `the \`${category}\` category`, 'node',
-                [ctx.scriptPath('verify-seedling-bot-differential.mjs'), '--win',
+                [ctx.scriptPath('check-seedling-bot-differential.mjs'),
                     `--tier=${category}`]).ok]);
     }
     const { roster, complement, duplicates } = proveCoverage(ctx);
@@ -1803,8 +1825,7 @@ function prove(ctx) {
         : `${HAND_WITNESSES.length + DASH_WITNESSES.length} witness(es), none of them `
             + 'reachable from the producers\' own `--segments`');
     const cost = complement.length
-        ? describeFullTierEstimate({ tapes: complement.length,
-            ticks: tickSumOf(complement, { tapesDir: ctx.tapesDir }) })
+        ? tierCostsOf(complement, { tapesDir: ctx.tapesDir })
         : null;
     console.log(`## ROSTER ∖ S4 = ${complement.length} of ${roster.length} tape(s)`
         + `${complement.length ? ` — ${cost}` : ''}`);
@@ -1840,7 +1861,7 @@ function prove(ctx) {
             + 'their OWN differential row, so S4 covers the roster BY CONSTRUCTION');
         rows.push([`the roster complement (${complement.length} tape(s))`,
             shell(ctx, `the roster complement (${complement.length} tape(s))`, 'node',
-                [ctx.scriptPath('verify-seedling-bot-differential.mjs'), '--win',
+                [ctx.scriptPath('check-seedling-bot-differential.mjs'),
                     `--only=${complement.join(',')}`]).ok]);
         console.log('## ⛓ ⚖ 32 E — **S4 IS THE GATE RUN**, over the whole roster.');
     } else {
@@ -1964,7 +1985,19 @@ function report(ctx, s0, s1, s2) {
  *   node scripts/procgen/rerecord-seedling-campaign.mjs --grow --to=S0  # rehearse
  *   node scripts/procgen/rerecord-seedling-campaign.mjs --grow
  */
-const SURVEY_DIR = join(ROOT, 'NewDocs/plans/seedling-editor-survey');
+// ⛓ Swim U13: the frontier's source, `census-seedling-campaign.mjs`'s own.
+// ⛓ FRONTIER2: the ROUTE-ONLY route through the frontier's bound — the route the
+//   chain was recorded on and the frontier's top level — read off the artifact
+//   (`coverage['route-only'].through`), so the label is never typed here.
+const surveyDirOf = (frontier) => {
+    const through = frontier.coverage?.['route-only']?.through;
+    if (!through) {
+        growCannotAsk('the committed frontier names no route-only bound (`coverage[\'route-only\']'
+            + '.through`) — it predates the two route modes',
+        'node scripts/procgen/census-seedling-campaign.mjs --write-frontier');
+    }
+    return throughSurveyDir(ROOT, through, 'route-only');
+};
 const FRONTIER_PATH = join(MODULE, 'fixtures/campaign-frontier.json');
 const CHAIN_DECL = join(MODULE, 'campaignChain.js');
 
@@ -2015,6 +2048,7 @@ async function grow(ctx) {
     }
 
     // ── the survey: the frontier's own source, read again ─────────────
+    const SURVEY_DIR = surveyDirOf(frontier);
     const routeP = join(SURVEY_DIR, 'route.json');
     const surveyP = join(SURVEY_DIR, 'survey.json');
     if (!existsSync(routeP) || !existsSync(surveyP)) {
@@ -2025,6 +2059,22 @@ async function grow(ctx) {
     }
     const route = JSON.parse(readFileSync(routeP, 'utf8'));
     const survey = JSON.parse(readFileSync(surveyP, 'utf8'));
+    /**
+     * ⛓ TILE-FRONTIER-ROUTE — **THE CHAIN GROWS ONLY ON THE ROUTE IT WAS
+     * RECORDED ON.** The frontier's `covered` counts steps of the RECORDING route
+     * (`fixtures/campaign-recording-route.json`); `route` is TODAY's. When the two
+     * walk differently, `route.steps[covered]` is a step of another route — and
+     * on a shorter one it reads past the end and says "THE ROUTE ENDS HERE",
+     * which is false. Refused by name, with the step where they part.
+     */
+    const recP = join(ROOT, RECORDING_ROUTE_REL);
+    if (!existsSync(recP)) {
+        growCannotAsk(`${RECORDING_ROUTE_REL} is not on disk — the route the chain was `
+            + 'recorded on is unstated, so today\'s route cannot be checked against it',
+        'node scripts/procgen/census-seedling-campaign.mjs --write-recording-route');
+    }
+    const moved = growRouteRefusal(JSON.parse(readFileSync(recP, 'utf8')).steps, route.steps, names);
+    if (moved) growRefuses(moved.what, moved.detail);
     const step = route.steps[frontier.covered] ?? null;
     if (!step) {
         growRefuses('THE ROUTE ENDS HERE',
@@ -2132,7 +2182,10 @@ async function grow(ctx) {
         predecessor: tail.name, step: step.step };
     console.log('\n## ⛓ THE SURVEY SOLVES IT. The segment this growth appends:\n');
     console.log(`   name       ${plan.newName}`);
-    console.log(`   rooms      L${plan.level} → L${plan.to}`);
+    // ⛓ R9 slice L18b: the route's LAST step crosses nothing (`crossesTo: null`)
+    //   — a TERMINAL segment, appended with `to: null` and no `reach-exit`.
+    console.log(`   rooms      L${plan.level} → ${plan.to === null
+        ? 'END (a TERMINAL segment — the route ends in this room)' : `L${plan.to}`}`);
     console.log(`   collects   ${plan.collects.join(', ') || '(nothing)'}`);
     console.log(`   why        ${plan.why}`);
     console.log('\n## THE SEVEN ARTIFACTS THIS GROWTH WRITES:\n');
@@ -2211,6 +2264,28 @@ async function grow(ctx) {
      * tapes, restoring the declaration would be a lie about what is on disk;
      * from there the growth is RESUMABLE and says so.
      */
+    /**
+     * ⛓ R9 SLICE L18b — A GROWTH IS A HOLDER, like the pipeline below. Its
+     * producer drives the game for the predecessor's latch, and each shelled
+     * stage used to take the box on its own: with the box held, `--wait-for-box`
+     * reached no child and the producer refused at once (measured — the append
+     * reverted, nothing written). Taken ONCE here, above the append, the token
+     * is inherited by every stage, so there is no gap between the producer and
+     * the pipeline for another session to win either. ⛔ Never in a rehearsal
+     * tree: its `exec` is stubbed and it spends nothing (the SPENDS_BOX law).
+     */
+    if (!REHEARSE_TREE) {
+        try {
+            takeBoxLock({ name: `rerecord-seedling-campaign --grow ${plan.newName} — the `
+                + 'producer and the pipeline spend the machine',
+            kind: 'measure',
+            repo: ROOT,
+            waitSec: Number(arg('wait-for-box', '0')) || 0 });
+        } catch (e) {
+            console.log(e.message);
+            process.exit(1);
+        }
+    }
     const before = readFileSync(CHAIN_DECL, 'utf8');
     appendSegment(plan);
     console.log(`\n  wrote ${CHAIN_DECL} — ${names.length} → ${names.length + 1} segments`);
@@ -2370,6 +2445,19 @@ function appendSegment(plan) {
  * walks and makes no model claim — which is exactly what a pre-flip branch
  * tape prints here, by name.
  */
+/**
+ * ⛓ F2 task 6 — `owner/name` of the tree's origin, for the CI dispatch the
+ * category rows print (`fullTierShards.reDriveAdvice`, F1's owed-gate shape),
+ * or null in a tree with no GitHub origin (a rehearsal).
+ */
+function originRepoOf(ctx) {
+    try {
+        // ⛓ not `ctx.exec`: a read of the remote is not a pipeline stage to record
+        return githubRepoOf(execFileSync('git', ['remote', 'get-url', 'origin'],
+            { cwd: ctx.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    } catch { return null; }
+}
+
 function gitShow(ctx, ref, path) {
     try {
         return ctx.exec('git', ['show', `${ref}:${path}`],
@@ -2974,7 +3062,8 @@ function rehearsalScenarios() {
                         && /^ {3}rh-orphan$/m.test(out), 'S4'],
                 ['⛓ (p3b-b-cost) …with what driving it would COST, from the TICK SUM and '
                     + 'never a tape count (§47.11 (3) (d))',
-                    /ROSTER ∖ S4 = 1 of 7 tape\(s\) — ≈ \d+ min for 1 tape\(s\) \/ [\d,]+ tick\(s\)/
+                    // ⛓ F2 task 6: the three prices (box · CI single · CI sharded), still off the ticks
+                    /ROSTER ∖ S4 = 1 of 7 tape\(s\) — box ≈ \d+ min · CI single ≈ \d+ min · CI sharded\(n=\d+\) ≈ \d+ min for 1 tape\(s\) \/ [\d,]+ tick\(s\)/
                         .test(out), 'S4'],
                 ['⛔ (p3b-b-refused) …and ⚖ 32 E\'s "S4 IS THE GATE RUN" is REFUSED by name '
                     + 'while the complement is undriven — the claim, not the run, is what '
@@ -3005,6 +3094,11 @@ function rehearsalScenarios() {
             rows: (out) => [
                 ['⛓ (cat-rows) each named category gets its OWN `--tier=` row',
                     out.includes('--tier=campaign') && out.includes('--tier=map-walk'), 'S4'],
+                ['⛓ (cat-headless) …driven on the differential\'s default channel — no S4 drive '
+                    + 'passes `--win` (F2 task 6; `--win` is for real-GPU pixel rows)',
+                    /^\$ node \S*check-seedling-bot-differential\.mjs --tier=campaign$/m.test(out)
+                        && !/^\$ node \S*check-seedling-bot-differential\.mjs --win (?!--record)/m
+                            .test(out), 'S4'],
                 ['⛓ (cat-named) …and the row is in S4\'s table under the category\'s name',
                     /the `campaign` category/.test(out) && /the `map-walk` category/.test(out),
                     'S4'],

@@ -51,9 +51,10 @@ import {
     extractGateCounts,
     extractPerkHolderTaskIds,
     computeSeedName,
-    cacheKey,
+    balanceCacheKey,
     partitionPatchesByRegion,
 } from './hostGlue.js';
+import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // --- Module info ------------------------------------------------------------
 export const moduleInfo = {
@@ -63,6 +64,9 @@ export const moduleInfo = {
     // sphere log (sphereState), rules payload (stateManager).
     requires: ['stateManager', 'procgenPlayer', 'sphereState'],
     // NO componentType — headless, no panel.
+    storage: [
+        { prefix: 'jtaBalance_patches_v1_', kind: STORAGE_KINDS.cache, label: 'Balance cost patches, one per seed (and dataset; world)' },
+    ],
 };
 
 const ENABLED_SETTING_KEY = 'moduleSettings.jtaBalance.enabled';
@@ -280,7 +284,7 @@ async function handleRulesLoaded() {
     const perkHolderIds = extractPerkHolderTaskIds(
         rulesDoc, playerId, apLocations, identity.perkItemNames);
     const seed = computeSeedName(rulesDoc);
-    const key = cacheKey(seed, dataset?.dataset_id ?? null);
+    const key = balanceCacheKey(rulesDoc, playerId, dataset?.dataset_id ?? null);
 
     // Cache hit: merge and skip the worker entirely.
     let cached = null;

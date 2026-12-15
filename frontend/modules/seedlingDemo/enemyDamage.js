@@ -7,7 +7,7 @@
  * result off the observation stream (R5 slice 3's L60 pair), or refused the
  * press outright (`presses.PRESS_ARM_POLICY.Enemy`, `refused` since R4).
  *
- * Brief: `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §34.9/§34.10 —
+ * Brief: the R5 kickoff §34.9/§34.10 —
  * *"what makes it a SLICE rather than a paragraph is the refusal's own
  * reason: a death moves `totalEnemies()`, which opens every `tset == -1`
  * lock in the room, so the first enemy this model kills has to bring the
@@ -94,6 +94,9 @@ import {
 // after the alpha reaches zero. A second copy here is the two-consumers
 // failure this arc keeps paying for.
 import { RESPONDERS, opensOnTick } from './activators.js';
+import { defineRecord } from './entityRecords.js';
+import { KILLLOCK_BODIES } from './killLockBodies.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 export class EnemyDamageError extends Error {
     constructor(message) { super(message); this.name = 'EnemyDamageError'; }
@@ -104,6 +107,13 @@ const fail = (m) => { throw new EnemyDamageError(m); };
 export { KILL_LOCK_TAGS, KILL_LOCK_TSET, TOTAL_ENEMIES_CLASSES, TOTAL_ENEMIES_OMISSIONS };
 
 /**
+ * `Enemy.maxForce`'s "no cap" sentinel (`Enemies/Enemy.as:maxForce`): `enemyHit`
+ * clamps the knockback only when `maxForce >= 0`. Behaviour-parameters P1
+ * named it so `ENEMY_DAMAGE_DEFAULTS` reads a name, not a bare -1.
+ */
+export const NO_FORCE_CAP = -1;
+
+/**
  * `Enemies/Enemy.as:19-51` — every damage-relevant field default, verbatim.
  *
  * Exported as data because a subclass changes these by ASSIGNMENT in its
@@ -112,7 +122,7 @@ export { KILL_LOCK_TAGS, KILL_LOCK_TSET, TOTAL_ENEMIES_CLASSES, TOTAL_ENEMIES_OM
  * are two different facts and a model that hard-codes one cannot express
  * the other.
  */
-export const ENEMY_DAMAGE_DEFAULTS = Object.freeze({
+export const ENEMY_DAMAGE_DEFAULTS = defineRecord('enemyDamageDefaults', {
     damage: 1,
     hits: 0,
     hitsMax: 3,
@@ -125,14 +135,14 @@ export const ENEMY_DAMAGE_DEFAULTS = Object.freeze({
     canHit: true,
     justKnock: false,
     onlyHitBy: '',
-    maxForce: -1,
+    maxForce: NO_FORCE_CAP,
     dieInWater: true,
     dieInLava: true,
     canFallInPit: true,
     activeOffScreen: false,
     src: 'Enemies/Enemy.as:19-51 (fields), :141-181 (hit), :223-245 (hitUpdate), '
         + ':182-186 (startDeath); Mobile.as:31-45 (mobileUpdate), :60-72 (death)',
-});
+}, { doc: ['src'], src: 'enemyDamage.js' });
 
 /**
  * ⛓⛓⛓ `Mobile.death()`'s FADE, COUNTED — the eleven ticks the ladder lost.
@@ -312,10 +322,48 @@ export const KILL_ARM_POLICY = Object.freeze({
             + 'is shoved by `swordForce` 5 from the PLAYER\'s entity point, which is '
             + '`Enemy.as`\'s own ordering.',
     }),
-    BobSoldier: Object.freeze({ policy: 'refused', why: 'the Bob cost plus a shield state nobody has transcribed' }),
+    /**
+     * ⛓⛓⛓ seedling-fidelity-bobsoldier D2 — THE BOB COST, PAID THE BOB WAY, and the "shield state" this row used to
+     * cite does not exist: `BobSoldier.as` declares no shield, no `hit` override and no `knockback` override (its
+     * only extra state is the SWORD, `bobSoldier.js`). What a kill needs:
+     *   · the five gates — `enemyHit`, class-agnostic, against the LIVE chaser state (`levelRun.chaserStateFor`);
+     *   · the death — `Enemy.startDeath`: `destroy` on the killing blow (a `fade` corpse, NO die animation), then
+     *     `Mobile.death`'s eleven-tick fade, staged by `stepChasersNow`'s destroy branch — where the corpse keeps
+     *     CHASING and SWINGING (the tail has no `destroy` gate) until `FP.world.remove`;
+     *   · the `classCount(BobSoldier)` move — `killLockLedger`, computed at the removal like every chaser's.
+     */
+    BobSoldier: Object.freeze({
+        policy: 'modelled',
+        why: '⛓ fidelity-bobsoldier: `Enemy.hit` unoverridden (the sword\'s `{d, f, t}`, a knockback from the '
+            + 'PLAYER\'s point, none on the killing hit); `Enemy.startDeath` sets `destroy` at the blow (no "die"), '
+            + 'and the corpse fades for eleven ticks while its tail keeps chasing and swinging. The `classCount` '
+            + 'move is ledgered at the removal.',
+    }),
     BobBoss: Object.freeze({ policy: 'refused', why: 'boss damage — the encounter SCRIPT owns it (`bobBoss.js`), not a press arm' }),
-    Flyer: Object.freeze({ policy: 'refused', why: 'the Bob cost, plus the LOS exemption (`v[i] is Flyer` skips the collideLine)' }),
-    Jellyfish: Object.freeze({ policy: 'refused', why: 'the Bob cost with a 35-tick death anim; L60\'s pair drives two IN THE GAME' }),
+    /**
+     * ⛓ fidelity LAPSECOST D2 — `modelled` while `CONTACT_FIDELITY.flyerLive` is ON (the run steps the body as a bridged
+     * chaser, `chasers.CHASERS.flyer`; a press reaches it through the chaser arm's `enemyHit`, its death is Bob's "die" +
+     * fade through `stageChaserKill`, its removal ledgered), `refused` with the old words while it is OFF.
+     */
+    Flyer: Object.freeze({
+        get policy() { return CONTACT_FIDELITY.flyerLive ? 'modelled' : 'refused'; },
+        why: 'the Bob cost, plus the LOS exemption (`v[i] is Flyer` skips the collideLine)',
+    }),
+    /**
+     * ⛓ SEEDLING FIDELITY KILLLOCK K1 — `modelled` while `KILLLOCK_BODIES.jellyfishLive` is ON (the run then steps
+     * the body as a bridged chaser, stages its eight-frame "die" through `stageChaserKill` and ledgers its removal),
+     * `refused` with the old words while it is OFF. A getter, so the frozen row answers the switch at call time.
+     */
+    Jellyfish: Object.freeze({
+        get policy() { return KILLLOCK_BODIES.jellyfishLive ? 'modelled' : 'refused'; },
+        get why() {
+            return KILLLOCK_BODIES.jellyfishLive
+                ? '⛓ KILLLOCK K1: a bridged chaser (`CHASERS.jellyfish`) — the press lands through `enemyHit`, the '
+                    + 'death is `stageChaserKill`\'s "die" (8 frames at rate 7) then the fade, and the removal moves '
+                    + '`totalEnemies()` through `chaserKillLockOpens`'
+                : 'the Bob cost with a 35-tick death anim; L60\'s pair drives two IN THE GAME';
+        },
+    }),
     Cactus: Object.freeze({ policy: 'refused', why: 'the Bob cost; off every R5 route' }),
     SandTrap: Object.freeze({ policy: 'refused', why: 'the Bob cost; a static hazard whose volume `hazards.js` prices instead' }),
     // ⛓⛓⛓ R6 SLICE 5: THE SECOND `modelled` ROW, AND THE FIRST BOSS IN IT.
@@ -377,8 +425,46 @@ export const KILL_ARM_POLICY = Object.freeze({
             + 'the first `modelled` row whose kill really opens one) and the '
             + '`removed()` write, which for a `tag = -1` body lands OUT OF BAND.',
     }),
-    WallFlyer: Object.freeze({ policy: 'refused', why: 'the Bob cost; off every R5 route' }),
-    Puncher: Object.freeze({ policy: 'refused', why: 'the Bob cost; L40 has two and no leg presses either' }),
+    /**
+     * ⛓ seedling-fidelity-wallflyer W6 — `modelled` while `CONTACT_FIDELITY.wallFlyerKill` is ON, `refused` with the
+     * old words while it is OFF (a getter, as `Jellyfish`'s). ⚠ The press arm that reaches a wallflyer is the
+     * `family: 'wallflyer'` arm (`levelRun`, TERRAIN W2), which reads the switch itself; this row answers the class.
+     */
+    WallFlyer: Object.freeze({
+        get policy() { return CONTACT_FIDELITY.wallFlyerKill ? 'modelled' : 'refused'; },
+        get why() {
+            return CONTACT_FIDELITY.wallFlyerKill
+                ? '⛓ fidelity WALLFLYER W6: `Enemy.hit` with `WallFlyer.knockback` (`v = -v`, none on the killing hit) '
+                    + '— `wallFlyer.hitWallFlyer`; `startDeath` plays "die" (4 frames at rate 10) with NO `destroy`, '
+                    + 'during which the body keeps MOVING (`Mobile.mobileUpdate` runs while `!destroy`) and neither '
+                    + 'hurts nor triggers; `endAnim` sets `destroy`, the fade follows, and the removal moves '
+                    + '`totalEnemies()` — ledgered by `levelRun.stageWallFlyerKill`'
+                : 'the Bob cost; off every R5 route';
+        },
+    }),
+    /**
+     * ⛓⛓⛓ U7-swim D3 — THE SIXTH `modelled` ROW, AND THE SECOND CHASER.
+     *
+     * The refusal read *"the Bob cost"*, and the Bob cost was paid at R9 slice
+     * 12 for the class it named: the five gates, the death as an animation,
+     * the computed `classCount` move. What a puncher owed ON TOP of it was its
+     * position (U7-swim D1, the chase) and its threat (D2, the punch) — a kill
+     * arm against a body the model holds still is a stance the game refutes.
+     * ⛔ Two facts are the puncher's own and are carried, not inherited:
+     * `knockback` is an EMPTY override (`Puncher.as:167-170`), so a landed
+     * sword hit does not shove it, and `attackPlayer` returns while its
+     * `hitsTimer` runs, so a struck puncher's wind-up throws nothing.
+     */
+    Puncher: Object.freeze({
+        policy: 'modelled',
+        why: '⛓ U7-swim: L12\'s pit is reachable only past `puncher@416,256`. The damage half '
+            + 'is `enemyHit` with the sword\'s own `{d, f, t}` against the LIVE chaser state '
+            + '(D1 steps it); the death half is `stepChasersNow`\'s staging — a 31-tick "die" '
+            + 'animation (ten frames at rate 10), then the fade, then the removal, during all '
+            + 'of which `totalEnemies()` counts the body. ⛔ `knockback` is an empty override, '
+            + 'so no hit shoves it; and a struck puncher\'s pending punch is refused by its '
+            + 'own `hitsTimer` (`attackPlayer`\'s first line).',
+    }),
     Drill: Object.freeze({ policy: 'refused', why: 'the Bob cost; off every R5 route' }),
     Turret: Object.freeze({
         policy: 'refused',
@@ -389,13 +475,44 @@ export const KILL_ARM_POLICY = Object.freeze({
     BossTotem: Object.freeze({ policy: 'refused', why: 'R6 — `hitsMax` 5 and `onlyHitBy = "Wand"`; the room opens on its death' }),
     Tentacle: Object.freeze({ policy: 'refused', why: 'D8; off this rung' }),
     TentacleBeast: Object.freeze({ policy: 'refused', why: 'D8; off this rung' }),
-    LightBoss: Object.freeze({ policy: 'refused', why: 'boss damage — R6' }),
-    LavaRunner: Object.freeze({ policy: 'refused', why: 'D7; the island stances are a slice-7 problem' }),
+    /**
+     * ⛓ fidelity LIGHTS D2 — `modelled` while `CONTACT_FIDELITY.lightsBossFight` is ON: the six L69 fliers are stepped
+     * by `lightBoss.js` (`Enemy.hit`, `hitsMax` 3, `startDeath` plays "die" with no `destroy`, `animEnd` removes the
+     * body; the controller's `endState()` writes {69,0} once the last one is gone). OFF: the refusal, verbatim.
+     */
+    LightBoss: Object.freeze({
+        get policy() { return CONTACT_FIDELITY.lightsBossFight ? 'modelled' : 'refused'; },
+        get why() {
+            return CONTACT_FIDELITY.lightsBossFight
+                ? '⛓ fidelity LIGHTS: the L69 fliers (`lightBoss.js`: `hitsMax` 3, a 9-frame "die" at rate 20, removed by '
+                    + '`animEnd`), stepped and struck by `levelRun.stepLightsNow` / `lightsSlashNow`'
+                : 'boss damage — R6';
+        },
+    }),
+    /** ⛓ SEEDLING FIDELITY KILLLOCK K2 — `modelled` while `KILLLOCK_BODIES.lavaRunnerLive` is ON (see Jellyfish). */
+    LavaRunner: Object.freeze({
+        get policy() { return KILLLOCK_BODIES.lavaRunnerLive ? 'modelled' : 'refused'; },
+        get why() {
+            return KILLLOCK_BODIES.lavaRunnerLive
+                ? '⛓ KILLLOCK K2: a bridged chaser (`CHASERS.lavarunner`, `hitsMax` 2, a 9-frame "die" at rate 15)'
+                : 'D7; the island stances are a slice-7 problem';
+        },
+    }),
+    /**
+     * ⛓ fidelity-bulb W8 — `modelled` while `contactFidelity.bulbLive` is ON: the kill is staged as the game runs it
+     * (`bulb.js`: the armed update, "drop", the lava write, "die", the removal) and the kill arms forecast the lava
+     * tile and refuse a kill whose tile the rest of the visit needs. OFF: the refusal, verbatim.
+     */
     Bulb: Object.freeze({
-        policy: 'refused',
-        why: '⛔ ITS DEATH WRITES A TILE. `Bulb.endAnim` turns the cell it dies on into '
-            + 'LAVA for the visit (§5\'s standing rule: never kill one on a cell the '
-            + 'route re-crosses), so the arm owes a terrain write as well as a count.',
+        get policy() { return CONTACT_FIDELITY.bulbLive ? 'modelled' : 'refused'; },
+        get why() {
+            return CONTACT_FIDELITY.bulbLive
+                ? '⛓ fidelity-bulb: a bridged chaser (`CHASERS.bulb`, `hitsMax` 1) whose death writes LAVA under its '
+                    + 'centre for the visit — staged by `bulb.js`, the tile forecast and placed by the kill arms'
+                : '⛔ ITS DEATH WRITES A TILE. `Bulb.endAnim` turns the cell it dies on into '
+                    + 'LAVA for the visit (§5\'s standing rule: never kill one on a cell the '
+                    + 'route re-crosses), so the arm owes a terrain write as well as a count.';
+        },
     }),
     Squishle: Object.freeze({ policy: 'refused', why: 'off every R5 route' }),
     /**
@@ -486,10 +603,25 @@ export function assertKillArmPolicyCovers() {
     return findings;
 }
 
-/** The classes this rung will actually damage. */
+/**
+ * The classes this rung will actually damage — the STATIC rows only. A row whose policy is a getter reading a
+ * KILLLOCK switch (`Jellyfish`, `LavaRunner`) is left out whatever the import-time default, so a switch turned OFF
+ * later is honoured; `killArmModelled` asks those rows at call time.
+ */
+const switchReadPolicy = (p) => typeof Object.getOwnPropertyDescriptor(p, 'policy')?.get === 'function';
 export const MODELLED_KILL_ARMS = Object.freeze(
-    Object.entries(KILL_ARM_POLICY).filter(([, p]) => p.policy === 'modelled').map(([c]) => c),
+    Object.entries(KILL_ARM_POLICY).filter(([, p]) => !switchReadPolicy(p) && p.policy === 'modelled').map(([c]) => c),
 );
+
+/**
+ * ⛓ KILLLOCK — `MODELLED_KILL_ARMS` is frozen at import; a row whose policy reads a switch (`Jellyfish`,
+ * `LavaRunner`) is asked here at call time. With every switch OFF it is `MODELLED_KILL_ARMS.includes`.
+ */
+export function killArmModelled(as3) {
+    return MODELLED_KILL_ARMS.includes(as3) || KILL_ARM_POLICY[as3]?.policy === 'modelled'
+        // ⛓ hammer-phase C1 — the static sword arm's read (OFF: false, so the answer is the rows')
+        || staticSwordModelled(as3);
+}
 
 /**
  * ⛔⛔⛔ DOES A DEATH MOVE `classCount`, AND WHEN — PER CLASS.
@@ -540,6 +672,41 @@ export const CORPSE_COUNTING = Object.freeze({
         shape: 'anim+fade', removesBody: true, chaserTag: 'jellyfish',
         why: 'the same two-stage shape as Bob, with an eight-frame animation.',
         src: 'Enemies/Jellyfish.as:77-91',
+    }),
+    // ⛓ KILLLOCK K2: `LavaRunner extends Bob` and inherits `startDeath` / `endAnim` — nine frames at rate 15.
+    LavaRunner: Object.freeze({
+        shape: 'anim+fade', removesBody: true, chaserTag: 'lavarunner',
+        why: 'Bob\'s two-stage shape (inherited), with `add("die", [10..18], 15)`.',
+        src: 'Enemies/Bob.as:84-97, Enemies/LavaRunner.as:34',
+    }),
+    // ⛓ fidelity-bobsoldier D2: NOT Bob's shape — no `startDeath` override, so `destroy` at the blow.
+    BobSoldier: Object.freeze({
+        shape: 'fade', removesBody: true, chaserTag: 'bobsoldier',
+        why: '`BobSoldier` does NOT override `startDeath` (its Spritemap has no "die"), so `Enemy.startDeath` sets '
+            + '`destroy` on the killing blow and `Mobile.death`\'s fade starts the next update. ⛔ The tail keeps '
+            + 'running on the corpse (no `destroy` gate): it chases and its sword still hits until the removal.',
+        src: 'Enemies/BobSoldier.as:72-82 (update), Enemies/Enemy.as:182-186 (startDeath)',
+    }),
+    // ⛓ fidelity LIGHTS D2: `LightBoss.startDeath` plays "die" and does NOT set `destroy`; `animEnd` removes the body
+    // itself (no `Mobile.death` fade) — nine frames at rate 20 (`lightBoss.LIGHT_BOSS.flier.die`).
+    LightBoss: Object.freeze({
+        shape: 'anim', removesBody: true, chaserTag: null,
+        why: '`startDeath` plays "die" and calls `parent.removeFlier(id)`; `animEnd`\'s die arm sets `destroy` and '
+            + '`FP.world.remove(this)` in the same call, so there is no fade.',
+        src: 'Enemies/LightBoss.as:84-108',
+    }),
+    // ⛓ fidelity LAPSECOST D2: `Flyer extends Bob` and inherits `startDeath` / `endAnim` — four frames at rate 10.
+    Flyer: Object.freeze({
+        shape: 'anim+fade', removesBody: true, chaserTag: 'flyer',
+        why: 'Bob\'s two-stage shape (inherited), with `add("die", [23..26], 10)`.',
+        src: 'Enemies/Bob.as:84-97, Enemies/Flyer.as:42',
+    }),
+    // ⛓ U7-swim D3: Bob's shape, with a ten-frame animation at rate 10.
+    Puncher: Object.freeze({
+        shape: 'anim+fade', removesBody: true, chaserTag: 'puncher',
+        why: '`startDeath` plays "die" and does NOT set `destroy`; `endAnim`\'s die arm '
+            + 'does, 31 updates later. Then the fade.',
+        src: 'Enemies/Puncher.as:121-134',
     }),
     /**
      * ⛓⛓⛓ R6 SLICE 5. The same two-stage shape as Bob's — and the anim
@@ -596,6 +763,44 @@ export const CORPSE_COUNTING = Object.freeze({
             + '`removed()` writes `Game.setPersistence(tag, false)` — see `KILL_SIDE_WRITES`.',
         src: 'Enemies/Spinner.as:57-64 (removed); Enemies/Enemy.as:182-186 (startDeath)',
     }),
+    // ⛓ fidelity WALLFLYER W6: Bob's two-stage shape, with `add("die", [5, 6, 7, 8], 10)` — and a corpse that FLIES.
+    WallFlyer: Object.freeze({
+        shape: 'anim+fade', removesBody: true, chaserTag: null,
+        why: '`WallFlyer.startDeath` is `play("die"); dieEffects(t)` — no `destroy` — and `endAnim`\'s "die" arm sets '
+            + 'it, then `Mobile.death`\'s fade. ⛔ While the anim plays `Mobile.mobileUpdate` still MOVES the body '
+            + '(it runs while `!destroy`, and the killing hit takes no knockback), so a flyer killed in flight keeps '
+            + 'flying; `hitPlayer` and the trigger are gated on the anim. `chaserTag` is null: the length comes from '
+            + '`wallFlyer.WALLFLYER.dieAnimFrames`/`dieAnimRate` (`wallFlyerDeathTicks`).',
+        src: 'Enemies/WallFlyer.as:47-51 (startDeath), :99-111 (endAnim); Mobile.as:31-43,60-70',
+    }),
+    /**
+     * ⛓⛓⛓ SEEDLING FIDELITY F4: A FIFTH SHAPE, `anim`. `SandTrap.startDeath`
+     * plays "die" and never sets `destroy`, and its `endAnim` calls
+     * `FP.world.remove(this)` itself, so there is no `Mobile.death` fade at
+     * all: the body leaves the world on the animation's last update. Measured
+     * on the game (`f4-l8-sandtraps`): the arrow kill on t230, "die" from that
+     * tick, gone on t248, the 19th update counting the killing tick's.
+     */
+    /**
+     * ⛓⛓ fidelity-bulb: A SIXTH SHAPE, `drop+anim`. `Bulb.startDeath` is EMPTY: the blow sets nothing, the next
+     * update is a living one that ends in `play("drop")`, "drop"'s `endAnim` writes lava and plays "die", and "die"'s
+     * `endAnim` is `FP.world.remove(this)` — no `destroy`, no fade. `chasers.deathTicks('bulb')` is the two anims'
+     * sum; the armed update before them is the caller's (it depends on who struck: an arrow updates before the body).
+     */
+    Bulb: Object.freeze({
+        shape: 'drop+anim', removesBody: true, chaserTag: 'bulb',
+        why: '`startDeath` is `{ }`; `update()`\'s last statement plays "drop" once `hits >= hitsMax`; `endAnim` turns '
+            + '"drop" into "die" (writing lava under the centre) and "die" into `FP.world.remove`. `classCount(Bulb)` '
+            + 'drops at that removal.',
+        src: 'Enemies/Bulb.as:35-86',
+    }),
+    SandTrap: Object.freeze({
+        shape: 'anim', removesBody: true, chaserTag: null,
+        why: '`startDeath` is `play("die"); dieEffects(t)` with no `destroy`, and `endAnim`\'s '
+            + '"die" arm is `FP.world.remove(this)`. `classCount(SandTrap)` drops on the '
+            + 'animation\'s 19th update, and `removed()` writes the tag on the same tick.',
+        src: 'Enemies/SandTrap.as:88-104 (startDeath, endAnim), :82-86 (removed)',
+    }),
 });
 
 /**
@@ -617,7 +822,9 @@ export function removalTicksAfterHit(as3, deathAnimTicks = null) {
     }
     if (!row.removesBody) return null;
     if (row.shape === 'fade') {
-        if (deathAnimTicks !== null) {
+        // ⛓ fidelity-bobsoldier: `chasers.deathTicks` is 0 for a chaser with no die animation — a zero-length stage
+        // is no stage, and adds no wait.
+        if (deathAnimTicks !== null && deathAnimTicks !== 0) {
             fail(`removalTicksAfterHit: ${as3} is a \`fade\` row — it has no death `
                 + 'ANIMATION stage, so passing one would add a wait the game does not take.');
         }
@@ -628,6 +835,11 @@ export function removalTicksAfterHit(as3, deathAnimTicks = null) {
             + `animation's length from \`chasers.deathTicks('${row.chaserTag}')\`; got `
             + `${deathAnimTicks}.`);
     }
+    // ⛓ F4: an `anim` row has no fade — its `endAnim` removes the body itself.
+    if (row.shape === 'anim') return deathAnimTicks;
+    // ⛓ fidelity-bulb: neither has a `drop+anim` row — plus the ARMED update between the blow and "drop" (the latest
+    // it can start: a press lands in `Player.update`, after the body's own).
+    if (row.shape === 'drop+anim') return 1 + deathAnimTicks;
     return deathAnimTicks + MOBILE_DEATH_FADE.ticks;
 }
 
@@ -652,6 +864,12 @@ export function removalTicksAfterHit(as3, deathAnimTicks = null) {
  * vacuity and is named as one.
  */
 export const KILL_SIDE_WRITES = Object.freeze({
+    // ⛓ fidelity LIGHTS D2: a flier writes nothing; the CONTROLLER writes {69,0} in `endState()` once `totalEnemies()`
+    // reads 0 (`LightBossController.as:69-74,102-107`), which `levelRun.stepLightsNow` banks.
+    LightBoss: Object.freeze({
+        writes: 'none',
+        why: '`LightBoss.as` has no `removed()`, no `check()` and no tag; the report is the controller\'s `endState()`.',
+    }),
     IceTurret: Object.freeze({
         writes: 'none',
         why: 'there is no `removed()`, no `check()`, no `setPersistence` and no tag '
@@ -667,6 +885,38 @@ export const KILL_SIDE_WRITES = Object.freeze({
     Jellyfish: Object.freeze({
         writes: 'none',
         why: 'the same empty override as Bob, same commented line.',
+    }),
+    LavaRunner: Object.freeze({
+        writes: 'none',
+        why: '⛓ KILLLOCK K2: inherits `Bob.removed()`\'s empty override; no `setPersistence` in the class.',
+    }),
+    BobSoldier: Object.freeze({
+        writes: 'none',
+        why: '⛓ fidelity-bobsoldier: `removed()` is overridden EMPTY (its only line is the commented '
+            + '`//if(!fell) dropCoins();`, `BobSoldier.as:65-68`), and the class has no `setPersistence`.',
+    }),
+    Puncher: Object.freeze({
+        writes: 'none',
+        why: '⛓ U7-swim: NO `removed()` anywhere in its chain — `Puncher`, `Enemy` and '
+            + '`Mobile` declare none, and `Entity.removed()` is empty — and no '
+            + '`setPersistence` in the class. A puncher kill writes nothing.',
+    }),
+    // ⛓ fidelity-bulb: no `removed()` in `Bulb`/`Bob`… — `Bob.removed()` is the empty override — and no
+    // `setPersistence`. Its one write is to the FLOOR (`endAnim`'s lava, `CHASERS.bulb.dropDeath`), not the ledger.
+    Bulb: Object.freeze({
+        writes: 'none',
+        why: '⛓ fidelity-bulb: inherits `Bob.removed()`\'s empty override; no `setPersistence` in the class. ⛔ Its kill '
+            + 'DOES write — a Tile\'s `t`, to lava, for the visit (`bulb.js`) — which is terrain, not persistence.',
+    }),
+    Flyer: Object.freeze({
+        writes: 'none',
+        why: '⛓ fidelity LAPSECOST D2: inherits `Bob.removed()`\'s empty override; no `setPersistence` in the class.',
+    }),
+    WallFlyer: Object.freeze({
+        writes: 'none',
+        why: '⛓ fidelity WALLFLYER W6: no `removed()` in `WallFlyer`, `Enemy` or `Mobile`, and no `setPersistence` in the '
+            + 'class (its `coins` are never dropped: `dropCoins` has no caller in it). A wallflyer kill writes nothing, '
+            + 'and a re-entered room rebuilds the body at its `.oel` cell.',
     }),
     ShieldBoss: Object.freeze({
         writes: 'ownTag',
@@ -737,7 +987,171 @@ export const KILL_SIDE_WRITES = Object.freeze({
             + 'carries one (L40\'s three are 17, 18, 19), so the −1 arm is a bounded '
             + 'vacuity with no witness — named, not skipped.',
     }),
+    // ⛓ F4: `removed()` is `super.removed(); Game.setPersistence(tag, false)`, with no
+    // guard: the game writes {8,0} on the observation the body is gone (`f4-l8-sandtraps`).
+    SandTrap: Object.freeze({
+        writes: 'ownTag',
+        site: 'removed',
+        guard: null,
+        why: '`removed()` writes the tag unconditionally, and `endAnim`\'s "die" arm is what '
+            + 'removes the body, so the write lands on the animation\'s last update. '
+            + '`check()` removes a cleared one at build time, which also reaches `removed()`: '
+            + 'that write is the same flag, already false.',
+        sentinel: '`SandTrap(_x, _y, _tag:int = -1)`, so a `<sandtrap>` with no `tag` would '
+            + 'write OUT OF BAND. All thirteen in the extract carry one, so the −1 arm is a '
+            + 'bounded vacuity — and the model refuses that kill by name.',
+    }),
 });
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY F4 — A STATIC `"Enemy"` BODY'S ARROW DEATH, PER CLASS.
+ *
+ * `Arrow.update` calls `(hits[i] as Enemy).hit(v.length, new Point(x, y))` on
+ * every `"Enemy"` it overlaps (`Arrow.as:51-53`), so a static census body takes
+ * the same `Enemy.hit` a chaser does: `d` 1, `t` "", 30 i-frames, death at
+ * `hitsMax`. What differs per class is its `knockback`, its `startDeath` and its
+ * `removed()`, so a class is computed here only once its death has been read off
+ * the game. Every other static class still stops the arrow and takes nothing in
+ * this model, and the solver refuses its death by name (§11.4).
+ *
+ * `SandTrap` (`f4-l8-sandtraps`, recorded on the game): hits on t164, t197 and
+ * t230 (the i-frames run down only in the body's own update, so the volley that
+ * lands is the first one after `hitsTimer` reaches 0); `knockback` is an empty
+ * override; "die" is six frames at rate 10, 19 updates with the first on the
+ * killing tick; `endAnim` removes the body on t248 and `removed()` writes {8,0}
+ * on that same observation.
+ */
+export const STATIC_ARROW_DEATH = Object.freeze({
+    SandTrap: Object.freeze({
+        policy: 'modelled',
+        dieAnim: Object.freeze({ frames: 6, rate: 10, src: 'SandTrap.as:33 add("die", [4, 5, 6, 7, 8, 9], 10)' }),
+        knocksBack: false,
+        witness: 'f4-l8-sandtraps',
+        src: 'Enemies/SandTrap.as:77-80 (knockback), :82-104 (removed, startDeath, endAnim); '
+            + 'Enemies/Enemy.as:141-181 (hit), :223-245 (hitUpdate); Projectiles/Arrow.as:44-62',
+    }),
+});
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE C1 — A STATIC BODY KILLED BY THE PLAYER'S OWN SWORD (`STATIC_SWORD_ARM`, ON by default
+ * since C1-ON, ⚖ the user 2026-10-10 *"Yes, please turn both of them on"*; opt out with `SEEDLING_STATIC_SWORD_ARM=0`
+ * or `withStaticSwordArm(false, fn)`, the control). With it OFF a sword press that reaches a static
+ * census body is not a press responder at all — the model leaves the body unhurt while the GAME damages it (measured
+ * on the game, C1 D1: L36's `sandtrap@48,80` and `@64,80` both die to one stance's three presses; L62's
+ * `turret@232,248` dies to three) — and every walk is byte-identical. With it ON the classes below are press
+ * responders (`presses.pressRespondersIn`'s `statics`), take `Enemy.hit` through `levelRun`'s static damage state
+ * (F4's `staticBodyStates`, the arrow death's own staging), and `killArmModelled` reads `modelled` for them.
+ * `KILL_ARM_POLICY`'s rows are NOT edited: the switch is read at call time.
+ *
+ * The death, read off the game (C1 D1, p4f): "die" is six frames at rate 10 and its first update is the tick AFTER
+ * the blow (the Player updates last) — the press at obs 64 lands at 66, the anim ends at 85.
+ *   · `SandTrap.endAnim` removes the body there, and `removed()` writes its tag (F4's removal).
+ *   · `Turret.endAnim` sets `destroy` there (no removal, no tag: `Turret` has no `removed()`); `Mobile.death` then
+ *     fades it for `MOBILE_DEATH_FADE.ticks` updates and removes it. While its `hitsTimer` runs a turret starts no
+ *     shot (`else if (hitsTimer <= 0)`), and once "die" plays it neither aims nor shoots — a shot begun the tick
+ *     before the blow never spawns (`play("die")` replaces "startshot").
+ * Both `knockback`s are empty overrides, so no hit moves the body.
+ */
+export const STATIC_SWORD_ARM = {
+    enabled: globalThis.process?.env?.SEEDLING_STATIC_SWORD_ARM !== '0',
+};
+
+/** Run `fn` with `STATIC_SWORD_ARM` set to `enabled`, restoring the previous value (`withHammerFight`'s shape). */
+export function withStaticSwordArm(enabled, fn) {
+    const was = STATIC_SWORD_ARM.enabled;
+    STATIC_SWORD_ARM.enabled = enabled === true;
+    const restore = () => { STATIC_SWORD_ARM.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/** The static classes the sword arm kills, and how each one's death ends (C1 D1, on the game). */
+export const STATIC_SWORD_DEATH = Object.freeze({
+    SandTrap: Object.freeze({
+        dieAnim: STATIC_ARROW_DEATH.SandTrap.dieAnim,
+        end: 'remove',
+        writesTag: true,
+        witness: 'c1-l36-sandtraps',
+        src: 'Enemies/SandTrap.as:77-80 (knockback), :82-104 (removed, startDeath, endAnim); Player.as genericHit',
+    }),
+    Turret: Object.freeze({
+        dieAnim: Object.freeze({ frames: 6, rate: 10, src: 'Turret.as:31 add("die", [3, 4, 5, 6, 7, 8], 10)' }),
+        end: 'destroy-fade',
+        writesTag: false,
+        witness: 'c1-l62-turret',
+        src: 'Enemies/Turret.as:45-79 (update: the freeze/destroy/"die" return, the hitsTimer fire gate), '
+            + ':86-89 (knockback), :91-114 (startDeath, endAnim); Mobile.as:60-72 (death)',
+    }),
+});
+
+/**
+ * ⛓ C1 — `killArmModelled`'s per-class answer with `STATIC_SWORD_ARM` read: `modelled` for a class
+ * `STATIC_SWORD_DEATH` lists while the switch is ON, the row's own policy otherwise.
+ */
+export function staticSwordModelled(as3) {
+    return STATIC_SWORD_ARM.enabled && Object.prototype.hasOwnProperty.call(STATIC_SWORD_DEATH, as3);
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY STATICLADDER D2 — `DarkTrap`'s LIGHT death, which no weapon reaches.
+ *
+ * `DarkTrap.hit()` is EMPTY (`DarkTrap.as:56-59`, `KILL_ARM_POLICY.DarkTrap` `inert`), so no press or arrow kills
+ * one. Its own `update()` (`DarkTrap.as:27-54`) is the death:
+ *
+ *     for each Light in the world: if (!(light is PlayerLight) && FP.distance(x, y, light.x, light.y)
+ *                                       <= light.radiusMin && !light.darkLight && !startDying) startDying = true
+ *     if (startDying) { if (deathCounter > 0) deathCounter--; else play("die1") }  else super.update()
+ *
+ * ⇒ from the tick the light reaches it the body never calls `super.update()` again — `Enemy.update`'s `hitPlayer`
+ * included, so it is HARMLESS from that tick — then 30 ticks of `deathCounter`, then "die1" (14 frames, rate 10),
+ * whose `endAnim` removes it; `SandTrap.removed()` writes the tag.
+ *
+ * The light every failing darktrap sits beside is a `LightPole`'s (`LightPole.as:41`): `new Light(x, y, 100,
+ * 1.5, c, true, 28, 32, 0.5)` — `radiusMin` 28 — lit while `activate` XOR `invert` (`set activate`: `darkLight =
+ * !lit`). `LightPole.render` moves it: `y = startY - originY + 2·sin(2π·(Game.time % 45)/45)` (`originY` 8, the
+ * 16x16 image centred) and `myLight.y = y`, `myLight.x = x` — so the light rides at (`.oel` x + 8, `.oel` y + the
+ * bob), and the distance can cross 28 with the bob (L101's darktrap: 27.2–30.5 px).
+ */
+export const DARKTRAP_LIGHT_DEATH = Object.freeze({
+    deathCounter: 30,
+    dieAnim: Object.freeze({ frames: 14, rate: 10, src: 'DarkTrap.as:24 add("die1", [4,0,1,0,4,5,4,5,6,7,8,9,10,11], 10)' }),
+    pole: Object.freeze({ radiusMin: 28, originY: 8, bob: 2, period: 45, src: 'Scenery/LightPole.as:41, :59-67, :94-115; Game.as:488' }),
+    /** The light-emitting classes this row does NOT model; a darktrap within this many px of one is refused by name. */
+    unmodelledLights: Object.freeze(['torch', 'bonetorch', 'bonetorch2', 'planttorch', 'orb']),
+    unmodelledLightGuard: 48,
+    src: 'Enemies/DarkTrap.as:24, :27-54, :72-83; Enemies/SandTrap.as:82-86 (removed)',
+});
+
+/**
+ * The damage state of one static census body whose arrow death this model
+ * computes. ⛔ Refuses every class `STATIC_ARROW_DEATH` does not list: a state
+ * for an unwitnessed class would be a death the game was never asked about.
+ */
+export function createStaticBodyDamage(as3) {
+    const p = STATIC_ARROW_DEATH[as3];
+    // ⛓ hammer-phase C1 — a class the static SWORD arm kills (`STATIC_SWORD_ARM` ON) has a state too.
+    if ((!p || p.policy !== 'modelled') && !staticSwordModelled(as3)) {
+        fail(`createStaticBodyDamage: "${as3}" has no modelled STATIC_ARROW_DEATH row — `
+            + '§11.4 refuses to compute a static "Enemy" body\'s arrow death until the '
+            + 'game has been asked about that class.');
+    }
+    const { src, ...fields } = ENEMY_DAMAGE_DEFAULTS;
+    return {
+        as3,
+        ...fields,
+        dying: false,
+        destroy: false,
+        alpha: 1,
+        removed: false,
+    };
+}
 
 /**
  * A damage state for ONE body.

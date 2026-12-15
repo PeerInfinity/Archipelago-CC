@@ -28,9 +28,10 @@ const TWO = Object.freeze({
 const SWORD = Object.freeze({ hasSword: true, hasShield: false });
 
 describe('the item vocabulary, read from the table', () => {
-    it('ITEMS_ELEMENTS_NEED is the UNION of every head\'s `needs`, and today that is the sword',
+    it('ITEMS_ELEMENTS_NEED is the UNION of every head\'s `needs` — the sword, (S1) the shield, (swim S1) the conch, (swim T2) the feather',
         () => {
-            expect(ITEMS_ELEMENTS_NEED).toEqual(['hasSword']);
+            // ⛓ strategy switch r2 — the burn gate needs `hasFire`
+            expect(ITEMS_ELEMENTS_NEED).toEqual(['canSwim', 'hasFeather', 'hasFire', 'hasShield', 'hasSword']);
             // ⛔ DERIVED, not spelled: the union really comes off the table.
             expect(ITEMS_ELEMENTS_NEED).toEqual([...new Set(
                 Object.values(ELEMENT_TABLE).flatMap((e) => e.needs ?? []))].sort());
@@ -44,9 +45,51 @@ describe('the item vocabulary, read from the table', () => {
      * CONSEQUENCE IS THE ROW BELOW IT: `--require=hasSword` stopped being a
      * FORCED BARE head and became a two-member `+` LIST.
      */
-    it('headsNeeding answers the SHIPPED table with exactly `killgate` and `arena`', () => {
-        expect(headsNeeding('hasSword')).toEqual(['killgate', 'arena']);
-        expect(headsNeeding('hasShield')).toEqual([]);
+    /**
+     * ⛓⛓ **SEEDLING SUBSTRATE S1 — A THIRD ONE SLID IN, BY DESIGN, AND THIS IS
+     * THE ROW THAT SAYS SO.** `rockgate` needs the sword for the kill gate's
+     * reason (a rock breaks under a swing, and there is no swing without the
+     * sword), so `--require=hasSword` is now a THREE-member `+` list — trap 457's
+     * move, predicted at W1 and re-pinned here rather than discovered.
+     */
+    it('headsNeeding answers the SHIPPED table with exactly `killgate`, `arena`, `rockgate`', () => {
+        expect(headsNeeding('hasSword')).toEqual(['killgate', 'arena', 'rockgate']);
+        // ⛓ S1, D3: the shield gate is the one head the shield opens.
+        expect(headsNeeding('hasShield')).toEqual(['shieldgate']);
+    });
+
+    /**
+     * ⛓⛓ S1, D2 — THE `shortcut` HEAD NEEDS THE SWORD AND IS NEVER FORCED BY
+     * `require`. Its `needs` is the seam's gate; its LAW says the goal stays
+     * reachable without it, so it can only ever grade SHORTENS. ⛔ Asserted off
+     * the element's declared law, on a table that has only the shortcut, so the
+     * filter is shown to be the law and not the head name.
+     */
+    it('⛔ a SHORTCUT-law head is never a head `require` can force', () => {
+        expect(ELEMENT_TABLE.shortcut.needs).toEqual(['hasSword']);
+        expect(headsNeeding('hasSword')).not.toContain('shortcut');
+        const ONLY = Object.freeze({ cut: ELEMENT_TABLE.shortcut });
+        expect(headsNeeding('hasSword', ONLY)).toEqual([]);
+        const d = resolveRequireDirective({ require: ['hasSword'], items: SWORD, table: ONLY });
+        expect(d.refused.reason).toBe('no-element-needs-this-item');
+    });
+
+    /**
+     * ⛓⛓ F1, D3 — THE ROAMING ENEMY IS NEVER A HEAD `require` CAN FORCE, TWICE
+     * OVER: it declares no `needs`, and its law is `none`. ⛔ The second half is
+     * asked on a table where it is GIVEN a `needs`, so the row shows the filter
+     * is the LAW (only `cut` meets a directive) and not the absent `needs`.
+     */
+    it('⛔ a `none`-law head (the roaming enemy) is never a head `require` can force', () => {
+        expect(ELEMENT_TABLE.roam.needs).toBeUndefined();
+        expect(ELEMENT_TABLE.roam.element.law).toBe('none');
+        for (const item of ITEMS_ELEMENTS_NEED) expect(headsNeeding(item)).not.toContain('roam');
+        const GIVEN = Object.freeze({
+            roam: Object.freeze({ ...ELEMENT_TABLE.roam, needs: Object.freeze(['hasSword']) }),
+        });
+        expect(headsNeeding('hasSword', GIVEN)).toEqual([]);
+        expect(resolveRequireDirective({ require: ['hasSword'], items: SWORD, table: GIVEN })
+            .refused.reason).toBe('no-element-needs-this-item');
     });
 
     it('⛓⛓ A TABLE WITH TWO NEEDING HEADS OFFERS BOTH — the derivation is not a constant',
@@ -84,11 +127,13 @@ describe('the directive resolves against `needs`, the biome and the caller\'s sp
      * mechanism did not change, the TABLE did, and the row that used to read
      * "forced" reads "a distribution over exactly the heads that need it".
      */
-    it('MET when nobody said `elements` — a `+` LIST over BOTH sword-gated heads', () => {
+    it('MET when nobody said `elements` — a `+` LIST over EVERY sword-gated head', () => {
         const d = resolveRequireDirective({ require: ['hasSword'], items: SWORD });
         expect(d.refused).toBe(null);
         expect(d.forced).toBe(true);
-        expect(d.elements).toEqual({ any: [{ name: 'killgate' }, { name: 'arena' }] });
+        // ⛓ S1: `rockgate` is the third (see `headsNeeding`'s row above).
+        expect(d.elements).toEqual({ any: [{ name: 'killgate' }, { name: 'arena' },
+            { name: 'rockgate' }] });
     });
 
     it('⛓⛓ TWO NEEDING HEADS become a `+` LIST of exactly those two-and-a-half', () => {
@@ -98,7 +143,10 @@ describe('the directive resolves against `needs`, the biome and the caller\'s sp
     });
 
     it('refuses `no-element-needs-this-item` when nothing in the table is gated on it', () => {
-        const d = resolveRequireDirective({ require: ['hasShield'], items: { hasShield: true } });
+        // ⛓ S1: `hasShield` is gated now (the shield gate); swim S1 gated `canSwim`
+        //   (the water gate) and swim T2 the feather (the waterfall gate), so the
+        //   row asks the dark suit.
+        const d = resolveRequireDirective({ require: ['hasDarkSuit'], items: { hasDarkSuit: true } });
         expect(d.refused.reason).toBe('no-element-needs-this-item');
         expect(d.refused.detail).toMatch(/hasSword/);
     });

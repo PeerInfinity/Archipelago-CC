@@ -3,7 +3,7 @@
  * and `die()`, transcribed. The half of `noDamage` that is a MODEL.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 3. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §3.4 part 1, §8.8, §8.9.
+ * the R6 kickoff §3.4 part 1, §8.8, §8.9.
  *
  * ── WHAT THIS RETIRES ─────────────────────────────────────────────────
  *
@@ -88,6 +88,17 @@
  * ceremony" are both right, about different halves.
  * [[feedback_freeze_gates_are_not_uniform]]
  */
+
+import { PROFILE } from './seedlingProfile.js';
+
+/**
+ * `Player.darkSuitForce` / `Player.darkSuitDamage` (`Player.as:255-256`) — the
+ * dark suit's retaliation, `e.hit(darkSuitForce, new Point(x, y),
+ * darkSuitDamage, "Suit")`, which `Player.hit` makes on the attacker `e` inside
+ * its own gate and above `hits += d` (R1-swim D1).
+ */
+export const DARK_SUIT_FORCE = PROFILE.darkSuitForce;
+export const DARK_SUIT_DAMAGE = PROFILE.darkSuitDamage;
 
 /**
  * `Player.as:325-337` — the constants, each with its line.
@@ -259,13 +270,24 @@ export function knockbackDelta(at, from, f) {
  * @param {number} [o.direction] the facing, for `directionFace`
  * @param {boolean} [o.noDamage] `Bot.noDamage`
  * @param {boolean} [o.frozen]   `Game.freezeObjects`
- * @param {boolean} [o.hasDarkSuit] refused by name — see below
+ * @param {boolean} [o.hasDarkSuit] `Player.hasDarkSuit`
+ * @param {boolean} [o.byEnemy] the AS3 call's `e != null` — `true` when the
+ *   source passes `this` (a body contact, a punch, a hammer), `false` when it
+ *   passes `null` (every projectile, trap and hazard). ⛔ NO DEFAULT under the
+ *   dark suit: a source that has not declared which it is would decide whether
+ *   an enemy takes damage, so an undeclared one is refused by name.
  * @returns {{state:object, applied:boolean, died:boolean, shakeDelta:number,
- *            knockback:{dx:number,dy:number}|null, refusedAt:string|null}}
+ *            knockback:{dx:number,dy:number}|null, refusedAt:string|null,
+ *            retaliates:boolean}} `retaliates` — the dark suit's
+ *            `e.hit(darkSuitForce, playerPoint, darkSuitDamage, "Suit")` is
+ *            owed to the attacker; the CALLER makes it (this module owns no
+ *            enemy). The game makes it before `hits += d`; the two writes touch
+ *            disjoint state and read only the player's position, which a hit
+ *            does not move, so their order inside the call is not observable.
  */
 export function playerHit(s, {
     hitsMax, force = 0, damage = 1, from = null, at = null, direction = null,
-    noDamage = false, frozen = false, hasDarkSuit = false,
+    noDamage = false, frozen = false, hasDarkSuit = false, byEnemy = undefined,
 } = {}) {
     if (!Number.isFinite(hitsMax)) {
         fail('playerHit: `hitsMax` is the RUN\'s `Main.hitsMax` and has no default here — '
@@ -274,6 +296,7 @@ export function playerHit(s, {
     }
     const nothing = (refusedAt) => ({
         state: s, applied: false, died: false, shakeDelta: 0, knockback: null, refusedAt,
+        retaliates: false,
     });
     // `if (Bot.noDamage) return` — the FIRST line, above everything.
     if (noDamage) return nothing('Bot.noDamage');
@@ -283,13 +306,16 @@ export function playerHit(s, {
     if (s.hitsTimer > 0) return nothing('hitsTimer');
     if (!(s.hits < hitsMax)) return nothing('hits >= hitsMax');
     if (frozen) return nothing('Game.freezeObjects');
-    if (hasDarkSuit) {
-        fail('playerHit: `hasDarkSuit` retaliates INTO the attacker — '
-            + '`e.hit(darkSuitForce, …, "Suit")` — which sets `hitByDarkStuff` and '
-            + 'retires that enemy\'s i-frames permanently (combat.js header). R6\'s '
-            + 'honest path holds no darksuit; the arm is refused by name rather than '
-            + 'transcribed untested.');
+    // ⛓⛓⛓ R1-swim D1 — `if (e && hasDarkSuit) e.hit(darkSuitForce, new
+    // Point(x, y), darkSuitDamage, "Suit")`, INSIDE the gate above: a hit the
+    // player's own i-frame swallows retaliates nothing.
+    if (hasDarkSuit && byEnemy === undefined) {
+        fail('playerHit: `hasDarkSuit` retaliates INTO the attacker when the call passes '
+            + '`e` (`e.hit(darkSuitForce, …, "Suit")`) and not when it passes `null` — and '
+            + 'this source has not declared which it is (`byEnemy`). Refused by name '
+            + 'rather than guessed: the answer decides whether an enemy takes damage.');
     }
+    const retaliates = hasDarkSuit && byEnemy === true;
     const hits = s.hits + damage;
     const next = { ...s, hits, hitsTimer: PLAYER_DAMAGE.hitsTimerMax };
     if (hits >= hitsMax) {
@@ -303,6 +329,7 @@ export function playerHit(s, {
             shakeDelta: PLAYER_DAMAGE.shakePerHit,
             knockback: null,
             refusedAt: null,
+            retaliates,
         };
     }
     if (from === null) {
@@ -315,6 +342,7 @@ export function playerHit(s, {
             shakeDelta: PLAYER_DAMAGE.shakePerHit,
             knockback: { dx: 0, dy: 0, landed: { x: false, y: false }, center: null },
             refusedAt: null,
+            retaliates,
         };
     }
     if (at === null) {
@@ -337,6 +365,7 @@ export function playerHit(s, {
         shakeDelta: PLAYER_DAMAGE.shakePerHit,
         knockback: kb,
         refusedAt: null,
+        retaliates,
     };
 }
 
@@ -465,3 +494,100 @@ export const DEATH_REBOOT = Object.freeze({
      */
     darkSuitArm: 'Player.as:481-490 — inert without hasDarkSuit; not modelled',
 });
+
+/** ⛓ STAGEDHITS — the keys a staging's `player_damage` may carry (`botStatus`'s spelling; see `stagedPlayerDamage`). */
+export const STAGED_PLAYER_DAMAGE_KEYS = Object.freeze(['hits', 'hits_timer', 'direction_face']);
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY STAGEDHITS (wave 14, planner `seedling-fidelity-planning-6`) — THE PLAYER'S DAMAGE AT A
+ * STAGING, AND IT IS READ FROM THE GAME.
+ *
+ * ⚖ The user's standard (2026-10-05): the solver must KNOW which state it is in, without clearing the save and without
+ * leaving and re-entering the room. Since FORCEDHIT the solver may take a billed hit, so the player's damage is state a
+ * later plan inherits — and a staging built anywhere but at a world's construction must say what it is.
+ *
+ * ── WHAT A STAGING CARRIES (`player_damage`, an OPTIONAL staging field) ─────────────────────────────────────────
+ *
+ *   `hits`            `Player.hits` — `botStatus.hits` (`Bot.as:2124`)
+ *   `hits_timer`      `Player.hitsTimer`, the i-frame countdown — `botStatus.hits_timer` (`Bot.as:2125`). It gates
+ *                     the ARROWS (`canSteer`) and swallows the next hit from any source, so a staging that dropped it
+ *                     plans steering the game ignores (measured, D3: the control moves on the re-stage's first tick)
+ *   `direction_face`  `Player.directionFace`, the facing a knockback PARKED (`Player.as:1500`), −1 when none.
+ *                     ⚠ NOT on `botStatus` (`direction` is private — `Bot.as:597`); it moves the FACING only
+ *                     (`nextDirection`), never a position. Absent = −1. Read it off `botMobiles`' player `anim` when a
+ *                     staged i-frame matters to a press (the facing the parked window swings by).
+ *
+ * The snake_case is `botStatus`'s, on `inventory_slots`' precedent: a field a live staging reads straight off the game.
+ * No tape carries it (`stagingFromTape` does not copy it, `buildStagedTape` does not write it), so every committed
+ * replay is a fresh `Player`'s — byte-identical by construction.
+ *
+ * ⛔ WHEN TO STAGE IT — AND WHEN STAGING IT IS A DOUBLE BILL:
+ *   · an ARRIVAL staging (`wasmArrival.stagingFromWasmArrival`, read at the begin record) is a new `Player`: 0, and
+ *     the field is never needed there;
+ *   · a re-stage that REPLAYS the shipped prefix over the arrival (`continuationSolveRequest`, a delivery's
+ *     `stageItems` + `deliveryRefusal`'s `prefix`) re-bills every hit the prefix took — staging the LIVE hits there
+ *     would bill them twice. The replay is checked against the game instead (`stagedHitsMismatch`);
+ *   · a staging with NO prefix at a point the game did not construct (an in-place reboot at the player's position —
+ *     `jsRuntimeCore.rebootInPlace`, which since seedling-js-item-live-delivery only the RE2 restore runs, as a fresh
+ *     life with no damage; a delivery no longer re-stages — or a cold adoption of a room someone else walked) is where the game's damage
+ *     must be staged, from `botStatus` at that point (`playerDamageFromStatus`).
+ *
+ * @param {object|null|undefined} staged  the staging's `player_damage`, or null/undefined (a fresh `Player`)
+ * @param {object} o
+ * @param {number} o.hitsMax  the RUN's `Main.hitsMax`
+ * @returns {{hits:number, hitsTimer:number, directionFace:number}} the run's initial damage state
+ */
+export function stagedPlayerDamage(staged, { hitsMax }) {
+    if (staged === null || staged === undefined) return createPlayerDamage();
+    const why = (s) => fail(`playerDamage: the staged \`player_damage\` ${s} — refused by name rather than staged `
+        + `(got ${JSON.stringify(staged)})`);
+    if (typeof staged !== 'object' || Array.isArray(staged)) why('is not an object');
+    const unknown = Object.keys(staged).filter((k) => !STAGED_PLAYER_DAMAGE_KEYS.includes(k));
+    if (unknown.length) why(`names ${JSON.stringify(unknown)}, which it does not carry (${STAGED_PLAYER_DAMAGE_KEYS.join(', ')})`);
+    const { hits, hits_timer: hitsTimer, direction_face: directionFace = -1 } = staged;
+    if (!Number.isInteger(hits) || hits < 0) why('`hits` is not a non-negative integer');
+    if (!Number.isInteger(hitsTimer) || hitsTimer < 0 || hitsTimer > PLAYER_DAMAGE.hitsTimerMax) {
+        why(`\`hits_timer\` is not an integer in 0..${PLAYER_DAMAGE.hitsTimerMax} (\`hitsTimerMax\`, Player.as:336)`);
+    }
+    if (!Number.isInteger(directionFace) || directionFace < -1 || directionFace > 3) {
+        why('`direction_face` is not −1 (none) or a facing 0..3');
+    }
+    if (!Number.isFinite(hitsMax)) {
+        why('cannot be checked: `hitsMax` is the RUN\'s `Main.hitsMax` and has no default here');
+    }
+    // `Player.hit` dies at `hits >= hitsMax` and the death reboots the world (a new `Player` at 0): a live player
+    // never stands there, so a staging that says so is a misread, not a state.
+    if (hits >= hitsMax) why(`says \`hits\` ${hits} ≥ \`hitsMax\` ${hitsMax}: that player is dead (\`die()\`, Player.as:1487)`);
+    return { hits, hitsTimer, directionFace };
+}
+
+/**
+ * The `player_damage` block a live staging takes from ONE `botStatus` read — the two keys the game exposes, as it
+ * names them. ⚖ State comes from the GAME: never from a plan's predicted `damage` (`solveSegment`'s result field).
+ */
+export function playerDamageFromStatus(status) {
+    const hits = status?.hits;
+    const hitsTimer = status?.hits_timer;
+    if (!Number.isInteger(hits) || !Number.isInteger(hitsTimer)) {
+        fail(`playerDamage: botStatus carries no integer \`hits\` / \`hits_timer\` (got ${JSON.stringify(hits)} / `
+            + `${JSON.stringify(hitsTimer)}) — the player's damage cannot be staged from it`);
+    }
+    return { hits, hits_timer: hitsTimer };
+}
+
+/**
+ * ⛓ `wasmPlayback.shadowMismatch`'s missing half: the model's damage (a run, or its `damage`) against ONE `botStatus`
+ * read — null when `hits` and `hits_timer` are equal, else `{expected, got}` (the model, the game), the same shape.
+ * A shadow that re-billed a different hit count, or a re-stage that dropped the i-frame, is a STAGING BUG, named.
+ *
+ * @param {{damage:object}|{hits:number, hitsTimer:number}} run
+ * @param {{hits:number, hits_timer:number}} status
+ * @returns {null|{expected:{hits:number, hits_timer:number}, got:{hits:number, hits_timer:number}|null}}
+ */
+export function stagedHitsMismatch(run, status) {
+    const d = run?.damage ?? run ?? null;
+    const expected = d ? { hits: d.hits, hits_timer: d.hitsTimer } : null;
+    if (!expected || !status) return { expected, got: null };
+    const got = { hits: status.hits, hits_timer: status.hits_timer };
+    return expected.hits === got.hits && expected.hits_timer === got.hits_timer ? null : { expected, got };
+}

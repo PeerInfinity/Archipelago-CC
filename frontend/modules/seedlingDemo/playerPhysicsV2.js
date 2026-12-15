@@ -108,6 +108,7 @@ import {
     SWIM_LENGTH_FRAMES, createPinnedChannel, stepChannel, playChannel,
     channelPlaying, swimSpeedBonus,
 } from './swimSoundClock.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class PhysicsV2Error extends Error {
     constructor(message) {
@@ -121,7 +122,7 @@ export class PhysicsV2Error extends Error {
  * starts at Ground, and a fresh `Player` (a boot, or an arrival through a
  * teleporter) resets it, because the whole entity is new.
  */
-export const INITIAL_TERRAIN_STATE = 0;
+export const INITIAL_TERRAIN_STATE = PROFILE.initialTerrainState;
 
 /**
  * The player's collision box at (x, y), as `Entity.collide` places it
@@ -281,7 +282,7 @@ function terrainEffectClass(effective) {
 const NO_KEYS = new Set();
 
 /** `Tile.types` index for a Pit. */
-const PIT_STATE = 6;
+const PIT_STATE = PROFILE.pitState;
 
 // ── R4: THE HAZARDS COME BACK ─────────────────────────────────────────
 //
@@ -292,10 +293,10 @@ const PIT_STATE = 6;
 // the player is running are two different questions.
 
 /** `Tile.types` indices, the ones with hazard physics behind them. */
-const WATER_STATE = 1;
-const LAVA_STATE = 17;
-const ICE_STATE = 22;
-const WATERFALL_STATE = 25;
+const WATER_STATE = PROFILE.waterState;
+const LAVA_STATE = PROFILE.lavaState;
+const ICE_STATE = PROFILE.iceState;
+const WATERFALL_STATE = PROFILE.waterfallState;
 
 /**
  * The four flags a fresh `Player` starts with — all false (`Player.as:67-70`),
@@ -342,11 +343,11 @@ export const INITIAL_HAZARD_FLAGS = Object.freeze({
  * confirms that one-tick lag end to end (press 25, pin breaks 85, and
  * `framesToOpen()` is 60).
  */
-export const INITIAL_DIRECTION = 3;
-export const DIRECTION_RIGHT = 0;
-export const DIRECTION_UP = 1;
-export const DIRECTION_LEFT = 2;
-export const DIRECTION_DOWN = 3;
+export const INITIAL_DIRECTION = PROFILE.initialDirection;
+export const DIRECTION_RIGHT = PROFILE.directionRight;
+export const DIRECTION_UP = PROFILE.directionUp;
+export const DIRECTION_LEFT = PROFILE.directionLeft;
+export const DIRECTION_DOWN = PROFILE.directionDown;
 
 /**
  * `sprites()`'s derivation, given this tick's post-move velocity.
@@ -394,12 +395,12 @@ export function directionAfterFall() {
 }
 
 /** `Player.as:65-80` and `Mobile.as:14-15`. */
-export const SLIDING_FRICTION = 0.025;
-export const SLIDING_SPEED = 1;
-export const WATERFALL_ACCELERATION = 0.8;
+export const SLIDING_FRICTION = PROFILE.slidingFriction;
+export const SLIDING_SPEED = PROFILE.slidingSpeed;
+export const WATERFALL_ACCELERATION = PROFILE.waterfallAcceleration;
 
 /** `Player.as:312` — `drownTimerMax`. */
-export const DROWN_TIMER_MAX = 10;
+export const DROWN_TIMER_MAX = PROFILE.drownTimerMax;
 
 /**
  * The state setter's flag assignment (`Player.as:701-724`), transcribed.
@@ -461,12 +462,12 @@ export function hazardFlagsFor(effective) {
  */
 export function checkDrowning(drown, effective, inventory) {
     if (drown.drowning) return drown;
-    let kind = 0;
-    if (effective === WATER_STATE && !inventory.canSwim) kind = 1;
-    else if (effective === LAVA_STATE && !inventory.hasDarkSuit) kind = 2;
+    const kind = drowningHazardKind(effective, inventory);
     if (kind === 0) return drown;
-    // `if (v == 2) hit(null, 0, null, 0)` — damage 0, and `Bot.noDamage`
-    // guards the body regardless, so there is no health effect to model.
+    // `if (v == 2) hit(null, 0, null, 0)` — damage 0, but NOT a no-op: inside
+    // `Player.hit`'s gate it opens the i-frame and adds to the shake. The RUN
+    // owns that state, so `step` makes the call (`lavaHit`, R3-swim D2), not
+    // this pure timer.
     if (drown.timer <= 0) return { ...drown, timer: DROWN_TIMER_MAX };
     const timer = drown.timer - 1;
     if (timer <= 0) return { timer: 0, drowning: true };
@@ -474,12 +475,23 @@ export function checkDrowning(drown, effective, inventory) {
 }
 
 /**
+ * `checkDrowning`'s `v`: 1 for water without `canSwim`, 2 for lava without
+ * `hasDarkSuit`, else 0 — read off the COERCED state, like the function.
+ */
+export function drowningHazardKind(effective, inventory) {
+    if (effective === WATER_STATE && !inventory.canSwim) return 1;
+    if (effective === LAVA_STATE && !inventory.hasDarkSuit) return 2;
+    return 0;
+}
+
+/**
  * `Player.as:1411-1423` — `drown()`, the spiral.
  *
- * Writes `v` DIRECTLY, ahead of the friction/input/move block, so the
- * thrash is then subject to friction and the sweeps like any other
- * velocity. Distinctive and deterministic, which is what makes it a usable
- * PAIR witness short of the death it ends in.
+ * Writes `v` DIRECTLY — and sets `dying`, so `Player.update`'s
+ * `if (!dying) super.update()` skips the friction/input/move block and
+ * NOTHING spends that `v`: the player stands still for the whole spiral.
+ * (⛓ R3-swim D2 corrected this docblock's earlier claim that the thrash is
+ * moved like any other velocity; `r3-drown` measured the still player.)
  */
 export function drownStep(drown) {
     const timer = (drown.timer - 0.5 + DROWN_TIMER_MAX) % DROWN_TIMER_MAX;
@@ -707,11 +719,11 @@ function arriveAt(level, x, y) {
  */
 
 /** `fallAlphaSpeed` (`Player.as:345`) and the alpha it counts down from. */
-export const FALL_ALPHA_SPEED = 0.05;
-export const FALL_ALPHA_START = 1;
+export const FALL_ALPHA_SPEED = PROFILE.fallAlphaSpeed;
+export const FALL_ALPHA_START = PROFILE.fallAlphaStart;
 
 /** `const divisor:int = 10` in `checkFallingInPit`. */
-export const FALL_LERP_DIVISOR = 10;
+export const FALL_LERP_DIVISOR = PROFILE.fallLerpDivisor;
 
 /**
  * `FP.screen.height / 2 + (height - originY)` = 80 + 3.
@@ -720,15 +732,17 @@ export const FALL_LERP_DIVISOR = 10;
  * and `Game.as:1854`'s per-level `FP.width/height` overwrite does NOT touch
  * it — so this is a constant of the BUILD, not of the level.
  */
-export const DESCENT_DROP = 83;
+export const DESCENT_DROP = PROFILE.descentDrop;
 
 /** `v.y += 0.1`, `v.y = Math.min(v.y, 5)`, and the bounce's `v.y = -2`. */
-export const DESCENT_GRAVITY = 0.1;
-export const DESCENT_MAX_FALL = 5;
-export const BOUNCE_VELOCITY = -2;
+export const DESCENT_GRAVITY = PROFILE.descentGravity;
+export const DESCENT_MAX_FALL = PROFILE.descentMaxFall;
+export const BOUNCE_VELOCITY = PROFILE.bounceVelocity;
 
 /** The three raw states a descent does NOT bounce off (`Player.as:490`). */
-export const NO_BOUNCE_STATES = Object.freeze([6, 1, 17]);
+export const NO_BOUNCE_STATES = Object.freeze([
+    PROFILE.noBounceStates0, PROFILE.noBounceStates1, PROFILE.noBounceStates2,
+]);
 
 /**
  * `Player.getStatePos(_x:int, _y:int)` (`Player.as:670-678`) — a DIFFERENT
@@ -747,21 +761,47 @@ export function getStatePos(level, x, y) {
 }
 
 /**
+ * The refusal a PLANNER question about a lethal pit gets. ⛓ R3-swim D1: the
+ * RUN no longer throws it — `step` returns the death and `levelRun` reboots —
+ * but `fallDestination` is the planner's "is this pit transport?" query and a
+ * preview that walks to a death still refuses with these words.
+ */
+export function pitDeathRefusal(level) {
+    return new PhysicsV2Error(
+        `the player fell into a pit in level ${level.level}, which has NO control `
+        + 'block — `Game.fallthroughLevel` is still -1 and `checkFallingInPit` '
+        + 'calls die(). That pit is lethal floor, not transport (27 of the 116 '
+        + 'levels are like this, Dungeon 6 and most of Dungeon 8 among them), so '
+        + 'the route must not step on it.',
+    );
+}
+
+/**
+ * The refusal for a `step` result that carries a `death` — for a caller with
+ * no world to reboot into (a PREVIEW). Each source keeps the words `step`
+ * threw before the run modelled it.
+ */
+export function deathRefusal(level, state, death) {
+    if (death.source === 'pit') return pitDeathRefusal(level);
+    return new PhysicsV2Error(
+        `the player DROWNED in level ${level.level} at (${state.x}, ${state.y}) — `
+        + `terrain state ${death.source === 'lava' ? LAVA_STATE : WATER_STATE}. `
+        + 'An armed hazard is PLANNER-FORBIDDEN FLOOR (the pit precedent): '
+        + '`drownTimer` is never reset off-hazard, so eleven cumulative ticks '
+        + 'on water without canSwim (the conch, R5) or lava without the dark '
+        + 'suit ends the run. Re-route, or coerce the hazard in `noHazards`.',
+    );
+}
+
+/**
  * The ctor args `checkFallingInPit` hands `new Game(...)`, and the level it
  * hands them to. Throws when the level has no `control` block, because the
- * game's own `else` there is `die()`.
+ * game's own `else` there is `die()` — the PLANNER's question. `step` asks
+ * `level.fallthrough` itself and returns the death (R3-swim D1).
  */
 export function fallDestination(level, target) {
     const ft = level.fallthrough;
-    if (!ft) {
-        throw new PhysicsV2Error(
-            `the player fell into a pit in level ${level.level}, which has NO control `
-            + 'block — `Game.fallthroughLevel` is still -1 and `checkFallingInPit` '
-            + 'calls die(). That pit is lethal floor, not transport (27 of the 116 '
-            + 'levels are like this, Dungeon 6 and most of Dungeon 8 among them), so '
-            + 'the route must not step on it.',
-        );
-    }
+    if (!ft) throw pitDeathRefusal(level);
     const snap = (v, off) => Math.floor(Math.max(v - off, 0) / TILE_SIZE) * TILE_SIZE;
     return {
         to_level: ft.level,
@@ -951,6 +991,14 @@ export function step(state, held, opts = {}) {
          * a teleporter to L115 that the door exists to cover.
          */
         finalDoors = null,
+        // ⛓ fidelity BEAMTOWER D1: a tower's drifting Solid (`CONTACT_FIDELITY.beamTowerDrift`; null OFF).
+        beamTowers = null,
+        // ⛓ fidelity LIGHTS D2: the L69 `LightBossTotem`'s `type = ""` (`CONTACT_FIDELITY.lightsBossFight`; null OFF, and
+        // then not in the bag at all — byte-identical). ⚠ Not yet a `LIVE_GEOMETRY_KEYS` member: at the default flip it
+        // joins that list (and `normalizeLiveOpts` fills it), so the assertion below covers it.
+        lightTotems = null,
+        // ⛓ seedling-fidelity-bosskills D2: the King of Fire's body (`CONTACT_FIDELITY.kingOfFireFight`; null OFF).
+        lavaBosses = null,
         pulledRopes = null,
         // ⛔⛔ R5 slice 9: the SIXTH. `Chest.open()` writes `type = ""` and
         // the entity then fades for 60 more ticks, so the SOLIDITY goes
@@ -1015,6 +1063,21 @@ export function step(state, held, opts = {}) {
          * `playerPhysicsV1.step`'s note.
          */
         steerBlocked = false,
+        /**
+         * ⛓⛓⛓ U11-swim D2: `Player.directionFace`, threaded like the two gates
+         * above. `sprites()` (below `super.update()`) writes `direction =
+         * directionFace` whenever it is `>= 0`, and a hit always parks it
+         * (`Player.hit` arms `hitsTimer` before `knockback`, whose `if (hitsTimer
+         * > 0) directionFace = direction` therefore always fires). The run owns
+         * it (`playerDamage.js`); `-1` derives the facing from `v` as before.
+         */
+        directionFace = -1,
+        /**
+         * ⛓⛓⛓ R3-swim D2: lava's `hit(null, 0, null, 0)`, a RUN callback —
+         * `() => steerBlocked` after the hit. The run owns `hitsTimer` and the
+         * shake; null (a preview) models no lava hit.
+         */
+        lavaHit = null,
         // ⛓ R5 slice 4: reported when an exact `nearestToPoint` tie is
         // DECIDED by the transcribed list order and its two candidates lead
         // somewhere different. Nothing here consumes it; a planner does.
@@ -1039,6 +1102,8 @@ export function step(state, held, opts = {}) {
     );
     const fall = state.fall ?? null;
     let transition = null;
+    /** ⛓ R3-swim: `{source, id}` when this tick's `Player.update` calls `die()`. */
+    let death = null;
     // ⚠ A teleporter firing while a transport is IN FLIGHT is refused, not
     // resolved. It is the same doctrine as the two-teleporter throw and it
     // is LIVE, not defensive: level 100's exit to 101 stands ON a pit tile,
@@ -1046,7 +1111,17 @@ export function step(state, held, opts = {}) {
     // swap lands at end of tick, the fall needs twenty more), but "would
     // win" is bookkeeping this module does not get to assume — and the R1
     // route does not cross level 100.
-    if (fired.length > 0 && fall) {
+    //
+    // ⛓⛓⛓ seedling fidelity DESCENT: the refusal is the FALL-OUT's only. A
+    // DESCENT is not a transport in flight — `checkFallingInPit`'s swap already
+    // happened, the descent is the NEW `Game`'s arrival (`fallFromCeiling`), and
+    // `Teleporter.update` has no `fallFromCeiling` guard. So a door the
+    // descending player overlaps FIRES, the game's own order: the door updates
+    // before the player, writes `FP.world = new Game(to, playerx, playery)`, and
+    // the run arrives at the door's target on the ground (no fall). It is the
+    // ordinary transition below, made by the descent arm (0b). Witnessed:
+    // L110's pit → L0 `stairsdown@256,272` → L2 (48,32), `moonrock-oracle.json`.
+    if (fired.length > 0 && fall && fall.phase !== 'descent') {
         throw new PhysicsV2Error(
             `a teleporter at (${fired[0].teleporter.x},${fired[0].teleporter.y}) fired in `
             + `level ${level.level} while a pit transport was in flight (phase `
@@ -1054,12 +1129,33 @@ export function step(state, held, opts = {}) {
             + 'tape so a trigger volume and a pit tile are never overlapped together.',
         );
     }
-    if (fired.length > 1) {
-        // `FP.world = ` only records a `_goto`, so two teleporters firing on
+    /**
+     * ⛓⛓⛓ R2-swim D3(b) — TWO BARE TELEPORTERS ON ONE TICK: THE FIRST `.oel`
+     * PLACEMENT WINS.
+     *
+     * `Teleporter.update` is `FP.world = new Game(to, playerPos)`, and
+     * `FP.world = ` only records `FP._goto` — so every teleporter that fires
+     * on the tick writes it, and the LAST to update wins the swap.
+     * `loadlevel` adds the teleporters in `.oel` order
+     * (`for each (o in xml.objects[0].teleporter)`, `Game.as:2364`) and
+     * `World.addUpdate` PREPENDS, so the LAST placement updates first and the
+     * FIRST updates last. `level.teleporters` keeps `.oel` element order, so
+     * among bare teleporters the winner is the lowest index. Witnessed by
+     * `r2-two-teleporters` (L113's `(16,0)` beats `(32,0)`; L114's `(64,144)`
+     * beats `(80,144)`).
+     *
+     * ⛔ A STAIR among them stays refused: `stairsup`/`stairsdown` are added
+     * in their own loops ABOVE the teleporters (`Game.as:2362-2363`), and
+     * `level.teleporters` does not carry which of the two a stair is.
+     */
+    const resolved = fired.length > 1 && fired.every((f) => !f.teleporter.isStairs)
+        ? [fired.reduce((a, b) => (b.index < a.index ? b : a))] : fired;
+    if (resolved.length > 1) {
+        // `FP.world = ` only records a `_goto`, so two triggers firing on
         // one tick means the LAST one in FlashPunk's update order wins — and
-        // that order is the prepend order of a list this module deliberately
-        // does not transcribe. An ambiguity we cannot resolve is a named
-        // error, not a guess: move the fixture.
+        // with a stair among them that order spans two `loadlevel` loops
+        // this module does not transcribe. An ambiguity we cannot resolve is
+        // a named error, not a guess: move the fixture.
         throw new PhysicsV2Error(
             `${fired.length} teleporters fired on the same tick in level ${level.level} `
             + `(${fired.map((f) => `(${f.teleporter.x},${f.teleporter.y})->`
@@ -1068,8 +1164,8 @@ export function step(state, held, opts = {}) {
             + 'so that at most one trigger volume is overlapped per tick.',
         );
     }
-    if (fired.length === 1) {
-        const { teleporter } = fired[0];
+    if (resolved.length === 1) {
+        const { teleporter } = resolved[0];
         if (teleporter.to === level.level) {
             // The oracle cannot see this one: the game's `transitions` are
             // derived from the level field (`Bot.as` hardcodes the array),
@@ -1088,7 +1184,9 @@ export function step(state, held, opts = {}) {
             from_level: level.level,
             to_level: teleporter.to,
             teleporter,
-            index: fired[0].index,
+            index: resolved[0].index,
+            // ⛓ R2-swim D3(b): the losers, when more than one fired.
+            ...(fired.length > 1 ? { alsoFired: fired.filter((f) => f !== resolved[0]).map((f) => f.index) } : {}),
         };
     }
 
@@ -1096,15 +1194,13 @@ export function step(state, held, opts = {}) {
     //     is an ELSE against everything below — no getState, no
     //     friction/input/move, no world clamp — so a descent tick is a
     //     ballistic y and nothing else, with x frozen at the arrival value.
+    //
+    //     ⛓⛓⛓ seedling fidelity DESCENT: a door that fires here is the tick's
+    //     transition. The old player still runs this tick's descent in the OLD
+    //     level (the swap is end-of-tick), and that last step is never observed;
+    //     the arrival is the door's own (`arriveIn`), on the ground, so the fall
+    //     ends with the swap.
     if (fall && fall.phase === 'descent') {
-        if (transition) {
-            throw new PhysicsV2Error(
-                `a teleporter fired in level ${level.level} during a fall-from-ceiling `
-                + 'descent. The descent sweeps 83 px of one column, so a trigger volume '
-                + 'on that column is crossed at speed — route the fall to a different '
-                + 'pit tile.',
-            );
-        }
         const vy = Math.min(state.vy + DESCENT_GRAVITY, DESCENT_MAX_FALL);
         let y = state.y + vy;
         let nextFall = fall;
@@ -1148,8 +1244,8 @@ export function step(state, held, opts = {}) {
             // so the two agree and the pin is what is transcribed.
             direction: directionAfterFall(),
             latched,
-            fall: nextFall,
-            transition: null,
+            fall: transition ? null : nextFall,
+            transition,
         };
     }
 
@@ -1231,21 +1327,45 @@ export function step(state, held, opts = {}) {
     const heldItems = inventory ?? { canSwim: false, hasDarkSuit: false };
     let drown = state.drown ?? { timer: 0, drowning: false };
     let drownV = null;
-    drown = checkDrowning(drown, effective, heldItems);
-    if (drown.drowning) {
+    // ⛓⛓⛓ R3-swim D2: `checkDrowning` is `if (drowning) drown(); else {…}`,
+    // so the tick that LATCHES `drowning` does not spin — the spiral starts on
+    // the next one. And `drown()` sets `dying = true`, which skips this
+    // tick's `super.update()` (`if (!dying)`, `Player.as:573`): no friction,
+    // no input, no move. `dying` is never cleared on a `Player`, so every
+    // tick from the first spin to `die()` is a still one. Measured on the
+    // game: `r3-drown` holds (311.15, 144) from observation 84 to 103 and
+    // respawns on 104; `r3-lava` the same from 10 (it was already still).
+    const dying = drown.drowning === true;
+    // ⛓ seedling-fidelity-residue D-B (`whirlpoolDrown`): `Player.drown()` called from OUTSIDE the player — a whirlpool,
+    // before the player updates (`levelRun.stepTentacleRuntimeNow`) — latches `dying` alone (`drown.dying`): no spin of
+    // the player's own (`checkDrowning` spins only on `drowning`), but `if (!dying) super.update()` skips the move, and
+    // the `v` the whirlpool's call wrote stands unspent. Never set OFF.
+    const dyingOutside = drown.dying === true && !dying;
+    let steerNow = steerBlocked;
+    if (dying) {
         const spun = drownStep(drown);
         drown = spun.drown;
         drownV = spun.v;
         if (spun.dead) {
-            throw new PhysicsV2Error(
-                `the player DROWNED in level ${level.level} at `
-                + `(${state.x}, ${state.y}) — terrain state ${effective}. `
-                + 'An armed hazard is PLANNER-FORBIDDEN FLOOR (the pit precedent): '
-                + '`drownTimer` is never reset off-hazard, so eleven cumulative ticks '
-                + 'on water without canSwim (the conch, R5) or lava without the dark '
-                + 'suit ends the run. Re-route, or coerce the hazard in `noHazards`.',
-            );
+            // The twentieth `drown()` is `die()`. The player cannot have left
+            // the hazard (no move since the latch), so the state names which.
+            const tile = level.nearestWalkableTile(state.x, state.y + CHECK_OFFSET_Y,
+                { beforeTypeFlip });
+            death = {
+                source: effective === LAVA_STATE ? 'lava' : 'drown',
+                id: `${effective === LAVA_STATE ? 'lava' : 'water'}@`
+                    + `${tile.x - TILE_SIZE / 2},${tile.y - TILE_SIZE / 2}`,
+            };
         }
+    } else {
+        // `if (v == 2) hit(null, 0, null, 0)` — ABOVE the timer, every lava
+        // tick. Damage 0 and no point, but inside `Player.hit`'s gate it still
+        // writes `hitsTimer = 20` (so this tick's `input()` does not steer)
+        // and `Game.shake += 5`. The RUN owns the damage state, so the hit is
+        // its callback, which answers whether steering is now blocked. A
+        // caller without one (a preview) models no lava hit.
+        if (lavaHit && drowningHazardKind(effective, heldItems) === 2) steerNow = lavaHit();
+        drown = checkDrowning(drown, effective, heldItems);
     }
 
     // 2. ⛓ THE SWIM SOUND TERM (R5 slice 4), and the mixer that drives it.
@@ -1307,8 +1427,10 @@ export function step(state, held, opts = {}) {
     // `Player.as:531`'s replay — READ FIRST (above), then play. Gated on
     // the incoming velocity, and only inside the wet arm, because that is
     // where the call site is.
+    // ⛓ R3-swim D2: `drown()` (inside `checkDrowning`, above this) has
+    // already written `v` on a spiral tick, so that is the `v` read here.
     if (wet && swim && !channelPlaying(swim)
-        && Math.hypot(state.vx ?? 0, state.vy ?? 0) > 0) {
+        && Math.hypot(drownV ? drownV.x : (state.vx ?? 0), drownV ? drownV.y : (state.vy ?? 0)) > 0) {
         swim = playChannel({ ...swim });
     }
 
@@ -1340,6 +1462,9 @@ export function step(state, held, opts = {}) {
         finalDoors,
         pulledRopes,
         openChests,
+        beamTowers,
+        ...(lightTotems ? { lightTotems } : {}),
+        lavaBosses,
     };
     if (!noclip) {
         for (const k of LIVE_GEOMETRY_KEYS) {
@@ -1363,8 +1488,13 @@ export function step(state, held, opts = {}) {
      * the very key the check exists to miss.
      */
     const liveOpts = noclip ? null : normalizeLiveOpts(liveBag);
-    const next = stepV1({ ...state, ...(drownV ? { vx: drownV.x, vy: drownV.y } : {}) },
-        fall ? NO_KEYS : held, {
+    // ⛓⛓⛓ R3-swim D2: a `dying` tick skips `super.update()` whole — the
+    // spiral's `v` is written and nothing spends it.
+    const next = dying ? {
+        x: state.x, y: state.y, vx: drownV.x, vy: drownV.y, hitX: null, hitY: null,
+    } : dyingOutside ? {
+        x: state.x, y: state.y, vx: state.vx ?? 0, vy: state.vy ?? 0, hitX: null, hitY: null,
+    } : stepV1(state, fall ? NO_KEYS : held, {
         terrainStateAt: () => effective,
         frozen,
         // ⛔ A DESCENT ALREADY DROPS THE KEYS (`fall ? NO_KEYS : held` above)
@@ -1375,7 +1505,7 @@ export function step(state, held, opts = {}) {
         // ⚠ A DESCENT DROPS THE KEYS ANYWAY (`fall ? NO_KEYS : held`), so
         // this term only ever matters on the ground — which is where every
         // contact happens.
-        steerBlocked,
+        steerBlocked: steerNow,
         friction,
         moveSpeed,
         // The WATERFALL push (`Player.as:1556-1560`). The feather exempts
@@ -1410,7 +1540,18 @@ export function step(state, held, opts = {}) {
         // accumulating the other way, can land a hair ABOVE zero and give
         // 21, and the recording says 20.
         const alpha = nextFall.alpha - FALL_ALPHA_SPEED;
-        if (alpha <= 0) {
+        if (alpha <= 0 && !level.fallthrough) {
+            // ⛓⛓⛓ R3-swim D1: `else { die(); }` — `Game.fallthroughLevel` is
+            // still -1, so the fall ends in `restartLevel()`. This tick's
+            // `super.update()` HAS run (`checkFallingInPit` is below it), so
+            // the moved state stands; the run reboots at end of tick.
+            // Witness: `r3-pit-death` (L4, the respawn is observation 57).
+            death = {
+                source: 'pit',
+                id: `pit@${nextFall.target.x - TILE_SIZE / 2},${nextFall.target.y - TILE_SIZE / 2}`,
+            };
+            nextFall = null;
+        } else if (alpha <= 0) {
             const dest = fallDestination(level, nextFall.target);
             transition = {
                 kind: 'fall',
@@ -1433,11 +1574,17 @@ export function step(state, held, opts = {}) {
         latched,
         transition,
         fall: nextFall,
+        // ⛓ R3-swim: `die()` from inside `Player.update` — present ONLY on a
+        // death tick, so every other state keeps its exact shape.
+        ...(death ? { death } : {}),
         // `sprites()` runs AFTER `super.update()`, so it reads THIS tick's
         // post-move velocity — and the value it leaves is what the NEXT
-        // tick's press will capture as `spearDirection`.
+        // tick's press will capture as `spearDirection`. ⛓ U11-swim D2: a
+        // parked `directionFace` wins (`if (directionFace >= 0) direction =
+        // directionFace`), so a press inside a knockback's i-frame swings the
+        // way the hit found the player, not the way the knockback carries them.
         direction: nextDirection(
-            state.direction ?? INITIAL_DIRECTION, next.vx, next.vy,
+            state.direction ?? INITIAL_DIRECTION, next.vx, next.vy, directionFace,
         ),
     };
 }

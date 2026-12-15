@@ -33,7 +33,7 @@
  * one thing the live proof could not include, on the page's own warning
  * that nothing it does can substitute for a user gesture. True of the
  * PARENT document — not of Playwright, whose click is a real input event
- * with real user activation (`verify-seedling-wasm-bridge.mjs` has always
+ * with real user activation (`check-seedling-wasm-bridge.mjs` has always
  * started the game that way). So the last arm drives one tape into the
  * live wasm and reads `botLoadTape`/`botStart`'s verdict off the status
  * line. If it does not get there, it prints the STAGE it reached rather
@@ -73,6 +73,18 @@
  * software rasterising, and a deadline over that measures machine load rather
  * than the game. `check-seedling-wasm-ship.mjs` is the real-GPU arm that
  * finishes the sentence.
+ * ⛓ H1 (2026-09-11): that ~0.5 ticks/s was not rasterising — it was the pinned
+ * runtime parking every other frame after SwiftShader LOST its WebGPU device
+ * (`headlessChromium.js`). With `HEADLESS_WEBGPU_ARGS` a 259-tick generated
+ * ship ran to a per-tick verdict inside a 22.5 s gate on the box
+ * (`check-seedling-wasm-element.mjs`), and this whole row took 33.7 s (was
+ * 184.8 s). The REACH below is unchanged on purpose: giving this row the
+ * verdict arms is H2, after the user's ⚖.
+ * ⛔ H2 (2026-09-12, ⚖ ruling A narrowed): this gate STAYS on
+ * `HEADLESS_WEBGPU_ARGS` — its claims take the page-error list, and the
+ * device-lost message IS the logic-only channel's own signature, so a
+ * zero-pageerror claim cannot be asked on that channel
+ * (`headlessChromium.test.js` derives the split from this file's text).
  *
  * ⛓ MANUAL IS THE ONE ARM THAT REACHES `finished` HERE, and that is why it is
  * here: its tape is ZERO-INPUT, so the only frames between `running` and
@@ -89,6 +101,7 @@
 import { readdirSync } from 'node:fs';
 
 import { chromium } from 'playwright';
+import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
@@ -100,12 +113,11 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-wasm-pages.mjs', kind: 'browser' });
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(n.length + 3);
 const ROOT = arg('root', '').replace(/\/+$/, '');
 const LABEL = arg('label', ROOT);
 const EXPECT_MISSING = process.argv.includes('--expect-missing');
@@ -117,17 +129,26 @@ if (!ROOT) { console.log('FAIL: --root=<siteRoot> is required'); process.exit(1)
 /**
  * The build watch.html's WASM_PAGE names.
  *
+ * ⛓⛓ p4e SINCE R9 SLICE DEF (2026-09-27; p4d from EDITOR INTEGRATION slice
+ * P2) — MOVED IN THE SAME COMMIT AS
+ * `watchWasm.js`'s `WASM_PAGE`, because the two are one fact and this file
+ * asserts the iframe's src against it. ⛔ SPELLED, NOT IMPORTED: a `BUILD`
+ * read out of `watchWasm.js` would compare the page against its own source
+ * and pass for any value at all (a fixed point — trap 769). The duplication
+ * is the discriminator; the coupling is stated here so the pair moves together.
+ *
  * ⛔ NOT OVERRIDABLE, AND THAT WAS MEASURED (EDITOR INTEGRATION M1-c). A
  * `process.env.SEEDLING_PAGE || …` was added here to put a CONTROL BUILD
  * through this gate, and it does not do that: every SHIP arm below drives
  * `watch.html`, whose iframe is pointed by `watchWasm.js`'s own `WASM_PAGE`
  * constant — so an override moves the two "is served" rows and the iframe-src
- * row and leaves all four ship arms running against p4c. A knob that appears
+ * row and leaves all four ship arms running against whatever `WASM_PAGE`
+ * says. A knob that appears
  * to switch builds and switches three rows is worse than no knob. Driving
- * another build is `verify-seedling-bot-differential.mjs`'s job; it honours
+ * another build is `check-seedling-bot-differential.mjs`'s job; it honours
  * `SEEDLING_PAGE` for real, because it opens the game page itself.
  */
-const BUILD = 'seedling_bot_ap_p4c';
+const BUILD = 'seedling_bot_ap_p4h';
 const GAME = `${ROOT}/modules/flashPanel/wasm/${BUILD}/game.html`;
 const WASM = `${ROOT}/modules/flashPanel/wasm/${BUILD}/${BUILD}.wasm`;
 const TAPE = 'frontend/modules/seedlingDemo/fixtures/tapes/pit-fall-chain-85.json';
@@ -141,7 +162,8 @@ const TAPE = 'frontend/modules/seedlingDemo/fixtures/tapes/pit-fall-chain-85.jso
  * ORACLE (`tapeRunner.test.js` pins the JS model against the recorded
  * expectation). Short enough that swiftshader's ~0.5 ticks/s is a minute
  * rather than the eight a 255-tick solve would cost, which is what makes a
- * PER-TICK verdict reachable on a machine with no GPU at all.
+ * PER-TICK verdict reachable on a machine with no GPU at all. (⛓ H1: that rate
+ * was a lost WebGPU device; with `HEADLESS_WEBGPU_ARGS` the whole row is 33.7 s.)
  */
 const REPLAY_TAPE = 'frontend/modules/seedlingDemo/fixtures/tapes/friction-stop.json';
 /**
@@ -189,16 +211,10 @@ for (const [name, url] of [['game.html', GAME], [`${BUILD}.wasm`, WASM]]) {
  * is a JS-side milestone; the ▶ click then invokes `runSWF`, the WebGPU
  * renderer cannot initialise, `botStatus` never appears, and 180 s later the
  * page says "the tape never started". Measured here, first run of the play
- * arm. These are `verify-seedling-wasm-bridge.mjs`'s own flags.
+ * arm. These are `check-seedling-wasm-bridge.mjs`'s own flags.
  */
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu',
-        '--ignore-gpu-blocklist',
-        '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader',
-        '--no-sandbox',
-    ],
+    args: HEADLESS_WEBGPU_ARGS,
 });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log(`  [pageerror] ${e.message}`));
@@ -342,7 +358,9 @@ if (!NO_PLAY && !EXPECT_MISSING) {
  * VERDICT — 255 ticks at ~0.5 ticks/s on swiftshader is eight minutes of
  * software rasterising, and a deadline over that is a race against machine load
  * rather than a fact. `check-seedling-wasm-ship.mjs` is the real-GPU arm that
- * finishes the sentence, and it says so.
+ * finishes the sentence, and it says so. (⛓ H1: the ~0.5 ticks/s was a lost
+ * WebGPU device, not rasterising — see the header's H1 note; the reach is
+ * unchanged pending the ⚖.)
  *
  * ⛔ ONE ARM = ONE FRESH PAGE. The wasm cannot rewind — `botReset` forgets the
  * tape, not the world — so a second ship in the same document would start from
@@ -544,7 +562,8 @@ if (!NO_SHIP && !EXPECT_MISSING) {
      * recorded expectation), so a divergence here is attributable without
      * generating or solving anything. Thirty ticks is also short enough that
      * swiftshader's ~0.5 ticks/s is a minute rather than the eight the SOLVE
-     * arm would cost.
+     * arm would cost. (⛓ H1: that rate was a lost WebGPU device; with
+     * `HEADLESS_WEBGPU_ARGS` the whole row is 33.7 s.)
      *
      * ⚠ `?side=wasm` SHIPS ON LOAD — no `#loadWasm` press. The stage machine
      * is the same one, which is why this arm is assertable on the same fields.

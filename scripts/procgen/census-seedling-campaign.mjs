@@ -68,15 +68,19 @@
  *   node scripts/procgen/census-seedling-campaign.mjs --no-write
  *   node scripts/procgen/census-seedling-campaign.mjs --write-frontier
  *   node scripts/procgen/census-seedling-campaign.mjs --check-frontier
+ *   node scripts/procgen/census-seedling-campaign.mjs --write-recording-route --from=<survey dir> --at=<commit>
  */
 
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { seedlingCensusDir, throughSurveyDir } from './seedlingSurveyDir.js';
+import { RECORDING_ROUTE_REL, projectStep, routeDifference } from './recordingRoute.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -100,8 +104,37 @@ const WRITE = !process.argv.includes('--no-write');
 /** ⛓ R9 slice 10 — the two frontier modes (see `FRONTIER` below). */
 const WRITE_FRONTIER = process.argv.includes('--write-frontier');
 const CHECK_FRONTIER = process.argv.includes('--check-frontier');
-const OUT_DIR = join(REPO, 'NewDocs', 'plans', 'r9-slice5-census');
-const SURVEY_DIR = join(REPO, 'NewDocs', 'plans', 'seedling-editor-survey');
+const OUT_DIR = seedlingCensusDir(REPO);
+/**
+ * ⛓ SWIM U13 (⚖ Q40) — THE FRONTIER'S SOURCE WAS THE THROUGH-2.2 ROUTE
+ * (superseded by FRONTIER2, next block: the label moved and the route split in two). The
+ * chain walks past the shield now, so the route it is aligned against is the
+ * extended survey's: `survey-seedling-route.mjs --through=2.2` writes
+ * `through-2.2/route.json`, and its rows go to `through-2.2/survey.json` by
+ * `--out=` (the extended survey never writes the default `survey.json`):
+ *   node scripts/procgen/survey-seedling-route.mjs --through=2.2 \
+ *       --out=.cache/seedling-survey/through-2.2/survey.json --timeout=1500
+ * Both are a regenerable cache like the default pair (`seedlingSurveyDir.js`),
+ * which is why the committed frontier exists.
+ */
+/**
+ * ⛓⛓ FRONTIER2 (⚖ user 2026-10-05: *"Both, report separately."*) — **TWO
+ * ROUTES, ONE BOUND, AND THE BOUND IS READ OFF THE CHAIN.** `through-2.2` was
+ * typed, and the label moved under it: `70d9a87c` re-sphered L32's Bob Boss
+ * 2.2 → 3.1, so `--through=2.2` stopped at L25's Seal chest. The bound is now
+ * `surveyRoute.chainBound` — the sphere row the chain's terminal segment ends
+ * on — and each route mode is surveyed to it in its own directory:
+ *   node scripts/procgen/survey-seedling-route.mjs --through=<bound> --route=route-only \
+ *       --out=.cache/seedling-survey/through-<bound>-route-only/survey.json --timeout=1500
+ *   node scripts/procgen/survey-seedling-route.mjs --through=<bound> --route=full \
+ *       --out=.cache/seedling-survey/through-<bound>/survey.json --timeout=1500
+ * `route-only` (the progression pickups, walked) is the route the chain was
+ * recorded on, so it is the frontier's TOP-LEVEL answer — the fields every
+ * reader already reads. Both modes are reported in `coverage`.
+ * `throughSurveyDir` (`seedlingSurveyDir.js`) spells the directory once, for
+ * `rerecord-seedling-campaign.mjs` too.
+ */
+const { chainBound } = await import(join(HERE, 'surveyRoute.js'));
 
 /**
  * ⛓⛓⛓ THE SUBJECT, in sphere order (⚖ ruling 14) — **AND IT IS DERIVED NOW.**
@@ -134,6 +167,17 @@ if (CHOICE.refusal) {
 }
 const CHAIN_ID = CHOICE.id;
 const CHAIN = [...CHOICE.segments];
+/** ⛓ R9 slice L18b — which of the chain's segments is TERMINAL (`to: null`), by name. */
+const { CAMPAIGN_SEGMENTS } = await import(join(MODULE, 'campaignChain.js'));
+const isTerminal = (name) => CAMPAIGN_SEGMENTS.find((s) => s.name === name)?.to === null;
+/** ⛓ FRONTIER2 — the routes' bound: the sphere row the chain's terminal segment ends on. */
+const FRONTIER_BOUND = chainBound(JSON.parse(readFileSync(
+    join(REPO, 'frontend/modules/flashPanel/atlases/seedling-sphere-order.json'), 'utf8')).order,
+CAMPAIGN_SEGMENTS);
+/** ⛓ FRONTIER2 — the route modes the frontier reports, the chain's own route first. */
+const FRONTIER_MODES = Object.freeze(['route-only', 'full']);
+const SURVEY_DIRS = Object.fromEntries(FRONTIER_MODES.map((m) =>
+    [m, throughSurveyDir(REPO, FRONTIER_BOUND, m)]));
 /** ⛓ The detached tail — its OWN chain, continuable only after L14–L16 fall. */
 const TAIL = ['r8-solve-18', 'r8-d2-19', 'r8-d2-20'];
 /**
@@ -171,6 +215,10 @@ function stagedWalk(name) {
         parsed,
         run,
         ticks: parsed.tick_count,
+        // ⛓ SWIM U14 — the ARRIVAL's tick, which `declaredSeamTimeAfter` counts
+        // to: the last transition's `t`. A door seam ends on it; a PIT seam walks
+        // on to a calm landing (`r9-solve-12`: 2284 against 2364 ticks).
+        arrivalTick: run.transitions.at(-1)?.t ?? parsed.tick_count,
         deadFramesOwed: run.deadFramesOwed,
         endLevel: run.level,
         endCtor: run.worldCtor,
@@ -223,7 +271,7 @@ function censusPair(a, b, index) {
         const predicted = declaredSeamTimeAfter({
             declaredTime: wa.declaredTime,
             deadFramesOwed: wa.deadFramesOwed,
-            tickCount: wa.ticks,
+            tickCount: wa.arrivalTick,
         });
         const declared = wb.parsed.seam.time;
         oracle = {
@@ -310,6 +358,14 @@ function wholeChain(names) {
             const forward = (parsed[k].persistence ?? []).filter((c) => c.at !== undefined)
                 .map((c) => ({ ...c, at: c.at + offset }));
             if (forward.length > 0) run.addTimedClears(forward);
+            /**
+             * ⛓ SWIM S1 — and the window's EQUIPS, rebased the same way. A resumed
+             * run never re-stages, so a window's `equips` (`r9-solve-32`'s Fire at
+             * its t840) reached no run before this (U15's residue: the
+             * continuation ended in L32 while the window falls to L30).
+             */
+            const equips = (parsed[k].equips ?? []).map((e) => ({ t: e.t + offset, slot: e.slot }));
+            if (equips.length > 0) run.addEquips(equips);
         }
         const collected = collectRun(loadTape(names[k]), source, k === 0 ? {} : { run });
         if (collected.error) {
@@ -395,21 +451,83 @@ function rockExposure({ label, level, from, to, postSword }) {
 // 5. THE ROUTE'S OWN ROWS — read from the survey, or UNASSERTED by name
 // ─────────────────────────────────────────────────────────────────────
 
-function surveyRows() {
-    const routeP = join(SURVEY_DIR, 'route.json');
-    const surveyP = join(SURVEY_DIR, 'survey.json');
+function surveyRows(mode = 'route-only') {
+    const dir = SURVEY_DIRS[mode];
+    const routeP = join(dir, 'route.json');
+    const surveyP = join(dir, 'survey.json');
     if (!existsSync(routeP) || !existsSync(surveyP)) {
         return { available: false, why: `${routeP} / survey.json are not on disk — run `
-            + '`node scripts/procgen/survey-seedling-route.mjs` (or `--derive-only` for the '
-            + 'route alone) first. ⛔ The gap and stop rows are the SURVEY\'s answer and '
-            + 'this script will not invent them.' };
+            + `\`node scripts/procgen/survey-seedling-route.mjs --through=${FRONTIER_BOUND} `
+            + `--route=${mode} --out=${join(dir, 'survey.json').slice(REPO.length + 1)}\` first. `
+            + '⛔ The gap and stop rows are the SURVEY\'s answer and this script will not '
+            + 'invent them.' };
     }
     const route = JSON.parse(readFileSync(routeP, 'utf8'));
+    /**
+     * ⛔ A route.json from another MODE is the wrong route. The directory names
+     * the mode, and the artifact names it too (`routeMode`); a disagreement is a
+     * cache somebody copied, and it is refused rather than aligned against.
+     */
+    if (route.routeMode?.mode !== mode || route.routeMode?.through !== FRONTIER_BOUND) {
+        return { available: false, why: `${routeP} names route mode `
+            + `${JSON.stringify(route.routeMode?.mode ?? null)} through `
+            + `${JSON.stringify(route.routeMode?.through ?? null)}, not '${mode}' through `
+            + `'${FRONTIER_BOUND}' — re-run the survey; this script will not align the chain `
+            + 'against another route.' };
+    }
     const survey = JSON.parse(readFileSync(surveyP, 'utf8'));
     const byStep = new Map(survey.rows.map((r) => [String(r.step), r]));
     return {
         available: true,
         steps: route.steps.map((s) => ({ ...s, solved: byStep.get(String(s.step)) ?? null })),
+    };
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// 5a. ⛓ THE ROUTE THE CHAIN WAS RECORDED ON — committed, because today's moves
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * ⛓⛓ TILE-FRONTIER-ROUTE (⚖ user 2026-11-04: *"A: Small follow-up
+ * (Recommended)"*) — **THE CHAIN IS ALIGNED AGAINST THE ROUTE IT WAS RECORDED
+ * ON, NOT AGAINST TODAY'S BY INDEX.**
+ *
+ * The r9 tail was recorded along the route-only route the survey derived then.
+ * When a rule change moves today's route (main 9aae95e8bd's L20 press event
+ * made step 21 take the Shield and RESTART to L0, where the recording left by
+ * `stairsup@16,48 → L13`), the tapes are still valid play — they are play on a
+ * route the survey no longer picks. Aligning them against today's route by
+ * index said "the chain stops at L20", which is false about the game.
+ *
+ * `campaign-recording-route.json` is a PROJECTION of a `route.json` the survey
+ * wrote (`--derive-only`) at the commit named in `derivedAt` — never a hand
+ * list. `--write-recording-route --from=<survey dir> --at=<commit>` writes it,
+ * and REFUSES a route the current chain does not walk in full: it cannot record
+ * a route the tapes were not made on. The frontier carries the fixture's md5,
+ * so an edit to it reds `--check-frontier` by name.
+ *
+ * Today's route is still reported (`coverage['route-only']`), and where it
+ * leaves the recording route is a FIELD (`differsFromRecorded`): the first step
+ * whose physical walk — `(level, visit, crossesTo, restart)` — differs. Goal
+ * prose is not compared: sphere labels inside it move without the route moving.
+ */
+const RECORDING_ROUTE_PATH = join(REPO, RECORDING_ROUTE_REL);
+const WRITE_RECORDING_ROUTE = process.argv.includes('--write-recording-route');
+const argValue = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
+
+function recordingRouteRows() {
+    if (!existsSync(RECORDING_ROUTE_PATH)) {
+        return { available: false, why: `${RECORDING_ROUTE_REL} is not on disk — the route the `
+            + 'chain was recorded on is unstated, so the chain has nothing to be aligned against. '
+            + 'Write it with `--write-recording-route --from=<survey dir> --at=<commit>`.' };
+    }
+    const bytes = readFileSync(RECORDING_ROUTE_PATH);
+    const fixture = JSON.parse(bytes.toString('utf8'));
+    return {
+        available: true,
+        fixture,
+        md5: md5(bytes),
+        steps: fixture.steps.map((s) => ({ ...s, solved: null })),
     };
 }
 
@@ -448,7 +566,7 @@ function surveyRows() {
  * inventing a stop for it would be this script answering a question it was
  * handed the wrong inputs for.
  *
- * ⛔ THE SURVEY JSON IS GITIGNORED (`NewDocs/*`), WHICH IS WHY THE ARTIFACT
+ * ⛔ THE SURVEY JSON IS A LOCAL CACHE (`.cache/`), WHICH IS WHY THE ARTIFACT
  * EXISTS. `campaign-frontier.json` is the COMMITTED PROJECTION of it: the page
  * reads the artifact — it has no other way to know what the next work order is
  * — and `--check-frontier` is what keeps the projection honest against the
@@ -479,7 +597,21 @@ function sourceDigests() {
     return out;
 }
 
-function deriveFrontier(surveyRes) {
+/**
+ * ⛓ SWIM U13 — the room a TERMINAL route step's walk ends in: its own, unless
+ * its last goal is an encounter whose `then` falls the arena's pit (L32's Bob
+ * Boss), which lands in the level the control block names. The route still
+ * ends at that step (`crossesTo: null`); the fall is the encounter's.
+ */
+function terminalEndLevel(step) {
+    const g = step.goals[step.goals.length - 1];
+    if (g?.kind === 'encounter' && g.then === 'reach-pit') {
+        return buildLevelWorld(source(step.level)).fallthrough.level;
+    }
+    return step.level;
+}
+
+function deriveFrontier(surveyRes, { routeName = null } = {}) {
     const arrivals = CHAIN.map((n) => walkOf(n)).map((w) => (w.error ? null : w.endLevel));
     const base = {
         artifact_version: 1,
@@ -499,18 +631,64 @@ function deriveFrontier(surveyRes) {
             why: surveyRes.why };
     }
     const steps = surveyRes.steps;
+    /**
+     * ⛓ R9 SLICE L18b — THE TERMINAL STEP ALIGNS BY ITS ROOM. The route's last
+     * step crosses nothing (`crossesTo: null`: it ends at the shield), so it is
+     * covered by a TERMINAL segment (`to: null`) whose measured walk ENDS in
+     * that step's own room. Every other step still aligns by its crossing.
+     */
+    const aligns = (k) => (steps[k].crossesTo === null
+        ? isTerminal(CHAIN[k]) && arrivals[k] === terminalEndLevel(steps[k])
+        : steps[k].crossesTo === arrivals[k]);
     let covered = 0;
-    while (covered < arrivals.length && covered < steps.length
-        && steps[covered].crossesTo === arrivals[covered]) covered += 1;
+    while (covered < arrivals.length && covered < steps.length && aligns(covered)) covered += 1;
     if (covered !== arrivals.length) {
-        return { ...base, lastArrival: null, nextStep: null, refusal: null, covered,
+        /**
+         * ⛓ FRONTIER2 — THE DIVERGENCE IS NAMED, NOT ONLY SENTENCED. The full
+         * route leaves the chain at a step the chain never walks (a Seal chest's
+         * leg), so where the chain stood last, the route step it did not take,
+         * and the segment that went elsewhere are FIELDS. `nextStep` is that
+         * route step — the next room of THIS route — and `refusal` is the
+         * survey's word on it, when it refuses.
+         */
+        const at = steps[covered];
+        const prev = covered > 0 ? steps[covered - 1] : null;
+        return { ...base,
+            lastArrival: prev ? { step: prev.step, level: prev.crossesTo, segment: CHAIN[covered - 1] } : null,
+            nextStep: at ? {
+                step: at.step, level: at.level, visit: at.visit, crossesTo: at.crossesTo,
+                goals: at.goals.map((g) => g.why),
+            } : null,
+            refusal: at?.solved?.refusal
+                ? { family: at.solved.family, text: at.solved.refusal } : null,
+            divergence: { segment: CHAIN[covered], arrives: arrivals[covered],
+                routeStep: at?.step ?? null, routeCrossesTo: at?.crossesTo ?? null },
+            covered,
             why: `the chain's measured arrivals stop prefixing the route at segment `
                 + `${covered + 1} (${CHAIN[covered]} arrives in L${arrivals[covered]}; `
                 + `route step ${steps[covered]?.step} crosses to `
-                + `L${steps[covered]?.crossesTo}). A chain that walks a different route `
-                + 'has no stop this alignment can name.' };
+                + `L${steps[covered]?.crossesTo}). The chain walks a different route from `
+                + 'here, so this route\'s next step is `nextStep` and no refusal stops the chain.' };
     }
     const last = steps[covered - 1];
+    /**
+     * ⛓ R9 SLICE L18b — "ROUTE COMPLETE TO THE SHIELD" (§60.8 #3). When the
+     * chain covers EVERY route step there is no next room on this route — not a
+     * refusal and not a gap. `lastArrival.level` is the room the chain ENDS in
+     * (the terminal step's own; it crosses nothing), and `complete` says so.
+     */
+    if (covered === steps.length) {
+        return { ...base,
+            lastArrival: { step: last.step, level: last.crossesTo ?? terminalEndLevel(last),
+                segment: CHAIN.at(-1) },
+            nextStep: null, refusal: null, covered, complete: true,
+            why: (routeName
+                ? `the chain walks all ${steps.length} steps of ${routeName}, from the `
+                : `the chain walks all ${steps.length} route steps, from the `)
+                + `true start to route step ${last.step} in L${last.level} (${last.goals
+                    .map((g) => g.why).join('; ')}); there is no next room on `
+                + `${routeName ? 'that' : 'this'} route` };
+    }
     const refused = steps.slice(covered).find((x) => x.solved && x.solved.refusal);
     if (!refused) {
         return { ...base,
@@ -536,8 +714,78 @@ function deriveFrontier(surveyRes) {
     };
 }
 
-const survey = surveyRows();
-const FRONTIER = deriveFrontier(survey);
+const SURVEYS = Object.fromEntries(FRONTIER_MODES.map((m) => [m, surveyRows(m)]));
+const survey = SURVEYS['route-only'];
+const RECORDED = recordingRouteRows();
+const recordedName = (fx) => `the route it was recorded on (${fx.routeMode.mode} through `
+    + `${fx.routeMode.through}, as the survey derived it at ${String(fx.derivedAt).slice(0, 8)})`;
+const stripShared = (answer) => {
+    for (const k of ['artifact_version', 'generatedBy', 'chain', 'segments', 'arrivals', 'sources']) {
+        delete answer[k];
+    }
+    return answer;
+};
+/**
+ * ⛓⛓ FRONTIER2 — **BOTH ROUTES, REPORTED SEPARATELY** (⚖ user 2026-10-05).
+ * Each mode's block is `deriveFrontier`'s answer over that mode's survey,
+ * minus the fields the artifact carries once (`chain`, `segments`,
+ * `arrivals`, `sources`), plus what the block IS: its mode, the bound, the
+ * route's step count and the survey directory it was read from.
+ *
+ * ⛓ TILE-FRONTIER-ROUTE — **THE TOP-LEVEL FIELDS ARE THE `recorded` BLOCK'S**
+ * (the chain against the route it was recorded on, from the committed
+ * fixture), unchanged in shape, so `nextStep`/`lastArrival`/`complete` keep
+ * meaning what `campaignChain.test`, the page, the reference and `--grow`
+ * already read them as. `route-only` and `full` are TODAY's survey routes, and
+ * `route-only` names where it leaves the recording (`differsFromRecorded`).
+ */
+const RECORDED_ANSWER = RECORDED.available
+    ? deriveFrontier(RECORDED, { routeName: recordedName(RECORDED.fixture) })
+    : deriveFrontier(RECORDED);
+const COVERAGE = {
+    recorded: {
+        mode: 'recorded',
+        through: RECORDED.available ? RECORDED.fixture.routeMode.through : null,
+        survey: null,
+        source: RECORDING_ROUTE_REL,
+        routeSteps: RECORDED.available ? RECORDED.steps.length : null,
+        complete: false,
+        ...stripShared({ ...RECORDED_ANSWER }),
+    },
+    ...Object.fromEntries(FRONTIER_MODES.map((m) => {
+        const answer = stripShared({ ...deriveFrontier(SURVEYS[m]) });
+        const block = {
+            mode: m,
+            through: FRONTIER_BOUND,
+            // the directory's NAME under the survey cache (`SEEDLING_SURVEY_DIR` may move the cache)
+            survey: basename(SURVEY_DIRS[m]),
+            routeSteps: SURVEYS[m].available ? SURVEYS[m].steps.length : null,
+            complete: false,
+            ...answer,
+        };
+        // ⛓ where TODAY's route leaves the recording — only the recording's own mode
+        if (m === RECORDED.fixture?.routeMode?.mode && SURVEYS[m].available && RECORDED.available) {
+            block.differsFromRecorded = routeDifference(RECORDED.steps, SURVEYS[m].steps, CHAIN);
+        }
+        return [m, block];
+    })),
+};
+const TOP = RECORDED_ANSWER;
+const FRONTIER = {
+    ...Object.fromEntries(Object.entries(TOP).filter(([k]) => ['artifact_version', 'generatedBy',
+        'chain', 'segments', 'arrivals', 'sources'].includes(k))),
+    recordingRoute: RECORDED.available ? {
+        path: RECORDING_ROUTE_REL,
+        md5: RECORDED.md5,
+        mode: RECORDED.fixture.routeMode.mode,
+        through: RECORDED.fixture.routeMode.through,
+        routeSteps: RECORDED.steps.length,
+        derivedAt: RECORDED.fixture.derivedAt,
+    } : null,
+    ...Object.fromEntries(Object.entries(TOP).filter(([k]) => !['artifact_version', 'generatedBy',
+        'chain', 'segments', 'arrivals', 'sources'].includes(k))),
+    coverage: COVERAGE,
+};
 
 /**
  * ⛔ THE CHECK IS FIELD BY FIELD, AND IT SAYS WHICH FIELDS IT COULD NOT RUN.
@@ -560,14 +808,38 @@ function checkFrontier() {
     cmp('segments', FRONTIER.segments, on.segments);
     cmp('arrivals', FRONTIER.arrivals, on.arrivals);
     cmp('sources', FRONTIER.sources, on.sources);
-    if (survey.available && FRONTIER.nextStep) {
-        cmp('lastArrival', FRONTIER.lastArrival, on.lastArrival);
-        cmp('nextStep', FRONTIER.nextStep, on.nextStep);
-        cmp('refusal', FRONTIER.refusal, on.refusal);
-    } else {
-        console.log('SKIP  lastArrival / nextStep / refusal — '
-            + `${FRONTIER.why ?? survey.why}\n      A check that cannot run is not a `
-            + 'check that passed; the four structural rows below still do.');
+    /**
+     * ⛓ TILE-FRONTIER-ROUTE — the recording route is COMMITTED, so its rows
+     * need no survey and always run: the fixture's identity and md5 (an edit to
+     * it reds here by name), the `recorded` block, and the top-level answer
+     * that IS that block. ⛔ They were gated on a survey cache AND a `nextStep`
+     * before, which left a complete chain's answer unchecked everywhere.
+     */
+    rows.push({ name: 'recordingRoute (the fixture is on disk)', ok: RECORDED.available,
+        mine: RECORDED.available ? RECORDING_ROUTE_REL : RECORDED.why, theirs: RECORDING_ROUTE_REL });
+    cmp('recordingRoute', FRONTIER.recordingRoute, on.recordingRoute ?? null);
+    cmp('coverage.recorded', FRONTIER.coverage.recorded, on.coverage?.recorded ?? null);
+    for (const k of ['lastArrival', 'nextStep', 'refusal', 'covered', 'complete', 'why']) {
+        cmp(k, FRONTIER[k] ?? null, on[k] ?? null);
+    }
+    /**
+     * ⛓ FRONTIER2 — each survey mode's block. Its identity (mode, bound, survey
+     * directory) needs no survey and always runs; its ANSWER is that mode's
+     * survey's (with `differsFromRecorded` for the recording's mode), compared
+     * whole where the survey is on disk and SKIPPED BY NAME where it is not.
+     */
+    for (const m of FRONTIER_MODES) {
+        const mine = FRONTIER.coverage[m];
+        const theirs = on.coverage?.[m] ?? null;
+        const pick = (o, keys) => (o ? Object.fromEntries(keys.map((k) => [k, o[k] ?? null])) : null);
+        cmp(`coverage.${m} (identity)`, pick(mine, ['mode', 'through', 'survey']),
+            pick(theirs, ['mode', 'through', 'survey']));
+        if (SURVEYS[m].available) {
+            cmp(`coverage.${m} (answer)`, mine, theirs);
+        } else {
+            console.log(`SKIP  coverage.${m} (answer${m === 'route-only' ? ', differsFromRecorded' : ''}) — `
+                + `${SURVEYS[m].why}\n      A check that cannot run is not a check that passed.`);
+        }
     }
     let bad = 0;
     for (const r of rows) {
@@ -587,6 +859,61 @@ function checkFrontier() {
     return bad ? 1 : 0;
 }
 
+/**
+ * ⛓ TILE-FRONTIER-ROUTE — `--write-recording-route --from=<survey dir> --at=<commit>`.
+ * Projects the `route.json` the survey wrote in `<survey dir>` (run at
+ * `<commit>`: `survey-seedling-route.mjs --through=<bound> --route=route-only
+ * --derive-only`) into the committed fixture. ⛔ It REFUSES a route the current
+ * chain does not walk in full — the fixture names the route the tapes were made
+ * on, and a route they were not made on is not that. The sources' md5s are read
+ * at `<commit>` by `git show`, never typed.
+ */
+function writeRecordingRoute() {
+    const from = argValue('from');
+    const at = argValue('at');
+    if (!from || !at) {
+        console.log('REFUSED  --write-recording-route needs --from=<survey dir holding route.json> '
+            + 'and --at=<the commit that survey ran at>');
+        return 2;
+    }
+    const route = JSON.parse(readFileSync(join(from, 'route.json'), 'utf8'));
+    if (route.routeMode?.mode !== 'route-only' || route.routeMode?.through !== FRONTIER_BOUND) {
+        console.log(`REFUSED  ${from}/route.json is route mode ${JSON.stringify(route.routeMode?.mode)} `
+            + `through ${JSON.stringify(route.routeMode?.through)}; the chain is recorded on `
+            + `route-only through '${FRONTIER_BOUND}'`);
+        return 1;
+    }
+    const steps = route.steps.map(projectStep);
+    const answer = deriveFrontier({ available: true, steps: steps.map((s) => ({ ...s, solved: null })) });
+    if (answer.complete !== true) {
+        console.log('REFUSED  the chain does not walk this route in full, so it is not the route '
+            + `the chain was recorded on: ${answer.why ?? `it covers ${answer.covered} of `
+                + `${steps.length} step(s) and stops before the route ends`}`);
+        return 1;
+    }
+    const git = (...a) => execFileSync('git', a, { cwd: REPO, maxBuffer: 1 << 28 });
+    const sha = git('rev-parse', `${at}^{commit}`).toString().trim();
+    const sources = Object.fromEntries(SOURCE_FILES.map((rel) => {
+        try { return [rel, md5(git('show', `${sha}:${rel}`))]; } catch { return [rel, null]; }
+    }));
+    const fixture = {
+        artifact_version: 1,
+        generatedBy: `node scripts/procgen/census-seedling-campaign.mjs --write-recording-route `
+            + `--from=<survey dir> --at=${sha.slice(0, 10)}`,
+        derivedBy: `node scripts/procgen/survey-seedling-route.mjs --through=${FRONTIER_BOUND} `
+            + '--route=route-only --derive-only',
+        derivedAt: sha,
+        routeMode: { mode: 'route-only', through: FRONTIER_BOUND },
+        sources,
+        steps,
+    };
+    writeFileSync(RECORDING_ROUTE_PATH, `${JSON.stringify(fixture, null, 2)}\n`);
+    console.log(`wrote ${RECORDING_ROUTE_PATH} (${steps.length} steps, derived at ${sha.slice(0, 10)}); `
+        + 're-derive the frontier with --write-frontier');
+    return 0;
+}
+
+if (WRITE_RECORDING_ROUTE) process.exit(writeRecordingRoute());
 if (CHECK_FRONTIER) process.exit(checkFrontier());
 if (WRITE_FRONTIER) {
     writeFileSync(FRONTIER_PATH, `${JSON.stringify(FRONTIER, null, 2)}\n`);
@@ -610,6 +937,29 @@ say(`THEN: ${GAP_STEPS.length} route steps with NO tape, then the STOP at `
     + (FRONTIER.nextStep ? `step ${FRONTIER.nextStep.step} (L${FRONTIER.nextStep.level}) — `
         + `${FRONTIER.refusal.family.split(' —')[0]}.`
         : `an UNASSERTED step — ${FRONTIER.why}`));
+/**
+ * ⛓ FRONTIER2 — the two route modes' coverage, one line each (⚖ user
+ * 2026-10-05: "Both, report separately").
+ */
+for (const m of ['recorded', ...FRONTIER_MODES]) {
+    const c = FRONTIER.coverage[m];
+    const d = c.differsFromRecorded;
+    if (d) {
+        say(`ROUTE MOVED: today's ${m} route leaves the recording route at step ${d.fromStep} `
+            + `(recorded L${d.recorded.level} → ${d.recorded.restart ? 'restart to ' : ''}`
+            + `L${d.recorded.crossesTo}; today ${d.current ? `L${d.current.level} → `
+                + `${d.current.restart ? 'restart to ' : ''}L${d.current.crossesTo}` : 'no step'}; `
+            + `${d.recordedSteps} vs ${d.currentSteps} steps)`);
+    }
+    say(`COVERAGE (${m}, through ${c.through}): `
+        + (c.covered === null ? `UNASSERTED — ${c.why}`
+            : `${c.covered}/${c.routeSteps ?? '?'} route steps`
+              + (c.complete ? ' — COMPLETE'
+                  : c.divergence ? ` — the chain leaves this route at segment ${c.covered + 1} `
+                      + `(${c.divergence.segment} arrives in L${c.divergence.arrives}; route step `
+                      + `${c.divergence.routeStep} crosses to L${c.divergence.routeCrossesTo})`
+                      : c.nextStep ? ` — next: step ${c.nextStep.step} (L${c.nextStep.level})` : '')));
+}
 say(`DETACHED TAIL (its own block, its own bound): ${TAIL.join(' → ')}`);
 say('');
 say('BOUNDS, NAMED: the JS tier leaves `rng` and `seam` UNASSERTED at every '
@@ -630,7 +980,31 @@ for (const [what, w, names] of [['chain', chainWhole, CHAIN], ['tail', tailWhole
     say(`  ${what}: ${w.stepped} of ${names.length} window(s) stepped, `
         + `${w.admitted} boundary(ies) admitted`
         + (w.stoppedAt ? ` — STOPPED at ${w.stoppedAt}: ${w.why.join('; ')}`
-            : ` — end L${w.endLevel} (${w.endCtor.x},${w.endCtor.y}), ${w.ticks} ticks`));
+            // ⛓ R9 slice L16: a window that THREW (`collectRun`'s error) is a
+            // third outcome, and printing it as an arrival crashed the report.
+            : w.threwIn ? ` — THREW in ${w.threwIn}: ${w.why.join('; ')}`
+                : ` — end L${w.endLevel} (${w.endCtor.x},${w.endCtor.y}), ${w.ticks} ticks`));
+    /**
+     * ⛓⛓ SWIM S1 — THE END-STATE ASSERTION. The pairwise rows assert every
+     * BOUNDARY; nothing asserted the END, which is how a continuation that never
+     * equipped window 30's Fire still read "NO CHAIN ROOM MOVES" (U15's residue).
+     * A continuation that stepped every window must END where the last window's
+     * own per-window run ends: the same level, entered at the same `worldCtor`.
+     */
+    if (w.stepped === names.length) {
+        const last = walkOf(names.at(-1));
+        const same = !last.error && w.endLevel === last.endLevel
+            && w.endCtor.x === last.endCtor.x && w.endCtor.y === last.endCtor.y;
+        say(same
+            ? `    ✓ END-STATE: the continuation ends where ${names.at(-1)}'s own run ends `
+                + `(L${last.endLevel} (${last.endCtor.x},${last.endCtor.y}))`
+            : `    ⛔ END-STATE: the continuation ends in L${w.endLevel} (${w.endCtor.x},`
+                + `${w.endCtor.y}), but ${names.at(-1)}'s own run ends in `
+                + (last.error ? `an error (${last.error})` : `L${last.endLevel} `
+                    + `(${last.endCtor.x},${last.endCtor.y})`)
+                + ' — a per-tape input the continuation does not hand over?');
+        if (!same) process.exitCode = 1;
+    }
 }
 
 // ── THE FIX LIST ─────────────────────────────────────────────────────

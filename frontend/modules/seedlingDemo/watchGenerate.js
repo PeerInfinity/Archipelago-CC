@@ -92,7 +92,10 @@ import {
     writeRosterParam, writeRunFlag, writeSizeParams, writeSkeletonParam,
 } from '../procgenCore/urlParams.js';
 import {
-    POST_SWORD_PALETTE, PRE_SWORD_PALETTE, instantiateKept, normalizeRoster, restrictPalette,
+    CALDERA_PALETTE, ENDGAME_PALETTE, FLOODED_RUINS_PALETTE, FROZEN_FORGE_PALETTE,
+    POST_DARK_SUIT_PALETTE, POST_FEATHER_PALETTE, POST_FIRE_PALETTE, POST_SHIELD_PALETTE,
+    POST_SPEAR_PALETTE, POST_SWIM_PALETTE, POST_SWORD_PALETTE, PRE_SWORD_PALETTE,
+    instantiateKept, normalizeRoster, parseTerrainList, restrictPalette, withTerrains,
 } from './procgenPalette.js';
 import {
     DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, assertKind, formatSkeleton, normalizeSkeleton,
@@ -100,7 +103,7 @@ import {
 } from '../procgenCore/skeletonKinds.js';
 import { FILL_DENSE, assertRoomSize, fillByName } from './procgenLevel.js';
 import {
-    SEEDLING_DEFAULTS, SEEDLING_SKELETON_KINDS, areaSummaryOf, generateSeedlingLevel,
+    GOAL_CHEST_CLASS, SEEDLING_DEFAULTS, SEEDLING_SKELETON_KINDS, areaSummaryOf, generateSeedlingLevel,
     seedlingExplicitSkeletonParams, seedlingOracle, seedlingSeam, seedlingSkeletonSpec,
     shellLevel,
 } from './procgenSeedling.js';
@@ -142,9 +145,44 @@ const fail = (message) => { throw new WatchGenerateError(message); };
 export const GENERATE_BIOMES = Object.freeze({
     'pre-sword': PRE_SWORD_PALETTE,
     'post-sword': POST_SWORD_PALETTE,
+    /** ⛓ seedling substrate S1 (D3) — the shield in the boot; opt-in. */
+    'post-shield': POST_SHIELD_PALETTE,
+    /** ⛓ seedling swim S1 (D3) — the conch in the boot; opt-in. */
+    'post-swim': POST_SWIM_PALETTE,
+    /** ⛓ seedling swim T2 (D3) — the feather (and the conch) in the boot; opt-in. */
+    'post-feather': POST_FEATHER_PALETTE,
+    /** ⛓ seedling-gen-biomes-1 (C2) — the census boots of D4, D7, D8 and the End; opt-in. */
+    'post-fire': POST_FIRE_PALETTE,
+    'post-spear': POST_SPEAR_PALETTE,
+    'post-dark-suit': POST_DARK_SUIT_PALETTE,
+    endgame: ENDGAME_PALETTE,
+    /** ⛓ seedling-gen-new-biomes (C4) — the three new biomes (design §3.4); opt-in. */
+    caldera: CALDERA_PALETTE,
+    'frozen-forge': FROZEN_FORGE_PALETTE,
+    'flooded-ruins': FLOODED_RUINS_PALETTE,
 });
 
 export const BIOME_NAMES = Object.freeze(Object.keys(GENERATE_BIOMES));
+
+/**
+ * ⛓⛓ **THE BIOMES A CENSUS OR BATCH RUNS WHEN NOBODY NAMES ONE** — the two
+ * that existed before S1. ⛔ It is NOT `BIOME_NAMES`: those readers
+ * (`batch-seedling-acceptance`, `dump-seedling-kind-pairs`,
+ * `attribute-seedling-pairs-cost`) publish committed identities over "every
+ * biome", and a new biome joining that iteration would move every one of them
+ * for a boot nobody asked them to measure. A new biome is opt-in there
+ * (`--biomes=`).
+ *
+ * ⛓⛓ **SEEDLING SWIM U8 (⚖ Q13) PUT ALL FIVE IN IT**, with the biome
+ * defaults' fold in the same bundled re-record (`procgenSeedling.
+ * BIOME_DEFAULT_FOLD`). The three later biomes are where the folded heads
+ * certify: a census over only pre- and post-sword would measure four of the
+ * thirteen heads' boots and none of the shield's, the conch's or the
+ * feather's. It is still a NAMED list and not `BIOME_NAMES`, so a sixth biome
+ * stays opt-in here until its own re-record.
+ */
+export const DEFAULT_CENSUS_BIOMES = Object.freeze(['pre-sword', 'post-sword', 'post-shield', 'post-swim',
+    'post-feather']);
 
 export function paletteFor(biome) {
     const palette = GENERATE_BIOMES[biome];
@@ -156,6 +194,16 @@ export function paletteFor(biome) {
     }
     return palette;
 }
+
+/**
+ * ⛓ seedling-gen-terrains (C3) — the biome's palette with the opted-in terrains
+ * (`procgenPalette.withTerrains`), and the one normal spelling of that list (sorted,
+ * comma-joined; `''` = none). ⛔ A terrain the biome does not offer refuses BY NAME.
+ */
+export function paletteWithTerrains(biome, terrains = '') {
+    return withTerrains(paletteFor(biome), terrains);
+}
+export const terrainsSpelling = (terrains) => parseTerrainList(terrains).join(',');
 
 /**
  * ⚖ Ruling 9(b): the payload RESERVES a skeleton block, so the constructive
@@ -224,12 +272,28 @@ export const DIRECTED_ANCHOR_TRIES = 12;
  * SECONDS of a synchronous solve per press — so it is asked for by name.
  * `?gen=` is unambiguous: nothing else in the page's vocabulary spells it.
  */
+/**
+ * ⛓ seedling gen B3 — **`?goal=`, THE GOAL CLASS** (`defaults.goalClass`). URL-only, like `?tickbudget=`: no
+ * form control. Absent ≡ the default torch (`null`, and the writer DELETES it, so every link ever copied off this
+ * page is unmoved); `chest` asks for a GOAL CHEST; anything else REFUSES by name.
+ */
+export function readGoalParam(q) {
+    const raw = q.get('goal');
+    if (raw === null || raw === '') return null;
+    if (raw !== GOAL_CHEST_CLASS) {
+        throw new Error(`watchGenerate: ?goal="${raw}" — the only goal class this page can ask for is `
+            + `\`${GOAL_CHEST_CLASS}\` (absent = the default \`${SEEDLING_DEFAULTS.goalClass}\`).`);
+    }
+    return raw;
+}
+
 export function readGenerateParams(search) {
     const q = new URLSearchParams(search);
     const int = (name, fallback) => intParam(q, name, fallback);
     const source = (q.get('source') || '').toLowerCase();
     const gen = q.get('gen');
     const biome = (q.get('biome') || 'pre-sword').toLowerCase();
+    const terrainsAsked = q.get('terrains') ?? '';
     /**
      * ⛓⛓⛓ CONSTRUCTIVE SLICE 12 — `?directed=` IS REFUSED BY NAME, FIRST.
      *
@@ -265,7 +329,10 @@ export function readGenerateParams(search) {
          * in it (and `summary.bounds` stays the four numbers a reader can
          * compare across runs).
          */
-        roster: normalizeRoster(paletteFor(biome), readRosterSpec(q)),
+        roster: normalizeRoster(paletteWithTerrains(biome, terrainsAsked), readRosterSpec(q)),
+        /** ⛓ seedling-gen-terrains (C3) — `?terrains=ice`: the opted-in terrains, `''` when absent
+         *  (validated against the biome by the `paletteWithTerrains` call above). */
+        terrains: terrainsSpelling(terrainsAsked),
         /**
          * ⛔⛔ SLICE 12 — **THERE IS NO `directed` FIELD HERE ANY MORE.** Slice
          * 5's verb 2 is alive (the ATTEMPT button, the CLI's `--directed=`, the
@@ -363,6 +430,8 @@ export function readGenerateParams(search) {
         fill: readFill(q, {
             fallback: FILL_DENSE, grammar: fillByName, substrate: 'the Seedling page',
         }),
+        /** ⛓ seedling gen B3 — `?goal=chest`: a GOAL CHEST (`readGoalParam`). `null` when absent. */
+        goal: readGoalParam(q),
         /** ⛓ The four the loop runs under — `urlParams.readBounds`, shared. */
         bounds: readBounds(q),
         /**
@@ -477,9 +546,9 @@ export function readGenerateParams(search) {
  * the budget the run on screen was certified under.
  */
 export function writeGenerateParams(search, {
-    seed, biome, bounds, step, roster = null, payloadOwned = false,
+    seed, biome, bounds, step, roster = null, payloadOwned = false, terrains = '',
     skeleton = DEFAULT_SKELETON, elements, areas = DEFAULT_AREAS, require = null,
-    size = SEEDLING_DEFAULTS, fill = FILL_DENSE, phase = null,
+    size = SEEDLING_DEFAULTS, fill = FILL_DENSE, phase = null, goal = null,
 } = {}) {
     const q = new URLSearchParams(search);
     if (payloadOwned) return q.toString();
@@ -514,6 +583,9 @@ export function writeGenerateParams(search, {
      */
     writeSizeParams(q, size, { defaults: SEEDLING_DEFAULTS, grammar: assertRoomSize });
     writeFillParam(q, fill, { fallback: FILL_DENSE, grammar: fillByName });
+    // ⛓ seedling gen B3 — written only when asked, DELETED at the default (refused on the way out as on the way in).
+    if (goal === null || goal === undefined) q.delete('goal');
+    else q.set('goal', readGoalParam(new URLSearchParams({ goal })));
     // ⛓ SLICE 3: the anchor-search bound is a BOUND like the other three, so it
     // rides with them in `urlParams.writeBounds` (§8.6's standing law: every new
     // control arrives WITH its parameter in the one writer). The integer refusal
@@ -548,7 +620,10 @@ export function writeGenerateParams(search, {
     // ⚠ The palette is only consulted when there IS a restriction: a writer
     // that resolved the biome unconditionally would start refusing calls that
     // name no roster at all, which is a different claim than this one.
-    writeRosterParam(q, roster ? normalizeRoster(paletteFor(biome), roster) : null);
+    writeRosterParam(q, roster ? normalizeRoster(paletteWithTerrains(biome, terrains), roster) : null);
+    /** ⛓ seedling-gen-terrains (C3) — written only when some are opted in; absent otherwise. */
+    if (terrainsSpelling(terrains) !== '') q.set('terrains', terrainsSpelling(terrains));
+    else q.delete('terrains');
     /**
      * ── ⛓⛓⛓ SLICE 12: THE DIRECTIVES ARE **NOT** WRITTEN, EVER ──────────
      *
@@ -757,7 +832,7 @@ const elementsBlockOf = (model, certification) => {
 };
 
 export function generateStep({
-    seed, biome, step, bounds, budget, roster = null, skeleton = DEFAULT_SKELETON,
+    seed, biome, step, bounds, budget, roster = null, terrains = '', skeleton = DEFAULT_SKELETON,
     elements, areas = DEFAULT_AREAS, require = null,
     // ⛓ R9 slice 12i: forwarded undefined to the seam — the solver owns the
     // default, and this is the hop `batch-seedling-acceptance` reaches through.
@@ -772,11 +847,13 @@ export function generateStep({
      * room whether the page names the size or not.
      */
     size = SEEDLING_DEFAULTS, fill = FILL_DENSE,
+    /** ⛓ seedling gen B3 — `null` (the default torch) or `'chest'`; it rides `defaults.goalClass`. */
+    goal = null,
 } = {}) {
     /** ⛔ REFUSED HERE TOO, BEFORE ANY SOLVE — a page that reached the model
      *  with a bad size would pay a carve to find out. */
     assertRoomSize(size, 'the Seedling page');
-    const defaults = { width: size.width, height: size.height };
+    const defaults = { width: size.width, height: size.height, ...(goal ? { goalClass: goal } : {}) };
     /**
      * ⛓ SLICE 5 OF THE CONSTRUCTIVE ARC — the room this ladder starts from,
      * validated ONCE here so step 0 and step k cannot disagree about it, and
@@ -829,7 +906,7 @@ export function generateStep({
      * learns whether it was restricted. ⛔ A second place that filtered the
      * roster would be a second answer to "what could this run draw from".
      */
-    const palette = restrictPalette(paletteFor(biome), roster);
+    const palette = restrictPalette(paletteWithTerrains(biome, terrains), roster);
     const b = assertBudget(budget ?? DEFAULT_BUDGET);
     if (!Number.isInteger(step) || step < 0) {
         fail(`watchGenerate: step must be a non-negative integer, got ${JSON.stringify(step)}. `
@@ -843,7 +920,7 @@ export function generateStep({
          */
         const seam = seedlingSeam({
             seed, items: palette.items ?? null, budget: b, skeleton: skelEffective,
-            elements, areas, require, defaults, dashMode,
+            elements, areas, require, defaults, dashMode, floodWalks: palette.floodWalks,
         });
         const { model } = seam;
         return Object.freeze({
@@ -853,6 +930,7 @@ export function generateStep({
             // ⛓ The restriction the palette above CARRIES — one derivation, so
             // the URL writer and the payload cannot disagree with the loop.
             roster: palette.roster ?? null,
+            terrains: terrainsSpelling(terrains),
             step,
             model,
             /**
@@ -891,6 +969,8 @@ export function generateStep({
              *  rather than off the reader's answer (one spelling per setting). */
             size: Object.freeze({ width: size.width, height: size.height }),
             fill,
+            /** ⛓ seedling gen B3 — the goal class ASKED (`null` = default), for the URL writer. */
+            goal,
             /** ⛓⛓ SLICE 5a (D1) — the three blocks, `null` when not asked. */
             elements: elementsBlockOf(model, seam.certification),
             areas: areas?.keys > 0
@@ -943,6 +1023,7 @@ export function generateStep({
         biome,
         palette,
         roster: palette.roster ?? null,
+        terrains: terrainsSpelling(terrains),
         step,
         model: out.model,
         record: out.record,
@@ -956,6 +1037,7 @@ export function generateStep({
         /** ⛓ ARC 5, SLICE 1 — see the step-0 branch. */
         size: Object.freeze({ width: size.width, height: size.height }),
         fill,
+        goal,
         /**
          * ⛓⛓ SLICE 5a (D1) — READ OFF `out.summary`, which is where
          * `generateSeedlingLevel` already puts the CLI's own three blocks. ⛔ A
@@ -1050,7 +1132,7 @@ export function applyDirective(state, spec, index) {
             + 'exactly one thing only because the rule is ladder → directives → edits. '
             + 'UNDO the edits, or download the payload first.');
     }
-    const palette = paletteFor(state.biome);
+    const palette = paletteWithTerrains(state.biome, state.terrains ?? '');
     const base = palette.templates.find((t) => t.name === spec?.template);
     if (!base) {
         fail(`watchGenerate: a directive names template ${JSON.stringify(spec?.template)}, `
@@ -1171,7 +1253,7 @@ export function applyDirective(state, spec, index) {
  * would be a second answer to *"what does this link mean"*.
  */
 export function generateWithDirectives({
-    seed, biome, step, bounds, budget, roster = null, directed = null,
+    seed, biome, step, bounds, budget, roster = null, terrains = '', directed = null,
     skeleton = DEFAULT_SKELETON, edits = null, size = SEEDLING_DEFAULTS, fill = FILL_DENSE,
     // ⛓ R9 slice 12i: forwarded undefined onto the LADDER it runs, so the CLI's
     // `--dash` reaches the same build whichever of the two arms it takes.
@@ -1185,7 +1267,7 @@ export function generateWithDirectives({
      * `carveCellRefusal`) rather than misreading them as terrain an earlier
      * template wrote.
      */
-    let state = generateStep({ seed, biome, step, bounds, budget, roster, skeleton, size, fill,
+    let state = generateStep({ seed, biome, step, bounds, budget, roster, terrains, skeleton, size, fill,
         dashMode });
     (directed ?? []).forEach((spec, i) => { state = applyDirective(state, spec, i); });
     /**
@@ -1263,7 +1345,7 @@ export function displayStaging(state) {
     return bootStaging({
         boot: state.model.boot(),
         items: state.palette.items ?? null,
-        pins: oracleFor(state).pinsFor(state.keptTemplates),
+        pins: oracleFor(state).pinsFor(state.keptTemplates, state.record),
     });
 }
 
@@ -1338,6 +1420,8 @@ export function agreementWithPayload(payload, state) {
      * unrestricted run has, so an OLD payload does not diverge here.
      */
     cmp('roster', payload.roster ?? null, state.roster ?? null);
+    /** ⛓ seedling-gen-terrains (C3) — an identity field, `''` on both sides when absent. */
+    cmp('terrains', terrainsSpelling(payload.terrains ?? ''), state.terrains ?? '');
     /**
      * ⛓⛓ ARC 5, SLICE 1 — **THE ROOM CONTRACT IS AN IDENTITY FIELD**, for the
      * roster's own reason: a payload built at 20x12 and reproduced at the

@@ -22,7 +22,10 @@ import {
 } from './savedQueueStore.js';
 import { hashRulesData, clearRulesHashCache } from '../shared/rulesHash.js';
 import { annotationsAreEmpty } from './blockAnnotations.js';
-import { CostDataManager } from './costDataManager.js';
+import { SeedlingPlayClock } from '../flashPanel/seedlingPlayClock.js';
+import {
+  CostDataManager, DEFAULT_REGION_COST, DEFAULT_LOCATION_COST,
+} from './costDataManager.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -398,7 +401,7 @@ describe('per-block mode — execution parks the right visit', () => {
     loopState._manualActionEntered = false;
     loopState.isProcessing = true;
     tick(loopState);
-    expect(activated).toContainEqual({ panelId: 'cqPanel' });
+    expect(activated).toContainEqual({ panelId: 'cqPanel', ensure: false });
   });
 
   it('does NOT park on the A#2 (playback) visit', () => {
@@ -453,6 +456,9 @@ function registerRecordSubstrate() {
     getPlaybackController: () => ({
       replayActions: (actions, opts) => { handles.replayCalls.push({ actions, opts }); return true; },
     }),
+    // The action labeller (actionQueue A8). Recordings no longer store a
+    // `label`, so this is how a useItem entry gets its item NAME.
+    describeAction: (entry) => (entry?.actionType === 'useItem' ? `Item${entry.actionId}` : ''),
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => (
     region === 'A' ? { substrate: 'rec_sub', label: 'Rec', manaEnabled: true } : null
@@ -697,7 +703,6 @@ describe('M3b — strict action gate (evaluateActionGate)', () => {
     expect(evalGate({ data: { fromReset: true } }).reason).toBe('fromReset');
     expect(evalGate({ eventName: 'system:locationCheck' }).reason).toBe('systemEvent');
     expect(evalGate({ data: { source: 'regionGraph-addToPath' } }).reason).toBe('planningSource');
-    expect(evalGate({ data: { source: 'loops-costGenerator' } }).reason).toBe('planningSource');
     expect(evalGate({ data: { source: 'procgenPlayer-start' } }).reason).toBe('planningSource');
     loopState._delegatedAction = { type: 'regionMove' };
     expect(evalGate().reason).toBe('queueExecution');
@@ -826,16 +831,16 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
 
     const before = gs.getCurrentMana();
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Performed', regionName: 'A' });
-    // Fallback locationCheck cost: exactly 100 at level 0.
-    expect(before - gs.getCurrentMana()).toBe(100);
+    // Fallback locationCheck cost: exactly DEFAULT_LOCATION_COST at level 0.
+    expect(before - gs.getCurrentMana()).toBe(DEFAULT_LOCATION_COST);
     const afterCheck = gs.getCurrentMana();
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
-    // Fallback explore (customAction) cost: 50, discounted by the XP the
-    // first charge awarded (xp-adjusted costs — same economy as the
-    // executor).
+    // Fallback explore (customAction) cost: DEFAULT_REGION_COST, discounted
+    // by the XP the first charge awarded (xp-adjusted costs — same economy as
+    // the executor).
     const exploreCharge = afterCheck - gs.getCurrentMana();
     expect(exploreCharge).toBeGreaterThan(0);
-    expect(exploreCharge).toBeLessThanOrEqual(50);
+    expect(exploreCharge).toBeLessThanOrEqual(DEFAULT_REGION_COST);
     // XP awarded 1:1 with the charge (same economy as the executor).
     expect(gs.getRegionXP('A').xp).toBeGreaterThan(0);
     expect(loopState._liveCaptureBuffer).toEqual([
@@ -845,8 +850,9 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
 
     const manaBeforeExit = gs.getCurrentMana();
     loopState._handleManualWake_regionMove({ targetRegion: 'B', oldRegion: 'A' });
-    // The departing move was charged on the wake (fallback regionMove 50,
-    // XP-discounted by the XP the observed actions accrued).
+    // The departing move was charged on the wake (fallback regionMove
+    // DEFAULT_REGION_COST, XP-discounted by the XP the observed actions
+    // accrued).
     expect(gs.getCurrentMana()).toBeLessThan(manaBeforeExit);
 
     // Interior rewritten to the observed actions (boundary moves intact).
@@ -874,7 +880,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     park('manual');
     const before = gs.getCurrentMana();
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Performed', regionName: 'A' });
-    expect(before - gs.getCurrentMana()).toBe(100);
+    expect(before - gs.getCurrentMana()).toBe(DEFAULT_LOCATION_COST);
     expect(loopState._liveCaptureBuffer).toEqual([]);
 
     loopState._handleManualWake_regionMove({ targetRegion: 'B', oldRegion: 'A' });
@@ -912,7 +918,9 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
   it('depletion mid-live-play triggers the loop reset and discards the capture', () => {
     park('record');
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
-    gs.currentMana = 60; // next check (100) depletes
+    // A pool the next check cannot cover, derived from the cost itself: the
+    // check is DEFAULT_LOCATION_COST at level 0 and the pool is 60% of it.
+    gs.currentMana = DEFAULT_LOCATION_COST * 0.6;
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Expensive', regionName: 'A' });
     // deductMana → manaChanged → _handleManualWake_mana → _resetLoop:
     // refilled, unparked, capture discarded.
@@ -939,7 +947,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     loopState.autoRestartQueue = true;
     park('record');
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
-    gs.currentMana = 60;
+    gs.currentMana = DEFAULT_LOCATION_COST * 0.6;
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Expensive', regionName: 'A' });
 
     expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
@@ -956,7 +964,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     loopState.autoRestartQueue = true;
     loopState._stepMode = true;
     park('record');
-    gs.currentMana = 60;
+    gs.currentMana = DEFAULT_LOCATION_COST * 0.6;
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Expensive', regionName: 'A' });
     expect(loopState.isProcessing).toBe(false);
 
@@ -1325,6 +1333,20 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.items['rec_sub/Food']).toEqual({ net: -2, min: -6 });
   });
 
+  it("names a LABEL-LESS item use through the substrate's describeAction", () => {
+    // A1/A8 stopped the converters writing `label` into recordings, so without
+    // the labeller the item key would be `rec_sub/null` and the whole use would
+    // be dropped. The stored entry is exactly what a converter emits today.
+    park();
+    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Item1', count: 4 });
+    handles.stash = makeStash({
+      actions: [{ substrate: 'rec_sub', actionType: 'useItem', actionId: 1, loops: 6, disabled: false }],
+    });
+    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
+
+    expect(savedEntry().annotations.items['rec_sub/Item1']).toEqual({ net: -2, min: -6 });
+  });
+
   it('a block that moved no economy stores no annotations object', () => {
     park();
     handles.stash = makeStash({ actions: [] });
@@ -1450,7 +1472,7 @@ describe('M4 — coarse substrates get an ACTIONS-LESS annotations entry', () =>
 // declared, NO takeLastRecording, and a playback controller shaped like the
 // real runner/bounce PlaybackProxy: walkTo (the M6 bot path) but NO
 // replayActions, by design.
-function registerSummarySubstrate({ regions = ['A'] } = {}) {
+function registerSummarySubstrate({ regions = ['A'], playClock = false, coarse = false, settlePlayClock = null } = {}) {
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); } catch { /* ignore */ }
   try { substrateRegistry.clear?.(); } catch { /* ignore */ }
@@ -1464,11 +1486,15 @@ function registerSummarySubstrate({ regions = ['A'] } = {}) {
       queueActions: ['regionMove', 'locationCheck'],
       executeVia: 'solver',
       manual: true, customQueues: false,
-      record: true, playback: true, instant: true, summaryRecording: true,
+      record: true, playback: true, instant: true,
+      // coarse: no summary recorder (and no fine recorder) → the COARSE capture shape (Seedling's)
+      ...(coarse ? {} : { summaryRecording: true }),
+      ...(playClock ? { playClock: true } : {}),
     },
     getPlaybackController: () => ({
       walkTo: (...args) => { handles.walkToCalls.push(args); return true; },
     }),
+    ...(settlePlayClock ? { settlePlayClock } : {}),
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => (
     regions.includes(region) ? { substrate: 'sum_sub', label: 'Summary', manaEnabled: true } : null
@@ -1748,6 +1774,531 @@ describe('M5 — the summary time drain', () => {
 
     loopState._discardActiveRecording();
     expect(loopState._summaryDrainSeconds).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// N3b — the play clock. A substrate that declares loopSupport.playClock
+// reports (substrate:playClock {region, running}) whether its page's clock
+// advances; a stopped clock suspends the drain and the recorded duration.
+// ---------------------------------------------------------------------------
+
+describe('N3b — the play clock gates the summary drain', () => {
+  let loopState, gs, bus, tick;
+
+  function setUp({ playClock = true, mode = 'record' } = {}) {
+    ({ loopState, gs, bus } = wire());
+    tick = makeTicker();
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: 3 } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, mode);
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+  }
+
+  const report = (region, running) => bus.publish('substrate:playClock', { region, running }, 'test');
+
+  beforeEach(() => {
+    resetSavedQueueStore();
+    clearRulesHashCache();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    loopState?.stopTimeDrain();
+    vi.useRealTimers();
+  });
+
+  it('a running clock is charged and counted', () => {
+    setUp();
+    expect(loopState.livePlayRegion()).toBe('A');
+    report('A', true);
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(loopState._summaryDrainSeconds).toBe(2);
+  });
+
+  it('a stopped clock charges nothing and the duration does not grow; running again resumes', () => {
+    setUp();
+    report('A', true);
+    vi.advanceTimersByTime(1000);
+    const before = gs.getCurrentMana();
+    expect(loopState._summaryDrainSeconds).toBe(1);
+
+    report('A', false);
+    vi.advanceTimersByTime(5000);
+    expect(gs.getCurrentMana()).toBe(before);
+    expect(loopState._summaryDrainSeconds).toBe(1);
+
+    report('A', true);
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(loopState._summaryDrainSeconds).toBe(3);
+  });
+
+  it('no report at all is charged (fail safe)', () => {
+    setUp();
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(3000);
+    expect(gs.getCurrentMana()).toBe(before - 9);
+    expect(loopState._summaryDrainSeconds).toBe(3);
+  });
+
+  it('a report for another region does not stop this one', () => {
+    setUp();
+    report('B', false);
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+  });
+
+  it('a region change drops the report, so a revisit is charged until the page speaks again', () => {
+    setUp();
+    report('A', false);
+    expect(loopState._playClock).toEqual({ region: 'A', running: false });
+
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B' }, 'test');
+    expect(loopState._playClock).toBeNull();
+
+    // A regionChanged INTO the reported region keeps it (the page's report
+    // may outrun the host's region event).
+    report('A', false);
+    bus.publish('gameState:regionChanged', { oldRegion: 'Menu', newRegion: 'A' }, 'test');
+    expect(loopState._playClock).toEqual({ region: 'A', running: false });
+  });
+
+  it('a substrate that did not opt in cannot stop its drain', () => {
+    setUp({ playClock: false });
+    report('A', false);
+    expect(loopState._playClock).toBeNull();
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+  });
+
+  it('malformed reports are ignored', () => {
+    setUp();
+    report('A', 'no');
+    report(null, false);
+    expect(loopState._playClock).toBeNull();
+  });
+
+  it('gates a bot-driven region the same way', () => {
+    setUp({ mode: 'bot' });
+    expect(loopState._botExecutedAction).not.toBeNull();
+    expect(loopState.livePlayRegion()).toBeNull();
+    const before = gs.getCurrentMana();
+
+    report('A', false);
+    vi.advanceTimersByTime(3000);
+    expect(gs.getCurrentMana()).toBe(before);
+
+    report('A', true);
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// N4 — a GAME-TIME play clock: a report carrying stats.gameSeconds is charged
+// per whole game second the page played, so a page playing at 2× costs the
+// same per region as one at 1× (the Noiz2sa bot speed setting).
+// ---------------------------------------------------------------------------
+
+describe('N4 — the game-time play clock charges per game second', () => {
+  let loopState, gs, bus, tick;
+
+  function setUp({ mode = 'record', rate = 3 } = {}) {
+    ({ loopState, gs, bus } = wire());
+    tick = makeTicker();
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock: true });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: rate } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, mode);
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+  }
+
+  const report = (region, running, gameSeconds, extra = {}) =>
+    bus.publish('substrate:playClock', { region, running, stats: { gameSeconds, ...extra } }, 'test');
+
+  /**
+   * A page playing `frames` game frames (62.5/s) at `speed` game frames per 16 ms: it reports at every whole game
+   * second and when it stops; the drain ticks once per wall second. → the mana spent.
+   */
+  function playVisit(frames, speed) {
+    const before = gs.getCurrentMana();
+    report('A', true, 0);
+    let played = 0, wallMs = 0, lastWhole = 0;
+    while (played < frames) {
+      played = Math.min(frames, played + speed);
+      const whole = Math.floor(played / 62.5);
+      if (whole !== lastWhole) { lastWhole = whole; report('A', true, played / 62.5); }
+      wallMs += 16;
+      if (wallMs >= 1000) { wallMs -= 1000; vi.advanceTimersByTime(1000); }
+    }
+    report('A', false, frames / 62.5);
+    return before - gs.getCurrentMana();
+  }
+
+  beforeEach(() => {
+    resetSavedQueueStore();
+    clearRulesHashCache();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    loopState?.stopTimeDrain();
+    vi.useRealTimers();
+  });
+
+  it('a tick charges the whole game seconds played since the last charge, not one wall second', () => {
+    setUp();
+    report('A', true, 0);
+    const before = gs.getCurrentMana();
+    report('A', true, 2.5); // 2.5 game seconds in one wall second (a page at 2.5×)
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(loopState._summaryDrainSeconds).toBe(2);
+    // no new whole game second → a tick charges nothing, running or not
+    vi.advanceTimersByTime(3000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+    report('A', true, 4.1);
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 12);
+    expect(loopState._summaryDrainSeconds).toBe(4);
+  });
+
+  it('the same play costs the same mana at 1×, 2× and 4× (floor of its game seconds)', () => {
+    const spent = [1, 2, 4].map((speed) => {
+      setUp();
+      return playVisit(1002, speed); // 16.032 game seconds
+    });
+    expect(spent).toEqual([48, 48, 48]);
+  });
+
+  it('a stopped clock settles at once: what it played is charged without waiting for a tick', () => {
+    setUp();
+    report('A', true, 0);
+    const before = gs.getCurrentMana();
+    report('A', false, 3.9);
+    expect(gs.getCurrentMana()).toBe(before - 9);
+    expect(loopState._summaryDrainSeconds).toBe(3);
+    vi.advanceTimersByTime(5000);
+    expect(gs.getCurrentMana()).toBe(before - 9);
+  });
+
+  it('a page counter that goes back (a new visit) starts the charged count over', () => {
+    setUp();
+    report('A', true, 0);
+    report('A', false, 5.2);
+    const before = gs.getCurrentMana();
+    report('A', true, 0);
+    report('A', false, 2.7);
+    expect(before - gs.getCurrentMana()).toBe(6);
+  });
+
+  it('a Record visit keeps whole game seconds as its duration and the last stats as playStats', () => {
+    setUp();
+    report('A', true, 0, { score: 0 });
+    report('A', true, 7.5, { score: 1200 });
+    vi.advanceTimersByTime(1000);
+    report('A', false, 9.25, { score: 1730, note: 'dropped' });
+    loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Loc1', regionName: 'A' });
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    const entry = getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'sum_sub', 'go', 0);
+    expect(entry.summary).toEqual({
+      durationSeconds: 9, checks: ['Loc1'], costedActions: [], playStats: { gameSeconds: 9.25, score: 1730 },
+    });
+  });
+
+  it('charges a bot-driven region per game second too', () => {
+    setUp({ mode: 'bot' });
+    expect(loopState._botExecutedAction).not.toBeNull();
+    const before = gs.getCurrentMana();
+    report('A', true, 0);
+    report('A', true, 4.2); // a bot at 4×
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 12);
+    report('A', false, 4.9);
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 12);
+  });
+
+  it('a report without gameSeconds is a wall-clock clock, exactly as before', () => {
+    setUp();
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { score: 5 } }, 'test');
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(2000);
+    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(loopState._playClock).toEqual({ region: 'A', running: true });
+  });
+});
+
+describe('loop-mode-bot — a COARSE region with a play clock drains by game seconds (⚖ Seedling)', () => {
+  let loopState, gs, bus, tick;
+
+  function setUp({ playClock = true } = {}) {
+    ({ loopState, gs, bus } = wire());
+    tick = makeTicker();
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock, coarse: true });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: 3 } }, locations: { Loc1: 7 } }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'bot');
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+  }
+  const report = (region, running, gameSeconds) =>
+    bus.publish('substrate:playClock', { region, running, stats: { gameSeconds } }, 'test');
+
+  beforeEach(() => { resetSavedQueueStore(); clearRulesHashCache(); vi.useFakeTimers(); });
+  afterEach(() => { loopState?.stopTimeDrain(); vi.useRealTimers(); });
+
+  it('the fixture is coarse and the Bot block engaged', () => {
+    setUp();
+    expect(loopState.getRegionCaptureShape('A')).toBe('coarse');
+    expect(loopState._botExecutedAction).not.toBeNull();
+  });
+
+  it('a bot-driven coarse region with a play clock is charged per game second', () => {
+    setUp();
+    const before = gs.getCurrentMana();
+    report('A', true, 0);
+    report('A', true, 4.2);
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 12);
+  });
+
+  it('a coarse region WITHOUT a play clock is never time-drained', () => {
+    setUp({ playClock: false });
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(5000);
+    expect(gs.getCurrentMana()).toBe(before);
+  });
+
+  it('its queue actions keep their own prices (only timeDrain is priced like a summary region)', () => {
+    setUp();
+    expect(loopState._calculateActionCost({ type: 'locationCheck', sourceRegion: 'A', locationName: 'Loc1' })).toBe(7);
+    expect(loopState._calculateActionCost({ type: 'timeDrain', sourceRegion: 'A' })).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ⛓ PLAY CLOCK TAIL (loops-play-clock-tail-charge) — a POLLED game clock (Seedling's: `SeedlingPlayClock`, read once a
+// wall second) whose visit ends on a REGION CHANGE while it still runs. N4's "same mana at 1×, 2× and 4×" pin above
+// ends every visit with a STOP report, which settles at once (Noiz2sa's shape: it reports every game second and on
+// every state change); it never ended a visit with the clock running, so the last reported-but-not-ticked seconds
+// and the never-reported ones (up to a wall second each: 4 game seconds apiece at 4×) were dropped unseen.
+// ---------------------------------------------------------------------------
+
+describe('play clock tail — a polled clock\'s visit is charged in full at its region change', () => {
+  const RATE = 3;
+  let loopState, gs, bus, clock;
+
+  /**
+   * A Bot block on coarse region A (Seedling's shape) walks A → B. The page's clock is the REAL `SeedlingPlayClock`
+   * polling a game whose `game_time` advances 30 × `speed` frames a wall second; the drain ticks once a wall second,
+   * the clock polls once a wall second `phaseMs` later. The visit plays `frames` game frames, then the game crosses
+   * (gameState moves to B and publishes the change). → {spent: mana, drained: the game seconds charged as time}.
+   */
+  function walk({ speed, frames, phaseMs, settle = true, holdMs = 0 }) {
+    ({ loopState, gs, bus } = wire());
+    let region = 'A';
+    let ms = 0;
+    let heldAt = null; // the game stops stepping here (a solver hold at the door), or null
+    const gameTime = () => Math.floor(((heldAt ?? ms) * 30 * speed) / 1000);
+    const game = { botStatus: () => JSON.stringify({ game_time: gameTime() }) };
+    clock = new SeedlingPlayClock({
+      eventBus: bus, getSurface: () => ({ transport: 'js' }), getGame: () => game, getRegion: () => region,
+      isLoopModeActive: () => true,
+    });
+    registerSummarySubstrate({
+      regions: ['A', 'B'], playClock: true, coarse: true,
+      settlePlayClock: settle ? (r) => clock.settle(r) : null,
+    });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'bot');
+    gs.setLoopModeActive(true); // the drain's interval starts here (t = 0)
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    makeTicker()(loopState);
+    expect(loopState._botExecutedAction?.destinationRegion).toBe('B');
+    const drained = [];
+    const charge = loopState._chargeLiveAction.bind(loopState);
+    loopState._chargeLiveAction = (action, n) => {
+      if (action?.type === 'timeDrain') drained.push(n ?? 1);
+      return charge(action, n);
+    };
+    const step = (n) => { for (let i = 0; i < n; i += 1) { ms += 1; vi.advanceTimersByTime(1); } };
+    step(phaseMs);
+    clock.start();
+    clock.sampleNow(); // the visit starts at the region's read (game_time = the frames played so far)
+    const startFrames = gameTime();
+    const before = gs.getCurrentMana();
+    while (gameTime() - startFrames < frames) step(1);
+    if (holdMs > 0) { heldAt = ms; step(holdMs); }
+    const drainedBeforeCrossing = drained.reduce((a, b) => a + b, 0);
+    // The crossing: gameState is in B, then publishes (the clock's own read of the change is the NEW visit's).
+    region = 'B';
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    const spentAtCrossing = before - gs.getCurrentMana();
+    step(3000); // nothing more is owed for A
+    clock.stop();
+    return {
+      spent: before - gs.getCurrentMana(), spentAtCrossing, drainedBeforeCrossing,
+      drained: drained.reduce((a, b) => a + b, 0),
+    };
+  }
+
+  beforeEach(() => { resetSavedQueueStore(); clearRulesHashCache(); vi.useFakeTimers(); });
+  afterEach(() => { clock?.stop(); loopState?.stopTimeDrain(); vi.useRealTimers(); });
+
+  it('the same play costs the same mana at 1×, 2× and 4×: the floor of its game seconds, wherever the ticks fell', () => {
+    const FRAMES = 550; // 18.33 game seconds (the generated-room walk measured 18.3–18.9)
+    for (const phaseMs of [1, 5, 250, 500, 995]) {
+      const runs = [1, 2, 4].map((speed) => walk({ speed, frames: FRAMES, phaseMs }));
+      expect(runs.map((r) => r.drained), `phase ${phaseMs} ms`).toEqual([18, 18, 18]);
+      expect(new Set(runs.map((r) => r.spent)).size, `phase ${phaseMs} ms: ${JSON.stringify(runs)}`).toBe(1);
+      // all of it by the crossing: the tail is charged AT the region change, not later
+      for (const r of runs) expect(r.spentAtCrossing).toBe(r.spent);
+    }
+  });
+
+  it('nothing is charged twice: a visit whose clock already settled gets no extra charge at the crossing', () => {
+    // The game holds at the door for 2.5 wall s before it crosses: the poll sees the clock stop and that report
+    // settles every whole second at once, so the crossing owes nothing — at every speed.
+    for (const speed of [1, 2, 4]) {
+      const r = walk({ speed, frames: 550, phaseMs: 5, holdMs: 2500 });
+      expect([r.drainedBeforeCrossing, r.drained], `${speed}×`).toEqual([18, 18]);
+    }
+  });
+
+  it('NO-OP without the hook: a live summary park (Noiz2sa / Cloudberry shape) leaving with reported, unticked play is charged as before', () => {
+    ({ loopState, gs, bus } = wire());
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock: true }); // summary, no settlePlayClock
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'manual');
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    makeTicker()(loopState);
+    expect(loopState.livePlayRegion()).toBe('A');
+    const settle = vi.spyOn(loopState, '_playClockSettler');
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 0 } }, 'test');
+    vi.advanceTimersByTime(1000);
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 2.5 } }, 'test');
+    const before = gs.getCurrentMana();
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    // The 2 reported-but-unticked seconds are dropped exactly as before this change: no hook, no settle.
+    expect(gs.getCurrentMana()).toBe(before);
+    expect(settle).toHaveBeenCalledWith('A');
+    expect(settle.mock.results.every((r) => r.value === null)).toBe(true);
+  });
+
+  it('the control: without the settle hook the tail is dropped (the measured under-charge)', () => {
+    // The drain ticks 5 ms BEFORE each poll: every report waits a whole wall second for its charge.
+    const r1 = walk({ speed: 1, frames: 550, phaseMs: 5, settle: false });
+    const r4 = walk({ speed: 4, frames: 550, phaseMs: 5, settle: false });
+    // 1×: the last tick took the report of a second earlier (17.0 s); 4×: of a wall second earlier (12.0 game s) —
+    // the in-app row's measured "drain 12 for 16.40 game s".
+    expect([r1.drained, r4.drained]).toEqual([17, 12]);
+  });
+});
+
+describe('N4 — summary Playback publishes loops:summaryApplied', () => {
+  it('after the spend, with the substrate and the whole summary (playStats included)', () => {
+    resetSavedQueueStore();
+    clearRulesHashCache();
+    const { loopState, gs, bus } = wire();
+    loopState.dispatcher = { publish: () => {}, publishToNextModule: () => {} };
+    const tick = makeTicker();
+    registerSummarySubstrate();
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: 2 } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    gs.setLoopModeActive(true);
+    const summary = { durationSeconds: 4, checks: [], costedActions: [], playStats: { gameSeconds: 4.5, score: 900 } };
+    saveQueue(hashRulesData(RULES_DATA), makeSummaryEntry({ summary }));
+    loopState.setBlockMode('A', 1, 'playback');
+    const seen = [];
+    bus.subscribe('loops:summaryApplied', (d) => seen.push({ ...d, mana: gs.getCurrentMana() }), 'test');
+    const before = gs.getCurrentMana();
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+    loopState.stopTimeDrain();
+    expect(seen).toEqual([{ region: 'A', substrate: 'sum_sub', summary, mana: before - 8 }]);
+  });
+});
+
+describe('bulletml N5 — every spend publishes loops:manaSpent', () => {
+  it('a summary Playback\'s replay price, with its region and substrate (what Noiz2sa trains from)', () => {
+    resetSavedQueueStore();
+    clearRulesHashCache();
+    const { loopState, gs, bus } = wire();
+    loopState.dispatcher = { publish: () => {}, publishToNextModule: () => {} };
+    const tick = makeTicker();
+    registerSummarySubstrate();
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: 2 } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    gs.setLoopModeActive(true);
+    const summary = { durationSeconds: 4, checks: [], costedActions: [], playStats: { gameSeconds: 4.5, score: 900 } };
+    saveQueue(hashRulesData(RULES_DATA), makeSummaryEntry({ summary }));
+    loopState.setBlockMode('A', 1, 'playback');
+    const seen = [];
+    bus.subscribe('loops:manaSpent', (d) => seen.push(d), 'test');
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+    loopState.stopTimeDrain();
+    expect(seen).toEqual([{ region: 'A', substrate: 'sum_sub', mana: 8 }]);
   });
 });
 
@@ -2927,5 +3478,103 @@ describe('M6 — Bot × Instant, the effect', () => {
     loopState.setBlockInstant('A', 1, true);
     tick(loopState);
     expect(handles.calls).toEqual(['walkTo']);
+  });
+});
+
+// ⛓ The text adventure's Bot (⚖ user 2026-10-18: "walkTo solver"; explore:
+// "the engine shows it"). A COARSE walkTo solver whose controller has
+// `perform` (act now) besides `walkTo` (queue for a clock), and which queues
+// explores. Only `perform` and `walkTo` are spied; the shape mirrors
+// TextAdventurePlaybackProxy.
+function registerPerformSolverSubstrate({ withPerform = true } = {}) {
+  try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
+  try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); } catch { /* ignore */ }
+  try { substrateRegistry.clear?.(); } catch { /* ignore */ }
+  const handles = { performCalls: [], walkToCalls: [] };
+  const controller = {
+    walkTo: (target) => { handles.walkToCalls.push(target); },
+    stop: () => {},
+  };
+  if (withPerform) controller.perform = (target) => { handles.performCalls.push(target); };
+  substrateRegistry.register?.({
+    id: 'perform_sub',
+    label: 'Perform',
+    panelComponentType: 'performPanel',
+    loadRegionEvent: 'perform:loadRegion',
+    getPlaybackController: () => controller,
+    loopSupport: {
+      queueActions: ['regionMove', 'locationCheck', 'explore'],
+      manual: true, customQueues: false,
+      record: true, playback: true, instant: true,
+      executeVia: 'solver',
+    },
+  });
+  centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => (
+    region === 'A' ? { substrate: 'perform_sub', label: 'Perform', manaEnabled: true } : null
+  ));
+  return handles;
+}
+
+describe('text adventure Bot — a coarse walkTo solver that PERFORMS', () => {
+  let loopState, gs, bus, tick;
+
+  // Queue: Menu→A, Loc1 (or an explore) in A, A→B. Cursor on index 1.
+  function setUp({ withPerform = true, explore = false } = {}) {
+    ({ loopState, gs, bus } = wire());
+    tick = makeTicker();
+    const handles = registerPerformSolverSubstrate({ withPerform });
+    loopState.setCostDataManager(botCosts({ locations: { Loc1: 7 } }));
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    if (explore) gs.addCustomAction('explore', {});
+    else gs.addLocationCheck('Loc1', 'A');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'bot');
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+    return handles;
+  }
+
+  beforeEach(() => {
+    resetSavedQueueStore();
+    clearRulesHashCache();
+  });
+
+  it('a check goes to `perform`, never the queueing `walkTo`, and parks until its event', () => {
+    const handles = setUp();
+    expect(handles.performCalls).toEqual([{ kind: 'location', name: 'Loc1' }]);
+    expect(handles.walkToCalls).toEqual([]);
+    expect(loopState._botExecutedAction?.locationName).toBe('Loc1');
+    const manaBefore = gs.getCurrentMana();
+
+    loopState._handleBotWake_locationCheck('Loc1');
+
+    expect(loopState.actionQueueManager.isCompleted(1)).toBe(true);
+    // Coarse: loops charges the completion (the substrate charged nothing).
+    expect(gs.getCurrentMana()).toBe(manaBefore - 7);
+  });
+
+  it('an explore is performed AND completed at once — the engine shows it, loops reveals', () => {
+    const handles = setUp({ explore: true });
+    expect(loopState.getActionQueue()[1]).toMatchObject({ type: 'customAction', actionName: 'explore' });
+    expect(handles.performCalls).toEqual([{ kind: 'explore', region: 'A' }]);
+    expect(loopState._botExecutedAction).toBeNull();
+    expect(loopState.actionQueueManager.isCompleted(1)).toBe(true);
+    // It never parked for live play.
+    expect(bus.events.some((e) => e.name === 'loopState:manualEntered')).toBe(false);
+  });
+
+  it('without `perform` an explore cannot engage: the block parks for live play, not the timer', () => {
+    const handles = setUp({ withPerform: false, explore: true });
+    expect(handles.walkToCalls).toEqual([]);
+    expect(loopState.actionQueueManager.isCompleted(1)).toBe(false);
+    expect(loopState._manualActionEntered).toBe(true);
+  });
+
+  it('without `perform` a check still goes to `walkTo` (jta, bounce, runner unchanged)', () => {
+    const handles = setUp({ withPerform: false });
+    expect(handles.walkToCalls).toEqual([{ kind: 'location', name: 'Loc1' }]);
   });
 });

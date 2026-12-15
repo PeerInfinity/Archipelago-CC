@@ -1,7 +1,7 @@
 /**
  * ── R8 ACCEPTANCE — the rung's own gates, as DATA ─────────────────────
  *
- * R8 is THE LIVE SOLVER BOT (kickoff `NewDocs/plans/seedling-bot-r8-opus-kickoff.md`).
+ * R8 is THE LIVE SOLVER BOT (the R8 kickoff).
  * This module carries the rung's predictions and ledgers in the shape R6/R7
  * established: a prediction is committed BEFORE the change it gates, its
  * outcome is recorded BESIDE it and never over it, and every ledger in here
@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { LIVE_GEOMETRY_KEYS } from './levelWorld.js';
+import { KILLLOCK_BODIES, KILLLOCK_SWITCHED_CHASERS } from './killLockBodies.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -129,6 +131,17 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
          * written. Two slices running, two additions caught — a re-derived
          * tally is worth more than a list somebody remembers to edit.
          */
+        /**
+         * ⛓ ADDED BY U12-swim D1: `stepPullsNow`'s embed refusal asks whether a
+         * push left the player's box in a solid — ONE read, only on a tick a pull
+         * moved the player, and nothing in it moves the geometry.
+         */
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepPullsNow embed refusal',
+            addedBy: 'U12-swim D1', action: 'brand',
+            why: 'a read and not a step: `collidesSolid` on the pushed box, once per pushed '
+                + 'tick, so the bag is built where it is used and normalised there.',
+        }),
         Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepArrowTrapsNow',
             addedBy: 'R8 slice 3', action: 'brand+hoist',
@@ -167,6 +180,14 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
          * slice in a row this has happened to (trap 89). A re-derived tally
          * keeps being worth more than a list somebody remembers to edit.
          */
+        // ⛓ U15-swim D2: the turret forecast, the chaser forecast's shape exactly.
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'spitForecastNow',
+            addedBy: 'U15-swim D2', action: 'brand',
+            why: 'the spit forecast\'s blast-cover bag — hoisted once per FORECAST, for '
+                + '`chaserForecastNow`\'s reason: the previewed world is frozen at this '
+                + 'tick\'s geometry, so a per-tick rebuild would read nothing new.',
+        }),
         Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'chaserForecastNow',
             addedBy: 'R9 slice 12', action: 'brand',
@@ -206,6 +227,17 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
         Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepBlastsNow',
             action: 'brand', why: 'already hoisted above the blast loop; branded',
+        }),
+        // ⛓ seedling-fidelity-bosskills D2: the King of Fire's balls, the spits' shape one family over.
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepLavaBallsNow',
+            action: 'brand', why: 'hoisted above the ball loop (a ball moves nothing the bag holds); branded',
+        }),
+        // ⛓ U15-swim D1: the turret spits, the blasts' shape one family over.
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepSpitsNow',
+            action: 'brand', why: 'hoisted above the spit loop (a spit moves nothing the bag '
+                + 'holds); branded',
         }),
         Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'stepWandShotsNow',
@@ -265,6 +297,25 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
          * found it BY NAME the first run after it landed — the assertion
          * doing for slice 2 exactly what it did for slice 1's bridge bag.
          */
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'bobBoss arena step',
+            addedBy: 'swim U5', action: 'already',
+            why: 'the L32 encounter steps the boss (its chase and its sword lines) against '
+                + 'ONE bag built once per arena tick, normalised at the site — written after '
+                + 'the batch, in the batch\'s own shape (`bobBossFight.js`, swim U5).',
+        }),
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'advance BobBoss arm',
+            addedBy: 'swim U5', action: 'already',
+            why: '`advance`\'s BobBoss arm asks the live geometry once for the frame\'s '
+                + 'boss step and its player-hit tests, normalised at the site (swim U5).',
+        }),
+        Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'freezeForecast getter',
+            addedBy: 'fidelity FROZENPRESS D1', action: 'already',
+            why: '`freezeForecastNow` steps copies of the blasts in flight one tick with `stepBlastsNow`\'s own '
+                + 'context, so it builds the same bag the same way, normalised at the site.',
+        }),
         Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'liveGeometryOpts getter',
             addedBy: 'R8 slice 2', action: 'brand',
@@ -373,6 +424,11 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
         dropped: Object.freeze([
             'openMagicalLocks', 'turrets', 'bosses', 'shieldBosses',
             'finalDoors', 'fallenRocks',
+            // ⛓ fidelity BEAMTOWER D1: the drifting tower — the planner reads its PLACEMENT (null OFF anyway); the
+            // run's own sweep (and so every preview) reads the drift.
+            'beamTowers',
+            // ⛓ seedling-fidelity-bosskills D2: the King of Fire's body — the planner reads its PLACEMENT (null OFF).
+            'lavaBosses',
         ]),
         suppliedAndDropped: Object.freeze(['turrets', 'bosses']),
         why: 'PRESERVED EXACTLY — forwarding the six would re-route the planner and no '
@@ -725,6 +781,23 @@ export const R8_ENEMY_BRIDGE = Object.freeze({
                 + 'own slice (⚖ 65 (c)/(d)).',
         }),
         /**
+         * ⛓⛓⛓ R9 SLICE L16 — the eighteenth room, and the FIRST campaign segment
+         * that WALKS a bridged trap room: L16's roster is STEPPED now (D3, the
+         * static sandtraps stand outside every lane), so its seven bobs chase
+         * the walk and the walk meets them. Sealed from the committed tape: 36
+         * landed presses; `bob@48,96` knocked into the water (t=106),
+         * `bob@192,80` and `bob@208,32` into pits (t=182, t=229), `bob@224,96`
+         * killed by a press during the weigh's armed idle span (t=451); three
+         * survive; the player is never hit. L18 holds no `bob`.
+         */
+        Object.freeze({
+            name: 'r9-solve-16', levels: Object.freeze([16]), bobs: 7, ticks: 625,
+            addedBy: 'R9 slice L16 (the rope pull; the L16 crossing)',
+            why: '⛓ THE EXPOSURE IS THE WALK. The leg is L16 → L18 and it crosses the whole '
+                + 'of L16 — the rope, the lanes, the block and the lock — with the room\'s '
+                + 'seven bobs stepped and chasing. The LEVELS are [16]: L18 holds no bob.',
+        }),
+        /**
          * ⛓⛓⛓ R9 SLICE 12c — **THE SEVENTH SLICE RUNNING** (trap 89). The guard
          * named it by name on the first unfiltered run after the tape landed, and
          * it is the SECOND thing this slice learned from a check it did not write.
@@ -788,6 +861,673 @@ export const R8_ENEMY_BRIDGE = Object.freeze({
                 + 'bobs in the SAME room — the pair is a pair precisely because the '
                 + 'exposure claim does not move and the OUTCOME does.',
         }),
+        /**
+         * ⛓⛓⛓ U7-swim — THE PUNCHER'S WITNESSES, written before the roster
+         * measured them. `bobs` counts the bridged bodies in the room (L12 holds
+         * one puncher and nothing else that walks).
+         */
+        Object.freeze({
+            name: 'u7-puncher-punch', levels: Object.freeze([12]), bobs: 1, ticks: 120,
+            addedBy: 'U7-swim D2 (the punch witness)',
+            why: 'the puncher\'s chase and punch, driven: the player stands still two tiles '
+                + 'west of `puncher@416,256` with `noDamage` FALSE, and is punched twice '
+                + '(t 44, t 108) by the `r = 8` box at `punchForce` 5. None of the fourteen '
+                + 'tapes that enter a puncher room retires `noDamage`, so this is the first '
+                + 'tape on the roster the puncher can move at all.',
+        }),
+        Object.freeze({
+            name: 'u7-puncher-kill', levels: Object.freeze([12]), bobs: 1, ticks: 128,
+            addedBy: 'U7-swim D3 (the kill witness)',
+            why: 'the puncher\'s death, driven: the same boot with a sword, three landed '
+                + 'presses (t 15, 46, 77) with no knockback on any (an empty override), the '
+                + 'kill at t 78 and the removal 42 ticks later — and zero punches, because '
+                + 'every wind-up ends inside the puncher\'s own i-frame.',
+        }),
+        /**
+         * ⛓⛓⛓ U9-swim — `Player.shieldBump`'s WITNESSES, written before the
+         * roster measured them. No committed tape holds the shield in a room
+         * with a stepped body, so these grant it through the seam and retire
+         * `noDamage`. L4 holds one bob; L12 one puncher.
+         */
+        Object.freeze({
+            name: 'u9-shield-bob-shove', levels: Object.freeze([4]), bobs: 1, ticks: 60,
+            addedBy: 'U9-swim D2(a) (the shove witness)',
+            why: 'a shielded player walks DOWN into `bob@64,64`: `Player.shieldBump` throws the '
+                + 'bob back by `shieldForce` 5 each tick the moving shield\'s box touches it, '
+                + 'and the contact that follows knocks the player north.',
+        }),
+        Object.freeze({
+            name: 'u9-shield-puncher', levels: Object.freeze([12]), bobs: 1, ticks: 60,
+            addedBy: 'U9-swim D2(b) (the empty-override witness)',
+            why: 'a shielded player walks EAST into `puncher@416,256`: the shield touches it '
+                + 'and it does not move (`Puncher.knockback` is an empty override); the '
+                + 'contact and the punch follow.',
+        }),
+        Object.freeze({
+            name: 'u9-shield-bob-standing', levels: Object.freeze([4]), bobs: 1, ticks: 100,
+            addedBy: 'U9-swim D2(c) (the standing-gate witness)',
+            why: 'a shielded player STANDS while `bob@64,64` sits on the shield\'s box: '
+                + '`v.length > 0` is false, so nothing is shoved until the contact lands.',
+        }),
+        /**
+         * ⛓⛓⛓ U10-swim D2 — THE GAME WITNESS FOR PRICING THE PUNCH BY THE
+         * FORECAST rather than the static pad: an admitted stance and its
+         * positive control, both in L12's one-puncher room.
+         */
+        Object.freeze({
+            name: 'u10-puncher-dwell', levels: Object.freeze([12]), bobs: 1, ticks: 200,
+            addedBy: 'U10-swim D2 (the admitted dwell)',
+            why: 'a stance the forecast ADMITS and the static pad refuses: (392,280) inside '
+                + '`puncher@416,256`\'s leash, held for 200 ticks on the kill arm\'s own '
+                + 'preview keys — three presses land (t 14, 47, 80), the puncher is removed, '
+                + 'and the player takes ZERO hits, punch or contact.',
+        }),
+        Object.freeze({
+            name: 'u10-puncher-dwell-refused', levels: Object.freeze([12]), bobs: 1, ticks: 34,
+            addedBy: 'U10-swim D2 (the positive control)',
+            why: 'a stance the forecast REFUSES by the punch: (400,248), where the forecast '
+                + 'names the punch at t 34 and the game lands it there (`hits` 1).',
+        }),
+        /**
+         * ⛓⛓⛓ U11-swim D2 — THE FACING DURING A KNOCKBACK'S I-FRAME: a press
+         * on the tick after a hit swings the way the hit found the player
+         * (`sprites()` pins `direction` to the parked `directionFace`).
+         */
+        Object.freeze({
+            name: 'u11-facing-knockback', levels: Object.freeze([4]), bobs: 1, ticks: 80,
+            addedBy: 'U11-swim D2 (the stream-visible facing witness)',
+            why: '`bob@64,64`\'s contact at t 20 knocks the player north; the press at t 21 '
+                + 'swings DOWN (the parked facing) and lands, so the bob\'s second contact '
+                + '(t 44 under a facing derived from `v`) never comes.',
+        }),
+        Object.freeze({
+            name: 'u11-facing-puncher', levels: Object.freeze([12]), bobs: 1, ticks: 50,
+            addedBy: 'U11-swim D2 (U10\'s control, extended past the punch)',
+            why: 'the punch at t 34 parks the facing EAST and the press at t 35 lands on '
+                + '`puncher@416,256` (`hits` 2 from t 36); the player stream is the same '
+                + 'under either facing, the puncher\'s `hits` is the observable.',
+        }),
+        /**
+         * ⛓⛓⛓ U11-swim D3 — THE DARK SHIELD'S `shieldBump` HIT: `Enemy.hit(5, p,
+         * darkShieldDamage, "Shield")` on a body outside its own i-frame, and the
+         * `hitByDarkStuff` latch it sets.
+         */
+        Object.freeze({
+            name: 'u11-dark-shield-bob', levels: Object.freeze([4]), bobs: 1, ticks: 58,
+            addedBy: 'U11-swim D3 (the hit and its latch)',
+            why: 'the dark shield HITS `bob@64,64` on t 16 (0.5, a 30-tick i-frame, a shove) '
+                + 'and the press on t 19 lands THROUGH that i-frame on the latch; the bob comes '
+                + 'back and contacts the player on t 57.',
+        }),
+        Object.freeze({
+            name: 'u11-dark-shield-puncher', levels: Object.freeze([12]), bobs: 1, ticks: 60,
+            addedBy: 'U11-swim D3 (a hit with no shove)',
+            why: 'the dark shield HITS `puncher@416,256` on t 13 (0.5, a 30-tick i-frame) and '
+                + 'its empty `knockback` moves nothing; inside the i-frame the player walks '
+                + 'through it untouched.',
+        }),
+        /**
+         * ⛓⛓⛓ U12-swim D1 — `Pull.update`'s witnesses. Exposed because L12 holds
+         * the bridged `puncher@416,256`; the funnel is a sealed room away from it,
+         * so the bridge moves nothing here — the walks are the current's.
+         */
+        Object.freeze({
+            name: 'u12-pull-carry', levels: Object.freeze([12]), bobs: 1, ticks: 100,
+            addedBy: 'U12-swim D1 (the current carries a standing player into the pit)',
+            why: 'booted on `pull@576,640` and standing: 1 px/tick south, 2 px on t 7-8 and '
+                + 't 21-22, the pit edge on t 35, the swap to L21 on t 55; the puncher never '
+                + 'leaves its cell.',
+        }),
+        Object.freeze({
+            name: 'u12-pull-cross', levels: Object.freeze([12]), bobs: 1, ticks: 100,
+            addedBy: 'U12-swim D1 (a walk across a current)',
+            why: 'walking north on `pull@560,720`\'s column, the box drifts east 1 px/tick (2 '
+                + 'where it straddles two cells) into column 36 and the pit, the swap on t 34; '
+                + 'the puncher never leaves its cell.',
+        }),
+        /**
+         * ⛓⛓⛓ R1-swim D1 — THE DARK SUIT'S RETALIATION: `Player.hit(e, …)` calls
+         * `e.hit(darkSuitForce 1, playerPoint, darkSuitDamage 1, "Suit")` on the
+         * attacker inside its gate.
+         */
+        Object.freeze({
+            name: 'r1-dark-suit-bob', levels: Object.freeze([4]), bobs: 1, ticks: 75,
+            addedBy: 'R1-swim D1 (the retaliation and the i-frame it opens)',
+            why: '`bob@64,64`\'s contact on t 20 is retaliated (bob `hits` 1, a 30-tick '
+                + 'i-frame, a shove of 1); `Enemy.hitPlayer` is gated on the bob\'s own '
+                + '`hitsTimer`, so its second contact lands on t 50, not t 44.',
+        }),
+        /**
+         * ⛓⛓⛓ R1-swim D2 — THE DARK STUFF'S KILL: `startDeath("Suit")` and
+         * `startDeath("Shield")` on a bob, through the one kill staging.
+         */
+        Object.freeze({
+            name: 'r1-dark-suit-kill', levels: Object.freeze([4]), bobs: 1, ticks: 135,
+            addedBy: 'R1-swim D2 (the suit\'s kill)',
+            why: 'three retaliated contacts (t 20 / 50 / 87, `hits_max` 4); the third KILLS '
+                + '`bob@64,64` (`startDeath("Suit")`), which leaves the world on t 123.',
+        }),
+        Object.freeze({
+            name: 'r1-dark-shield-kill', levels: Object.freeze([22]), bobs: 1, ticks: 520,
+            addedBy: 'R1-swim D2 (the dark shield\'s kill)',
+            why: 'six dark-shield hits on `bob@96,144`, 0.5 each; the sixth (t 476) KILLS it '
+                + '(`startDeath("Shield")`), and it leaves the world on t 512. The player is '
+                + 'never hit.',
+        }),
+        /**
+         * ⛓⛓⛓ U14-swim D2/D3 — THE CAMPAIGN GROWS THROUGH L12 AND L22, written
+         * before the roster measured them (`campaignBridgeCoverageFindings` named
+         * all four at the declaration). Each retires `noDamage` and its stream
+         * enters a room holding a bridged body: L12's `puncher@416,256`, L22's
+         * `bob@96,144`. Two are exposed at their ARRIVAL only, the
+         * `r8-solve-3`/`r9-solve-13` shape.
+         */
+        Object.freeze({
+            name: 'r9-solve-0-v3', levels: Object.freeze([12]), bobs: 1, ticks: 299,
+            addedBy: 'U14-swim D2 (route step 23, L0 -> L12)',
+            why: 'the moonrock visit; the walk ARRIVES in L12 on its last tick and never walks it.',
+        }),
+        Object.freeze({
+            // ⛓ WATCHERFLIP re-recorded it 2,419 -> 2,364 t (the silent L12
+            // watcher's held square released); the same room, the same pit.
+            name: 'r9-solve-12', levels: Object.freeze([12]), bobs: 1, ticks: 2364,
+            addedBy: 'U14-swim D2 (route step 24, L12 -> L21 by the pit)',
+            why: 'the puncher room walked to its pit (U12\'s funnel); the game took no hit.',
+        }),
+        Object.freeze({
+            name: 'r9-solve-21', levels: Object.freeze([22]), bobs: 1, ticks: 26,
+            addedBy: 'U14-swim D2 (route step 25, L21 -> L22)',
+            why: 'the walk ARRIVES in L22 on its last tick and never walks it.',
+        }),
+        Object.freeze({
+            name: 'r9-solve-22', levels: Object.freeze([22]), bobs: 1, ticks: 89,
+            addedBy: 'U14-swim D2 (route step 26, L22 -> L29)',
+            why: 'L22 walked to `teleporter@192,64` past `bob@96,144`; the game took no hit.',
+        }),
+        /**
+         * ⛓⛓⛓ R2-swim D1 — THE WALLFLYER'S WITNESSES, in L22 (which holds
+         * `bob@96,144`), declared in the commit that wrote them. Both retire
+         * `noDamage`; the bob never reaches the player inside their 60 ticks.
+         */
+        Object.freeze({
+            name: 'r2-wallflyer-contact', levels: Object.freeze([22]), bobs: 1, ticks: 60,
+            addedBy: 'R2-swim D1 (the wallflyer\'s contact)',
+            why: '`wallflyer@48,112` launches on t 1 and hits the standing player on t 8.',
+        }),
+        Object.freeze({
+            name: 'r2-wallflyer-suit', levels: Object.freeze([22]), bobs: 1, ticks: 60,
+            addedBy: 'R2-swim D1 (the dark suit into a wallflyer)',
+            why: 'the t 8 contact retaliates into `wallflyer@48,112`, which reverses.',
+        }),
+        /**
+         * ⛓⛓⛓ R2-swim D3(c) — L5's three bobs drown chasing the swimming player
+         * (t 39 / 111 / 173), and the third REMOVAL (t 183) opens the kill lock.
+         */
+        Object.freeze({
+            name: 'r2-terrain-killlock', levels: Object.freeze([5, 6]), bobs: 3, ticks: 320,
+            addedBy: 'R2-swim D3(c) (a terrain death opens a kill lock)',
+            why: 'all three bobs drown; the lock opens 101 steps after the last removal and the '
+                + 'player crosses to L6 on t 285.',
+        }),
+        /**
+         * ⛓⛓⛓ R4-swim D2 — L40's bobs beside the IceTurret, damage on: the
+         * two nearest chase the standing player and fall into the room's pits.
+         */
+        Object.freeze({
+            name: 'r4-iceturret-bobs', levels: Object.freeze([40]), bobs: 2, ticks: 150,
+            addedBy: 'R4-swim D2 (a bridged chaser beside the IceTurret)',
+            why: '`bob@352,448` and `bob@352,416` fall into pits on t 53 and t 67; the turret '
+                + 'fires on t 4, 49, 94 and 139.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity F1 — L5's kill lock, asked of the game with a
+         * walk that stands on the lock before both readings.
+         */
+        Object.freeze({
+            name: 'f1-l5-lock-removal', levels: Object.freeze([5, 6]), bobs: 3, ticks: 380,
+            addedBy: 'Seedling fidelity F1 D1c (the kill lock opens on the removal)',
+            why: '`r8-solve-5`\'s three bobs die to the arrows (t 124, 127, 166); the last leaves '
+                + 'the world on t 201 and the player, on the lock from t 261, crosses to L6 on t 303.',
+        }),
+        Object.freeze({
+            name: 'f1-l5-open-lock-bait', levels: Object.freeze([5]), bobs: 3, ticks: 437,
+            addedBy: 'Seedling fidelity F1 D2 (the open-lock arrival\'s walk to its refusal)',
+            why: 'with `{5,0}` already set the solver baits two bobs and holds the button: '
+                + '`bob@16,64` drowns (t 48), the arrows kill `bob@48,80` (t 182), and `bob@16,80` '
+                + 'survives with two hits in column 3, out of every lane.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity F6 (I01) — L17 booted in the chain-end state,
+         * `{17,29}` carried: the room's three bobs wake on the walk.
+         */
+        Object.freeze({
+            name: 'f6-l17-reentry', levels: Object.freeze([17]), bobs: 3, ticks: 60,
+            addedBy: 'Seedling fidelity F6 D1 (a game-written out-of-band clear is inert at build)',
+            why: 'booted at the L16 arrival among `bob@96,32`, `bob@112,80` and `bob@80,64`; '
+                + 'the walk right, up and left takes no hit and kills nothing.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity F7 (D-A) — L16 re-entered in the chain-end
+         * state, `{16,0}` carried: the rope is pulled at build and the three
+         * arrow traps stay silent; the room's seven bobs are the exposure.
+         */
+        Object.freeze({
+            name: 'f7-l16-reentry', levels: Object.freeze([16]), bobs: 7, ticks: 60,
+            addedBy: 'Seedling fidelity F7 D2 (a pulled rope re-publishes its group at build)',
+            why: 'booted at the L17 return arrival (112,48) in the lane of `arrowtrap@112,32`; it '
+                + 'stands 30 t and walks left 30 t under the silent traps, takes no hit and kills nothing.',
+        }),
+        Object.freeze({
+            name: 'f7-l16-walkin', levels: Object.freeze([16, 17]), bobs: 10, ticks: 60,
+            addedBy: 'Seedling fidelity F7 D2 (the order arm: the publish is visible on the arrival frame)',
+            why: 'booted in L17 beside `stairsup@32,48` among its three bobs, it steps onto the stairs '
+                + 'and stands in L16\'s arrival lane among seven; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity BURN — route step 93's own plan: L24 holds no
+         * enemy, and the walk's last tick is L12's arrival, where
+         * `puncher@416,256` is the room's chaser.
+         */
+        Object.freeze({
+            name: 'burn-l24-reach-exit', levels: Object.freeze([12]), bobs: 1, ticks: 124,
+            addedBy: 'Seedling fidelity BURN D2 (a burnable tree as a reach-exit obstacle)',
+            why: 'burns `burnabletree@32,128` in L24 and walks onto `teleporter@32,144`; the '
+                + 'crossing\'s last tick is the L12 arrival (40,704), far from the puncher; no hit, '
+                + 'no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity SLOTS — four more walks of the same L24 leg, each
+         * ending as BURN's does on L12's arrival, where `puncher@416,256` is the
+         * room's chaser: Fire received before the sword (the model's witness and
+         * the solver's), and BURN's own plan cut mid-burn and after the burn.
+         */
+        Object.freeze({
+            name: 'slots-l24-fire-first', levels: Object.freeze([12]), bobs: 1, ticks: 164,
+            addedBy: 'Seedling fidelity SLOTS (the slot array in arrival order; BURN\'s residues)',
+            why: 'Fire first ([1, 0]): its one X press, with slot 0, burns the tree and the walk ends on the L12 arrival (40,704), far from the puncher; no hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'slots-l24-burn-fire-first', levels: Object.freeze([12]), bobs: 1, ticks: 125,
+            addedBy: 'Seedling fidelity SLOTS (the slot array in arrival order; BURN\'s residues)',
+            why: 'the solver\'s plan from the Fire-first order (an idle tick, the sword\'s slot 1, Fire\'s 0, the sword\'s 1); it ends on the L12 arrival, far from the puncher; no hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'slots-l24-burn-cut-80', levels: Object.freeze([12]), bobs: 1, ticks: 115,
+            addedBy: 'Seedling fidelity SLOTS (the slot array in arrival order; BURN\'s residues)',
+            why: 'BURN\'s plan cut mid-burn and continued (the sword\'s slot, the burn waited out); it ends on the L12 arrival, far from the puncher; no hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'slots-l24-burn-cut-110', levels: Object.freeze([12]), bobs: 1, ticks: 121,
+            addedBy: 'Seedling fidelity SLOTS (the slot array in arrival order; BURN\'s residues)',
+            why: 'BURN\'s plan cut with Fire\'s slot selected and continued (the sword\'s slot first); it ends on the L12 arrival, far from the puncher; no hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'slots-l24-burn-fencepost', levels: Object.freeze([12]), bobs: 1, ticks: 115,
+            addedBy: 'Seedling fidelity SLOTS (the slot array in arrival order; BURN\'s residues)',
+            why: 'cut-80 with its walk one tick earlier (blocked by the still-solid tree on t104); it ends on the L12 arrival, far from the puncher; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity PROXIMITY — route step 57's witness ends on the
+         * L22 arrival, where `bob@96,144` is the room's chaser.
+         */
+        Object.freeze({
+            name: 'prox-l29-key-return', levels: Object.freeze([22]), bobs: 1, ticks: 596,
+            addedBy: 'Seedling fidelity PROXIMITY D2 (the trap button skirted out and back)',
+            why: 'skirts `button@112,128` north and back, collects the Boss Key and walks onto '
+                + '`teleporter@0,224`; the crossing\'s last tick is the L22 arrival (184,72); no hit, '
+                + 'no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity PROXIMITY — the two L40 turret witnesses stand in
+         * the turret's corridor; L40's chasers (twelve bobs, two punchers) are
+         * rooms away and none reaches the walk.
+         */
+        Object.freeze({
+            name: 'prox-l40-turret-volley', levels: Object.freeze([40]), bobs: 14, ticks: 120,
+            addedBy: 'Seedling fidelity PROXIMITY D3 (an ice turret\'s range is a volley, not a wall)',
+            why: 'walks down `iceturret@472,400`\'s corridor from (488,464) and rests; one blast '
+                + 'lands on t103 (a freeze and a hit, source `blast`); no chaser hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'prox-l40-turret-contact', levels: Object.freeze([40]), bobs: 14, ticks: 48,
+            addedBy: 'Seedling fidelity PROXIMITY D3 (the live ice turret\'s contact, billed)',
+            why: 'walks down into `iceturret@472,400`\'s 32x32 body from (496,384); the contact '
+                + 'lands on t20 (source `iceturret`); no chaser hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity L14 — the swordless crossing the DETOUR rung
+         * found: route D's live L13 → L14 arrival, six bobs, no weapon.
+         */
+        Object.freeze({
+            name: 'l14-swordless-detour', levels: Object.freeze([14]), bobs: 6, ticks: 173,
+            addedBy: 'Seedling fidelity L14 (the DETOUR rung: a longer corridor the bobs cannot close on)',
+            why: 'from (160,64) the corridor bends through (120,40) and (104,24), over the pack, '
+                + 'onto `stairsdown@32,64`; it takes no hit, kills nothing, and crosses on t 173.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity CANCROSS — the oracle's door-built L16 → L17 witness (Sword,
+         * `dashMode: 'none'`), game-recorded: the room's bobs are the exposure.
+         */
+        Object.freeze({
+            name: 'cancross-l16-sword-none', levels: Object.freeze([16, 17]), bobs: 5, ticks: 206,
+            addedBy: 'Seedling fidelity CANCROSS D3 (a canCross witness, recorded on the game)',
+            why: 'from the L15 door (32,64) it pulls `rope@32,16` and walks onto `stairsdown@112,64` '
+                + 'with no dash, its last tick the L17 arrival; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity DASH — the L16 → L17 `all` plan the solver derives under the
+         * game's dash window (`combatVerbs.DASH_WINDOW_ROSTER_WIDE` on), game-recorded.
+         */
+        Object.freeze({
+            name: 'dash-l16-sword-all', levels: Object.freeze([16, 17]), bobs: 5, ticks: 117,
+            addedBy: 'Seedling fidelity DASH D2 (a dash buys four hit tests)',
+            why: 'breaks the two rocks, pulls `rope@32,16` and walks onto `stairsdown@112,64` '
+                + 'with eleven dash presses, its last tick the L17 arrival; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity RETURN — L15 re-entered from L16 on the way
+         * back: the walk-in's first ticks are in L16 among its seven bobs, and
+         * the Conch crossing ends in L14 among its six.
+         */
+        Object.freeze({
+            name: 'return-l15-walkin', levels: Object.freeze([16]), bobs: 7, ticks: 60,
+            addedBy: 'Seedling fidelity RETURN D1 (the game rebuilds L15\'s tSet-0 lock closed)',
+            why: 'booted in L16 at (32,64) beside `stairsup@16,64`, it is in L15 by t7 and presses '
+                + 'left into the closed lock; no hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'return-l15-conch', levels: Object.freeze([14]), bobs: 6, ticks: 222,
+            addedBy: 'Seedling fidelity RETURN D2 (with the Conch the return arrival swims round the lock)',
+            why: 'from the L16 return arrival (144,32) it swims the water round `lock@128,48` and '
+                + 'takes `stairsup@32,64`; its last tick is the L14 arrival; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity ROBUST — D2's one idle tick and D3's Conch, the
+         * two crossings the PULL rung's later-lane probe made solvable.
+         */
+        Object.freeze({
+            name: 'robust-l16-sword-idle1', levels: Object.freeze([16, 17]), bobs: 10, ticks: 220,
+            addedBy: 'Seedling fidelity ROBUST D2 (one idle tick no longer flips L16)',
+            why: 'one idle tick at the L15 door wakes the bobs; the corridor\'s first danger is '
+                + '`bob@48,96`, the probe finds `arrowtrap@96,32`\'s lane behind it, PULL silences '
+                + 'the lanes, and the walk reaches L17 among its three bobs. No hit, no kill.',
+        }),
+        Object.freeze({
+            name: 'robust-l16-l18-sword-conch', levels: Object.freeze([16]), bobs: 7, ticks: 797,
+            addedBy: 'Seedling fidelity ROBUST D3 (the Conch no longer loses L16 → L18)',
+            why: 'with the Conch the corridor\'s first danger is `sandtrap@48,32`; the probe finds '
+                + 'the lane behind it, PULL silences the lanes, AVOID routes round the trap, and the '
+                + 'weighed walk reaches `stairsup@352,80`. No hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity STANCE — the keylock CONTROL (the shut lock opened
+         * from its own side) ends on the L53 arrival, where `puncher@…` is the
+         * room's one chaser.
+         */
+        Object.freeze({
+            name: 'stance-l48-keylock-south', levels: Object.freeze([53]), bobs: 1, ticks: 322,
+            addedBy: 'Seedling fidelity STANCE D2 (a bosslock opens only from its own side)',
+            why: 'from the L47 door the `keylock` stance lands on `bosslock@48,144`\'s key line, the '
+                + 'lock opens and the walk leaves by `teleporter@0,112`; the crossing\'s last tick is '
+                + 'the L53 arrival; no hit, no kill.',
+        }),
+        /**
+         * ⛓⛓⛓ seedling-fidelity-bobsoldier — THE FOUR TAPES `bobsoldier` EXPOSES, found BY THIS GUARD (the slice
+         * predicted zero; the guard named them on its first run with the class bridged — the fourth time it has
+         * caught the slice that followed it). Each enters L30 with `noDamage` false and never comes within the
+         * BobSoldier's 80 px leash (`bobsoldier@48,80`, constructed at (56,88)): measured, the closest approach is
+         * 110.8 px (`r9-solve-30`), and the body never moves, never spins and bills nothing. All four replay
+         * unchanged (tapeRunner, 8/8 rows). ⛔ Not folded into `exposedTapes`: a prediction edited after its
+         * measurement is not a prediction.
+         */
+        Object.freeze({
+            name: 'r9-solve-30', levels: Object.freeze([30]), bobs: 1, ticks: 210,
+            addedBy: 'Seedling fidelity BOBSOLDIER W4 (the guard found it)',
+            why: 'the campaign walks L30 for 210 ticks at >= 110.8 px from the BobSoldier: outside its leash, '
+                + 'so it never wakes and its sword stays at rest pointing down. No hit.',
+        }),
+        Object.freeze({
+            name: 'r9-solve-31', levels: Object.freeze([30]), bobs: 1, ticks: 1,
+            addedBy: 'Seedling fidelity BOBSOLDIER W4 (the guard found it)',
+            why: 'one boot tick in L30, 131.9 px from the BobSoldier. Nothing moves.',
+        }),
+        /**
+         * ⛓⛓⛓ seedling-fidelity-killlock K1 — `jellyfish` joins the scope at the wave-8 harvest (the user's ruling
+         * turned `jellyfishLive` ON). The guard named these three; the slice measured every committed tape
+         * byte-identical with the switches ON (tapeRunner), and the harvest re-checks it (observationTolerance and
+         * the full tier at the harvest tip).
+         */
+        Object.freeze({
+            name: 'axe-l61-reach-l63', levels: Object.freeze([63]), bobs: 1, ticks: 1,
+            addedBy: 'Seedling fidelity KILLLOCK K1 at the wave-8 harvest (the guard found it)',
+            why: 'the AXE witness\'s last tick is the L63 arrival, a jellyfish room; replayed unchanged with the jellyfish stepped.',
+        }),
+        Object.freeze({
+            name: 'burn-l44-reach-exit', levels: Object.freeze([45]), bobs: 1, ticks: 1,
+            addedBy: 'Seedling fidelity KILLLOCK K1 at the wave-8 harvest (the guard found it)',
+            why: 'the BURN witness\'s last tick is the L45 arrival, a jellyfish room; replayed unchanged with the jellyfish stepped.',
+        }),
+        Object.freeze({
+            name: 'ladder2-l104-beam', levels: Object.freeze([104, 105]), bobs: 1, ticks: 262,
+            addedBy: 'Seedling fidelity KILLLOCK K1 at the wave-8 harvest (the guard found it)',
+            why: 'the LADDER2 beam witness walks L104 and arrives in L105, both jellyfish rooms; replayed unchanged with the jellyfish stepped.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-bobsoldier — THE BOBSOLDIER'S WITNESSES, written before the roster measured them. */
+        Object.freeze({
+            name: 'bobsoldier-sword', levels: Object.freeze([30]), bobs: 1, ticks: 127,
+            addedBy: 'Seedling fidelity BOBSOLDIER D1 (the sword witness)',
+            why: 'the BobSoldier\'s chase and sword, driven: the player stands still south-east of '
+                + '`bobsoldier@48,80` with `noDamage` FALSE; the spin begins at t 49 inside `attackRange` 32 and the '
+                + 'blade knocks the player at t 80 and t 107 (force 3). The tape stops before the third hit.',
+        }),
+        Object.freeze({
+            name: 'bobsoldier-kill', levels: Object.freeze([30]), bobs: 1, ticks: 157,
+            addedBy: 'Seedling fidelity BOBSOLDIER D2 (the kill witness)',
+            why: 'the BobSoldier\'s death, driven: three landed presses (t 68, 99, 137), two of them shoving it, '
+                + '`destroy` at the third (no die animation) and the removal eleven ticks later; one sword hit on '
+                + 'the player (t 100).',
+        }),
+        Object.freeze({
+            name: 'bobsoldier-corpse', levels: Object.freeze([30]), bobs: 1, ticks: 169,
+            addedBy: 'Seedling fidelity BOBSOLDIER D2 (the corpse witness)',
+            why: 'the kill strategy with the third press held 19 ticks: the body dies at t 150 mid-spin and the '
+                + 'CORPSE\'s blade hits the player at t 155, five ticks into the fade — `BobSoldier.update` has no '
+                + '`destroy` gate. Recorded on the game, which agrees (player `hits` 2).',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-ghostsword — THE GHOST SWORD ON AN ENEMY, declared before the roster measured it. */
+        Object.freeze({
+            name: 'ghostsword-l30-bobsoldier', levels: Object.freeze([30]), bobs: 1, ticks: 103,
+            addedBy: 'Seedling fidelity GHOSTSWORD D1 (the enemy witness)',
+            why: 'the `bobsoldier-kill` boot holding the ghost sword: two landed ghost presses (t 52, 83, from 22.7 and '
+                + '17.9 px — past the sword\'s 16) at `ghostSwordDamage` 2 kill the `hitsMax`-3 body (game `hits` 0 -> 2 '
+                + '-> 4), and the fade removes it; no hit on the player. Recorded on the game; the body probe is bit-exact.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-bobsoldier2 — THE KILL ARM'S STANCE, BEFORE AND AFTER, declared before the roster measured them. */
+        Object.freeze({
+            name: 'bobsoldier2-l30-dash-stance', levels: Object.freeze([30]), bobs: 1, ticks: 145,
+            addedBy: 'Seedling fidelity BOBSOLDIER2 D1 (the BEFORE: the dashed stance walk)',
+            why: 'survey step 50\'s staging solved with both BOBSOLDIER2 switches OFF, cut where the kill arm\'s dwell '
+                + 'refused: the dashed walk to (88,56) arrives at t 92 with `bobsoldier@48,80` on one hit, and at the '
+                + '53-tick bound it is alive on two. No hit on the player. Recorded on the game; the body probe is bit-exact.',
+        }),
+        Object.freeze({
+            name: 'bobsoldier2-l30-torch', levels: Object.freeze([30]), bobs: 1, ticks: 395,
+            addedBy: 'Seedling fidelity BOBSOLDIER2 D2 (the AFTER: the solver\'s own plan, both switches ON); re-recorded at '
+                + 'the defaults by BS2FIX',
+            why: 'the Torchpickup first, the body alive on two hits; the exit walk\'s gate times its blade and the walk\'s '
+                + 'own press (t 169) kills it at t 171; stairsup@224,160 -> L32 at t 395. Zero hits. '
+                + 'Recorded on the game (p4g); the model reproduces it.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-l30keylock — THE KEYLOCK BESIDE THE BOBSOLDIER, BEFORE AND AFTER, declared before the roster measured them. */
+        Object.freeze({
+            name: 'l30keylock-pit224-before', levels: Object.freeze([30]), bobs: 1, ticks: 212,
+            addedBy: 'Seedling fidelity L30KEYLOCK D1 (the BEFORE: the unguarded wait on the key line)',
+            why: 'survey step 52\'s staging solved with both L30KEYLOCK switches OFF, cut where the next walk\'s gate '
+                + 'refused: the player stands on `bosslock@64,32`\'s key line from t 133 and `bobsoldier@48,80` lands a '
+                + 'sword hit (t 173) and a body hit (t 193) before the lock opens (t 212). Recorded on the game; the '
+                + 'game\'s own `hits` is the model\'s.',
+        }),
+        Object.freeze({
+            name: 'l30keylock-pit224', levels: Object.freeze([22, 30]), bobs: 1, ticks: 320,
+            addedBy: 'Seedling fidelity L30KEYLOCK D2 (the AFTER from (224,80): the solver\'s own plan, both switches ON)',
+            why: 'the keylock\'s wait priced, the kill from (88,120) (the body gone at t 191), the key line at t 252, '
+                + 'the lock open at t 331, teleporter@64,0 -> L22. Zero hits. Recorded on the game; the model reproduces it.',
+        }),
+        Object.freeze({
+            name: 'l30keylock-pit240', levels: Object.freeze([22, 30]), bobs: 1, ticks: 341,
+            addedBy: 'Seedling fidelity L30KEYLOCK D3 (the AFTER from the other pit landing (240,80))',
+            why: 'the kill from (88,120) (the body gone at t 207), the key line at t 265, the lock open at t 344, '
+                + 'teleporter@64,0 -> L22. Zero hits — the base solver\'s walk from here DIES on the key line. Recorded on '
+                + 'the game; the model reproduces it.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-wallflyer — THE WALLFLYER'S DEATH AND THE SHIELD'S TURN, written before the roster measured them. */
+        Object.freeze({
+            name: 'wallflyer-kill', levels: Object.freeze([22]), bobs: 1, ticks: 98,
+            addedBy: 'Seedling fidelity WALLFLYER D3 (the kill witness, at rest)',
+            why: 'three landed presses (t 3, 34, 65) on `wallflyer@64,80` at rest from below, out of every ray; the '
+                + 'third plays "die" without `destroy`, `endAnim` sets it at t 79 and the removal is t 90 — the game '
+                + 'agrees on every body field (`probe-seedling-wallflyer-mobiles`).',
+        }),
+        Object.freeze({
+            name: 'wallflyer-kill-flight', levels: Object.freeze([22]), bobs: 1, ticks: 114,
+            addedBy: 'Seedling fidelity WALLFLYER D3 (the kill witness, in flight)',
+            why: 'the same two hits, then `up` into the y-88 ray: the kill lands at t 85 on a flyer moving +4 px/t and '
+                + 'the corpse flies on, x 79 -> 131, through the player until `destroy` at t 99; removal t 110; one '
+                + 'contact on the player (t 85).',
+        }),
+        Object.freeze({
+            name: 'wallflyer-shield-bump', levels: Object.freeze([22]), bobs: 1, ticks: 24,
+            addedBy: 'Seedling fidelity WALLFLYER D3 (the W7 shield-bump witness)',
+            why: 'the sword and the shield, `left` into `wallflyer@48,112`\'s ray: the moving shield turns the flying '
+                + 'body back (`WallFlyer.knockback`, `v = -v`) at t 5, 7, 9 and 13; one contact (t 9).',
+        }),
+        /** ⛓⛓ seedling-fidelity-crusher — the `bait` witness, predicted exposed before the guard ran. */
+        Object.freeze({
+            name: 'crusher-l42-round-trip', levels: Object.freeze([40]), bobs: 1, ticks: 1,
+            addedBy: 'Seedling fidelity CRUSHER D3 (the round-trip witness)',
+            why: 'L42 holds no bridged class (two crushers, a part, a teleporter); the tape\'s last tick is the '
+                + 'arrival in L40 by `teleporter@240,336`, a puncher/bobsoldier room, ten tiles from the nearest '
+                + 'body. Recorded on the game with `hits` 0.',
+        }),
+        /** ⛓⛓ seedling-fidelity-encounters — the two L32 witnesses fall into L30, predicted exposed before the guard ran. */
+        /**
+         * ⛓⛓ fidelity APFLIP (the R4 AS3, p4g) — predicted before the guard ran. `enc-l32-fallen-door`,
+         * `enc-l32-live-arrival`, `r9-solve-32` and `swim-u5-bobboss-encounter` now END IN L32 (the Fire's collect grants
+         * nothing, so no burn, no pit to L30) and their rows went; `enc-l32-fire-return` is retired (deleted, replaced
+         * by `apb-l32-both-reported`). The new witnesses: the three Witch tapes in L12 (a puncher room), the two L32
+         * tapes that still take the burned pit to L30, and the Totem gate's walk out to L40.
+         */
+        Object.freeze({
+            name: 'apb-l32-both-reported', levels: Object.freeze([30]), bobs: 1, ticks: 81,
+            addedBy: 'Seedling fidelity APFLIP D3 (both R4 slots reported, the Fire held)',
+            why: 'the burned pit from L32 to L30: 81 ticks there at the pit landing (232, 5..88), far from the '
+                + 'BobSoldier. Recorded on the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'apb-l32-fresh-fire-held', levels: Object.freeze([30]), bobs: 1, ticks: 81,
+            addedBy: 'Seedling fidelity APFLIP D3 (fresh, the Fire from the server)',
+            why: 'the fight, both reports, the burn and the pit to L30: 81 ticks there at the pit landing, far from '
+                + 'the BobSoldier. Recorded on the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'apb-l12-witch-slot-held', levels: Object.freeze([12]), bobs: 1, ticks: 601,
+            addedBy: 'Seedling fidelity APFLIP D3 (the Witch, {12,1} held)',
+            why: '`enc-l12-witch`\'s walk under its R4 name: 601 ticks in L12, a puncher room, never inside its '
+                + 'reach. Recorded on the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'apb-l12-witch-server-sword', levels: Object.freeze([12]), bobs: 1, ticks: 583,
+            addedBy: 'Seedling fidelity APFLIP D3 (the Witch, the sword from the server)',
+            why: 'the same talk with `textExtra1`: 583 ticks in L12, never inside the puncher\'s reach. Recorded on '
+                + 'the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'apb-l12-witch-reported', levels: Object.freeze([12]), bobs: 1, ticks: 602,
+            addedBy: 'Seedling fidelity APFLIP D3 (the Witch, {12,1} reported)',
+            why: '`apb-l12-witch-slot-held`\'s inputs replayed with nothing added: 602 ticks in L12, never inside '
+                + 'the puncher\'s reach. Recorded on the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'apb-l43-totem-no-parts', levels: Object.freeze([40]), bobs: 1, ticks: 183,
+            addedBy: 'Seedling fidelity APFLIP D2/D3 (the Totem gate, no parts)',
+            why: 'the open stairs from L43 to L40: 183 ticks at L40\'s stairs landing (328, 600..685). Recorded on '
+                + 'the game (p4g) with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'enc-l12-witch', levels: Object.freeze([12]), bobs: 1, ticks: 601,
+            addedBy: 'Seedling fidelity ENCOUNTERS D3 (the Witch witness)',
+            why: 'L12\'s Witch and the walk out: 601 ticks in a puncher room at >= 129 px from `puncher` — '
+                + 'never inside its reach. Recorded on the game with `hits` 0.',
+        }),
+        /**
+         * ⛓⛓⛓ Seedling fidelity PUSHBLOCK — the solver's spear thrusts in L65 (one `bob`), each walk
+         * ending on its arrival: L68 (no bridged body) and L63 (two jellyfish).
+         */
+        Object.freeze({
+            name: 'pushblock-l65-reach-l63', levels: Object.freeze([63, 65]), bobs: 3, ticks: 229,
+            addedBy: 'Seedling fidelity PUSHBLOCK D3 (route step 148\'s plan, the spear thrust E)',
+            why: 'one spear thrust at `pushableblockspear@176,128` from the L68 arrival and the walk up '
+                + 'the west column to `teleporter@128,0`: 228 ticks in L65 with `bob@208,80`, the last on '
+                + 'L63\'s arrival among its two jellyfish. Recorded on the game with `hits` 0.',
+        }),
+        Object.freeze({
+            name: 'pushblock-l65-reach-l68', levels: Object.freeze([65]), bobs: 1, ticks: 346,
+            addedBy: 'Seedling fidelity PUSHBLOCK D3 (route step 146\'s room, R4\'s three thrusts)',
+            why: 'three spear thrusts at `pushableblockspear@176,128` from its own pocket and the walk to '
+                + '`teleporter@184,64`: 347 ticks in L65 with `bob@208,80`, the last on L68\'s arrival (no '
+                + 'bridged body). Recorded on the game with `hits` 0.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-l12keyline — the way ROUND L12's sealed lock, a puncher room. */
+        Object.freeze({
+            name: 'l12keyline-134-round', levels: Object.freeze([12]), bobs: 1, ticks: 1268,
+            addedBy: 'Seedling fidelity L12KEYLINE D1 (the round-the-lock witness)',
+            why: 'route step 134\'s walk round `bosslock@416,240` (east shaft, the tree burned, the row-48 swim, north '
+                + 'to `teleporter@0,352`): 1268 ticks in L12 at >= 150 px from `puncher@416,256`, which stays behind '
+                + 'the shut lock — never inside its reach. Recorded on the game with `hits` 0.',
+        }),
+        /**
+         * ⛓⛓⛓ seedling-fidelity-l40rerec — the two L40BUTTON witnesses RETIRE `noDamage` (re-recorded at the shipped
+         * defaults, the lobber's hold paced), so the guard names them; declared in the re-record's own commit.
+         */
+        Object.freeze({
+            name: 'l40button-l41-part0', levels: Object.freeze([40]), bobs: 14, ticks: 1601,
+            addedBy: 'Seedling fidelity L40REREC D1 (L40 from L41 to Totem Part 64,144, damage on, on the game)',
+            why: 'sweep leg 378\'s arrival: brave, the `puncher@816,128` kill, the PACED hold on `buttonroom@272,208` '
+                + 'out of `bombpusher@112,128`\'s blasts, the NW cluster\'s rocks, the t1 latch, the part — 1601 ticks '
+                + 'in L40 with its chasers stepped. Recorded on the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        Object.freeze({
+            name: 'l40button-l42-part0', levels: Object.freeze([40]), bobs: 14, ticks: 1665,
+            addedBy: 'Seedling fidelity L40REREC D1 (L40 from L42 to Totem Part 64,144, damage on, on the game); '
+                + 're-recorded by Seedling fidelity L42REREC D1 at the defaults (`dashSpinnerForecast` ON)',
+            why: 'sweep leg 381\'s arrival: brave, the PACED hold, the `spinner@192,128` kill, the rocks, the t1 latch, '
+                + 'the part — 1665 ticks in L40 with its chasers stepped (1663 before L42REREC; the walk parts at '
+                + 't1310, on the approach to the rock break). Recorded on the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-l100 — the rock door's 8 px stance, booted in the sliver (four jellyfish, a flyer). */
+        Object.freeze({
+            name: 'l100-sliver-rock', levels: Object.freeze([100, 101]), bobs: 5, ticks: 185,
+            addedBy: 'Seedling fidelity L100 D1 (the swing stance on the 8 px lattice, `fineSwingStance` ON)',
+            why: 'the step-219 staging booted in the 8 px sliver at (124,60): down x 124 beside the CliffSide masks, the '
+                + 'swing at `breakablerock@128,144` from (124,141), the door and `teleporter@288,96` — the jellyfish '
+                + 'cannot enter the 8 px sliver (12x12 bodies), and the walk past the rock outruns them. Recorded on '
+                + 'the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-lightpole — L101's in-room pole lit through the wall from [7,4] (three flyers). */
+        Object.freeze({
+            name: 'lightpole-l101-ghost', levels: Object.freeze([101]), bobs: 3, ticks: 307,
+            addedBy: 'Seedling fidelity LIGHTPOLE D2 (the in-room pole verb, `inRoomPoleThrust` ON — the ghost arm)',
+            why: 'the survey\'s step-226 staging (L101 from (288,240), the route\'s bag with the Ghost Sword): the walk past '
+                + 'the flyers to [7,4] and ONE ghost swing facing N at `lightpole@144,64`. Recorded on the game (p4g) with '
+                + '`hits` 0, model = game at 0 px.',
+        }),
+        Object.freeze({
+            name: 'lightpole-l101-spear', levels: Object.freeze([101]), bobs: 3, ticks: 281,
+            addedBy: 'Seedling fidelity LIGHTPOLE D2 (the in-room pole verb, `inRoomPoleThrust` ON — the Spear arm)',
+            why: 'the survey\'s step-226 staging without the Ghost Sword: the walk past the flyers to [7,4], flush against '
+                + 'the wall above, and ONE Spear thrust facing E through the wall [8,4] at `lightpole@144,64`. Recorded on '
+                + 'the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
     ]),
 
     /**
@@ -801,7 +1541,78 @@ export const R8_ENEMY_BRIDGE = Object.freeze({
      * what lets the PREDICTION be committed one commit before the roster it
      * predicts about exists.
      */
-    bridgedClasses: Object.freeze(['bob']),
+    /**
+     * ⛓⛓⛓ U7-swim — `puncher` JOINS THE SCOPE, and its exposure was predicted
+     * before it was measured: ZERO new exposed tapes. Every committed tape that
+     * enters a puncher room (L12's seven r2–r4 walks, L40's seven r5-l40 tapes)
+     * declares `noDamage`, so the stepper's gate skips it. Measured:
+     * `assertBridgeExposureIsMeasured` re-derived the set over the bridged
+     * levels WITH the puncher rooms and it is unchanged — so the 14 tapes are
+     * byte-inert BY GATE and are no witness for the chase. The witnesses are
+     * the synthetic `u7-puncher-*` tapes, which retire `noDamage` on purpose
+     * and are declared in `exposedAdded`.
+     */
+    /**
+     * ⛓⛓⛓ seedling-fidelity-bobsoldier — `bobsoldier` JOINS THE SCOPE (under `contactFidelity.bobSoldierLive`). Its
+     * rooms are L28, L30 and L40. ⛔ The slice PREDICTED zero new exposed tapes and the guard REFUTED it: four tapes
+     * that retire `noDamage` cross L30 (`r9-solve-30/31/32`, `swim-u5-bobboss-encounter`) — each outside the
+     * BobSoldier's leash the whole time, so byte-inert by geometry (measured; rows in `exposedAdded`). The witnesses
+     * are the TERRAIN captures (legs 308/309, `fixtures/contact-witness/`) and this slice's own tapes.
+     */
+    /**
+     * ⛓⛓⛓ seedling-fidelity-killlock K1 — `jellyfish` JOINS THE SCOPE (under `killLockBodies.jellyfishLive`, ON since
+     * the wave-8 harvest by the user's ruling; `lavarunner` stays out while K2 `lavaRunnerLive` is OFF).
+     */
+    bridgedClasses: Object.freeze(['bob', 'bobsoldier', 'jellyfish', 'puncher']),
+
+    /**
+     * ⛓⛓⛓ seedling-fidelity-k2prep D1 — A SCOPE THAT JOINS UNDER ITS SWITCH, declared before the flip.
+     *
+     * `lavarunner` is bridged only while `KILLLOCK_BODIES.lavaRunnerLive` is ON (K2, OFF by default; the user
+     * licensed the flip 2026-10-10 and the wave-10 harvest held it on movers the licence did not list — this
+     * declaration was one). Its class and its exposure rows are DECLARED here, typed before the guard measured
+     * them, and JOIN `bridgedClasses` / the exposed set exactly when the switch is ON (`declaredBridgedClasses`,
+     * `declaredExposedRows`) — so the guard is green with K2 OFF (the BEFORE model, byte for byte) and with K2 ON.
+     * At the flip the harvest folds these into `bridgedClasses` and `exposedAdded` (the wave-8 precedent) and
+     * deletes this row.
+     *
+     * The lavarunner rooms are L71–L75, L77, L78, L80 and L99. ONE committed tape retires `noDamage` and enters
+     * one: `axe-l71-reach-l76` (L71, 327 of its 328 ticks). Measured with K2 ON: byte-identical on tapeRunner
+     * (its five lavarunners never reach the walk).
+     */
+    pendingSwitchScope: Object.freeze({
+        lavarunner: Object.freeze({
+            switch: 'lavaRunnerLive',
+            exposedAdded: Object.freeze([
+                Object.freeze({
+                    name: 'axe-l71-reach-l76', levels: Object.freeze([71]), bobs: 5, ticks: 327,
+                    addedBy: 'Seedling fidelity K2PREP D1 (declared for K2 `lavaRunnerLive`, before the guard ran)',
+                    why: 'the AXE witness walks L71 for 327 ticks past its five lavarunners and leaves for L76; '
+                        + 'replayed with the lavarunners stepped it is unchanged (tapeRunner, K2 ON).',
+                }),
+            ]),
+        }),
+        /**
+         * ⛓ wave-11 harvest (planning-5) — `bulb` joins under `contactFidelity.bulbLive` (ON since this harvest, ⚖ the
+         * user, 2026-10-10), the BULB slice's own hand-over ("at the flip R8_ENEMY_BRIDGE needs `bulb`"). Its rows are
+         * the committed tapes that retire `noDamage` and enter a Bulb room, measured here by the guard.
+         */
+        bulb: Object.freeze({
+            table: 'contactFidelity',
+            switch: 'bulbLive',
+            exposedAdded: Object.freeze([]),
+        }),
+        /**
+         * ⛓ fidelity LAPSECOST D2 — `flyer` joins under `contactFidelity.flyerLive` (OFF): skipped by name in
+         * `stepContactsNow` like the Bulb (its contact is empty; `dropNow` bills its drop). Its rows are the committed
+         * tapes that retire `noDamage` and enter a Flyer room (L100/101/103/105) — none at this head.
+         */
+        flyer: Object.freeze({
+            table: 'contactFidelity',
+            switch: 'flyerLive',
+            exposedAdded: Object.freeze([]),
+        }),
+    }),
 
     /** The roster tally the exposure was derived from, at `153f5100b`. */
     rosterAtPrediction: Object.freeze({
@@ -885,6 +1696,30 @@ export const R8_ENEMY_BRIDGE = Object.freeze({
 });
 
 /**
+ * ⛓ K2PREP D1 — the DECLARED scope as the switches stand: `bridgedClasses` plus every `pendingSwitchScope` class
+ * whose switch is ON. Read at CALL time, like every switch.
+ */
+/**
+ * Is a `pendingSwitchScope` row's switch ON? A row names its table: `killLockBodies` (the default — K2) or
+ * `contactFidelity` (⛓ wave-11 harvest: BULB's `bulbLive`). Read at CALL time.
+ */
+const pendingSwitchOn = (row) => (row.table === 'contactFidelity'
+    ? CONTACT_FIDELITY[row.switch] === true : KILLLOCK_BODIES[row.switch] === true);
+
+export function declaredBridgedClasses() {
+    const pending = Object.entries(R8_ENEMY_BRIDGE.pendingSwitchScope)
+        .filter(([, row]) => pendingSwitchOn(row)).map(([tag]) => tag);
+    return [...R8_ENEMY_BRIDGE.bridgedClasses, ...pending];
+}
+
+/** ⛓ K2PREP D1 — the declared exposure rows as the switches stand (the pending rows join under their switch). */
+export function declaredExposedRows() {
+    const pending = Object.values(R8_ENEMY_BRIDGE.pendingSwitchScope)
+        .filter((row) => pendingSwitchOn(row)).flatMap((row) => row.exposedAdded);
+    return [...R8_ENEMY_BRIDGE.exposedTapes, ...R8_ENEMY_BRIDGE.exposedAdded, ...pending];
+}
+
+/**
  * ⛔ THE EXPOSURE IS RE-DERIVED FROM DISK, NOT TRUSTED.
  *
  * Reads every committed tape and every committed expectation, recomputes
@@ -913,7 +1748,8 @@ export function assertBridgeExposureIsMeasured(io) {
         const levels = [...io.levelsVisited(name)].filter((l) => bridged.has(l)).sort((a, b) => a - b);
         if (levels.length) found.push({ name, levels });
     }
-    const all = [...R8_ENEMY_BRIDGE.exposedTapes, ...R8_ENEMY_BRIDGE.exposedAdded];
+    // ⛓ K2PREP D1: the pending switch rows join while their switch is ON.
+    const all = declaredExposedRows();
     /**
      * ⛓⛓ THE RETIREMENT IS GUARDED AGAINST THE DIRECTORY, BOTH WAYS (R9 7b).
      *
@@ -1012,8 +1848,7 @@ export function campaignBridgeCoverageFindings(io) {
             + 'bridged bodies, so an empty answer means the declaration or the census '
             + 'was not read — a vacuous pass, not a clean one.');
     }
-    const declared = [...R8_ENEMY_BRIDGE.exposedTapes, ...R8_ENEMY_BRIDGE.exposedAdded]
-        .map((t) => t.name);
+    const declared = declaredExposedRows().map((t) => t.name);
     const missing = touching.filter((n) => !declared.includes(n));
     if (missing.length) {
         throw new Error(`R8_ENEMY_BRIDGE: ${missing.join(', ')} is a campaign segment `
@@ -1045,7 +1880,8 @@ export function assertBridgeRosterMatchesScope(derived) {
             + 'default import would make the disagreement case unconstructable.');
     }
     const got = [...derived()].sort();
-    const want = [...R8_ENEMY_BRIDGE.bridgedClasses].sort();
+    // ⛓ K2PREP D1: the declaration as the switches stand (`pendingSwitchScope` joins under its switch).
+    const want = declaredBridgedClasses().sort();
     if (got.join(',') !== want.join(',')) {
         throw new Error('R8_ENEMY_BRIDGE: the DECLARED scope and the DERIVED bridge '
             + `roster disagree — declared [${want.join(', ')}], derived [${got.join(', ')}]. `
@@ -1084,6 +1920,16 @@ export function assertSteppedContactPartition({ families, pricedBy, why, bridged
         }
     }
     for (const tag of bridged) {
+        /**
+         * ⛓ KILLLOCK K1/K2 (jellyfish ON by default since the wave-8 harvest): a SWITCH-bridged chaser is not a
+         * `stepped` family — `contactPricing` still calls it a `mover` — and `stepContactsNow` skips it by name in
+         * a stepped room (`killLockBridged(inst.tag) && chaserRoomVerdict(level).stepped`), so `stepChasersNow` bills
+         * it live. That skip is its pricer; the partition's question does not apply to it.
+         */
+        if (tag in KILLLOCK_SWITCHED_CHASERS) continue;
+        // ⛓ wave-11 harvest: the switch-bridged Bulb (`pendingSwitchScope.bulb`, `contactFidelity.bulbLive`) — the same
+        // skip by name in `stepContactsNow` (`hasDropDeath && isBridgedChaser` in a stepped room), BULB's hand-over.
+        if (R8_ENEMY_BRIDGE.pendingSwitchScope[tag]?.table === 'contactFidelity') continue;
         if (!families.includes(tag)) {
             throw new Error(`R8_ENEMY_BRIDGE: "${tag}" is BRIDGED (the run steps it) and is `
                 + 'not a `stepped` contact family — so `stepContactsNow` would still price '
@@ -1467,6 +2313,37 @@ export const R8_STRATEGY_EXECUTORS = Object.freeze({
             tool: 'a static re-plan with the danger map\'s hard verdicts forbidden',
             refusesWith: 'no admissible corridor exists with the threatened cells removed',
         }),
+        /**
+         * ⛓⛓⛓ R9 SLICE L16 (kickoff §59.4 D2) — THE FIRST CONDITIONAL RUNG. It
+         * exists only where the room holds the lane's SILENCER (a `RopeStart` of
+         * the trap's own group whose latch silences it), so a climb in any other
+         * room skips it with no row — and `assertEscalationIsOrdered` accepts a
+         * skip of a `conditional` rung and of no other.
+         */
+        /**
+         * ⛓⛓ U15-swim D2 — THE SECOND CONDITIONAL RUNG, and it exists only where
+         * every reason the corridor probe gave is a `TurretSpit`: a turret's aim
+         * and clock are the walk's, so a STALL inside its range moves every later
+         * spit. Absent (no row) in any other climb.
+         */
+        Object.freeze({
+            rung: 'dodge',
+            conditional: true,
+            tool: 'a stall of 1..30 ticks at a walk-offset searched back from the hit, on the '
+                + 'corridor\'s own preview (`previewWalk`\'s `stall`), the whole walk probed '
+                + 'clean against `run.spitForecast()`; driven to the stall\'s end, then re-planned',
+            refusesWith: 'no stall clears the corridor (the rung is ABSENT, not refused, when '
+                + 'the probe named anything but a spit)',
+        }),
+        Object.freeze({
+            rung: 'pull',
+            conditional: true,
+            tool: 'a sword swing at the lane\'s SILENCER — the `RopeStart` publishing the '
+                + 'trap\'s own group, stance by `break`\'s press-at-rect derivation — '
+                + 'with `latchedGroups.has(t)` asserted on the live run',
+            refusesWith: 'no reachable stance puts the swing on the rope (the rung is ABSENT, '
+                + 'not refused, when no lane on the corridor has a silencer in the room)',
+        }),
         Object.freeze({
             rung: 'time',
             tool: '`mover.findEarliestArrival` with `forbiddenByDanger` as `forbiddenAt` '
@@ -1490,6 +2367,37 @@ export const R8_STRATEGY_EXECUTORS = Object.freeze({
                 + 'question and stays refused unless a room actually needs one.',
             refusesWith: 'no presser in the room arms a lane over the body, or the class '
                 + 'has no modelled kill arm and no ceiling covers it',
+        }),
+        /**
+         * ⛓⛓ SEEDLING FIDELITY LAPSECOST D1 — asked only when KILL refused, before DETOUR: the same corridor walked
+         * with the PRE-LAPSE strike admissions (`solverBot.LAPSE_NARROW_RETRY`). CONDITIONAL: present only with
+         * `CONTACT_FIDELITY.strikeIframeLapse` ON.
+         */
+        Object.freeze({
+            rung: 'narrow',
+            conditional: true,
+            tool: 'the corridor the walk planned, previewed with the strike policy\'s i-frame-lapse admissions '
+                + 'withheld (`strikePolicyFor`\'s `iframeLapse: false`) and certified by the corridor probe\'s own '
+                + 'predicate, only if its preview arrives; walked with that policy, dash candidates and drive alike',
+            refusesWith: 'the narrow walk is dangerous too, or its preview does not arrive (the rung is ABSENT, not '
+                + 'refused, with the lapse OFF)',
+        }),
+        /**
+         * ⛓⛓ SEEDLING FIDELITY L14 — THE LAST RUNG, asked only when KILL refused:
+         * a LONGER corridor bent through via cells, previewed with the chasers
+         * stepped against it (`solverBot.deriveChaserDetour`). L14 swordless.
+         * CONDITIONAL: present only when every danger the probe named is a chaser.
+         */
+        Object.freeze({
+            rung: 'detour',
+            conditional: true,
+            tool: 'a best-first search over corridors bent through at most '
+                + '`DETOUR_RUNG.maxVias` via cells, each leg the planner\'s own, each candidate '
+                + 'previewed with the chasers stepped against it and certified by the corridor '
+                + 'probe\'s own predicate (`probeSamples`)',
+            refusesWith: 'no bent corridor probes clean inside `DETOUR_RUNG.maxPreviews` '
+                + 'previews, with the counts named (the rung is ABSENT, not refused, when the '
+                + 'probe named anything but a chaser)',
         }),
     ]),
 
@@ -1614,6 +2522,109 @@ export const R8_STRATEGY_EXECUTORS = Object.freeze({
                 + 'rather than `HIT_TO_GONE_TICKS` — the animation\'s ±1 update-order '
                 + 'gap is exactly what the larger number covers, and '
                 + '`assertWaitCovers` is asked at the resolution']),
+        /**
+         * ⛓⛓ SEEDLING SWIM U1, D2 — the `skirt` verb: walk PAST a stand-on
+         * presser whose group answers only fall-responder rocks (L29, L74).
+         * Its whole effect is an obstacle NOT triggered, so every parameter is
+         * a geometry fact about the press rect and the shaft beside it.
+         */
+        skirt: Object.freeze([
+            'the gate: `fallTrapPresser` — the group\'s `groupResponders` are ALL '
+                + '`FALL_RESPONDERS` rocks and there is at least one; any opener keeps `hold`',
+            'the lane: the press rect\'s edge plus `HITBOX`\'s own offsets (east '
+                + '`rect.right + originX`, west `rect.x - (width - originX)`), taken only where '
+                + '`plannerObstacleAt` one pixel outward answers a Solid at every y of the pass',
+            'the stance: the lane x in the tile beyond the button on the player\'s side; '
+                + 'the exit: the far tile\'s centre row, where whole-tile planning resumes',
+            'the alignment: a bounded search over `{none, left, right}` on the '
+                + 'transcription\'s own `applyInput`/`applyFriction`/`sweepAxis`, RUN and '
+                + 'compared exactly — the lane admits one x and the model keeps sub-pixel '
+                + 'remainders',
+            'the check: `fallRocksArmedBy` on the live box every tick, and the rocks '
+                + 'standing and the open/latched sets unchanged after the pass']),
+        /**
+         * ⛓⛓⛓ SEEDLING FIDELITY BURN — the `burn` verb: a `burnabletree` on the
+         * frontier, removed by a fire press. `break`'s shape with the other
+         * weapon, and its effect is the same wall going away 41 updates late.
+         */
+        burn: Object.freeze([
+            'the gate: the INVENTORY — `BurnableTree.hit(t)` acts only on `t == "Fire"`, which '
+                + 'only `Player.fire()` passes (`useItem` case 1). No Fire refuses naming the '
+                + 'item; the Fire Wand (case 5) refuses naming the model gap '
+                + '(`levelRun.weaponForPress`)',
+            'the stance: `burnStanceCandidates` (hoisted from the Bob Boss burn leg) over the '
+                + 'tree\'s tile window, asked of `presses.auditFire` (the 32x32 rect, the 16 px '
+                + 'radius with its transcribed `originY`, `FIRE_ARM_POLICY`): the tree is set '
+                + 'alight and NO other responder acts; reachability by `stanceReaches`',
+            'the lean: where a cell centre is cut by the radius, one key toward the tree until '
+                + 'the box stops against it, previewed on `run.previewStepper` and re-asked live '
+                + 'before the press (L24 above its tree: centre 19 px out, the lean in reach)',
+            'the slot: `inventorySlotsFor(inventory).indexOf(1)` selected through the segment\'s '
+                + '`equip` (a tape `equips` row, no key), and the slot the walk arrived with '
+                + 'selected again once the tree is gone — `strikePolicyFor` presses `primary`',
+            'the press and the wait: `botDriverV2.runFire`\'s `burns` arm unchanged (still '
+                + 'solid at `FIRE_WINDOW.endTick`, gone by `BURN_WAIT_AFTER_PRESS_TICKS`, no '
+                + 'stray burn), with `overPit` / `overExit` declared from the world when the tree '
+                + 'stands on a pit tile or a teleporter']),
+        /**
+         * ⛓⛓⛓ SEEDLING FIDELITY WATCHER — the `talk` verb: a SPEAKING watcher's
+         * talk circle on the frontier, passed by its own dialogue.
+         */
+        talk: Object.freeze([
+            'the gate: the WATCHER\'S STATE, not an item — with its tag set `keyNeeded` is '
+                + 'false (`Watcher.as:46`) and the dialogue opens on proximity; a tag cleared '
+                + 'when the room was built makes it SILENT in the census (no volume, no order), '
+                + 'and one cleared earlier this visit resolves to a zero-tick walk-through',
+            'the stance: a tile centre `TALK_STANCE_MARGIN` px outside the 24 px circle (so the '
+                + 'walk to it cannot overshoot into the dialogue) and within `TALK_STANCE_REACH`, '
+                + 'free in `plannerObstacleAt`, reachable by `stanceReaches`, or the player\'s own '
+                + 'position when it already qualifies',
+            'the seed: the opening box predicted on the line to the centre must clear the live '
+                + '`Seed` (`watcherSeedBox`, pages 9..19) by the margin, and is re-asked at the '
+                + 'real opening position before a page is paged — a frozen box on it is a soft-lock',
+            'the approach: `chooseHeld` toward the watcher\'s centre until the run reports '
+                + '`talking` (bounded by `TALK_APPROACH_MAX`)',
+            'the pages: `ceremonyCadenceStep` (a one-tick press of X, then its release, at '
+                + '`PRESS_GAP`) until the run reports the tag cleared, ending released; then the '
+                + 'freeze\'s kept velocity settles, and the volume joins the segment\'s exemptions']),
+        /** ⛓⛓⛓ Seedling fidelity PROXIMITY — `solverBot.resolvePulseStrategy`. */
+        pulse: Object.freeze([
+            'the gate: every opener of the responder\'s group is a MOMENTARY `button` '
+                + '(`localPublish` null), so a hold would shut it the tick the walker left',
+            'the machine: a room `Pulser` whose group a LATCHING presser publishes, with a live '
+                + '`pushableblockfire` inside its 22 px reach whose pulse push '
+                + '(`pulser.pulsePushes`) lands it on one of those buttons (`pulseWeighFor`)',
+            'the press: the publisher\'s own `hold` (stance, exemption, prerequisite); when the '
+                + 'publisher is under a SHUT `Cover` whose opener latches, that opener is held first '
+                + '(the `uncover` stage); a group the walk already latched needs no press',
+            'the wait: until the live run reports the responder open, bounded by two pulser '
+                + 'cycles (`pulserCycle().totalTicks`), the responder\'s fade (`opensOnTick`) and '
+                + '`HOLD_SLACK` — a wait that runs out refuses by name']),
+        /** ⛓⛓⛓ Seedling fidelity PROXIMITY — `solverBot.resolveBraveStrategy`. */
+        brave: Object.freeze([
+            'the turret: the frontier\'s own `proximity-hazard:iceturret` id, joined to '
+                + '`world.iceTurrets`; a corpse in the live run (`run.turrets`) is named as one',
+            'the cost: zero ticks of its own — the exemption of the 129 px range IS the verb, and '
+                + 'the walk the loop then plans pays every volley the run steps (`freeze(15)`, one '
+                + 'damage per blast, the death reboot)']),
+        /** ⛓ seedling-fidelity-bosskills D2 — the King of Fire (`solverBot.execLavaBoss`, `lavaBossPolicy.js`). */
+        lavaboss: Object.freeze([
+            'the body: the frontier\'s own `solid:lavaboss` id, joined to the run\'s fight (`run.lavaBossFight`, '
+                + 'built only while `CONTACT_FIDELITY.kingOfFireFight` is on)',
+            'the stance: 80 px below the body on its column, where the sweep\'s middle ball comes down',
+            'the schedule: none — the policy reads the run every tick (the reflect, the 120-update window, the '
+                + 'runners); a variant is chosen by PLAYING each on a fork until one kills without a death, and the '
+                + 'completion is OBSERVED: the body\'s removal (`LavaBoss.as:195`), one tick late']),
+        /** ⛓ seedling-fidelity-bosskills D3 — the Tentacled Beast (`solverBot.execTentacleBeast`, `tentacleBeastPolicy.js`). */
+        tentaclebeast: Object.freeze([
+            'the body: the clear-tag\'s `tentaclebeast@80,48`, a `pixelmask` Solid (`world.pixelmasks`), joined to the '
+                + 'run\'s fight (`run.entities(\'tentacleBeastFight\')`, built only while '
+                + '`CONTACT_FIDELITY.tentacleBeastFight` is on)',
+            'the stance: none — the policy wakes it (within 48 px) and then strikes each sitting tentacle from a spot '
+                + 'outside every swipe band that is about to fire',
+            'the schedule: none — the placements are the run\'s own draw stream (`TentacleDrawStream`, refused by name '
+                + 'when its premises fail); a variant is chosen by PLAYING each on a fork, and the completion is '
+                + 'OBSERVED: the mouth standing (`createMouthEntrance`, the end of "dying")']),
     }),
 
     /**
@@ -1791,7 +2802,17 @@ export function assertEscalationIsOrdered(escalations, what = 'the combat ladder
                 + `${last} — the ladder is CHEAPEST FIRST and an escalation that goes `
                 + 'down it, or sideways, is a policy choosing rather than escalating.');
         }
-        if (i > 0 && !(e.refused && e.refused.rung === order[i - 1])) {
+        /**
+         * ⛓ R9 SLICE L16 — the cheaper rung is the nearest one BELOW that was
+         * not skipped, and only a `conditional` rung may be skipped: a room with
+         * no silencer has no PULL rung to refuse.
+         */
+        let below = i - 1;
+        while (below > 0 && R8_STRATEGY_EXECUTORS.ladder[below].conditional === true
+            && !(e.refused && e.refused.rung === order[below])) {
+            below -= 1;
+        }
+        if (i > 0 && !(e.refused && e.refused.rung === order[below])) {
             throw new Error(`${what}: the escalation to "${e.rung}" does not name the `
                 + `cheaper rung it refused. ⚖ §11.8a: every escalation is a trace row `
                 + `carrying the refused rung's reason; got `
@@ -1863,9 +2884,10 @@ export const R8_TWO_PASS = Object.freeze({
 
     tickSources: Object.freeze({
         model: Object.freeze({
-            oracle: 'the run\'s own ledger — `chaserKillLockOpens[].t` (the REMOVAL tick) '
+            oracle: 'the run\'s own ledger — `chaserKillLockOpens[].t` (the REMOVAL tick: '
+                + 'the last body leaves the world, which since fidelity F1b it really is) '
                 + 'plus `activators.opensOnTick(RESPONDERS[tag].fade)` (the responder\'s '
-                + 'own fade, 101 for a `Lock`)',
+                + 'own fade, 101 for a `Lock`) in the v9 `at` spelling, one less',
             allowedWhen: 'the model COMPUTES the consequence end to end',
             room: 'L5 — `lock@48,112`, `tset == -1`, opened by three arrow kills',
             check: 'pass 2 recomputes the ledger and its tick must EQUAL the declared one',
@@ -2117,9 +3139,9 @@ export const R8_ETA_PROBE = Object.freeze({
     gates: Object.freeze({
         negative: Object.freeze({
             fixture: 'fixtures/refuted/r8-solve-5.{tape,expectation}.json — TRACKED, '
-                + 'because `NewDocs` is gitignored and a gate that reads a path a fresh '
+                + 'because the planning records are gitignored and a gate that reads a path a fresh '
                 + 'clone does not have is a gate that disappears. The full bank (trace, '
-                + '`--win` log) stays in NewDocs/plans/r8-slice4-l5-refuted/.',
+                + '`--win` log) stays with R8\'s untracked planning record.',
             claim: 'the probe FORBIDS the refuted walk\'s own (cell, tick): the player box '
                 + 'at x=65.05,y=56.4 on absolute tick 206, against '
                 + '`arrowtrap@64,48#14.0` at (68,58) — the arrow that took the hit the '
@@ -2510,6 +3532,94 @@ export const R8_D2_SHIELD = Object.freeze({
                     + 'ASSERTION THAT SAID SO: the exposure set is re-derived by DRIVING '
                     + 'the roster (trap 89), so a tape that quietly grew a spinner press '
                     + 'is named rather than absorbed — which is exactly what happened.',
+            }),
+            Object.freeze({
+                name: 'r9-solve-18',
+                level: 18,
+                addedBy: 'R9 slice L18b (the campaign grows into L18)',
+                why: 'the campaign\'s own L18 segment, grown from `r9-solve-16`\'s MEASURED '
+                    + 'latch: the same two spinners killed by the player\'s presses and '
+                    + '`lock@144,112` opened by `Game.totalEnemies()` reaching zero (its '
+                    + '`{18,0}@342` model-sourced). Named by this assertion driving the '
+                    + 'roster, the same way `r8-d2` was.',
+            }),
+            Object.freeze({
+                name: 'r1-dark-shield-spinner',
+                level: 18,
+                addedBy: 'R1-swim D3 (the spinner\'s latch)',
+                why: 'the dark shield hits `spinner@48,96` on t 4 and the one press lands '
+                    + 'THROUGH that i-frame on `hitByDarkStuff` (`hits` 1.5) — no kill. Named by '
+                    + 'this assertion driving the roster.',
+            }),
+            Object.freeze({
+                name: 'f1c-l18-phase42',
+                level: 18,
+                addedBy: 'Seedling fidelity F1c D1 (the hammer-phase rung, on the game)',
+                why: '`r9-solve-18`\'s staging at hammer residue 42, solved with the HAMMER-PHASE '
+                    + 'rung: the same two spinners killed by presses, one 8-tick hold for the '
+                    + 'line\'s phase, `lock@144,112` opened. Named by this assertion driving the '
+                    + 'roster.',
+            }),
+            Object.freeze({
+                name: 'f1c-l18-lock-removal',
+                level: 18,
+                addedBy: 'Seedling fidelity F1c D2 (L18\'s kill lock, asked of the game)',
+                why: '`r9-solve-18`\'s own kills through t320, then a walk pressed against '
+                    + '`lock@144,112` before every reading; its presses are `r9-solve-18`\'s. '
+                    + 'Named by this assertion driving the roster.',
+            }),
+            Object.freeze({
+                name: 'hammer-a-l18-escape21',
+                level: 18,
+                addedBy: 'Seedling hammer-phase A D2 (the escape kernel, on the game)',
+                why: '`r9-solve-18`\'s staging at hammer residue 21 (a live refusal), solved with '
+                    + '`HAMMER_ESCAPE` on: both spinners killed by presses, each taken with an escape '
+                    + 'out of its own landing, `lock@144,112` opened. Named by this assertion driving '
+                    + 'the roster.',
+            }),
+            Object.freeze({
+                name: 'hammer-a-l18-escape15',
+                level: 18,
+                addedBy: 'Seedling hammer-phase A D2 (the escape kernel, on the game)',
+                why: '`r9-solve-18`\'s staging at hammer residue 15 (a live refusal: the dash), solved '
+                    + 'with `HAMMER_ESCAPE` on, as `hammer-a-l18-escape21`. Named by this assertion '
+                    + 'driving the roster.',
+            }),
+            Object.freeze({
+                name: 'hammer-b1-l18-approach40',
+                level: 18,
+                addedBy: 'Seedling hammer-phase B1 D2 (the approach planned in space-time, on the game)',
+                why: '`r9-solve-18`\'s staging at its own hammer residue 40, solved with `HAMMER_APPROACH` '
+                    + 'on: every strike\'s approach planned in space-time and held, every press taken with '
+                    + 'an escape, both spinners killed, `lock@144,112` opened. Named by this assertion '
+                    + 'driving the roster.',
+            }),
+            Object.freeze({
+                name: 'hammer-b2-l18-fight40',
+                level: 18,
+                addedBy: 'Seedling hammer-phase B2 D2 (the whole fight as one space-time search, on the game)',
+                why: '`r9-solve-18`\'s staging at its own hammer residue 40, solved with `HAMMER_FIGHT` on: '
+                    + 'both spinners\' six landings in ONE certificate found at the kill\'s admission and held '
+                    + 'tick for tick, `lock@144,112` opened. Named by this assertion driving the roster.',
+            }),
+            Object.freeze({
+                name: 'hammer-c2-l18-ghostspinner',
+                level: 18,
+                addedBy: 'Seedling hammer-phase C2 D1 (the ghost sword against a spinner, on the game)',
+                why: '`r9-solve-18`\'s frozen staging with the ghost sword: a hand-chosen walk whose ghost presses '
+                    + '(24 x 48, reach 24, 2 damage) land twice on `spinner@48,96` and kill it. Named by this '
+                    + 'assertion driving the roster.',
+            }),
+            Object.freeze({
+                name: 'l40button-l42-part0',
+                level: 40,
+                addedBy: 'Seedling fidelity L40BUTTON D3 (L40 from L42 to Totem Part 64,144, on the game)',
+                why: 'sweep-4 leg 381\'s arrival, the solver\'s own plan with `STANCE_ROCKS` on: on its way to the NW '
+                    + 'cluster\'s rocks the walk kills `spinner@192,128` (a `kill` order), then latches t1 and collects. '
+                    + 'Recorded on p4f (noDamage), model = game at 0 px; ⛓ re-recorded at L40REREC on p4g with damage '
+                    + 'on (the hold paced out of the lobber\'s blasts), 0 hits, 0 px; ⛓ re-recorded again at L42REREC '
+                    + 'at the defaults (`dashSpinnerForecast` ON, 1665 t), p4g, damage on, 0 hits, 0 px. Named by '
+                    + 'this assertion driving the roster.',
             }),
         ]),
     }),

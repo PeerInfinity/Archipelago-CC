@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "ProcgenMazeWorld"
-  },
   "regions": {
     "1": {
       "Menu": {
@@ -351,7 +348,7 @@
       },
       "Energetic Memory": {
         "name": "Energetic Memory",
-        "id": 5,
+        "id": 999,
         "classification": "progression",
         "groups": [
           "Everything"
@@ -369,7 +366,8 @@
       "JtA Filler": 12,
       "How to Read": 1,
       "Victory": 1,
-      "How to Write": 1
+      "How to Write": 1,
+      "Energetic Memory": 1
     }
   },
   "world": {
@@ -388,7 +386,11 @@
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": true
+    }
+  },
   "canonical_placements": {
     "1": {
       "region_0_0__10": "JtA Filler",
@@ -416,7 +418,6 @@
       "Energetic Memory"
     ]
   },
-  "assume_bidirectional_exits": true,
   "preset_sidecars": {
     "1": {
       "region_0_0": {
@@ -446,8 +447,6 @@
           "exits": [
             {
               "exit_id": "exit_E",
-              "x": 7,
-              "y": 3,
               "side": "E",
               "exitName": "exit_E",
               "targetRegion": "region_1_0",
@@ -486,8 +485,6 @@
           "exits": [
             {
               "exit_id": "exit_W",
-              "x": 0,
-              "y": 3,
               "side": "W",
               "exitName": "exit_W",
               "targetRegion": "region_0_0",
@@ -496,6 +493,27 @@
             }
           ],
           "fogEnabled": true
+        }
+      }
+    }
+  },
+  "procgen_metadata": {
+    "1": {
+      "driver": "shuffled-spiral",
+      "stop_reason": "spiral_complete",
+      "region_count": 2,
+      "grid_dims": {
+        "width": 2,
+        "height": 1
+      },
+      "substrate_configs": {
+        "jta": {
+          "emitZoneLocations": true,
+          "goalZone": 1,
+          "freeZones": 1,
+          "startingPerks": 0,
+          "perkShuffleSeed": null,
+          "goalVictory": true
         }
       }
     }
@@ -514,8 +532,12 @@
       "player_data": {
         "1": {
           "new_inventory_details": {
-            "base_items": {},
-            "resolved_items": {}
+            "base_items": {
+              "Energetic Memory": 1
+            },
+            "resolved_items": {
+              "Energetic Memory": 1
+            }
           },
           "new_accessible_locations": [
             "region_0_0__10",
@@ -609,9 +631,11 @@
     }
   ],
   "loop_costs": {
-    "regions": {},
-    "locations": {},
-    "defaultRegionCost": 50,
-    "defaultLocationCost": 10
+    "1": {
+      "regions": {},
+      "locations": {},
+      "defaultRegionCost": 50,
+      "defaultLocationCost": 10
+    }
   }
 }

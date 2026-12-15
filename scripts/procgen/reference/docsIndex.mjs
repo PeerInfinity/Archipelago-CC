@@ -54,19 +54,34 @@ export const README_ORDER = Object.freeze([
     'substrate-registry.md',
     'demos.md',
     'gotchas.md',
+    'editing-core.md',
+    'seedling-editor.md',
+    'region-layout.md',
     'bounce.md',
-    'runner.md',
+    'cloudberry.md',
     'playback-and-debugging.md',
     'loop-recording.md',
     'maze.md',
+    'maze-lab.md',
     'sphere-growth.md',
     'paths-and-obstacles.md',
+    'concepts.md',
     'stepped-pipeline.md',
+    'pipeline-presets.md',
     'text-adventure.md',
+    'action-nodes.md',
     'seedling-bot.md',
+    'seedling-solver-surface.md',
+    'seedling-solve-progress.md',
+    'seedling-bot-log.md',
+    'seedling-constants.md',
+    'seedling-derived-rules.md',
+    'tape-envelope.md',
     'flash.md',
     'jta.md',
     'omsi.md',
+    'noiz2sa.md',
+    'mystery.md',
 ]);
 
 /** ⛓ The published home of a `procgenDocs` page — the ONE spelling of the
@@ -200,15 +215,15 @@ export function buildDocsIndex() {
              * ⛓⛓ THE INDEX FILE'S OWN HEADINGS — README is not a ROW of this
              * table (it is the file the table goes IN), but it IS one of the
              * documents the page renders, so a corpus total that left it out
-             * would be a total of seventeen eighteenths of the corpus.
+             * would be short by exactly README's headings.
              */
             indexHeadings: M.ghSlug.headingsOf(src(INDEX_DOC)).length,
             /**
-             * ⛓⛓⛓ EVERY HEADING THE DOCS PAGE RENDERS, ACROSS ALL EIGHTEEN
-             * FILES — the seventeen rows PLUS the index.
+             * ⛓⛓⛓ EVERY HEADING THE DOCS PAGE RENDERS, ACROSS EVERY
+             * FILE — the rows PLUS the index.
              *
-             * ⚠ THE DENOMINATORS IN THIS OBJECT ARE NOT THE SAME. `docs` is 17
-             * and `headings` spans 18, because they answer different
+             * ⚠ THE DENOMINATORS IN THIS OBJECT ARE NOT THE SAME. `docs` counts
+             * the rows and `headings` spans one file more, because they answer different
              * questions: how many documents this table has a row for, and how
              * many headings `docs.html` will show. `docLinks.js` builds
              * `DOC_FILES` as `[INDEX_FILE, ...docs]` for the same reason.
@@ -225,13 +240,11 @@ export function buildDocsIndex() {
             headings: docs.reduce((a, d) => a + d.headings, 0)
                 + M.ghSlug.headingsOf(src(INDEX_DOC)).length,
         },
-        orderRule: '`README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — today\'s '
-            + 'reading order, declared. A file in the directory that is not in that list is a '
-            + 'HARD ERROR, so a new document cannot arrive unindexed.',
-        descriptionRule: 'the document\'s OWN first paragraph, collapsed onto one line; past '
-            + `${DESCRIPTION_LIMIT} characters it is cut to its first sentence. ⛔ Never a `
-            + 'hand-written summary — if an entry reads thin, the fix is a better opening '
-            + 'paragraph in the document.',
+        orderRule: '`README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — the reading '
+            + 'order. A document missing from that list fails the generator, so every document '
+            + 'is indexed.',
+        descriptionRule: 'the document\'s own first paragraph, collapsed onto one line; past '
+            + `${DESCRIPTION_LIMIT} characters it is cut to its first sentence.`,
     };
 }
 

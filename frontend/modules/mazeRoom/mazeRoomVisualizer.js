@@ -19,16 +19,18 @@
  */
 
 import {
-    INPUT_N, INPUT_S, INPUT_E, INPUT_W, INPUT_WAIT,
+    INPUT_N, INPUT_S, INPUT_E, INPUT_W,
     step,
     detectStepEvents,
     getObstacle,
     getExitAt,
     isFloor,
     createState,
+    hasItemActions,
+    sharedWorldCrossing,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planItemActions } from './mazeAutopather.js';
 
 const STEP_DELTAS = {
     [INPUT_N]: { dx: 0,  dy: -1 },
@@ -46,8 +48,14 @@ export class MazeRoomVisualizer {
         // tile types, which are NOT AP locations and so must never go
         // through the locationCheck path.
         onConsumableGrant = null, onManaGrant = null,
+        // ⛓ SHARED LEVEL WORLD: called with `{boundary, sourceRegion,
+        // targetRegion, exitName}` when a walk steps onto a cell another AP
+        // region of the same level world owns. The walk does NOT pause — the
+        // world, and so the walk's state, is the same on both sides.
+        onRegionCross = null,
     } = {}) {
         this._eventBus = eventBus;
+        this._onRegionCross = onRegionCross;
         this._onStateChange = onStateChange;
         // Called when the visualizer steps onto an exit tile that has
         // a targetRegion. Caller (the panel) translates this into a
@@ -136,6 +144,20 @@ export class MazeRoomVisualizer {
      * there. Without it, the visualizer notifies the panel back with
      * world.entrance and the arrival position is silently clobbered.
      */
+    /**
+     * ⛓ SHARED LEVEL WORLD: the player crossed into another AP region of the
+     * SAME world. Only the region changes — no state reset, no notify (the
+     * panel is the one telling us).
+     */
+    setRegion(regionId) {
+        this._regionId = regionId ?? null;
+    }
+
+    /** The AP region the visualizer's world is bound to (null with no world). */
+    get regionId() {
+        return this._regionId;
+    }
+
     setWorld(world, regionId, { freshStart = false, spawnAt = null } = {}) {
         const same = this._world === world && this._regionId === regionId;
         this._world = world ?? null;
@@ -389,6 +411,22 @@ export class MazeRoomVisualizer {
     getState() {
         return {
             player_pos: this._state ? { ...this._state.player_pos } : null,
+            // ⚠ S2a found this MISSING. The maze panel's `_onVisualizerChange`
+            // has always read `vState.turn` to spot a WAIT — a tick where the
+            // player did not move but a turn passed — and drive the
+            // `waitHappened` branch (mana, bestPath, queue mirror, hazard
+            // tick) off it. `turn` was never in this bag, so `typeof
+            // vState.turn === 'number'` was false on every tick and that whole
+            // branch was DEAD: a wait in a loops-delegated plan advanced no
+            // queue icon and ticked no hazard. Exposing it arms the reader
+            // that was already written for it.
+            turn: this._state ? this._state.turn : null,
+            // ⛓ ITEM ACTIONS: present only when the state carries them (an
+            // item-action world), so every other getState() bag is unchanged.
+            ...(this._state?.facing !== undefined ? { facing: this._state.facing } : {}),
+            ...(this._state?.broken !== undefined ? { broken: this._state.broken.slice() } : {}),
+            // ⛓ LATCHING BUTTONS: present only on a world that places one (session tile-mechanisms-m4-latch).
+            ...(this._state?.latched !== undefined ? { latched: this._state.latched.slice() } : {}),
             inventory: new Map(this._inventory),
             checkedLocations: new Set(this._checkedLocations),
             target: this._target ? { ...this._target } : null,
@@ -434,29 +472,12 @@ export class MazeRoomVisualizer {
 
         const input = this._plan[this._planIdx];
         const oldPos = { ...this._state.player_pos };
-        // Wait input: skip engine.step entirely. The player stays in
-        // place; only the turn counter advances. Log the wait so the
-        // playback log shows it, and notify so the substrate's
-        // _onVisualizerChange ticks hazards + advances the action
-        // queue for this turn (matches a normal step's downstream
-        // effects, minus the actual move).
-        if (input === INPUT_WAIT) {
-            this._state.turn += 1;
-            this._planIdx += 1;
-            this._log.push({
-                type: 'step',
-                input: INPUT_WAIT,
-                from: oldPos,
-                to: { ...oldPos },
-                turn: this._state.turn,
-                events: [],
-                target: this._target ? { ...this._target } : null,
-            });
-            if (this._planIdx >= this._plan.length) this._target = null;
-            this._publishSnapshot();
-            this._notifyChange();
-            return;
-        }
+        // ⛓ S2a: a WAIT takes the SAME path as every other input. The
+        // private branch that used to sit here (turn += 1, its own log row,
+        // its own notify) is gone — `step` returns a clone with `turn + 1`
+        // and the player where they were, `detectStepEvents` emits nothing
+        // when the position did not change, and the log row below writes
+        // `from === to` off the returned state. Same behaviour, one author.
         const next = step(this._world, this._state, input, this._inventory,
             this._clearanceOpts ?? undefined);
 
@@ -472,6 +493,20 @@ export class MazeRoomVisualizer {
 
         this._state = next;
         this._planIdx += 1;
+
+        // ⛓ SHARED LEVEL WORLD: arriving on a cell another AP region owns is
+        // a crossing. Region first, so the step's own events (a pickup on the
+        // boundary cell) are filed under the region the player is now in.
+        const crossing = sharedWorldCrossing(this._world, this._regionId, next.player_pos.x, next.player_pos.y);
+        if (crossing) {
+            this._regionId = crossing.targetRegion;
+            this._log.push({
+                type: 'region_cross',
+                ...crossing,
+                description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
+            });
+            if (this._onRegionCross) this._onRegionCross(crossing);
+        }
 
         const events = detectStepEvents(this._world, oldPos, next.player_pos, this._inventory);
         const eventDescriptions = [];
@@ -717,6 +752,19 @@ export class MazeRoomVisualizer {
     }
 
     _planTilePath(target) {
+        // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): on an item-action world without
+        // hazards the plan is made over the ENGINE's own states, so it may
+        // turn and strike a rock on the way; every other world keeps the
+        // tile planner below, unchanged.
+        if (hasItemActions(this._world) && !(this._world.hazards?.length > 0)) {
+            const planned = planItemActions(this._world, this._state,
+                { kind: 'tile', x: target.x, y: target.y }, {
+                    inventory: this._inventory,
+                    clearanceOpts: this._clearanceOpts ?? undefined,
+                    excludeOtherExits: true,
+                });
+            return planned ? planned.inputs : null;
+        }
         // Delegates to the shared autopather. Inventory + obstacleLib
         // give it the same locked-door-aware behavior as the previous
         // inline BFS. excludeOtherExits matches the prior heuristic of
@@ -740,8 +788,9 @@ export class MazeRoomVisualizer {
                 // hazards. Null/empty hazards falls back to the plain
                 // (faster) BFS path.
                 hazards: this._world?.hazards,
-                // Allow waiting in the plan — _tick handles INPUT_WAIT
-                // by advancing turn without moving, and the substrate's
+                // Allow waiting in the plan — a WAIT is an engine input
+                // (S2a), so _tick steps it like any other and the turn
+                // advances with the player still; the substrate's
                 // _onVisualizerChange ticks hazards + advances the
                 // queue on each wait via the waitHappened branch.
                 allowWait: true,

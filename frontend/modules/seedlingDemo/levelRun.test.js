@@ -18,15 +18,21 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { withKillLockBodies } from './killLockBodies.js';
+import { withContactFidelity } from './contactFidelity.js';
 // ⛓ R9 slice 12c — the chain's own offsets, so the fixture and
 // `combatVerbs.DASH_CHAIN` cannot disagree about what the chain IS.
-import { DASH_CHAIN } from './combatVerbs.js';
+import { DASH_CHAIN, SLASH_ANIM_TICKS } from './combatVerbs.js';
 import { SLASH_HIT_TICKS } from './presses.js';
 const DASH_CHAIN_OFFSETS = [0, ...DASH_CHAIN.at];
 
 import { loadTape } from './fixtures/index.js';
-import { createLevelRun } from './levelRun.js';
-import { atlasLevelSource } from './levelSource.js';
+import {
+    createLevelRun, ENTITY_FAMILY_NAMES, LEDGER_KIND_NAMES, PROGRESS_FIELD_NAMES,
+} from './levelRun.js';
+import { atlasLevelSource, loadAtlas } from './levelSource.js';
+import { levelSourceFromAtlas } from './atlasSource.js';
+import { patchedMapDocument } from './seedlingSetPatches.js';
 import { RELAXED_ROLES, ROLES, buildLevelWorld, rectsOverlap } from './levelWorld.js';
 import {
     DEFAULT_FRICTION, SLIDING_FRICTION, SLIDING_SPEED, WALK_SPEED,
@@ -47,6 +53,7 @@ import { SWORD_FORCE } from './combatVerbs.js';
 
 const DEATH_ANIM_TICKS = deathTicks('bob');
 import { runTapeToStream } from './tapeRunner.js';
+import { isDeepStrictEqual } from 'node:util';
 
 const levelSource = atlasLevelSource();
 const boot = { level: 0, x: 80, y: 128 };
@@ -149,10 +156,13 @@ describe('R4: the spear press, the bridge and the block', () => {
         expect(moved.t - 25).toBe(60);
         // The press ledger: pressed at 25, the rect fired at 26, and it hit
         // the bridge tile (2,9) and nothing else.
-        expect(run.presses).toEqual([expect.objectContaining({
+        // ⛓ planning-10's SPEARRECT flip: the THRUST row; ON its T+3 / T+5 tests follow as `repeat` rows (the bridge's
+        //   re-hit is a no-op: `bridges.has(id)`), and the bridge still opens on tick 85.
+        expect(run.presses.filter((p) => !p.repeat)).toEqual([expect.objectContaining({
             t: 25, fired: 26, level: 63, weapon: 'spear', direction: 3,
             hits: [{ as3: 'Tile', id: '2,9' }],
         })]);
+        expect(run.presses.filter((p) => p.repeat).map((p) => p.repeat)).toEqual([2, 4]);
         expect([...run.openBridges]).toEqual(['2,9']);
     });
 
@@ -222,10 +232,13 @@ describe('R4: the spear press, the bridge and the block', () => {
         expect(run.pushedBlocks).toEqual([{
             id: 'pushableblockspear@176,128', x: 144, y: 112, tx: 9, ty: 7, removed: true,
         }]);
-        expect(run.presses).toHaveLength(3);
+        // ⛓ planning-10's SPEARRECT flip: three THRUST rows (ON each carries its T+3 / T+5 `repeat` rows too).
+        const thrusts = run.presses.filter((p) => !p.repeat);
+        expect(thrusts).toHaveLength(3);
+        expect(run.presses.length).toBe(9);
         // The third press hit BOTH — the block it was aimed at and the pole
         // it could not miss.
-        expect(run.presses[2].hits.map((h) => h.as3).sort())
+        expect(thrusts[2].hits.map((h) => h.as3).sort())
             .toEqual(['LightPole', 'PushableBlockSpear']);
         // ⚠ FIELD-WISE (see `finalDoorL113.test.js`): the row grew a `t` with
         // the editor arc's clears layer, and this test is about the POLE.
@@ -251,7 +264,8 @@ describe('R4: the spear press, the bridge and the block', () => {
             ...L65_BREACH_PRESS_SPANS,
             { key: 'primary', from: 320, to: 321 },
         ], 440);
-        const lit = run.presses.flatMap((p) => p.hits).filter((h) => h.as3 === 'LightPole');
+        // ⛓ planning-10's SPEARRECT flip: the thrusts' own pole hits (a repeat's is refused on the pole's `hitsTimer`).
+        const lit = run.presses.filter((p) => !p.repeat).flatMap((p) => p.hits).filter((h) => h.as3 === 'LightPole');
         expect(lit.map((h) => h.activate)).toEqual([true, false]);
         expect(run.earnedClears).toEqual([]);
     });
@@ -1296,10 +1310,13 @@ describe('despawn — the witnessed mid-run enemy removal (v10)', () => {
             });
             for (let t = 0; t < 30; t += 1) run.advance(new Set(['down']));
         };
-        expect(drive).toThrow(/standing inside jellyfish@224,176 in level 45/);
+        // ⛓ KILLLOCK K1 (ON since the wave-8 harvest) bridges the jellyfish by its switch, so the control holds it
+        // OFF: an UNBRIDGED class still throws by name (the lavarunner, K2 OFF, is the default-state example).
+        const unbridged = () => withKillLockBodies({ jellyfishLive: false }, drive);
+        expect(unbridged).toThrow(/standing inside jellyfish@224,176 in level 45/);
         // ⛔ THE WORD IS THE CLAIM: still `mover`, still refused, and the
         // refusal still names the class rather than the bridge.
-        expect(drive).toThrow(/prices it as "mover"/);
+        expect(unbridged).toThrow(/prices it as "mover"/);
     });
 
     /**
@@ -1612,10 +1629,14 @@ describe('⛓⛓⛓ R8 slice 3: an arrow kills a chaser, and the staging is thre
     it('⛓⛓ a chaser that walks into a pit FALLS — a schedule, not an instant', () => {
         const run = createLevelRun({
             levelSource: atlasLevelSource(),
-            // The stance the dangerMap suite already boots — the one whose
-            // full-config run threw here at tick 14, kept so the witness and
-            // the finding are the same walk.
-            boot: { level: 4, x: 16, y: 64 },
+            // ⛓ fidelity F1: EAST of the pit. The stance this row used to
+            // boot, (16,64) — the dangerMap suite's, whose full-config run
+            // threw here at tick 14 — walks the bob under L4's traps, and
+            // with the arrows in the game's update order (`arrowUpdateOrder`)
+            // they kill it at t79 before it reaches the pit; the game agrees,
+            // body for body. From (96,64) no arrow touches the bob and it
+            // falls at t53, which the game also reads.
+            boot: { level: 4, x: 96, y: 64 },
             noclip: false,
             noDamage: false,
             roles: ROLES_ON,
@@ -2544,11 +2565,17 @@ describe('R9 slice 12c: the slashRepeats REPLACEMENT — one rect per tick, alwa
         const fired = run.presses.map((p) => p.fired).sort((a, b) => a - b);
         expect(new Set(fired).size).toBe(fired.length);
         const gaps = fired.slice(1).map((v, i) => v - fired[i]);
-        // ⚠ A gap of 2 is legal and is the CHAIN's own shape: the swing at
-        // k = 2 ends five ticks later and the next press is at k = 8, so the
-        // one tick between two windows tests nothing. The claim is that no
-        // tick is tested TWICE and no window drops a tick of its own.
-        expect(Math.max(...gaps)).toBeLessThanOrEqual(2);
+        // ⚠ A gap of 3 is legal and is the CHAIN's own shape: the dash at k = 2
+        // tests four ticks (the game's `slashnarrow` window, ON since DASHFLIP;
+        // the legacy five made this gap 2) and the next press is at k = 8, so the
+        // two ticks between two windows test nothing. The claim is that no tick
+        // is tested TWICE and no window drops a tick of its own — every dash
+        // fires exactly T+1 … T+4, measured: [4..9, 12..15, 18..21].
+        expect(Math.max(...gaps)).toBe(3);
+        for (const p of run.slashPresses.filter((q) => q.outcome === 'dash')) {
+            const own = fired.filter((f) => f > p.t && f <= p.t + SLASH_ANIM_TICKS.slashnarrow);
+            expect(own).toHaveLength(SLASH_ANIM_TICKS.slashnarrow);
+        }
     });
 });
 
@@ -2605,5 +2632,505 @@ describe('R9 slice 12c‴: the shared sword window is exercised by the roster', 
         expect(Math.max(...offsets)).toBeLessThanOrEqual(SLASH_HIT_TICKS);
         expect([...new Set(repeatHits.map((p) => p.fired - p.t))].sort((a, b) => a - b))
             .toEqual([2, 3, 4, 5]);
+    });
+});
+
+/**
+ * ⛓ ENGINE-PREP C3 — `run.entities(family)` IS THE GETTER, BY ANOTHER NAME.
+ *
+ * The solver family reads a Seedling entity family's live state through one
+ * query, and every other caller keeps the getter. The fold is a SEAM, not a
+ * model change: both faces call one closure function (`ENTITY_FAMILIES` in
+ * `createLevelRun`), so these rows hold the query to the getter at EVERY tick
+ * of committed tapes, deep-strictly (every getter returns a fresh Set, Map,
+ * array or boolean, so identity is not the claim — equality is).
+ *
+ * ⚠ A ROW OVER AN EMPTY ROOM PROVES NOTHING. Each tape below was chosen by a
+ * survey of the whole roster for the families it makes NON-TRIVIAL (a
+ * non-empty Set/Map/array, or a predicate that goes false), and the last row
+ * asserts every family was witnessed non-trivially somewhere. No committed
+ * tape opens a bridge, so `openBridges` is witnessed by the R4 block's own
+ * `probe-seedling-bridge` staging.
+ */
+describe('engine-prep C3: run.entities(family) is the getter, by another name', () => {
+    const WITNESSES = [
+        { tape: 'r5-l42-part4', families: ['crushers', 'crushersParked', 'pushables', 'spinnerBodies',
+            'turrets', 'turretDamage', 'turretsSettled'] },
+        { tape: 'r5-totem-entrance', families: ['armedPulsers', 'latchedGroups', 'openActivators',
+            'openChests', 'pushesSettled'] },
+        { tape: 'r9-solve-16', families: ['armedArrowTraps', 'arrowFlights', 'arrowsInFlight', 'brokenRocks',
+            'chasers', 'pulledRopes', 'strikeBodies'] },
+        { tape: 'r5-l43-wand', families: ['bosses'] },
+        { tape: 'r5-l37-burn', families: ['burnedTrees', 'talkCircles'] },
+        // ⛓ Swim U5: the BobBoss arena, played from the arm to the Fire.
+        { tape: 'r5-bobboss-fire', families: ['bobBoss'] },
+        // ⛓ U12-swim: L12's funnel, ridden into the pit.
+        { tape: 'u12-pull-carry', families: ['pulls'] },
+        // ⛓ U15-swim: L29's turret, standing in its range until a spit lands.
+        { tape: 'u15-turret-spit', families: ['shooters'] },
+        // ⛓ F4: L8's sandtraps, hit and killed by the arrows.
+        { tape: 'f4-l8-sandtraps', families: ['staticBodies'] },
+    ];
+    // ⛓ bosskills: a stepped boss fight's family is ONE view object (`{id, …}`) or null — the view is non-trivial.
+    const nontrivial = (v) => v === false
+        || ((v instanceof Set || v instanceof Map) ? v.size > 0 : Array.isArray(v) ? v.length > 0
+            : (v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
+                && typeof v.id === 'string'));
+    const witnessed = new Set();
+
+    /** Every family, query against getter, after every tick; returns the mismatches. */
+    function compareEveryTick(run, ticks, heldAt) {
+        const bad = [];
+        const seen = new Set();
+        const check = (t) => {
+            for (const f of ENTITY_FAMILY_NAMES) {
+                const viaGetter = run[f];
+                const viaQuery = run.entities(f);
+                if (!isDeepStrictEqual(viaQuery, viaGetter)) bad.push(`t=${t} ${f}`);
+                if (nontrivial(viaGetter)) seen.add(f);
+            }
+        };
+        check(0);
+        for (let t = 0; t < ticks; t++) {
+            run.advance(heldAt(t));
+            check(t + 1);
+        }
+        return { bad, seen };
+    }
+
+    it('the name list is the dispatch table: every folded family, by name, each one a getter on the run', () => {
+        const run = createLevelRun({ levelSource, boot });
+        // The population by NAME, not by count (lintGateLabels: a roster's length is a
+        // count the condition types; the names are the claim). Fold the next family by
+        // extending this list in the same commit as the dispatch entry.
+        expect([...ENTITY_FAMILY_NAMES]).toEqual([
+            'openActivators', 'pushables', 'armedArrowTraps', 'crushers', 'openChests',
+            'strikeBodies', 'spinnerBodies', 'armedPulsers', 'turrets', 'chasers',
+            'brokenRocks', 'crushersParked', 'pushesSettled', 'openBridges', 'arrowsInFlight',
+            'burnedTrees', 'latchedGroups', 'pulledRopes', 'turretDamage', 'turretsSettled',
+            'arrowFlights', 'bosses', 'talkCircles', 'bobBoss', 'pulls', 'shooters', 'staticBodies',
+            'darkTraps', 'bombPushers', 'bombs', 'igneousTiles', 'lightsFight', 'lavaBossFight', 'tentacleBeastFight',
+            'drillBodies', 'wallFlyerBodies',
+        ]);
+        expect(Object.isFrozen(ENTITY_FAMILY_NAMES)).toBe(true);
+        for (const f of ENTITY_FAMILY_NAMES) {
+            expect(typeof Object.getOwnPropertyDescriptor(run, f)?.get, f).toBe('function');
+        }
+        // the table's keys, as the refusal names them, ARE the exported list
+        let message = '';
+        try { run.entities('noSuchFamily'); } catch (e) { message = e.message; }
+        expect(message.split('the known families are ')[1]).toBe(ENTITY_FAMILY_NAMES.join(', '));
+    });
+
+    it('an unknown family throws BY NAME — a typo, and a prototype key, are not empty rooms', () => {
+        const run = createLevelRun({ levelSource, boot });
+        expect(() => run.entities('pushable'))
+            .toThrow(/levelRun\.entities: unknown entity family "pushable" — the known families are openActivators, pushables, /);
+        expect(() => run.entities('constructor')).toThrow(/unknown entity family "constructor"/);
+        expect(() => run.entities(undefined)).toThrow(/unknown entity family undefined/);
+    });
+
+    for (const { tape: name, families } of WITNESSES) {
+        it(`${name}: the query equals the getter for every family at every tick, `
+            + `and the tape makes ${families.join(', ')} non-trivial`, () => {
+            const tape = loadTape(name);
+            // ⚠ BUILT HERE, with THIS file's `createLevelRun` (the `r5-feather`
+            // row's staging, field for field) — not through `tapeRunner`, whose
+            // own import of `levelRun.js` would let a mutated copy of the
+            // module under test go unexercised (measured: C3's mutant (d)).
+            const run = createLevelRun({
+                levelSource, boot: { ...tape.boot }, noclip: tape.noclip,
+                noHazards: tape.noHazards, noDamage: tape.noDamage, grants: tape.grants,
+                persistence: tape.persistence, despawn: tape.despawn ?? [],
+                equips: tape.equips, pins: tape.pins, save: tape.save, rng: tape.rng,
+                seam: tape.seam, roles: ROLES,
+            });
+            const { bad, seen } = compareEveryTick(run, tape.tick_count, (t) => heldKeysAt(tape, t));
+            expect(bad).toEqual([]);
+            for (const f of families) expect(seen.has(f), `${name} never made ${f} non-trivial`).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    }
+
+    it('L63\'s bridge (the R4 probe staging): openBridges, through the query, opens with the getter', () => {
+        const run = createLevelRun({
+            levelSource,
+            boot: { level: 63, x: 32, y: 128 },
+            noHazards: ['water', 'lava', 'ice', 'waterfall'],
+            grants: [{ level: 63, items: ['sword', 'spear'] }],
+            equips: [{ t: 0, slot: 1 }],
+        });
+        const spans = [
+            { key: 'down', from: 5, to: 20 },
+            { key: 'primary', from: 25, to: 26 },
+            { key: 'down', from: 30, to: 198 },
+        ];
+        const { bad, seen } = compareEveryTick(run, 200, (t) => new Set(
+            spans.filter((s) => t >= s.from && t < s.to).map((s) => s.key)));
+        expect(bad).toEqual([]);
+        expect([...run.entities('openBridges')]).toEqual(['2,9']);
+        expect(seen.has('openBridges')).toBe(true);
+        for (const f of seen) witnessed.add(f);
+    });
+
+    it('L62\'s darktrap (STATICLADDER D2, the switch ON, the pole lit at the boot): darkTraps, through the query', () => {
+        withContactFidelity({ darkTrapLight: true }, () => {
+            const run = createLevelRun({
+                levelSource, boot: { level: 62, x: 48, y: 288 }, roles: ROLES,
+                persistence: [{ level: 62, tag: 0, note: 'lightpole@120,200 lit' }],
+                seam: { time: 6667 }, pins: ['dead_frames'],
+            });
+            const { bad, seen } = compareEveryTick(run, 80, () => new Set());
+            expect(bad).toEqual([]);
+            expect(run.entities('darkTraps').map((b) => [b.id, b.dyingAt, b.removedAt]))
+                .toEqual([['darktrap@112,208', 1, 73]]);
+            expect(seen.has('darkTraps')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('L40\'s lobber (BOMBPUSHER D2, the switch ON, the player standing 154 px away): bombPushers and bombs, through the query', () => {
+        withContactFidelity({ bombPusherLive: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 40, x: 272, y: 224 }, roles: ROLES, noDamage: true });
+            const { bad, seen } = compareEveryTick(run, 70, () => new Set());
+            expect(bad).toEqual([]);
+            expect(seen.has('bombPushers')).toBe(true);
+            expect(seen.has('bombs')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('L82\'s King of Fire (bosskills D2, the switch ON, the pit arrival): lavaBossFight, through the query', () => {
+        withContactFidelity({ kingOfFireFight: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 82, x: 160, y: 272 }, roles: ROLES });
+            const { bad, seen } = compareEveryTick(run, 60, () => new Set(['up']));
+            expect(bad).toEqual([]);
+            expect(seen.has('lavaBossFight')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('L57\'s Tentacled Beast (bosskills D3, the switch ON, seed 1 split): tentacleBeastFight, through the query', () => {
+        withContactFidelity({ tentacleBeastFight: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 57, x: 96, y: 160 }, roles: ROLES,
+                rng: { seed: 1, split: true, cosmetic: 0, fp: 0 }, pins: ['sound', 'dead_frames'],
+                seam: { items: { hasSword: true, canSwim: true } } });
+            const { bad, seen } = compareEveryTick(run, 60, () => new Set(['up']));
+            expect(bad).toEqual([]);
+            expect(seen.has('tentacleBeastFight')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('L76\'s Igneous-to-Lava tiles (IGNEOUS D2, the switch ON, the player walking onto (2,5)): igneousTiles, through the query', () => {
+        withContactFidelity({ igneousLava: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 76, x: 16, y: 80 }, roles: ROLES });
+            const { bad, seen } = compareEveryTick(run, 30, (t) => new Set(t < 12 ? ['right'] : []));
+            expect(bad).toEqual([]);
+            expect(seen.has('igneousTiles')).toBe(true);
+            expect(run.entities('igneousTiles').filter((x) => x.breaking).map((x) => [x.tx, x.ty])).toEqual([[2, 5]]);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('under noclip the query takes the getter\'s noclip arm too', () => {
+        const run = createLevelRun({ levelSource, boot: { level: 71, x: 112, y: 176 }, noclip: true });
+        const { bad } = compareEveryTick(run, 30, () => new Set(['down']));
+        expect(bad).toEqual([]);
+        expect(run.entities('pushables')).toBe(null);
+        expect(run.entities('pushesSettled')).toBe(true);
+    });
+
+    it('L69\'s Lights fight (fidelity LIGHTS, the switch ON, from the L70 pit landing): lightsFight, through the query', () => {
+        withContactFidelity({ lightsBossFight: true }, () => {
+            // the controller steps on `Game.worldFrame`, so the boot declares its clock (a seam time and the dead-frame pin)
+            const run = createLevelRun({ levelSource, boot: { level: 69, x: 48, y: 128 }, roles: ROLES, noDamage: true,
+                seam: { time: 8586 }, pins: ['dead_frames'] });
+            const { bad, seen } = compareEveryTick(run, 20, () => new Set());
+            expect(bad).toEqual([]);
+            expect(seen.has('lightsFight')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
+    });
+
+    it('L88\'s drill (TERRAIN W3; fidelity DRILL\'s fold): drillBodies, through the query', () => {
+        const run = createLevelRun({ levelSource, boot: { level: 88, x: 120, y: 120 }, roles: ROLES });
+        const { bad, seen } = compareEveryTick(run, 30, () => new Set());
+        expect(bad).toEqual([]);
+        expect(seen.has('drillBodies')).toBe(true);
+        expect(run.entities('drillBodies').map((d) => d.id)).toEqual(['drill@128,160']);
+        for (const f of seen) witnessed.add(f);
+    });
+
+    it('L22\'s rest kill (`wallflyer-kill`; seedling-fidelity-wallflyerbodies): wallFlyerBodies, through the query — '
+        + 'a body is in the family live, stays while it dies, and leaves on the tick it is removed', () => {
+        const tape = loadTape('wallflyer-kill');
+        const run = createLevelRun({
+            levelSource, boot: { ...tape.boot }, noclip: tape.noclip,
+            noHazards: tape.noHazards, noDamage: tape.noDamage, grants: tape.grants,
+            persistence: tape.persistence, despawn: tape.despawn ?? [],
+            equips: tape.equips, pins: tape.pins, save: tape.save, rng: tape.rng,
+            seam: tape.seam, roles: ROLES,
+        });
+        const ID = 'wallflyer@64,80';
+        const rows = [];
+        const { bad, seen } = compareEveryTick(run, tape.tick_count, (t) => {
+            const b = run.entities('wallFlyerBodies').find((w) => w.id === ID);
+            rows[run.ticksCompleted] = b ? (b.dieAnim === null && !b.destroy ? 'live' : 'dying') : 'gone';
+            // the family IS the debug getter's unremoved bodies, field for field
+            const KEYS = ['id', 'x', 'y', 'vx', 'vy', 'hits', 'hitsTimer', 'dieAnim', 'destroy', 'removed'];
+            const fromGetter = run.wallFlyers.bodies.filter((w) => !w.removed)
+                .map((w) => Object.fromEntries(KEYS.map((k) => [k, w[k]])));
+            expect(run.entities('wallFlyerBodies')).toEqual(fromGetter);
+            return new Set(heldKeysAt(tape, t));
+        });
+        expect(bad).toEqual([]);
+        expect(seen.has('wallFlyerBodies')).toBe(true);
+        // the run's own events say when: killed 65, destroyed 79, removed 90 — and the body reads dying from 66, the
+        // press fencepost `fidelityWallFlyer.test.js` measures on the game ("the die anim's first update is the tick
+        // AFTER the blow (the Player updates last)")
+        const ev = Object.fromEntries(run.wallFlyers.events.filter((e) => e.id === ID && e.kind !== 'struck')
+            .map((e) => [e.kind, e.t]));
+        expect(ev).toEqual({ killed: 65, destroyed: 79, removed: 90 });
+        const first = (k) => rows.indexOf(k);
+        expect([first('live'), first('dying'), first('gone')]).toEqual([0, ev.killed + 1, ev.removed]);
+        expect(rows.slice(ev.killed + 1, ev.removed).every((r) => r === 'dying')).toBe(true);
+        expect(rows.slice(ev.removed).every((r) => r === 'gone')).toBe(true);
+        // removed is still in the getter's bodies, and not in the family
+        expect(run.wallFlyers.bodies.find((w) => w.id === ID)?.removed).toBe(true);
+        expect(run.entities('wallFlyerBodies').map((w) => w.id)).not.toContain(ID);
+        for (const f of seen) witnessed.add(f);
+    });
+
+    it('every family was witnessed NON-TRIVIALLY by the rows above', () => {
+        expect(ENTITY_FAMILY_NAMES.filter((f) => !witnessed.has(f))).toEqual([]);
+    });
+});
+
+/**
+ * ⛓ ENGINE-PREP C4 — `run.progress(field)` AND `run.ledger(kind)` ARE THE
+ * GETTERS, BY OTHER NAMES.
+ *
+ * The same seam as C3's, twice: the player's bag and progress (13 fields) and
+ * the Seedling event ledgers (31 kinds) each sit behind one keyed query, and
+ * both faces call one closure function (`PROGRESS_FIELDS` / `LEDGER_KINDS`
+ * in `createLevelRun`). Every folded getter returns a fresh value or a
+ * primitive, so the rows hold query to getter deep-strictly at every tick.
+ *
+ * ⚠ A ROW OVER AN EMPTY LEDGER PROVES NOTHING. The tapes below were chosen by
+ * a survey of every non-noclip tape in the roster for the members each makes
+ * NON-TRIVIAL (a non-empty collection, or a value that moved off its tick-0
+ * value). No committed tape makes `crusherContacts` or `pulserPlayerHits`
+ * non-trivial, so two stagings do: R5 slice 15's L41 crusher standing still
+ * in its lane, and `r5-shaft` walked `up` into its latched pulser's ring
+ * after tick 2000.
+ */
+describe('engine-prep C4: run.progress(field) and run.ledger(kind) are the getters, by other names', () => {
+    const FOLDS = [
+        // ⛓ fidelity SLOTS: 13 — `inventorySlots`, the slot array as run state.
+        { query: 'progress', names: PROGRESS_FIELD_NAMES, count: 14, noun: 'progress field', plural: 'fields' },
+        // ⛓ fidelity ENCOUNTERS D3: 34 — `witchEvents`, L12's Witch.
+        // ⛓ fidelity CROSSROOM D2: 35 — `unreadRoomWrites`, a cross-room write no entity of its level reads.
+        // ⛓ fidelity BOMBPUSHER D2: 36 — `bombEvents`, the lobber's bombs spawned and their Explosions.
+        // ⛓ fidelity BEAMTOWER D1: 37 — `beamTowerTrace`, the towers' stepped `y` (the switch ON).
+        // ⛓ fidelity YETI D2: 38 — `yetiEvents`, L58's Yeti talked out (the switch ON).
+        { query: 'ledger', names: LEDGER_KIND_NAMES, count: 38, noun: 'ledger kind', plural: 'kinds' },
+    ];
+    const ALL = [...PROGRESS_FIELD_NAMES, ...LEDGER_KIND_NAMES];
+    const queryOf = new Map(FOLDS.flatMap((f) => f.names.map((n) => [n, f.query])));
+    const WITNESSES = [
+        { tape: 'r8-d2', members: ['appliedTimedClears', 'bankedClears', 'collected', 'earnedClears', 'inCeremony',
+            'inputRefused', 'inventory', 'keyOpens', 'keys', 'lockSnaps', 'presses', 'roomWrites', 'saveState',
+            'shieldBossKills', 'shieldBossStabs', 'slashInfo', 'spinnerKillLockOpens', 'spinnerPressHits',
+            'spinnerWrites', 'takenPickups'] },
+        { tape: 'r4-walk-5-spear', members: ['equipsFired', 'grantsFired', 'primary', 'primaryWeapon',
+            'unfiredEquipTicks'] },
+        { tape: 'r5-totem-entrance-control', members: ['chestOpens', 'pulserHits', 'pulserPushes', 'sealCollections'] },
+        { tape: 'r9-solve-16', members: ['arrowVolleys', 'chaserKillLockOpens', 'ropePulls'] },
+        { tape: 'r6-contact-pair-heart', members: ['playerDeaths', 'playerHits'] },
+        { tape: 'r2-walk-2-feather', members: ['unfiredGrantLevels'] },
+        { tape: 'r5-l37-burn', members: ['treeBurns'] },
+        { tape: 'r5-l40-part5-control', members: ['blastFreezes', 'frozenTimer', 'turretKills'] },
+        { tape: 'r5-bobboss-fire', members: ['bobBossEvents'] },
+        // ⛓ U15-swim: two spits spawned, one into cover and one onto the player.
+        { tape: 'u15-turret-spit', members: ['spitEvents'] },
+        // ⛓ F4: both sandtraps die to the arrows and are removed.
+        { tape: 'f4-l8-sandtraps', members: ['staticBodyDeaths'] },
+        // ⛓ fidelity ENCOUNTERS D3: the Witch's talk, the DarkSword's add, contact and removal.
+        { tape: 'enc-l12-witch', members: ['witchEvents'] },
+    ];
+    const text = (v) => JSON.stringify(v, (k, x) => (x instanceof Set || x instanceof Map ? [...x] : x));
+    const sizeOf = (v) => (v instanceof Set || v instanceof Map ? v.size : Array.isArray(v) ? v.length : null);
+    const witnessed = new Set();
+    /** A run built with THIS file's `createLevelRun` (C3's D4 lesson), staged field for field from a tape. */
+    const runFor = (tape) => createLevelRun({
+        levelSource, boot: { ...tape.boot }, noclip: tape.noclip,
+        noHazards: tape.noHazards, noDamage: tape.noDamage, grants: tape.grants,
+        persistence: tape.persistence, despawn: tape.despawn ?? [],
+        equips: tape.equips, pins: tape.pins, save: tape.save, rng: tape.rng,
+        seam: tape.seam, roles: ROLES,
+    });
+
+    /** Every folded member, query against getter, after every tick; returns the mismatches and the non-trivial. */
+    function compareEveryTick(run, ticks, heldAt) {
+        const bad = [];
+        const seen = new Set();
+        const first = Object.fromEntries(ALL.map((m) => [m, text(run[m])]));
+        const check = (t) => {
+            for (const m of ALL) {
+                const viaGetter = run[m];
+                const viaQuery = run[queryOf.get(m)](m);
+                if (!isDeepStrictEqual(viaQuery, viaGetter)) bad.push(`t=${t} ${m}`);
+                const n = sizeOf(viaGetter);
+                if (n !== null ? n > 0 : text(viaGetter) !== first[m]) seen.add(m);
+            }
+        };
+        check(0);
+        for (let t = 0; t < ticks; t++) {
+            run.advance(heldAt(t));
+            check(t + 1);
+        }
+        return { bad, seen };
+    }
+
+    for (const { query, names, count, noun, plural } of FOLDS) {
+        it(`the ${query} name list is its dispatch table: ${count} ${plural}, each one a getter on the run`, () => {
+            const run = createLevelRun({ levelSource, boot });
+            expect(names).toHaveLength(count);
+            expect(Object.isFrozen(names)).toBe(true);
+            for (const m of names) {
+                expect(typeof Object.getOwnPropertyDescriptor(run, m)?.get, m).toBe('function');
+            }
+            let message = '';
+            try { run[query]('noSuchKey'); } catch (e) { message = e.message; }
+            expect(message.split(`the known ${plural} are `)[1]).toBe(names.join(', '));
+        });
+
+        it(`an unknown ${noun} throws BY NAME — a typo, and a prototype key, are not empty`, () => {
+            const run = createLevelRun({ levelSource, boot });
+            const typo = names[0].slice(0, -1);
+            expect(() => run[query](typo)).toThrow(new RegExp(
+                `levelRun\\.${query}: unknown ${noun} "${typo}" — the known ${plural} are ${names[0]}, ${names[1]}, `));
+            expect(() => run[query]('constructor')).toThrow(new RegExp(`unknown ${noun} "constructor"`));
+            expect(() => run[query](undefined)).toThrow(new RegExp(`unknown ${noun} undefined`));
+        });
+    }
+
+    it('the three folds are disjoint: no getter answers two queries', () => {
+        const all = [...ENTITY_FAMILY_NAMES, ...PROGRESS_FIELD_NAMES, ...LEDGER_KIND_NAMES];
+        expect(new Set(all).size).toBe(all.length);
+        // ⚖ transitions is the physics room log, handed out live: it stays a direct member
+        expect(all).not.toContain('transitions');
+    });
+
+    for (const { tape: name, members } of WITNESSES) {
+        it(`${name}: the query equals the getter for every folded member at every tick, `
+            + `and the tape makes ${members.join(', ')} non-trivial`, () => {
+            const tape = loadTape(name);
+            const { bad, seen } = compareEveryTick(runFor(tape), tape.tick_count, (t) => heldKeysAt(tape, t));
+            expect(bad).toEqual([]);
+            for (const m of members) expect(seen.has(m), `${name} never made ${m} non-trivial`).toBe(true);
+            for (const m of seen) witnessed.add(m);
+        });
+    }
+
+    it('L41\'s crusher (R5 slice 15\'s staging): standing in the lane is a crusherContacts entry, through the query', () => {
+        const run = createLevelRun({
+            levelSource,
+            boot: { level: 41, x: 208, y: 80 },
+            persistence: [{ level: 41, tag: 1 }, { level: 41, tag: 2 }],
+            noDamage: true,
+        });
+        const { bad, seen } = compareEveryTick(run, 60, () => new Set());
+        expect(bad).toEqual([]);
+        expect(run.ledger('crusherContacts')[0]).toMatchObject({ level: 41, id: 'crusher@240,64' });
+        expect(seen.has('crusherContacts')).toBe(true);
+        for (const m of seen) witnessed.add(m);
+    });
+
+    /**
+     * ⛓ fidelity CROSSROOM D2: no committed tape walks the DELIVERED set, where L37 carries no tag 4 — so a
+     * staging does: L38's arrival button on the patched map, walked south into L37.
+     */
+    it('L38\'s arrival button on the delivered set: an unreadRoomWrites entry, through the query', () => {
+        const run = createLevelRun({
+            levelSource: levelSourceFromAtlas(patchedMapDocument(loadAtlas())),
+            boot: { level: 38, x: 144, y: 288 },
+            noDamage: true,
+        });
+        const { bad, seen } = compareEveryTick(run, 30, () => new Set(['down']));
+        expect(bad).toEqual([]);
+        expect(run.ledger('unreadRoomWrites')[0]).toMatchObject({ level: 37, tag: 4, by: 'buttonroom@144,288' });
+        expect(seen.has('unreadRoomWrites')).toBe(true);
+        for (const m of seen) witnessed.add(m);
+    });
+
+    it('L40\'s lobber (BOMBPUSHER D2, the switch ON): a bombEvents entry, through the query', () => {
+        withContactFidelity({ bombPusherLive: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 40, x: 272, y: 224 }, noDamage: true });
+            const { bad, seen } = compareEveryTick(run, 70, () => new Set());
+            expect(bad).toEqual([]);
+            expect(run.ledger('bombEvents').map((e) => e.what)).toEqual(['spawn', 'explode', 'blast']);
+            expect(seen.has('bombEvents')).toBe(true);
+            for (const m of seen) witnessed.add(m);
+        });
+    });
+
+    it('L105\'s beam tower (BEAMTOWER D1, the switch ON): a beamTowerTrace entry, through the query', () => {
+        withContactFidelity({ beamTowerDrift: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 105, x: 208, y: 64 }, noDamage: true });
+            const { bad, seen } = compareEveryTick(run, 20, () => new Set());
+            expect(bad).toEqual([]);
+            expect(run.ledger('beamTowerTrace').map((e) => e.id)).toContain('beamtower@48,40');
+            expect(seen.has('beamTowerTrace')).toBe(true);
+            for (const m of seen) witnessed.add(m);
+        });
+    });
+
+    it('L58\'s Yeti (YETI D2, the switch ON): a yetiEvents entry, through the query', () => {
+        // The game-witnessed `talk` tape (`fixtures/yeti-witness/`, `probe-seedling-yeti.mjs`): open t54, close t144.
+        const tape = parseTape(JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+            'fixtures', 'yeti-witness', 'yeti-l58-talk.json'), 'utf8')).tape);
+        withContactFidelity({ yetiTalk: true }, () => {
+            const { bad, seen } = compareEveryTick(runFor(tape), 150, (t) => heldKeysAt(tape, t));
+            expect(bad).toEqual([]);
+            expect(seen.has('yetiEvents')).toBe(true);
+            for (const m of seen) witnessed.add(m);
+        });
+    });
+
+    it('r5-shaft, walked up into its latched pulser after tick 2000: a pulserPlayerHits entry, through the query', () => {
+        const tape = loadTape('r5-shaft');
+        const { bad, seen } = compareEveryTick(runFor(tape), 2040,
+            (t) => (t < 2000 ? heldKeysAt(tape, t) : new Set(['up'])));
+        expect(bad).toEqual([]);
+        expect(seen.has('pulserPlayerHits')).toBe(true);
+        for (const m of seen) witnessed.add(m);
+    });
+
+    /**
+     * ⛓ U9-swim: no committed tape holds the shield in a room with a stepped
+     * body (U9 W0's probe), so a staging does — `u9-shield-bob-shove`'s boot,
+     * the shield granted through the seam, walking down into `bob@64,64`.
+     */
+    it('L4, a shielded walk down into its bob: a shieldBumps entry, through the query', () => {
+        const run = createLevelRun({
+            levelSource,
+            boot: { level: 4, x: 64, y: 32 },
+            noDamage: false,
+            seam: { items: { hasShield: true } },
+            roles: ROLES,
+        });
+        const { bad, seen } = compareEveryTick(run, 30, () => new Set(['down']));
+        expect(bad).toEqual([]);
+        expect(run.ledger('shieldBumps')[0]).toMatchObject({
+            t: 16, level: 4, family: 'chaser', id: 'bob@64,64', shoved: true,
+        });
+        expect(seen.has('shieldBumps')).toBe(true);
+        for (const m of seen) witnessed.add(m);
+    });
+
+    it('every folded member was witnessed NON-TRIVIALLY by the rows above', () => {
+        expect(ALL.filter((m) => !witnessed.has(m))).toEqual([]);
     });
 });

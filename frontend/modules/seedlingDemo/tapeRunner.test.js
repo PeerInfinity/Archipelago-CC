@@ -40,11 +40,17 @@ import { fixtureNames, loadExpectation, loadTape } from './fixtures/index.js';
 import { MODEL_EXEMPT_NAMES } from './r5Chain.js';
 import { atlasLevelSource } from './levelSource.js';
 import { MOVE_SPEEDS, spawnFromBoot } from './playerPhysicsV1.js';
-import { deriveTransitions, diffObservationStreams } from './tapeFormat.js';
+import {
+    PROFILE_TAPE_VERSION, deriveTransitions, diffObservationStreams, gameVisibleTape, heldKeysAt, parseTape,
+    serializeTape,
+} from './tapeFormat.js';
 import {
     createTapeStepper, runTape, runTapeToStream, stagingFromTape,
 } from './tapeRunner.js';
 import { PLAYTHROUGH_CHAINS, chainSpans } from './playthroughWalk.js';
+import { buildStagedTape } from './botDriverV1.js';
+import { profileStamp } from './seedlingProfile.js';
+import { validateProfile } from './tapeEnvelope.js';
 
 /** Entity spawn for the fixtures' shared boot block (Player.as:357: +8,+8). */
 const SPAWN = spawnFromBoot({ x: 80, y: 128 });
@@ -819,9 +825,13 @@ describe('createTapeStepper — the resume run', () => {
      * earns them on its own tick; the MODEL cannot, because `levelRun` refuses
      * to compute a kill-lock clear itself and an undeclared one THROWS.
      *
-     * ⛔ THE SUBJECT IS `r8-solve-5` `{5,0}@427`, resumed after `r8-solve-4`.
+     * ⛔ THE SUBJECT IS `r8-solve-5`'s `{5,0}` (`@427` until fidelity F1c
+     * re-recorded the window at the removal, `@301`), resumed after `r8-solve-4`.
+     * The tick is READ off the window's own timed row, not typed.
      */
     describe('⛓⛓ addTimedClears — a later window\'s FORWARD declarations, rebased', () => {
+        const AT = loadTape('r8-solve-5').persistence
+            .find((p) => p.level === 5 && p.tag === 0 && p.at !== undefined).at;
         const resumedAfter4 = () => {
             let live = null;
             stream(loadTape('r8-solve-4'),
@@ -832,11 +842,11 @@ describe('createTapeStepper — the resume run', () => {
         it('⛓ the row lands at the REBASED tick, not the tape-local one', () => {
             const live = resumedAfter4();
             const offset = live.ticksCompleted;
-            live.addTimedClears([{ level: 5, tag: 0, at: 427 + offset }]);
+            live.addTimedClears([{ level: 5, tag: 0, at: AT + offset }]);
             // ⛔ not applied yet — the walk has not reached the tick.
             expect(live.appliedTimedClears).toEqual([]);
             stream(loadTape('r8-solve-5'), { run: live });
-            expect(live.appliedTimedClears).toEqual([{ level: 5, tag: 0, at: 427 + offset }]);
+            expect(live.appliedTimedClears).toEqual([{ level: 5, tag: 0, at: AT + offset }]);
         });
 
         it('⛔⛔ WITHOUT it the resumed window THROWS — `undeclaredKillLock`', () => {
@@ -854,7 +864,7 @@ describe('createTapeStepper — the resume run', () => {
 
         it('⛔ a row the world ALREADY HOLDS is refused — two writers of one slot', () => {
             const live = resumedAfter4();
-            live.addTimedClears([{ level: 5, tag: 0, at: live.ticksCompleted + 427 }]);
+            live.addTimedClears([{ level: 5, tag: 0, at: live.ticksCompleted + AT }]);
             stream(loadTape('r8-solve-5'), { run: live });
             expect(() => live.addTimedClears([{ level: 5, tag: 0, at: 99999 }]))
                 .toThrow(/ALREADY CLEAR/);
@@ -862,7 +872,7 @@ describe('createTapeStepper — the resume run', () => {
 
         it('⛔ a DUPLICATE of a row still pending is refused, and names its tick', () => {
             const live = resumedAfter4();
-            const at = live.ticksCompleted + 427;
+            const at = live.ticksCompleted + AT;
             live.addTimedClears([{ level: 5, tag: 0, at }]);
             expect(() => live.addTimedClears([{ level: 5, tag: 0, at: at + 1 }]))
                 .toThrow(new RegExp(`already PENDING on this run at tick ${at}`));
@@ -879,6 +889,58 @@ describe('createTapeStepper — the resume run', () => {
             // code, can add a timed row to a running run.
             expect(Object.keys(stagingFromTape(loadTape('r8-solve-5'))))
                 .not.toContain('addTimedClears');
+        });
+    });
+});
+
+/**
+ * Engine prep A2, D5: the runner RECORDS which physics ran — on its result,
+ * never on the stream or on an emitted tape unless asked.
+ */
+describe('the physics profile on the run (engine prep A2)', () => {
+    it('runTape\'s result carries profileStamp(), a valid v13 profile block', () => {
+        const out = runTape(loadTape('r8-solve-2'), { levelSource });
+        expect(out.profile).toEqual(profileStamp());
+        expect(validateProfile(out.profile)).toEqual(out.profile);
+    });
+
+    it('the stepper\'s done value is where it lives, so stepping to completion still equals runTape', () => {
+        const t = loadTape('straight-run');
+        const stepper = createTapeStepper(t, { levelSource });
+        let r = stepper.next();
+        while (!r.done) r = stepper.next();
+        expect(r.value.profile).toEqual(profileStamp());
+        expect(JSON.stringify(r.value)).toBe(JSON.stringify(runTape(t, { levelSource })));
+    });
+
+    it('⛔ the observation STREAM keeps its shape: {ticks, transitions} and nothing else', () => {
+        expect(Object.keys(runTapeToStream(loadTape('straight-run'), { levelSource }))).toEqual(['ticks', 'transitions']);
+    });
+
+    describe('buildStagedTape\'s stampProfile opt-in', () => {
+        const t = loadTape('r8-solve-2');
+        const staging = stagingFromTape(t);
+        const perTick = Array.from({ length: t.tick_count }, (_, i) => heldKeysAt(t, i));
+
+        it('default: no profile, no despawn, the v8 floor — the bytes every solve emits today', () => {
+            const plain = buildStagedTape({ staging, perTick, name: t.name });
+            expect(plain).not.toHaveProperty('profile');
+            expect(plain).not.toHaveProperty('despawn');
+            expect(plain.tape_version).toBe(8);
+            expect(serializeTape(buildStagedTape({ staging, perTick, name: t.name, stampProfile: null })))
+                .toBe(serializeTape(plain));
+        });
+
+        it('opted in: a v13 tape whose profile validates and which the game never sees', () => {
+            const stamped = buildStagedTape({ staging, perTick, name: t.name, stampProfile: profileStamp() });
+            expect(stamped.tape_version).toBe(PROFILE_TAPE_VERSION);
+            const parsed = parseTape(serializeTape(stamped));
+            expect(parsed.profile).toEqual(profileStamp());
+            expect(validateProfile(parsed.profile)).toEqual(profileStamp());
+            expect(gameVisibleTape(parsed)).not.toHaveProperty('profile');
+            // the stamp moves no input: same spans, same world
+            const plain = buildStagedTape({ staging, perTick, name: t.name });
+            expect(parsed.inputs).toEqual(parseTape(serializeTape(plain)).inputs);
         });
     });
 });

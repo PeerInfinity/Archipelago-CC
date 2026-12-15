@@ -29,11 +29,73 @@
 //   cell.faces[dir]  gate on a geometric face, paid crossing it either way;
 //                    null blocks
 //   cell.dirs[dir]   gate on MOVING that way while on the cell; null blocks
+//   cell.enter[dir]  gate on ENTERING the cell moving that way (read from the
+//                    entered cell only, so leaving is free); null blocks —
+//                    a lock that opens only from one side (swim T4)
+//   cell.latch       the cell's `enter` gates refuse only while it is CLOSED:
+//                    once entered through an open direction it stays open (a
+//                    persistence tag), so a blocked entry is priced as the
+//                    synthetic condition "this cell was opened" rather than
+//                    refused (RULES (A)). That condition resolves, per region,
+//                    to Or over the components that can open it of
+//                    And(CanReachRegion(<that component>), <what opening
+//                    costs>). It never makes a new place reachable: you only
+//                    hold it once the near side is already reached. Ignored on
+//                    a sink (falling in is not re-entering). A caller whose
+//                    game RECORDS the opening (a persistence flag) passes
+//                    `latchEvent(tile)` and gets `latch_projection`: the same
+//                    rows with the condition priced as that event instead
+//                    (RULES lock-events; the atlas rows keep the reach form).
 //   cell.manual[]    why a blocker has no derivable rule
 //
 // plus two helpers the caller supplies, because condition VALUES are the game's:
 // `conditionKey` (equal conditions get equal keys) and `resolveCondition`
 // (condition -> Rule Builder tree, or null when no item backs it).
+//
+// And two OPTIONAL oracles, for a game that has a physics model finer than its
+// tile transcription (RULES logical-links). Each answers only the question the
+// transcription cannot, and each is consulted only where the transcription has
+// already given up, so a caller that supplies neither gets the old analysis:
+//
+//   manualCrossingVerdict({ from, to, via, corridor, conditions })  asked once
+//                    per WAY of a crossing that has only manual ways (no
+//                    labelled one). `from`/`to` are atlas tiles of the two
+//                    components, `via` the region's manual cells, `corridor`
+//                    the tiles that way crossed and `conditions` what its gated
+//                    cells charge. true = the model walks it (the way becomes a
+//                    LABELLED way with exactly those conditions — free when
+//                    there are none), false = the model cannot (the way is
+//                    dropped, not defaulted open), undefined = no verdict (the
+//                    crossing stays a hand-authoring row). A crossing whose
+//                    ways are all settled and all sealed is no crossing.
+//   modelReach({ tile, enterable })  a tile NO component reaches through the
+//                    crossing material: the atlas tiles the model's flood from
+//                    it reaches, nearest first, entering only tiles for which
+//                    `enterable(x, y)` holds. The analyzer allows `open`,
+//                    `wall` and `manual` cells: the model is the authority on
+//                    what is SOLID, the transcription on what a crossing COSTS,
+//                    so the flood never enters gated material. The first tile
+//                    in a component binds; none = the old proximity
+//                    finding, then no component.
+//   tileSolid({ tile })  (RULES burnable-trees) asked only for an exit or
+//                    location tile on a GATED cell, a SINK, or (RULES
+//                    obstacle-events) a MANUAL cell, with conditions:
+//                    true when the model has NO position on that tile for the
+//                    player's body, i.e. the door is INSIDE an item-gated solid
+//                    (two teleporters under a burnable tree; a pit under one,
+//                    which nobody falls into while it stands). Then the cell's
+//                    own conditions are NECESSARY to use it, whatever the way
+//                    in, and the binding carries them as `sealedIn` for the
+//                    caller to charge. Unlike `conditionSets` (one path's whole
+//                    conjunction) this is never stricter than the game. Water
+//                    and a bare pit are not solid, so they never answer true.
+//   arrivalTiles()   (RULES waterfall-door) the atlas tiles the game can PUT
+//                    the player on in this grid (its landings), asked lazily
+//                    and only for a tile no component holds. A way onto that
+//                    tile starting from a landing counts as a way in, so the
+//                    binding's `necessary` (the conditions EVERY way onto the
+//                    tile pays, from any component or landing) never charges
+//                    what a player landing past it skips.
 //
 // Deterministic: components are named for their own geometry and everything is
 // emitted in sorted order, so re-running on unchanged input reproduces the
@@ -48,6 +110,7 @@ import {
     derivedRulesSource,
     internalExitSource,
     DEFAULT_EXIT_SOURCE,
+    apRegionName,
 } from './regionAtlasValidator.js';
 
 const DIRS = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
@@ -77,6 +140,97 @@ export const componentId = (x, y) => `r${y}c${x}`;
 // --- part 1: components ------------------------------------------------------
 
 const isOpen = (cell) => cell?.kind === 'open';
+
+/**
+ * ⛓ tile-door-sink — A DOOR SINK: a `sink` cell labelled `door`. A caller that turns a door tile nobody can walk through
+ * into a sink (it fires the jump the first tick it is overlapped) labels it so; the analyzer prices it as any sink, and
+ * counts it OPEN only for NAMING (`stableComponentIds`), and only when it was open before it was sunk (`sunkFrom: 'open'`:
+ * a door on a gated or manual cell was never part of a component), so sinking a door never renames the piece it stood in.
+ */
+export const isDoorSink = (cell) => cell?.kind === 'sink' && Array.isArray(cell.labels) && cell.labels.includes('door');
+
+/**
+ * ⛓⛓ tile-door-sink (ii) — STABLE SUB-REGION IDS. A piece's id is a LABEL: the id (`r{y}c{x}` of the least tile) of the
+ * component it lies in on the same grid with its DOOR SINKS counted as they were (an open door open) — the component it was before the doors were
+ * sunk — not necessarily one of its own walkable tiles. When door sinks split one such component into several pieces,
+ * the LARGEST piece keeps the parent id (tie: the piece holding one of `grid.doorLandings`, the landing the game puts the
+ * player on beside a door; then the least tile). Every other piece takes its own least tile, skipping every id already
+ * issued ANYWHERE in the region (so no id is issued twice); one with none left takes the next free tile of its
+ * door-open component. A grid with no door sink names every piece by its own least
+ * tile, exactly as before. Both callers that name pieces — `findComponents` and the free-pair merge — go through here,
+ * and so does every analysis of the same grid (the rules producer's and the maze projection's recompute).
+ *
+ * @param {object} grid
+ * @param {Array<Array<[number, number]>>} pieces each a list of LOCAL tiles sorted by (y, x)
+ * @returns {string[]} one id per piece, in order
+ */
+export function stableComponentIds(grid, pieces) {
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const own = (tiles) => componentId(tiles[0][0] + ox, tiles[0][1] + oy);
+    const { width, height, cells } = grid;
+    if (!cells.some(isDoorSink)) return pieces.map(own);
+    // the door-open flood: each cell -> the least tile (atlas id) of its door-open component
+    const openish = (c) => isOpen(c) || (isDoorSink(c) && c.sunkFrom === 'open');
+    const parentAt = new Array(width * height).fill(null);
+    const parentTiles = new Map(); // parent id -> its door-open component's local tiles
+    for (let start = 0; start < cells.length; start += 1) {
+        if (parentAt[start] !== null || !openish(cells[start])) continue;
+        const sx = start % width;
+        const id = componentId(sx + ox, (start - sx) / width + oy); // row-major: the first cell met is the least
+        parentAt[start] = id;
+        const members = [];
+        parentTiles.set(id, members);
+        const queue = [start];
+        while (queue.length > 0) {
+            const i = queue.pop();
+            const cx = i % width;
+            const cy = (i - cx) / width;
+            members.push([cx, cy]);
+            for (const dir of DIR_NAMES) {
+                const [dx, dy] = DIRS[dir];
+                const nx = cx + dx;
+                const ny = cy + dy;
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+                const n = ny * width + nx;
+                if (parentAt[n] !== null || !openish(cells[n])) continue;
+                parentAt[n] = id;
+                queue.push(n);
+            }
+        }
+    }
+    // a piece's parent: the least parent id over its tiles (a merged piece may span several door-open components)
+    const cmp = (a, b) => {
+        const [, ay, ax] = a.match(/^r(\d+)c(\d+)$/).map(Number);
+        const [, by, bx] = b.match(/^r(\d+)c(\d+)$/).map(Number);
+        return (ay - by) || (ax - bx);
+    };
+    const parents = pieces.map((tiles) => tiles.map(([x, y]) => parentAt[y * width + x]).sort(cmp)[0]);
+    const landings = new Set((grid.doorLandings ?? []).map(([x, y]) => `${x - ox},${y - oy}`));
+    const holdsLanding = (tiles) => tiles.some(([x, y]) => landings.has(`${x},${y}`));
+    const ids = new Array(pieces.length).fill(null);
+    const issued = new Set();
+    const byParent = new Map();
+    pieces.forEach((_, i) => { if (!byParent.has(parents[i])) byParent.set(parents[i], []); byParent.get(parents[i]).push(i); });
+    for (const [parent, members] of byParent) {
+        const keeper = [...members].sort((a, b) => (pieces[b].length - pieces[a].length)
+            || (Number(holdsLanding(pieces[b])) - Number(holdsLanding(pieces[a])))
+            || cmp(own(pieces[a]), own(pieces[b])))[0];
+        ids[keeper] = parent;
+        issued.add(parent);
+    }
+    const rest = pieces.map((_, i) => i).filter((i) => ids[i] === null).sort((a, b) => cmp(own(pieces[a]), own(pieces[b])));
+    for (const i of rest) {
+        // its own tiles first; a piece whose every tile is an issued id (a one-tile piece beyond a door, whose tile IS the
+        // parent id) takes the next free tile of its door-open component — a label, as the parent id is
+        const parentOwn = [...parentTiles.get(parents[i])].sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+        const tile = [...pieces[i], ...parentOwn].find(([x, y]) => !issued.has(componentId(x + ox, y + oy)));
+        if (!tile) throw new Error(`stableComponentIds: every tile of the piece at ${own(pieces[i])} and of its door-open component is an id already issued`);
+        ids[i] = componentId(tile[0] + ox, tile[1] + oy);
+        issued.add(ids[i]);
+    }
+    return ids;
+}
 
 /**
  * 4-connected flood over the freely-walkable cells.
@@ -121,9 +275,10 @@ export function findComponents(grid) {
 
     const ox = grid.origin?.x ?? 0;
     const oy = grid.origin?.y ?? 0;
+    const ids = stableComponentIds(grid, found.map((c) => c.tiles));
     const components = found.map((c, i) => ({
         index: i,
-        id: componentId(c.tiles[0][0] + ox, c.tiles[0][1] + oy),
+        id: ids[i],
         anchor: [c.tiles[0][0] + ox, c.tiles[0][1] + oy],
         tiles: c.tiles,
         size: c.tiles.length,
@@ -141,7 +296,7 @@ export function findComponents(grid) {
  * be the one that declares it. The direction gate is read from both cells too,
  * because a two-tile-tall waterfall gates the climb at every tile of it.
  */
-function stepCost(grid, ui, vi, dir) {
+function stepCost(grid, ui, vi, dir, { latch = false } = {}) {
     const u = grid.cells[ui];
     const v = grid.cells[vi];
     if (u.kind === 'wall' || v.kind === 'wall') return null;
@@ -153,6 +308,7 @@ function stepCost(grid, ui, vi, dir) {
     const gates = [
         u.faces?.[dir], v.faces?.[OPPOSITE[dir]],
         u.dirs?.[dir], v.dirs?.[dir],
+        latch && v.latch && v.kind !== 'sink' && v.enter?.[dir] === null ? latchCondition(grid, vi) : v.enter?.[dir],
     ];
     for (const gate of gates) {
         if (gate === null) return null;
@@ -168,6 +324,19 @@ function stepCost(grid, ui, vi, dir) {
 }
 
 const isSubset = (a, b) => (a & b) === a;
+
+/**
+ * RULES (A) — the synthetic condition "the latched cell at this ATLAS tile was
+ * opened". The analyzer mints and resolves it itself (it is about the region's
+ * own geometry, not the game's items), so the caller's helpers never see it.
+ */
+const latchCondition = (grid, ci) => {
+    const x = ci % grid.width;
+    const y = (ci - x) / grid.width;
+    return { latchOpened: [x + (grid.origin?.x ?? 0), y + (grid.origin?.y ?? 0)] };
+};
+const isLatchCondition = (c) => Array.isArray(c?.latchOpened);
+const latchKey = (c) => `latch:${c.latchOpened[0]},${c.latchOpened[1]}`;
 
 /**
  * Keep only the ways across that nothing cheaper subsumes: a condition set that
@@ -208,7 +377,7 @@ export function findCrossings(grid, componentsResult, options = {}) {
     const bitOf = new Map();
     const conditionOf = [];
     const bitFor = (condition) => {
-        const k = conditionKey(condition);
+        const k = isLatchCondition(condition) ? latchKey(condition) : conditionKey(condition);
         if (!bitOf.has(k)) {
             bitOf.set(k, bitOf.size);
             conditionOf.push(condition);
@@ -219,6 +388,20 @@ export function findCrossings(grid, componentsResult, options = {}) {
     const sinks = [];
     const results = new Map(); // "from>to" -> { from, to, ways: [] }
     const overflow = [];
+    // RULES (A) — who can OPEN each latched cell: a step INTO it through a
+    // direction its `enter` gates allow, from a component, with the mask paid
+    // so far. "latch:x,y" -> [{ from, mask }]. A way that itself needed some
+    // other latch open is not kept (no chains: fewer ways is the safe side).
+    const openers = new Map();
+    const noteOpener = (vi, dir, from, mask) => {
+        const v = cells[vi];
+        if (!v.latch || v.kind === 'sink' || v.enter?.[dir] === null) return;
+        if (conditionOf.some((c, bit) => ((mask >> bit) & 1) && isLatchCondition(c))) return;
+        const k = latchKey(latchCondition(grid, vi));
+        if (!openers.has(k)) openers.set(k, []);
+        openers.get(k).push({ from, mask });
+    };
+    const latchStep = { latch: true };
 
     for (const source of components) {
         // best[cell] = list of masks reached; `manual` paths are tracked
@@ -261,7 +444,7 @@ export function findCrossings(grid, componentsResult, options = {}) {
                 if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
                 const vi = ny * width + nx;
                 if (indexOf[vi] === source.index) continue;
-                const cost = stepCost(grid, ui, vi, dir);
+                const cost = stepCost(grid, ui, vi, dir, latchStep);
                 if (!cost) continue;
                 let mask = 0;
                 let overflowed = false;
@@ -274,6 +457,7 @@ export function findCrossings(grid, componentsResult, options = {}) {
                     overflow.push([nx + ox, ny + oy]);
                     continue;
                 }
+                if (!cost.manual) noteOpener(vi, dir, source.id, mask);
                 const state = {
                     cellIndex: vi, mask, manual: cost.manual, reasons: cost.manualReasons, tiles: [[nx, ny]],
                 };
@@ -297,7 +481,7 @@ export function findCrossings(grid, componentsResult, options = {}) {
                 if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
                 const vi = ny * width + nx;
                 if (indexOf[vi] === source.index) continue; // back where we started
-                const cost = stepCost(grid, state.cellIndex, vi, dir);
+                const cost = stepCost(grid, state.cellIndex, vi, dir, latchStep);
                 if (!cost) continue;
                 let mask = state.mask;
                 let overflowed = false;
@@ -307,6 +491,7 @@ export function findCrossings(grid, componentsResult, options = {}) {
                     mask |= 1 << bit;
                 }
                 if (overflowed) { overflow.push([nx + ox, ny + oy]); continue; }
+                if (!state.manual && !cost.manual) noteOpener(vi, dir, source.id, mask);
                 const next = {
                     cellIndex: vi,
                     mask,
@@ -327,6 +512,15 @@ export function findCrossings(grid, componentsResult, options = {}) {
     // Reduce each pair to its Pareto-minimal ways. A manual way and a labelled
     // way between the same pair both survive: the labelled one is the rule, the
     // manual one is a second crossing someone still has to look at.
+    // A way through a latch NOBODY can open is no way at all: drop it before
+    // the reduction, so it never surfaces as a crossing (or a hand-authoring
+    // row). That is also why latches are inert where they are absent.
+    const openable = (mask) => conditionOf.every((c, bit) => (
+        !((mask >> bit) & 1) || !isLatchCondition(c) || openers.has(latchKey(c))
+    ));
+    for (const entry of results.values()) entry.ways = entry.ways.filter((w) => openable(w.mask));
+    for (const [k, entry] of [...results.entries()]) if (entry.ways.length === 0) results.delete(k);
+
     const crossings = [];
     for (const entry of [...results.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))) {
         const labelled = paretoMinimal(entry.ways.filter((w) => !w.manual));
@@ -344,16 +538,46 @@ export function findCrossings(grid, componentsResult, options = {}) {
             })),
             manual: !free && labelled.length === 0 && manual.length > 0,
             manualReasons: free || labelled.length > 0 ? [] : [...new Set(manual.flatMap((w) => w.reasons))],
+            // The manual ways, one per distinct condition set, each with every
+            // tile any way of that set crossed — what a physics model is asked
+            // about (`manualCrossingVerdict`).
+            manualWays: free || labelled.length > 0 ? [] : manualWaysOf(manual, conditionOf),
             tiles: (free ? labelled.find((w) => w.mask === 0) : (labelled[0] ?? manual[0]))?.tiles ?? [],
         });
     }
 
+    const latches = new Map([...openers.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, list]) => {
+        const byFrom = new Map();
+        for (const o of list) {
+            if (!byFrom.has(o.from)) byFrom.set(o.from, []);
+            byFrom.get(o.from).push(o);
+        }
+        return [k, [...byFrom.keys()].sort().map((from) => ({
+            from,
+            conditionSets: paretoMinimal(byFrom.get(from)).map((w) => conditionOf.filter((_, bit) => (w.mask >> bit) & 1)),
+        }))];
+    }));
+
     return {
         crossings,
+        latches,
         sinks: dedupeSinks(sinks),
         conditionVocabulary: conditionOf,
         overflow: [...new Set(overflow.map(String))].map((s) => s.split(',').map(Number)),
     };
+}
+
+function manualWaysOf(manual, conditionOf) {
+    const byMask = new Map();
+    for (const w of manual) {
+        if (!byMask.has(w.mask)) byMask.set(w.mask, new Map());
+        for (const t of w.tiles) byMask.get(w.mask).set(`${t[0]},${t[1]}`, t);
+    }
+    return [...byMask.keys()].sort((a, b) => a - b).map((mask) => ({
+        mask,
+        conditions: conditionOf.filter((_, bit) => (mask >> bit) & 1),
+        tiles: [...byMask.get(mask).values()].sort((a, b) => (a[1] - b[1]) || (a[0] - b[0])),
+    }));
 }
 
 function dedupeSinks(sinks) {
@@ -403,15 +627,17 @@ function mergeFreeBidirectional(grid, componentsResult, crossings) {
     }
     const ox = grid.origin?.x ?? 0;
     const oy = grid.origin?.y ?? 0;
-    const rebuilt = [...groups.values()]
+    const rebuiltTiles = [...groups.values()]
         .map((tiles) => {
             tiles.sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
             return tiles;
         })
-        .sort((a, b) => (a[0][1] - b[0][1]) || (a[0][0] - b[0][0]))
+        .sort((a, b) => (a[0][1] - b[0][1]) || (a[0][0] - b[0][0]));
+    const ids = stableComponentIds(grid, rebuiltTiles);
+    const rebuilt = rebuiltTiles
         .map((tiles, index) => ({
             index,
-            id: componentId(tiles[0][0] + ox, tiles[0][1] + oy),
+            id: ids[index],
             anchor: [tiles[0][0] + ox, tiles[0][1] + oy],
             tiles,
             size: tiles.length,
@@ -486,9 +712,54 @@ export function simplifyRule(node) {
         kept.push(child);
     }
 
-    if (kept.length === 0) return node;
-    if (kept.length === 1) return kept[0];
-    return { ...node, children: kept };
+    // ABSORPTION, And only: `A ∧ (A ∨ B) = A`. An `Or` of plain `Has` children that a SIBLING already implies (a `Has`
+    // it lists at no greater count, or an `Or` of `Has` all of which it lists) adds nothing to the And. ⛓ RULES
+    // rules-fire-breaks-rocks: a rock occupied on `Or(Sword, Spear, Fire)` and entered from a side with no flame
+    // stance on `Or(Sword, Spear)` reads `Or(Sword, Spear)` from that side.
+    const absorbed = op === 'And' ? absorbAnd(kept) : kept;
+    if (absorbed.length === 0) return node;
+    if (absorbed.length === 1) return absorbed[0];
+    return { ...node, children: absorbed };
+}
+
+/** The `Has` children of an `Or` made only of `Has`, as `name -> count`; null for anything else. */
+function plainHasOr(node) {
+    if (node?.rule !== 'Or' || !Array.isArray(node.children)) return null;
+    const out = new Map();
+    for (const c of node.children) {
+        const name = hasKeyOf(c);
+        if (name === null) return null;
+        out.set(name, c.args.count ?? 1);
+    }
+    return out;
+}
+
+function absorbAnd(children) {
+    const ors = children.map(plainHasOr);
+    // `d` implies the Or `c` when every way `d` is satisfied satisfies `c`.
+    const implies = (d, di, c) => {
+        const name = hasKeyOf(d);
+        if (name !== null) return c.has(name) && c.get(name) <= (d.args.count ?? 1);
+        const dOr = ors[di];
+        return dOr !== null && [...dOr].every(([n, k]) => c.has(n) && c.get(n) <= k);
+    };
+    const implier = new Map();
+    children.forEach((child, ci) => {
+        const c = ors[ci];
+        if (c === null) return;
+        const di = children.findIndex((d, i) => i !== ci && !implier.has(i) && implies(d, i, c));
+        if (di >= 0) implier.set(ci, di);
+    });
+    // The survivor takes the place of the first child it absorbed, so the And keeps the order it had.
+    const out = [];
+    const placed = new Set();
+    children.forEach((child, i) => {
+        const at = implier.has(i) ? implier.get(i) : i;
+        if (placed.has(at)) return;
+        placed.add(at);
+        out.push(children[at]);
+    });
+    return out;
 }
 
 // --- part 2b: crossings -> internal exits ------------------------------------
@@ -533,7 +804,7 @@ export function buildInternalExits(crossings, options = {}) {
 
     const byPair = new Map();
     for (const c of crossings) {
-        const key = [c.from, c.to].sort().join(' ');
+        const key = [c.from, c.to].sort().join('\0');
         if (!byPair.has(key)) byPair.set(key, {});
         byPair.get(key)[`${c.from}>${c.to}`] = c;
     }
@@ -542,7 +813,7 @@ export function buildInternalExits(crossings, options = {}) {
     const needsAuthoring = [];
     const unresolvedConditions = [];
     for (const c of crossings) {
-        const key = [c.from, c.to].sort().join(' ');
+        const key = [c.from, c.to].sort().join('\0');
         const pair = byPair.get(key);
         const reverse = pair[`${c.to}>${c.from}`];
         const forward = ruleFor(c);
@@ -596,6 +867,13 @@ export function buildInternalExits(crossings, options = {}) {
  * The step rules are `stepCost`'s — the same faces, the same direction gates,
  * the same refusal to walk out of a sink — which is why a one-way face is
  * honoured here and proximity never was.
+ *
+ * ⛓ RULES waterfall-door — it also answers what EVERY way onto the cell pays
+ * (`necessary`): the conditions common to the masks of all ways, from every
+ * component and from every landing (`options.arrivalTiles`) the search walks
+ * through. Unlike one component's `conditionSets` (each a whole path's
+ * conjunction), this is never stricter than the game. Empty when a way
+ * overflowed `MAX_DISTINCT_CONDITIONS`: that way's mask is unknown.
  */
 function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
     const conditionKey = options.conditionKey ?? ((c) => JSON.stringify(c));
@@ -628,9 +906,42 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
     };
 
     const hits = new Map(); // component index -> ways
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const landings = new Set((options.arrivalTiles?.() ?? [])
+        .map(([ax, ay]) => [ax - ox, ay - oy])
+        .filter(([gx, gy]) => gx >= 0 && gy >= 0 && gx < width && gy < height)
+        .map(([gx, gy]) => gy * width + gx));
+    /** The bits of a cell's OWN conditions (what standing on it pays); null when one overflows. */
+    const standMask = (ci) => {
+        let mask = 0;
+        for (const c of grid.cells[ci].conditions ?? []) {
+            const bit = bitFor(c);
+            if (bit >= MAX_DISTINCT_CONDITIONS) return null;
+            mask |= 1 << bit;
+        }
+        return mask;
+    };
+    let necessaryMask = ~0;
+    let waysIn = 0;
+    let overflowedAny = false;
+    const landingHits = []; // ways onto the target that START on a landing, reached before any component
     push({ cellIndex: sy * width + sx, mask: 0, manual: false, reasons: [], depth: 0 });
     while (queue.length > 0) {
         const state = queue.shift();
+        if (landings.has(state.cellIndex)) {
+            // ⛓ RULES certifier-tail — a landing ON gated material pays that cell's own conditions: the game puts
+            // the player there, but standing there needs them (L111 lands L3's way in on the water at [1,4]; without
+            // the Swim the player drowns, `Player.as:1456`, before the door at [0,4] is touched). The crossing that
+            // lands there is charged the same cell by the landing gates, so this is never stricter than the game.
+            const own = standMask(state.cellIndex);
+            if (own === null) overflowedAny = true;
+            else {
+                necessaryMask &= state.mask | own;
+                waysIn += 1;
+                landingHits.push({ cellIndex: state.cellIndex, mask: state.mask | own });
+            }
+        }
         const cx = state.cellIndex % width;
         const cy = (state.cellIndex - cx) / width;
         for (const dir of DIR_NAMES) {
@@ -649,7 +960,7 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
                 if (bit >= MAX_DISTINCT_CONDITIONS) { overflowed = true; break; }
                 mask |= 1 << bit;
             }
-            if (overflowed) continue;
+            if (overflowed) { overflowedAny = true; continue; }
             const next = {
                 cellIndex: n,
                 mask,
@@ -658,6 +969,8 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
                 depth: state.depth + 1,
             };
             if (indexOf[n] >= 0) {
+                necessaryMask &= mask;
+                waysIn += 1;
                 if (!hits.has(indexOf[n])) hits.set(indexOf[n], []);
                 hits.get(indexOf[n]).push(next);
                 continue;
@@ -666,11 +979,18 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
         }
     }
 
-    return [...hits.entries()]
+    const necessary = overflowedAny || waysIn === 0 ? []
+        : conditionOf.filter((_, bit) => (necessaryMask >> bit) & 1);
+    const reaching = [...hits.entries()]
         .map(([index, ways]) => {
             const labelled = paretoMinimal(ways.filter((w) => !w.manual));
             const manualWays = ways.filter((w) => w.manual);
             const free = labelled.some((w) => w.mask === 0);
+            // ⛓ RULES obstacle-events — the conditions EVERY manual way charges. A way through material
+            // with no derivable rule still crosses the transcription's gated cells on its way, and what
+            // all of them share is necessary whatever the manual material turns out to be (L0's door to
+            // L1 sits inside the house mask and its only approach is the breakable rock under it).
+            const shared = manualWays.reduce((m, w) => m & w.mask, manualWays.length > 0 ? ~0 : 0);
             return {
                 component: components[index],
                 free,
@@ -680,6 +1000,7 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
                     conditions: conditionOf.filter((_, bit) => (w.mask >> bit) & 1),
                 })),
                 manualReasons: labelled.length > 0 ? [] : [...new Set(manualWays.flatMap((w) => w.reasons))],
+                manualNecessary: labelled.length > 0 ? [] : conditionOf.filter((_, bit) => (shared >> bit) & 1),
             };
         })
         .sort((a, b) => (
@@ -688,6 +1009,17 @@ function componentsReaching(grid, componentsResult, sx, sy, options = {}) {
             || a.depth - b.depth
             || a.component.id.localeCompare(b.component.id)
         ));
+    // Per landing tile, its Pareto-minimal ways (additive; RULES l89-feather reads them with `alternatives`).
+    const byLanding = new Map();
+    for (const h of landingHits) {
+        if (!byLanding.has(h.cellIndex)) byLanding.set(h.cellIndex, []);
+        byLanding.get(h.cellIndex).push(h);
+    }
+    const landingWays = [...byLanding.entries()].sort(([a], [b]) => a - b).map(([ci, ways]) => ({
+        tile: [ci % width + ox, (ci - (ci % width)) / width + oy],
+        conditionSets: paretoMinimal(ways).map((w) => ({ conditions: conditionOf.filter((_, bit) => (w.mask >> bit) & 1) })),
+    }));
+    return { reaching, necessary, landingWays, overflowed: overflowedAny };
 }
 
 /** Nearest component by proximity, ignoring whether you could ever walk there. */
@@ -744,7 +1076,10 @@ function nearestComponent(grid, componentsResult, x, y) {
  *   - `exact`      the tile is walkable and IS in the component;
  *   - `reachable`  crossing material stands between them, and the conditions it
  *                  charges come back in `conditionSets` — a consumer that
- *                  ignores them is being PERMISSIVE and can count how often;
+ *                  ignores them is being PERMISSIVE and can count how often.
+ *                  When only MANUAL material reaches it, `conditionSets` is
+ *                  empty and `manualNecessary` (RULES obstacle-events) names
+ *                  the gated conditions every one of those ways charges;
  *   - neither      nothing can reach the tile. The proximity answer is kept as
  *                  a last resort (a lost binding seals a map, and a permissive
  *                  refusal beats an accurate wall), flagged as the finding it is.
@@ -762,7 +1097,7 @@ export function componentForTile(grid, componentsResult, tile, options = {}) {
     const direct = indexOf[y * width + x];
     if (direct >= 0) return { component: components[direct], exact: true, reachable: true };
 
-    const reaching = componentsReaching(grid, componentsResult, x, y, options);
+    const { reaching, necessary, landingWays, overflowed } = componentsReaching(grid, componentsResult, x, y, options);
     if (reaching.length > 0) {
         const [chosen] = reaching;
         const how = chosen.free
@@ -777,10 +1112,59 @@ export function componentForTile(grid, componentsResult, tile, options = {}) {
             free: chosen.free,
             manual: chosen.manual,
             conditionSets: chosen.conditionSets,
+            necessary,
             manualReasons: chosen.manualReasons,
+            ...(chosen.manual && chosen.manualNecessary.length > 0 ? { manualNecessary: chosen.manualNecessary } : {}),
+            // The OTHER components that reach the tile, in the same order, each with its own ways (additive): a
+            // caller that binds by cost rather than by distance (RULES l89-feather) reads them; nothing else does.
+            alternatives: reaching.slice(1).map((r) => ({
+                component: r.component, free: r.free, manual: r.manual, depth: r.depth, conditionSets: r.conditionSets,
+            })),
+            // The ways that start on a LANDING and meet no component first (`options.arrivalTiles`), and whether any
+            // way overflowed the condition vocabulary (then `necessary` is empty and none of this is complete).
+            landingWays,
+            reachOverflowed: overflowed,
             reason: `tile is not walkable; assigned to the component that reaches it ${how}`
                 + ` (${reaching.length} candidate${reaching.length === 1 ? '' : 's'} at distance ${chosen.depth})`,
         };
+    }
+
+    if (typeof options.modelReach === 'function') {
+        // The model is asked only for what is SOLID; gated material is the
+        // transcription's, so the flood stays out of it (see the contract).
+        const enterable = (ax, ay) => {
+            const gx = ax - ox;
+            const gy = ay - oy;
+            if (gx < 0 || gy < 0 || gx >= width || gy >= height) return false;
+            const kind = grid.cells[gy * width + gx]?.kind;
+            return kind === 'open' || kind === 'wall' || kind === 'manual';
+        };
+        let distance = 0;
+        for (const [ax, ay] of options.modelReach({ tile: [x + ox, y + oy], enterable }) ?? []) {
+            distance += 1;
+            const gx = ax - ox;
+            const gy = ay - oy;
+            if (gx < 0 || gy < 0 || gx >= width || gy >= height) continue;
+            const hit = indexOf[gy * width + gx];
+            if (hit < 0) continue;
+            return {
+                component: components[hit],
+                exact: false,
+                reachable: true,
+                free: true,
+                manual: false,
+                conditionSets: [],
+                manualReasons: [],
+                model: true,
+                reason: 'tile is not walkable in the transcription and no component reaches it through the crossing '
+                    + `material; the physics model's flood from it reaches this component first (at [${ax},${ay}], `
+                    + `the ${distance}${distance === 1 ? 'st' : 'th'} tile it enters)`,
+            };
+        }
+        // The model reached no component either: fall through to the named
+        // proximity FINDING (a pit field's inner pits, which only a fall
+        // reaches), and past it to no component at all, which the caller
+        // refuses by name rather than bucketing.
     }
 
     const near = nearestComponent(grid, componentsResult, x, y);
@@ -795,6 +1179,141 @@ export function componentForTile(grid, componentsResult, tile, options = {}) {
         };
     }
     return { component: null, exact: false, reachable: false, reason: 'no walkable component is reachable from this tile' };
+}
+
+/**
+ * RULES (A) — resolve "the latched cell was opened" for one region: Or over
+ * every component that can open it of And(CanReachRegion(<that component's AP
+ * region>), <what opening costs from there>). Holding it implies the opener's
+ * side is already reachable, so a crossing priced with it adds a way BACK and
+ * never a new place. Every other condition goes to the caller's resolver.
+ */
+function latchResolver(regionId, latches, resolveCondition) {
+    if (typeof resolveCondition !== 'function') return resolveCondition;
+    return (condition, ...rest) => {
+        if (!isLatchCondition(condition)) return resolveCondition(condition, ...rest);
+        const ways = [];
+        for (const { from, conditionSets } of latches?.get(latchKey(condition)) ?? []) {
+            for (const set of conditionSets) {
+                const parts = set.map((c) => resolveCondition(c, ...rest));
+                if (parts.some((p) => !p)) continue;
+                ways.push(simplifyRule({
+                    rule: 'And',
+                    children: [{ rule: 'CanReachRegion', args: { region_name: apRegionName(regionId, from) } }, ...parts],
+                }));
+            }
+        }
+        if (ways.length === 0) return null;
+        return simplifyRule(ways.length === 1 ? ways[0] : { rule: 'Or', children: ways });
+    };
+}
+
+/**
+ * RULES lock-events — **THE SAME ROWS, EACH LATCH PRICED AS THE CALLER'S EVENT.**
+ * `options.latchEvent(tile)` (an atlas tile `[x, y]` of a latched cell) answers
+ * the rule that says "this cell was opened" in the caller's own vocabulary (a
+ * game-state event the game sets when it opens), or null to keep RULES (A)'s
+ * `CanReachRegion` form for that cell. The atlas rows are NOT touched: this is a
+ * projection the caller hands its compiler (`internalExitRules`), returned as
+ * `{from, to, base_rule, access_rule}` for exactly the rows whose rule changed,
+ * with `base_rule` the atlas row's own rule so the compiler can refuse a row
+ * something else rewrote since. Re-pricing a latch changes a rule, never which
+ * rows exist; a row set that differs is a contract break and throws.
+ */
+function projectLatchEvents(crossings, rows, regionId, latches, options) {
+    const reach = latchResolver(regionId, latches, options.resolveCondition);
+    const resolveCondition = (condition, ...rest) => {
+        if (!isLatchCondition(condition)) return options.resolveCondition(condition, ...rest);
+        return options.latchEvent([...condition.latchOpened]) ?? reach(condition, ...rest);
+    };
+    const projected = buildInternalExits(crossings, { ...options, resolveCondition }).rows;
+    const shape = (r) => `${r.from}>${r.to}|${r.bidirectional}|${r.source}`;
+    if (projected.length !== rows.length || projected.some((r, i) => shape(r) !== shape(rows[i]))) {
+        throw new Error(`${regionId}: pricing its latches as events changed its internal exit rows `
+            + `(${rows.map(shape).join(', ')} -> ${projected.map(shape).join(', ')})`);
+    }
+    return projected.flatMap((r, i) => (
+        JSON.stringify(r.access_rule ?? null) === JSON.stringify(rows[i].access_rule ?? null) ? []
+            : [{ from: r.from, to: r.to, base_rule: rows[i].access_rule ?? null, access_rule: r.access_rule ?? null }]));
+}
+
+/**
+ * RULES logical-links — settle the manual crossings with the caller's physics
+ * model (`options.manualCrossingVerdict`, see the contract).
+ *
+ * Applied AFTER the free-pair fusion, on purpose: a model-walkable crossing
+ * becomes a free ROW and never fuses its components, so the sub-region names
+ * (which are AP region names) stay what the transcription made them. A sealed
+ * one is dropped: the transcription's open-by-default for material it cannot
+ * read was a permissive guess, and the model has now answered it.
+ */
+function applyManualCrossingVerdicts(grid, componentsResult, crossings, options) {
+    const verdictOf = options.manualCrossingVerdict;
+    if (typeof verdictOf !== 'function') return { crossings, modelVerdicts: [] };
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const atlasTiles = (tiles) => tiles.map(([x, y]) => [x + ox, y + oy]);
+    const byId = new Map(componentsResult.components.map((c) => [c.id, c]));
+    const via = [];
+    for (let i = 0; i < grid.cells.length; i += 1) {
+        if (grid.cells[i]?.kind !== 'manual') continue;
+        via.push([(i % grid.width) + ox, Math.floor(i / grid.width) + oy]);
+    }
+    const out = [];
+    const modelVerdicts = [];
+    for (const c of crossings) {
+        if (!c.manual || !(c.manualWays?.length > 0)) { out.push(c); continue; }
+        const from = atlasTiles(byId.get(c.from).tiles);
+        const to = atlasTiles(byId.get(c.to).tiles);
+        const verdicts = c.manualWays.map((w) => verdictOf({
+            from, to, via, corridor: w.tiles, conditions: w.conditions,
+        }));
+        // One undecided way leaves the whole crossing to a hand: settling the
+        // rest would claim a completeness the model did not give.
+        if (verdicts.some((v) => v === undefined)) { out.push(c); continue; }
+        const walked = c.manualWays.filter((_, i) => verdicts[i] === true);
+        const ways = paretoMinimal(walked);
+        modelVerdicts.push({
+            from: c.from,
+            to: c.to,
+            walkable: ways.length > 0,
+            ways: ways.map((w) => w.conditions),
+            sealed: c.manualWays.length - walked.length,
+            reasons: c.manualReasons,
+        });
+        if (ways.length === 0) continue;
+        const free = ways.some((w) => w.mask === 0);
+        out.push({
+            ...c,
+            free,
+            manual: false,
+            manualWays: [],
+            manualReasons: [],
+            conditionSets: free ? [] : ways.map((w) => ({ conditions: w.conditions, tiles: w.tiles })),
+            tiles: ways[0].tiles,
+        });
+    }
+    return { crossings: out, modelVerdicts };
+}
+
+/**
+ * RULES burnable-trees — `{ sealedIn: { conditions } }` when the tile's own cell
+ * is gated (or a sink) with conditions and the caller's `tileSolid` oracle says the body has no place on it
+ * (see the contract); otherwise nothing.
+ */
+function sealedInOf(grid, tile, options) {
+    if (typeof options.tileSolid !== 'function') return {};
+    const x = tile[0] - (grid.origin?.x ?? 0);
+    const y = tile[1] - (grid.origin?.y ?? 0);
+    if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) return {};
+    const cell = grid.cells[y * grid.width + x];
+    // ⛓ RULES obstacle-events — a `manual` cell counts too: an item-gated solid under material the
+    // transcription cannot price (L0's breakablerock@80,112 inside the house mask) keeps its own
+    // conditions, and the model, not the cell kind, says whether the body has a place there.
+    const kinds = ['gated', 'sink', 'manual'];
+    if (!kinds.includes(cell?.kind) || !(cell.conditions?.length > 0)) return {};
+    if (options.tileSolid({ tile: [tile[0], tile[1]] }) !== true) return {};
+    return { sealedIn: { conditions: cell.conditions } };
 }
 
 /**
@@ -815,19 +1334,27 @@ export function analyzeRegion(region, grid, options = {}) {
         crossingsResult = findCrossings(grid, componentsResult, options);
     }
     const { components } = componentsResult;
-    const { crossings, sinks, overflow } = crossingsResult;
-    const { rows, needsAuthoring, unresolvedConditions } = buildInternalExits(crossings, options);
+    const { sinks, overflow, latches } = crossingsResult;
+    const { crossings, modelVerdicts } = applyManualCrossingVerdicts(grid, componentsResult, crossingsResult.crossings, options);
+    const { rows, needsAuthoring, unresolvedConditions } = buildInternalExits(crossings, {
+        ...options,
+        resolveCondition: latchResolver(region.region_id, latches, options.resolveCondition),
+    });
+    const latchProjection = typeof options.latchEvent === 'function'
+        ? projectLatchEvents(crossings, rows, region.region_id, latches, options)
+        : [];
 
     const bindings = [];
     for (const exit of region.exits ?? []) {
         const hit = componentForTile(grid, componentsResult, exit.entrance_tile, options);
         bindings.push({
             kind: 'exit', id: exit.exit_id, tile: exit.entrance_tile, ...hit,
+            ...sealedInOf(grid, exit.entrance_tile, options),
         });
     }
     for (const loc of region.locations ?? []) {
         const hit = componentForTile(grid, componentsResult, loc.tile, options);
-        bindings.push({ kind: 'location', id: loc.name, tile: loc.tile, ...hit });
+        bindings.push({ kind: 'location', id: loc.name, tile: loc.tile, ...hit, ...sealedInOf(grid, loc.tile, options) });
     }
 
     // A pit that drops out of this region is a real exit the atlas does not
@@ -845,8 +1372,11 @@ export function analyzeRegion(region, grid, options = {}) {
         components,
         crossings,
         internal_exits: rows,
+        latch_projection: latchProjection,
+        latches,
         bindings,
         needs_authoring: needsAuthoring,
+        model_verdicts: modelVerdicts,
         boundary_candidates: boundaryCandidates,
         unresolved_conditions: unresolvedConditions,
         unclassified: grid.unclassified ?? [],

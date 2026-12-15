@@ -1,7 +1,7 @@
 /**
  * procgenCore/elements — WHAT AN **ELEMENT** IS, for every substrate on the
  * loop. ⚑ The shape below is the design session's (PROCGEN ELEMENTS arc 2,
- * `NewDocs/plans/procgen-elements-arc2-kickoff.md` §3.2, ⚖ ruling 3): it is
+ * the arc-2 kickoff §3.2, ⚖ ruling 3): it is
  * FIXED here and every later element inherits it, Seedling's included.
  *
  * ── AN ELEMENT IS A TEMPLATE THAT EXISTS **BEFORE** THE CARVE ─────────
@@ -156,7 +156,7 @@
  */
 
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
-import { assertParamSchema, defineTemplate, enumerateValues } from './templateContract.js';
+import { assertDrawable, assertParamSchema, defineTemplate, enumerateValues } from './templateContract.js';
 
 export class ElementContractError extends Error {
     constructor(message) {
@@ -248,10 +248,19 @@ export const PHASE_ON_CONNECTOR = 'on-connector';
  *               §9's door law, and every element written before arc 5.
  *   `shortcut`  with them walled the goal is STILL reachable and the walk is
  *               STRICTLY LONGER — `gridFlood.shortcutLawRefusal`, the inverse.
+ *   `none`      NEITHER — concept library F1 (the roaming enemy). The element
+ *               has no door cell at all: the goal stays reachable with it
+ *               placed AND the walk does not get shorter. ⛓ Its check is not a
+ *               flood over door cells but the BODY ABLATION (the level solved
+ *               with and without the element's bodies, same boot, same
+ *               budget), because what it costs a room is a DANGER on the route,
+ *               not a gate across it. ⛔ `headsNeeding` reads only the CUT law
+ *               as able to meet a directive, so a `none` element never can.
  */
-export const ELEMENT_LAWS = Object.freeze(['cut', 'shortcut']);
+export const ELEMENT_LAWS = Object.freeze(['cut', 'shortcut', 'none']);
 export const LAW_CUT = 'cut';
 export const LAW_SHORTCUT = 'shortcut';
+export const LAW_NONE = 'none';
 
 /**
  * ⛓⛓ **THE ROOM PROBE — WHAT AN `on-connector` ELEMENT IS ALLOWED TO KNOW**,
@@ -451,7 +460,9 @@ const onSiteEdge = (site, x, y) => inSite(site, x, y)
  * then carves around — a defect that would surface as a broken level three
  * layers away from its cause.
  */
-function assertPlacementShape(placement, { name, site, values, assertPlacement, phase }) {
+function assertPlacementShape(placement, {
+    name, site, values, assertPlacement, phase, through = false,
+}) {
     const where = `element "${name}"${values ? ` ${JSON.stringify(values)}` : ''}`;
     const onConnector = phase === PHASE_ON_CONNECTOR;
 
@@ -654,6 +665,30 @@ function assertPlacementShape(placement, { name, site, values, assertPlacement, 
                 + 'a mouth.');
         }
     }
+    /**
+     * ⛓ F1b — **A THROUGH ELEMENT PAIRS EVERY ENTRY WITH AN EXIT OF ITS OWN.**
+     * `chooseEntryPort` lets a short exit list fall back to `exits[0]`, which is
+     * right for a single-mouth element with a lane and wrong for a through-room:
+     * the binding would open one exit for every entry, and for some entry that
+     * exit is the entry's own side. So the pairing BY INDEX is asked here in
+     * full, and a pair whose two ports are one cell is refused.
+     */
+    if (through) {
+        const entries = placement.ports.filter((p) => p.role === 'entry');
+        const exits = placement.ports.filter((p) => p.role === 'exit');
+        if (exits.length !== entries.length) {
+            fail(`elements: ${where} declares \`through\` with ${entries.length} entry port(s) and `
+                + `${exits.length} exit port(s). A through-room opens the entry AND the exit `
+                + 'matched to it BY INDEX, so every entry needs its own.');
+        }
+        entries.forEach((entry, i) => {
+            if (entry.x === exits[i].x && entry.y === exits[i].y) {
+                fail(`elements: ${where} declares \`through\` and pairs entry ${i} with an exit on `
+                    + `the SAME cell (${entry.x},${entry.y}). The corridor passes THROUGH the `
+                    + 'element, so its two ends are two cells.');
+            }
+        });
+    }
 
     // ── demand ───────────────────────────────────────────────────────
     if (!Array.isArray(placement.demand)) {
@@ -778,9 +813,18 @@ function assertConstructOutput(out, ctx) {
  * @param {'pre-carve'|'on-connector'} [o.phase]  WHEN the binding constructs it
  *   — see the file docblock. Defaults to `pre-carve`, which is every element
  *   written before arc-3 slice 4a and is unchanged byte for byte.
+ * @param {boolean} [o.through]  ⛓ concept library F1b — the element asks the
+ *   binding to carry the room's route THROUGH it: BOTH mouths of the chosen
+ *   pair (the entry and the `exit` matched to it BY INDEX) are opened and
+ *   joined, where every other element has its exit mouth SEALED. `false` (the
+ *   default) is every element written before F1b, unchanged. ⛔ A `pre-carve`
+ *   claim only — a port is what a through-room opens, and an `on-connector`
+ *   element has none. ⛔ It is a WISH, not a guarantee: the binding refuses by
+ *   name a through placement the route would not have to cross.
  */
 export function defineElement({ name, family, params = [], why, construct,
-    assertPlacement = null, footprint = null, phase = PHASE_PRE_CARVE, law = LAW_CUT }) {
+    assertPlacement = null, footprint = null, phase = PHASE_PRE_CARVE, law = LAW_CUT,
+    through = false }) {
     if (typeof name !== 'string' || !name) {
         fail('elements: an element needs a name — it is the catalogue key, the cost record\'s '
             + '`element` field and what a spec string asks for.');
@@ -803,7 +847,8 @@ export function defineElement({ name, family, params = [], why, construct,
         fail(`elements: element "${name}" declared law ${JSON.stringify(law)}; the laws are `
             + `[${ELEMENT_LAWS.join(', ')}]. "${LAW_CUT}" is the default and is arc-3 §9's `
             + `door law; "${LAW_SHORTCUT}" is its INVERSE (still reachable, strictly `
-            + 'longer) and is what a gated SHORTCUT is adjudicated by.');
+            + `longer) and is what a gated SHORTCUT is adjudicated by; "${LAW_NONE}" is `
+            + 'NEITHER (no door cell — the roaming enemy, graded by its body ablation).');
     }
     if (law === LAW_SHORTCUT && phase !== PHASE_ON_CONNECTOR) {
         fail(`elements: element "${name}" declares law "${LAW_SHORTCUT}" at phase `
@@ -817,11 +862,22 @@ export function defineElement({ name, family, params = [], why, construct,
             + `today's law (the whole rectangle written, reserved before the connector); `
             + `"${PHASE_ON_CONNECTOR}" is constructed AFTER the carve and writes sparsely.`);
     }
+    if (typeof through !== 'boolean') {
+        fail(`elements: element "${name}" declared through ${JSON.stringify(through)}; it is a `
+            + 'BOOLEAN — `true` asks the binding to open and join BOTH mouths of the chosen '
+            + 'pair, `false` (the default) seals the exit mouth as every element before F1b.');
+    }
+    if (through && phase !== PHASE_PRE_CARVE) {
+        fail(`elements: element "${name}" declares \`through\` at phase "${phase}". A `
+            + 'through-room is a rectangle whose TWO PORTS the binding opens, and an '
+            + `\`${PHASE_ON_CONNECTOR}\` element declares no port at all.`);
+    }
     // ⛔ ASKED HERE FIRST so the refusal names an ELEMENT. `defineTemplate` asks
     // the same question of the same array a line later and would answer it in
     // the word "template" — one schema language, but the reader who typed the
     // bad domain must meet a sentence about the thing they typed it into.
     assertParamSchema(params, `element "${name}"`);
+    for (const p of params) assertDrawable(p, `element "${name}"`);
     const base = defineTemplate({ name, family, params, why, build: () => ({}) });
 
     return Object.freeze({
@@ -831,6 +887,9 @@ export function defineElement({ name, family, params = [], why, construct,
         /** ⛓ arc 5, slice 5 — see `ELEMENT_LAWS`. `'cut'` for every element
          *  written before it, so no binding branch changes for them. */
         law,
+        /** ⛓ F1b — see the `through` parameter. `false` for every element
+         *  written before it, so no binding branch changes for them. */
+        through,
         params: base.params,
         why,
         /** ⛓ `null` when the element declares none — the binding then sizes the
@@ -849,6 +908,7 @@ export function defineElement({ name, family, params = [], why, construct,
                 family: row.family,
                 phase,
                 law,
+                through,
                 params: row.params,
                 instance: row.instance,
                 why: row.why,
@@ -874,7 +934,7 @@ export function defineElement({ name, family, params = [], why, construct,
                         assertRoomProbe(site.room, `element "${name}"`);
                     }
                     return assertConstructOutput(construct(row.params, site, rng), {
-                        name, site, values: row.params, assertPlacement, phase,
+                        name, site, values: row.params, assertPlacement, phase, through,
                     });
                 },
             };

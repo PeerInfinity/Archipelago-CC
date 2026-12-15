@@ -15,6 +15,7 @@ import {
     ENEMY_DAMAGE_DEFAULTS, KILL_ARM_POLICY, MOBILE_DEATH_FADE, createEnemyDamage, enemyHit,
 } from './enemyDamage.js';
 import { PUZZLEMENT_HAZARDS } from './combat.js';
+import { withKillLockBodies } from './killLockBodies.js';
 
 /** L5's four traps, as the level places them. */
 const L5_TRAPS = ARROW_TRAP_CENSUS[5].map((p, i) => {
@@ -44,15 +45,17 @@ describe('`ArrowTrap`, against `Puzzlements/ArrowTrap.as`', () => {
         expect(arrowTrapEntityPoint(32, 48)).toEqual({ x: 40, y: 50 });
     });
 
-    it('⛔⛔ THERE IS ONE TRANSCRIPTION — `combat.js`\'s — and this is it', () => {
-        // Not a cross-check: an IDENTITY. R5 slice 2's headline defect was a
-        // second transcription of the constructor offsets that disagreed with
-        // the first by eight pixels on every enemy on the map, and the
-        // standing answer since `chasers.js` is to IMPORT the census rather
-        // than re-read the class. A mutation of `combat.js`'s row moves this
-        // module and every consumer of it in one step, which is the point.
-        expect(ARROW_TRAP.ctor).toBe(PUZZLEMENT_HAZARDS.arrowtrap.ctor);
-        // ...and the value, so a mutation of the census still reddens HERE.
+    it('⛔⛔ the two ctor transcriptions AGREE — and are two objects (⚖ Q13, F-b)', () => {
+        // R5 slice 2's headline defect was a second transcription of the
+        // constructor offsets that disagreed with the first by eight pixels.
+        // Until 2026-09-30 the answer here was an IDENTITY (the same object);
+        // that made an override through `puzzlementHazards.arrowtrap.ctor`
+        // move this record too, while `arrowTrap.ctor` reached only a copy.
+        // ⚖ Q13: `defineRecord` refuses a shared node, so the record has its
+        // own literal and the VALUES are held together here and in
+        // `entityRecords.agreement.test.js`.
+        expect(ARROW_TRAP.ctor).not.toBe(PUZZLEMENT_HAZARDS.arrowtrap.ctor);
+        expect(ARROW_TRAP.ctor).toEqual(PUZZLEMENT_HAZARDS.arrowtrap.ctor);
         expect(PUZZLEMENT_HAZARDS.arrowtrap.ctor.dy).toBe(2);
     });
 
@@ -248,8 +251,18 @@ describe('⛔ the damage, and it is ONE (trap 143)', () => {
         expect(KILL_ARM_POLICY.Bob.why).toMatch(/enemyHit/);
         // ⛔ and the control that keeps this row honest: a chaser of the same
         // depth that nothing has driven a press against.
-        expect(KILL_ARM_POLICY.Jellyfish.policy).toBe('refused');
-        expect(() => createEnemyDamage('Jellyfish')).toThrow(/is `refused`/);
+        // ⛓ KILLLOCK K1 (ON since the wave-8 harvest) made `Jellyfish` modelled; the control was `LavaRunner` (K2 OFF).
+        // ⛓ K2PREP D3: K2 makes `LavaRunner` modelled too, so the control is `IceTrap` — `canHit = false` in the GAME
+        // (`IceTrap.as`), so no press, arrow or bridge can ever land on one: it is refused by the game itself, not
+        // by a slice still to come. `LavaRunner` is asked both ways, under its switch.
+        expect(KILL_ARM_POLICY.IceTrap.policy).toBe('refused');
+        expect(KILL_ARM_POLICY.IceTrap.why).toMatch(/canHit = false/);
+        expect(() => createEnemyDamage('IceTrap')).toThrow(/is `refused`/);
+        withKillLockBodies({ lavaRunnerLive: false }, () => {
+            expect(KILL_ARM_POLICY.LavaRunner.policy).toBe('refused');
+            expect(() => createEnemyDamage('LavaRunner')).toThrow(/is `refused`/);
+        });
+        withKillLockBodies({ lavaRunnerLive: true }, () => expect(KILL_ARM_POLICY.LavaRunner.policy).toBe('modelled'));
     });
 
     it('⛓⛓ THREE arrows kill a default `Enemy`, and the i-frames floor it at 60 ticks', () => {

@@ -1,6 +1,6 @@
 /**
  * mazeRoomRender — ⛓⛓⛓ THE PIXEL GATE for CONSTRUCTIVE-MODE slice 3's
- * extraction (`NewDocs/plans/seedling-constructive-mode-kickoff.md` §3.5).
+ * extraction (the constructive-mode kickoff §3.5).
  *
  * ── WHY THE GATE IS A DRAW-OP LOG AND NOT `getImageData` ──────────────
  *
@@ -246,6 +246,15 @@ describe('mazeRoomRender — the extraction is behaviour-preserving', () => {
                 isLocationVisible: (n) => panel._isLocationVisibleToUI(n),
                 isConsumableCollected: (x, y) => panel._visualizer
                     ?.isConsumableCollected?.(panel.currentRegionId, x, y),
+                broken: panel.state?.broken ?? null,
+                facing: panel.state?.facing ?? null,
+                armedTraps: null,
+                seedlingSkin: null,
+                blocks: panel.state?.blocks ?? null,
+                blockKinds: null,
+                livePulsers: null,
+                latched: null,
+                tileArt: null,
             });
             expect(hashOf(ctx.__log), `${name}: direct drawWorld`).toBe(BEFORE[name].hash);
         });
@@ -259,6 +268,24 @@ describe('mazeRoomRender — the extraction is behaviour-preserving', () => {
 });
 
 describe('mazeRoomRender — the view is the WHOLE input', () => {
+    /**
+     * ⛔⛔ **THE FIELD LIST IS NAMED HERE, AND D3'S OWN MUTANT IS WHY.** The row
+     * below walks `VIEW_FIELDS` — so it walks whatever the module declares, and
+     * a build that DROPS a field simply has one fewer case to check and stays
+     * GREEN (measured: dropping `seenTiles` left all 22 rows passing). A
+     * population read off the thing under test cannot discriminate; this row is
+     * the second, independent statement of the same list, and the two overlays
+     * already have theirs in their hard-coded `missing "layer"` rows.
+     */
+    it('the declared field list is stated INDEPENDENTLY, so a dropped field reds', () => {
+        expect([...VIEW_FIELDS]).toEqual([
+            'tilePx', 'playerPos', 'inventory', 'isPlayback', 'checkedLocations',
+            'ruleEvaluator', 'fogEnabled', 'isTileVisible', 'seenTiles', 'isExitVisible',
+            'isLocationVisible', 'isConsumableCollected', 'broken', 'facing', 'armedTraps',
+            'seedlingSkin', 'blocks', 'blockKinds', 'livePulsers', 'latched', 'tileArt',
+        ]);
+    });
+
     it('refuses a MISSING field by name rather than defaulting it', () => {
         const world = CASES.plain().world;
         for (const key of VIEW_FIELDS) {
@@ -303,6 +330,96 @@ describe('mazeRoomRender — the view is the WHOLE input', () => {
         expect(a[1]).toBe('fillRect(0,0,20,20)');
         expect(b[1]).toBe('fillRect(0,0,40,40)');
         expect(hashOf(a)).not.toBe(hashOf(b));
+    });
+});
+
+describe('mazeRoomRender — the Seedling art layer (maze-seedling-art-1)', () => {
+    const LAYER = Object.freeze({ stand: 'baked room' });
+    const skinned = (name, markerAlpha = 0.8) => {
+        const panel = panelFor(name);
+        const ctx = recordingContext();
+        panel._drawWorld({ getContext: () => ctx }, { layer: LAYER, markerAlpha });
+        return ctx.__log;
+    };
+
+    it('`seedlingSkin: null` is today\'s draw, op for op — the panel default for every non-Seedling world', () => {
+        // ⛓ The BEFORE hashes above already run with the panel's own derivation (no rules → null);
+        // this pins that an EXPLICIT null is the same picture.
+        for (const name of Object.keys(CASES)) {
+            const panel = panelFor(name);
+            const ctx = recordingContext();
+            panel._drawWorld({ getContext: () => ctx }, null);
+            expect(hashOf(ctx.__log), name).toBe(BEFORE[name].hash);
+        }
+    });
+
+    it('with a layer: ONE blit replaces the floor/wall fill and the grid; markers at markerAlpha; player opaque', () => {
+        const log = skinned('plain');
+        expect(log[0]).toBe(`drawImage(${JSON.stringify(LAYER)},0,0)`);
+        expect(log[1]).toBe('globalAlpha=0.8');
+        expect(log.filter((l) => l.startsWith('drawImage'))).toHaveLength(1);
+        // no floor/wall cells and no grid lines
+        expect(log.filter((l) => l === `fillStyle="${COLORS.floor}"` || l === `strokeStyle="${COLORS.grid}"`)).toEqual([]);
+        // the player is drawn after alpha returns to 1
+        const player = log.lastIndexOf(`fillStyle="${COLORS.player}"`);
+        expect(player).toBeGreaterThan(0);
+        expect(log.lastIndexOf('globalAlpha=1', player)).toBeGreaterThan(1);
+        // the skinned draw is at 32 px a cell
+        expect(log.some((l) => /^arc\(.*,11.2,/.test(l))).toBe(true);
+    });
+
+    it('the fog stays opaque over the art', () => {
+        const log = skinned('fog');
+        const fog = log.indexOf('fillStyle="#000"', log.lastIndexOf('globalAlpha=1'));
+        expect(fog).toBeGreaterThan(0);
+    });
+
+    // ⛓ S2 (maze-seedling-art-2): the live sprites seam
+    const spritesSkin = (world, { cells = [], player = null } = {}) => {
+        const painted = [];
+        const ctx = recordingContext();
+        const sprites = {
+            ops: [{ stand: 'body' }], cells: new Set(cells), player,
+            paint: (c, ops) => { painted.push({ at: c.__log.length, ops }); },
+        };
+        drawWorld(ctx, world, { ...plainView({ tilePx: 32, playerPos: { x: 0, y: 0 } }), seedlingSkin: { layer: LAYER, markerAlpha: 0.8, sprites } });
+        return { log: ctx.__log, painted };
+    };
+
+    it('S2: the sprites are painted right after the blit, before the markers\' alpha', () => {
+        const { world } = CASES.plain();
+        const { log, painted } = spritesSkin(world);
+        expect(painted[0]).toEqual({ at: 1, ops: [{ stand: 'body' }] });
+        expect(log[1]).toBe('globalAlpha=0.8');
+    });
+
+    it('S2: a cell the art owns draws no marker (the door fill, the item disc); others keep theirs', () => {
+        const { world } = CASES.plain();
+        const door = `fillStyle="${OBSTACLE_LIB.door_red.color}"`;
+        const discAt = (x, y) => `arc(${x * 32 + 16},${y * 32 + 16},9.6,0,${Math.PI * 2})`;
+        const bare = spritesSkin(world).log;
+        expect(bare).toContain(door);
+        expect(bare).toContain(discAt(1, 3));
+        const owned = spritesSkin(world, { cells: ['4,2', '1,3'] }).log;
+        expect(owned).not.toContain(door);
+        expect(owned).not.toContain(discAt(1, 3));
+        expect(owned).toContain(discAt(5, 0));
+    });
+
+    it('S2: the player sprite replaces the disc and the facing tick', () => {
+        const { world } = CASES.plain();
+        const { log, painted } = spritesSkin(world, { player: [{ stand: 'player' }] });
+        expect(painted.at(-1).ops).toEqual([{ stand: 'player' }]);
+        expect(log).not.toContain(`fillStyle="${COLORS.player}"`);
+    });
+
+    it('refuses a malformed seedlingSkin by name', () => {
+        expect(() => assertView({ ...plainView(), seedlingSkin: { layer: LAYER, markerAlpha: 0.8, sprites: { ops: [] } } }))
+            .toThrow(/seedlingSkin.sprites must be null or/);
+        expect(() => assertView({ ...plainView(), seedlingSkin: {} })).toThrow(/seedlingSkin must be null or/);
+        expect(() => assertView({ ...plainView(), seedlingSkin: { layer: LAYER, markerAlpha: 0 } }))
+            .toThrow(/seedlingSkin must be null or/);
+        expect(plainView().seedlingSkin).toBe(null);
     });
 });
 

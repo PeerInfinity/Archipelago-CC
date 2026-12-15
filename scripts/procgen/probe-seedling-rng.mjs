@@ -2,7 +2,7 @@
 /**
  * probe-seedling-rng — take the generator's own stream FROM THE GAME.
  *
- * R6 slice 6a. Brief: `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §14.12.
+ * R6 slice 6a. Brief: the R6 kickoff §14.12.
  *
  * ── WHY A PROBE AND NOT A TABLE OF NUMBERS ────────────────────────────
  *
@@ -41,6 +41,7 @@ import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { headlessWebgpuArgs } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
@@ -60,7 +61,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-rng.mjs', kind: 'browser' });
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const PAGE_URL = 'http://localhost:8000/frontend/modules/flashPanel/wasm/'
-    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c'}/game.html`;
+    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h'}/game.html`;
 
 const outArg = process.argv.indexOf('--out');
 const OUT = outArg >= 0
@@ -80,11 +81,7 @@ const SEEDS = [
 const COUNT = 64;
 
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu', '--enable-features=Vulkan',
-        '--use-angle=swiftshader', '--use-vulkan=swiftshader',
-        '--enable-features=WebAssemblyExperimentalJSPI',
-    ],
+    args: headlessWebgpuArgs({ enableFeatures: ['WebAssemblyExperimentalJSPI'] }),
 });
 
 const page = await browser.newPage();

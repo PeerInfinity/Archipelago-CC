@@ -14,9 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BLACK_COVER, createGameClock, declaredSeamTimeAfter, GameClockError,
-    LOAD_FADE_FRAMES, PICKUP_HELP_DEAD_FRAMES, TIME_RATE, beginEntryTimeFromDeclared,
+    BLACK_COVER, createGameClock, DAY_LENGTH_FRAMES, declaredSeamTimeAfter, GAME_FPS,
+    GameClockError, LOAD_FADE_FRAMES, PAGE_BOOT_TIME, PICKUP_HELP_DEAD_FRAMES, TIME_RATE,
+    beginEntryTimeFromDeclared, trueStartWindowDeadFrames,
 } from './gameClock.js';
+import { GENERATED_BOOT_TIME } from './procgenOracle.js';
 import { LOAD_DEAD_FRAMES } from './swimSoundClock.js';
 import { BOOT_PRESWAP_FRAMES, SEAM_BOOT_SPEC } from './r7Acceptance.js';
 import { PLAYTHROUGH_CHAINS } from './playthroughWalk.js';
@@ -139,10 +141,12 @@ describe('⛓⛓⛓ THE FREE ORACLE — the game latched every one of these', ()
             const next = loadTape(to);
             const run = runTape(tape, { levelSource });
             expect(run.gameTimeRefusal).toBeNull();
+            // ⛓ swim U14: counted to the ARRIVAL — the last transition's tick, which
+            // is `tick_count` on a door seam and 2284 of 2364 on `r9-solve-12`'s pit.
             expect(declaredSeamTimeAfter({
                 declaredTime: tape.seam.time,
                 deadFramesOwed: run.deadFramesOwed,
-                tickCount: tape.tick_count,
+                tickCount: run.transitions.at(-1)?.t ?? tape.tick_count,
             })).toBe(next.seam.time);
         });
 
@@ -168,9 +172,22 @@ describe('⛓⛓⛓ THE FREE ORACLE — the game latched every one of these', ()
          * exactly what a pin over a derived list is for (trap 410: a pin that
          * moves because somebody wrote into what it measures is the pin
          * WORKING). Nothing about the ceremony itself changed.
+         *
+         * ⛓ R9 SLICE L18b — FOUR AGAIN: `r9-solve-19` takes boss key 0 (a pickup
+         * ceremony) and became a seam's `from` when the terminal `r9-solve-20`
+         * grew behind it. Derived, and pinned because the count is the claim.
+         *
+         * ⛓ swim U13 — FIVE: `r9-solve-20` takes the shield (a pickup ceremony)
+         * and became a seam's `from` when it gained the 2.2 route's exit and
+         * `r9-solve-13-v2` grew behind it.
+         *
+         * ⛓ swim U15 — SIX: `r9-solve-29` takes the Green Key (a pickup ceremony,
+         * in a room whose turrets step through its frozen phase A) and is a
+         * seam's `from` now that `r9-solve-31` grew behind it.
          */
         expect(withCeremony.map((s) => s.from))
-            .toEqual(['r8-d2-19', 'r8-solve-10', 'r9-solve-11']);
+            .toEqual(['r8-d2-19', 'r8-solve-10', 'r9-solve-11', 'r9-solve-19', 'r9-solve-20',
+                'r9-solve-29']);
         for (const { from, to } of withCeremony) {
             const tape = loadTape(from);
             const run = runTape(tape, { levelSource });
@@ -274,14 +291,22 @@ describe('⛓⛓⛓ THE RESUMED CLOCK — (d′) has no JS half, and this is the
         const out = [];
         let run = null;
         let offset = 0;
+        let carried = 0;
         for (let k = 0; k < chain.segments.length; k += 1) {
             const tape = loadTape(chain.segments[k]);
             if (k > 0) {
+                // ⛓ swim U14: the ticks the predecessor walked PAST its arrival —
+                // 0 at a door, the landing after a pit (`r9-solve-12`: 80).
+                const prev = loadTape(chain.segments[k - 1]);
+                const arrival = runTape(prev, { levelSource }).transitions.at(-1)?.t
+                    ?? prev.tick_count;
                 out.push({
                     chain: chain.id,
                     boundary: `${chain.segments[k - 1]} -> ${chain.segments[k]}`,
                     declared: tape.seam.time,
                     live: run.gameTime,
+                    walkOn: prev.tick_count - arrival,
+                    carried: (carried += prev.tick_count - arrival),
                 });
                 // ⛔ THE SAME FOLD `watchViewer` DOES, and for the same reason:
                 //    a v9 timed row is the window's OWN clear, rebased into the
@@ -317,6 +342,8 @@ describe('⛓⛓⛓ THE RESUMED CLOCK — (d′) has no JS half, and this is the
      * is a fact about (d′)'s JS half twice over: there is nothing to bump, and
      * nothing that reads it (`clock.now()` reaches only the spinner hammer, and
      * the campaign's rooms have none).
+     * ⛓ R9 SLICE L16: the campaign reaches L18's spinners now, and a resumed
+     * window ADOPTS its own boot's clock — see the row below this one.
      */
     it('the sweep names what it measures AND what it cannot', () => {
         expect(continuable.map((c) => c.id)).toEqual(['r8-d2']);
@@ -334,14 +361,40 @@ describe('⛓⛓⛓ THE RESUMED CLOCK — (d′) has no JS half, and this is the
         }
     });
 
-    it('⛔ a chain booting the TRUE START reads `null` at every boundary, by name', () => {
-        // ⛓ R9 slice 7: `r9-campaign` replaces the retired `act2-the-sword`
-        //   as the chain that boots the TRUE START — fifteen segments, so
-        //   this now sweeps fourteen boundaries rather than ten.
+    /**
+     * ⛓⛓ R9 SLICE L16 OVERTURNED THIS ROW, AND THE NEW ONE IS STRONGER. It read
+     * *"a chain booting the TRUE START reads `null` at every boundary"*, which
+     * was true while nothing on the chain read the clock — and L18's spinners
+     * (the campaign's nineteenth room) do. A resumed window now ADOPTS the
+     * clock its own fresh boot counts when the run's is unknown
+     * (`levelRun.adoptWindowClock`), so only the FIRST boundary is still
+     * `null` (sampled before `r8-solve-2` resumes), and from the second on the
+     * adopted clock lands on `declared + BOOT_COST_FRAMES` at EVERY boundary —
+     * the same law the fully-declared chain above obeys, over sixteen
+     * game-measured declarations it was never handed.
+     */
+    /**
+     * ⛓⛓ SWIM U14 — AND A PIT SEAM CARRIES ITS WALK-ON. The game boots a
+     * segment from the clock its predecessor latched at the arrival's
+     * `Game.begin()`; a door ends the walk there, a pit does not (`r9-solve-12`
+     * crosses at t2284 and lands calm at t2364). The continuous run keeps those
+     * 80 ticks, so its live clock from that boundary ON is the declaration's
+     * `+ 21 + 80`. It is a PHASE the chain's continuous play and the per-segment
+     * game disagree on — inert while no room downstream reads `Game.time`
+     * (L21, L22 hold no spinner) — and it is asserted rather than absorbed.
+     */
+    it('⛓ a chain booting the TRUE START: `null` at its first boundary, then declared + 21 (+ any pit walk-on) at every one', () => {
         const chain = PLAYTHROUGH_CHAINS.find((c) => c.id === 'r9-campaign');
         const rows = boundariesOf(chain);
         expect(rows.length).toBe(chain.segments.length - 1);
-        expect(rows.map((r) => r.live)).toEqual(rows.map(() => null));
+        expect(rows[0].live).toBe(null);
+        expect(rows.length).toBeGreaterThan(2);
+        for (const r of rows.slice(1)) {
+            expect(`${r.boundary}: ${r.live}`)
+                .toBe(`${r.boundary}: ${r.declared + BOOT_COST_FRAMES + r.carried}`);
+        }
+        expect(rows.filter((r) => r.walkOn !== 0).map((r) => `${r.boundary}: ${r.walkOn}`))
+            .toEqual(['r9-solve-12 -> r9-solve-21: 80']);
     });
 
     it.each(continuable.map((c) => ({ id: c.id, chain: c })))(
@@ -390,5 +443,127 @@ describe('the seam spec row the machinery earned', () => {
         const run = runTape(loadTape('collide-up-rock'), { levelSource });
         expect(run.gameTime).toBeNull();
         expect(run.gameTimeRefusal).toContain('save.time');
+    });
+});
+
+/**
+ * ⛓⛓⛓ SEEDLING HEADLESS S1 — A TRUE START'S WINDOW-1 SHARE, PER RUN.
+ *
+ * The fixtures are the four `--boot-trace` readings of CAMPAIGN window 1
+ * (`r8-solve-1`, model share 40): the box ×2 armed at 4801 and read 39, the
+ * runner ×2 (run 34746119822) armed at 4802 and read 38.
+ */
+describe('trueStartWindowDeadFrames — k is read off the game clock, never typed', () => {
+    const SHARE = 40;
+
+    it('PAGE_BOOT_TIME is dayLength / 2, anchored on data the roster already carries', () => {
+        expect(DAY_LENGTH_FRAMES).toBe(160 * GAME_FPS);
+        expect(PAGE_BOOT_TIME).toBe(DAY_LENGTH_FRAMES / 2);
+        // a committed tape booting under the fresh page's clock, and the
+        // generator's declaration of the same number — one constant
+        expect(loadTape('r8-hammer-arm').seam.time).toBe(PAGE_BOOT_TIME);
+        expect(GENERATED_BOOT_TIME).toBe(PAGE_BOOT_TIME);
+    });
+
+    it('the box reading (armed_at 4801, 39) is k = 1', () => {
+        const r = trueStartWindowDeadFrames({ share: SHARE, armedAt: PAGE_BOOT_TIME + 1, deadFrames: 39 });
+        expect(r).toMatchObject({ ok: true, k: 1, want: 39 });
+    });
+
+    it('the runner reading (armed_at 4802, 38) is k = 2 — a k folded to 1 reds here', () => {
+        const r = trueStartWindowDeadFrames({ share: SHARE, armedAt: PAGE_BOOT_TIME + 2, deadFrames: 38 });
+        expect(r).toMatchObject({ ok: true, k: 2, want: 38 });
+    });
+
+    it('a fade regression (share read as 41) still reds on the box reading', () => {
+        const r = trueStartWindowDeadFrames({ share: SHARE + 1, armedAt: PAGE_BOOT_TIME + 1, deadFrames: 39 });
+        expect(r.ok).toBe(false);
+        expect(r.want).toBe(40);
+    });
+
+    it('an arm AFTER the boot fade ended is refused by name, whatever the count', () => {
+        const late = PAGE_BOOT_TIME + 22;
+        const r = trueStartWindowDeadFrames({ share: SHARE, armedAt: late, deadFrames: SHARE - 22 });
+        expect(r.ok).toBe(false);
+        expect(r.why).toContain('AFTER the boot fade ended');
+        expect(trueStartWindowDeadFrames({ share: SHARE, armedAt: PAGE_BOOT_TIME + LOAD_FADE_FRAMES,
+            deadFrames: SHARE - LOAD_FADE_FRAMES }).ok).toBe(false);
+        expect(trueStartWindowDeadFrames({ share: SHARE, armedAt: PAGE_BOOT_TIME + LOAD_FADE_FRAMES - 1,
+            deadFrames: SHARE - LOAD_FADE_FRAMES + 1 }).ok).toBe(true);
+    });
+
+    it('an arm before the boot world ran a frame, or no armed_at at all, is refused', () => {
+        expect(trueStartWindowDeadFrames({ share: SHARE, armedAt: PAGE_BOOT_TIME, deadFrames: SHARE }))
+            .toMatchObject({ ok: false, k: 0 });
+        expect(trueStartWindowDeadFrames({ share: SHARE, armedAt: null, deadFrames: 39 }).ok).toBe(false);
+    });
+});
+
+/**
+ * ⛓⛓ R9 SLICE L16 — A RESUMED WINDOW ADOPTS THE CLOCK ITS OWN FRESH BOOT COUNTS.
+ *
+ * The campaign chain starts at the true start, whose boot declares no
+ * `save.time`, so a continuation's `Game.time` stayed `null` into L18 — the
+ * first campaign room whose hazard reads it — and every continuation consumer
+ * refused a spinner contact the window prices exactly on its own. The pair here
+ * is the chain's own first boundary: `r8-solve-1` (no clock) → `r8-solve-2`
+ * (`save.time` 5002).
+ */
+describe('R9 L16: a resumed window adopts an UNKNOWN clock, and only an unknown one', () => {
+    const levelSource = atlasLevelSource();
+
+    it('⛓ the continuation reads, at the window\'s tick 0, what the window\'s fresh boot reads', () => {
+        let live = null;
+        const first = createTapeStepper(loadTape('r8-solve-1'),
+            { levelSource, onTick: (a, b, c, r) => { live = r; } });
+        for (let r = first.next(); !r.done; r = first.next()) { /* step */ }
+        expect(live.gameTime).toBe(null);
+        let resumedAt0 = null;
+        const second = createTapeStepper(loadTape('r8-solve-2'), {
+            run: live,
+            onTick: (tick, s, h, r) => { if (tick === 0) resumedAt0 = r.gameTime; },
+        });
+        second.next();
+        let freshAt0 = null;
+        const fresh = createTapeStepper(loadTape('r8-solve-2'), {
+            levelSource, onTick: (tick, s, h, r) => { if (tick === 0) freshAt0 = r.gameTime; },
+        });
+        fresh.next();
+        expect(freshAt0).not.toBe(null);
+        expect(resumedAt0).toBe(freshAt0);
+        expect(live.gameTimeRefusal).toBe(null);
+    });
+
+    it('⛔ a clock that already counts is NOT overwritten — the admission compares it, not this', () => {
+        const fresh = createTapeStepper(loadTape('r8-solve-2'), { levelSource });
+        let run = null;
+        const st = createTapeStepper(loadTape('r8-solve-2'),
+            { levelSource, onTick: (a, b, c, r) => { run = r; } });
+        st.next();
+        const before = run.gameTime;
+        expect(before).not.toBe(null);
+        expect(run.adoptWindowClock(loadTape('r8-solve-3')))
+            .toEqual({ adopted: false, why: 'the run already counts `Game.time`' });
+        expect(run.gameTime).toBe(before);
+        expect(fresh).toBeTruthy();
+    });
+
+    it('⛔ a window whose boot the clock cannot count leaves it unknown, with the boot\'s own reason', () => {
+        let live = null;
+        const first = createTapeStepper(loadTape('r8-solve-1'),
+            { levelSource, onTick: (a, b, c, r) => { live = r; } });
+        first.next();
+        expect(live.adoptWindowClock(loadTape('r8-solve-1')))
+            .toEqual({ adopted: false, why: 'the boot block declares no `save.time`' });
+        expect(live.gameTime).toBe(null);
+    });
+
+    it('⛔ gameClock.adopt refuses a second writer', () => {
+        const c = createGameClock({ bootTime: 100 });
+        expect(() => c.adopt(200)).toThrow(/already counts \(100\)/);
+        const u = createGameClock({ bootTime: null });
+        u.adopt(200);
+        expect(u.now()).toBe(200);
+        expect(u.adopted).toBe(200);
     });
 });

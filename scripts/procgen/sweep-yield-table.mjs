@@ -3,8 +3,8 @@
  * sweep-yield-table — **THE YIELD TABLE**: what pass 2 actually yields over a
  * carved room, per skeleton kind, per room size, per seed, on BOTH substrates.
  *
- * CONSTRUCTIVE-MODE arc, slice 6 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.6 item 1). It is Probe 2 (§2.4) formalized and widened: the
+ * CONSTRUCTIVE-MODE arc, slice 6 (the constructive-mode kickoff
+ * §3.6 item 1). It is Probe 2 (§2.4) formalized and widened: the
  * probe measured ONE substrate, ONE kind, EIGHT seeds and reported *"6 of 8
  * saturate with zero kept, and seed 5's saturated run took 106 s"*. This asks
  * the same question of every kind each binding offers, and — ⛓ §9.6's
@@ -78,7 +78,7 @@
  * Run:
  *   node scripts/procgen/sweep-yield-table.mjs --substrate=maze
  *   node scripts/procgen/sweep-yield-table.mjs --substrate=seedling --seeds=1-8 \
- *       --cellbudget=120 --json=NewDocs/plans/seedling-constructive-yield/seedling-before.json
+ *       --cellbudget=120 --json=.cache/seedling-before.json
  *   node scripts/procgen/sweep-yield-table.mjs --substrate=maze --estimate-only
  */
 
@@ -282,9 +282,26 @@ if (REQUIRE && SUBSTRATE !== 'seedling' && AREAS.keys === 0) {
  * pre-sword solve against a post-sword one and call the difference a kind.
  */
 const PALETTE_NAME = arg('palette', 'pre-sword');
-if (SUBSTRATE === 'seedling' && PALETTE_NAME !== 'pre-sword' && PALETTE_NAME !== 'post-sword') {
-    note(`sweep-yield-table: --palette=${PALETTE_NAME} is not a Seedling biome. The two are `
-        + '`pre-sword` (the default, and this arm\'s original) and `post-sword`.');
+/**
+ * ⛓ seedling gen B3 — `--goal=chest` asks every Seedling cell for a GOAL CHEST (`defaults.goalClass`,
+ * `procgenSeedling.GOAL_CHEST_CLASS`). ⛔ Absent = the default class, and every cell this sweep ever ran is
+ * unmoved (no `defaults` key, no `goal` row in the JSON).
+ */
+/** ⚠ NOT `arg('goal', null)`: `arg` spells its fallback into the flag, so a null fallback comes back as the
+ *  STRING 'null' and every sweep without `--goal` exited 2 (measured on CI at decfd88b62, all 28 jobs). */
+const GOAL_CLASS = process.argv.find((a) => a.startsWith('--goal='))?.slice('--goal='.length) ?? null;
+if (GOAL_CLASS !== null && GOAL_CLASS !== 'chest') {
+    note(`sweep-yield-table: --goal=${GOAL_CLASS} — the only goal class a sweep can ask for is \`chest\`.`);
+    process.exit(2);
+}
+/** ⛓ S1 — the biome names are `watchGenerate.GENERATE_BIOMES`'s, not a second list. */
+const SEEDLING_BIOMES = SUBSTRATE === 'seedling'
+    ? (await M('seedlingDemo/watchGenerate.js')).GENERATE_BIOMES : {};
+/** ⛓ seedling-gen-terrains (C3) — `--terrains=ice` opts the biome's offered terrains in (absent = none). */
+const TERRAINS = SUBSTRATE === 'seedling' ? arg('terrains', '') : '';
+if (SUBSTRATE === 'seedling' && !SEEDLING_BIOMES[PALETTE_NAME]) {
+    note(`sweep-yield-table: --palette=${PALETTE_NAME} is not a Seedling biome. They are `
+        + `[${Object.keys(SEEDLING_BIOMES).join(', ')}]; \`pre-sword\` is the default.`);
     process.exit(2);
 }
 if (SUBSTRATE === 'maze' && process.argv.some((a) => a.startsWith('--palette='))) {
@@ -306,8 +323,7 @@ const ELEMENTS_EFFECTIVE = await (async () => {
     if (SUBSTRATE !== 'seedling') return { name: ELEMENTS_NONE };
     const { defaultElementsFor } = await M('seedlingDemo/procgenSeedling.js');
     const { resolveRequireDirective } = await M('procgenCore/elementSpec.js');
-    const { POST_SWORD_PALETTE, PRE_SWORD_PALETTE } = await M('seedlingDemo/procgenPalette.js');
-    const items = (PALETTE_NAME === 'post-sword' ? POST_SWORD_PALETTE : PRE_SWORD_PALETTE).items;
+    const { items } = SEEDLING_BIOMES[PALETTE_NAME];
     /**
      * ⛓⛓⛓ **A DIRECTIVE REPLACES THE BIOME DEFAULT** (arc 3, slice 4d), and
      * this readout has to say so or it would label a `--require=hasSword` sweep
@@ -383,11 +399,8 @@ if (CELL !== '') {
         const {
             interiorCells, seedlingSeam, seedlingSkeletonSpec,
         } = await M('seedlingDemo/procgenSeedling.js');
-        const {
-            POST_SWORD_PALETTE, PRE_SWORD_PALETTE,
-        } = await M('seedlingDemo/procgenPalette.js');
         const { terrainAt } = await M('seedlingDemo/procgenLevel.js');
-        palette = PALETTE_NAME === 'post-sword' ? POST_SWORD_PALETTE : PRE_SWORD_PALETTE;
+        palette = (await M('seedlingDemo/watchGenerate.js')).paletteWithTerrains(PALETTE_NAME, TERRAINS);
         /**
          * ⛓⛓ ONE SEAM, TWO CALLERS (arc 3 slice 3). `seedlingSeam` is what
          * `generateSeedlingLevel` uses: it builds the model, runs the element's
@@ -406,7 +419,7 @@ if (CELL !== '') {
              * `10x10` this passes exactly what `SEEDLING_DEFAULTS` says, so
              * every cell this sweep ever ran is unmoved.
              */
-            defaults: { width: size.width, height: size.height },
+            defaults: { width: size.width, height: size.height, ...(GOAL_CLASS ? { goalClass: GOAL_CLASS } : {}) },
             /** ⛓ arc 3 slice 4b — the SEEDLING resolver, so the five carved tree
              *  kinds get their `chambers` default and a typed 0 survives. */
             skeleton: seedlingSkeletonSpec(kind),
@@ -421,6 +434,8 @@ if (CELL !== '') {
             elements: (REQUIRE && ELEMENTS === undefined) ? undefined : ELEMENTS_EFFECTIVE,
             areas: AREAS,
             items: palette.items ?? null,
+            /** ⛓ seedling-gen-new-biomes (C4) — the biome's extra flood terrains (`caldera`'s melt). */
+            floodWalks: palette.floodWalks,
             require: REQUIRE ?? undefined,
             wrapOracle: wrap,
         });
@@ -658,9 +673,23 @@ if (CELL !== '') {
              *  docblock for what it read before, and why. */
             guarded: seedlingCertification?.certified ? 1 : 0,
             heldAtDoor: seedlingCertification?.heldAtDoor ?? null,
+            /** ⛓ Seedling gen A1 — the certification solve's verbs, JSON only (the
+             *  rope gate's `[pull, …]` count is read off it). Absent with no solve. */
+            ...(seedlingCertification?.strategies
+                ? { certVerbs: [...seedlingCertification.strategies] } : {}),
             params: p ? p.params : null,
             ...shape,
         };
+        /**
+         * ⛓⛓ concept library F1 (D5) — **THE BODY ABLATION, FROM THE ONE
+         * IMPLEMENTATION** (`procgenSeedling.bodyAblation`, the same function
+         * `generateSeedlingLevel` calls). ⛔ Only on a finished level that holds
+         * a roaming body, so every other sweep's rows carry no new key.
+         */
+        if (out && (model.roamingBodies?.length ?? 0) > 0) {
+            const { bodyAblation } = await M('seedlingDemo/procgenSeedling.js');
+            elementRow.ablation = bodyAblation({ model, out, palette: seedlingPalette });
+        }
     }
     if (SUBSTRATE === 'maze' && ELEMENTS_EFFECTIVE.name !== ELEMENTS_NONE) {
         const { mazeCostRecords } = await M('mazeRoom/procgenMaze.js');
@@ -740,6 +769,16 @@ if (CELL !== '') {
         shellCensus,
         areaCensus,
         elements: elementRow,
+        /** ⛓ B3 — ONLY under `--goal=`: the class the level shipped, the goal chest's refusal, and the final
+         *  certificate's collected tags (a goal chest certifies as `chest`). */
+        ...(GOAL_CLASS ? { goal: {
+            asked: GOAL_CLASS,
+            class: model?.goalClass ?? null,
+            refused: model?.goalChest?.refused?.reason ?? null,
+            pocket: model?.goalChest?.pocket?.length ?? null,
+            certified: out?.summary.finalCertification?.certified ?? null,
+            collected: (out?.summary.finalCertification?.collected ?? []).map((c) => c.tag),
+        } } : {}),
         require: requireRow,
         error,
         stop: out?.summary.stop ?? null,
@@ -869,6 +908,8 @@ const header = [
         + `--elements='${formatElementSpec(ELEMENTS_EFFECTIVE)}' `
         + `${REQUIRE ? `--require=${formatRequireList(REQUIRE)} ` : ''}`
         + `${SUBSTRATE === 'seedling' ? `--palette=${PALETTE_NAME} ` : ''}`
+        + `${TERRAINS ? `--terrains=${TERRAINS} ` : ''}`
+        + `${GOAL_CLASS ? `--goal=${GOAL_CLASS} ` : ''}`
         + `--seeds=${arg('seeds', '1-8')} --count=${BOUNDS.obstacleTarget} `
         + `--tries=${BOUNDS.triesPerStep} --k=${BOUNDS.saturationK} `
         + `--anchortries=${BOUNDS.anchorTriesPerCandidate} --cellbudget=${CELL_BUDGET_S}\``,
@@ -913,6 +954,9 @@ for (const c of cells) {
         // ⛓ arc 3 slice 2 — the biome travels to the worker, or every cell of a
         // `--palette=post-sword` run would silently be a pre-sword one.
         ...(SUBSTRATE === 'seedling' ? [`--palette=${PALETTE_NAME}`] : []),
+        // ⛓ seedling-gen-terrains (C3) — and the opted-in terrains, for the same reason.
+        ...(TERRAINS ? [`--terrains=${TERRAINS}`] : []),
+        ...(GOAL_CLASS ? [`--goal=${GOAL_CLASS}`] : []),
         ...(REQUIRE ? [`--require=${formatRequireList(REQUIRE)}`] : []),
         `--cell=${c.kind}|${c.size.label}|${c.seed}`,
         `--count=${BOUNDS.obstacleTarget}`, `--tries=${BOUNDS.triesPerStep}`,
@@ -1351,6 +1395,55 @@ if (SUBSTRATE === 'seedling'
         for (const [k, n] of rows3) say(`| ${n} | ${k} |`);
     }
     say('');
+    /**
+     * ⛓⛓⛓ concept library F1 (D5) — **THE ROAMING ENEMY'S YIELD AND ITS BODY
+     * ABLATION**, per kind and size. ⛔ PRINTED ONLY WHEN SOME ROW CARRIES AN
+     * ABLATION, so a sweep of any other element prints what it always printed.
+     * `gap` is the certification's named refusal; `ablation` counts the
+     * verdicts of `procgenSeedling.bodyAblation` on the levels that SHIPPED
+     * with their bodies (a THREW row is a pass-2 abort, counted apart).
+     */
+    if (results.some((r) => r.elements?.ablation)) {
+        say('### ⛓ the ROAMING ENEMY — yield, named refusals and the BODY ABLATION');
+        say('');
+        say('| kind | size | N | PLACED | CERTIFIED | gap (by name) | INERT | COSTS '
+            + '| NOT-ESTABLISHED | aborted | COSTS Δticks |');
+        say('|---|---|---|---|---|---|---|---|---|---|---|');
+        const byCell = new Map();
+        for (const r of results) {
+            const k = `${r.kind}|${r.size}`;
+            if (!byCell.has(k)) {
+                byCell.set(k, { kind: r.kind, size: r.size, n: 0, placed: 0, certified: 0,
+                    gap: {}, INERT: 0, COSTS: 0, 'NOT-ESTABLISHED': 0, aborted: 0, deltas: [] });
+            }
+            const c = byCell.get(k);
+            c.n += 1;
+            const e = r.elements;
+            if (!e?.placed) continue;
+            c.placed += 1;
+            if (e.certified) c.certified += 1;
+            else if (e.gap) c.gap[e.gap] = (c.gap[e.gap] ?? 0) + 1;
+            if (e.ablation) {
+                c[e.ablation.verdict] += 1;
+                if (e.ablation.verdict === 'COSTS') c.deltas.push(e.ablation.deltaTicks);
+            } else if (e.certified && (r.error || r.aborted)) c.aborted += 1;
+        }
+        const tot = { n: 0, placed: 0, certified: 0, INERT: 0, COSTS: 0, 'NOT-ESTABLISHED': 0,
+            aborted: 0, gap: {} };
+        for (const c of byCell.values()) {
+            const gaps = Object.entries(c.gap).map(([g, n]) => `${n}× \`${g}\``).join(', ') || '—';
+            say(`| ${c.kind} | ${c.size} | ${c.n} | **${c.placed}** | **${c.certified}** | ${gaps} `
+                + `| ${c.INERT} | **${c.COSTS}** | ${c['NOT-ESTABLISHED']} | ${c.aborted} `
+                + `| ${c.deltas.join(', ') || '—'} |`);
+            for (const f of ['n', 'placed', 'certified', 'INERT', 'COSTS', 'NOT-ESTABLISHED',
+                'aborted']) tot[f] += c[f];
+            for (const [g, n] of Object.entries(c.gap)) tot.gap[g] = (tot.gap[g] ?? 0) + n;
+        }
+        say(`| **all** | | ${tot.n} | **${tot.placed}** | **${tot.certified}** | `
+            + `${Object.entries(tot.gap).map(([g, n]) => `${n}× \`${g}\``).join(', ') || '—'} `
+            + `| ${tot.INERT} | **${tot.COSTS}** | ${tot['NOT-ESTABLISHED']} | ${tot.aborted} | |`);
+        say('');
+    }
 }
 
 say('## Per cell');

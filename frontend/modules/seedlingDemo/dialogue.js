@@ -66,17 +66,19 @@
  * compares against. Transcribe it; do not "fix" it.
  */
 
+import { PROFILE } from './seedlingProfile.js';
+
 /** `Pickup.specialTimer` starts here and counts to zero. `Pickup.as:22`. */
-export const SPECIAL_TIMER_MAX = 150;
+export const SPECIAL_TIMER_MAX = PROFILE.specialTimerMax;
 
 /** `Pickup.DEF_TEXT_SPEED` — frames per character for a pickup's NPC. */
-export const PICKUP_TEXT_SPEED = 6;
+export const PICKUP_TEXT_SPEED = PROFILE.pickupTextSpeed;
 
 /** `Pickup.as:101` passes 32 as the NPC's `_lineLength`. */
-export const PICKUP_LINE_LENGTH = 32;
+export const PICKUP_LINE_LENGTH = PROFILE.pickupLineLength;
 
 /** `Game.framesThisCharacter` starts at 0 on a fresh `Game`. `Game.as:603`. */
-export const INITIAL_FRAMES_THIS_CHARACTER = 0;
+export const INITIAL_FRAMES_THIS_CHARACTER = PROFILE.initialFramesThisCharacter;
 
 /**
  * `NPC.validChar` — the characters a line break may NOT land on.
@@ -384,7 +386,7 @@ export const HELP_DISMISS_KEYS = Object.freeze(['primary', 'secondary']);
  * ⛓⛓⛓ R9 SLICE 12e⁗ — **HOW MANY FREEZE ARRIVALS `Bot.autoAdvance` CAN
  * COUNT, DERIVED FROM THE HELP MODEL RATHER THAN FROM A PICKUP COUNT.**
  *
- * `verify-seedling-bot-differential.mjs` used to derive its expectation as
+ * `check-seedling-bot-differential.mjs` used to derive its expectation as
  * `wantAutoAdvance = swordPickups` — *"each raising `Sword.removed()`'s
  * unguarded `Help(3)`"*. That premise is the one 12e‴ made false, and the
  * third re-record run is where it came due: the re-recorded 78-tick
@@ -447,7 +449,7 @@ export const TALK_KEY = 'primary';
  * `NPCs/NPC.as:46` — a placed NPC's default `_lineLength`, the column count
  * `lineWrap()` folds its pages to. Only `Statue` passes anything else.
  */
-export const NPC_LINE_LENGTH_DEFAULT = 28;
+export const NPC_LINE_LENGTH_DEFAULT = PROFILE.npcLineLengthDefault;
 
 /**
  * ⛓⛓⛓ R9 SLICE 12e‴ — **THE PLACED NPCs THAT TALK, AND THE KEY THAT OPENS
@@ -566,18 +568,30 @@ export const PLACED_NPC_TALK = Object.freeze({
         why: 'NPCs/Oracle.as:95-109 — under `Game.cutscene[1]` it either `exitToMenu()` '
             + 'or plays the player\'s DEATH animation, and `Oracle.as` is also the only '
             + 'class with a `talking_extras()` override' }),
+    /**
+     * ⛓⛓ MODELLED since seedling fidelity ENCOUNTERS D3 (`witch.js`): its
+     * `doneTalking()` ADDS a `DarkSword` pickup at the player's feet when
+     * `Main.hasWand && !Main.hasDarkSword`, and `update()` swaps the text by the
+     * same two flags. `levelRun`'s talker arm runs both and the runtime pickup.
+     */
     witch: Object.freeze({ as3: 'Witch', spawn: 'Game.as:2272',
         ctor: 'NPCs/Witch.as:23-25', lineLength: NPC_LINE_LENGTH_DEFAULT,
-        doneTalking: 'REFUSED',
+        doneTalking: 'darksword',
         why: 'NPCs/Witch.as:46-53 — `if (Main.hasWand && !Main.hasDarkSword)` it ADDS a '
-            + '`DarkSword` pickup at the player\'s feet, which is a new entity and a new '
-            + 'ceremony this model would not know about' }),
+            + '`DarkSword` pickup at the player\'s feet (`witch.js`; `levelRun`\'s talker arm)' }),
     yeti: Object.freeze({ as3: 'Yeti', spawn: 'Game.as:2274',
         ctor: 'NPCs/Yeti.as:19-21', lineLength: NPC_LINE_LENGTH_DEFAULT,
         doneTalking: 'REFUSED',
         why: 'NPCs/Yeti.as:40-50 — it clears its OWN tag and tag 1 (the portal in '
             + 'DeadBoss.oel), two persistence writes the run\'s ledger would miss' }),
 });
+
+/**
+ * ⛓ fidelity YETI (`CONTACT_FIDELITY.yetiTalk`): the SECOND tag `Yeti.doneTalking()` clears, hardcoded —
+ * `Game.setPersistence(1, false)` (`NPCs/Yeti.as:48`, "the portal in DeadBoss.oel must have tag 1"): L58's
+ * `teleporter@80,16` (→ L46). The first is the Yeti's own `tag` (`{58,0}` in DeadBoss.oel).
+ */
+export const YETI_PORTAL_TAG = 1;
 
 /**
  * `watcher` is deliberately ABSENT from `PLACED_NPC_TALK`, and this names it.

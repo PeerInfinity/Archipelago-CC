@@ -19,7 +19,20 @@
     "r9-solve-0",
     "r9-solve-13",
     "r9-solve-14",
-    "r9-solve-15"
+    "r9-solve-15",
+    "r9-solve-16",
+    "r9-solve-18",
+    "r9-solve-19",
+    "r9-solve-20",
+    "r9-solve-13-v2",
+    "r9-solve-0-v3",
+    "r9-solve-12",
+    "r9-solve-21",
+    "r9-solve-22",
+    "r9-solve-29",
+    "r9-solve-31",
+    "r9-solve-30",
+    "r9-solve-32"
   ],
   "arrivals": [
     2,
@@ -38,31 +51,146 @@
     13,
     14,
     15,
-    16
+    16,
+    18,
+    19,
+    20,
+    13,
+    0,
+    12,
+    21,
+    22,
+    29,
+    31,
+    30,
+    32,
+    32
   ],
   "sources": {
-    "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json": "257488099d6c19951bf277a23c47e833",
+    "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json": "df43538b1143f3fd0c63b5f926f014a3",
     "frontend/modules/flashPanel/atlases/seedling-map.json": "647bd46a7ff6f1eacb0d956b81344a44",
-    "frontend/modules/flashPanel/atlases/seedling-sphere-order.json": "03f215201a5a64c472fa5cc51c51ee98"
+    "frontend/modules/flashPanel/atlases/seedling-sphere-order.json": "4a9b7e8061aa23fda3048547f9dd78b3"
   },
-  "covered": 17,
+  "recordingRoute": {
+    "path": "frontend/modules/seedlingDemo/fixtures/campaign-recording-route.json",
+    "md5": "05af975ecd2384dd00831d55ab26a1b9",
+    "mode": "route-only",
+    "through": "4.2",
+    "routeSteps": 30,
+    "derivedAt": "55c279a01d95d329890c43156afd69480b7e2824"
+  },
   "lastArrival": {
-    "step": 17,
-    "level": 16,
-    "segment": "r9-solve-15"
+    "step": 30,
+    "level": 32,
+    "segment": "r9-solve-32"
   },
-  "nextStep": {
-    "step": 18,
-    "level": 16,
-    "visit": 1,
-    "crossesTo": 18,
-    "goals": [
-      "stairsup@352,80 → L18"
-    ]
-  },
-  "refusal": {
-    "family": "BRIDGE+KILL_ARM — the room's CHASER ROSTER is refused, so the body has no live position: `bait` has no line to move it along and `kill` has no removal to watch. `KILL_ARM_POLICY.Bob` is `modelled` (R9 slice 12), so the press arm is NOT what is missing here — the ROSTER refusal is",
-    "text": "solverBot(survey-step-18) reach-exit (352,80)->L18 -> weigh stance (lock@320,112): the combat ladder is EXHAUSTED. The corridor passes through danger at (54.3,97.9) — enemy:bob@48,96 (a static \"Enemy\" body at its PLACEMENT — this room's chaser roster is REFUSED, so the model has no live position for it, priced \"stepped\" by `contactPricing`) — and every rung of ⚖ §11.8a's order refused:\n  avoid: no admissible corridor with the danger map's 12 volume(s) forbidden — no walkable tile path in level 16 from tile (2,4) to (15,5). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water,\n  time: the aim is 209 px away and `mover.MOVER_RANGE` measures this search reaching 48 px as an UPPER BOUND at dwell 4. TIME is the contested LAST-MILE tool (kickoff §3.1); it is not a room-crossing one, and the bound is named rather than widened.\n  bait: NO LIVE BODY's removal admits a corridor — the danger on this corridor is [enemy:bob@48,96] and this room's live roster is [empty]. A bait moves a body along its own straight line; a static census body, a hazard volume and an arrow lane do not have one, and a body whose removal changes no corridor is not what is in the way.\n  kill: the danger on this corridor is not a body this run can watch die — a kill needs a target whose removal the model OBSERVES, and ⛔ a static \"Enemy\" body's own arrow death is REFUSED by name (§11.4): its clear is the tape's DECLARED v9 `at` row, and a second writer of one persistence slot is two cost models."
-  },
-  "why": null
+  "nextStep": null,
+  "refusal": null,
+  "covered": 30,
+  "complete": true,
+  "why": "the chain walks all 30 steps of the route it was recorded on (route-only through 4.2, as the survey derived it at 55c279a0), from the true start to route step 30 in L32 (Level 032 - Bob Boss (sphere 4.2) → Fire); there is no next room on that route",
+  "coverage": {
+    "recorded": {
+      "mode": "recorded",
+      "through": "4.2",
+      "survey": null,
+      "source": "frontend/modules/seedlingDemo/fixtures/campaign-recording-route.json",
+      "routeSteps": 30,
+      "complete": true,
+      "lastArrival": {
+        "step": 30,
+        "level": 32,
+        "segment": "r9-solve-32"
+      },
+      "nextStep": null,
+      "refusal": null,
+      "covered": 30,
+      "why": "the chain walks all 30 steps of the route it was recorded on (route-only through 4.2, as the survey derived it at 55c279a0), from the true start to route step 30 in L32 (Level 032 - Bob Boss (sphere 4.2) → Fire); there is no next room on that route"
+    },
+    "route-only": {
+      "mode": "route-only",
+      "through": "4.2",
+      "survey": "through-4.2-route-only",
+      "routeSteps": 29,
+      "complete": false,
+      "lastArrival": {
+        "step": 20,
+        "level": 20,
+        "segment": "r9-solve-19"
+      },
+      "nextStep": {
+        "step": 21,
+        "level": 20,
+        "visit": 1,
+        "crossesTo": 0,
+        "goals": [
+          "Level 020 - Shield (sphere 3.1) → Progressive Shield"
+        ]
+      },
+      "refusal": null,
+      "divergence": {
+        "segment": "r9-solve-20",
+        "arrives": 13,
+        "routeStep": 21,
+        "routeCrossesTo": 0
+      },
+      "covered": 20,
+      "why": "the chain's measured arrivals stop prefixing the route at segment 21 (r9-solve-20 arrives in L13; route step 21 crosses to L0). The chain walks a different route from here, so this route's next step is `nextStep` and no refusal stops the chain.",
+      "differsFromRecorded": {
+        "fromStep": 21,
+        "segment": "r9-solve-20",
+        "recorded": {
+          "level": 20,
+          "visit": 1,
+          "crossesTo": 13,
+          "restart": false,
+          "goals": [
+            "Level 020 - Shield (sphere 3.1) → Progressive Shield",
+            "stairsup@16,48 → L13"
+          ]
+        },
+        "current": {
+          "level": 20,
+          "visit": 1,
+          "crossesTo": 0,
+          "restart": true,
+          "goals": [
+            "Level 020 - Shield (sphere 3.1) → Progressive Shield"
+          ]
+        },
+        "recordedSteps": 30,
+        "currentSteps": 29
+      }
+    },
+    "full": {
+      "mode": "full",
+      "through": "4.2",
+      "survey": "through-4.2",
+      "routeSteps": 42,
+      "complete": false,
+      "lastArrival": {
+        "step": 13,
+        "level": 0,
+        "segment": "r9-solve-2"
+      },
+      "nextStep": {
+        "step": 14,
+        "level": 0,
+        "visit": 2,
+        "crossesTo": 86,
+        "goals": [
+          "teleporter@160,272 → L86"
+        ]
+      },
+      "refusal": null,
+      "divergence": {
+        "segment": "r9-solve-0",
+        "arrives": 13,
+        "routeStep": 14,
+        "routeCrossesTo": 86
+      },
+      "covered": 13,
+      "why": "the chain's measured arrivals stop prefixing the route at segment 14 (r9-solve-0 arrives in L13; route step 14 crosses to L86). The chain walks a different route from here, so this route's next step is `nextStep` and no refusal stops the chain."
+    }
+  }
 }

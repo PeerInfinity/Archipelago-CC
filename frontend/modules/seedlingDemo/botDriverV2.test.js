@@ -15,7 +15,7 @@
  * a straight line witnesses nothing about pathing.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadExpectation, loadTape } from './fixtures/index.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -42,6 +42,7 @@ import {
     tileCentre,
     PRESS_GAP,
 } from './botDriverV2.js';
+import { CONTACT_FIDELITY, withContactFidelity } from './contactFidelity.js';
 
 const levelSource = atlasLevelSource();
 const level0 = buildLevelWorld(levelSource(0));
@@ -196,6 +197,25 @@ describe('A*', () => {
             .toThrow(/goal tile \(9,9\).*not walkable: lethal-terrain Water/s);
         expect(() => planTilePath(level0, tileCentre(9, 9), SPAWN))
             .toThrow(/start tile \(9,9\)/);
+    });
+
+    it('names a DANGER volume on an endpoint by its source id and rect, never undefined', () => {
+        // Seedling swim U4, D3: the AVOID rung hands `dangerVolumes` rows
+        // (`{id, rect, why}`, no tag/x/y) through `extraVolumes`; step 24's
+        // planner sentence read "danger undefined at (undefined,undefined)".
+        const goal = tileCentre(8, 12);
+        expect(isWalkableTile(level0, 8, 12)).toBe(true);
+        const volume = {
+            level: level0.level, kind: 'danger', id: 'puncher@128,192',
+            rect: { x: 130, y: 196, w: 12, h: 12, right: 142, bottom: 208 },
+            why: 'a static "Enemy" body',
+        };
+        let message = null;
+        try {
+            planTilePath(level0, SPAWN, goal, null, { extraVolumes: [volume] });
+        } catch (e) { message = e.message; }
+        expect(message).toMatch(/goal tile \(8,12\).*not walkable: danger:puncher@128,192 \(a static "Enemy" body\) at \(130,196\)/s);
+        expect(message).not.toMatch(/undefined/);
     });
 
     it('refuses rather than approximates when the target is walled off', () => {
@@ -413,7 +433,8 @@ describe('R4: the spear leg verb', () => {
             .toEqual([{ key: 'primary', from: out.spears[0].pressTick, to: out.spears[0].pressTick + 1 }]);
         // ...and the run's own press ledger says what the rect CONTAINED,
         // which is the other half: intent above, effect here.
-        expect(out.presses).toEqual([expect.objectContaining({
+        // ⛓ planning-10's SPEARRECT flip: the THRUST row (ON its T+3 / T+5 `repeat` rows follow; the bridge re-hit is a no-op).
+        expect(out.presses.filter((p) => !p.repeat)).toEqual([expect.objectContaining({
             weapon: 'spear', level: 63, hits: [{ as3: 'Tile', id: '2,9' }],
         })]);
         // The tape replays in the other consumer without throwing, which is
@@ -421,6 +442,20 @@ describe('R4: the spear leg verb', () => {
         expect(replay(out.tape).ticks.length).toBe(out.tape.tick_count + 1);
     });
 
+
+    // ⛓ planning-10's SPEARRECT flip (js-planning-8's review): the leg itself is unchanged with `spearGameTest` OFF —
+    //   the same tape, the same press, and ONE press row (no repeats).
+    it('the spear leg is unchanged with spearGameTest OFF: the same tape, one press row', () => {
+        const run = () => synthesizeLegs(task({ bridge: { tx: 2, ty: 9 }, facing: 'S' }), opts);
+        const on = run();
+        const off = withContactFidelity({ spearGameTest: false }, run);
+        expect(off.tape).toEqual(on.tape);
+        expect(off.spears).toEqual(on.spears);
+        expect(off.presses).toEqual([expect.objectContaining({
+            weapon: 'spear', level: 63, hits: [{ as3: 'Tile', id: '2,9' }],
+        })]);
+        expect(on.presses.filter((p) => p.repeat).map((p) => p.repeat)).toEqual([2, 4]);
+    });
     it('NUDGES a facing the approach did not leave the player in, and says so', () => {
         // `set spearing` captures `spearDirection = direction`, and
         // `sprites()` derives that from VELOCITY — so a leg that arrives
@@ -585,11 +620,17 @@ describe('the committed fixtures are what the driver emits today', () => {
             noHazards: [...t.noHazards],
             grants: t.grants.map((g) => ({ level: g.level, items: [...g.items] })),
             inputs: t.inputs.map((s) => ({ key: s.key, from: s.from, to: s.to })),
+            pins: [...t.pins],
         };
     };
+    // ⛓ The three fixtures carry the dead-frame LOCKSTEP pin (re-pinned
+    // 2026-10-19), so the driver is asked for it: a pin selects an execution.
+    const LOCKSTEP = { equips: [], pins: ['dead_frames'] };
+    // An unrelaxed walk declares the v3 floor's values, which is what it got.
+    const UNRELAXED = { noclip: false, noDamage: false, noHazards: [], grants: [], ...LOCKSTEP };
 
     it('thread-the-gap', () => {
-        const { tape } = synthesizeWalk([{ x: 264, y: 216 }], { levelSource });
+        const { tape } = synthesizeWalk([{ x: 264, y: 216 }], { levelSource, relax: UNRELAXED });
         expect(substance(tape)).toEqual(substance(loadTape('thread-the-gap')));
     });
 
@@ -598,7 +639,7 @@ describe('the committed fixtures are what the driver emits today', () => {
             { level: 0, targets: [{ x: 88, y: 168 }], exit: { x: 0, y: 128 } },
             { level: 94, targets: [{ x: 216, y: 200 }], exit: { x: 304, y: 160 } },
             { level: 0, targets: [] },
-        ], { levelSource });
+        ], { levelSource, relax: UNRELAXED });
         expect(substance(tape)).toEqual(substance(loadTape('cross-level-leg')));
     });
 
@@ -622,6 +663,7 @@ describe('the committed fixtures are what the driver emits today', () => {
                 noDamage: true,
                 noHazards: ['water', 'pit', 'lava', 'ice', 'waterfall'],
                 grants: [{ level: 10, items: ['sword'] }],
+                ...LOCKSTEP,
             },
         });
         expect(substance(tape)).toEqual(substance(loadTape('grant-sword-room')));
@@ -1966,6 +2008,13 @@ describe('the arrow-trap hold (R7 slice 6b)', () => {
 });
 
 describe('R7 slice 6c: `shove` — the walk-family push, and L4\'s door', () => {
+    // ⛓ CONTROL — blockSweepBodies named OFF (fidelity planning-12's w29b flip, ⚖ user 2026-10-24): these rows hold button@16,64
+    // 8 ticks and shove pushableblock@32,64 east past a LIVE bob@64,64 — ON the block stops on the Bob, as the game does
+    // (CORPSEBUMP's p4g witness `corpsebump-l4-bob-wedge`), so they pin the pre-CORPSEBUMP glide. (The solver's own L4
+    // plan holds 108 ticks and is unchanged ON.)
+    let savedSweep;
+    beforeAll(() => { savedSweep = CONTACT_FIDELITY.blockSweepBodies; CONTACT_FIDELITY.blockSweepBodies = false; });
+    afterAll(() => { CONTACT_FIDELITY.blockSweepBodies = savedSweep; });
     const RELAX = {
         noclip: false, noDamage: false, noHazards: [], grants: [],
         persistence: [], equips: [], pins: ['dead_frames'],
@@ -2027,6 +2076,14 @@ describe('R7 slice 6c: `shove` — the walk-family push, and L4\'s door', () => 
         });
         expect(r.transitions).toEqual([
             expect.objectContaining({ from_level: 4, to_level: 5 })]);
+    });
+
+    it('⛓ THE SHIPPED DEFAULT (blockSweepBodies ON): an 8-tick hold leaves bob@64,64 alive, and the block STOPS on '
+        + 'it — the game\'s answer (CORPSEBUMP\'s p4g witness `corpsebump-l4-bob-wedge`, 0 px)', () => {
+        // ⛓ the rows around this one are a ⛓ CONTROL on the driver's hold/shove mechanics (blockSweepBodies OFF in
+        // this describe's hooks); this row is the ON truth on the very case CORPSEBUMP changed (⚖ js-11, 2026-10-24).
+        expect(() => withContactFidelity({ blockSweepBodies: true }, () => planL4(holdShove(8))))
+            .toThrow(/never committed to \(4,4\)/);
     });
 
     it('⛔ the LEAN is the emitted span — a shove looks exactly like a walk', () => {

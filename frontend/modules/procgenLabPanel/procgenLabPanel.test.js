@@ -83,8 +83,13 @@ let LAB_PAGES;
 let nextLabIframeId;
 let standaloneUrlFrom;
 let LAB_EVENTS;
+let PAGE_TO_HOST;
 let moduleIndex;
 let eventBus;
+let atlasCache;
+let levelSetCache;
+let levelSetContentHash;
+let heldLevelSetOf;
 
 beforeEach(async () => {
     globalThis.document = {
@@ -107,7 +112,10 @@ beforeEach(async () => {
     ({
         ProcgenLabPanelUI, LAB_PAGES, nextLabIframeId, standaloneUrlFrom,
     } = await import('./procgenLabPanelUI.js'));
-    ({ LAB_EVENTS } = await import('../procgenCore/labProtocol.js'));
+    ({ LAB_EVENTS, PAGE_TO_HOST } = await import('../procgenCore/labProtocol.js'));
+    ({ atlasCache } = await import('../procgenCore/atlasCache.js'));
+    ({ levelSetCache } = await import('../procgenCore/levelSetCache.js'));
+    ({ levelSetContentHash, heldLevelSetOf } = await import('../procgenCore/levelSetReference.js'));
     moduleIndex = await import('./index.js');
 });
 
@@ -170,18 +178,29 @@ describe('procgenLabPanel — what the module declares', () => {
         expect(moduleIndex.moduleInfo.requires).toEqual(['iframeAdapter']);
     });
 
-    it('⛓ publishes the THREE host→page events and subscribes to the FOUR page→host '
-        + 'ones plus iframe:appReady', () => {
+    it('⛓ publishes the host→page events plus the reverse link\'s two, and subscribes '
+        + 'to the page→host ones plus iframe:appReady', () => {
         const api = recordingApi();
         moduleIndex.register(api);
         expect(api.seen.panels.map(([t]) => t)).toEqual(['procgenLabPanel']);
-        // ⛔ Stated literally rather than mapped off HOST_TO_PAGE: a test that
-        // read the same table the code reads would pass whatever that table said.
+        /**
+         * ⛔ Stated literally rather than mapped off HOST_TO_PAGE: a test that
+         * read the same table the code reads would pass whatever that table said.
+         *
+         * ⛓⛓ H4c — the last two are NOT lab-protocol names. A page's reverse
+         * link arrives here as `procgenLab:openInApworldEditor` and leaves as
+         * the app's own pair; the bus DROPS an unregistered publisher with a
+         * warn line and no throw, so the door would silently do nothing without
+         * these two rows.
+         */
         expect(api.seen.publishers.sort()).toEqual([
+            'apworldEditor:loadRules',
             'procgenLab:load', 'procgenLab:navigate', 'procgenLab:requestState',
+            'ui:activatePanel',
         ]);
         expect(api.seen.subscriberIntents.sort()).toEqual([
-            'iframe:appReady', 'procgenLab:levelChanged', 'procgenLab:ready',
+            'iframe:appReady', 'procgenLab:levelChanged',
+            'procgenLab:openInApworldEditor', 'procgenLab:ready',
             'procgenLab:selectTile', 'procgenLab:stateChanged',
         ]);
     });
@@ -334,6 +353,20 @@ describe('procgenLabPanel — a send before the frame connects', () => {
         expect(order).toEqual(['navigate', 'load']);
     });
 
+    /** ⛓ F3 — `library` rides the load message only when given (queued with it), and a bad one refuses at the send. */
+    it('⛓ F3: load(payload, {library}) carries `library` beside the payload; without it the message is as before', () => {
+        const panel = mountPanel('seedling');
+        const seen = [];
+        eventBus.subscribe(LAB_EVENTS.load, (d) => seen.push(d), 'test-observer');
+        panel.load({ seed: 5 }, { library: { lineageId: 'L', parent: 'E' } });
+        publishAs('iframe:appReady', { iframeId: panel.iframeId }, 'iframeAdapter');
+        expect(seen).toEqual([{ substrate: 'seedling', iframeId: panel.iframeId, payload: { seed: 5 },
+            library: { lineageId: 'L', parent: 'E' } }]);
+        panel.load({ seed: 6 });
+        expect(seen[1]).toEqual({ substrate: 'seedling', iframeId: panel.iframeId, payload: { seed: 6 } });
+        expect(() => panel.load({ seed: 7 }, { library: { lineageId: 'L' } })).toThrow(/library\.parent/);
+    });
+
     it('publishes straight through once connected', () => {
         const panel = mountPanel('maze');
         const seen = [];
@@ -385,6 +418,393 @@ describe('procgenLabPanel — the panel validates what it sends', () => {
         byRole(panel.getRootElement(), 'take').onclick();
         expect(JSON.parse(byRole(panel.getRootElement(), 'payload').value))
             .toEqual({ seed: 3, level: { w: 11 } });
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ H4c — THE REVERSE LINK, FORWARDED
+ * ══════════════════════════════════════════════════════════════════════ */
+
+describe('procgenLabPanel — a page\'s "open in the APWorld editor"', () => {
+    /** ⛓ Watch the app-side pair the panel republishes onto. */
+    const watchForward = () => {
+        const seen = [];
+        for (const name of ['apworldEditor:loadRules', 'ui:activatePanel']) {
+            eventBus.subscribe(name, (d) => seen.push({ name, d }), 'test-observer');
+        }
+        return seen;
+    };
+
+    const RULES = Object.freeze({ game_name: 'Maze Library', regions: { 1: {} } });
+
+    it('forwards the page\'s compiled document and then raises the hub — in that order',
+        () => {
+            const panel = mountPanel('maze');
+            const seen = watchForward();
+            publishAs(LAB_EVENTS.openInApworldEditor, {
+                substrate: 'maze', iframeId: panel.iframeId,
+                rules: RULES, source: 'the maze lab (SET arm)',
+            }, `iframe_${panel.iframeId}`);
+            expect(seen.map((s) => s.name))
+                .toEqual(['apworldEditor:loadRules', 'ui:activatePanel']);
+            // ⛓ VERBATIM: the panel forwards, it does not interpret.
+            expect(seen[0].d.jsonData).toBe(RULES);
+            expect(seen[0].d.source).toBe('the maze lab (SET arm)');
+            expect(seen[1].d).toEqual({ panelId: 'apworldEditorPanel' });
+            expect(byRole(panel.getRootElement(), 'note').textContent)
+                .toMatch(/opened in the APWorld editor — the maze lab \(SET arm\)/);
+        });
+
+    /**
+     * ⛔ THE ADDRESS IS THE WHOLE ROUTING CLAIM, one message later. Two lab
+     * panels share one host bus, so a reverse link from the Seedling frame must
+     * not open the maze frame's document — and this is the ONE page→host event
+     * whose forward has a side effect outside the panel.
+     */
+    it('⛔ ignores a reverse link addressed to another frame', () => {
+        const maze = mountPanel('maze');
+        const seedling = mountPanel('seedling');
+        const seen = watchForward();
+        publishAs(LAB_EVENTS.openInApworldEditor, {
+            substrate: 'seedling', iframeId: seedling.iframeId,
+            rules: RULES, source: 'the Seedling watch page (SET arm)',
+        }, `iframe_${seedling.iframeId}`);
+        expect(seen).toHaveLength(2);
+        expect(byRole(maze.getRootElement(), 'note').textContent ?? '')
+            .not.toMatch(/APWorld/);
+        expect(byRole(seedling.getRootElement(), 'note').textContent)
+            .toMatch(/the Seedling watch page \(SET arm\)/);
+    });
+
+    /**
+     * ⛓ THE PANEL VALIDATES WHAT IT FORWARDS. A malformed payload from a stale
+     * page build is refused HERE, where the defect is visible, rather than
+     * reaching the hub as a document with no story about where it came from.
+     *
+     * ⛔⛔ AND THE REFUSAL IS **PRINTED**, which is the half a throw would have
+     * lost: `eventBus.publish` try/catches every subscriber and logs, so a
+     * handler that let the validator throw would forward nothing AND say
+     * nothing — a button that does not work and does not admit it. Measured:
+     * the first shape of this row asserted `toThrow` and got `undefined`.
+     */
+    it('⛔ refuses a payload the protocol does not accept, and SAYS SO on the panel', () => {
+        const panel = mountPanel('maze');
+        const seen = watchForward();
+        publishAs(LAB_EVENTS.openInApworldEditor, {
+            substrate: 'maze', iframeId: panel.iframeId, rules: RULES, source: '',
+        }, `iframe_${panel.iframeId}`);
+        expect(seen).toEqual([]);
+        const note = byRole(panel.getRootElement(), 'note');
+        expect(note.textContent).toMatch(/non-empty string/);
+        expect(note.className).toMatch(/bad/);
+    });
+
+    /* ── ⛓⛓ lab-apworld-door-map — the atlas the rules name, filed in the host atlasCache ── */
+
+    const ATLAS = (id, regions = [{ region_id: 'r1' }]) => ({ atlas_id: id, regions });
+    const RULES_NAMING = (...ids) => ({
+        game_name: 'Lab Set', regions: { 1: {} },
+        region_atlas: Object.fromEntries(ids.map((id, i) => [String(i + 1), { atlas_id: id, game: 'g' }])),
+    });
+    const handOver = (panel, rules, atlases) => publishAs(LAB_EVENTS.openInApworldEditor, {
+        substrate: panel.substrate, iframeId: panel.iframeId,
+        rules, source: 'the Seedling watch page (SET arm)', ...(atlases === undefined ? {} : { atlases }),
+    }, `iframe_${panel.iframeId}`);
+    /** What the cache held for `id` at the moment `apworldEditor:loadRules` went out. */
+    const heldAtForward = (id) => {
+        const at = [];
+        eventBus.subscribe('apworldEditor:loadRules', () => at.push(atlasCache.get(id)), 'test-observer');
+        return at;
+    };
+
+    /**
+     * ⛓⛓ THE PUT PRECEDES THE FORWARD: the editor's Apply loads the rules, and the Region Map reads `hookCtxFor`
+     * at load, so the atlas must already be cached when `apworldEditor:loadRules` is published. ⛔ MUTANT: move
+     * `_fileAtlases` after the publish — `heldAtForward` reads `null` and reds. And a re-hand-over under the SAME
+     * id replaces the cached one (put overwrites).
+     */
+    it('⛓⛓ puts the handed atlas in the host atlasCache BEFORE forwarding the rules; a re-hand-over replaces it', () => {
+        atlasCache.clear();
+        const panel = mountPanel('seedling');
+        const at = heldAtForward('set-x');
+        const v1 = ATLAS('set-x');
+        const v2 = ATLAS('set-x', [{ region_id: 'r1' }, { region_id: 'r2' }]);
+        handOver(panel, RULES_NAMING('set-x'), [v1]);
+        handOver(panel, RULES_NAMING('set-x'), [v2]);
+        expect(at).toEqual([v1, v2]);
+        expect(atlasCache.get('set-x')).toBe(v2);
+        expect(panel.lastAtlasHandover).toEqual({ put: ['set-x'], refused: [] });
+        expect(byRole(panel.getRootElement(), 'note').textContent)
+            .toMatch(/region atlas set-x filed for the Region Map$/);
+        atlasCache.clear();
+    });
+
+    it('⛓ an absent `atlases` is `[]`: the rules are forwarded exactly as before and nothing is cached', () => {
+        atlasCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        handOver(panel, RULES_NAMING('set-x'), undefined);
+        expect(seen.map((s) => s.name)).toEqual(['apworldEditor:loadRules', 'ui:activatePanel']);
+        expect(atlasCache.size).toBe(0);
+        expect(panel.lastAtlasHandover).toEqual({ put: [], refused: [] });
+    });
+
+    /**
+     * ⛔⛔ A REFUSED ATLAS IS NEVER PUT, IS NAMED, AND THE RULES STILL GO. Three refusals: an id no player of the
+     * rules names (checked over EVERY player — player 2's id is accepted, an unnamed one is not), a document that
+     * fails the bundle door's region-atlas shape test, and the good atlas already cached under that id is NOT
+     * shadowed by a bad one. MUTANT: put everything offered — the mismatched id lands in the cache and reds.
+     */
+    it('⛔ refuses an id-mismatched or malformed atlas by name, never caches it, and still forwards the rules', () => {
+        atlasCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        const good = ATLAS('p2-atlas');
+        handOver(panel, RULES_NAMING('p1-atlas', 'p2-atlas'), [good]);
+        expect(panel.lastAtlasHandover).toEqual({ put: ['p2-atlas'], refused: [] });
+        const bad = { atlas_id: 'p2-atlas', regions: [{ name: 'no region_id' }] };
+        handOver(panel, RULES_NAMING('p1-atlas', 'p2-atlas'), [ATLAS('somebody-else'), bad]);
+        expect(panel.lastAtlasHandover.put).toEqual([]);
+        expect(panel.lastAtlasHandover.refused.map((r) => r.atlas_id)).toEqual(['somebody-else', 'p2-atlas']);
+        expect(panel.lastAtlasHandover.refused[0].why)
+            .toMatch(/"somebody-else" is not the one the rules name \(region_atlas names "p1-atlas", "p2-atlas"\)/);
+        expect(panel.lastAtlasHandover.refused[1].why).toMatch(/not a region atlas/);
+        expect(atlasCache.has('somebody-else')).toBe(false);
+        expect(atlasCache.get('p2-atlas')).toBe(good);
+        expect(seen.filter((s) => s.name === 'apworldEditor:loadRules')).toHaveLength(2);
+        const note = byRole(panel.getRootElement(), 'note');
+        expect(note.textContent).toMatch(/⛔ region atlas REFUSED \(not cached\)/);
+        expect(note.className).toMatch(/bad/);
+        atlasCache.clear();
+    });
+
+    /**
+     * ⛔ (cc-23's nit) A refusal sentence never throws: a structured-cloned payload can carry a CYCLIC object or a
+     * BigInt, on which `JSON.stringify` throws — the hand-over must still refuse those atlases by name and forward.
+     */
+    it('⛔ a cyclic or BigInt atlas is refused by name, not thrown on, and the rules still go', () => {
+        atlasCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        const cyclic = { regions: [] };
+        cyclic.self = cyclic;
+        handOver(panel, RULES_NAMING('set-x'), [cyclic, 10n, { atlas_id: 'set-x', regions: [{ region_id: 'r', n: 1n }] }]);
+        expect(seen.map((s) => s.name)).toEqual(['apworldEditor:loadRules', 'ui:activatePanel']);
+        expect(panel.lastAtlasHandover.refused.map((r) => r.why)).toEqual([
+            'not a region atlas (the bundle door\'s test: atlas_id + regions[].region_id): an object with keys [regions, self]',
+            'not a region atlas (the bundle door\'s test: atlas_id + regions[].region_id): bigint 10',
+        ]);
+        expect(panel.lastAtlasHandover.put).toEqual(['set-x']);
+        atlasCache.clear();
+    });
+
+    it('⛔ a non-array `atlases` is the protocol\'s refusal: nothing forwarded, nothing cached, said on the panel', () => {
+        atlasCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        handOver(panel, RULES_NAMING('set-x'), ATLAS('set-x'));
+        expect(seen).toEqual([]);
+        expect(atlasCache.size).toBe(0);
+        expect(byRole(panel.getRootElement(), 'note').textContent).toMatch(/atlases must be an array/);
+    });
+
+    /* ── ⛓⛓ lab-apworld-door-play — the level set the rules name, held in the host levelSetCache ── */
+
+    const SET = (id, tag = 'a') => ({ set_id: id, schema_version: 1, rooms: [{ id: 0, tag }, { id: 1, tag }] });
+    const REF = (doc) => ({ set_id: doc.set_id, content_hash: levelSetContentHash(doc) });
+    const RULES_WITH_SETS = (...refs) => ({
+        game_name: 'Lab Set', regions: { 1: {} },
+        region_atlas: Object.fromEntries(refs.map((ref, i) => [String(i + 1),
+            { atlas_id: `atlas-${i + 1}`, game: 'g', ...(ref ? { level_set: ref } : {}) }])),
+    });
+    const handOverSets = (panel, rules, levelSets) => publishAs(LAB_EVENTS.openInApworldEditor, {
+        substrate: panel.substrate, iframeId: panel.iframeId, rules, source: 'the Seedling watch page (SET arm)',
+        atlases: [], ...(levelSets === undefined ? {} : { levelSets }),
+    }, `iframe_${panel.iframeId}`);
+    /** What the level-set cache answered for `ref` at the moment `apworldEditor:loadRules` went out. */
+    const setAtForward = (ref) => {
+        const at = [];
+        eventBus.subscribe('apworldEditor:loadRules', () => at.push(levelSetCache.get(ref.set_id, ref.content_hash)), 'test-observer');
+        return at;
+    };
+
+    /**
+     * ⛓⛓ VALIDATE → PUT → FORWARD. The Flash panel's load after Apply asks `heldLevelSetOf(rules)`, so the set must
+     * already be HELD under the rules' hash when `apworldEditor:loadRules` is published. MUTANT: move `_fileLevelSets`
+     * after the publish — `setAtForward` reads `absent` and reds.
+     */
+    it('⛓⛓ holds the handed level set under the rules\' content hash BEFORE forwarding the rules', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const doc = SET('set-a');
+        const ref = REF(doc);
+        const at = setAtForward(ref);
+        const seen = watchForward();
+        handOverSets(panel, RULES_WITH_SETS(ref), [doc]);
+        expect(at.map((g) => g.status)).toEqual(['held']);
+        expect(at[0].set).toBe(doc);
+        expect(seen.map((s) => s.name)).toEqual(['apworldEditor:loadRules', 'ui:activatePanel']);
+        expect(panel.lastLevelSetHandover).toEqual({ put: [ref], refused: [], uncarried: [], evicted: [] });
+        const note = byRole(panel.getRootElement(), 'note');
+        expect(note.textContent).toMatch(/level set set-a held for the player$/);
+        expect(note.className).not.toMatch(/bad/);
+        levelSetCache.clear();
+    });
+
+    it('⛓ an absent `levelSets` is `[]`: the rules go over as before, nothing is held, the player is named uncarried', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        const ref = REF(SET('set-a'));
+        handOverSets(panel, RULES_WITH_SETS(ref), undefined);
+        expect(seen.map((s) => s.name)).toEqual(['apworldEditor:loadRules', 'ui:activatePanel']);
+        expect(levelSetCache.size).toBe(0);
+        expect(panel.lastLevelSetHandover).toEqual({ put: [], refused: [], uncarried: [{ player: '1', ...ref }], evicted: [] });
+    });
+
+    /**
+     * ⛔⛔ (J1) THE HOST COMPUTES THE HASH. A document whose `provenance.content_hash` is the rules' hash but whose rooms
+     * were edited, and one under another `set_id`: both REFUSED by name, never put, and the good set ALREADY held under
+     * that id is not shadowed; the rules still go. MUTANT: `putLevelSets(data.levelSets)` (no verdict) — the edited
+     * body replaces the held one and `get(...)` answers `mismatch`, red.
+     */
+    it('⛔ (J1) refuses an edited body that claims the rules\' hash, and a wrong set_id; never puts; no shadowing', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        const good = SET('set-a');
+        const ref = REF(good);
+        handOverSets(panel, RULES_WITH_SETS(ref), [good]);
+        const lying = { ...structuredClone(good), provenance: { content_hash: ref.content_hash } };
+        lying.rooms[0].tag = 'edited after the stamp';
+        handOverSets(panel, RULES_WITH_SETS(ref), [lying, SET('set-b')]);
+        expect(panel.lastLevelSetHandover.put).toEqual([]);
+        expect(panel.lastLevelSetHandover.refused.map((r) => r.set_id)).toEqual(['set-a', 'set-b']);
+        expect(panel.lastLevelSetHandover.refused[0].why).toMatch(/hashes to [0-9a-f]{8}, not the content hash the rules name/);
+        expect(panel.lastLevelSetHandover.refused[1].why).toMatch(/"set-b" is not one the rules name/);
+        expect(panel.lastLevelSetHandover.uncarried).toEqual([{ player: '1', ...ref }]);
+        expect(levelSetCache.get(ref.set_id, ref.content_hash).set).toBe(good);
+        expect(levelSetCache.has('set-b')).toBe(false);
+        expect(seen.filter((s) => s.name === 'apworldEditor:loadRules')).toHaveLength(2);
+        const note = byRole(panel.getRootElement(), 'note');
+        expect(note.textContent).toMatch(/⛔ level set REFUSED \(not held\)/);
+        expect(note.className).toMatch(/bad/);
+        levelSetCache.clear();
+    });
+
+    /**
+     * ⛓ (J3) MULTI-PLAYER, EACH ON ITS OWN. (i) Player 1 names A, player 2 names B; a good A and a tampered B are
+     * carried while a good B is ALREADY held: A is put, the tampered B is refused, the held B is untouched.
+     * (ii) Both players name `set-s` under two hashes: player 1's good version alone is put, player 2 is uncarried;
+     * with good documents for BOTH, neither is put (one set per id) and the earlier held one stays.
+     */
+    it('⛓ (J3) two players: a mismatch for one never puts or shadows the other\'s', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const a = SET('set-a');
+        const b = SET('set-b');
+        levelSetCache.put('set-b', b, { contentHash: REF(b).content_hash });
+        const tamperedB = SET('set-b', 'tampered');
+        handOverSets(panel, RULES_WITH_SETS(REF(a), REF(b)), [a, tamperedB]);
+        expect(panel.lastLevelSetHandover.put).toEqual([REF(a)]);
+        expect(panel.lastLevelSetHandover.refused.map((r) => r.set_id)).toEqual(['set-b']);
+        expect(levelSetCache.get('set-a', REF(a).content_hash).set).toBe(a);
+        expect(levelSetCache.get('set-b', REF(b).content_hash).set).toBe(b);
+
+        levelSetCache.clear();
+        const s1 = SET('set-s', 'one');
+        const s2 = SET('set-s', 'two');
+        const rules = RULES_WITH_SETS(REF(s1), REF(s2));
+        handOverSets(panel, rules, [s1]);
+        expect(panel.lastLevelSetHandover.put).toEqual([REF(s1)]);
+        expect(panel.lastLevelSetHandover.uncarried).toEqual([{ player: '2', ...REF(s2) }]);
+        handOverSets(panel, rules, [s2, s1]);
+        expect(panel.lastLevelSetHandover.put).toEqual([]);
+        expect(panel.lastLevelSetHandover.refused).toHaveLength(2);
+        expect(levelSetCache.get('set-s', REF(s1).content_hash).set).toBe(s1);
+        levelSetCache.clear();
+    });
+
+    /**
+     * ⛓⛓ (J2) RETIRED BY B5 — A PLAYING SET IS NEVER PUSHED OUT. Was (js-22 J2 = (A)): "the app holds 4 sets; a 5th, from
+     * either door, drops the oldest", including the set a RUNNING game was loaded from. Now the front bounds only the
+     * UNHELD entries (`LEVEL_SET_CACHE_LIMIT` 4, FIFO by last put) and a running game HOLDS its version
+     * (`levelSetCache.hold`, the Flash panel's `_setHeldSetEdit` → `levelSetLibrary.createLevelSetHolder`). So four more
+     * door-A hand-overs of four other sets — and then four more — leave `held-1` served, and its two readers still answer
+     * `held`: Edit ▸'s `levelSetCache.get(set_id, hash)` and a re-load's `heldLevelSetOf(rules)`. The bound still works
+     * on the rest: each put past it evicts the oldest UNHELD version, and the panel names it (id AND hash).
+     * MUTANT (FIFO evicts a held entry): the first put evicts `held-1` and this row reds.
+     */
+    it('⛓⛓ (J2 retired) a set a running game holds survives every later put; the bound evicts the oldest UNHELD, named', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        for (const id of ['held-1', 'held-2', 'held-3', 'held-4']) {
+            const d = SET(id);
+            levelSetCache.put(id, d, { contentHash: REF(d).content_hash });
+        }
+        const running = SET('held-1');
+        const runningRef = REF(running);
+        expect(levelSetCache.hold(runningRef)).toMatchObject({ status: 'held' });
+        expect(levelSetCache.limit).toBe(4);
+        const doors = ['door-a', 'door-b', 'door-c', 'door-d', 'door-e', 'door-f', 'door-g', 'door-h'].map((id) => SET(id));
+        const evicted = [];
+        for (const doc of doors) {
+            handOverSets(panel, RULES_WITH_SETS(REF(doc)), [doc]);
+            evicted.push(...panel.lastLevelSetHandover.evicted);
+        }
+        expect(evicted.slice(0, 3)).toEqual([REF(SET('held-2')), REF(SET('held-3')), REF(SET('held-4'))]);
+        expect(evicted.map((r) => r.set_id)).not.toContain('held-1');
+        const editReads = levelSetCache.get(runningRef.set_id, runningRef.content_hash);
+        expect(editReads).toMatchObject({ status: 'held', why: null });
+        expect(editReads.set).toEqual(running);
+        const reloadReads = heldLevelSetOf(RULES_WITH_SETS(runningRef), '1', levelSetCache);
+        expect(reloadReads).toMatchObject({ status: 'held', why: null });
+        expect(levelSetCache.ids()).toEqual(['held-1', 'door-e', 'door-f', 'door-g', 'door-h']);
+        expect(byRole(panel.getRootElement(), 'note').textContent)
+            .toMatch(new RegExp(`let go of door-d at ${REF(SET('door-d')).content_hash}\\)$`));
+        // the SAME set handed again moves it to the newest end and evicts nothing
+        handOverSets(panel, RULES_WITH_SETS(REF(doors[7])), [doors[7]]);
+        expect(panel.lastLevelSetHandover.evicted).toEqual([]);
+        // the game stops: its version counts against the bound again, and is the oldest unheld → it goes
+        expect(levelSetCache.release(runningRef)).toMatchObject({ status: 'released', holds: 0, evicted: [runningRef] });
+        levelSetCache.clear();
+    });
+
+    /**
+     * ⛓⛓ (J6) RETIRED BY B5 — VERSIONS SIDE BY SIDE. Was (js-22's J6 addition): "one version per set id", so a door-A
+     * hand-over of an EDITED `X@H2` replaced the bundle-held `X@H1` a running game was opened from, and the old rules got
+     * a named mismatch. Now the front is keyed by `(set_id, content_hash)`: both versions are held, each served only
+     * under its own hash, and the OLD rules' `heldLevelSetOf` answers `held` with H1's body — never H2's.
+     * MUTANT (keyed by id again): the cache holds H2 only and the old rules read `mismatch`, red.
+     */
+    it('⛓⛓ (J6 retired) X@H2 handed over door A sits BESIDE X@H1; the old rules still read X@H1, the new ones X@H2', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const v1 = SET('set-x', 'bundle version');
+        const v2 = SET('set-x', 'edited version');
+        levelSetCache.put('set-x', v1, { contentHash: REF(v1).content_hash });
+        handOverSets(panel, RULES_WITH_SETS(REF(v2)), [v2]);
+        expect(panel.lastLevelSetHandover).toMatchObject({ put: [REF(v2)], refused: [], evicted: [] });
+        expect(levelSetCache.ids()).toEqual(['set-x']);
+        expect(levelSetCache.size).toBe(2);
+        expect(levelSetCache.get('set-x', REF(v2).content_hash).set).toBe(v2);
+        const old = heldLevelSetOf(RULES_WITH_SETS(REF(v1)), '1', levelSetCache);
+        expect(old).toMatchObject({ status: 'held', why: null });
+        expect(old.set).toBe(v1);
+        expect(JSON.stringify(old.set)).toBe(JSON.stringify(SET('set-x', 'bundle version')));
+        expect(heldLevelSetOf(RULES_WITH_SETS(REF(v2)), '1', levelSetCache).set).toBe(v2);
+        levelSetCache.clear();
+    });
+
+    it('⛔ a non-array `levelSets` is the protocol\'s refusal: nothing forwarded, nothing held, said on the panel', () => {
+        levelSetCache.clear();
+        const panel = mountPanel('seedling');
+        const seen = watchForward();
+        const doc = SET('set-a');
+        handOverSets(panel, RULES_WITH_SETS(REF(doc)), doc);
+        expect(seen).toEqual([]);
+        expect(levelSetCache.size).toBe(0);
+        expect(byRole(panel.getRootElement(), 'note').textContent).toMatch(/levelSets must be an array/);
     });
 });
 
@@ -465,7 +885,13 @@ describe('procgenLabPanel — open standalone', () => {
 describe('procgenLabPanel — destroy', () => {
     it('⛔ unsubscribes EVERY subscription it made, so a destroyed panel is deaf', () => {
         const panel = mountPanel('maze');
-        expect(panel._unsubs.length).toBe(5);
+        /**
+         * ⛓ DERIVED, not typed: every PAGE→HOST name plus `iframe:appReady`.
+         * H4c added an eighth protocol name and this count moved with it —
+         * a typed number here would have reported that as a defect
+         * ([[feedback_count_in_a_test_name_is_an_allowlist_key]]'s family).
+         */
+        expect(panel._unsubs.length).toBe(PAGE_TO_HOST.length + 1);
         panel.destroy();
         expect(panel._unsubs).toEqual([]);
         // The bus still carries the event; the panel must no longer take it.

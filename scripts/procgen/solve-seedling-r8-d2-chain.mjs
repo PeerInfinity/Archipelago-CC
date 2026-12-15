@@ -4,6 +4,8 @@
  * MULTI-SEGMENT CHAIN, driven by the live solver. R8 slice 7 track D;
  * SPLICED at R9 slice 3.
  *
+ * @ci-box the user moved the `solve-seedling-*` chain `--check`s off push (⚖ 2026-10-21): the box answers this row (`node scripts/procgen/standing-values.mjs --write --key=<its key>`), and CI runs no arm for it.
+ *
  * ── WHAT THIS IS, AND WHY IT IS **THREE** SEGMENTS ────────────────────
  *
  * ⛓⛓⛓ R9 SLICE 3 SPLICED L18 IN FRONT — ⚖ ruling 5's ONE attributed licence
@@ -61,13 +63,13 @@
  *
  * Then record (the game is the only oracle) — ⛔ ALWAYS `--only=`, and ⛔ NOT
  * `r8-solve-18`, which this chain promoted and did not re-author:
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r8-d2,r8-d2-19,r8-d2-20
  */
 
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { committedTick0, tick0ParseFields, despawnField, tick0Field }
     from './tick0Carry.js';
@@ -77,6 +79,8 @@ import { emitSegments, SEGMENTS_FLAG } from './producerSegments.js';
 
 import { parseDashMode, dashModeNote } from './dashMode.js';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { driverChannel } from './seedlingDriver.js';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 
 /**
  * ⛓⛓⛓ R9 SLICE 12i — **`--dash=none|full|all`, AND THE TOKEN IS SPELLED
@@ -201,40 +205,68 @@ const { twoPassSolve } = await import(join(MODULE, 'twoPassSolve.js'));
  * does. That is what makes `boot(N+1) == latch(N)` a MEASURED equality over
  * all 46 signature rows rather than a claim.
  */
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
-const WIN_SCRATCH_WSL = '/mnt/c/playwright';
-const WIN_SCRATCH_DOS = 'C:\\playwright';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+/**
+ * ⛓ SEEDLING SWIM U6b — the page is the one `SEEDLING_PORT` serves and the
+ * latch is driven HEADLESS by default (`--win` keeps the real-GPU arm), on
+ * `solve-seedling-r9-campaign.mjs`'s L16 precedent: this producer still spelled
+ * the Windows launcher inline, so a box with no Windows Chrome could not
+ * re-record the chain at all. The `--check` path drives nothing, so its stdout
+ * is unchanged.
+ */
+const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
+const PAGE_URL = `http://localhost:${PAGE_PORT}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
+const WIN = process.argv.includes('--win');
+
+/**
+ * ⛓ SEEDLING SWIM U6b — THE LATCH IS CACHED, on `solve-seedling-r9-campaign
+ * .mjs`'s scheme: keyed on the md5 of the exact bytes handed to the driver,
+ * under `WIN_SCRATCH_WSL`. A latch is a pure function of those bytes, so a
+ * re-run over an unchanged segment reuses it — and
+ * `check-seedling-producer-boundaries.mjs` reads this cache to VERIFY the
+ * chain's `boot(N+1) == latch(N)`; with no entry it could only refuse.
+ */
+const WIN_SCRATCH_WSL = '/mnt/c/playwright';
 
 function latchOf(label, tapeObj) {
     mkdirSync(WIN_SCRATCH_WSL, { recursive: true });
-    writeFileSync(join(WIN_SCRATCH_WSL, 'seedling-bot-replay-win.py'),
-        readFileSync(WIN_DRIVER));
-    const outWsl = join(WIN_SCRATCH_WSL, `stream-${label}.json`);
-    writeFileSync(join(WIN_SCRATCH_WSL, `tape-${label}.json`),
-        JSON.stringify(gameVisibleTape(parseTape(tapeObj))));
-    try { unlinkSync(outWsl); } catch { /* first run */ }
+    const payload = JSON.stringify(gameVisibleTape(parseTape(tapeObj)));
+    const key = createHash('md5').update(payload).digest('hex').slice(0, 12);
+    const cached = join(WIN_SCRATCH_WSL, `latch-${label}-${key}.json`);
+    if (existsSync(cached)) {
+        console.log(`    ${label}: latch REUSED from ${key} (the tape's bytes are `
+            + 'unchanged, and a latch is a pure function of them)');
+        return JSON.parse(readFileSync(cached, 'utf8'));
+    }
+    const channel = driverChannel({ win: WIN, winPy: WIN_PY, driver: WIN_DRIVER,
+        chromiumArgs: HEADLESS_LOGIC_ONLY_ARGS });
+    channel.write(`tape-${label}.json`, payload);
+    channel.clear(`stream-${label}.json`);
     const t0 = Date.now();
     let out;
     try {
-        out = execFileSync(WIN_PY, [
-            '-3.12', `${WIN_SCRATCH_DOS}\\seedling-bot-replay-win.py`,
+        out = channel.run([
             '--url', PAGE_URL,
-            '--tape', `${WIN_SCRATCH_DOS}\\tape-${label}.json`,
-            '--out', `${WIN_SCRATCH_DOS}\\stream-${label}.json`,
+            '--tape', channel.path(`tape-${label}.json`),
+            '--out', channel.path(`stream-${label}.json`),
             '--deadline-sec', String(Math.ceil(tapeObj.tick_count * 1.5) + 120),
-        ], { cwd: WIN_SCRATCH_WSL, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        ], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
         const said = [e.stdout, e.stderr].filter(Boolean).join('\n').trim();
+        channel.close({ keep: true });
         throw new Error(`${e.message}${said ? `\n${said}` : ''}`);
     }
     out.replace(/\r/g, '').split('\n')
         .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
         .forEach((l) => console.log(`    ${l}`));
-    if (!existsSync(outWsl)) throw new Error(`windows driver wrote no stream for ${label}`);
-    const got = JSON.parse(readFileSync(outWsl, 'utf8'));
+    if (!existsSync(channel.local(`stream-${label}.json`))) {
+        channel.close({ keep: true });
+        throw new Error(`the ${channel.name} driver wrote no stream for ${label}`);
+    }
+    const got = JSON.parse(channel.read(`stream-${label}.json`));
+    channel.close();
     // ⛔ THE DURATION IS A WALL CLOCK, SO IT IS NOT PRINTED UNDER `--check`.
     // ⚖ Ruling 8 publishes a producer's `--check` stdout md5 as a byte-inertia
     // fingerprint, and R9 slice 9 caught this line moving one of them with
@@ -245,6 +277,7 @@ function latchOf(label, tapeObj) {
     console.log(`    drove ${label}: ${got.stream.ticks.length} observations, `
         + `${got.status.dead_frames} dead${CHECK ? '' : `, ${((Date.now() - t0) / 1000).toFixed(0)}s`}`);
     if (!got.seam) throw new Error(`${label}: the driver returned no seam block`);
+    writeFileSync(cached, JSON.stringify(got.seam));
     return got.seam;
 }
 
@@ -565,7 +598,7 @@ const headSolved = await twoPassSolve({
             + `[${[...(headSolved.out.perTick[firstDiff] ?? [])].sort().join(', ')}]`);
     /**
      * ⛓⛓ AND THE DECLARED CLEAR IS THE SAME TICK. `{18,0}` is model-sourced —
-     * the spinner removal plus the `Lock`'s own 101-step fade — so a headline
+     * the spinner removal plus the `Lock`'s own fade, spelled v9 (100; F5) — so a headline
      * that walked L18 identically must compute it identically, and the chain's
      * `clears` provenance row is authored against ONE number rather than two.
      */

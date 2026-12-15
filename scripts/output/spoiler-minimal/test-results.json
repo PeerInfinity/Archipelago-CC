@@ -2,8 +2,8 @@
   "metadata": {
     "combination_note": "Results combined from parallel seed tests",
     "combined_from": 10,
-    "created": "2026-08-30T18:12:51.816472+00:00",
-    "last_updated": "2026-08-30T18:12:51.816483+00:00",
+    "created": "2026-06-27T22:26:11.913378+00:00",
+    "last_updated": "2026-06-27T22:26:11.913389+00:00",
     "script_version": "1.0.0"
   },
   "results": {
@@ -22,7 +22,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:57.153896+00:00"
+          "timestamp": "2026-06-27T22:25:13.236216+00:00"
         }
       },
       "game_name_from_filename": "ahit",
@@ -30,7 +30,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.01,
+        "processing_time_seconds": 5.71,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -45,7 +45,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.8,
+        "processing_time_seconds": 10.05,
         "return_code": 0,
         "sphere_reached": 5.11,
         "success": true,
@@ -53,7 +53,7 @@
         "warning_count": 0
       },
       "template_filename": "A Hat in Time.yaml",
-      "timestamp": "2026-08-30T18:08:46.756106+00:00",
+      "timestamp": "2026-06-27T22:21:14.661657+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/ahit.py",
         "exporter_size": 18681,
@@ -76,14 +76,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "64b8667fc9a5af55d274be5479854bdf1021630665b8023fb7512e1574b8e67a",
+          "new_rules_hash": "516932840929194946d77bcf7c68b5a3b7cfb8fcb0d818a7c385074408b4afb6",
           "new_sphere_log_hash": "d36bc0bd35be1031e331f500e0dce8115d27796f983860130d3a4fc05f723225",
-          "original_rules_hash": "64b8667fc9a5af55d274be5479854bdf1021630665b8023fb7512e1574b8e67a",
+          "original_rules_hash": "516932840929194946d77bcf7c68b5a3b7cfb8fcb0d818a7c385074408b4afb6",
           "original_sphere_log_hash": "d36bc0bd35be1031e331f500e0dce8115d27796f983860130d3a4fc05f723225",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:50.554784+00:00"
+          "timestamp": "2026-06-27T22:23:55.079151+00:00"
         }
       },
       "game_name_from_filename": "alttp",
@@ -91,14 +91,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 7.39,
+        "processing_time_seconds": 8.13,
         "return_code": 0,
         "success": true,
         "warning_count": 3
       },
       "rules_file": {
         "path": "frontend/presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 680473,
+        "size_bytes": 680489,
         "size_mb": 0.65
       },
       "seed": "1",
@@ -106,7 +106,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 13.66,
+        "processing_time_seconds": 14.9,
         "return_code": 0,
         "sphere_reached": 22.1,
         "success": true,
@@ -114,7 +114,7 @@
         "warning_count": 0
       },
       "template_filename": "A Link to the Past.yaml",
-      "timestamp": "2026-08-30T18:08:46.996843+00:00",
+      "timestamp": "2026-06-27T22:21:13.074393+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/alttp.py",
         "exporter_size": 14313,
@@ -144,7 +144,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:12.931835+00:00"
+          "timestamp": "2026-06-27T22:24:07.908635+00:00"
         }
       },
       "game_name_from_filename": "shorthike",
@@ -152,7 +152,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.46,
+        "processing_time_seconds": 4.62,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -167,7 +167,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.26,
+        "processing_time_seconds": 6.29,
         "return_code": 0,
         "sphere_reached": 3.1,
         "success": true,
@@ -175,7 +175,7 @@
         "warning_count": 0
       },
       "template_filename": "A Short Hike.yaml",
-      "timestamp": "2026-08-30T18:08:30.524955+00:00",
+      "timestamp": "2026-06-27T22:20:59.117913+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -205,7 +205,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:46.574747+00:00"
+          "timestamp": "2026-06-27T22:22:59.089876+00:00"
         }
       },
       "game_name_from_filename": "apcalc",
@@ -213,7 +213,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.71,
+        "processing_time_seconds": 4.25,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -228,7 +228,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.66,
+        "processing_time_seconds": 7.62,
         "return_code": 0,
         "sphere_reached": 12.1,
         "success": true,
@@ -236,7 +236,7 @@
         "warning_count": 0
       },
       "template_filename": "APCalc.yaml",
-      "timestamp": "2026-08-30T18:08:46.310647+00:00",
+      "timestamp": "2026-06-27T22:21:01.025518+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -266,7 +266,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:27.281346+00:00"
+          "timestamp": "2026-06-27T22:23:05.488985+00:00"
         }
       },
       "game_name_from_filename": "apquest",
@@ -274,7 +274,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.81,
+        "processing_time_seconds": 3.95,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -289,7 +289,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.68,
+        "processing_time_seconds": 7.04,
         "return_code": 0,
         "sphere_reached": 3.1,
         "success": true,
@@ -297,7 +297,7 @@
         "warning_count": 0
       },
       "template_filename": "APQuest.yaml",
-      "timestamp": "2026-08-30T18:08:46.398916+00:00",
+      "timestamp": "2026-06-27T22:21:00.574332+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -320,14 +320,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "12eea7a58e7591734aab76107ccd43b857a823c16a7c419e44b0be0420a54cf9",
+          "new_rules_hash": "6290552fcd95dc19be589c48b13f6d541f071bb50f861da0e98bc9b2b0756d9e",
           "new_sphere_log_hash": "b97a376f0a48d6b9690429edda5bddef3acb2525536e70ac32ded7f826684cab",
-          "original_rules_hash": "12eea7a58e7591734aab76107ccd43b857a823c16a7c419e44b0be0420a54cf9",
+          "original_rules_hash": "6290552fcd95dc19be589c48b13f6d541f071bb50f861da0e98bc9b2b0756d9e",
           "original_sphere_log_hash": "b97a376f0a48d6b9690429edda5bddef3acb2525536e70ac32ded7f826684cab",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:44.558389+00:00"
+          "timestamp": "2026-06-27T22:23:28.013686+00:00"
         }
       },
       "game_name_from_filename": "adventure",
@@ -335,14 +335,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.83,
+        "processing_time_seconds": 4.23,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 26414,
+        "size_bytes": 26418,
         "size_mb": 0.03
       },
       "seed": "1",
@@ -350,7 +350,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.8,
+        "processing_time_seconds": 7.2,
         "return_code": 0,
         "sphere_reached": 6.1,
         "success": true,
@@ -358,7 +358,7 @@
         "warning_count": 0
       },
       "template_filename": "Adventure.yaml",
-      "timestamp": "2026-08-30T18:08:42.307688+00:00",
+      "timestamp": "2026-06-27T22:21:07.540751+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -381,14 +381,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "5ec6c62644e854bed894b26f75bba3732f0b17f34c00f9d438730a0cd8b951b0",
+          "new_rules_hash": "24d3f9ae632bb471a095566eb8c854969a6e3b1db030e6b81f7bc50a52887ff6",
           "new_sphere_log_hash": "235b3fb1f510d986f5b936dcaaca4825e5894389eddaf893b6f3643bc7e032a9",
-          "original_rules_hash": "5ec6c62644e854bed894b26f75bba3732f0b17f34c00f9d438730a0cd8b951b0",
+          "original_rules_hash": "24d3f9ae632bb471a095566eb8c854969a6e3b1db030e6b81f7bc50a52887ff6",
           "original_sphere_log_hash": "235b3fb1f510d986f5b936dcaaca4825e5894389eddaf893b6f3643bc7e032a9",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:25.092604+00:00"
+          "timestamp": "2026-06-27T22:24:00.666138+00:00"
         }
       },
       "game_name_from_filename": "aquaria",
@@ -396,14 +396,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.04,
+        "processing_time_seconds": 6.47,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/aquaria/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 284122,
+        "size_bytes": 284126,
         "size_mb": 0.27
       },
       "seed": "1",
@@ -411,7 +411,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.22,
+        "processing_time_seconds": 7.94,
         "return_code": 0,
         "sphere_reached": 4.2,
         "success": true,
@@ -419,7 +419,7 @@
         "warning_count": 0
       },
       "template_filename": "Aquaria.yaml",
-      "timestamp": "2026-08-30T18:08:27.006900+00:00",
+      "timestamp": "2026-06-27T22:21:01.806646+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/aquaria.py",
         "exporter_size": 1889,
@@ -449,7 +449,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:28.632889+00:00"
+          "timestamp": "2026-06-27T22:23:01.665009+00:00"
         }
       },
       "game_name_from_filename": "bakingadventure",
@@ -457,7 +457,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.47,
+        "processing_time_seconds": 3.9,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -472,7 +472,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.41,
+        "processing_time_seconds": 9.66,
         "return_code": 0,
         "sphere_reached": 10.1,
         "success": true,
@@ -480,7 +480,7 @@
         "warning_count": 0
       },
       "template_filename": "Baking Adventure.yaml",
-      "timestamp": "2026-08-30T18:08:38.499815+00:00",
+      "timestamp": "2026-06-27T22:21:07.201782+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -510,7 +510,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:05.134069+00:00"
+          "timestamp": "2026-06-27T22:23:07.410643+00:00"
         }
       },
       "game_name_from_filename": "bomb_rush_cyberfunk",
@@ -518,7 +518,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.14,
+        "processing_time_seconds": 6.43,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -533,7 +533,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 12.26,
+        "processing_time_seconds": 13.52,
         "return_code": 0,
         "sphere_reached": 10.9,
         "success": true,
@@ -541,7 +541,7 @@
         "warning_count": 0
       },
       "template_filename": "Bomb Rush Cyberfunk.yaml",
-      "timestamp": "2026-08-30T18:08:28.458331+00:00",
+      "timestamp": "2026-06-27T22:21:06.011484+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/bomb_rush_cyberfunk.py",
         "exporter_size": 1469,
@@ -571,7 +571,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:22.195059+00:00"
+          "timestamp": "2026-06-27T22:24:04.218929+00:00"
         }
       },
       "game_name_from_filename": "bumpstik",
@@ -579,7 +579,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.55,
+        "processing_time_seconds": 4.36,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -594,7 +594,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.81,
+        "processing_time_seconds": 7.08,
         "return_code": 0,
         "sphere_reached": 8.2,
         "success": true,
@@ -602,7 +602,7 @@
         "warning_count": 0
       },
       "template_filename": "Bumper Stickers.yaml",
-      "timestamp": "2026-08-30T18:08:29.285535+00:00",
+      "timestamp": "2026-06-27T22:20:58.804902+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -632,7 +632,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:00.740364+00:00"
+          "timestamp": "2026-06-27T22:25:17.323648+00:00"
         }
       },
       "game_name_from_filename": "cvcotm",
@@ -640,7 +640,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.62,
+        "processing_time_seconds": 4.01,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -655,7 +655,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.07,
+        "processing_time_seconds": 5.82,
         "return_code": 0,
         "sphere_reached": 4.4,
         "success": true,
@@ -663,7 +663,7 @@
         "warning_count": 0
       },
       "template_filename": "Castlevania - Circle of the Moon.yaml",
-      "timestamp": "2026-08-30T18:09:03.877697+00:00",
+      "timestamp": "2026-06-27T22:21:33.766588+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/cvcotm.py",
         "exporter_size": 4058,
@@ -693,7 +693,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:54.397105+00:00"
+          "timestamp": "2026-06-27T22:23:59.642887+00:00"
         }
       },
       "game_name_from_filename": "cv64",
@@ -701,7 +701,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.82,
+        "processing_time_seconds": 4.56,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -716,7 +716,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.98,
+        "processing_time_seconds": 5.68,
         "return_code": 0,
         "sphere_reached": 4.5,
         "success": true,
@@ -724,7 +724,7 @@
         "warning_count": 0
       },
       "template_filename": "Castlevania 64.yaml",
-      "timestamp": "2026-08-30T18:09:10.316771+00:00",
+      "timestamp": "2026-06-27T22:21:39.112252+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -754,7 +754,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:17.940387+00:00"
+          "timestamp": "2026-06-27T22:24:14.701556+00:00"
         }
       },
       "game_name_from_filename": "celeste_open_world",
@@ -762,7 +762,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.9,
+        "processing_time_seconds": 6.5,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -777,7 +777,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 17.9,
+        "processing_time_seconds": 16.9,
         "return_code": 0,
         "sphere_reached": 16.2,
         "success": true,
@@ -785,7 +785,7 @@
         "warning_count": 0
       },
       "template_filename": "Celeste (Open World).yaml",
-      "timestamp": "2026-08-30T18:08:43.407774+00:00",
+      "timestamp": "2026-06-27T22:21:13.219093+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -808,14 +808,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "396c236c4886245dd48398b6e3fdca4e55716dfd899ea588ee5aef8b528eac1e",
+          "new_rules_hash": "e3eeddb7c325be847955514aac80c165326dcf59fce7bd57eb56f37054267e7d",
           "new_sphere_log_hash": "d4839752701855082f15103b57ccf0fefd4075694e879b84d22674191ab28640",
-          "original_rules_hash": "396c236c4886245dd48398b6e3fdca4e55716dfd899ea588ee5aef8b528eac1e",
+          "original_rules_hash": "e3eeddb7c325be847955514aac80c165326dcf59fce7bd57eb56f37054267e7d",
           "original_sphere_log_hash": "d4839752701855082f15103b57ccf0fefd4075694e879b84d22674191ab28640",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:50.122589+00:00"
+          "timestamp": "2026-06-27T22:23:03.141326+00:00"
         }
       },
       "game_name_from_filename": "celeste64",
@@ -823,14 +823,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.4,
+        "processing_time_seconds": 4.06,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/celeste64/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 55103,
+        "size_bytes": 55117,
         "size_mb": 0.05
       },
       "seed": "1",
@@ -838,7 +838,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.02,
+        "processing_time_seconds": 5.85,
         "return_code": 0,
         "sphere_reached": 5.2,
         "success": true,
@@ -846,7 +846,7 @@
         "warning_count": 0
       },
       "template_filename": "Celeste 64.yaml",
-      "timestamp": "2026-08-30T18:08:59.938811+00:00",
+      "timestamp": "2026-06-27T22:21:16.280687+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/celeste64.py",
         "exporter_size": 4171,
@@ -876,7 +876,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:30.711301+00:00"
+          "timestamp": "2026-06-27T22:23:09.042204+00:00"
         }
       },
       "game_name_from_filename": "checksfinder",
@@ -884,7 +884,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.27,
+        "processing_time_seconds": 3.59,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -899,7 +899,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.05,
+        "processing_time_seconds": 5.76,
         "return_code": 0,
         "sphere_reached": 4.5,
         "success": true,
@@ -907,7 +907,7 @@
         "warning_count": 0
       },
       "template_filename": "ChecksFinder.yaml",
-      "timestamp": "2026-08-30T18:08:59.124214+00:00",
+      "timestamp": "2026-06-27T22:21:14.871904+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -930,14 +930,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "a63dd054afbeadb1a03654fc57d5286bae1337404cd34e3d2e326f276666dbe9",
+          "new_rules_hash": "0451ff2402fd9f6a8f3f004ea828c5727b7df46915807a3344b7b259e24a563a",
           "new_sphere_log_hash": "6049e46154df27e622b9c918970ef96873999eb25298e1edb5e46c482b1158bc",
-          "original_rules_hash": "a63dd054afbeadb1a03654fc57d5286bae1337404cd34e3d2e326f276666dbe9",
+          "original_rules_hash": "0451ff2402fd9f6a8f3f004ea828c5727b7df46915807a3344b7b259e24a563a",
           "original_sphere_log_hash": "6049e46154df27e622b9c918970ef96873999eb25298e1edb5e46c482b1158bc",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:47.997555+00:00"
+          "timestamp": "2026-06-27T22:23:31.676240+00:00"
         }
       },
       "game_name_from_filename": "cccharles",
@@ -945,14 +945,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.43,
+        "processing_time_seconds": 3.64,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/cccharles/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 288136,
+        "size_bytes": 288140,
         "size_mb": 0.27
       },
       "seed": "1",
@@ -960,7 +960,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 10.02,
+        "processing_time_seconds": 9.85,
         "return_code": 0,
         "sphere_reached": 4.1,
         "success": true,
@@ -968,7 +968,7 @@
         "warning_count": 0
       },
       "template_filename": "Choo-Choo Charles.yaml",
-      "timestamp": "2026-08-30T18:08:55.180671+00:00",
+      "timestamp": "2026-06-27T22:21:22.284471+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -998,7 +998,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:32.784592+00:00"
+          "timestamp": "2026-06-27T22:24:10.730929+00:00"
         }
       },
       "game_name_from_filename": "civ_6",
@@ -1006,7 +1006,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 7.85,
+        "processing_time_seconds": 9.87,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1021,7 +1021,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.67,
+        "processing_time_seconds": 5.91,
         "return_code": 0,
         "sphere_reached": 8.2,
         "success": true,
@@ -1029,7 +1029,7 @@
         "warning_count": 0
       },
       "template_filename": "Civilization VI.yaml",
-      "timestamp": "2026-08-30T18:08:43.070326+00:00",
+      "timestamp": "2026-06-27T22:21:19.534292+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1059,7 +1059,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:31.747823+00:00"
+          "timestamp": "2026-06-27T22:23:05.327910+00:00"
         }
       },
       "game_name_from_filename": "codingadventure",
@@ -1067,7 +1067,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.14,
+        "processing_time_seconds": 3.64,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1082,7 +1082,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.92,
+        "processing_time_seconds": 5.84,
         "return_code": 0,
         "sphere_reached": 13.1,
         "success": true,
@@ -1090,7 +1090,7 @@
         "warning_count": 0
       },
       "template_filename": "Coding Adventure.yaml",
-      "timestamp": "2026-08-30T18:08:50.592785+00:00",
+      "timestamp": "2026-06-27T22:21:24.076741+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1113,14 +1113,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "644dc517576404f1697ea694eb19ab8ce2d4367cffccaf44a5af6d66403a7a54",
+          "new_rules_hash": "0bc98ba66f83b85f2fa3394b3c1b2eecb4e4ef7ae9576143af25dd1212feede7",
           "new_sphere_log_hash": "89b2a869ad7b109d5193504f5744b7807b24b064a7010432a8b7698cdb19d5e8",
-          "original_rules_hash": "644dc517576404f1697ea694eb19ab8ce2d4367cffccaf44a5af6d66403a7a54",
+          "original_rules_hash": "0bc98ba66f83b85f2fa3394b3c1b2eecb4e4ef7ae9576143af25dd1212feede7",
           "original_sphere_log_hash": "89b2a869ad7b109d5193504f5744b7807b24b064a7010432a8b7698cdb19d5e8",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:08.231624+00:00"
+          "timestamp": "2026-06-27T22:23:11.419766+00:00"
         }
       },
       "game_name_from_filename": "dlcquest",
@@ -1128,14 +1128,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.08,
+        "processing_time_seconds": 3.97,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/dlcquest/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 51070,
+        "size_bytes": 51074,
         "size_mb": 0.05
       },
       "seed": "1",
@@ -1143,7 +1143,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.83,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 8.1,
         "success": true,
@@ -1151,7 +1151,7 @@
         "warning_count": 0
       },
       "template_filename": "DLCQuest.yaml",
-      "timestamp": "2026-08-30T18:08:47.885459+00:00",
+      "timestamp": "2026-06-27T22:21:29.245182+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/dlcquest.py",
         "exporter_size": 1203,
@@ -1181,7 +1181,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:25.965486+00:00"
+          "timestamp": "2026-06-27T22:24:08.782022+00:00"
         }
       },
       "game_name_from_filename": "doom_1993",
@@ -1189,7 +1189,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.67,
+        "processing_time_seconds": 4.51,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1204,7 +1204,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.94,
+        "processing_time_seconds": 7.82,
         "return_code": 0,
         "sphere_reached": 18.2,
         "success": true,
@@ -1212,7 +1212,7 @@
         "warning_count": 0
       },
       "template_filename": "DOOM 1993.yaml",
-      "timestamp": "2026-08-30T18:08:41.869744+00:00",
+      "timestamp": "2026-06-27T22:21:13.374289+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1242,7 +1242,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:04.632513+00:00"
+          "timestamp": "2026-06-27T22:25:21.735979+00:00"
         }
       },
       "game_name_from_filename": "doom_ii",
@@ -1250,7 +1250,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.93,
+        "processing_time_seconds": 4.44,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1265,7 +1265,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 10.01,
+        "processing_time_seconds": 9.97,
         "return_code": 0,
         "sphere_reached": 21.2,
         "success": true,
@@ -1273,7 +1273,7 @@
         "warning_count": 0
       },
       "template_filename": "DOOM II.yaml",
-      "timestamp": "2026-08-30T18:09:15.885438+00:00",
+      "timestamp": "2026-06-27T22:21:46.938036+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1303,7 +1303,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:57.767717+00:00"
+          "timestamp": "2026-06-27T22:24:03.528115+00:00"
         }
       },
       "game_name_from_filename": "depgraph",
@@ -1311,7 +1311,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.34,
+        "processing_time_seconds": 3.84,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1326,7 +1326,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 10.99,
+        "processing_time_seconds": 10.7,
         "return_code": 0,
         "sphere_reached": 26.2,
         "success": true,
@@ -1334,7 +1334,7 @@
         "warning_count": 0
       },
       "template_filename": "DepGraph.yaml",
-      "timestamp": "2026-08-30T18:09:22.352704+00:00",
+      "timestamp": "2026-06-27T22:21:52.274416+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1357,14 +1357,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "f8f00710f75d6a63337b2b33c8b16397c5e833de475b74f73c710c6d2c0cd8a2",
+          "new_rules_hash": "bb394c08cf765444b8be673d126549c6ebfc6cd328cbc8a6379c80de053d29f1",
           "new_sphere_log_hash": "f77814785d1dc8830288e0eea91b2ac08ac7d49471414d759fe6ddfc3848c636",
-          "original_rules_hash": "f8f00710f75d6a63337b2b33c8b16397c5e833de475b74f73c710c6d2c0cd8a2",
+          "original_rules_hash": "bb394c08cf765444b8be673d126549c6ebfc6cd328cbc8a6379c80de053d29f1",
           "original_sphere_log_hash": "f77814785d1dc8830288e0eea91b2ac08ac7d49471414d759fe6ddfc3848c636",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:21.708955+00:00"
+          "timestamp": "2026-06-27T22:24:20.093194+00:00"
         }
       },
       "game_name_from_filename": "earthbound",
@@ -1372,14 +1372,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.68,
+        "processing_time_seconds": 5.19,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/earthbound/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 345755,
+        "size_bytes": 345765,
         "size_mb": 0.33
       },
       "seed": "1",
@@ -1387,7 +1387,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.9,
+        "processing_time_seconds": 6.81,
         "return_code": 0,
         "sphere_reached": 10.3,
         "success": true,
@@ -1395,7 +1395,7 @@
         "warning_count": 0
       },
       "template_filename": "EarthBound.yaml",
-      "timestamp": "2026-08-30T18:09:08.337880+00:00",
+      "timestamp": "2026-06-27T22:21:39.791911+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1425,7 +1425,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:54.381298+00:00"
+          "timestamp": "2026-06-27T22:23:08.026889+00:00"
         }
       },
       "game_name_from_filename": "factorio",
@@ -1433,7 +1433,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.05,
+        "processing_time_seconds": 4.87,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1448,7 +1448,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.98,
+        "processing_time_seconds": 6.87,
         "return_code": 0,
         "sphere_reached": 12.1,
         "success": true,
@@ -1456,7 +1456,7 @@
         "warning_count": 0
       },
       "template_filename": "Factorio.yaml",
-      "timestamp": "2026-08-30T18:09:11.912864+00:00",
+      "timestamp": "2026-06-27T22:21:29.606966+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/factorio.py",
         "exporter_size": 9050,
@@ -1486,7 +1486,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:34.217612+00:00"
+          "timestamp": "2026-06-27T22:23:12.756238+00:00"
         }
       },
       "game_name_from_filename": "faxanadu",
@@ -1494,7 +1494,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.49,
+        "processing_time_seconds": 3.76,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1509,7 +1509,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.98,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 9.1,
         "success": true,
@@ -1517,7 +1517,7 @@
         "warning_count": 0
       },
       "template_filename": "Faxanadu.yaml",
-      "timestamp": "2026-08-30T18:09:10.732554+00:00",
+      "timestamp": "2026-06-27T22:21:28.242140+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1540,14 +1540,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "381ea31dcc2c5c92dad4b2ae050d0c7ac74e29db65644714337804fc1b6bad23",
+          "new_rules_hash": "22a40e20157ef11cd99c34c303e8413095a8c6479a16377e0791175302d76491",
           "new_sphere_log_hash": "d8a256813915f623031bc028c84d8aae8f14eb24645bc4997d98037c6d34c962",
-          "original_rules_hash": "381ea31dcc2c5c92dad4b2ae050d0c7ac74e29db65644714337804fc1b6bad23",
+          "original_rules_hash": "22a40e20157ef11cd99c34c303e8413095a8c6479a16377e0791175302d76491",
           "original_sphere_log_hash": "d8a256813915f623031bc028c84d8aae8f14eb24645bc4997d98037c6d34c962",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:52.004036+00:00"
+          "timestamp": "2026-06-27T22:23:36.342087+00:00"
         }
       },
       "game_name_from_filename": "ffmq",
@@ -1555,14 +1555,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.16,
+        "processing_time_seconds": 4.57,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/ffmq/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 562615,
+        "size_bytes": 562619,
         "size_mb": 0.54
       },
       "seed": "1",
@@ -1570,7 +1570,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.02,
+        "processing_time_seconds": 8.85,
         "return_code": 0,
         "sphere_reached": 18.2,
         "success": true,
@@ -1578,7 +1578,7 @@
         "warning_count": 0
       },
       "template_filename": "Final Fantasy Mystic Quest.yaml",
-      "timestamp": "2026-08-30T18:09:10.939863+00:00",
+      "timestamp": "2026-06-27T22:21:39.124665+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/ffmq.py",
         "exporter_size": 14321,
@@ -1608,7 +1608,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:36.703039+00:00"
+          "timestamp": "2026-06-27T22:24:15.990263+00:00"
         }
       },
       "game_name_from_filename": "heretic",
@@ -1616,7 +1616,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.21,
+        "processing_time_seconds": 5.2,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1631,7 +1631,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.74,
+        "processing_time_seconds": 10.98,
         "return_code": 0,
         "sphere_reached": 24.1,
         "success": true,
@@ -1639,7 +1639,7 @@
         "warning_count": 0
       },
       "template_filename": "Heretic.yaml",
-      "timestamp": "2026-08-30T18:08:58.361218+00:00",
+      "timestamp": "2026-06-27T22:21:38.539324+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1669,7 +1669,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:35.317331+00:00"
+          "timestamp": "2026-06-27T22:23:09.303767+00:00"
         }
       },
       "game_name_from_filename": "hylics2",
@@ -1677,7 +1677,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.6,
+        "processing_time_seconds": 4.02,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1692,7 +1692,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.91,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 7.2,
         "success": true,
@@ -1700,7 +1700,7 @@
         "warning_count": 0
       },
       "template_filename": "Hylics 2.yaml",
-      "timestamp": "2026-08-30T18:09:02.578131+00:00",
+      "timestamp": "2026-06-27T22:21:36.844191+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1723,14 +1723,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "06cff75693c99158c78db7a7f6cf901b73ae6d1a7fd44bad32cdffa62ad74022",
+          "new_rules_hash": "819231d603660d9774495bad0a3513017f40588becccd1dd9a2e4ba9548dbb00",
           "new_sphere_log_hash": "444a5b654c947beb45ba27fd6360178c43f22aa264dcca664e59d2f1fb6bd470",
-          "original_rules_hash": "06cff75693c99158c78db7a7f6cf901b73ae6d1a7fd44bad32cdffa62ad74022",
+          "original_rules_hash": "819231d603660d9774495bad0a3513017f40588becccd1dd9a2e4ba9548dbb00",
           "original_sphere_log_hash": "444a5b654c947beb45ba27fd6360178c43f22aa264dcca664e59d2f1fb6bd470",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:11.166956+00:00"
+          "timestamp": "2026-06-27T22:23:15.223435+00:00"
         }
       },
       "game_name_from_filename": "inscryption",
@@ -1738,14 +1738,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 2.96,
+        "processing_time_seconds": 4.14,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/inscryption/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 86588,
+        "size_bytes": 86592,
         "size_mb": 0.08
       },
       "seed": "1",
@@ -1753,7 +1753,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.76,
+        "processing_time_seconds": 5.81,
         "return_code": 0,
         "sphere_reached": 9.2,
         "success": true,
@@ -1761,7 +1761,7 @@
         "warning_count": 0
       },
       "template_filename": "Inscryption.yaml",
-      "timestamp": "2026-08-30T18:08:58.928923+00:00",
+      "timestamp": "2026-06-27T22:21:42.303392+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/inscryption.py",
         "exporter_size": 8180,
@@ -1791,7 +1791,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:44.470888+00:00"
+          "timestamp": "2026-06-27T22:24:27.108137+00:00"
         }
       },
       "game_name_from_filename": "jta",
@@ -1799,7 +1799,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 18.34,
+        "processing_time_seconds": 18.65,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1814,7 +1814,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.93,
+        "processing_time_seconds": 5.76,
         "return_code": 0,
         "sphere_reached": 6.3,
         "success": true,
@@ -1822,7 +1822,7 @@
         "warning_count": 0
       },
       "template_filename": "Journey to Ascension.yaml",
-      "timestamp": "2026-08-30T18:08:55.695071+00:00",
+      "timestamp": "2026-06-27T22:21:28.835598+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1852,7 +1852,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:10.999168+00:00"
+          "timestamp": "2026-06-27T22:25:28.612571+00:00"
         }
       },
       "game_name_from_filename": "kh2",
@@ -1860,7 +1860,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 6.08,
+        "processing_time_seconds": 6.92,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1875,7 +1875,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 78.06,
+        "processing_time_seconds": 78.98,
         "return_code": 0,
         "sphere_reached": 15.1,
         "success": true,
@@ -1883,7 +1883,7 @@
         "warning_count": 0
       },
       "template_filename": "Kingdom Hearts 2.yaml",
-      "timestamp": "2026-08-30T18:09:32.110278+00:00",
+      "timestamp": "2026-06-27T22:22:04.685383+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/kh2.py",
         "exporter_size": 20875,
@@ -1906,14 +1906,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "fd99337cb79a7827fb77d415eb502cc28b4678f809bdd2ca3e117ef92062bd31",
+          "new_rules_hash": "10dd3682e88d6c8d6f28bc39c79ab21061a0221431335866f66024a961891c17",
           "new_sphere_log_hash": "de7899804e4c52b1f868b59e2a028e25cad006a7a8bc4e11f4d833dd194f87ae",
-          "original_rules_hash": "fd99337cb79a7827fb77d415eb502cc28b4678f809bdd2ca3e117ef92062bd31",
+          "original_rules_hash": "10dd3682e88d6c8d6f28bc39c79ab21061a0221431335866f66024a961891c17",
           "original_sphere_log_hash": "de7899804e4c52b1f868b59e2a028e25cad006a7a8bc4e11f4d833dd194f87ae",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:07.952807+00:00"
+          "timestamp": "2026-06-27T22:24:14.055763+00:00"
         }
       },
       "game_name_from_filename": "kh1",
@@ -1921,14 +1921,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 10.08,
+        "processing_time_seconds": 10.37,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/kh1/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 766895,
+        "size_bytes": 766899,
         "size_mb": 0.73
       },
       "seed": "1",
@@ -1936,7 +1936,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 23.01,
+        "processing_time_seconds": 21.72,
         "return_code": 0,
         "sphere_reached": 10.3,
         "success": true,
@@ -1944,7 +1944,7 @@
         "warning_count": 0
       },
       "template_filename": "Kingdom Hearts.yaml",
-      "timestamp": "2026-08-30T18:09:38.968767+00:00",
+      "timestamp": "2026-06-27T22:22:09.797782+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -1974,7 +1974,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:25.770341+00:00"
+          "timestamp": "2026-06-27T22:24:25.607093+00:00"
         }
       },
       "game_name_from_filename": "kdl3",
@@ -1982,7 +1982,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.05,
+        "processing_time_seconds": 5.35,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -1997,7 +1997,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 45.87,
+        "processing_time_seconds": 50.87,
         "return_code": 0,
         "sphere_reached": 11.1,
         "success": true,
@@ -2005,7 +2005,7 @@
         "warning_count": 0
       },
       "template_filename": "Kirby's Dream Land 3.yaml",
-      "timestamp": "2026-08-30T18:09:21.034365+00:00",
+      "timestamp": "2026-06-27T22:21:54.955033+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/kdl3.py",
         "exporter_size": 10313,
@@ -2035,7 +2035,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:58.124139+00:00"
+          "timestamp": "2026-06-27T22:23:12.258276+00:00"
         }
       },
       "game_name_from_filename": "landstalker",
@@ -2043,7 +2043,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.45,
+        "processing_time_seconds": 4.25,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2058,7 +2058,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.98,
+        "processing_time_seconds": 6.88,
         "return_code": 0,
         "sphere_reached": 10.1,
         "success": true,
@@ -2066,7 +2066,7 @@
         "warning_count": 0
       },
       "template_filename": "Landstalker - The Treasures of King Nole.yaml",
-      "timestamp": "2026-08-30T18:09:25.156657+00:00",
+      "timestamp": "2026-06-27T22:21:44.681789+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/landstalker.py",
         "exporter_size": 3639,
@@ -2096,7 +2096,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:38.325428+00:00"
+          "timestamp": "2026-06-27T22:23:17.335246+00:00"
         }
       },
       "game_name_from_filename": "lingo",
@@ -2104,7 +2104,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.95,
+        "processing_time_seconds": 4.56,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2119,7 +2119,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.96,
+        "processing_time_seconds": 6.88,
         "return_code": 0,
         "sphere_reached": 5.1,
         "success": true,
@@ -2127,7 +2127,7 @@
         "warning_count": 0
       },
       "template_filename": "Lingo.yaml",
-      "timestamp": "2026-08-30T18:09:22.466570+00:00",
+      "timestamp": "2026-06-27T22:21:41.082477+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/lingo.py",
         "exporter_size": 39108,
@@ -2157,7 +2157,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:58.287846+00:00"
+          "timestamp": "2026-06-27T22:23:43.211258+00:00"
         }
       },
       "game_name_from_filename": "ladx",
@@ -2165,7 +2165,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 6.54,
+        "processing_time_seconds": 6.78,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2180,7 +2180,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 16.04,
+        "processing_time_seconds": 14.83,
         "return_code": 0,
         "sphere_reached": 15.1,
         "success": true,
@@ -2188,7 +2188,7 @@
         "warning_count": 0
       },
       "template_filename": "Links Awakening DX.yaml",
-      "timestamp": "2026-08-30T18:09:26.393310+00:00",
+      "timestamp": "2026-06-27T22:21:55.838753+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/ladx.py",
         "exporter_size": 7468,
@@ -2218,7 +2218,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:40.166267+00:00"
+          "timestamp": "2026-06-27T22:24:20.979670+00:00"
         }
       },
       "game_name_from_filename": "lufia2ac",
@@ -2226,7 +2226,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.81,
+        "processing_time_seconds": 4.94,
         "return_code": 0,
         "success": true,
         "warning_count": 3
@@ -2241,7 +2241,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.71,
+        "processing_time_seconds": 6.1,
         "return_code": 0,
         "sphere_reached": 4.11,
         "success": true,
@@ -2249,7 +2249,7 @@
         "warning_count": 0
       },
       "template_filename": "Lufia II Ancient Cave.yaml",
-      "timestamp": "2026-08-30T18:09:14.150854+00:00",
+      "timestamp": "2026-06-27T22:21:58.030683+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2272,14 +2272,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "b63c2bea29664db349baace89f4b8a09537251a0417dfb7b4d93c4468491a996",
+          "new_rules_hash": "2efde75318d0e6e83739bde990ce19c9731db4e261f3feb3fe087dcd5f309839",
           "new_sphere_log_hash": "b2bb25436e5c5e0a160f5468b20297af25f773b0f595dacf35cab79db4784ce8",
-          "original_rules_hash": "b63c2bea29664db349baace89f4b8a09537251a0417dfb7b4d93c4468491a996",
+          "original_rules_hash": "2efde75318d0e6e83739bde990ce19c9731db4e261f3feb3fe087dcd5f309839",
           "original_sphere_log_hash": "b2bb25436e5c5e0a160f5468b20297af25f773b0f595dacf35cab79db4784ce8",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:39.404364+00:00"
+          "timestamp": "2026-06-27T22:23:13.936589+00:00"
         }
       },
       "game_name_from_filename": "mlss",
@@ -2287,14 +2287,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.08,
+        "processing_time_seconds": 4.61,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/mlss/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 405036,
+        "size_bytes": 405040,
         "size_mb": 0.39
       },
       "seed": "1",
@@ -2302,7 +2302,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.96,
+        "processing_time_seconds": 9.84,
         "return_code": 0,
         "sphere_reached": 7.3,
         "success": true,
@@ -2310,7 +2310,7 @@
         "warning_count": 0
       },
       "template_filename": "Mario & Luigi Superstar Saga.yaml",
-      "timestamp": "2026-08-30T18:09:14.231150+00:00",
+      "timestamp": "2026-06-27T22:21:49.959035+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2340,7 +2340,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:14.136595+00:00"
+          "timestamp": "2026-06-27T22:23:19.059643+00:00"
         }
       },
       "game_name_from_filename": "mm2",
@@ -2348,7 +2348,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 2.95,
+        "processing_time_seconds": 3.8,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2363,7 +2363,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.73,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 9.1,
         "success": true,
@@ -2371,7 +2371,7 @@
         "warning_count": 0
       },
       "template_filename": "Mega Man 2.yaml",
-      "timestamp": "2026-08-30T18:09:09.605844+00:00",
+      "timestamp": "2026-06-27T22:21:55.786121+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2401,7 +2401,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:47.990604+00:00"
+          "timestamp": "2026-06-27T22:24:31.257019+00:00"
         }
       },
       "game_name_from_filename": "mm3",
@@ -2409,7 +2409,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.46,
+        "processing_time_seconds": 4.18,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2424,7 +2424,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.95,
+        "processing_time_seconds": 5.78,
         "return_code": 0,
         "sphere_reached": 16.1,
         "success": true,
@@ -2432,7 +2432,7 @@
         "warning_count": 0
       },
       "template_filename": "Mega Man 3.yaml",
-      "timestamp": "2026-08-30T18:09:22.168522+00:00",
+      "timestamp": "2026-06-27T22:21:56.368639+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2455,14 +2455,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "754bfd924f205a3cc8414b65c95ca658edde5617bd175bbfe9ebe066a1e33713",
+          "new_rules_hash": "bf632210e9e8775c69d81859ea1fe48b5269da09d846a26ff1b19dd8f981a27e",
           "new_sphere_log_hash": "dca59178e74b06dc84c9338d680a5275526faf657c5d67bb6336e6675b506cc5",
-          "original_rules_hash": "754bfd924f205a3cc8414b65c95ca658edde5617bd175bbfe9ebe066a1e33713",
+          "original_rules_hash": "bf632210e9e8775c69d81859ea1fe48b5269da09d846a26ff1b19dd8f981a27e",
           "original_sphere_log_hash": "dca59178e74b06dc84c9338d680a5275526faf657c5d67bb6336e6675b506cc5",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:14.668951+00:00"
+          "timestamp": "2026-06-27T22:25:32.510028+00:00"
         }
       },
       "game_name_from_filename": "mmbn3",
@@ -2470,14 +2470,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.55,
+        "processing_time_seconds": 3.88,
         "return_code": 0,
         "success": true,
         "warning_count": 3
       },
       "rules_file": {
         "path": "frontend/presets/mmbn3/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 209623,
+        "size_bytes": 209639,
         "size_mb": 0.2
       },
       "seed": "1",
@@ -2485,7 +2485,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.01,
+        "processing_time_seconds": 6.81,
         "return_code": 0,
         "sphere_reached": 6.1,
         "success": true,
@@ -2493,7 +2493,7 @@
         "warning_count": 0
       },
       "template_filename": "MegaMan Battle Network 3.yaml",
-      "timestamp": "2026-08-30T18:10:58.482596+00:00",
+      "timestamp": "2026-06-27T22:23:33.911316+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2523,7 +2523,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:11.252801+00:00"
+          "timestamp": "2026-06-27T22:24:17.572689+00:00"
         }
       },
       "game_name_from_filename": "meritous",
@@ -2531,7 +2531,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.22,
+        "processing_time_seconds": 3.54,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2546,7 +2546,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.97,
+        "processing_time_seconds": 5.62,
         "return_code": 0,
         "sphere_reached": 7.2,
         "success": true,
@@ -2554,7 +2554,7 @@
         "warning_count": 0
       },
       "template_filename": "Meritous.yaml",
-      "timestamp": "2026-08-30T18:10:14.314441+00:00",
+      "timestamp": "2026-06-27T22:22:44.854282+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2584,7 +2584,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:35.414639+00:00"
+          "timestamp": "2026-06-27T22:24:36.938859+00:00"
         }
       },
       "game_name_from_filename": "metamath",
@@ -2592,7 +2592,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 10.82,
+        "processing_time_seconds": 11.79,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2607,7 +2607,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.87,
+        "processing_time_seconds": 5.85,
         "return_code": 0,
         "sphere_reached": 5.2,
         "success": true,
@@ -2615,7 +2615,7 @@
         "warning_count": 0
       },
       "template_filename": "Metamath.yaml",
-      "timestamp": "2026-08-30T18:10:13.078118+00:00",
+      "timestamp": "2026-06-27T22:22:54.340203+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2638,14 +2638,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "39f727b42f85e5e20a390d76b21378eb9acf382768d7542dfe10a59d901528eb",
+          "new_rules_hash": "75bac09459e64ba3f44868f2958188699ac3babe1c5bda12bc8c5036f41adace",
           "new_sphere_log_hash": "4fb3f6d3ffb83b0803f7cf46720a42964165a39077f683d79324ec6b7784c17e",
-          "original_rules_hash": "39f727b42f85e5e20a390d76b21378eb9acf382768d7542dfe10a59d901528eb",
+          "original_rules_hash": "75bac09459e64ba3f44868f2958188699ac3babe1c5bda12bc8c5036f41adace",
           "original_sphere_log_hash": "4fb3f6d3ffb83b0803f7cf46720a42964165a39077f683d79324ec6b7784c17e",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:01.754403+00:00"
+          "timestamp": "2026-06-27T22:23:16.336286+00:00"
         }
       },
       "game_name_from_filename": "musedash",
@@ -2653,14 +2653,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.39,
+        "processing_time_seconds": 4.13,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/musedash/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 235279,
+        "size_bytes": 235283,
         "size_mb": 0.22
       },
       "seed": "1",
@@ -2668,7 +2668,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.99,
+        "processing_time_seconds": 5.84,
         "return_code": 0,
         "sphere_reached": 8.2,
         "success": true,
@@ -2676,7 +2676,7 @@
         "warning_count": 0
       },
       "template_filename": "Muse Dash.yaml",
-      "timestamp": "2026-08-30T18:09:37.799053+00:00",
+      "timestamp": "2026-06-27T22:21:59.175032+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2699,14 +2699,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "c8ae9854e7d29f521a59897d2b5b6b628d530db0846e5c94f5ae7a6bce707418",
+          "new_rules_hash": "46b9df5c281161efadd6c2e3598f190c90ddde50b58ccbd0490df76abcdb23ae",
           "new_sphere_log_hash": "1b95cb833399f5e8883b843c611d572ba59524e601a1b4fb8b28fc2337ad5ead",
-          "original_rules_hash": "c8ae9854e7d29f521a59897d2b5b6b628d530db0846e5c94f5ae7a6bce707418",
+          "original_rules_hash": "46b9df5c281161efadd6c2e3598f190c90ddde50b58ccbd0490df76abcdb23ae",
           "original_sphere_log_hash": "1b95cb833399f5e8883b843c611d572ba59524e601a1b4fb8b28fc2337ad5ead",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:41.783880+00:00"
+          "timestamp": "2026-06-27T22:23:21.188199+00:00"
         }
       },
       "game_name_from_filename": "noita",
@@ -2714,14 +2714,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.37,
+        "processing_time_seconds": 3.91,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/noita/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 75719,
+        "size_bytes": 75735,
         "size_mb": 0.07
       },
       "seed": "1",
@@ -2729,7 +2729,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.96,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 0.15,
         "success": true,
@@ -2737,7 +2737,7 @@
         "warning_count": 0
       },
       "template_filename": "Noita.yaml",
-      "timestamp": "2026-08-30T18:09:35.670126+00:00",
+      "timestamp": "2026-06-27T22:21:55.898464+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -2760,14 +2760,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "d02b03eb7d66060be796603657c8cb7c61043f3a78f49008a06f4720a92d9308",
+          "new_rules_hash": "469b3a3fc62278fa3393c2ad0acf77b14b24f8a4ef23ed2acddf2088c148e075",
           "new_sphere_log_hash": "560332e2a8092888885beea975d14a385e148b2fe61b1bd37c805dd89f574669",
-          "original_rules_hash": "d02b03eb7d66060be796603657c8cb7c61043f3a78f49008a06f4720a92d9308",
+          "original_rules_hash": "469b3a3fc62278fa3393c2ad0acf77b14b24f8a4ef23ed2acddf2088c148e075",
           "original_sphere_log_hash": "560332e2a8092888885beea975d14a385e148b2fe61b1bd37c805dd89f574669",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:02.567398+00:00"
+          "timestamp": "2026-06-27T22:23:48.071551+00:00"
         }
       },
       "game_name_from_filename": "osrs",
@@ -2775,14 +2775,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.34,
+        "processing_time_seconds": 4.75,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/osrs/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 312506,
+        "size_bytes": 312509,
         "size_mb": 0.3
       },
       "seed": "1",
@@ -2790,7 +2790,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.98,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 7.5,
         "success": true,
@@ -2798,7 +2798,7 @@
         "warning_count": 0
       },
       "template_filename": "Old School Runescape.yaml",
-      "timestamp": "2026-08-30T18:09:51.260475+00:00",
+      "timestamp": "2026-06-27T22:22:20.735809+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/osrs.py",
         "exporter_size": 1028,
@@ -2828,7 +2828,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:43.614832+00:00"
+          "timestamp": "2026-06-27T22:24:25.757493+00:00"
         }
       },
       "game_name_from_filename": "overcooked2",
@@ -2836,7 +2836,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.7,
+        "processing_time_seconds": 4.76,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2851,7 +2851,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.7,
+        "processing_time_seconds": 8.99,
         "return_code": 0,
         "sphere_reached": 18.2,
         "success": true,
@@ -2859,7 +2859,7 @@
         "warning_count": 0
       },
       "template_filename": "Overcooked! 2.yaml",
-      "timestamp": "2026-08-30T18:09:25.489986+00:00",
+      "timestamp": "2026-06-27T22:22:12.313434+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/overcooked2.py",
         "exporter_size": 29232,
@@ -2889,7 +2889,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:42.688830+00:00"
+          "timestamp": "2026-06-27T22:23:17.766064+00:00"
         }
       },
       "game_name_from_filename": "paint",
@@ -2897,7 +2897,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.33,
+        "processing_time_seconds": 3.92,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2912,7 +2912,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.96,
+        "processing_time_seconds": 5.84,
         "return_code": 0,
         "sphere_reached": 12.1,
         "success": true,
@@ -2920,7 +2920,7 @@
         "warning_count": 0
       },
       "template_filename": "Paint.yaml",
-      "timestamp": "2026-08-30T18:09:30.408339+00:00",
+      "timestamp": "2026-06-27T22:22:07.719381+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/paint.py",
         "exporter_size": 2734,
@@ -2950,7 +2950,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:17.125193+00:00"
+          "timestamp": "2026-06-27T22:23:22.868897+00:00"
         }
       },
       "game_name_from_filename": "raft",
@@ -2958,7 +2958,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 2.98,
+        "processing_time_seconds": 3.84,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -2973,7 +2973,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 12.74,
+        "processing_time_seconds": 12.79,
         "return_code": 0,
         "sphere_reached": 11.1,
         "success": true,
@@ -2981,7 +2981,7 @@
         "warning_count": 0
       },
       "template_filename": "Raft.yaml",
-      "timestamp": "2026-08-30T18:09:20.252502+00:00",
+      "timestamp": "2026-06-27T22:22:08.667647+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/raft.py",
         "exporter_size": 6659,
@@ -3004,14 +3004,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "a055bcc81fbe379b312ca7174f1892f613d0a114fbf2b6af7ebc259dbcb36a2b",
+          "new_rules_hash": "c5e18a6d648318a6020f2851201a1e0cf4584279e8dbd462238a557d0e2c0cd6",
           "new_sphere_log_hash": "ab26c16971a192738680314fe7ba7a253b5ff32161c8e2fc4d34a82b3e54ace2",
-          "original_rules_hash": "a055bcc81fbe379b312ca7174f1892f613d0a114fbf2b6af7ebc259dbcb36a2b",
+          "original_rules_hash": "c5e18a6d648318a6020f2851201a1e0cf4584279e8dbd462238a557d0e2c0cd6",
           "original_sphere_log_hash": "ab26c16971a192738680314fe7ba7a253b5ff32161c8e2fc4d34a82b3e54ace2",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:51.883481+00:00"
+          "timestamp": "2026-06-27T22:24:36.042762+00:00"
         }
       },
       "game_name_from_filename": "ror2",
@@ -3019,14 +3019,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.88,
+        "processing_time_seconds": 4.82,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/ror2/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 134600,
+        "size_bytes": 134603,
         "size_mb": 0.13
       },
       "seed": "1",
@@ -3034,7 +3034,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.97,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 9.1,
         "success": true,
@@ -3042,7 +3042,7 @@
         "warning_count": 0
       },
       "template_filename": "Risk of Rain 2.yaml",
-      "timestamp": "2026-08-30T18:09:33.805690+00:00",
+      "timestamp": "2026-06-27T22:22:09.423491+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3055,67 +3055,6 @@
         "has_custom_game_logic": false,
         "template_file": "Risk of Rain 2.yaml",
         "world_directory": "ror2"
-      }
-    },
-    "Rule Builder Test.yaml": {
-      "analysis": {
-        "error_count": 0,
-        "success": true,
-        "warning_count": 0
-      },
-      "consistency_tests": {
-        "1": {
-          "new_rules_hash": "bcdd7352e437014721954bbb27ba1d4db28f39719c8595c222536690c0cd3066",
-          "new_sphere_log_hash": "55f23f4538a360f01b6d5e1d0cb2df8c9c42ec50120b18dca4395c06ec658fc3",
-          "original_rules_hash": "bcdd7352e437014721954bbb27ba1d4db28f39719c8595c222536690c0cd3066",
-          "original_sphere_log_hash": "55f23f4538a360f01b6d5e1d0cb2df8c9c42ec50120b18dca4395c06ec658fc3",
-          "rules_identical": true,
-          "seed": "1",
-          "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:17.959217+00:00"
-        }
-      },
-      "game_name_from_filename": "rulebuilder_test",
-      "game_name_from_yaml": "Rule Builder Test",
-      "generation": {
-        "error_count": 0,
-        "error_type": null,
-        "processing_time_seconds": 3.17,
-        "return_code": 0,
-        "success": true,
-        "warning_count": 1
-      },
-      "rules_file": {
-        "path": "frontend/presets/rulebuilder_test/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 24869,
-        "size_mb": 0.02
-      },
-      "seed": "1",
-      "seed_id": "AP_14089154938208861744",
-      "spoiler_test": {
-        "error_count": 0,
-        "pass_fail": "passed",
-        "processing_time_seconds": 5.97,
-        "return_code": 0,
-        "sphere_reached": 3.1,
-        "success": true,
-        "total_spheres": 3.1,
-        "warning_count": 0
-      },
-      "template_filename": "Rule Builder Test.yaml",
-      "timestamp": "2026-08-30T18:11:11.265708+00:00",
-      "world_info": {
-        "exporter_path": null,
-        "exporter_size": 0,
-        "game_logic_path": null,
-        "game_logic_size": 0,
-        "game_name": "Rule Builder Test",
-        "game_name_from_filename": "rulebuilder_test",
-        "game_name_from_yaml": "Rule Builder Test",
-        "has_custom_exporter": false,
-        "has_custom_game_logic": false,
-        "template_file": "Rule Builder Test.yaml",
-        "world_directory": "rulebuilder_test"
       }
     },
     "Satisfactory.yaml": {
@@ -3133,7 +3072,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:16.311924+00:00"
+          "timestamp": "2026-06-27T22:25:38.301712+00:00"
         }
       },
       "game_name_from_filename": "satisfactory",
@@ -3141,7 +3080,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.05,
+        "processing_time_seconds": 5.76,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3156,7 +3095,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 38.02,
+        "processing_time_seconds": 38.03,
         "return_code": 0,
         "sphere_reached": 24.1,
         "success": true,
@@ -3164,7 +3103,7 @@
         "warning_count": 0
       },
       "template_filename": "Satisfactory.yaml",
-      "timestamp": "2026-08-30T18:10:25.748965+00:00",
+      "timestamp": "2026-06-27T22:23:47.978095+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/satisfactory.py",
         "exporter_size": 42784,
@@ -3194,7 +3133,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:38.536523+00:00"
+          "timestamp": "2026-06-27T22:24:21.188994+00:00"
         }
       },
       "game_name_from_filename": "saving_princess",
@@ -3202,7 +3141,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.03,
+        "processing_time_seconds": 3.64,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3217,7 +3156,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.86,
+        "processing_time_seconds": 5.67,
         "return_code": 0,
         "sphere_reached": 5.1,
         "success": true,
@@ -3225,7 +3164,7 @@
         "warning_count": 0
       },
       "template_filename": "Saving Princess.yaml",
-      "timestamp": "2026-08-30T18:10:31.930652+00:00",
+      "timestamp": "2026-06-27T22:22:56.957804+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3255,7 +3194,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:05.922235+00:00"
+          "timestamp": "2026-06-27T22:24:41.774927+00:00"
         }
       },
       "game_name_from_filename": "soe",
@@ -3263,7 +3202,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.0,
+        "processing_time_seconds": 4.65,
         "return_code": 0,
         "success": true,
         "warning_count": 3
@@ -3278,7 +3217,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 11.0,
+        "processing_time_seconds": 11.86,
         "return_code": 0,
         "sphere_reached": 5.2,
         "success": true,
@@ -3286,7 +3225,7 @@
         "warning_count": 0
       },
       "template_filename": "Secret of Evermore.yaml",
-      "timestamp": "2026-08-30T18:09:49.422648+00:00",
+      "timestamp": "2026-06-27T22:23:15.118628+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/soe.py",
         "exporter_size": 5711,
@@ -3299,67 +3238,6 @@
         "has_custom_game_logic": true,
         "template_file": "Secret of Evermore.yaml",
         "world_directory": "soe"
-      }
-    },
-    "Seedling Playthrough.yaml": {
-      "analysis": {
-        "error_count": 0,
-        "success": true,
-        "warning_count": 0
-      },
-      "consistency_tests": {
-        "1": {
-          "new_rules_hash": "135c51df13cbd860e822a736369f74b0cead84439416320587ca1b8a378ea944",
-          "new_sphere_log_hash": "cf81f3da5c9c1a3e788681300f4a3149bbcab36781d713139f1fe8c859c38de1",
-          "original_rules_hash": "135c51df13cbd860e822a736369f74b0cead84439416320587ca1b8a378ea944",
-          "original_sphere_log_hash": "cf81f3da5c9c1a3e788681300f4a3149bbcab36781d713139f1fe8c859c38de1",
-          "rules_identical": true,
-          "seed": "1",
-          "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:45.346681+00:00"
-        }
-      },
-      "game_name_from_filename": "seedling_playthrough",
-      "game_name_from_yaml": "Seedling Playthrough",
-      "generation": {
-        "error_count": 0,
-        "error_type": null,
-        "processing_time_seconds": 3.33,
-        "return_code": 0,
-        "success": true,
-        "warning_count": 1
-      },
-      "rules_file": {
-        "path": "frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 275534,
-        "size_mb": 0.26
-      },
-      "seed": "1",
-      "seed_id": "AP_14089154938208861744",
-      "spoiler_test": {
-        "error_count": 0,
-        "pass_fail": "passed",
-        "processing_time_seconds": 5.95,
-        "return_code": 0,
-        "sphere_reached": 9.2,
-        "success": true,
-        "total_spheres": 9.2,
-        "warning_count": 0
-      },
-      "template_filename": "Seedling Playthrough.yaml",
-      "timestamp": "2026-08-30T18:09:47.242650+00:00",
-      "world_info": {
-        "exporter_path": null,
-        "exporter_size": 0,
-        "game_logic_path": null,
-        "game_logic_size": 0,
-        "game_name": "Seedling Playthrough",
-        "game_name_from_filename": "seedling_playthrough",
-        "game_name_from_yaml": "Seedling Playthrough",
-        "has_custom_exporter": false,
-        "has_custom_game_logic": false,
-        "template_file": "Seedling Playthrough.yaml",
-        "world_directory": "seedling_playthrough"
       }
     },
     "Seedling.yaml": {
@@ -3377,7 +3255,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:06.113489+00:00"
+          "timestamp": "2026-06-27T22:23:20.425881+00:00"
         }
       },
       "game_name_from_filename": "seedling",
@@ -3385,7 +3263,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.58,
+        "processing_time_seconds": 4.04,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3400,7 +3278,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.02,
+        "processing_time_seconds": 5.84,
         "return_code": 0,
         "sphere_reached": 5.1,
         "success": true,
@@ -3408,7 +3286,7 @@
         "warning_count": 0
       },
       "template_filename": "Seedling.yaml",
-      "timestamp": "2026-08-30T18:10:03.851262+00:00",
+      "timestamp": "2026-06-27T22:22:12.491590+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3438,7 +3316,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:47.068787+00:00"
+          "timestamp": "2026-06-27T22:23:25.368845+00:00"
         }
       },
       "game_name_from_filename": "shivers",
@@ -3446,7 +3324,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.65,
+        "processing_time_seconds": 4.11,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3461,7 +3339,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.69,
+        "processing_time_seconds": 6.81,
         "return_code": 0,
         "sphere_reached": 17.1,
         "success": true,
@@ -3469,7 +3347,7 @@
         "warning_count": 0
       },
       "template_filename": "Shivers.yaml",
-      "timestamp": "2026-08-30T18:09:38.649019+00:00",
+      "timestamp": "2026-06-27T22:22:08.870490+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3499,7 +3377,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:47.667782+00:00"
+          "timestamp": "2026-06-27T22:23:54.093103+00:00"
         }
       },
       "game_name_from_filename": "sa2b",
@@ -3507,7 +3385,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.93,
+        "processing_time_seconds": 5.72,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3522,7 +3400,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.94,
+        "processing_time_seconds": 6.78,
         "return_code": 0,
         "sphere_reached": 7.11,
         "success": true,
@@ -3530,7 +3408,7 @@
         "warning_count": 0
       },
       "template_filename": "Sonic Adventure 2 Battle.yaml",
-      "timestamp": "2026-08-30T18:09:41.925909+00:00",
+      "timestamp": "2026-06-27T22:22:34.590529+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3553,14 +3431,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "6c04ad0c81331da417fec957790bc65f3055d59e48d7eb560ab6015b386a211f",
+          "new_rules_hash": "11be1eea337e9de2ef1c520aca90fd228a42e2d120e7c58b9ddcc8d46891c62d",
           "new_sphere_log_hash": "ad876006feaa5b7e719d832afe02375af134b69f27424d3f97ca0549ef90946e",
-          "original_rules_hash": "6c04ad0c81331da417fec957790bc65f3055d59e48d7eb560ab6015b386a211f",
+          "original_rules_hash": "11be1eea337e9de2ef1c520aca90fd228a42e2d120e7c58b9ddcc8d46891c62d",
           "original_sphere_log_hash": "ad876006feaa5b7e719d832afe02375af134b69f27424d3f97ca0549ef90946e",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:22.641704+00:00"
+          "timestamp": "2026-06-27T22:24:34.291411+00:00"
         }
       },
       "game_name_from_filename": "sc2",
@@ -3568,22 +3446,22 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.44,
+        "processing_time_seconds": 8.39,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/sc2/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 1105217,
-        "size_mb": 1.05
+        "size_bytes": 1110577,
+        "size_mb": 1.06
       },
       "seed": "1",
       "seed_id": "AP_14089154938208861744",
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 60.77,
+        "processing_time_seconds": 55.05,
         "return_code": 0,
         "sphere_reached": 15.5,
         "success": true,
@@ -3591,7 +3469,7 @@
         "warning_count": 0
       },
       "template_filename": "Starcraft 2.yaml",
-      "timestamp": "2026-08-30T18:09:37.990483+00:00",
+      "timestamp": "2026-06-27T22:22:29.321111+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/sc2.py",
         "exporter_size": 29955,
@@ -3621,7 +3499,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:55.489345+00:00"
+          "timestamp": "2026-06-27T22:23:21.927068+00:00"
         }
       },
       "game_name_from_filename": "subnautica",
@@ -3629,7 +3507,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.6,
+        "processing_time_seconds": 4.16,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3644,7 +3522,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.94,
+        "processing_time_seconds": 9.81,
         "return_code": 0,
         "sphere_reached": 6.1,
         "success": true,
@@ -3652,7 +3530,7 @@
         "warning_count": 0
       },
       "template_filename": "Subnautica.yaml",
-      "timestamp": "2026-08-30T18:09:45.853489+00:00",
+      "timestamp": "2026-06-27T22:22:20.763809+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/subnautica.py",
         "exporter_size": 2205,
@@ -3682,7 +3560,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:21.741994+00:00"
+          "timestamp": "2026-06-27T22:23:26.848521+00:00"
         }
       },
       "game_name_from_filename": "sm64ex",
@@ -3690,7 +3568,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.76,
+        "processing_time_seconds": 4.03,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3705,7 +3583,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.04,
+        "processing_time_seconds": 5.79,
         "return_code": 0,
         "sphere_reached": 5.4,
         "success": true,
@@ -3713,7 +3591,7 @@
         "warning_count": 0
       },
       "template_filename": "Super Mario 64.yaml",
-      "timestamp": "2026-08-30T18:11:22.675959+00:00",
+      "timestamp": "2026-06-27T22:22:28.635589+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3743,7 +3621,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:20.210325+00:00"
+          "timestamp": "2026-06-27T22:24:40.720301+00:00"
         }
       },
       "game_name_from_filename": "marioland2",
@@ -3751,7 +3629,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.84,
+        "processing_time_seconds": 4.67,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3766,7 +3644,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 11.98,
+        "processing_time_seconds": 10.9,
         "return_code": 0,
         "sphere_reached": 10.1,
         "success": true,
@@ -3774,7 +3652,7 @@
         "warning_count": 0
       },
       "template_filename": "Super Mario Land 2.yaml",
-      "timestamp": "2026-08-30T18:11:11.080068+00:00",
+      "timestamp": "2026-06-27T22:22:23.142418+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/marioland2.py",
         "exporter_size": 98626,
@@ -3804,7 +3682,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:43.054812+00:00"
+          "timestamp": "2026-06-27T22:25:43.760845+00:00"
         }
       },
       "game_name_from_filename": "smw",
@@ -3812,7 +3690,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.4,
+        "processing_time_seconds": 5.39,
         "return_code": 0,
         "success": true,
         "warning_count": 3
@@ -3827,7 +3705,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.92,
+        "processing_time_seconds": 5.82,
         "return_code": 0,
         "sphere_reached": 8.2,
         "success": true,
@@ -3835,7 +3713,7 @@
         "warning_count": 0
       },
       "template_filename": "Super Mario World.yaml",
-      "timestamp": "2026-08-30T18:10:42.969355+00:00",
+      "timestamp": "2026-06-27T22:24:35.108314+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -3865,7 +3743,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:15.255501+00:00"
+          "timestamp": "2026-06-27T22:24:30.119782+00:00"
         }
       },
       "game_name_from_filename": "sm",
@@ -3873,7 +3751,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 8.91,
+        "processing_time_seconds": 8.76,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -3888,7 +3766,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 11.01,
+        "processing_time_seconds": 10.7,
         "return_code": 0,
         "sphere_reached": 8.3,
         "success": true,
@@ -3896,7 +3774,7 @@
         "warning_count": 0
       },
       "template_filename": "Super Metroid.yaml",
-      "timestamp": "2026-08-30T18:10:06.645848+00:00",
+      "timestamp": "2026-06-27T22:23:09.219484+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/sm.py",
         "exporter_size": 62416,
@@ -3919,14 +3797,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "dfcd4244c860ca6ab44867c7551f78ed0bc468196f6a3c87beb68fa547a0a1b4",
+          "new_rules_hash": "d778debcd10d70e47950c19a6c45977bb942b0446dba3d3f493cef9e96e44b7c",
           "new_sphere_log_hash": "19cae808c50fd789980f1120b63983801278da754016fc79211629ee00469fb3",
-          "original_rules_hash": "dfcd4244c860ca6ab44867c7551f78ed0bc468196f6a3c87beb68fa547a0a1b4",
+          "original_rules_hash": "d778debcd10d70e47950c19a6c45977bb942b0446dba3d3f493cef9e96e44b7c",
           "original_sphere_log_hash": "19cae808c50fd789980f1120b63983801278da754016fc79211629ee00469fb3",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:48.674985+00:00"
+          "timestamp": "2026-06-27T22:24:45.642160+00:00"
         }
       },
       "game_name_from_filename": "toem_original",
@@ -3934,14 +3812,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.26,
+        "processing_time_seconds": 3.87,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/toem_original/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 102041,
+        "size_bytes": 102121,
         "size_mb": 0.1
       },
       "seed": "1",
@@ -3949,7 +3827,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.98,
+        "processing_time_seconds": 5.8,
         "return_code": 0,
         "sphere_reached": 3.24,
         "success": true,
@@ -3957,7 +3835,7 @@
         "warning_count": 0
       },
       "template_filename": "TOEM original.yaml",
-      "timestamp": "2026-08-30T18:09:58.764576+00:00",
+      "timestamp": "2026-06-27T22:23:34.778883+00:00",
       "world_info": {
         "exporter_path": "exporter/games/unofficial/toem_original.py",
         "exporter_size": 624,
@@ -3980,14 +3858,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "68b7a112b0b47c5398fe198f8499895249b29edaf2cbad5dfd5785cf4923dd57",
+          "new_rules_hash": "27a9f589219cf611594d82f7738185284ade6dbc953ab2899dd1826404c06de7",
           "new_sphere_log_hash": "19cae808c50fd789980f1120b63983801278da754016fc79211629ee00469fb3",
-          "original_rules_hash": "68b7a112b0b47c5398fe198f8499895249b29edaf2cbad5dfd5785cf4923dd57",
+          "original_rules_hash": "27a9f589219cf611594d82f7738185284ade6dbc953ab2899dd1826404c06de7",
           "original_sphere_log_hash": "19cae808c50fd789980f1120b63983801278da754016fc79211629ee00469fb3",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:09.348483+00:00"
+          "timestamp": "2026-06-27T22:23:24.230128+00:00"
         }
       },
       "game_name_from_filename": "toem_rule_builder",
@@ -3995,14 +3873,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.4,
+        "processing_time_seconds": 3.79,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/toem_rule_builder/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 102085,
+        "size_bytes": 102165,
         "size_mb": 0.1
       },
       "seed": "1",
@@ -4010,7 +3888,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.0,
+        "processing_time_seconds": 5.82,
         "return_code": 0,
         "sphere_reached": 3.24,
         "success": true,
@@ -4018,7 +3896,7 @@
         "warning_count": 0
       },
       "template_filename": "TOEM rule builder.yaml",
-      "timestamp": "2026-08-30T18:10:15.697198+00:00",
+      "timestamp": "2026-06-27T22:22:25.677496+00:00",
       "world_info": {
         "exporter_path": "exporter/games/unofficial/toem_rule_builder.py",
         "exporter_size": 552,
@@ -4048,7 +3926,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:52.374769+00:00"
+          "timestamp": "2026-06-27T22:23:31.620310+00:00"
         }
       },
       "game_name_from_filename": "tunic",
@@ -4056,7 +3934,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 5.44,
+        "processing_time_seconds": 6.25,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -4071,7 +3949,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.64,
+        "processing_time_seconds": 10.85,
         "return_code": 0,
         "sphere_reached": 5.1,
         "success": true,
@@ -4079,7 +3957,7 @@
         "warning_count": 0
       },
       "template_filename": "TUNIC.yaml",
-      "timestamp": "2026-08-30T18:09:49.749065+00:00",
+      "timestamp": "2026-06-27T22:22:23.073220+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/tunic.py",
         "exporter_size": 3136,
@@ -4109,7 +3987,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:51.047626+00:00"
+          "timestamp": "2026-06-27T22:23:57.943882+00:00"
         }
       },
       "game_name_from_filename": "terraria",
@@ -4117,7 +3995,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.39,
+        "processing_time_seconds": 3.76,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -4132,7 +4010,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.93,
+        "processing_time_seconds": 9.81,
         "return_code": 0,
         "sphere_reached": 9.5,
         "success": true,
@@ -4140,7 +4018,7 @@
         "warning_count": 0
       },
       "template_filename": "Terraria.yaml",
-      "timestamp": "2026-08-30T18:09:55.928630+00:00",
+      "timestamp": "2026-06-27T22:22:50.363092+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/terraria.py",
         "exporter_size": 17270,
@@ -4170,7 +4048,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:26.166761+00:00"
+          "timestamp": "2026-06-27T22:24:39.375835+00:00"
         }
       },
       "game_name_from_filename": "tloz",
@@ -4178,7 +4056,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.49,
+        "processing_time_seconds": 5.12,
         "return_code": 0,
         "success": true,
         "warning_count": 3
@@ -4193,7 +4071,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.73,
+        "processing_time_seconds": 6.96,
         "return_code": 0,
         "sphere_reached": 10.1,
         "success": true,
@@ -4201,7 +4079,7 @@
         "warning_count": 0
       },
       "template_filename": "The Legend of Zelda.yaml",
-      "timestamp": "2026-08-30T18:10:46.146438+00:00",
+      "timestamp": "2026-06-27T22:23:36.029516+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -4224,14 +4102,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "a25c97dc7deefe886fbb210e2579bd04a9893b6684bb984db699030e66fc7dcb",
+          "new_rules_hash": "a3599641035e772092d77742eae7d281671ab2bfb676b7dcc69be3bc243981fd",
           "new_sphere_log_hash": "a1bc6f4f8f45a760dc175b49c1b2f73e41b624129897d766a3416c5853940a74",
-          "original_rules_hash": "a25c97dc7deefe886fbb210e2579bd04a9893b6684bb984db699030e66fc7dcb",
+          "original_rules_hash": "a3599641035e772092d77742eae7d281671ab2bfb676b7dcc69be3bc243981fd",
           "original_sphere_log_hash": "a1bc6f4f8f45a760dc175b49c1b2f73e41b624129897d766a3416c5853940a74",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:59.095189+00:00"
+          "timestamp": "2026-06-27T22:23:26.021262+00:00"
         }
       },
       "game_name_from_filename": "messenger",
@@ -4239,14 +4117,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.61,
+        "processing_time_seconds": 4.23,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/messenger/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 216035,
+        "size_bytes": 216038,
         "size_mb": 0.21
       },
       "seed": "1",
@@ -4254,7 +4132,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 9.14,
+        "processing_time_seconds": 9.05,
         "return_code": 0,
         "sphere_reached": 6.3,
         "success": true,
@@ -4262,7 +4140,7 @@
         "warning_count": 0
       },
       "template_filename": "The Messenger.yaml",
-      "timestamp": "2026-08-30T18:10:01.630196+00:00",
+      "timestamp": "2026-06-27T22:22:38.040230+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/messenger.py",
         "exporter_size": 15551,
@@ -4285,14 +4163,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "b881a0f6127893f8ef5403e0d55946c83b50eb7d7e4bbfad2d1a77b00d289e96",
+          "new_rules_hash": "7ba454637ba213b92c12dad0a2165caf81b35f1c8aedfa90f2e33feb1a192774",
           "new_sphere_log_hash": "17543bd414f95ddc5fcfac5878b81603b7f17f4f885bfc57e25ce0d3ca10771a",
-          "original_rules_hash": "b881a0f6127893f8ef5403e0d55946c83b50eb7d7e4bbfad2d1a77b00d289e96",
+          "original_rules_hash": "7ba454637ba213b92c12dad0a2165caf81b35f1c8aedfa90f2e33feb1a192774",
           "original_sphere_log_hash": "17543bd414f95ddc5fcfac5878b81603b7f17f4f885bfc57e25ce0d3ca10771a",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:28.015349+00:00"
+          "timestamp": "2026-06-27T22:23:33.169199+00:00"
         }
       },
       "game_name_from_filename": "tww",
@@ -4300,14 +4178,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 6.16,
+        "processing_time_seconds": 6.31,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/tww/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 256303,
+        "size_bytes": 256307,
         "size_mb": 0.24
       },
       "seed": "1",
@@ -4315,7 +4193,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 7.02,
+        "processing_time_seconds": 6.82,
         "return_code": 0,
         "sphere_reached": 18.1,
         "success": true,
@@ -4323,7 +4201,7 @@
         "warning_count": 0
       },
       "template_filename": "The Wind Waker.yaml",
-      "timestamp": "2026-08-30T18:11:34.765910+00:00",
+      "timestamp": "2026-06-27T22:22:41.718894+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/tww.py",
         "exporter_size": 7149,
@@ -4346,14 +4224,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "4febf18345e7290d60518f843407882e35ccf194250c56e89dd2af5ee42beca7",
+          "new_rules_hash": "7dd0ec90c09956a1d5aed63d69ca88faf9d1008cc0b226f3368439c945292cdb",
           "new_sphere_log_hash": "c017bc817456cf02a46c46cbf5a5d65d4e9c809c89bf64ec85cbaf81e67b6aa7",
-          "original_rules_hash": "4febf18345e7290d60518f843407882e35ccf194250c56e89dd2af5ee42beca7",
+          "original_rules_hash": "7dd0ec90c09956a1d5aed63d69ca88faf9d1008cc0b226f3368439c945292cdb",
           "original_sphere_log_hash": "c017bc817456cf02a46c46cbf5a5d65d4e9c809c89bf64ec85cbaf81e67b6aa7",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:12:24.320657+00:00"
+          "timestamp": "2026-06-27T22:24:45.990383+00:00"
         }
       },
       "game_name_from_filename": "witness",
@@ -4361,33 +4239,33 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.09,
+        "processing_time_seconds": 5.33,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/witness/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 425309,
-        "size_mb": 0.41
+        "size_bytes": 417772,
+        "size_mb": 0.4
       },
       "seed": "1",
       "seed_id": "AP_14089154938208861744",
       "spoiler_test": {
-        "error_count": 0,
-        "pass_fail": "passed",
-        "processing_time_seconds": 5.97,
-        "return_code": 0,
-        "sphere_reached": 8.1,
-        "success": true,
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 14.72,
+        "return_code": 1,
+        "sphere_reached": 0.1,
+        "success": false,
         "total_spheres": 8.1,
         "warning_count": 0
       },
       "template_filename": "The Witness.yaml",
-      "timestamp": "2026-08-30T18:11:29.134666+00:00",
+      "timestamp": "2026-06-27T22:23:34.149614+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/witness.py",
-        "exporter_size": 27507,
+        "exporter_size": 14910,
         "game_logic_path": null,
         "game_logic_size": 0,
         "game_name": "The Witness",
@@ -4407,14 +4285,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "d69961dd4221fd7642509b96d34a9aba937f008b8dbf7fb4e879e272a877d869",
+          "new_rules_hash": "2627fa1fb378ba5cb976c37e58380d7e55c6db47cc5f204b03ef776526e8091d",
           "new_sphere_log_hash": "6d4b9620affad4b85e7474fd12d514b741d95252524da8feba5aa855e8dbc697",
-          "original_rules_hash": "d69961dd4221fd7642509b96d34a9aba937f008b8dbf7fb4e879e272a877d869",
+          "original_rules_hash": "2627fa1fb378ba5cb976c37e58380d7e55c6db47cc5f204b03ef776526e8091d",
           "original_sphere_log_hash": "6d4b9620affad4b85e7474fd12d514b741d95252524da8feba5aa855e8dbc697",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:47.005323+00:00"
+          "timestamp": "2026-06-27T22:25:49.449930+00:00"
         }
       },
       "game_name_from_filename": "timespinner",
@@ -4422,14 +4300,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.99,
+        "processing_time_seconds": 5.47,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/timespinner/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 269385,
+        "size_bytes": 269393,
         "size_mb": 0.26
       },
       "seed": "1",
@@ -4437,7 +4315,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.86,
+        "processing_time_seconds": 5.82,
         "return_code": 0,
         "sphere_reached": 7.1,
         "success": true,
@@ -4445,7 +4323,7 @@
         "warning_count": 0
       },
       "template_filename": "Timespinner.yaml",
-      "timestamp": "2026-08-30T18:10:55.479947+00:00",
+      "timestamp": "2026-06-27T22:24:49.677132+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/timespinner.py",
         "exporter_size": 2258,
@@ -4475,7 +4353,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:18.851920+00:00"
+          "timestamp": "2026-06-27T22:24:34.033772+00:00"
         }
       },
       "game_name_from_filename": "undertale",
@@ -4483,7 +4361,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.6,
+        "processing_time_seconds": 3.91,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -4498,7 +4376,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.05,
+        "processing_time_seconds": 5.64,
         "return_code": 0,
         "sphere_reached": 4.3,
         "success": true,
@@ -4506,7 +4384,7 @@
         "warning_count": 0
       },
       "template_filename": "Undertale.yaml",
-      "timestamp": "2026-08-30T18:10:28.839876+00:00",
+      "timestamp": "2026-06-27T22:23:31.635469+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -4536,7 +4414,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:52.165943+00:00"
+          "timestamp": "2026-06-27T22:24:49.691739+00:00"
         }
       },
       "game_name_from_filename": "v6",
@@ -4544,7 +4422,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.33,
+        "processing_time_seconds": 3.87,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -4559,7 +4437,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.0,
+        "processing_time_seconds": 5.77,
         "return_code": 0,
         "sphere_reached": 2.4,
         "success": true,
@@ -4567,7 +4445,7 @@
         "warning_count": 0
       },
       "template_filename": "VVVVVV.yaml",
-      "timestamp": "2026-08-30T18:10:10.240058+00:00",
+      "timestamp": "2026-06-27T22:23:47.597752+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/v6.py",
         "exporter_size": 3868,
@@ -4597,7 +4475,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:11:12.726990+00:00"
+          "timestamp": "2026-06-27T22:23:28.235208+00:00"
         }
       },
       "game_name_from_filename": "wargroove",
@@ -4605,7 +4483,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 3.46,
+        "processing_time_seconds": 3.98,
         "return_code": 0,
         "success": true,
         "warning_count": 1
@@ -4620,7 +4498,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.01,
+        "processing_time_seconds": 5.82,
         "return_code": 0,
         "sphere_reached": 9.1,
         "success": true,
@@ -4628,7 +4506,7 @@
         "warning_count": 0
       },
       "template_filename": "Wargroove.yaml",
-      "timestamp": "2026-08-30T18:10:27.367613+00:00",
+      "timestamp": "2026-06-27T22:22:38.630715+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,
@@ -4658,7 +4536,7 @@
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:56.382110+00:00"
+          "timestamp": "2026-06-27T22:23:36.548513+00:00"
         }
       },
       "game_name_from_filename": "yoshisisland",
@@ -4666,7 +4544,7 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.13,
+        "processing_time_seconds": 4.85,
         "return_code": 0,
         "success": true,
         "warning_count": 3
@@ -4681,7 +4559,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 6.67,
+        "processing_time_seconds": 6.82,
         "return_code": 0,
         "sphere_reached": 12.4,
         "success": true,
@@ -4689,7 +4567,7 @@
         "warning_count": 0
       },
       "template_filename": "Yoshi's Island.yaml",
-      "timestamp": "2026-08-30T18:10:06.564159+00:00",
+      "timestamp": "2026-06-27T22:22:43.470829+00:00",
       "world_info": {
         "exporter_path": "exporter/games/official/yoshisisland.py",
         "exporter_size": 9413,
@@ -4712,14 +4590,14 @@
       },
       "consistency_tests": {
         "1": {
-          "new_rules_hash": "632e4831a99f55fced7af6d16f16a9dcad05fd2c8eeb08279981a4a52eb93a4a",
+          "new_rules_hash": "3010a9ec12408444745613eaab28792a34a54f992d46c8821e9a9301411ee40d",
           "new_sphere_log_hash": "21e18e3835641b6a7fef5e9c3c027688f72006e59c5b76ad3458d17ddb69bff1",
-          "original_rules_hash": "632e4831a99f55fced7af6d16f16a9dcad05fd2c8eeb08279981a4a52eb93a4a",
+          "original_rules_hash": "3010a9ec12408444745613eaab28792a34a54f992d46c8821e9a9301411ee40d",
           "original_sphere_log_hash": "21e18e3835641b6a7fef5e9c3c027688f72006e59c5b76ad3458d17ddb69bff1",
           "rules_identical": true,
           "seed": "1",
           "spoilers_identical": true,
-          "timestamp": "2026-08-30T18:10:54.675398+00:00"
+          "timestamp": "2026-06-27T22:24:02.289719+00:00"
         }
       },
       "game_name_from_filename": "shapez",
@@ -4727,14 +4605,14 @@
       "generation": {
         "error_count": 0,
         "error_type": null,
-        "processing_time_seconds": 4.0,
+        "processing_time_seconds": 4.53,
         "return_code": 0,
         "success": true,
         "warning_count": 1
       },
       "rules_file": {
         "path": "frontend/presets/shapez/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-        "size_bytes": 157523,
+        "size_bytes": 157547,
         "size_mb": 0.15
       },
       "seed": "1",
@@ -4742,7 +4620,7 @@
       "spoiler_test": {
         "error_count": 0,
         "pass_fail": "passed",
-        "processing_time_seconds": 5.92,
+        "processing_time_seconds": 5.83,
         "return_code": 0,
         "sphere_reached": 5.7,
         "success": true,
@@ -4750,7 +4628,7 @@
         "warning_count": 0
       },
       "template_filename": "shapez.yaml",
-      "timestamp": "2026-08-30T18:10:11.411936+00:00",
+      "timestamp": "2026-06-27T22:23:07.232879+00:00",
       "world_info": {
         "exporter_path": null,
         "exporter_size": 0,

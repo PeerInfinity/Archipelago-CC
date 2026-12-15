@@ -3,7 +3,7 @@
  * probe-seedling-r6-owl-prefix — ⛔⛔⛔ ATTRIBUTE THE TICK-23 DIVERGENCE.
  *
  * R6 slice 6g, the slice's first job. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §20.7 and §20.11.
+ * the R6 kickoff §20.7 and §20.11.
  *
  * ── WHAT THIS IS FOR ──────────────────────────────────────────────────
  *
@@ -66,6 +66,7 @@ import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { headlessWebgpuArgs } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
@@ -85,8 +86,9 @@ takeBoxLockOrExit({ name: 'probe-seedling-r6-owl-prefix.mjs', kind: 'browser' })
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
-const PAGE_URL = 'http://localhost:8000/frontend/modules/flashPanel/wasm/'
-    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c'}/game.html`;
+// `SEEDLING_PORT` moves the server, as in the differential and the campaign pipeline.
+const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}/frontend/modules/flashPanel/wasm/`
+    + `${process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h'}/game.html`;
 
 const outArg = process.argv.indexOf('--out');
 const OUT = outArg >= 0
@@ -194,11 +196,7 @@ function modelPrefix(ticks, inputs) {
 }
 
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu', '--enable-features=Vulkan',
-        '--use-angle=swiftshader', '--use-vulkan=swiftshader',
-        '--enable-features=WebAssemblyExperimentalJSPI',
-    ],
+    args: headlessWebgpuArgs({ enableFeatures: ['WebAssemblyExperimentalJSPI'] }),
 });
 
 /** One run of one arm. */
@@ -246,8 +244,17 @@ async function runArm(ticks, inputs) {
 
         let st = null;
         const DEADLINE = Date.now() + 30 * 60 * 1000;
+        // ⛔ Status and mobiles in ONE JS turn, so both describe the same frame
+        // (two awaited calls let a frame land between them — measured on the
+        // sibling `probe-seedling-r6-owl-rng.mjs`, seedling-wasm-leak L4).
+        let mobRaw = null;
         for (;;) {
-            st = await botJson('botStatus');
+            const pair = await page.evaluate(() => {
+                const g = window.__swfBridge.game;
+                return { st: String(g.botStatus()), mob: String(g.botMobiles()) };
+            });
+            st = JSON.parse(pair.st);
+            mobRaw = pair.mob;
             if (st.finished) break;
             if (Date.now() > DEADLINE) {
                 throw new Error(`deadline at tick ${st.tick}/${st.tick_count}, `
@@ -255,7 +262,7 @@ async function runArm(ticks, inputs) {
             }
             await page.waitForTimeout(60);
         }
-        const mob = await botJson('botMobiles');
+        const mob = JSON.parse(mobRaw);
         const drained = await botJson('botDrain');
         return { status: st, mobiles: mob, stream: drained };
     } finally {

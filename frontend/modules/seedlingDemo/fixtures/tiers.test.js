@@ -149,8 +149,12 @@ describe('the roster categories (⚖ 70)', () => {
         // single-room pickups no route produces. This row is the pin that
         // makes a change to a route fixture visible.
         expect(cats['map-walk'].length).toBe(21);
-        expect(cats.campaign.length).toBe(26);
-        expect(cats.mechanic.length).toBe(roster.length - 47);
+        // ⛓ swim U13: campaign 30 → 31 with `r9-solve-13-v2` (the chain's 22nd segment).
+        // ⛓ swim U14: 31 → 35 with route steps 23–26 (the chain's 23rd–26th segments).
+        // ⛓ swim U15: 35 → 39 with route steps 27–30 (the chain's 27th–30th segments).
+        expect(cats.campaign.length).toBe(39);
+        // ⛓ swim U15: − 60 (campaign 39 + map-walk 21).
+        expect(cats.mechanic.length).toBe(roster.length - 60);
     });
 
     it('`campaign` is CHAIN-CLOSED — every tape a chain owns, headlines included', () => {

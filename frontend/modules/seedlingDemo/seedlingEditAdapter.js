@@ -2,7 +2,7 @@
  * seedlingDemo/seedlingEditAdapter — **SEEDLING, AS AN `editCore` ADAPTER, AND
  * THE FIRST SUBSTRATE THAT RESOLVES ITS OWN `base`.**
  *
- * EDITOR v3, slice B (`NewDocs/plans/seedling-editor-v3.md` §7.2, §3.2). A1
+ * EDITOR v3, slice B (the EDITOR v3 plan §7.2, §3.2). A1
  * shipped the core with the maze as its only adapter and left Seedling's
  * `watchEdit.js` untouched (§9.8 residue). This is the wrapper, and it is as
  * thin as the maze's for the same reason: the core already carries both of
@@ -138,6 +138,31 @@ export function seedlingWriteOps(desc, tx, ty) {
             }
         }
     }
+    return out;
+}
+
+/**
+ * ⛓⛓ **THE OPS THAT EMPTY A CELL** — `editCore`'s optional `clearOps` (Seedling
+ * editor E1): what a REPLACE paste, a CLEAR and a MOVE's cut are made of.
+ *
+ * `fields` is a subset of the descriptor's `['tile', 'cliff', 'entities']`
+ * (`null`: all three). A tile layer is `erase`d; the bodies are `remove`d
+ * LAST-FIRST, with no `which`, so each op takes the body that is last at that
+ * moment — the spelling every recorded `remove` already uses.
+ *
+ * ⛔ IT CLEARS ONLY WHAT IS THERE, and a tile the INCOMING descriptor is about
+ * to overwrite is not erased first (a paint replaces it anyway, and an erase
+ * that a paint immediately undoes is noise in a payload a person reads).
+ */
+export function seedlingClearOps(record, tx, ty, { fields = null, incoming = null } = {}) {
+    const want = (f) => fields === null || fields.includes(f);
+    const cell = readSeedlingCell(record, tx, ty);
+    const out = [];
+    if (want('tile') && cell.tile && !incoming?.tile) out.push({ op: 'erase', tx, ty });
+    if (want('cliff') && cell.cliff && !incoming?.cliff) {
+        out.push({ op: 'erase', tx, ty, layer: 'cliffsides' });
+    }
+    if (want('entities')) for (let i = 0; i < cell.entities.length; i += 1) out.push({ op: 'remove', tx, ty });
     return out;
 }
 
@@ -411,6 +436,7 @@ export function createSeedlingEditAdapter({
         bounds: (record) => ({ w: record.width, h: record.height }),
         readCell: readSeedlingCell,
         writeOps: seedlingWriteOps,
+        clearOps: seedlingClearOps,
         /**
          * ⛓⛓⛓ §3.2's FOUR KINDS — two resolved here, two refused BY NAME.
          *

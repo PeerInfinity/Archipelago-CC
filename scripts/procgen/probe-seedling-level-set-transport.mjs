@@ -6,7 +6,7 @@
  *
  * ── WHAT THIS IS FOR ──────────────────────────────────────────────────
  *
- * Phase 3 put four seams into the AS3 (~/CC/seedling, branch `bot`): the parse
+ * Phase 3 put four seams into the AS3 (the seedling fork, branch `bot`): the parse
  * split, the level table behind a MOUNTED SET, `botLoadLevels`, and four
  * level-id bounds checks. None of it can be believed from the source — the
  * artifact is a SWFRecomp AVM2 recompile, and every claim about it has to be
@@ -64,8 +64,15 @@
  * this row automatically: it drives Windows Chrome through `py.exe`, which a
  * Linux CI runner does not have.
  *
- * ⇒ the default is `seedling_bot_ap_p4c`, on which every arm passes, and
- * `seedling_bot_ap_phase3` is retired from the submodule. The CONTROL is what
+ * ⇒ the default became `seedling_bot_ap_p4c`, on which every arm passes, and
+ * `seedling_bot_ap_phase3` retired from the submodule. ⛓ **AND IT IS
+ * `seedling_bot_ap_p4d` SINCE EDITOR INTEGRATION SLICE P2** (⚖ user,
+ * 2026-08-30) — p4d is p4c plus `Pickups/APItem.as` and the two report seams,
+ * and the 149-tape byte-inert sweep (plan §17.4.6: 3,607 rows, 0 FAIL on p4d,
+ * `--win`) is the measurement that says the transport reads the same on it.
+ * ⛓ And the current default (`seedling_bot_ap_p4h` since P2; the chain since R9 SLICE DEF, ⚖ user, 2026-09-27) — p4d
+ * plus `hold` and `tag`, licensed by the CI full tier on p4e (run 36350758799).
+ * The table above is the 2026-08-19 reading and is NOT restated for p4d or p4e. The CONTROL is what
  * still makes this a claim rather than a description, and it still refuses:
  * an older build fails twelve arms including the positive control.
  *
@@ -99,18 +106,20 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { seedlingSource } from './seedlingSource.js';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'probe-seedling-level-set-transport.mjs', kind: 'windows' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
-const SEEDLING = process.env.SEEDLING_SRC || join(process.env.HOME, 'CC', 'seedling');
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+/** Arms 4-5 read the fork's OEL tree in the `vendor/seedling` submodule, and SKIP by name when it is not initialised. */
+const SEEDLING = seedlingSource(null);
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
-// The Windows side. Same staging rules as verify-seedling-bot-differential.mjs:
+// The Windows side. Same staging rules as check-seedling-bot-differential.mjs:
 // py.exe cannot take Linux paths, so the driver and both JSON files live in
 // C:\playwright\ (= /mnt/c/playwright/).
 const WIN_WSL = '/mnt/c/playwright';
@@ -179,6 +188,7 @@ const rosterSteps = (level) => ([
 
 /** The real vanilla 116, with each room's OEL read from the AS3 tree as TEXT. */
 function realVanillaSetAsXml() {
+    if (!SEEDLING) return null;
     const assets = join(SEEDLING, 'assets');
     if (!existsSync(assets)) return null;
     let bytes = 0;
@@ -391,7 +401,7 @@ for (const c of CONFORMANCE.cases) {
 
 // ── 4 + 5. the real 116 rooms, and the swap ──────────────────────────────────
 if (real == null) {
-    console.log(`\nSKIP arms 4-5: no OEL tree at ${join(SEEDLING, 'assets')}`);
+    console.log(`\nSKIP arms 4-5: ${SEEDLING ? `no OEL tree at ${join(SEEDLING, 'assets')}` : 'the vendor/seedling submodule is not initialised'}`);
 } else {
     console.log(`\n  the real set: 116 rooms, ${real.bytes} B of OEL, `
         + `${realPlan.chunks.length} chunks (<=${MAX_ROOMS_PER_CHUNK} rooms/chunk), `

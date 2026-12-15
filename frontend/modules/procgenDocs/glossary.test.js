@@ -150,13 +150,42 @@ describe('the glossary as data', () => {
      * generator for. Folding them would make "a chamber" ambiguous in exactly
      * the table this glossary exists to disambiguate.
      */
-    it('holds 159 entries — 149 + arc-5 slices 1/3/4/5\'s two + one + two + two, '
-        + '6b\'s `density-block`, R9 slice 1\'s `element-subset` and R9 slice 2\'s '
-        + '`window`, and every one is filed',
+    /**
+     * ⛓⛓ **159 → 164 — THE EDITOR CATALOGUE SLICE SPENDS FIVE**, and the
+     * licence is the demo catalogue's own rule: *every slug an entry names must
+     * exist here or the page renders a dead literal*. The five editor entries
+     * (`edit-arm`, `edit-room-flags`, `edit-base-refused`, `edit-vanilla-set`,
+     * `edit-handover`) needed vocabulary EDITOR v3 shipped and this file had
+     * never been given — `edit-arm`, `base`, `edit-op`, `level-set`,
+     * `room-flag`. ⛔ `base` and `edit-op` are `procgenCore/editCore.js`'s and
+     * are true of the MAZE editor too; they are filed ONCE with a detail that
+     * says so, rather than twice per substrate.
+     *
+     * ⛓⛓ **166 — MAZE SLICE S2b SPENDS TWO**, and says whose licence: ⚖ the
+     * user's own ask for *"a manual mode, like the Seedling lab page"*. `walk`
+     * is the DOCUMENT the arm produces (a reader who meets one in a download
+     * needs to know it is the loops recording envelope, not a new format) and
+     * `witness` is the word that keeps a hand walk from being read as a
+     * CERTIFICATION — the one thing ⚖ §3.8 forbids, and an alias buried in
+     * `certification`'s list would say the opposite of what it means.
+     */
+    /**
+     * ⛓⛓ **167 — CONTENT SETS TILE-3 SPENDS ONE**, `content-pack`, and the
+     * licence is the URL grammar's own rule: *every URL parameter names at least
+     * one glossary term, and every term it names exists*. The maze lab's new
+     * `?packs=` names content packs, and no entry defined one (`content-source`
+     * is a game that brings its own areas, a different thing).
+     */
+    // ⛓ THE HEAD COUNT IS INTERPOLATED (`lint-gate-labels`); the number the row
+    //   ASSERTS is the typed pin below, which is the input this row chose.
+    it(`holds ${TERMS.length} entries — 149 + arc-5 slices 1/3/4/5's two + one `
+        + '+ two + two, 6b\'s `density-block`, R9 slice 1\'s `element-subset`, '
+        + 'R9 slice 2\'s `window`, the editor catalogue\'s five and maze slice '
+        + 'S2b\'s two, TILE-3\'s `content-pack`, and every one is filed',
     () => {
-        expect(TERMS).toHaveLength(159);
+        expect(TERMS).toHaveLength(167);
         expect(TERMS.length).toBeGreaterThanOrEqual(80);
-        expect(TERMS.length).toBeLessThanOrEqual(159);
+        expect(TERMS.length).toBeLessThanOrEqual(167);
         expect(TERMS.filter((e) => !AREA_IDS.includes(e.area))).toHaveLength(0);
     });
 

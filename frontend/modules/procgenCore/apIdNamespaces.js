@@ -12,7 +12,7 @@
 // configs, and fails naming any value that is not a row here.
 //
 // ⛓ WHY IDS MAY NOT MOVE. `LOCATION_ID_BASE = 1000` is pinned by 29 preset
-// byte-identity dumps; `30000000` by `verify-seedling-atlas-preset.mjs` and by
+// byte-identity dumps; `30000000` by `check-seedling-atlas-preset.mjs` and by
 // `regionAtlasCompiler.test.js` (symbolically, so that test would follow a
 // move — the DUMPS are what would not); `20000000` by the committed
 // `worlds/seedling` presets. Nothing here changes a base. `pinnedBy` on each
@@ -61,7 +61,7 @@ export const AP_ID_NAMESPACES = Object.freeze([
         itemBase: 1,
         owner: 'procgenPipelineEngine.buildRulesJson — a running counter in region-iteration order',
         declaredAt: 'frontend/modules/procgenPipeline/procgenPipelineEngine.js:2182-2183',
-        pinnedBy: '29 preset byte-identity dumps (dump-topdown-byteidentity.mjs, dump-spiral-byteidentity.mjs, verify-topdown-steps.mjs)',
+        pinnedBy: '29 preset byte-identity dumps (dump-topdown-byteidentity.mjs, check-spiral-byteidentity.mjs, check-topdown-steps.mjs)',
         note: 'The ONLY row whose two bases share a decade; harmless, see the docblock on separate id spaces.',
     }),
     Object.freeze({
@@ -70,7 +70,7 @@ export const AP_ID_NAMESPACES = Object.freeze([
         itemBase: 30000000,
         owner: 'regionAtlasCompiler.compileRegionAtlas — base + index in SORTED NAME order (allocateIdsBySortedName)',
         declaredAt: 'frontend/modules/procgenPipeline/regionAtlasCompiler.js:74-75',
-        pinnedBy: 'verify-seedling-atlas-preset.mjs; regionAtlasCompiler.test.js:150-152 (symbolic — it would FOLLOW a move, the preset would not)',
+        pinnedBy: 'check-seedling-atlas-preset.mjs; regionAtlasCompiler.test.js:150-152 (symbolic — it would FOLLOW a move, the preset would not)',
     }),
     Object.freeze({
         name: 'flashpanel-seedling',
@@ -87,6 +87,15 @@ export const AP_ID_NAMESPACES = Object.freeze([
         owner: 'flashPanel per-game engine binding (`ap_id_offset`)',
         declaredAt: 'frontend/modules/flashPanel/games/robotkitty.json:6',
         pinnedBy: 'nothing yet — no committed robotkitty preset',
+    }),
+    Object.freeze({
+        name: 'action-nodes',
+        locationBase: 40000000,
+        itemBase: 40000000,
+        owner: 'actionNodes/actionGraphCompiler.compileActionGraph — base + index in SORTED NAME order (allocateIdsBySortedName)',
+        declaredAt: 'frontend/modules/procgenCore/apIdNamespaces.js:93 (this row; the compiler reads it by name)',
+        pinnedBy: 'the committed frontend/presets/action_nodes_example preset (action-nodes-compile.mjs --check); actionGraphCompiler.test.js',
+        note: 'Ten million clear of region-atlas (30000000) and of the flashpanel rows, so no two rows share a space.',
     }),
     Object.freeze({
         name: 'apcalc-world',

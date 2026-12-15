@@ -8,6 +8,7 @@ import {
     R8_NORMALIZE_LIVE_BATCH, assertBatchSitesCoverSource, assertPlannerLivePartition,
     assertBatchIsModelSide,
     R8_ENEMY_BRIDGE, assertBridgeExposureIsMeasured, assertBridgeRosterMatchesScope,
+    declaredBridgedClasses, declaredExposedRows,
     assertSteppedContactPartition,
     R8_STRATEGY_EXECUTORS, assertShovePostConditionKind,
     assertExecutorParametersAreDerived, assertEscalationIsOrdered,
@@ -23,6 +24,7 @@ import {
     contactPricing,
 } from './combat.js';
 import { MODELLED_ENEMY_CLASSES } from './spinner.js';
+import { withKillLockBodies } from './killLockBodies.js';
 import { atlasLevelSource } from './levelSource.js';
 import {
     LIVE_GEOMETRY_KEYS, ROLES, assertNormalizedLiveOpts, isNormalizedLiveOpts,
@@ -41,6 +43,7 @@ import { dangerVolumes } from './dangerMap.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
 import { KILL_LOCK_TSET } from './combat.js';
 import { applyFriction, DEFAULT_FRICTION } from './playerPhysicsV1.js';
+import { withContactFidelity } from './contactFidelity.js';
 
 /** This file's own directory — the banked fixtures are read relative to it. */
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -110,7 +113,9 @@ describe('R8_NORMALIZE_LIVE_BATCH — the prediction, stated first', () => {
         const r = assertPlannerLivePartition();
         expect(r.total).toBe(LIVE_GEOMETRY_KEYS.length);
         expect(r.forwarded).toBe(8);
-        expect(r.dropped).toBe(6);
+        // ⛓ fidelity BEAMTOWER D1: 6 → 7, `beamTowers` (the planner reads a tower's placement; the run's sweep the drift).
+        // ⛓ seedling-fidelity-bosskills D2: 7 → 8, `lavaBosses` (the planner reads the King of Fire's placement).
+        expect(r.dropped).toBe(8);
     });
 
     /**
@@ -168,7 +173,9 @@ describe('R8_NORMALIZE_LIVE_BATCH — the prediction, stated first', () => {
         // separates "supplied" from "filled in by the brand" is that the
         // builder reads it OFF THE RUN — so the run is given a sentinel and
         // the families that carry it out are the ones really supplied.
-        const run = Object.fromEntries(LIVE_GEOMETRY_KEYS.map((k) => [k, `RUN:${k}`]));
+        const fields = Object.fromEntries(LIVE_GEOMETRY_KEYS.map((k) => [k, `RUN:${k}`]));
+        // ⛓ ENGINE-PREP C3: the builder reads entity families through the one query
+        const run = { ...fields, entities: (family) => fields[family] };
         const built = livePerVisitOpts(run);
         const supplied = LIVE_GEOMETRY_KEYS.filter((k) => built[k] === `RUN:${k}`);
         const suppliedAndDropped = supplied.filter((k) => p.dropped.includes(k)).sort();
@@ -250,7 +257,8 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
      * from the tapes and their own recorded streams on every run.
      */
     it('re-derives the exposed set from the committed roster and its recorded streams', () => {
-        const out = assertBridgeExposureIsMeasured(realExposureIo());
+        // ⛓ K2PREP D1: the pins below are the K2-OFF set, asked explicitly (the K2-ON set is the next row).
+        const out = withKillLockBodies({ lavaRunnerLive: false }, () => assertBridgeExposureIsMeasured(realExposureIo()));
         // ⛓ FIVE PREDICTED + ONE AUTHORED. The prediction's own list is
         // asserted UNCHANGED beside the union, because a prediction edited
         // after its measurement is not a prediction.
@@ -301,6 +309,9 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             // ⛓ R9 slice L15: the L15 crossing, exposed at its L16 ARRIVAL
             // (seven bobs, entered on the last tick and never walked).
             'r9-solve-15',
+            // ⛓⛓⛓ R9 slice L16: the L16 crossing — the first campaign segment that
+            // WALKS a bridged trap room (the roster stepped, seven bobs chasing).
+            'r9-solve-16',
             // ⛓⛓⛓ R9 slice 12c: the dash RECT's driven witness — the SEVENTH
             // slice running that this guard has named the slice's own addition
             // by name (trap 89), on the first unfiltered run after the tape
@@ -319,6 +330,91 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             // treatment would be declaring the pair's difference rather than
             // its exposure.
             'r9-l6-harmless-press', 'r9-l6-harmless-control',
+            // ⛓⛓⛓ U7-swim: the puncher's witnesses, declared in the commit that
+            // wrote them — the first exposed tapes whose bridged body is not a bob.
+            'u7-puncher-punch', 'u7-puncher-kill',
+            // ⛓⛓⛓ U9-swim: the shield-bump witnesses, declared in the commit that
+            // wrote them.
+            'u9-shield-bob-shove', 'u9-shield-puncher', 'u9-shield-bob-standing',
+            // ⛓⛓⛓ U10-swim: the forecast-priced punch's witness and its control.
+            'u10-puncher-dwell', 'u10-puncher-dwell-refused',
+            // ⛓⛓⛓ U11-swim: the facing-in-the-i-frame witnesses and the dark shield's.
+            'u11-facing-knockback', 'u11-facing-puncher',
+            'u11-dark-shield-bob', 'u11-dark-shield-puncher',
+            // ⛓⛓⛓ U12-swim: `Pull.update`'s witnesses, in the puncher's room.
+            'u12-pull-carry', 'u12-pull-cross',
+            // ⛓⛓⛓ R1-swim: the dark suit's witnesses, and the dark stuff's kills.
+            'r1-dark-suit-bob', 'r1-dark-suit-kill', 'r1-dark-shield-kill',
+            // ⛓⛓⛓ U14-swim: the campaign through L12 and L22, declared before the
+            // roster measured them (two at their arrival only).
+            'r9-solve-0-v3', 'r9-solve-12', 'r9-solve-21', 'r9-solve-22',
+            // ⛓⛓⛓ R2-swim D1: the wallflyer's two witnesses, in L22.
+            'r2-wallflyer-contact', 'r2-wallflyer-suit',
+            // ⛓⛓⛓ R2-swim D3(c): the terrain death's kill lock, in L5.
+            'r2-terrain-killlock',
+            // ⛓⛓⛓ R4-swim D2: the bobs beside the IceTurret, in L40.
+            'r4-iceturret-bobs',
+            // ⛓⛓⛓ Seedling fidelity F1: L5's kill lock on the removal, and the
+            // open-lock arrival's walk to its refusal, in L5.
+            'f1-l5-lock-removal', 'f1-l5-open-lock-bait',
+            // ⛓⛓⛓ Seedling fidelity F6 (I01): L17 booted in the chain-end state.
+            'f6-l17-reentry',
+            // ⛓⛓⛓ Seedling fidelity F7 (D-A): L16 re-entered with its rope pulled.
+            'f7-l16-reentry', 'f7-l16-walkin',
+            // ⛓⛓⛓ Seedling fidelity BURN: route step 93's plan, ending on L12's arrival.
+            'burn-l24-reach-exit',
+            // ⛓⛓⛓ Seedling fidelity SLOTS: the same leg four ways, each ending on L12's arrival.
+            'slots-l24-fire-first', 'slots-l24-burn-fire-first', 'slots-l24-burn-cut-80', 'slots-l24-burn-cut-110',
+            'slots-l24-burn-fencepost',
+            // ⛓⛓⛓ Seedling fidelity PROXIMITY's witnesses (L29 → L22; the L40 turret pair).
+            'prox-l29-key-return', 'prox-l40-turret-volley', 'prox-l40-turret-contact',
+            // ⛓⛓⛓ Seedling fidelity L14: the swordless crossing, in L14.
+            'l14-swordless-detour',
+            // ⛓⛓⛓ Seedling fidelity CANCROSS: the oracle's door-built L16 witness.
+            'cancross-l16-sword-none',
+            // ⛓⛓⛓ Seedling fidelity DASH: the L16 `all` plan under the game's dash window.
+            'dash-l16-sword-all',
+            // ⛓⛓⛓ Seedling fidelity RETURN: L15 from L16 (walk-in), and the Conch crossing to L14.
+            'return-l15-walkin', 'return-l15-conch',
+            // ⛓⛓⛓ Seedling fidelity ROBUST's D2 / D3 witnesses.
+            'robust-l16-sword-idle1', 'robust-l16-l18-sword-conch',
+            // ⛓⛓⛓ Seedling fidelity STANCE: the keylock control, ending on L53's arrival.
+            'stance-l48-keylock-south',
+            // ⛓⛓⛓ Seedling fidelity BOBSOLDIER: the four L30 crossers the guard named, then the two witnesses.
+            // ⛓ fidelity APFLIP: `r9-solve-32` and `swim-u5-bobboss-encounter` end in L32 now (no Fire, no pit).
+            'r9-solve-30', 'r9-solve-31',
+            // ⛓ KILLLOCK K1 at the wave-8 harvest: the three jellyfish-room tapes the guard named.
+            'axe-l61-reach-l63', 'burn-l44-reach-exit', 'ladder2-l104-beam',
+            'bobsoldier-sword', 'bobsoldier-kill', 'bobsoldier-corpse',
+            // ⛓⛓⛓ Seedling fidelity GHOSTSWORD: the enemy witness, in L30.
+            'ghostsword-l30-bobsoldier',
+            // ⛓⛓⛓ Seedling fidelity BOBSOLDIER2: the kill arm's stance, before and after, in L30.
+            'bobsoldier2-l30-dash-stance', 'bobsoldier2-l30-torch',
+            // ⛓⛓⛓ Seedling fidelity L30KEYLOCK: the keylock beside the BobSoldier, before and after, in L30.
+            'l30keylock-pit224-before', 'l30keylock-pit224', 'l30keylock-pit240',
+            // ⛓⛓⛓ Seedling fidelity WALLFLYER: the two kill witnesses and the shield-bump witness, in L22.
+            'wallflyer-kill', 'wallflyer-kill-flight', 'wallflyer-shield-bump',
+            // ⛓ Seedling fidelity CRUSHER: the round-trip witness ends on its L40 arrival.
+            'crusher-l42-round-trip',
+            // ⛓ Seedling fidelity ENCOUNTERS: the two L32 witnesses ended in L30 — ⛓ APFLIP: `enc-l32-fallen-door`
+            // ends in L32 now and `enc-l32-fire-return` is retired.
+            // ⛓ fidelity APFLIP D3: the Witch's three R4 witnesses (L12), the two L32 → L30 pits, the Totem's L40 stairs.
+            'apb-l32-both-reported', 'apb-l32-fresh-fire-held',
+            'apb-l12-witch-slot-held', 'apb-l12-witch-server-sword', 'apb-l12-witch-reported',
+            'apb-l43-totem-no-parts',
+            // ⛓ Seedling fidelity ENCOUNTERS D3: the Witch witness, in L12 (a puncher room).
+            'enc-l12-witch',
+            // ⛓ Seedling fidelity PUSHBLOCK: the two L65 spear-thrust witnesses (a bob room).
+            'pushblock-l65-reach-l63', 'pushblock-l65-reach-l68',
+            // ⛓ Seedling fidelity ENCOUNTERS2 D2: the live-arrival witness ended in L30 too — ⛓ APFLIP: in L32 now.
+            // ⛓ Seedling fidelity L12KEYLINE: the way round the sealed lock, in L12 (a puncher room).
+            'l12keyline-134-round',
+            // ⛓ Seedling fidelity L40REREC: the two L40BUTTON witnesses retire `noDamage` (re-recorded damage on, L40).
+            'l40button-l41-part0', 'l40button-l42-part0',
+            // ⛓ Seedling fidelity L100: the rock door's 8 px stance, booted in the sliver (L100's jellyfish and flyer).
+            'l100-sliver-rock',
+            // ⛓ Seedling fidelity LIGHTPOLE: L101's in-room pole, lit through the wall (L101's flyers).
+            'lightpole-l101-ghost', 'lightpole-l101-spear',
         ]);
         // ⛓ 13 -> 11 -> 12 -> 13 -> 12 -> 13: `r7-act2-3` and `r7-act2-4` are
         // off the roster, so the measurement cannot find them; slice 12's
@@ -331,15 +427,111 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
         // ⛓ R9 slice 12c‴ takes it to 15 — the witness pair is TWO tapes in
         // one bridged room, declared up front rather than found by this check.
         // ⛓ R9 slice L15 takes it to 16 — the L15 crossing, exposed at its L16
-        // arrival.
-        expect(out.exposed).toBe(16);
+        // arrival. ⛓ R9 slice L16 takes it to 17 — the L16 crossing itself.
+        // ⛓ U7-swim takes it to 19 — the puncher's punch and kill witnesses in L12.
+        // ⛓ U9-swim + U10-swim take it to 24 — the three shield-bump witnesses and the dwell witness + its control.
+        // ⛓ U11-swim takes it to 28 — the two facing witnesses and the two dark-shield
+        // witnesses (L4, L12 each).
+        // ⛓ U12-swim takes it to 30 — `u12-pull-carry` and `u12-pull-cross`, in L12.
+        // ⛓ R1-swim takes it to 31 — `r1-dark-suit-bob`, in L4 — and to 33 with
+        // `r1-dark-suit-kill` (L4) and `r1-dark-shield-kill` (L22).
+        // ⛓ U14-swim takes it to 37 — four campaign segments in L12 and L22.
+        // ⛓ R2-swim D1 takes it to 39 — `r2-wallflyer-contact` and `-suit`, in L22 —
+        // and D3(c) to 40 with `r2-terrain-killlock` (L5).
+        // ⛓ R4-swim D2 takes it to 41 — `r4-iceturret-bobs`, in L40.
+        // ⛓ Seedling fidelity F1 takes it to 43 — `f1-l5-lock-removal` and
+        // `f1-l5-open-lock-bait`, in L5.
+        // ⛓ Seedling fidelity F6 takes it to 44 — `f6-l17-reentry`, in L17.
+        // ⛓ Seedling fidelity F7 takes it to 46 — `f7-l16-reentry` (L16) and
+        // `f7-l16-walkin` (L17 → L16).
+        // ⛓ Seedling fidelity BURN takes it to 47 — `burn-l24-reach-exit` (L24 → L12).
+        // ⛓ Seedling fidelity L14 takes it to 48 — `l14-swordless-detour`, in L14.
+        // ⛓ Seedling fidelity CANCROSS takes it to 49 — `cancross-l16-sword-none` (L16 → L17).
+        // ⛓ Seedling fidelity RETURN adds two — `return-l15-walkin` (L16 → L15) and `return-l15-conch` (L15 → L14).
+        // ⛓ Seedling fidelity DASH's `dash-l16-sword-all` (L16 → L17) makes it 52.
+        // ⛓ Seedling fidelity ROBUST adds two — `robust-l16-sword-idle1` (L16 → L17), `robust-l16-l18-sword-conch` (L16).
+        // ⛓ Seedling fidelity SLOTS adds five — `slots-l24-fire-first`, `slots-l24-burn-fire-first`,
+        // `slots-l24-burn-cut-80`, `slots-l24-burn-cut-110`, `slots-l24-burn-fencepost` (L24 → L12).
+        // ⛓ Seedling fidelity PROXIMITY adds three — `prox-l29-key-return` (L29 → L22), `prox-l40-turret-volley` and `prox-l40-turret-contact` (L40).
+        // ⛓ Seedling fidelity STANCE adds one — `stance-l48-keylock-south` (L48 → L53).
+        // ⛓ Seedling fidelity BOBSOLDIER adds six (70 with STANCE) — the L30 crossers `r9-solve-30/31/32` and
+        // `swim-u5-bobboss-encounter` (never inside the leash), and `bobsoldier-sword` / `-kill` / `-corpse`.
+        // ⛓ KILLLOCK K1 at the wave-8 harvest adds three — `axe-l61-reach-l63`, `burn-l44-reach-exit`,
+        // `ladder2-l104-beam` (jellyfish rooms).
+        // ⛓ Seedling fidelity GHOSTSWORD adds one — `ghostsword-l30-bobsoldier` (L30); its two L3 witnesses enter no
+        // bridged room.
+        // ⛓ Seedling fidelity WALLFLYER adds three (77 with GHOSTSWORD) — `wallflyer-kill`, `wallflyer-kill-flight`,
+        // `wallflyer-shield-bump` (L22).
+        // ⛓ Seedling fidelity CRUSHER adds one (78) — `crusher-l42-round-trip` (its last tick is the L40 arrival).
+        // ⛓ Seedling fidelity BOBSOLDIER2 adds two (80) — `bobsoldier2-l30-dash-stance`, `bobsoldier2-l30-torch` (L30).
+        // ⛓ Seedling fidelity ENCOUNTERS adds two (82) — `enc-l32-fallen-door`, `enc-l32-fire-return` (their L30 falls).
+        // ⛓ ENCOUNTERS D3 adds one (83) — `enc-l12-witch` (L12).
+        // ⛓ Seedling fidelity PUSHBLOCK adds two (85) — `pushblock-l65-reach-l63`, `pushblock-l65-reach-l68` (L65).
+        // ⛓ ENCOUNTERS2 D2 adds one (86) — `enc-l32-live-arrival` (its L30 fall).
+        // ⛓ Seedling fidelity L12KEYLINE adds one (87) — `l12keyline-134-round` (L12).
+        // ⛓ Seedling fidelity L30KEYLOCK adds three (90) — `l30keylock-pit224-before`, `l30keylock-pit224`,
+        // ⛓ fidelity APFLIP: −5 +6 (91) — `enc-l32-fallen-door`, `enc-l32-live-arrival`, `r9-solve-32`,
+        // `swim-u5-bobboss-encounter` end in L32 now, `enc-l32-fire-return` is retired; the six `apb-*` above.
+        // ⛓ Seedling fidelity L40REREC adds two (93) — `l40button-l41-part0`, `l40button-l42-part0` (L40, damage on).
+        // ⛓ Seedling fidelity L100 adds one (94) — `l100-sliver-rock` (L100, L101).
+        // ⛓ Seedling fidelity LIGHTPOLE adds two (96) — `lightpole-l101-ghost`, `lightpole-l101-spear` (L101).
+        expect(out.exposed).toBe(96);
         expect(out.tapes).toEqual([
-            'r7-act2-5', 'r7-act2-6', 'r7-act2-full',
-            'r8-hammer-arm', 'r8-l6-bob-contact', 'r8-solve-3', 'r8-solve-4',
-            'r8-solve-5', 'r8-solve-6', 'r9-l6-bob-press',
-            'r9-l6-harmless-control', 'r9-l6-harmless-press',
-            'r9-l6-sword-dash-hit', 'r9-solve-13', 'r9-solve-14', 'r9-solve-15',
+            'apb-l12-witch-reported', 'apb-l12-witch-server-sword', 'apb-l12-witch-slot-held',
+            'apb-l32-both-reported', 'apb-l32-fresh-fire-held', 'apb-l43-totem-no-parts',
+            'axe-l61-reach-l63',
+            'bobsoldier-corpse', 'bobsoldier-kill', 'bobsoldier-sword',
+            'bobsoldier2-l30-dash-stance', 'bobsoldier2-l30-torch', 'burn-l24-reach-exit', 'burn-l44-reach-exit', 'cancross-l16-sword-none', 'crusher-l42-round-trip', 'dash-l16-sword-all', 'enc-l12-witch', 'f1-l5-lock-removal', 'f1-l5-open-lock-bait', 'f6-l17-reentry', 'f7-l16-reentry', 'f7-l16-walkin',
+            'ghostsword-l30-bobsoldier', 'l100-sliver-rock', 'l12keyline-134-round', 'l14-swordless-detour', 'l30keylock-pit224', 'l30keylock-pit224-before', 'l30keylock-pit240',
+            'l40button-l41-part0', 'l40button-l42-part0',
+            'ladder2-l104-beam',
+            'lightpole-l101-ghost', 'lightpole-l101-spear',
+            'prox-l29-key-return', 'prox-l40-turret-contact', 'prox-l40-turret-volley',
+            'pushblock-l65-reach-l63', 'pushblock-l65-reach-l68',
+            'r1-dark-shield-kill', 'r1-dark-suit-bob', 'r1-dark-suit-kill',
+            'r2-terrain-killlock', 'r2-wallflyer-contact', 'r2-wallflyer-suit',
+            'r4-iceturret-bobs', 'r7-act2-5', 'r7-act2-6', 'r7-act2-full', 'r8-hammer-arm', 'r8-l6-bob-contact',
+            'r8-solve-3', 'r8-solve-4', 'r8-solve-5', 'r8-solve-6', 'r9-l6-bob-press',
+            'r9-l6-harmless-control', 'r9-l6-harmless-press', 'r9-l6-sword-dash-hit', 'r9-solve-0-v3',
+            'r9-solve-12', 'r9-solve-13', 'r9-solve-14', 'r9-solve-15', 'r9-solve-16', 'r9-solve-21',
+            'r9-solve-22', 'r9-solve-30', 'r9-solve-31',
+            'return-l15-conch', 'return-l15-walkin', 'robust-l16-l18-sword-conch', 'robust-l16-sword-idle1',
+            'slots-l24-burn-cut-110', 'slots-l24-burn-cut-80', 'slots-l24-burn-fencepost', 'slots-l24-burn-fire-first', 'slots-l24-fire-first',
+            'stance-l48-keylock-south',
+            'u10-puncher-dwell',
+            'u10-puncher-dwell-refused', 'u11-dark-shield-bob', 'u11-dark-shield-puncher',
+            'u11-facing-knockback', 'u11-facing-puncher',
+            'u12-pull-carry', 'u12-pull-cross',
+            'u7-puncher-kill', 'u7-puncher-punch',
+            'u9-shield-bob-shove', 'u9-shield-bob-standing', 'u9-shield-puncher',
+            'wallflyer-kill', 'wallflyer-kill-flight', 'wallflyer-shield-bump',
         ]);
+    });
+
+    /**
+     * ⛓⛓⛓ K2PREP D1 — WITH K2 `lavaRunnerLive` ON, the lavarunner rooms join the scope (L71–L75, L77, L78, L80,
+     * L99) and the guard re-derives the set: ONE more tape, `axe-l71-reach-l76` (L71), declared in
+     * `pendingSwitchScope` before this ran. Every other tape that enters a lavarunner room declares `noDamage`.
+     */
+    it('⛓ K2 ON: the lavarunner rooms join, and exactly the declared `axe-l71-reach-l76` is newly exposed', () => {
+        const off = withKillLockBodies({ lavaRunnerLive: false }, () => assertBridgeExposureIsMeasured(realExposureIo()));
+        const on = withKillLockBodies({ lavaRunnerLive: true }, () => assertBridgeExposureIsMeasured(realExposureIo()));
+        expect(on.exposed).toBe(off.exposed + 1);
+        expect(on.tapes.filter((n) => !off.tapes.includes(n))).toEqual(['axe-l71-reach-l76']);
+        expect(R8_ENEMY_BRIDGE.pendingSwitchScope.lavarunner.exposedAdded.map((t) => [t.name, [...t.levels]]))
+            .toEqual([['axe-l71-reach-l76', [71]]]);
+        // the declaration follows the switch, both ways
+        expect(withKillLockBodies({ lavaRunnerLive: false }, () => declaredExposedRows().map((t) => t.name)))
+            .not.toContain('axe-l71-reach-l76');
+        expect(withKillLockBodies({ lavaRunnerLive: true }, () => declaredExposedRows().map((t) => t.name)))
+            .toContain('axe-l71-reach-l76');
+        const lavaLevels = withKillLockBodies({ lavaRunnerLive: true }, () => realExposureIo().bridgedLevels());
+        // ⛔ MUTATION: the lavarunner rooms join but the pending row does not (the K2-OFF declaration) — the guard
+        // names the tape.
+        expect(() => withKillLockBodies({ lavaRunnerLive: false }, () => assertBridgeExposureIsMeasured(
+            { ...realExposureIo(), bridgedLevels: () => lavaLevels }))).toThrow(/Undeclared and exposed: axe-l71-reach-l76/);
+        expect([71, 72, 73, 74, 75, 77, 78, 80, 99].every((l) => lavaLevels.has(l))).toBe(true);
+        expect(withKillLockBodies({ lavaRunnerLive: false }, () => realExposureIo().bridgedLevels()).has(71)).toBe(false);
     });
 
     /**
@@ -413,6 +605,8 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             'r9-solve-14': { tape: {}, levels: [14] },
             // ⛓ R9 slice L15's crossing, at its declared room (the L16 arrival).
             'r9-solve-15': { tape: {}, levels: [16] },
+            // ⛓ R9 slice L16's crossing, at its declared room — the mirror rule.
+            'r9-solve-16': { tape: {}, levels: [16] },
             // ⛓⛓ R9 slice 12c's dash-rect witness, at its declared room — the
             // same mirror rule, for the third time in three slices that added a
             // ledger row. A row in the ledger and not in this fixture makes the
@@ -426,8 +620,108 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             // mutation pass for the wrong reason.
             'r9-l6-harmless-press': { tape: {}, levels: [6] },
             'r9-l6-harmless-control': { tape: {}, levels: [6] },
+            // ⛓ U7-swim's punch witness, at its declared room — the mirror rule.
+            'u7-puncher-punch': { tape: {}, levels: [12] },
+            'u7-puncher-kill': { tape: {}, levels: [12] },
+            // ⛓ U9-swim's shield-bump witnesses, at their declared rooms — the mirror rule.
+            'u9-shield-bob-shove': { tape: {}, levels: [4] },
+            'u9-shield-puncher': { tape: {}, levels: [12] },
+            'u9-shield-bob-standing': { tape: {}, levels: [4] },
+            'u10-puncher-dwell': { tape: {}, levels: [12] },
+            'u10-puncher-dwell-refused': { tape: {}, levels: [12] },
+            'u11-facing-knockback': { tape: {}, levels: [4] },
+            'u11-facing-puncher': { tape: {}, levels: [12] },
+            'u11-dark-shield-bob': { tape: {}, levels: [4] },
+            'u11-dark-shield-puncher': { tape: {}, levels: [12] },
+            'u12-pull-carry': { tape: {}, levels: [12] },
+            'u12-pull-cross': { tape: {}, levels: [12] },
+            'r1-dark-suit-bob': { tape: {}, levels: [4] },
+            'r1-dark-suit-kill': { tape: {}, levels: [4] },
+            'r1-dark-shield-kill': { tape: {}, levels: [22] },
+            // ⛓ U14-swim's four campaign segments, at their declared rooms — the mirror rule.
+            'r9-solve-0-v3': { tape: {}, levels: [12] },
+            'r9-solve-12': { tape: {}, levels: [12] },
+            'r9-solve-21': { tape: {}, levels: [22] },
+            'r9-solve-22': { tape: {}, levels: [22] },
+            // ⛓ R2-swim D1's two wallflyer witnesses, in L22.
+            'r2-wallflyer-contact': { tape: {}, levels: [22] },
+            'r2-wallflyer-suit': { tape: {}, levels: [22] },
+            'r2-terrain-killlock': { tape: {}, levels: [5, 6] },
+            'r4-iceturret-bobs': { tape: {}, levels: [40] },
+            'f1-l5-lock-removal': { tape: {}, levels: [5, 6] },
+            'f1-l5-open-lock-bait': { tape: {}, levels: [5] },
+            'f6-l17-reentry': { tape: {}, levels: [17] },
+            'f7-l16-reentry': { tape: {}, levels: [16] },
+            'f7-l16-walkin': { tape: {}, levels: [16, 17] },
+            'burn-l24-reach-exit': { tape: {}, levels: [12] },
+            'l14-swordless-detour': { tape: {}, levels: [14] },
+            'cancross-l16-sword-none': { tape: {}, levels: [16, 17] },
+            // ⛓ Seedling fidelity DASH's L16 witness, at its declared room — the mirror rule.
+            'dash-l16-sword-all': { tape: {}, levels: [16, 17] },
+            'return-l15-walkin': { tape: {}, levels: [16] },
+            'return-l15-conch': { tape: {}, levels: [14] },
+            'robust-l16-sword-idle1': { tape: {}, levels: [16, 17] },
+            'robust-l16-l18-sword-conch': { tape: {}, levels: [16] },
+            'slots-l24-fire-first': { tape: {}, levels: [12] },
+            'slots-l24-burn-fire-first': { tape: {}, levels: [12] },
+            'slots-l24-burn-cut-80': { tape: {}, levels: [12] },
+            'slots-l24-burn-cut-110': { tape: {}, levels: [12] },
+            'slots-l24-burn-fencepost': { tape: {}, levels: [12] },
+            'prox-l29-key-return': { tape: {}, levels: [22] },
+            'prox-l40-turret-volley': { tape: {}, levels: [40] },
+            'prox-l40-turret-contact': { tape: {}, levels: [40] },
+            'stance-l48-keylock-south': { tape: {}, levels: [53] },
+            // ⛓ fidelity BOBSOLDIER's four L30 crossers and its two witnesses — the mirror rule.
+            'r9-solve-30': { tape: {}, levels: [30] },
+            'r9-solve-31': { tape: {}, levels: [30] },
+            'bobsoldier-sword': { tape: {}, levels: [30] },
+            'bobsoldier-kill': { tape: {}, levels: [30] },
+            'bobsoldier-corpse': { tape: {}, levels: [30] },
+            // ⛓ fidelity GHOSTSWORD's enemy witness — the mirror rule.
+            'ghostsword-l30-bobsoldier': { tape: {}, levels: [30] },
+            // ⛓ fidelity CRUSHER: the round-trip witness's L40 arrival.
+            'crusher-l42-round-trip': { tape: {}, levels: [40] },
+            // ⛓ fidelity BOBSOLDIER2's two L30 witnesses — the mirror rule.
+            'bobsoldier2-l30-dash-stance': { tape: {}, levels: [30] },
+            'bobsoldier2-l30-torch': { tape: {}, levels: [30] },
+            // ⛓ fidelity L30KEYLOCK's three L30 witnesses (the two AFTERs end in L22, a WallFlyer room) — the mirror rule.
+            'l30keylock-pit224-before': { tape: {}, levels: [30] },
+            'l30keylock-pit224': { tape: {}, levels: [22, 30] },
+            'l30keylock-pit240': { tape: {}, levels: [22, 30] },
+            // ⛓ fidelity ENCOUNTERS: the two L32 witnesses' L30 falls — the mirror rule.
+            'enc-l12-witch': { tape: {}, levels: [12] },
+            // ⛓ fidelity APFLIP D3's six — the mirror rule.
+            'apb-l32-both-reported': { tape: {}, levels: [30] },
+            'apb-l32-fresh-fire-held': { tape: {}, levels: [30] },
+            'apb-l12-witch-slot-held': { tape: {}, levels: [12] },
+            'apb-l12-witch-server-sword': { tape: {}, levels: [12] },
+            'apb-l12-witch-reported': { tape: {}, levels: [12] },
+            'apb-l43-totem-no-parts': { tape: {}, levels: [40] },
+            // ⛓ fidelity L12KEYLINE's L12 witness — the mirror rule.
+            'l12keyline-134-round': { tape: {}, levels: [12] },
+            // ⛓ fidelity L40REREC's two L40 witnesses — the mirror rule.
+            'l40button-l41-part0': { tape: {}, levels: [40] },
+            'l40button-l42-part0': { tape: {}, levels: [40] },
+            // ⛓ fidelity L100's witness — the mirror rule.
+            'l100-sliver-rock': { tape: {}, levels: [100, 101] },
+            // ⛓ fidelity LIGHTPOLE's two witnesses — the mirror rule.
+            'lightpole-l101-ghost': { tape: {}, levels: [101] },
+            'lightpole-l101-spear': { tape: {}, levels: [101] },
+            // ⛓ KILLLOCK K1 at the wave-8 harvest: the three jellyfish-room tapes — the mirror rule.
+            'axe-l61-reach-l63': { tape: {}, levels: [63] },
+            'burn-l44-reach-exit': { tape: {}, levels: [45] },
+            'ladder2-l104-beam': { tape: {}, levels: [104, 105] },
+            // ⛓ fidelity WALLFLYER's three L22 witnesses — the mirror rule.
+            'wallflyer-kill': { tape: {}, levels: [22] },
+            'wallflyer-kill-flight': { tape: {}, levels: [22] },
+            'wallflyer-shield-bump': { tape: {}, levels: [22] },
+            // ⛓ fidelity PUSHBLOCK's two L65 witnesses — the mirror rule.
+            'pushblock-l65-reach-l63': { tape: {}, levels: [63, 65] },
+            'pushblock-l65-reach-l68': { tape: {}, levels: [65] },
         });
-        expect(() => assertBridgeExposureIsMeasured(io)).toThrow(/right name with wrong rooms/);
+        // ⛓ K2PREP D1: the synthetic roster mirrors the K2-OFF declaration, so it is asked with K2 OFF.
+        expect(() => withKillLockBodies({ lavaRunnerLive: false }, () => assertBridgeExposureIsMeasured(io)))
+            .toThrow(/right name with wrong rooms/);
     });
 
     /**
@@ -458,7 +752,19 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
  */
 describe('R8_ENEMY_BRIDGE — the partitions the bridge has to keep total', () => {
     it('the DECLARED scope and the DERIVED roster are the same claim', () => {
-        expect(assertBridgeRosterMatchesScope(bridgedChaserTags)).toEqual({ classes: ['bob'] });
+        // ⛓ fidelity-bobsoldier: the BobSoldier joins (W4 `bobSoldierLive`, ON by default).
+        // ⛓ KILLLOCK K1: the jellyfish joins (`jellyfishLive`, ON since the wave-8 harvest).
+        // ⛓ K2PREP D1: and the lavarunner under K2 — the declaration follows the switch (`pendingSwitchScope`).
+        // ⛓ wave-11 harvest: and the Bulb under `contactFidelity.bulbLive` (ON by default) — asked both ways.
+        expect(withContactFidelity({ bulbLive: false, flyerLive: false }, () => withKillLockBodies({ lavaRunnerLive: false },
+            () => assertBridgeRosterMatchesScope(bridgedChaserTags))))
+            .toEqual({ classes: ['bob', 'bobsoldier', 'jellyfish', 'puncher'] });
+        expect(withContactFidelity({ bulbLive: false, flyerLive: false }, () => withKillLockBodies({ lavaRunnerLive: true },
+            () => assertBridgeRosterMatchesScope(bridgedChaserTags))))
+            .toEqual({ classes: ['bob', 'bobsoldier', 'jellyfish', 'lavarunner', 'puncher'] });
+        // ⛓ fidelity BEAMTOWER D2 flip: `flyerLive` ON by default bridges the Flyer (`pendingSwitchScope.flyer`).
+        expect(assertBridgeRosterMatchesScope(bridgedChaserTags))
+            .toEqual({ classes: ['bob', 'bobsoldier', 'bulb', 'flyer', 'jellyfish', 'lavarunner', 'puncher'] });
     });
 
     it('⛔ MUTATION: a roster that drifts from the declaration reds by name', () => {
@@ -476,10 +782,26 @@ describe('R8_ENEMY_BRIDGE — the partitions the bridge has to keep total', () =
      * as the pair's control.
      */
     it('a transcribed class with no roster row is NOT bridged — the control exists', () => {
-        expect(Object.keys(CHASERS).sort()).toEqual(['bob', 'jellyfish']);
+        // ⛓ KILLLOCK K2: `lavarunner` is transcribed too, and bridged only under its switch (OFF by default).
+        // ⛓ fidelity-bulb: `bulb` is transcribed and bridged only under `contactFidelity.bulbLive` (OFF by default).
+        // ⛓ fidelity LAPSECOST D2: `flyer` is transcribed and bridged only under `contactFidelity.flyerLive` (OFF by default).
+        expect(Object.keys(CHASERS).sort()).toEqual(['bob', 'bobsoldier', 'bulb', 'flyer', 'jellyfish', 'lavarunner', 'puncher']);
         expect(MODELLED_ENEMY_CLASSES.Jellyfish).toBeUndefined();
-        expect(bridgedChaserTags()).toEqual(['bob']);
-        expect(contactPricing('jellyfish').kind).toBe('mover');
+        expect(MODELLED_ENEMY_CLASSES.LavaRunner).toBeUndefined();
+        // ⛓ KILLLOCK K1 (ON since the wave-8 harvest): `jellyfish` is bridged by its switch, so the control is
+        // `lavarunner` — transcribed, no roster row — with its switch K2 asked OFF.
+        // ⛓ K2PREP D3: once K2 is ON every transcribed chaser is bridged, so the control is the SWITCH itself, asked
+        // both ways: the roster row a switch-bridged chaser lacks is the switch, and turning it off un-bridges it.
+        withContactFidelity({ bulbLive: false, flyerLive: false }, () => withKillLockBodies({ lavaRunnerLive: false }, () => {
+            expect(bridgedChaserTags()).toEqual(['bob', 'bobsoldier', 'jellyfish', 'puncher']);
+            expect(bridgedChaserTags()).not.toContain('lavarunner');
+        }));
+        // ⛓ wave-11 harvest: `bulbLive` ON by default bridges the Bulb the same way (asked both ways).
+        expect(bridgedChaserTags()).toContain('bulb');
+        withKillLockBodies({ lavaRunnerLive: true }, () => {
+            expect(bridgedChaserTags()).toContain('lavarunner');
+        });
+        expect(contactPricing('lavarunner').kind).toBe('mover');
     });
 
     it('the three `stepped` contact tables are ONE key set, and every bridged tag is in it', () => {
@@ -494,10 +816,35 @@ describe('R8_ENEMY_BRIDGE — the partitions the bridge has to keep total', () =
              * conversion; now that a second stepped family names a pricer,
              * the honest set is the union — and the control the assertion
              * exists for ("nothing steps them, so the pricer cannot exist")
-             * is unchanged, because `iceturret` is still in neither.
+             * is unchanged — and since fidelity PROXIMITY no live family is
+             * refused, so the control rides the MUTATION rows below.
              */
-            bridged: [...bridgedChaserTags(), 'spinner'],
-        })).toEqual({ families: 3, bridged: ['bob', 'spinner'], refused: ['iceturret'] });
+            // ⛓ R2-swim D1: the wallflyer is stepped (`stepWallFlyersNow`) and joins.
+            // ⛓ Seedling fidelity PROXIMITY: the ice turret is stepped AND now billed
+            // (`stepIceTurretsNow`'s contact arm), so it joins — and no family is refused.
+            // ⛓ Seedling fidelity LADDER2: the placed grenade is stepped (`stepPlacedGrenadesNow`,
+            // its blast billed) and has no contact, so it joins with that pricer.
+            // ⛓ K2PREP D1: asked with K2 OFF here; the K2-ON roster is asked below (a switch-bridged tag skips
+            // the partition — `KILLLOCK_SWITCHED_CHASERS`).
+            bridged: [...withContactFidelity({ bulbLive: false, flyerLive: false }, () => withKillLockBodies({ lavaRunnerLive: false }, () => bridgedChaserTags())), 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+        })).toEqual({ families: 7, bridged: ['bob', 'bobsoldier', 'jellyfish', 'puncher', 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+            refused: [] });
+        expect(assertSteppedContactPartition({
+            families: CONTACT_STEPPED_FAMILIES,
+            pricedBy: CONTACT_STEPPED_PRICED_BY,
+            why: CONTACT_STEPPED_WHY,
+            bridged: [...withContactFidelity({ bulbLive: false, flyerLive: false }, () => withKillLockBodies({ lavaRunnerLive: true }, () => bridgedChaserTags())), 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+        })).toEqual({ families: 7, bridged: ['bob', 'bobsoldier', 'jellyfish', 'lavarunner', 'puncher', 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+            refused: [] });
+        // ⛓ wave-11 harvest: the defaults (K2 and `bulbLive` ON) — the switch-bridged Bulb skips the partition too.
+        expect(assertSteppedContactPartition({
+            families: CONTACT_STEPPED_FAMILIES,
+            pricedBy: CONTACT_STEPPED_PRICED_BY,
+            why: CONTACT_STEPPED_WHY,
+            bridged: [...bridgedChaserTags(), 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+        // ⛓ fidelity BEAMTOWER D2 flip: and the switch-bridged Flyer (`flyerLive` ON by default) skips it the same way.
+        })).toEqual({ families: 7, bridged: ['bob', 'bobsoldier', 'bulb', 'flyer', 'jellyfish', 'lavarunner', 'puncher', 'spinner', 'wallflyer', 'iceturret', 'grenade'],
+            refused: [] });
     });
 
     it('⛔ MUTATION: a family in one table and not another reds by name (trap 94)', () => {
@@ -575,7 +922,8 @@ function realExposureIo() {
          * widens this automatically, which is the point.
          */
         bridgedLevels: () => {
-            const tags = R8_ENEMY_BRIDGE.bridgedClasses;
+            // ⛓ K2PREP D1: the declaration as the switches stand (`pendingSwitchScope` joins under its switch).
+            const tags = declaredBridgedClasses();
             const out = new Set();
             for (let l = 0; l < 130; l += 1) {
                 let rec;
@@ -600,7 +948,17 @@ function syntheticExposureIo(rows) {
         // ledger from the one the real check reads.
         // ⛓ R9 slice 6: L14 joins for the same reason L16 did — the chain's
         //   last leg is declared exposed THERE, at its ARRIVAL.
-        bridgedLevels: () => new Set([4, 5, 6, 14, 16]),
+        // ⛓ U7-swim: L12 joins — the puncher is bridged and its witness is
+        //   declared exposed there.
+        // ⛓ R1-swim: L22 joins — `r1-dark-shield-kill` is declared exposed there.
+        // ⛓ R4-swim: L40 joins — `r4-iceturret-bobs` is declared exposed there.
+        // ⛓ Seedling fidelity F6: L17 joins — `f6-l17-reentry` is declared exposed there.
+        // ⛓ Seedling fidelity STANCE: L53 joins — `stance-l48-keylock-south` is declared exposed there.
+        // ⛓ Seedling fidelity BOBSOLDIER: L30 joins — its six exposed tapes are declared there.
+        // ⛓ KILLLOCK K1 at the wave-8 harvest: L45, L63, L104 and L105 join — the jellyfish rooms' declared tapes.
+        // ⛓ Seedling fidelity PUSHBLOCK: L65 joins — its two spear-thrust witnesses are declared there.
+        // ⛓ Seedling fidelity L100: L100 and L101 join — `l100-sliver-rock` is declared exposed there.
+        bridgedLevels: () => new Set([4, 5, 6, 12, 14, 16, 17, 22, 30, 40, 45, 53, 63, 65, 100, 101, 104, 105]),
     };
 }
 
@@ -816,7 +1174,7 @@ describe('R8_ETA_PROBE — slice 5\'s prediction, stated before the arrow arm mo
     });
 
     it('⛔ both gates name a fixture that is ALREADY ON DISK', () => {
-        expect(R8_ETA_PROBE.gates.negative.fixture).toMatch(/r8-slice4-l5-refuted/);
+        expect(R8_ETA_PROBE.gates.negative.fixture).toMatch(/^fixtures\/refuted\/r8-solve-5\./);
         expect(R8_ETA_PROBE.gates.positive.fixture).toMatch(/r7-act2-5/);
         expect(R8_ETA_PROBE.gates.mutations.length).toBeGreaterThanOrEqual(3);
     });
@@ -982,7 +1340,10 @@ describe('R8_D2_SHIELD — slice 6\'s prediction, stated before the press arm mo
      * prediction turns on WHICH tapes the arm can move, and a room list would
      * have named ten where the gates name two.
      */
-    it('⛔ the two exposed tapes are DERIVED by driving the roster, not declared', () => {
+    // ⛓ wave-38 joint flip (⚖ user 2026-11-10): slice 6's prediction was measured on the model BEFORE `fireSpinnerArm`
+    // (a Fire press then moved no spinner), so it is re-asked on THAT model; the shipped default's own measurement is
+    // the next row, stated separately rather than editing a prediction after its measurement.
+    it('⛔ the two exposed tapes are DERIVED by driving the roster, not declared (the model it was stated on: fireSpinnerArm OFF)', () => withContactFidelity({ fireSpinnerArm: false }, () => {
         const tapeDir = join(HERE, 'fixtures', 'tapes');
         const names = readdirSync(tapeDir).filter((f) => f.endsWith('.json'))
             .map((f) => f.replace(/\.json$/, ''))
@@ -1004,8 +1365,31 @@ describe('R8_D2_SHIELD — slice 6\'s prediction, stated before the press arm mo
          * which COMMITTED tapes the conversion could move, and that set is
          * still the two.
          */
-        expect(measured.tapes.filter((n) => !n.startsWith('r8-')))
+        // ⛓ R9 slice L18b: the later additions are set aside BY THE DECLARATION
+        //   (`reachingAdded`), not by an `r8-` name prefix — `r9-solve-18` is an
+        //   addition whose name the prefix could not see.
+        const added = new Set(R8_D2_SHIELD.pressExposure.reachingAdded.map((a) => a.name));
+        expect(measured.tapes.filter((n) => !added.has(n) && n !== 'r8-l18-spinner-press'))
             .toEqual(['r5-press-glide', 'r5-press-repeat']);
+    }), 300000);
+
+    /**
+     * ⛓ wave-38 joint flip (⚖ user 2026-11-10) — THE SAME SHADOW AT THE SHIPPED DEFAULT, MEASURED (not a prediction).
+     * With `fireSpinnerArm` ON the L39 tapes' Fire presses knock `spinner@112,88` where the game does (game-witnessed at
+     * 0 px, `fixtures/firespinner-witness/firespinner-r5-press-*.json`), so the counterfactual SWORD shadow over
+     * `r5-press-repeat` now reaches that body three times and would kill it; `r5-press-glide`'s single landing is unchanged.
+     * The tapes' presses are Fire (no damage): no committed tape kills a spinner, only the sword shadow would.
+     */
+    it('the sword shadow at the shipped default (fireSpinnerArm ON): r5-press-glide unchanged, r5-press-repeat lands 3 on spinner@112,88', () => {
+        const tapeDir = join(HERE, 'fixtures', 'tapes');
+        const pick = (l) => l.map((x) => ({ t: x.t, id: x.id, hits: x.hits, killed: x.killed }));
+        expect(pick(spinnerLandingsFor(tapeDir, 'r5-press-glide')))
+            .toEqual([{ t: 108, id: 'spinner@112,88', hits: 1, killed: false }]);
+        expect(pick(spinnerLandingsFor(tapeDir, 'r5-press-repeat'))).toEqual([
+            { t: 108, id: 'spinner@112,88', hits: 1, killed: false },
+            { t: 192, id: 'spinner@112,88', hits: 2, killed: false },
+            { t: 276, id: 'spinner@112,88', hits: 3, killed: true },
+        ]);
     // 300s, not 120s: this drives the whole disk-derived roster synchronously,
     // and the quiet-machine cost was already 113.8s at 153 tapes (2026-08-11,
     // twice red under load at 120s). The bound must survive roster growth and
@@ -1254,7 +1638,9 @@ describe('R8_STRATEGY_EXECUTORS — ⚖ §11.8a as data, and the checks that kee
         // land, and the as-built quotes it.
         expect([...out.pending].sort()).toEqual(
             Object.keys(R8_STRATEGY_EXECUTORS.executorDerivations)
-                .filter((k) => !(k in STRATEGY_EXECUTORS)).sort());
+                // ⛓ a SWITCH-GATED executor (Lights, the two BOSSKILLS fights) is a non-enumerable own row: `in` sees it, the
+                // registry's enumeration does not, so until its flip it is PENDING — read the running set as enumerated.
+                .filter((k) => !Object.keys(STRATEGY_EXECUTORS).includes(k)).sort());
     });
 
     it('an executor registered with no derivation row is a NAMED failure', () => {
@@ -1263,9 +1649,15 @@ describe('R8_STRATEGY_EXECUTORS — ⚖ §11.8a as data, and the checks that kee
         })).toThrow(/Registered with no derivation row: teleport/);
     });
 
-    it('the ladder is AVOID -> TIME -> BAIT -> KILL and every rung names its tool', () => {
+    it('the ladder is AVOID -> (PULL) -> TIME -> BAIT -> KILL and every rung names its tool', () => {
+        // ⛓ R9 slice L16: PULL is the one CONDITIONAL rung (§59.4 D2).
+        // ⛓ U15-swim D2: DODGE is the second (a spit-only danger, a stall on the walk).
+        // ⛓ Fidelity L14: DETOUR is the last (a longer corridor, asked after KILL refused).
+        // ⛓ Fidelity LAPSECOST D1: NARROW sits between KILL and DETOUR (conditional: `strikeIframeLapse` ON only).
         expect(R8_STRATEGY_EXECUTORS.ladder.map((r) => r.rung))
-            .toEqual(['avoid', 'time', 'bait', 'kill']);
+            .toEqual(['avoid', 'dodge', 'pull', 'time', 'bait', 'kill', 'narrow', 'detour']);
+        expect(R8_STRATEGY_EXECUTORS.ladder.filter((r) => r.conditional).map((r) => r.rung))
+            .toEqual(['dodge', 'pull', 'narrow', 'detour']);
         for (const r of R8_STRATEGY_EXECUTORS.ladder) {
             expect(r.tool.length).toBeGreaterThan(20);
             expect(r.refusesWith.length).toBeGreaterThan(20);
@@ -1298,6 +1690,30 @@ describe('R8_STRATEGY_EXECUTORS — ⚖ §11.8a as data, and the checks that kee
         // something" and "I refused the rung below me" are different claims.
         expect(() => assertEscalationIsOrdered([
             { rung: 'kill', refused: { rung: 'avoid', why: 'x' } },
+        ])).toThrow(/does not name the cheaper rung it refused/);
+    });
+
+    /**
+     * ⛓ R9 SLICE L16 — A CONDITIONAL RUNG MAY BE SKIPPED, AND ONLY THAT KIND. A
+     * room with no silencer has no PULL rung, so TIME names AVOID; a room with
+     * one names PULL; and a skipped TIME is still a named failure.
+     */
+    it('⛓ accepts TIME naming AVOID (no silencer: PULL absent) and TIME naming PULL', () => {
+        expect(assertEscalationIsOrdered([
+            { rung: 'avoid' },
+            { rung: 'time', refused: { rung: 'avoid', why: 'no admissible corridor' } },
+        ])).toEqual({ rungs: 2, deepest: 'time' });
+        expect(assertEscalationIsOrdered([
+            { rung: 'avoid' },
+            { rung: 'pull', refused: { rung: 'avoid', why: 'no admissible corridor' } },
+            { rung: 'time', refused: { rung: 'pull', why: 'no reachable stance' } },
+        ])).toEqual({ rungs: 3, deepest: 'time' });
+    });
+
+    it('⛔ …and still refuses a skip of a rung that is not conditional', () => {
+        expect(() => assertEscalationIsOrdered([
+            { rung: 'avoid' },
+            { rung: 'bait', refused: { rung: 'pull', why: 'x' } },
         ])).toThrow(/does not name the cheaper rung it refused/);
     });
 
@@ -1353,7 +1769,7 @@ describe('R8_STRATEGY_EXECUTORS — ⚖ §11.8a as data, and the checks that kee
  * 13. register an executor without a derivation row (or delete a row)
  *       → `the derivation table and the RUNNING registry are one key set` reds
  * 14. reorder `ladder` (e.g. bait before time)
- *       → `the ladder is AVOID -> TIME -> BAIT -> KILL …` reds
+ *       → `the ladder is AVOID -> (PULL) -> TIME -> BAIT -> KILL …` reds
  * 15. register `touch`
  *       → `keeps `touch` refused AS THE LIVE CONTROL` reds — the control is
  *         asserted against the RUNNING registry, not against its own sentence

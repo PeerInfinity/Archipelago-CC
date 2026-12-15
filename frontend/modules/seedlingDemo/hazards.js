@@ -3,7 +3,7 @@
  * clocks they run on.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 2. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §2.4, §3.2.
+ * the R5 kickoff §2.4, §3.2.
  *
  * ── ⛔ THE FINDING THIS MODULE EXISTS TO RECORD ───────────────────────
  *
@@ -60,19 +60,24 @@
  * of these transcribes its exact cycle then, with the encounter named.
  */
 
-import { assertRect } from './levelWorld.js';
+import {
+    assertRect, LAVA_CHAIN, TIME_PER_FRAME, createLavaChainState, lavaChainRect, rectTouchesBox, spritemapPlay,
+    spritemapUpdate, stepLavaChain, worldFrame,
+    axeCanReach, axeHitsPlayer, axeLine, collideLinePlayer, SPINNING_AXE,
+} from './solverView.js';
+
+// ⛓ K2PREP: the chain and the clock primitives live in the simulation now (`lavaChain.js`); re-exported here so
+// every caller of `hazards.js` reads them where it always did.
+export {
+    LAVA_CHAIN, TIME_PER_FRAME, createLavaChainState, lavaChainRect, rectTouchesBox, spritemapPlay, spritemapUpdate,
+    stepLavaChain, worldFrame,
+};
+// ⛓ fidelity SPINNINGAXE: the axe's geometry lives in the simulation now (`spinningAxe.js`, which `levelRun` steps);
+// re-exported here the same way, so the danger map, the solver and the axe probes import it where they always did.
+export { axeCanReach, axeHitsPlayer, axeLine, collideLinePlayer, SPINNING_AXE };
 
 /** `Engine.as:270` — the 30 fps clamp that makes `FP.elapsed` a constant. */
 export const MAX_ELAPSED = 0.0333;
-
-/** `Game.as:488` — `timePerFrame`, the divisor inside `Game.worldFrame`. */
-export const TIME_PER_FRAME = 45;
-
-/** `Game.worldFrame(n, loops)` — `Game.as:1776-1779`, verbatim. */
-export function worldFrame(time, n, loops = 1) {
-    const span = TIME_PER_FRAME * loops;
-    return Math.trunc((time % span) / (span / Math.max(n, 1)));
-}
 
 /**
  * The beam tower's vertical bob, as an ACCUMULATED position.
@@ -320,12 +325,14 @@ export function hazardVolume(instance, world) {
                 tag,
                 verdict: 'avoid',
                 exactness: 'exact',
-                why: 'adds force every tick to anything overlapping; routed around since '
-                    + 'R1 and priced as a proximity hazard by levelWorld, which is where '
-                    + 'its rect lives.',
+                why: 'adds force every tick to anything overlapping. STEPPED since U12-swim '
+                    + '(`levelRun.stepPullsNow`, witnessed by `u12-pull-carry`/`u12-pull-cross`); '
+                    + 'still a levelWorld proximity hazard, where its rect lives, for every leg '
+                    + 'but one: a `reach-pit` leg RIDES the modelled currents that drain into '
+                    + 'its pit (`solverBot.pitRides`).',
                 rects: [],
                 discs: [],
-                deferredTo: 'levelWorld proximity-hazard',
+                deferredTo: 'levelWorld proximity-hazard (a pit leg rides it: solverBot.pitRides)',
             };
         }
         case 'pod': {
@@ -384,3 +391,15 @@ export function volumeHitsBox(volume, box, { margin = 0 } = {}) {
     }
     return null;
 }
+
+// ── ⛓⛓⛓ SEEDLING FIDELITY LADDER2 — THE LAVA CHAIN AND THE BEAM TOWER, AT ONE UPDATE ──
+
+/**
+ * ⛓ fidelity BEAMTOWER: `BeamTower.as`'s transcription (LADDER2's) moved VERBATIM to `beamTower.js`, because the
+ * simulation steps the tower now; imported through the door and re-exported here, so every consumer is unchanged.
+ */
+import {
+    BEAM_TOWER, beamAnimSpeed, beamIsBeaming, beamRect, createBeamTower, stepBeamTower,
+} from './solverView.js';
+
+export { BEAM_TOWER, beamAnimSpeed, beamIsBeaming, beamRect, createBeamTower, stepBeamTower };

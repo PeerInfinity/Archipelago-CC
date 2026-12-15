@@ -64,6 +64,14 @@
  *                   is not PRESSED by the row: `#loadWasm` starts a wasm
  *                   boot, which is `check-seedling-wasm-pages.mjs`'s job
  *                   and needs a real ▶ Start the catalogue row cannot give.
+ *   keys            optional: DOM key names the row PRESSES (in order, through
+ *                   `page.keyboard.press`) after `press` and before reading the
+ *                   claim — for an arm whose subject is a KEYBOARD binding.
+ *                   ⛔ The distinction from `press` is the one `press` itself
+ *                   makes from `control`: a row that clicked its way into the
+ *                   same state would pass with the keyboard bound to nothing,
+ *                   or bound OUTSIDE the arm's lifetime (the exact hazard the
+ *                   maze's manual arm inherits from Seedling's).
  *   press           optional: a control the row CLICKS before reading the
  *                   claim, as a CSS selector — for an entry whose whole
  *                   subject is WHAT THE PRESS PRODUCES (R9 slice 10's
@@ -210,7 +218,8 @@ import { CAMPAIGN_SEGMENT_NAMES, campaignTail } from
 
 /** The campaign's size and arrival room, DERIVED — never typed twice. */
 const CAMPAIGN_WINDOWS = CAMPAIGN_SEGMENT_NAMES.length;
-const CAMPAIGN_ARRIVES_AT = campaignTail().to;
+// ⛓ R9 slice L18b: a TERMINAL tail (`to: null`) ends in its own room.
+const CAMPAIGN_ARRIVES_AT = campaignTail().to ?? campaignTail().level;
 
 export const DEMOS = Object.freeze([
     Object.freeze({
@@ -420,7 +429,7 @@ export const DEMOS = Object.freeze([
         howToRun: 'Open the URL — it carries `run=1`, so the ladder runs to step\n6 on load. The identity line and the `require` block say `MET` and name the\ngrade.',
         whatIsHappening: 'The gate DECLARES a demand on its body\'s region — the\ncells the spinner moves in and the walls that keep it there — so pass-2 furniture\ncannot drown it and clear the lock for free. That is what makes the WITHOUT arm\nunsolvable rather than merely slower, which is what STRONG means.',
         notes: Object.freeze([
-            '⚠ **THE BAR IS PUBLISHED, NOT TUNED — AND RE-RUNNING IT IS WHY THIS ENTRY\nMOVED.** The search below was stated before arc 3 ran it, and it returned **1\nhit, seed 30**, with `families>=3` the binding clause. Re-run unchanged at the\nclose of arc 5 it returns **3 hits — seeds 25, 33 and 38** — and seed 30 is no\nlonger one of them: since arc 5 slice 4 gave `arena` a `needs:[\'hasSword\']`,\n`--require=hasSword` FORCES the two-member list `killgate+arena` and spends a\npick, so seed 30 now draws the arena and refuses `no-cut-for-the-kill-lock`. ⛔\nEvery `--require=hasSword` number published before that slice is about a\nDIFFERENT spec. The entry is re-pointed at the first hit of the same scan rather\nthan at a relaxed bar.',
+            '⚠ **THE BAR IS PUBLISHED, NOT TUNED — AND RE-RUNNING IT IS WHY THIS ENTRY\nMOVED.** The search below was stated before arc 3 ran it, and it returned **1\nhit, seed 30**, with `families>=3` the binding clause. Re-run unchanged at the\nclose of arc 5 it returns **3 hits — seeds 25, 33 and 38** — and seed 30 is no\nlonger one of them: since arc 5 slice 4 gave `arena` a `needs:[\'hasSword\']`,\n`--require=hasSword` FORCES the two-member list `killgate+arena` and spends a\npick, so seed 30 now draws the arena and refuses `no-cut-for-the-kill-lock`. ⛔\nEvery `--require=hasSword` number published before that slice is about a\nDIFFERENT spec. The entry is re-pointed at the first hit of the same scan rather\nthan at a relaxed bar. ⛓ Seedling substrate S1 (2026-09-26) added a THIRD\nsword-gated head, so the forced list is now `killgate+arena+rockgate`; re-run,\nseed 25 still draws the kill gate and grades STRONG (381 ticks with the sword).',
             '```bash\nnode scripts/procgen/find-seedling-seeds.mjs --seeds=1-40 --biome=post-sword \\\n    --require=hasSword \\\n    --where=\'certified,cause=sword,grade=STRONG,kept>=5,families>=3,noabort\'\n```',
         ]),
         terms: Object.freeze([
@@ -474,14 +483,14 @@ export const DEMOS = Object.freeze([
         n: 9,
         title: 'A DROPPED ELEMENT — and it draws NOTHING',
         page: '/frontend/modules/seedlingDemo/watch.html',
-        url: 'source=generate&seed=3&biome=post-sword&count=0&tries=8&k=3&anchortries=1&elements=killgate',
+        url: 'source=generate&seed=1&biome=pre-sword&count=0&tries=8&k=3&anchortries=1&elements=killgate',
         also: null,
-        cli: { command: 'node scripts/procgen/generate-seedling-level.mjs --seed=3 --biome=post-sword --elements=killgate --count=1', exit: 0 },
+        cli: { command: 'node scripts/procgen/generate-seedling-level.mjs --seed=1 --biome=pre-sword --elements=killgate --count=1', exit: 0 },
         phase: null,
         facts: Object.freeze([]),
         layer: 'elements',
         claim: 'elements.refused.reason == "the-skeleton-does-not-solve-with-the-element"',
-        demonstrates: '⛔ The arc\'s own dependency, published rather than\nsmoothed over: when the certification solve cannot walk the gadget, the level is\nregenerated WITHOUT it (the draws are spent either way) and the overlay draws no\nelement group at all — the REASON is a LEGEND row.',
+        demonstrates: '⛔ The arc\'s own dependency, published rather than\nsmoothed over: when the certification solve cannot walk the gadget, the level is\nregenerated WITHOUT it (the draws are spent either way) and the overlay draws no\nelement group at all — the REASON is a LEGEND row. ⛓ The subject is a\n`pre-sword` kill gate: the boot holds no sword, so nothing can open it.',
         howToRun: 'Set the overlay to `elements` and look at the legend: no\ngroup, one note naming the refusal.',
         whatIsHappening: 'A picture of a gadget that is not in the level would be\nthe overlay disagreeing with the room. ⛓ The GEOMETRY the census measured is\nstill carried on the certification, so no number is lost — it is simply not on\nthe canvas.',
         notes: Object.freeze([]),
@@ -642,7 +651,7 @@ export const DEMOS = Object.freeze([
         whatIsHappening: 'The ship is a stage machine and every stage is a named\nstate the page prints: `probe` (the build is served) → `runtime` → `start`\n(yours) → `levels` (the set is delivered in chunks and then READ BACK out of\nthe artifact and diffed against what was sent) → `tape` → `running` →\n`finished` → `drain` → `verdict`. A refusal at any stage is a NAMED reason,\nnever a stopped readout.\n\n`drain` reads `botDrain` ONCE — it is a BUFFERED stream, not a sample, so both\nsides are complete and the per-tick diff involves no wall-clock join.\n\nThe generated record is level 900 and the exporter assigns dense room ids, so\nthe expectation\'s level is remapped 900→0 — across the WHOLE stream, not only\nthe last frame — and the readout says so.',
         notes: Object.freeze([
             '⛔ **TWO VERDICTS, EACH WITH ITS OWN SCOPE.** The END-STATE one compares\nONE frame and says so; the PER-TICK one diffs the game\'s whole drained\nobservation stream against the JS model\'s for the same tape, through the same\ncomparator the node differential uses. The end-state check runs FIRST, and a\nper-tick `agrees` beside an end state that disagrees about that same frame\nprints `verdict-internally-inconsistent` rather than agreement.',
-            '⚠ **The per-tick verdict names TWO limits.** It is against the JS MODEL of\nthis same tape, not against a recorded expectation — that instrument is still\n`verify-seedling-bot-differential.mjs`. And both sides share this repo\'s tape\nand observation code, so a defect in what they SHARE is invisible to it.',
+            '⚠ **The per-tick verdict names TWO limits.** It is against the JS MODEL of\nthis same tape, not against a recorded expectation — that instrument is still\n`check-seedling-bot-differential.mjs`. And both sides share this repo\'s tape\nand observation code, so a defect in what they SHARE is invisible to it.',
             '⚠ The tolerance is **0 px**, and it is a measurement rather than a round\nfigure: five committed tapes through both sides on real-GPU Windows Chrome gave\nmax |Δx| = max |Δy| = 0, floats included. A number chosen above what was\nmeasured would be a bound nothing can reach.',
             'The button is also up in **SOLVE** (it ships the solve\'s own tape) and in\n**MANUAL** (a ZERO-INPUT tape, after which the keyboard drives the real game).\nIt is hidden in REPLAY, where the ENGINE selector already does it.',
         ]),
@@ -825,14 +834,14 @@ export const DEMOS = Object.freeze([
         n: 20,
         title: 'THE DENSITY BLOCK — six levers on one line, and the default that draws its own room',
         page: '/frontend/modules/seedlingDemo/watch.html',
-        url: 'source=generate&seed=2&biome=post-sword&count=6&tries=8&k=3&anchortries=1&run=1',
+        url: 'source=generate&seed=6&biome=post-sword&count=6&tries=8&k=3&anchortries=1&run=1',
         also: null,
-        cli: { command: 'node scripts/procgen/generate-seedling-level.mjs --seed=2 --biome=post-sword --count=6 --density', exit: 0 },
+        cli: { command: 'node scripts/procgen/generate-seedling-level.mjs --seed=6 --biome=post-sword --count=6 --density', exit: 0 },
         phase: null,
         facts: Object.freeze([]),
         layer: null,
         claim: 'identity matches density: kind=empty . chambers=n/a . size=10x10 . fill=dense . element=chamber;w=2;h=3 . target=6',
-        demonstrates: 'Arc 5 slice 6: **DENSITY IS ONE DECLARED BLOCK** — kind,\n`chambers`, size, fill, the element spec AS RESOLVED, and `obstacleTarget` — in\none line, spelled by ONE function (`procgenCore/densityBlock.js`) for both lab\npages and both CLIs. And this level is arc 5 slice 6a\'s own subject: the biome\ndefault is `guard+killgate+blockpocket+chamber;w=2;h=3`, the guard DRAWS its\n`len` instead of being pinned at 2, and on this seed the list\'s one `pick`\nlanded on the chamber.',
+        demonstrates: 'Arc 5 slice 6: **DENSITY IS ONE DECLARED BLOCK** — kind,\n`chambers`, size, fill, the element spec AS RESOLVED, and `obstacleTarget` — in\none line, spelled by ONE function (`procgenCore/densityBlock.js`) for both lab\npages and both CLIs. And this level is arc 5 slice 6a\'s own subject: the guard\nDRAWS its `len` instead of being pinned at 2, the chamber NAMES its blob, and on\nthis seed the post-sword default\'s one `pick` (nine heads since seedling swim\nU8\'s fold, ⚖ Q13) landed on the chamber. ⛓ It was seed 2 until that fold\nmoved seed 2\'s draw to `roam`; seed 6 is the first seed after it whose pick\nis the chamber.',
         howToRun: 'Read the identity line above the canvas. Then run the CLI\nbeside it with `--density` and compare: the same six values, character for\ncharacter. The browser row asserts exactly that, page against a child process.',
         whatIsHappening: '⛔ **THE BLOCK READS; IT DOES NOT COMPUTE.** The size is\nthe RECORD\'s, the fill is the DECLARED word (never a guess from the written-cell\ncount — a `fill=shell` open room can write every cell), and the element is the\nhead the `+` list RESOLVED to, not the list that was asked for. ⛔ And it adds NO\npayload field: the arc\'s one re-record was spent on the default itself, so the\nblock is spelled at PRINT time out of fields the record already carries.',
         notes: Object.freeze([
@@ -872,7 +881,7 @@ export const DEMOS = Object.freeze([
         control: '#genElements',
         claim: 'elementsAsked == null',
         demonstrates: 'R9 slice 0: `?width=` `?height=` `?fill=` `?areas=`\n`?require=` and `?elements=` stopped being address-bar-only and got page\ncontrols. ⛔ The claim is about the LOAD: on a URL with NO `?elements=` the page\nmust still ask for NOTHING — `elementsAsked` is `null` — so that the seam\napplies the BIOME DEFAULT, and a control that MOUNTED at `none` would read\n`{"name":"none"}` here. ⚠ MEASURED, and it bounds what this row can say: a\nmutant that writes `none` only at the PRESS leaves this row GREEN, because this\ncatalogue never presses a ladder button. The press half is\n`check-seedling-editor-generate.mjs` CLAIM 5R.',
-        howToRun: 'Open it and look at the `element` select: it reads\n`(biome default)` and its params box is empty. The readout beside the canvas\nnames what the RUN resolved\n(`guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3` on post-sword) — two different fields, because *what was asked* and *what ran* are\ntwo different facts. Now pick `none` and press RUN-ALL: the bar gains\n`?elements=none`, the ladder RESETS to the skeleton and says which control did\nit, and the room is a different one.',
+        howToRun: 'Open it and look at the `element` select: it reads\n`(biome default)` and its params box is empty. The readout beside the canvas\nnames what the RUN resolved\n(`guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody` on post-sword) — two different fields, because *what was asked* and *what ran* are\ntwo different facts. Now pick `none` and press RUN-ALL: the bar gains\n`?elements=none`, the ladder RESETS to the skeleton and says which control did\nit, and the room is a different one.',
         whatIsHappening: '⛔ **THE ELEMENT CONTROL HAS THREE STATES, NOT TWO.**\n`(biome default)` is `undefined` — *nobody said* — `none` is a CHOICE the seam\nhonours, and a head name is an override carrying its own params sub-form. The\nmaze lab\'s control has only two, because the maze\'s own default IS `none`.\n\n⛔ **NO PARAMETER WAS ADDED.** The reader and the ONE writer have owned all six\nsince arc-3 slice 5a and arc-5 slice 1; this slice is controls only, and the\nwriter did not change — which is why every link in this catalogue still loads\nback byte-identical.',
         notes: Object.freeze([
             '⛓ Every option comes from the CODEC\'s own domain — `FILL_MODES`,\n`KEYS_DOMAIN`, `AREA_PARAM_SCHEMA`, `ELEMENT_NAMES`, `paramSchemaFor`, and\n`assertRoomSize`\'s [3..60] on the two number inputs. A hand-typed list here\nwould be a second vocabulary and a reader would meet whichever one drifted.',
@@ -975,6 +984,370 @@ export const DEMOS = Object.freeze([
             'solver',
             'goal',
             'seedling-differential',
+        ]),
+        prose: false,
+    }),
+    /* ══════════════════════════════════════════════════════════════════
+     * ⛓⛓⛓ THE EDITOR ARM — `?source=edit` (EDITOR v3, queue doc §5h)
+     * ══════════════════════════════════════════════════════════════════
+     *
+     * ⛔⛔ **⚖ RULING 9 IS WHY THESE FIVE ENTRIES LOOK DIFFERENT FROM EVERY
+     * ENTRY ABOVE: THE URL CARRIES NO EDITS.** `watch.html` says it in its own
+     * identity line and the arm gate asserts it, so an editor entry can NOT
+     * name an EDITED room in its `url:` the way a generate entry names a
+     * generated one. What a URL can carry is the STARTING document; the edit
+     * itself has to be `press`ed.
+     *
+     * ⛓ **THE EDIT ARM HAS NO URL WRITER, AND ONE WAS NOT ADDED.** Every
+     * generate/lab URL above came out of `writeGenerateParams` /
+     * `writeLabParams` because those encode DECISIONS — `bounds` short names,
+     * `require` lists, `run=1` at `step > 0` — that a hand-typed string gets
+     * wrong. This arm's whole vocabulary is `source` + `level` (+ the shared
+     * `?room=`), with nothing to decide, and the PAGE itself spells its own bar
+     * with plain `URLSearchParams.set` in three places (`switchArm`,
+     * `hostLoad`, the preset picker). A writer function used by nobody but this
+     * file would be a FOURTH spelling and the drift the rule exists to prevent.
+     * ⛓ The three `url:`s below were emitted by that same construction in node
+     * (`q.set('source','edit'); q.set('level', String(n))`), and what each
+     * parameter MEANS is on the GENERATED reference page. ⚠ The `?tapes=` /
+     * `?tape=` entries above are authored the same way and for the same reason.
+     *
+     * ⛔⛔⛓ **AND THE TWO `press` SELECTORS ARE ARM-GATED ON PURPOSE — MEASURED,
+     * 0/3 vs 3/3.** The row's press pre-condition is *"the control exists and
+     * is not disabled"*, which for a control the ARM WIRES AT MOUNT is not the
+     * same as *"the control is takeable"*: `#editLoadVanilla` is present and
+     * ENABLED in static HTML while `runEditor` is still awaiting its six
+     * documents, so a bare `press: '#editLoadVanilla'` clicks a dead button and
+     * the claim fails for a reason that is about the harness. Measured at this
+     * head: a bare `#editLoadVanilla` press succeeded **0 of 3** times, and so
+     * did `#editOnly:not([hidden]) #editLoadVanilla` — the panel is UNHIDDEN
+     * before the handlers exist. `body:has(#genEditSolve:not(:disabled)) …`
+     * succeeded **3 of 3**, because `#genEditSolve` is the one control whose
+     * disabled state IS the page's answer to *"has this arm mounted and does it
+     * hold a record"* (`busyNow || !state?.record`) — on the GENERATE page it
+     * is also exactly *"the ladder has finished"*, which is what `#genOpenEditor`
+     * needs before it will hand anything over. ⛓ So the gate is written in the
+     * PAGE'S OWN disabled-state vocabulary rather than as a sleep, and it is
+     * one idiom for both arms.
+     */
+    Object.freeze({
+        id: 'edit-arm',
+        n: 24,
+        title: 'THE FIFTH SOURCE — a room with NO LADDER, and the URL that carries no edits',
+        page: '/frontend/modules/seedlingDemo/watch.html',
+        url: 'source=edit&level=14',
+        also: null,
+        /**
+         * ⛓ THE HEADLESS TWIN IS THE ARM GATE'S OWN CLAIM 9 — the CLI opens
+         * THIS url in a browser it brings itself and writes the picture. 2.3 s
+         * measured, and it says in its own words that `?tick=` names nothing in
+         * an arm that draws one still frame.
+         */
+        cli: { command: 'node scripts/procgen/export-seedling-view.mjs --out=/tmp/seedling-edit-14.png --source=edit --level=14 --tick=0', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        readout: '__editorEdit',
+        control: '#editDownload',
+        /**
+         * ⛓ THE CLAIM IS ABOUT THE URL PARAMETER, not about the arm booting.
+         * `?level=` absent defaults to the atlas's FIRST level (measured:
+         * `base.level === 0`), so a build that dropped the parameter would
+         * still publish an `atlas` base and a drawn room — and `baseKind ==
+         * "atlas"` would pass on it.
+         */
+        claim: 'base.level == 14',
+        demonstrates: 'EDITOR v3 slice C1 (queue doc §5h): free editing stopped\nbeing a collapsible section inside the GENERATE panel and became a fifth\n[arm](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/glossary.html#edit-arm)\nof its own — **a room with no ladder**. The base here is a COMMITTED atlas room;\nthe identity line names it, its content hash, and ⚖ ruling 9 in the same\nsentence.',
+        howToRun: 'Open the URL. The status line reads `EDIT — the VANILLA\natlas, level 14 — set_id seedling-vanilla-…`; the `base` line under it repeats\nthe hash and says *"⛔ the URL carries NO edits (⚖ ruling 9); the PAYLOAD is the\nreproduction"*. Paint a cell, place a body, press `UNDO the last edit` — the op\nlist beside the canvas gains and loses one row with the adapter\'s own sentence\non it. Then press **Download the PAYLOAD (base + edits)**: THAT file is what\nreproduces what you are looking at.',
+        whatIsHappening: '⛔ **THE ROOM IS `foldEdits(base, ops)`, NEVER A MUTATED\nCOPY.** The session holds the base tag and an ORDERED LIST of ops, so UNDO is a\nPOP rather than an inverse, and a no-op — painting a cell the colour it already\nis — records nothing.\n\n⛔ **AND THIS ARM HAS NO ORACLE.** A room with no ladder has no palette and no\npin union to solve it under, so SOLVE refuses BY NAME rather than inventing an\ninventory nobody asked for; ▶ load in wasm is the certifier here. That refusal\nis the arm\'s honest answer, not a gap.',
+        notes: Object.freeze([
+            '⚠ `?level=` is the ATLAS door and it is the ONLY door to the committed\nVANILLA set: all 116 of its rooms are `embed`-sourced, so none of them can be\nopened through the level-set picker. See entry 27.',
+            '⛓ The CLI beside this entry is the arm gate\'s own CLAIM 9. It writes a\nPNG of exactly this URL — an agent can Read the picture — and it prints, in the\npage\'s words, that `?tick=` names nothing in an arm whose whole output is one\nstill frame.',
+        ]),
+        terms: Object.freeze([
+            'edit-arm',
+            'base',
+            'edit-op',
+            'arm',
+            'payload',
+            'oracle',
+            'readout',
+            'url-parameter',
+            'level',
+        ]),
+        prose: false,
+    }),
+    Object.freeze({
+        id: 'edit-room-flags',
+        n: 25,
+        title: 'THE ROOM FLAGS — a property of the whole room, and the reach bound MEASURED on it',
+        page: '/frontend/modules/seedlingDemo/watch.html',
+        url: 'source=edit&level=45',
+        also: null,
+        cli: { command: 'node scripts/procgen/export-seedling-view.mjs --out=/tmp/seedling-edit-45.png --source=edit --level=45 --tick=0', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        readout: '__editorEdit',
+        control: '#genEditFlags',
+        /**
+         * ⛓ L45 IS CHOSEN FOR ITS FLAGS, and the claim names one of them.
+         * `snow` appears on a minority of the 116 (the L45–L54 snow band), so
+         * this is a claim about THE ROOM THE URL NAMES rather than about the
+         * flag vocabulary — L14, the entry above, carries `lightalpha` alone.
+         */
+        claim: 'flags includes "snow"',
+        demonstrates: 'EDITOR v3 slice C2 claims 14 and 15: a\n[room flag](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/glossary.html#room-flag)\nis a property of the ROOM rather than of anything in it — its weather, its\nlighting, whether it is on a day/night cycle — and each one is an\n[op](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/glossary.html#edit-op)\nin the identity like any other edit. ⛓ The section beside them states its own\nREACH, **measured on the room in front of you**.',
+        howToRun: 'Open the URL and look at the ROOM FLAGS section: `snow` and\n`daynight` are ticked, because this is one of the snow-band rooms. Tick a third\nand press `UNDO the last edit` — a presence flag round-trips through the op log\nexactly like a painted cell. The note under the form is the reach bound.',
+        whatIsHappening: '⛔ **THE BOUND IS COMPUTED PER ROOM, NOT PRINTED AS A\nWARNING.** `flagModelReach` builds the world twice — with the flag and without —\nand reports what actually differed: on this room the JS model builds the SAME\nworld for **six of the seven** (`blur`, `blur2`, `daynight`, `droplet`,\n`lightalpha`, `snow`), so changing one of those changes NOTHING it can certify\nand the wasm is the only certifier of them. `control` DOES reach it, because its\ndata is in the built world.\n\n⛓ That distinction is the whole reason the line exists: a reader who edited\n`snow` and then read a green certification would otherwise believe the model had\nchecked something it cannot see.',
+        notes: Object.freeze([
+            '⚠ A warning in a header is not a check. This one is a MEASUREMENT taken\nagainst the room on screen, which is why it can say *six of these seven* rather\nthan naming a fixed list.',
+        ]),
+        terms: Object.freeze([
+            'room-flag',
+            'edit-arm',
+            'edit-op',
+            'base',
+            'certification',
+            'seedling-differential',
+            'oracle',
+            'readout',
+        ]),
+        prose: false,
+    }),
+    Object.freeze({
+        id: 'edit-base-refused',
+        n: 26,
+        title: 'A BASE REFUSED BY NAME — and the CLI exits 2 saying the page\'s own sentence',
+        page: '/frontend/modules/seedlingDemo/watch.html',
+        url: 'source=edit&level=999',
+        /** ⛓ THE CONTRAST IS THE SAME PARAMETER AT A LEVEL THAT EXISTS. */
+        also: 'source=edit&level=14',
+        /**
+         * ⛓⛓ **THE ONLY `cli` IN THIS CATALOGUE THAT DECLARES A NON-ZERO
+         * EXIT**, and that is the entry's subject: a refusal the page makes has
+         * to reach a terminal as a FAILING exit carrying the page's own words,
+         * not as a written PNG of a blank canvas. Measured: exit 2, `(nothing
+         * written to …)`, and the refusal quoted verbatim.
+         */
+        cli: { command: 'node scripts/procgen/export-seedling-view.mjs --out=/tmp/seedling-edit-999.png --source=edit --level=999 --tick=0', exit: 2 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        readout: '__editorEdit',
+        /**
+         * ⛓ THE READOUT IS PUBLISHED ON THE REFUSAL PATH TOO — `{status:
+         * 'refused', base: null, edits: 0}` — which is what makes the wait
+         * terminal in both directions. A page that went blank instead would run
+         * the row's clock out and report a timeout for a refusal that worked.
+         */
+        claim: 'status == "refused"',
+        demonstrates: 'That the EDIT arm REFUSES A BASE IT CANNOT RESOLVE, by\nname, with a number: *"the base was REFUSED — seedling atlas has no level 999\n(it has 116 levels)"*. ⛓ The\n[base](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/glossary.html#base)\nis a TAG the adapter resolves, so *"cannot be asked"* and *"is wrong"* are\ndifferent answers and the page prints the one it means.',
+        howToRun: 'Open the URL: the status bar is RED and names the level and\nthe atlas\'s size. Open the **Also** link beside it — the same parameter at a\nlevel that exists — and the same arm draws the room. Then run the CLI: it exits\n**2** and prints the page\'s sentence verbatim rather than its own.',
+        whatIsHappening: '⛔ **THE REFUSAL IS THE PAGE\'S, RELAYED — NOT\nRE-WORDED.** The CLI has no opinion about which levels the atlas holds; it waits\non a readiness contract that races `#status.bad`, and when the page loses it the\nCLI reports what the page said and writes nothing.\n\n⚠ A different kind of wrong base is refused by a different sentence: a level SET\nis refused as the set arm\'s, and a `generate` tag is refused because RESOLVING\none would mean re-running the ladder (see entry 28 — the arm that ran it hands\nthe record over instead).',
+        notes: Object.freeze([
+            '⛓ `base` is `null` on this path and `edits` is `0`. The readout exists\nand SAYS it refused, which is why the row can wait on it: a refusal that\npublished nothing would be indistinguishable from a page that hung.',
+        ]),
+        terms: Object.freeze([
+            'edit-arm',
+            'base',
+            'arm',
+            'readout',
+            'url-parameter',
+            'level',
+        ]),
+        prose: false,
+    }),
+    Object.freeze({
+        id: 'edit-vanilla-set',
+        n: 27,
+        title: 'ONE PRESS, 116 OPENABLE ROOMS — the whole vanilla game as a level SET',
+        page: '/frontend/modules/seedlingDemo/watch.html',
+        /**
+         * ⛓ THE URL IS THE STARTING PAGE, NOT THE DESTINATION — the same shape
+         * entry 23 has. It lands on an ordinary one-room edit session with NO
+         * set held at all (`set: null`); the button is what produces one, and
+         * `press` below is what makes the claim a claim about the BUTTON.
+         */
+        url: 'source=edit&level=14',
+        also: null,
+        /** ⛓ ARM GATE CLAIM 27 — the same `vanillaRecordSet` call in node, so
+         *  the two `set_id`s agreeing IS the byte proof. */
+        press: 'body:has(#genEditSolve:not(:disabled)) #editLoadVanilla',
+        cli: { command: 'node scripts/procgen/check-seedling-editor-arm.mjs', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        readout: '__editorEdit',
+        /**
+         * ⛓⛓ READ STRUCTURALLY OFF THE READOUT THE PRESS CAUSED. `set` is
+         * `null` on every page that has not loaded one — it is `null` in the
+         * object this very URL publishes at mount — so `set.openable` cannot
+         * be 116 without the click having built the set AND the intake having
+         * accepted all 116 of its rooms.
+         */
+        claim: 'set.openable == 116',
+        demonstrates: 'EDITOR v3 slice E1: the committed VANILLA set is **116\n`embed`-sourced rooms**, and an `embed` is a path into a SWF\'s `[Embed]` table —\na fact about a source tree — so not one of them can be OPENED on this page. This\nbutton derives the same 116 as an `xml`-sourced\n[level set](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/glossary.html#level-set)\nout of two documents the page ALREADY HOLDS, and every room of THAT set opens.',
+        howToRun: 'Open the URL and press **LOAD the VANILLA 116 as `xml`**. The\nnote says how long the join took and that 116/116 rooms joined BY PATH; the\nrooms list fills; the whole SET EDITOR appears under it. Pick a room, press\n`OPEN that room`, paint something, press `CLOSE the open room INTO the set`, then\n`Download the SET · OVERLAY · apMapping` — or `Download the BUNDLE (.zip)` for\nall four documents in one press.',
+        whatIsHappening: '⛔ **IT FETCHES NOTHING.** Both inputs are already in\nscope — the map extract this arm awaited at mount and the committed manifest it\nread ⚖ ruling 2\'s hash off — and the arm gate COUNTS REQUESTS ACROSS THE CLICK\nto keep it that way.\n\n⛓ **TWO IDS, ONE GAME\'S ROOMS.** What the button builds carries its own\n`seedling-vanilla-record-…` with `provenance.derived_from` naming the committed\n`seedling-vanilla-…`, which stays the ATLAS base\'s (`?source=edit&level=N` —\nentry 24), the AS3 fork\'s `VanillaSet.SET_ID` and every save stamp\'s. ⛓ And it\ngoes down the PASTED set\'s own intake, so there is ONE door onto this page for a\nlevel set: the same validation, the same overlay handling, the same session.',
+        notes: Object.freeze([
+            '⚠ NO OVERLAY ARRIVES WITH IT, and the note says so — every location and\nevery authored access rule lives in that THIRD document, so the REPORT\'s\nlocation count is the only thing that would tell you it is missing. Paste one\ninto the same box.',
+            '⛓ The set editor under the rooms list is the rest of Tier B: connect and\ndisconnect exits on the room strip, the manifest form, access rules, marked\nlocations, and a REPORT that validates the set, compiles the region atlas and\nsays which edges are still FREE.',
+        ]),
+        terms: Object.freeze([
+            'level-set',
+            'edit-arm',
+            'base',
+            'edit-op',
+            'rules-json',
+            'region',
+            'entrance',
+            'byte-identity',
+            'readout',
+        ]),
+        prose: false,
+    }),
+    Object.freeze({
+        id: 'edit-handover',
+        n: 28,
+        title: '⚖ RULING 9 — "open in editor" is the ONE thing a URL cannot carry',
+        page: '/frontend/modules/seedlingDemo/watch.html',
+        /**
+         * ⛓ THE URL IS A **GENERATE** RUN — `writeGenerateParams`' own spelling,
+         * like every generate entry above. What this entry is about happens
+         * AFTER it: the press hands the ladder's record to the EDIT arm without
+         * a reload and without putting one edit in the bar.
+         */
+        url: 'source=generate&seed=3&biome=pre-sword&count=1&tries=8&k=3&anchortries=1&run=1',
+        also: null,
+        press: 'body:has(#genEditSolve:not(:disabled)) #genOpenEditor',
+        /** ⛓ ARM GATE CLAIM 8 — the handover, asserted against node's own fold. */
+        cli: { command: 'node scripts/procgen/check-seedling-editor-arm.mjs', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        readout: '__editorEdit',
+        /**
+         * ⛓⛓ `__editorEdit` DOES NOT EXIST ON THE GENERATE PAGE — measured
+         * (`typeof window.__editorEdit === 'undefined'` at the press). So this
+         * claim cannot go true without the click having switched the arm in
+         * place AND the handover having survived the crossing with its identity.
+         */
+        claim: 'baseKind == "generate"',
+        demonstrates: '⚖ Ruling 9: *a URL names LAUNCH PARAMETERS and nothing\nelse.* A generated room is a grid of tiles plus its bodies — the bar cannot\ncarry it and must not learn to — so the GENERATE arm hands the RECORD to the\nEDIT arm **in memory, one-shot, with no reload**. ⛓ EDITOR v3 slice C1, plan\n§3.5.',
+        howToRun: 'Open the URL — an ordinary one-step generate run — and press\n**open in editor →** at the end of the ladder row. The panel below becomes the\nEDIT arm on the room you were just looking at; the identity line reads\n`generated seed 3 · pre-sword · step 1` and the address bar becomes\n`?source=edit&…` with NOT ONE EDIT IN IT.',
+        whatIsHappening: '⛔ **A `generate` BASE IS THE ONE KIND THAT REFUSES TO\nRESOLVE**, and that is why the handover exists rather than being a convenience:\nresolving such a tag would mean RE-RUNNING THE LADDER, so the arm that already\nran it hands the answer over. The TAG still travels, which is how the identity\nline survives the crossing.\n\n⛔ **AND THE EDITS CROSS AS THE RECORD, NOT AS OPS.** The ladder\'s record is\nALREADY base + directives + edits, so handing both the folded record and the op\nlist would apply the edits twice. The tag says how many were already folded in;\nthe new session\'s own op list starts EMPTY, because the edit arm cannot vouch\nfor a construction it did not perform.\n\n⛓ **AND IT IS TAKEN, NOT READ.** A second switch back to EDIT must not silently\nreopen a room you left behind — the handover slot is cleared on the way in.',
+        notes: Object.freeze([
+            '⛓ The ladder does NOT follow. The edit arm never runs a directive, which\nis what keeps the ordering law — edits after all directives — true on both\nsides of the crossing.',
+            '⚠ The switch is an IN-PLACE lifetime switch in ONE document: the outgoing\narm is retired BEFORE the incoming one exists, so there is no instant at which\ntwo arms both believe they own the canvas.',
+        ]),
+        terms: Object.freeze([
+            'edit-arm',
+            'base',
+            'edit-op',
+            'arm',
+            'generation-ladder',
+            'payload',
+            'url-parameter',
+            'readout',
+        ]),
+        prose: false,
+    }),
+    Object.freeze({
+        id: 'maze-edit-arm',
+        n: 29,
+        title: 'THE SAME EDITOR ON A SECOND SUBSTRATE — and editing never bypasses the ORACLE',
+        page: '/frontend/modules/mazeRoom/lab.html',
+        /** ⛓ `writeLabParams`' own spelling, with `source: 'edit'` — this page
+         *  HAS a writer and it takes the arm, so nothing here is hand-typed. */
+        url: 'source=edit&seed=1&biome=maze-v1&width=15&height=15&count=2&tries=8&k=3&anchortries=1&expansions=20000&run=1',
+        also: null,
+        cli: { command: 'node scripts/procgen/check-maze-lab.mjs', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        control: '#labUndo',
+        /**
+         * ⛓ THE CLAIM IS THAT THE WRITER'S `source` REACHED THE FOURTH ARM.
+         * The maze lab defaults to GENERATE, so a URL whose `source` was
+         * dropped lands on a page with the same seed, the same step and the
+         * same certified room — and no editor at all.
+         */
+        claim: 'source == "edit"',
+        demonstrates: 'EDITOR v3 arc E2: `procgenCore/editCore.js` and\n`editorView.js` are SUBSTRATE-AGNOSTIC, so the maze lab\'s EDIT arm is the same\nop log, the same fold, the same UNDO-is-a-POP and the same canvas gestures the\nSeedling page uses — over a different adapter. ⚖ Ruling 8 opened free tile and\nobject editing here; §3.8 is the law that makes it safe.',
+        howToRun: 'Open the URL: seed 1 at step 2, in the EDIT arm, `certified`.\nThe tool buttons are rendered from `editorView`\'s own COMMAND TABLE — the label\nand the behaviour cannot disagree because they are the same row. Draw a wall,\nwatch the identity line gain `then 1 manual edit(s)` and go UNCERTIFIED, then\npress `UNDO one edit`.',
+        whatIsHappening: '⛔ **EVERY EDIT LANDS ON A CLONE AND DROPS THE\nCERTIFICATION** (§3.8: *editing never bypasses the oracle*). The maze\'s oracle\nis EXACT — an exhaustive BFS whose differential is a proof rather than an\nestimate — so re-certifying an edited room is cheap and honest, and the page\nre-runs it rather than carrying the old verdict forward.\n\n⛔ **AND THE URL DOES NOT CARRY THE EDITS HERE EITHER.** The identity line says\nso in its own words: *"⚠ the URL is NOT a reproduction after edits — the PAYLOAD\nis"*. Two pages, two substrates, ⚖ ruling 9 spelled once each.',
+        notes: Object.freeze([
+            '⛓ The same core carries the region-library editor (this page\'s fourth\narm, `?source=set`), the bounce editor and the APWorld editor — five editors on\none session type, which is why `base` and an `edit op` are defined once in the\nglossary rather than once per substrate.',
+        ]),
+        terms: Object.freeze([
+            'maze-lab',
+            'edit-arm',
+            'edit-op',
+            'base',
+            'oracle',
+            'bfs-oracle',
+            'certification',
+            'lab-page',
+        ]),
+        prose: false,
+    }),
+    /**
+     * ⛓⛓⛓ SLICE S2b — **THE MANUAL ARM, AND THE CATALOGUE'S FIRST KEYBOARD
+     * ROW.** ⚖ Ruling 9's shape again, one arm over: a URL can name the LEVEL
+     * and never the walk, so an entry whose subject is *what the keyboard
+     * does* has to press something. Here it has to press KEYS — the arm's whole
+     * claim is that `keydown` on `window`, under the arm's own lifetime,
+     * reaches the session — so this is also the first entry to carry `keys`.
+     *
+     * ⛔⛔ **THE PRESS IS GATED IN THE PAGE'S OWN DISABLED-STATE VOCABULARY**
+     * (the §5i catalogue lesson, and the block comment above `edit-arm` has the
+     * measurement): `#labWalkStart` is present and ENABLED in the static HTML
+     * before `mazeLabView` has mounted anything, so a bare selector clicks a
+     * button with no listener on it and the claim fails for a reason that is
+     * about the harness. `#labWalkStop` is disabled by `renderManualPanel` and
+     * by nothing else, so `body:has(#labWalkStop:disabled)` is the page's own
+     * answer to *"has this arm rendered"*.
+     */
+    Object.freeze({
+        id: 'maze-manual-arm',
+        n: 30,
+        title: 'DRIVE IT YOURSELF — the keyboard authors a recording',
+        page: '/frontend/modules/mazeRoom/lab.html',
+        /** ⛓ `writeLabParams`' own spelling, with `source: 'manual'`. */
+        url: 'source=manual&seed=1&biome=maze-v1&width=5&height=5&count=0&tries=8&k=3&anchortries=1&skeleton=winding&expansions=20000',
+        also: null,
+        cli: { command: 'node scripts/procgen/check-maze-lab.mjs', exit: 0 },
+        phase: null,
+        facts: Object.freeze([]),
+        layer: null,
+        control: '#labWalkStop',
+        press: 'body:has(#labWalkStop:disabled) #labWalkStart',
+        /** ⛓ TWO REAL KEY PRESSES, after the session is open. This room is
+         *  `..###` over `#.###`×3 — E then S are the two legal moves out of the
+         *  entrance, and a second E would be the wall. */
+        keys: Object.freeze(['ArrowRight', 'ArrowDown']),
+        /**
+         * ⛓ THE CLAIM IS THAT THE KEYS REACHED THE SESSION. ⛔ Not `walk !=
+         * null`, which the START press alone produces: a build whose keyboard
+         * was bound outside the arm (or not at all) would open a session and
+         * then ignore every press, and `moves == 2` is the difference.
+         */
+        claim: 'walk.moves == 2',
+        demonstrates: 'Slice S2b: the maze lab\'s FIFTH arm. One key press is ONE\nentry in the shared `actionQueue` vocabulary (`mazeKeys.KEY_MAP`), appended to a\nlive queue and executed AT ONCE through `mazeQueueExecutor.executeMazeEntry` —\nthe substrate panel\'s own two modules, on a page that mounts no panel. The\nframes are the SAME frames the SOLVE scrub draws, so the scrub, the HUD and the\ninput strip all work over a hand walk with nothing added.',
+        howToRun: 'Open the URL and press **START a walk**, then drive with\n← ↑ → ↓ / WASD; SPACE waits a turn. Walk into the wall on your right: the press\nis REFUSED, the HUD prints the engine\'s own sentence for that cell, and the\nstrip KEEPS the press, marked. Reach the goal and the identity line gains a\nWITNESS clause. Then press **STOP & fold**: the walk box fills with the\nrecording and the page reports its ROUND TRIP.',
+        whatIsHappening: '⛔ **A REFUSED PRESS IS KEPT AND MARKED, NEVER\nDROPPED.** A refused move still ticks the hazards, so a recording missing it\nwould shift every later phase and manufacture the divergence the replayer\nexists to catch — both replayers read one rule (`params.refused`).\n\n⛔ **AND A HAND WALK THAT REACHES THE GOAL IS A WITNESS, NOT A CERTIFICATION.**\n`certified` stays the ORACLE\'s answer or nothing; the clause says so in the\nsame line. If the oracle REFUSED a level a hand walk then solved, the page\nprints a SEAM in red — which is unreachable without a broken oracle, so the row\nthat drives it stubs one.',
+        notes: Object.freeze([
+            '⛓ The recording is the loops `SavedQueue` envelope plus an additive\n`lab` block, so a lab walk and a region visit are the SAME SHAPE — the day a lab\nlevel is a region the walk is persistable under that region\'s tag with nothing\nrewritten. The SOLVE arm writes the same envelope with `author: "oracle"`.',
+            '⚠ There is no UNDO in v1: `ActionQueue.removeAt` refuses the done\nregion by design and every entry of an append-and-execute session is done.\nRESTART re-opens the session.',
+        ]),
+        terms: Object.freeze([
+            'maze-lab',
+            'walk',
+            'witness',
+            'oracle',
+            'certification',
+            'lab-page',
         ]),
         prose: false,
     }),

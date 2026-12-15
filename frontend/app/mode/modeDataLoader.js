@@ -6,6 +6,7 @@ import { loadAndMergeJsonFiles, getConfigPaths } from '../../utils/settingsMerge
 import { resolveFirstPresetPath } from '../../utils/presetResolver.js';
 import { FALLBACK_RULES } from '../../data/fallbackRules.js';
 import { restoreLastWorld } from '../../modules/stateManager/worldPersistence.js';
+import { AUTO_LOAD_MODE_DEFAULT } from './modePersistenceDefaults.js';
 
 /**
  * Reads the autoLoadMode setting to determine if localStorage data should be loaded.
@@ -15,7 +16,7 @@ import { restoreLastWorld } from '../../modules/stateManager/worldPersistence.js
  * @param {Object} logger - Logger instance
  * @returns {Promise<boolean>}
  */
-async function shouldLoadFromLocalStorage(fetchJson, logger) {
+export async function shouldLoadFromLocalStorage(fetchJson, logger) {
   try {
     // First, try to get settings from localStorage mode data
     const lastActiveMode = localStorage.getItem(LOCAL_STORAGE_LAST_ACTIVE_MODE_KEY);
@@ -41,11 +42,11 @@ async function shouldLoadFromLocalStorage(fetchJson, logger) {
       return settingsJson.generalSettings.autoLoadMode;
     }
   } catch (error) {
-    logger.warn('init', 'Error reading autoLoadMode setting, defaulting to false:', error);
+    logger.warn('init', `Error reading autoLoadMode setting, defaulting to ${AUTO_LOAD_MODE_DEFAULT}:`, error);
   }
 
-  // Default to false (don't auto-load from localStorage)
-  return false;
+  // Absent everywhere → the shared default (the one the schema declares).
+  return AUTO_LOAD_MODE_DEFAULT;
 }
 
 /**
@@ -343,6 +344,8 @@ export async function loadCombinedModeData(options) {
   // Prepare module_configs for StateManager
   prepareStateManagerConfig(baseCombinedData, dataSources, log);
 
+  reflectAutoLoadOff(baseCombinedData, { autoLoadModeEnabled, skipLocalStorageLoad });
+
   // Add the dataSources to the combined data
   baseCombinedData.dataSources = dataSources;
 
@@ -353,6 +356,26 @@ export async function loadCombinedModeData(options) {
   );
 
   return { combinedModeData: baseCombinedData, layoutPresets };
+}
+
+/**
+ * When the boot skipped the stored blob because Auto-load Mode is switched
+ * OFF (a stored `false` found by shouldLoadFromLocalStorage), the page's
+ * settings come from settings.json, which does not carry the switch — so the
+ * page would resolve the schema default (ON) and the Options panel would show
+ * Yes in an OFF session. Put the value the boot applied into the in-memory
+ * settings. Memory only: it IS the stored value, and nothing marks it for
+ * saving. A value the files set explicitly is left alone.
+ *
+ * @param {Object} combinedModeData - the combined data (its userSettings is edited in place)
+ * @param {{autoLoadModeEnabled: boolean, skipLocalStorageLoad: boolean}} decision
+ */
+export function reflectAutoLoadOff(combinedModeData, { autoLoadModeEnabled, skipLocalStorageLoad }) {
+  if (autoLoadModeEnabled || skipLocalStorageLoad) return;
+  const us = combinedModeData?.userSettings;
+  if (!us || typeof us !== 'object') return;
+  if (!us.generalSettings || typeof us.generalSettings !== 'object') us.generalSettings = {};
+  if (us.generalSettings.autoLoadMode === undefined) us.generalSettings.autoLoadMode = false;
 }
 
 /**
@@ -424,7 +447,7 @@ async function resolveRulesOverride(urlParams, fetchJson, logger) {
  *   - playerParam is ignored for non-multiworld games
  *
  */
-function findRulesFileFromGameSeed(presetFiles, gameParam, seedParam, playerParam, logger) {
+export function findRulesFileFromGameSeed(presetFiles, gameParam, seedParam, playerParam, logger) {
   let gameEntry = null;
   let gameKey = null;
 

@@ -25,6 +25,11 @@ export const INSTRUMENTS = frz({
         {
             "browser": 0,
             "count": 2,
+            "id": "action"
+        },
+        {
+            "browser": 0,
+            "count": 2,
             "id": "attribute"
         },
         {
@@ -44,22 +49,27 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 12,
+            "count": 1,
+            "id": "can"
+        },
+        {
+            "browser": 0,
+            "count": 25,
             "id": "census"
         },
         {
-            "browser": 22,
-            "count": 33,
+            "browser": 67,
+            "count": 107,
             "id": "check"
         },
         {
             "browser": 0,
-            "count": 3,
+            "count": 5,
             "id": "ci"
         },
         {
             "browser": 0,
-            "count": 1,
+            "count": 2,
             "id": "derive"
         },
         {
@@ -74,7 +84,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 3,
+            "count": 6,
             "id": "extract"
         },
         {
@@ -84,7 +94,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 4,
+            "count": 5,
             "id": "generate"
         },
         {
@@ -95,17 +105,27 @@ export const INSTRUMENTS = frz({
         {
             "browser": 0,
             "count": 1,
-            "id": "lint"
-        },
-        {
-            "browser": 0,
-            "count": 6,
-            "id": "make"
+            "id": "inventory"
         },
         {
             "browser": 0,
             "count": 1,
+            "id": "lint"
+        },
+        {
+            "browser": 1,
+            "count": 12,
+            "id": "make"
+        },
+        {
+            "browser": 1,
+            "count": 8,
             "id": "measure"
+        },
+        {
+            "browser": 0,
+            "count": 1,
+            "id": "migrate"
         },
         {
             "browser": 0,
@@ -114,18 +134,23 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 4,
+            "count": 8,
             "id": "no prefix"
         },
         {
             "browser": 1,
-            "count": 36,
+            "count": 96,
             "id": "plan"
         },
         {
-            "browser": 22,
-            "count": 60,
+            "browser": 166,
+            "count": 219,
             "id": "probe"
+        },
+        {
+            "browser": 0,
+            "count": 3,
+            "id": "profile"
         },
         {
             "browser": 0,
@@ -149,8 +174,28 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
+            "count": 1,
+            "id": "refresh"
+        },
+        {
+            "browser": 0,
+            "count": 1,
+            "id": "regen"
+        },
+        {
+            "browser": 0,
             "count": 5,
             "id": "region"
+        },
+        {
+            "browser": 0,
+            "count": 2,
+            "id": "replay"
+        },
+        {
+            "browser": 0,
+            "count": 2,
+            "id": "report"
         },
         {
             "browser": 0,
@@ -159,13 +204,18 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 1,
+            "count": 2,
             "id": "run"
         },
         {
             "browser": 0,
-            "count": 1,
+            "count": 6,
             "id": "seedling"
+        },
+        {
+            "browser": 1,
+            "count": 1,
+            "id": "shot"
         },
         {
             "browser": 0,
@@ -189,28 +239,38 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 1,
+            "count": 2,
             "id": "survey"
         },
         {
             "browser": 0,
-            "count": 6,
+            "count": 7,
             "id": "sweep"
         },
         {
-            "browser": 31,
-            "count": 50,
+            "browser": 0,
+            "count": 1,
             "id": "verify"
+        },
+        {
+            "browser": 0,
+            "count": 1,
+            "id": "walk"
+        },
+        {
+            "browser": 0,
+            "count": 3,
+            "id": "witness"
         }
     ],
     "counts": {
-        "blockStyle": 246,
-        "browser": 77,
-        "cited": 87,
-        "files": 265,
-        "lineStyle": 19,
-        "withDocblock": 265,
-        "withFlags": 169
+        "blockStyle": 551,
+        "browser": 238,
+        "cited": 301,
+        "files": 573,
+        "lineStyle": 22,
+        "withDocblock": 573,
+        "withFlags": 498
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -221,12 +281,177 @@ export const INSTRUMENTS = frz({
         "documented": "/--([a-zA-Z][a-zA-Z0-9-]*)(?=[=\\s]|$)/g",
         "flags": [
             "includes: /\\bincludes\\(\\s*'--([a-zA-Z][a-zA-Z0-9-]*)'/g",
-            "startsWith: /startsWith\\(\\s*[`']--([a-zA-Z][a-zA-Z0-9-]*)=/g"
+            "startsWith: /startsWith\\(\\s*[`']--([a-zA-Z][a-zA-Z0-9-]*)=/g",
+            "case: /\\bcase\\s+'--([a-zA-Z][a-zA-Z0-9-]*)'\\s*:/g",
+            "table: /^\\s*'--([a-zA-Z][a-zA-Z0-9-]*)'\\s*:/gm"
         ],
         "helperDecl": "/^\\s*(?:export )?const ([a-zA-Z][a-zA-Z0-9]*) = (?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|[a-zA-Z_$][\\w$]*\\s*=>)/gm — then `<helper>('x')`, within 400 characters of a mention of both `argv` and a `--${…}` template",
         "unresolvedByDesign": "/\\((?:never written|retired)\\)/ within 120 characters after a citation, on the same line — the citation is then of a PLAN or of a RETIRED instrument, and is dropped from both directions of the table"
     },
     "rows": [
+        {
+            "argvHelpers": [
+                "has",
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "action",
+            "citedBy": [
+                "docs/json/developer/procgen/action-nodes.md"
+            ],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "exists",
+                "fill-attempts",
+                "seed"
+            ],
+            "file": "action-nodes-compile.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "exists"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "fill-attempts"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "quiet"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "seed"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "ActionNodes graph → rules.json compiler CLI (design `action-nodes.md`, slice AN-1).",
+            "path": "scripts/procgen/action-nodes-compile.mjs"
+        },
+        {
+            "argvHelpers": [
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "action",
+            "citedBy": [
+                "docs/json/developer/procgen/action-nodes.md"
+            ],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "graph"
+            ],
+            "file": "action-nodes-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "graph"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "live-only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "quiet"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "exists"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "fill-attempts"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "seed"
+                }
+            ],
+            "oneLiner": "ActionNodes headless bot: plays a compiled world to its goal with the planner (A13, \"as early as possible\"; design `action-nodes.md` § The bot).",
+            "path": "scripts/procgen/action-nodes-play.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "no prefix",
+            "citedBy": [],
+            "docblockStyle": "line",
+            "documentedFlags": [],
+            "file": "archipelagoLogoArt.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "extract-seedling-masks.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "extract-seedling-masks.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "extract-seedling-masks.mjs",
+                    "name": "source"
+                }
+            ],
+            "oneLiner": "The Archipelago logo at 64×64 for the `archipelago` art pack (⚖ R17, the Cloudberry plan): Archipelago's application icon `data/icon.png` (512×512, MIT — this repository's root LICENSE) reduced by an 8×8 box filter, alpha-weighted so the transparent surround does not darken the edge.",
+            "path": "scripts/procgen/archipelagoLogoArt.mjs"
+        },
         {
             "argvHelpers": [
                 "SEEDS",
@@ -235,7 +460,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "attribute",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -396,7 +621,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "batch",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -490,13 +715,152 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "name",
+                "opt",
+                "pair"
+            ],
+            "browser": false,
+            "category": "can",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget",
+                "budget-ms",
+                "dash",
+                "derive",
+                "exit",
+                "from",
+                "idle",
+                "inventory",
+                "json",
+                "level",
+                "name",
+                "no-budget",
+                "persistence",
+                "primary",
+                "spawn",
+                "time",
+                "witness"
+            ],
+            "file": "can-cross-seedling.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "budget"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "budget-ms"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "dash"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "derive"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "exit"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "idle"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "inventory"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "level"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-budget"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "persistence"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "primary"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "spawn"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "time"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "can-cross-seedling — ⛓⛓⛓ SEEDLING FIDELITY CANCROSS: ASK THE SOLVER WHETHER THE BOT CAN CROSS ONE ROOM, FROM AN ARRIVAL, WITH AN INVENTORY.",
+            "path": "scripts/procgen/can-cross-seedling.mjs"
+        },
+        {
+            "argvHelpers": [
                 "SEEDS",
                 "arg"
             ],
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -610,26 +974,204 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/census-seedling-areas.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "M"
+            ],
             "browser": false,
             "category": "census",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
-                "check-frontier",
-                "json",
-                "no-write",
-                "write-frontier"
+                "json"
             ],
-            "file": "census-seedling-campaign.mjs",
+            "file": "census-seedling-arrival-solid.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-arrival-solid — **EVERY GAME LANDING WHOSE BOX IS INSIDE A SOLID A SAVED FLAG DECIDES** (Seedling fidelity ARRIVAL, D1(c)/D2/D4).",
+            "path": "scripts/procgen/census-seedling-arrival-solid.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "readJson"
+            ],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "atlas",
+                "json"
+            ],
+            "file": "census-seedling-atlas-doors.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "atlas"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-atlas-doors — **THE ATLAS DOOR CENSUS**: every INTERNAL exit of a Seedling region atlas (the crossings between sub-regions of one level) by rule and by level, the `Progressive Swim` rows flagged BOT-UNCERTIFIED unless a committed tape witnesses that level with water armed, and whether the pipeline's …",
+            "path": "scripts/procgen/census-seedling-atlas-doors.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-block-stoppers.mjs",
             "flags": [
                 {
                     "how": [
                         "includes"
                     ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "charge-crossings"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "no-directional-locks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
+                }
+            ],
+            "oneLiner": "⛓ RULES rules-block-stoppers — DO KILLABLE OR MOBILE ENEMIES STOP A PUSHED BLOCK WHERE THE RULES LET THE CROSSING THROUGH?",
+            "path": "scripts/procgen/census-seedling-block-stoppers.mjs"
+        },
+        {
+            "argvHelpers": [
+                "readJson"
+            ],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json",
+                "shield"
+            ],
+            "file": "census-seedling-bosslocks.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "shield"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-bosslocks — **THE ONE-SIDED LOCK CENSUS.** For every placed `bosslock` in `seedling-map.json`, it reports whether the playthrough atlas's rule agrees with the game's south-only probe.",
+            "path": "scripts/procgen/census-seedling-bosslocks.mjs"
+        },
+        {
+            "argvHelpers": [
+                "argValue"
+            ],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/pipeline-presets.md",
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "at",
+                "check-frontier",
+                "from",
+                "json",
+                "no-write",
+                "write-frontier",
+                "write-recording-route"
+            ],
+            "file": "census-seedling-campaign.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "argValue"
+                    ],
+                    "name": "at"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
                     "name": "check-frontier"
+                },
+                {
+                    "how": [
+                        "argValue"
+                    ],
+                    "name": "from"
                 },
                 {
                     "how": [
@@ -648,6 +1190,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "write-frontier"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write-recording-route"
                 }
             ],
             "inheritedFlags": [
@@ -689,6 +1237,105 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/census-seedling-committed-rooms.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-constants.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "profile-rows",
+                "write"
+            ],
+            "file": "census-seedling-constants.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "profile-rows"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-constants — every numeric literal in Seedling's JS simulation, with its reviewed class (engine-prep A1).",
+            "path": "scripts/procgen/census-seedling-constants.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-darktrap-gates.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "⛓ RULES rules-l63-darktrap-census — **WHAT IF A LIVE DARKTRAP BODY WERE AN ANALYZER GATE ON ITS POLE'S FLAG?** (option (b) for the L63 r6c9 → r0c1 framing row, ⚖ user 2026-11-02; the designer set the census FIRST.) REPORT ONLY: it edits nothing and exits 0. The producer and the analyzer are IMPORTED, never patched: …",
+            "path": "scripts/procgen/census-seedling-darktrap-gates.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-dash-window.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-dash-window — Seedling fidelity DASH, D4: **WHICH COMMITTED TAPES LEAN ON THE DASH TEST THE GAME DOES NOT RUN?** Model-only; it plays nothing and drives no browser.",
+            "path": "scripts/procgen/census-seedling-dash-window.mjs"
+        },
+        {
             "argvHelpers": [
                 "M",
                 "SEEDS",
@@ -703,7 +1350,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -850,7 +1497,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -902,7 +1549,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -961,10 +1608,14 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
+                "at",
+                "boot",
+                "classes",
+                "goal",
                 "json"
             ],
             "file": "census-seedling-enemies.mjs",
@@ -974,6 +1625,30 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "arena"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "at"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "boot"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "classes"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "goal"
                 },
                 {
                     "how": [
@@ -990,6 +1665,33 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "census-seedling-enemies — **ONE ENEMY IN ONE CHAMBER, AND WHAT THE SOLVER DOES ABOUT IT** (PROCGEN ELEMENTS arc 3, slice 4d, D5; ⚖ design ruling 19).",
             "path": "scripts/procgen/census-seedling-enemies.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-er-doorways.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-er-doorways — **THE ER DOOR CENSUS** (ENTRANCE RANDOMIZATION E1, a design check, no shuffle): every doorway of the Seedling playthrough atlas classified by a STATED rule, each doorway's reverse derived from GAME DATA (`seedlingReturnSpawns.returnSpawnTable`, a landing-distance heuristic only as a cro…",
+            "path": "scripts/procgen/census-seedling-er-doorways.mjs"
         },
         {
             "argvHelpers": [
@@ -1037,6 +1739,53 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/census-seedling-killgate-clears.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-offgrid-blockers.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "charge-crossings"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "no-directional-locks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
+                }
+            ],
+            "oneLiner": "⛓ RULES offgrid-blockers — DOES A BLOCKER PLACED OFF THE 16 px GRID SPLIT WHAT THE CELL GRID CALLS ONE ROOM?",
+            "path": "scripts/procgen/census-seedling-offgrid-blockers.mjs"
+        },
+        {
             "argvHelpers": [
                 "M",
                 "SEEDS",
@@ -1045,7 +1794,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1091,6 +1840,146 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "rendered"
+            ],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-solver-surface.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "json",
+                "write"
+            ],
+            "file": "census-seedling-solver-surface.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-solver-surface — engine-prep C1's static census of the Seedling solver's surface: everything the solver family reaches in the simulation.",
+            "path": "scripts/procgen/census-seedling-solver-surface.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-stepoff.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "on-doors"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "sword"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-seedling-stepoff — **EVERY LATCHED ARRIVAL, SOLVED FOR THE DOOR IT STANDS ON** (Seedling fidelity STEPOFF2, D4).",
+            "path": "scripts/procgen/census-seedling-stepoff.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "census",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "census-seedling-weapon-reach.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "verbose"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "charge-crossings"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "no-directional-locks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
+                }
+            ],
+            "oneLiner": "⛓ RULES weapon-reach-census — ONCE THE GHOST SWORD IS HELD THE SPEAR CANNOT BE THRUST: WHICH \"SPEAR\" TARGET DOES THE SWING NOT REACH FROM WHERE THE THRUST DID?",
+            "path": "scripts/procgen/census-seedling-weapon-reach.mjs"
+        },
+        {
+            "argvHelpers": [
                 "M",
                 "arg",
                 "has",
@@ -1100,7 +1989,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "census",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1138,18 +2027,88 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "argOf"
+            ],
+            "browser": false,
+            "category": "census",
+            "citedBy": [
+                "docs/json/developer/procgen/substrate-registry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json",
+                "log",
+                "rules",
+                "strict"
+            ],
+            "file": "census-soft-locks.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "log"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "rules"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "strict"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "census-soft-locks — **THE RULE-AWARE STRAND CHECK.** For each sphere of AP's own sphere log, it lists the regions a player holding that sphere's cumulative inventory can reach from the start but cannot walk back from.",
+            "path": "scripts/procgen/census-soft-locks.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-atlas-sphere-roundtrip.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "End-to-end round-trip gate for REGION-ATLAS placement in sphere growth (CC/docs/plans/region-atlas-plan.md, Phase 6 — the atlas analogue of check-region-library-sphere-roundtrip.mjs).",
+            "path": "scripts/procgen/check-atlas-sphere-roundtrip.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/maze.md"
+                "docs/json/developer/procgen/architecture.md",
+                "docs/json/developer/procgen/bounce.md",
+                "docs/json/developer/procgen/playback-and-debugging.md"
             ],
             "docblockStyle": "block",
-            "documentedFlags": [
-                "host"
-            ],
-            "file": "check-maze-lab.mjs",
+            "documentedFlags": [],
+            "file": "check-bounce-embed.mjs",
             "flags": [
                 {
                     "how": [
@@ -1168,8 +2127,827 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-bounce-embed.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/bounce.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-bounce-touch.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-bounce-touch.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json",
+                "tree"
+            ],
+            "file": "check-canonical-placements.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tree"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-canonical-placements — **NO COMMITTED PRESET NAMES A PLACEMENT ITS OWN WORLD CANNOT MAKE** (APWorld coverage slice P1; W3 §10.7 (2); ⚖ user 2026-09-09: *\"We can go ahead and implement placement validation if it's easy.\"*).",
+            "path": "scripts/procgen/check-canonical-placements.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-cli-sphere-config.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Phase-2 check: the headless CLIs build their sphere-growth config through the SAME substrate-hook assembly the panel uses (sphereConfigHooks), so the CLI's emitted regionParams / starting items / exclusive spheres match what the panel produces — no more inline arrow block + minimal {fallBehavior, physicsProfile} reg…",
+            "path": "scripts/procgen/check-cli-sphere-config.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "opt"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-cloudberry-embed.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "bundled"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "keep"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-sphere"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "port"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-cloudberry-embed — **A CLOUDBERRY WORLD, FROM THE DEMO PACK THROUGH THE PYTHON ROUND TRIP INTO THE REAL FRONTEND, PLAYED** (cloudberry P2a gate).",
+            "path": "scripts/procgen/check-cloudberry-embed.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "opt"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-cloudberry-sphere.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "double-jump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "keep"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-play"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "physics"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "port"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "shots"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-cloudberry-sphere — **A SPHERE-GROWN CLOUDBERRY WORLD, GENERATED BY THE GAME'S OWN GENERATOR AT BUILD TIME, THROUGH THE PYTHON ROUND TRIP, PLAYED TO VICTORY** (cloudberry P2b gate).",
+            "path": "scripts/procgen/check-cloudberry-sphere.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-concept-maze-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ Robert 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real keys.",
+            "path": "scripts/procgen/check-concept-maze-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-concept-trial-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Concept library T4: THE JOINED WORLD, PLAYED — the first committed world that names concepts, played end to end in a headless page.",
+            "path": "scripts/procgen/check-concept-trial-play.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-dj-swf-patch.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it has never been priced on a runner, and `planCiShards` gives an unpriced arm a whole 600 s shard — adopting it is a costed decision, not a rename's side effect. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-dj-swf-patch.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-grid-growth-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for gridGrowth mode's async generation + live progress.",
+            "path": "scripts/procgen/check-grid-growth-ui.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-item-channels.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for the cross-substrate item channels (cross-game P1).",
+            "path": "scripts/procgen/check-item-channels.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/jta.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-balance-pass.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Phase 3d verification: run the Pass-B forward balancing pass against a REAL post-fill seed and report what it produced.",
+            "path": "scripts/procgen/check-jta-balance-pass.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/jta.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-cost-hooks.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Phase 3d-hooks verification: behavior probe for the two Tier-1 fork hooks added to frontend/modules/journey-to-ascension (branch `substrate`):",
+            "path": "scripts/procgen/check-jta-cost-hooks.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-dataset-load.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Headless load smoke for the fork's synthetic game data boundary (`window.loadGameData`, Fork 1.7; jta-synthetic-data plan §3 / Phase 5b).",
+            "path": "scripts/procgen/check-jta-dataset-load.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-dataset-pipeline-preset.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Stepped-spiral Part 3, Phase-B gate (c): a panel/pipeline-generated jta spiral world solves + plays in-app.",
+            "path": "scripts/procgen/check-jta-dataset-pipeline-preset.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-dataset-transfer.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it has never been priced on a runner, and `planCiShards` gives an unpriced arm a whole 600 s shard — adopting it is a costed decision, not a rename's side effect. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-jta-dataset-transfer.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-dataset-url-boot.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it has never been priced on a runner, and `planCiShards` gives an unpriced arm a whole 600 s shard — adopting it is a costed decision, not a rename's side effect. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-jta-dataset-url-boot.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-generated-dataset.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Phase 5d guard: generated synthetic datasets are deterministic, valid, and PLAY on the committed fork build.",
+            "path": "scripts/procgen/check-jta-generated-dataset.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-locations-roundtrip.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Phase 1 round-trip verification for the jta zone-locations channel (plan §2b enabler).",
+            "path": "scripts/procgen/check-jta-locations-roundtrip.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/jta.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-jta-managed-zone-skip.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Regression probe: `skipFreeZones()` must terminate in MANAGED (substrate) mode.",
+            "path": "scripts/procgen/check-jta-managed-zone-skip.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/gotchas.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "verbose"
+            ],
+            "file": "check-loop-costs-one-model.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "verbose"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "⚖ **ONE loop-cost model — the standing proof.** Runs the procgen pipeline's block producer (`generateLoopCosts`) and the runtime's planner (`loopsCostDebugger/costPlanner.js` — what the Loops panel's Generate Costs and the auto-generate on entering loop mode actually run) over the SAME documents, and asserts the two…",
+            "path": "scripts/procgen/check-loop-costs-one-model.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-maze-consumable-tiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for X1 maze consumable tiles (cross-game consumable pool).",
+            "path": "scripts/procgen/check-maze-consumable-tiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/maze-lab.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-maze-lab.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
             "oneLiner": "check-maze-lab — THE CONSTRUCTIVE-MODE SLICE 3 ACCEPTANCE ROW.",
             "path": "scripts/procgen/check-maze-lab.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-maze-loop-mana.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for the MAZE mana leg under LOOP MODE after its migration onto the shared resourceChannels helpers (cross-game R1 slice 3).",
+            "path": "scripts/procgen/check-maze-loop-mana.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/maze-lab.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-maze-world-map.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-maze-world-map — **THE MAZE LAB'S SET ARM AS A 2D MAP, IN A REAL BROWSER** (maze world map, step A): `lab.html?source=set`, a region library and its overlay drawn by `mazeRoom/mazeSetMap.js` through the shared set view (`procgenCore/setEditorView.mountSetEditor`'s `overviewMap`).",
+            "path": "scripts/procgen/check-maze-world-map.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-meta-trial-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "check-concept-trial-play.mjs",
+                    "name": "game"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Content sets R3: THE THEME WORLD, PLAYED. `check-concept-trial-play.mjs`, run on the committed `meta_trial` preset (`make-seedling-spiral-room-preset.mjs --state=meta-trial`, from `META_TRIAL_STATE`: the concept trial with `content: ['meta']`), under its own CI key, `gate: meta-trial-play`.",
+            "path": "scripts/procgen/check-meta-trial-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-omsi-mana-leg.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for the OMSI (Idle Loops) mana leg — cross-game R2 slice 2. The unit suite pins the registry entry / zone channel; the in-app substrate tests drive the bridge through the test controller; this script is the independent stratum: it drives the leg through the REAL app boot path — real preset load, real d…",
+            "path": "scripts/procgen/check-omsi-mana-leg.mjs"
         },
         {
             "argvHelpers": [
@@ -1210,10 +2988,42 @@ export const INSTRUMENTS = frz({
             ],
             "browser": true,
             "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-preset-panel-click.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "The Presets-panel CLICK gate: open the panel the way a user does and click through to real presets.",
+            "path": "scripts/procgen/check-preset-panel-click.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
             "citedBy": [
                 "docs/json/developer/procgen/architecture.md",
                 "docs/json/developer/procgen/demos.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-constants.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1262,8 +3072,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/gotchas.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1295,7 +3104,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "check-procgen-docs — **THE SEVENTEEN TRACKED DOCUMENTS RENDER ON THE PAGE, WITH THE ANCHORS THEIR OWN LINKS POINT AT** (PROCGEN DOCS · P4, D4).",
+            "oneLiner": "check-procgen-docs — **THE TRACKED DOCUMENTS RENDER ON THE PAGE, WITH THE ANCHORS THEIR OWN LINKS POINT AT** (PROCGEN DOCS · P4, D4).",
             "path": "scripts/procgen/check-procgen-docs.mjs"
         },
         {
@@ -1304,11 +3113,14 @@ export const INSTRUMENTS = frz({
             ],
             "browser": false,
             "category": "check",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "ceiling",
                 "doors",
+                "in-place",
                 "jobs",
                 "json",
                 "known-ceiling",
@@ -1328,6 +3140,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "doors"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "in-place"
                 },
                 {
                     "how": [
@@ -1376,8 +3194,9 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/maze.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/maze-lab.md",
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-editor.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1407,12 +3226,87 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "flag",
+                "flagValue",
+                "spaced"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "keep",
+                "seeds"
+            ],
+            "file": "check-procgen-maze-recipe.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "keep"
+                },
+                {
+                    "how": [
+                        "flag",
+                        "spaced"
+                    ],
+                    "name": "seeds"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-procgen-maze-recipe — **DOES THE procgen_maze RECIPE STILL PRODUCE THE COMMITTED procgen_maze PRESETS, BYTE FOR BYTE?**",
+            "path": "scripts/procgen/check-procgen-maze-recipe.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/cloudberry.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-procgen-presets.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app gate for the Procgen Pipeline panel's preset drop-down (presetDefs.js + _renderPresetBar + _applyPreset): EVERY shipped preset is applied through the drop-down and generated through the panel's own Generate, and the world the panel builds is the world the headless row asserts on.",
+            "path": "scripts/procgen/check-procgen-presets.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1449,13 +3343,598 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "list"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures",
+                "from",
+                "json",
+                "limit",
+                "op-timeout",
+                "seed",
+                "source",
+                "starting",
+                "targets",
+                "tree"
+            ],
+            "file": "check-regenerate-region-control.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "limit"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "op-timeout"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seed"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "starting"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "targets"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tree"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-regenerate-region-control — **EVERY TRACKED SIDECAR ENTRY, REGENERATED FOR EVERY REALISER TARGET, ON A COPY: HOW MANY COME OUT CLEAN** (APWORLD SUBSTRATE CHANGE R0; the substrate-change plan §1.6).",
+            "path": "scripts/procgen/check-regenerate-region-control.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-region-library-roundtrip.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "End-to-end round-trip verification for the region-library content source (region-library-plan.md gate §5.3).",
+            "path": "scripts/procgen/check-region-library-roundtrip.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-region-library-sphere-roundtrip-maze.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "End-to-end round-trip verification for the region-library content source in SPHERE-GROWTH mode with a MAZE library and the connection settings BOTH OFF (region-library F6c — the maze analogue of the bounce/runner sphere roundtrips).",
+            "path": "scripts/procgen/check-region-library-sphere-roundtrip-maze.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-region-library-sphere-roundtrip.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "End-to-end round-trip verification for the region-library content source in SPHERE-GROWTH mode (region-library F6a, the sphere analogue of check-region-library-roundtrip.mjs).",
+            "path": "scripts/procgen/check-region-library-sphere-roundtrip.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-region-library-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app UI verification for the region-library panel (region-library F3/F5).",
+            "path": "scripts/procgen/check-region-library-ui.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-region-marking-tool.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app UI verification for the Region Marking Tool panel (region-atlas plan, Phase 2, Deliverable 2).",
+            "path": "scripts/procgen/check-region-marking-tool.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-region-step-editing.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Headless engine-level proofs for ③ region-step editing (re-roll + bounce editor save).",
+            "path": "scripts/procgen/check-region-step-editing.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-rule-gated-portals.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for RULE-GATED PORTALS (sphere-driven growth priority #2): a bounce world where a non-ability item (key_red) gates a portal as an AUTHORED LOCK — no geometry; the host bridge evaluates the payload's gate_rules against live inventory and pushes booleans into the game (__swfBridge.setGateStates).",
+            "path": "scripts/procgen/check-rule-gated-portals.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "wait-for-box"
+            ],
+            "file": "check-seedling-ap-placement.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-panel"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "win-port"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-ap-placement — **AP'S PLACEMENT, DELIVERED INTO THE LIVE ARTIFACT, AND THE ROOM MEASURED** (EDITOR INTEGRATION slice H7/H8; plan §17.1.4, §17.2).",
+            "path": "scripts/procgen/check-seedling-ap-placement.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/architecture.md",
-                "docs/json/developer/procgen/gotchas.md"
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/sphere-growth.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-atlas-host-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling generated levels, G6: a REAL Seedling room (a room of the real map, `flash_seedling`) HOSTS a child behind an AP gate, and the HOST enforces it — the game's door opens for whoever walks onto it, so when the gated door fires without the item the glue refuses the crossing, swallows the game's own swap into th…",
+            "path": "scripts/procgen/check-seedling-atlas-host-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-atlas-location-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling generated levels, G7: a REAL Seedling room's OWN location is COLLECTED in play — the chest of the real `starting_house` fires the game's `pendingCheck`, and the ATLAS arm (bound where the room stands: no rewrite, no delivery) turns it into ONE `user:locationCheck` for the atlas-named location, the item the …",
+            "path": "scripts/procgen/check-seedling-atlas-location-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-atlas-maze.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-browser"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Phase-5b gate for the region atlas (CC/docs/plans/region-atlas-plan.md): the atlas's analyzed tile map, projected into the MAZE substrate, is a payload the runtime can actually play — and the committed preset still IS that projection.",
+            "path": "scripts/procgen/check-seedling-atlas-maze.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-seedling-atlas-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Phase-4 milestone check for the region atlas (CC/docs/plans/region-atlas-plan.md): the REAL Seedling game plays inside the compiled atlas preset — walking through one of the game's own level transitions crosses the AP region boundary, and arriving in a region teleports the player to the marked entrance spawn.",
+            "path": "scripts/procgen/check-seedling-atlas-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check",
+                "scopeOf"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-atlas-preset.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Phase-3 milestone check for the region atlas (CC/docs/plans/region-atlas-plan.md): the compiled Seedling atlas preset LOADS IN THE FRONTEND with the full region graph.",
+            "path": "scripts/procgen/check-seedling-atlas-preset.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-bot-differential.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "resume"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "shard"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "shard-plan"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "tier"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "tier-key"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-bot-differential — replay every committed tape through the REAL recompiled Seedling and compare what the game did against the committed observation streams.",
+            "path": "scripts/procgen/check-seedling-bot-differential.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-editor.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1490,7 +3969,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1520,12 +3999,144 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "check",
+                "edit",
+                "free",
+                "json",
+                "settled"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-editor.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-editor-e1.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-editor-e1 — **SEEDLING EDITOR E1, IN A REAL BROWSER**: the everyday-editing tools on `watch.html?source=edit`, plus REDO on the maze lab's EDIT arm (the shared `editorView` reaching both).",
+            "path": "scripts/procgen/check-seedling-editor-e1.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "boxTset",
+                "check",
+                "edit",
+                "hangOf",
+                "json",
+                "refusesGroup0",
+                "settled",
+                "status"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-editor-e2.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-editor-e2 — **SEEDLING EDITOR E2, IN A REAL BROWSER**: entity links on `watch.html?source=edit`.",
+            "path": "scripts/procgen/check-seedling-editor-e2.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check",
+                "json",
+                "legend",
+                "settled"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-editor.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-editor-e3.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-editor-e3 — **SEEDLING EDITOR E3, IN A REAL BROWSER**: the level set as a 2D MAP on `watch.html?source=edit`.",
+            "path": "scripts/procgen/check-seedling-editor-e3.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1560,7 +4171,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1595,8 +4206,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/gotchas.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1671,7 +4281,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1785,7 +4395,9 @@ export const INSTRUMENTS = frz({
             ],
             "browser": true,
             "category": "check",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "host",
@@ -1830,6 +4442,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
@@ -1877,7 +4490,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -1954,6 +4567,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
@@ -1989,7 +4603,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -2028,11 +4642,22 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "check",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "base"
+            ],
             "file": "check-seedling-full-tier-owed.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "base"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2041,6 +4666,134 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "check-seedling-full-tier-owed — **A MEASUREMENT OWED IS A RED ROW, NOT A MEMORY** (R9 slice P3b, §47.11 (3) (c)/(d)).",
             "path": "scripts/procgen/check-seedling-full-tier-owed.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/sphere-growth.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-generated-host-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling generated levels, G4: a GENERATED Seedling room HOSTS a child behind an AP gate, and the HOST enforces it — the game cannot hold a pipeline item, so when the gated door fires without the item the glue refuses the crossing, swallows the game's own swap into the parking room and teleports the player back onto…",
+            "path": "scripts/procgen/check-seedling-generated-host-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/sphere-growth.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-generated-leaf-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling generated levels, G3: a GENERATED Seedling room that sphere growth placed as a LEAF behind a maze gate plays in the Seedling wasm, and the AP item it holds is DELIVERED — the case `seedling-pipeline-plan.md` §17.6 left open for real rooms.",
+            "path": "scripts/procgen/check-seedling-generated-leaf-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-generated-room-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling generated levels, G2: a world whose Seedling rooms the procgen pipeline GENERATED plays in the Seedling wasm.",
+            "path": "scripts/procgen/check-seedling-generated-room-play.mjs"
         },
         {
             "argvHelpers": [
@@ -2065,7 +4818,19 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "seeds"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -2080,6 +4845,257 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "check-seedling-generated-set — THE PHASE 5 ROUND TRIP.",
             "path": "scripts/procgen/check-seedling-generated-set.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-generated-swim-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling swim T1: a GENERATED Seedling room whose gate is WATER, played end to end.",
+            "path": "scripts/procgen/check-seedling-generated-swim-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "jobs",
+                "json",
+                "keep",
+                "modes",
+                "path",
+                "records",
+                "row",
+                "rows",
+                "shard"
+            ],
+            "file": "check-seedling-hammer-monotonicity.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "keep"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "modes"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "path"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "records"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "row"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rows"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "shard"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-seedling-hammer-monotonicity — ⛓ SEEDLING HAMMER-PHASE B2 (W0): NO RECORD SOLVED OFF MAY BE REFUSED ON.",
+            "path": "scripts/procgen/check-seedling-hammer-monotonicity.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "shots"
+            ],
+            "file": "check-seedling-lab-art.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-lab-art — THE LAB ARC L2 ACCEPTANCE ROW (seedling-lab-static-art): does `watch.html` boot, load the Seedling art, and draw the room in it (statically) in every arm — and fall back to the rectangles when told?",
+            "path": "scripts/procgen/check-seedling-lab-art.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-editor.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-seedling-lab-library.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-lab-library — DOCUMENT LIBRARY B3: the Seedling lab saves into the document library by itself. \"Save points make versions; reload opens clean.\" (⚖ Robert Q1 \"Save points\", Q2 \"Draft, marked won't play\".)",
+            "path": "scripts/procgen/check-seedling-lab-library.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-seedling-lab-load-in-js.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shots"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-seedling-lab-load-in-js.mjs — LAB L3: **▶ load in JS** on the Seedling lab page (`watch.html`), driven in a real browser.",
+            "path": "scripts/procgen/check-seedling-lab-load-in-js.mjs"
         },
         {
             "argvHelpers": [],
@@ -2111,7 +5127,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "check",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -2127,14 +5143,104 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-seedling-rerecord-rehearsal.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "args",
+                "check",
+                "every",
+                "json",
+                "keep",
+                "row",
+                "rows",
+                "script"
+            ],
+            "file": "check-seedling-rewind-exactness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "args"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "every"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "keep"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "row"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rows"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "script"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-seedling-rewind-exactness — ⛓ SEEDLING HAMMER-PHASE B3 (D0): THE REWOUND RUN IS THE STRAIGHT RUN.",
+            "path": "scripts/procgen/check-seedling-rewind-exactness.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": false,
             "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-seedling-save-stamp.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2152,11 +5258,178 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "repo"
+            ],
+            "file": "check-seedling-source-pin.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "repo"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-seedling-source-pin — **THE SEEDLING SOURCE SUBMODULE IS THE SOURCE THE SHIPPED BUILDS WERE COMPILED FROM** (slice seedling-headless-V1).",
+            "path": "scripts/procgen/check-seedling-source-pin.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/sphere-growth.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-sphere-room-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling in the pipeline, T3: the ONE real Seedling room that SPHERE GROWTH placed as a LEAF behind a maze gate PLAYS in the Seedling wasm.",
+            "path": "scripts/procgen/check-seedling-sphere-room-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
+            "file": "check-seedling-spiral-room-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling in the pipeline, T2: the ONE real Seedling room that the shuffled spiral placed among three maze rooms PLAYS in the Seedling wasm.",
+            "path": "scripts/procgen/check-seedling-spiral-room-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "body"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "full",
+                "only"
+            ],
+            "file": "check-seedling-string-pull-fast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "full"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-seedling-string-pull-fast — **`STRING_PULL_FAST` IS ANSWER-IDENTICAL ON THE REAL CORPUS** (seedling hammer-phase SP, D2).",
+            "path": "scripts/procgen/check-seedling-string-pull-fast.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-seedling-vanilla-manifest.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2179,7 +5452,44 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "host"
+            ],
+            "file": "check-seedling-wasm-bridge.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for the flashPanel WASM transport (Seedling Stage 1): the SWFRecomp-recompiled Seedling page (same-origin iframe, __swfBridge contract) driven by WasmBridgeAdapter, against the seed-1 seedling preset (which wires flash_panel.wasm).",
+            "path": "scripts/procgen/check-seedling-wasm-bridge.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
                 "areas",
+                "biome",
                 "elements",
                 "height",
                 "seed",
@@ -2269,6 +5579,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "check",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
@@ -2363,19 +5674,33 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "check",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
+                "boot-trace",
                 "host"
             ],
             "file": "check-seedling-wasm-ship.mjs",
             "flags": [
                 {
                     "how": [
+                        "includes"
+                    ],
+                    "name": "boot-trace"
+                },
+                {
+                    "how": [
                         "arg"
                     ],
                     "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -2393,18 +5718,69 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md",
+                "docs/json/developer/procgen/maze.md",
+                "docs/json/developer/procgen/substrate-registry.md",
+                "docs/json/developer/procgen/text-adventure.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures",
+                "json",
+                "tree"
+            ],
+            "file": "check-sidecar-fields.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tree"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-sidecar-fields — **EVERY COMMITTED `preset_sidecars` ENTRY HOLDS ITS SUBSTRATE'S OWN PAYLOAD DECLARATION, EVERY SLOT PASSES THE HUB'S SIDECAR VALIDITY REPORT, AND EVERY AUTHORED PAYLOAD'S RULES EQUAL ITS DOCUMENT'S** (PRESET SIDECARS slice D0, grown by V0 and G2b-1 into three layers: `sidecarPayloadErrors` per…",
+            "path": "scripts/procgen/check-sidecar-fields.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg",
                 "flag"
             ],
             "browser": false,
             "category": "check",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "json",
                 "kickoff",
                 "local",
-                "memory"
+                "memory",
+                "repo"
             ],
             "file": "check-slice-records.mjs",
             "flags": [
@@ -2431,6 +5807,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "memory"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repo"
                 }
             ],
             "inheritedFlags": [
@@ -2443,19 +5825,342 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-slice-records.mjs"
         },
         {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "ci",
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
-            "file": "ci-gates.mjs",
+            "file": "check-sphere-batch-stepping.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for SPHERE-MAJOR (batch < all) stepping in the Procgen Pipeline panel (Phase 2.8).",
+            "path": "scripts/procgen/check-sphere-batch-stepping.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-sphere-envelope-resume.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verification of the sphere-growth ENVELOPE interop (export / load & auto-resume) in the Procgen Pipeline panel.",
+            "path": "scripts/procgen/check-sphere-envelope-resume.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-sphere-growth-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for the sphereGrowth pipeline mode (sphere-driven growth step 6).",
+            "path": "scripts/procgen/check-sphere-growth-ui.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-sphere-steps-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for the STEPPED sphere-growth pipeline + plan editor.",
+            "path": "scripts/procgen/check-sphere-steps-ui.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md",
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-spiral-byteidentity.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it has never been priced on a runner, and `planCiShards` gives an unpriced arm a whole 600 s shard — adopting it is a costed decision, not a rename's side effect. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-spiral-byteidentity.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-spiral-steps-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for the STEPPED shuffled-spiral pipeline (Part 2c).",
+            "path": "scripts/procgen/check-spiral-steps-ui.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-ta-mana-leg.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app verify for the TEXT-ADVENTURE mana leg after its migration onto the shared resourceChannels helpers (cross-game R1 slice 2).",
+            "path": "scripts/procgen/check-ta-mana-leg.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "check-topdown-steps-ui.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app smoke test for the STEPPED top-down pipeline (Phase 2).",
+            "path": "scripts/procgen/check-topdown-steps-ui.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-topdown-steps.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it has never been priced on a runner, and `planCiShards` gives an unpriced arm a whole 600 s shard — adopting it is a costed decision, not a rename's side effect. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "path": "scripts/procgen/check-topdown-steps.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-world-persistence-reload.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "In-app end-to-end verify for \"World persistence across reloads\".",
+            "path": "scripts/procgen/check-world-persistence-reload.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/architecture.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "check-worldgen-package-sidecars.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-worldgen-package-sidecars — **DOES EVERY WORLDGEN PACKAGE CARRY THE SIDECARS ITS COMMITTED PRESETS CARRY?**",
+            "path": "scripts/procgen/check-worldgen-package-sidecars.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "ci",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "table"
+            ],
+            "file": "ci-expected-red.mjs",
             "flags": [
                 {
                     "how": [
                         "includes"
                     ],
-                    "name": "json"
+                    "name": "table"
                 }
             ],
             "inheritedFlags": [
@@ -2464,8 +6169,179 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "ci-gates — **THE HEADLESS GATES, RUN IN CI, ONE PARSEABLE LINE EACH** (R9 slice P3b (g), ⚖ ruling 54 (6); ⚖ 52 generalised).",
+            "oneLiner": "ci-expected-red — **A GATE BATTERY'S RED ARMS, JUDGED AGAINST THE NAMED TABLE OF EXPECTED REDS; EVERY OTHER RED FAILS THE JOB** (Seedling fidelity, slice GATESUBJ — D4).",
+            "path": "scripts/procgen/ci-expected-red.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": false,
+            "category": "ci",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "audit",
+                "changed",
+                "host",
+                "json",
+                "plan",
+                "run",
+                "runs",
+                "set",
+                "shard",
+                "wait-for-box",
+                "write-costs"
+            ],
+            "file": "ci-gates.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "audit"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "changed"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "deadline-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "plan"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "push-scope"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "run"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "runs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "set"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shard"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "wait-for-box"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "write-costs"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "ci-gates — **THE GATES CI CAN RUN, RUN IN CI, ONE PARSEABLE LINE EACH** (R9 slice P3b (g), ⚖ ruling 54 (6); standing-values CI arc S3, ⚖ ruling 72).",
             "path": "scripts/procgen/ci-gates.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "porcelain"
+            ],
+            "browser": false,
+            "category": "ci",
+            "citedBy": [
+                "docs/json/developer/procgen/action-nodes.md",
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "jobs",
+                "only",
+                "timeout-s"
+            ],
+            "file": "ci-producer-checks.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "timeout-s"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "ci-producer-checks — **EVERY PRODUCER'S OWN `--check`, AND A NON-ZERO rc FAILS THE RUN** (Seedling hammer-phase slice RR, ⚖ user 2026-10-19).",
+            "path": "scripts/procgen/ci-producer-checks.mjs"
         },
         {
             "argvHelpers": [
@@ -2489,7 +6365,19 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "flag"
                     ],
+                    "name": "gates"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
                     "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "run"
                 },
                 {
                     "how": [
@@ -2533,13 +6421,57 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/ci-vitest-summary.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "no prefix",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "cloudberrySite.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "base"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "force"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "help"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "link"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "zip"
+                }
+            ],
+            "oneLiner": "cloudberrySite — open the Cloudberry Kingdom game page headless, served from a local copy of the site (`scripts/setup/fetch-cloudberry-site.mjs`), for the instruments that need the game's own generator (the pack maker) without a dev server: Playwright answers every request to a private origin from the folder.",
+            "path": "scripts/procgen/cloudberrySite.mjs"
+        },
+        {
             "argvHelpers": [
                 "ONLY"
             ],
             "browser": false,
             "category": "derive",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -2574,6 +6506,12 @@ export const INSTRUMENTS = frz({
                         "startsWith"
                     ],
                     "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -2588,6 +6526,70 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "derive-seedling-tick0 — THE v11 TICK-0 LATCH, MEASURED ONCE PER CHAIN SEGMENT BY A ZERO-TICK FRESH-PAGE RUN.",
             "path": "scripts/procgen/derive-seedling-tick0.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "derive",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "check",
+                "json",
+                "lane-dump",
+                "quick",
+                "verify"
+            ],
+            "file": "derive-seedling-wallflyer-nohit.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "lane-dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "quick"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "verify"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "The wallflyer no-hit gates, DERIVED from the transcribed physics and CHECKED against the per-room table (slice rules-nohit-wand-crosscheck, ⚖ Robert 2026-11-15 \"Wand L22 + CI cross-check (Recommended)\"; the derivation itself is slice rules-nohit-derivation's, moved here from its evidence directory).",
+            "path": "scripts/procgen/derive-seedling-wallflyer-nohit.mjs"
         },
         {
             "argvHelpers": [
@@ -2636,7 +6638,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "dump",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
             "docblockStyle": "line",
             "documentedFlags": [],
             "file": "dump-maze-byteidentity.mjs",
@@ -2652,6 +6656,49 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "dump",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "biomes",
+                "killgate",
+                "seeds"
+            ],
+            "file": "dump-seedling-gen-capacity.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "biomes"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "killgate"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "seeds"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "dump-seedling-gen-capacity — ⛓ SEEDLING HAMMER-PHASE B2: `seedlingGenCapacity.train`'s census AS A DUMP (the draws and their seating, one row per drawn seed), so the capacity rows' certify solves can be captured and re-solved by `check-seedling-hammer-monotonicity` (a vitest file runs under its own module loader, wh…",
+            "path": "scripts/procgen/dump-seedling-gen-capacity.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg",
                 "seedRange"
             ],
@@ -2659,7 +6706,7 @@ export const INSTRUMENTS = frz({
             "category": "dump",
             "citedBy": [
                 "docs/json/developer/procgen/gotchas.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -2714,7 +6761,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "dump",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
             "docblockStyle": "line",
             "documentedFlags": [],
             "file": "dump-sphere-byteidentity.mjs",
@@ -2735,24 +6784,6 @@ export const INSTRUMENTS = frz({
             "citedBy": [
                 "docs/json/developer/procgen/stepped-pipeline.md"
             ],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "dump-spiral-byteidentity.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Byte-identity guard for the stepped SHUFFLED-SPIRAL pipeline (spiralSteps.js).",
-            "path": "scripts/procgen/dump-spiral-byteidentity.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "dump",
-            "citedBy": [],
             "docblockStyle": "line",
             "documentedFlags": [],
             "file": "dump-topdown-byteidentity.mjs",
@@ -2882,7 +6913,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "export",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -2900,6 +6931,44 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "export-seedling-view — THE EDITOR ARC'S CLI: any view of `watch.html`, as a PNG, from a terminal, with no browser and no dev server of your own.",
             "path": "scripts/procgen/export-seedling-view.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "extract",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md"
+            ],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "check",
+                "source"
+            ],
+            "file": "extract-seedling-art-packs.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling art-pack extractor — copies the Seedling sheets the JS runtime's graphics renderer draws out of a Seedling source checkout into the two committed CONTENT PACKS, and writes their manifests:",
+            "path": "scripts/procgen/extract-seedling-art-packs.mjs"
         },
         {
             "argvHelpers": [
@@ -3030,6 +7099,78 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "extract",
+            "citedBy": [],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "check",
+                "source"
+            ],
+            "file": "extract-seedling-music-pack.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling music-pack extractor — copies the songs and jingles `src/Music.as` names out of a Seedling source checkout into the committed seedling CONTENT PACK's `music` layer (`frontend/packs/seedling/music/`), and writes its manifest.",
+            "path": "scripts/procgen/extract-seedling-music-pack.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "extract",
+            "citedBy": [],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "check",
+                "source"
+            ],
+            "file": "extract-seedling-sfx-pack.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling sfx-pack extractor — copies the sound effects `src/Music.as` names out of a Seedling source checkout into the committed seedling CONTENT PACK's `sfx` layer (`frontend/packs/seedling/sfx/`), and writes its manifest.",
+            "path": "scripts/procgen/extract-seedling-sfx-pack.mjs"
+        },
+        {
+            "argvHelpers": [
                 "CORE",
                 "M",
                 "arg",
@@ -3041,7 +7182,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "find",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -3142,7 +7283,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "no prefix",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -3196,6 +7337,35 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/gates.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "generate",
+            "citedBy": [
+                "docs/json/developer/procgen/stepped-pipeline.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "generate-envelope-schemas.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "generate-envelope-schemas — writes the JSON Schema of each stepped-pipeline envelope kind to `frontend/schema/envelopes/<kind>.schema.json` (§5au item 9).",
+            "path": "scripts/procgen/generate-envelope-schemas.mjs"
+        },
+        {
             "argvHelpers": [
                 "arg",
                 "has",
@@ -3208,8 +7378,9 @@ export const INSTRUMENTS = frz({
             "category": "generate",
             "citedBy": [
                 "docs/json/developer/procgen/architecture.md",
+                "docs/json/developer/procgen/maze-lab.md",
                 "docs/json/developer/procgen/maze.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -3346,9 +7517,8 @@ export const INSTRUMENTS = frz({
             "citedBy": [
                 "docs/json/developer/procgen/README.md",
                 "docs/json/developer/procgen/architecture.md",
-                "docs/json/developer/procgen/demos.md",
-                "docs/json/developer/procgen/maze.md",
-                "docs/json/developer/procgen/seedling-bot.md",
+                "docs/json/developer/procgen/maze-lab.md",
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/substrate-registry.md"
             ],
             "docblockStyle": "block",
@@ -3397,7 +7567,7 @@ export const INSTRUMENTS = frz({
             "citedBy": [
                 "docs/json/developer/procgen/architecture.md",
                 "docs/json/developer/procgen/maze.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -3530,6 +7700,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "arg"
+                    ],
+                    "name": "terrains"
+                },
+                {
+                    "how": [
                         "num"
                     ],
                     "name": "ticks"
@@ -3561,7 +7737,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "generate",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "check"
@@ -3591,7 +7769,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "harvest",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -3648,6 +7826,24 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/help.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "inventory",
+            "citedBy": [],
+            "docblockStyle": "line",
+            "documentedFlags": [],
+            "file": "inventory-menu-identity.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "inventory-menu-identity — the V inventory menu slice's BYTE-IDENTITY measurement.",
+            "path": "scripts/procgen/inventory-menu-identity.mjs"
+        },
+        {
             "argvHelpers": [
                 "arg",
                 "isGateFinding"
@@ -3655,7 +7851,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "lint",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -3713,11 +7909,20 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "make",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/bounce.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "make-demo-bounce-pack.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -3728,30 +7933,218 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/make-demo-bounce-pack.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "make",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "make-demo-cloudberry-pack.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "checks-per-piece"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "site"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Generate the committed demo CLOUDBERRY region-library pack + register it in the region-libraries index — the Cloudberry analogue of make-demo-bounce-pack.mjs (and of the runner one, make-demo-runner-pack.mjs, which went with the runner substrate).",
+            "path": "scripts/procgen/make-demo-cloudberry-pack.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "make",
             "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "make-demo-runner-pack.mjs",
-            "flags": [],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "make-seedling-entity-colliders.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
                     "name": "help"
                 }
             ],
-            "oneLiner": "Generate the committed demo RUNNER region-library pack + register it in the region-libraries index (region-library F6c).",
-            "path": "scripts/procgen/make-demo-runner-pack.mjs"
+            "oneLiner": "Seedling entity colliders — the MODEL's hitbox of every entity tag, as a leaf module the traversal transcription can import (`frontend/modules/flashPanel/seedlingEntityColliders.js`).",
+            "path": "scripts/procgen/make-seedling-entity-colliders.mjs"
         },
         {
             "argvHelpers": [],
             "browser": false,
             "category": "make",
             "citedBy": [
-                "docs/json/developer/procgen/architecture.md",
-                "docs/json/developer/procgen/gotchas.md"
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "atlas-out",
+                "check"
+            ],
+            "file": "make-seedling-er-preset.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "atlas-out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "make-seedling-er-preset — **THE `seedling_er` PRESET** (ENTRANCE RANDOMIZATION E4b): the Seedling playthrough with its STAIRS entrance-randomized — the `entranceShuffle` mode (`procgenPipeline/entranceShuffleSteps.js`) run headless over the committed playthrough atlas at `SEEDLING_ER_STATE`'s seed, through the same …",
+            "path": "scripts/procgen/make-seedling-er-preset.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "make",
+            "citedBy": [],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "make-seedling-font.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling font maker — writes the glyph sheet behind the JS runtime's font seam (`seedlingEffectSkin.KEYS.font` = `seedling:font/default`, frame = char code − 32) from the GLYPHS table below.",
+            "path": "scripts/procgen/make-seedling-font.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "make",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md",
+                "docs/json/developer/procgen/pipeline-presets.md",
+                "docs/json/developer/procgen/seedling-derived-rules.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out",
+                "source"
+            ],
+            "file": "make-seedling-playthrough-maze.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "quiet"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "charge-crossings"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "no-directional-locks"
+                },
+                {
+                    "from": "seedlingDerivedRuleTable.js",
+                    "name": "print-engine-closure"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
+                }
+            ],
+            "oneLiner": "The `seedling_playthrough_maze` preset: Seedling's PLAYTHROUGH atlas, restricted to a growing list of levels, projected into the MAZE substrate (tile-primitives Stage 2, session tile-primitives-stage2-l15).",
+            "path": "scripts/procgen/make-seedling-playthrough-maze.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "make",
+            "citedBy": [
+                "docs/json/developer/procgen/gotchas.md",
+                "docs/json/developer/procgen/maze.md",
+                "docs/json/developer/procgen/pipeline-presets.md",
+                "docs/json/developer/procgen/seedling-derived-rules.md",
+                "docs/json/developer/procgen/seedling-editor.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -3773,13 +8166,19 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "includes"
                     ],
-                    "name": "masks"
+                    "name": "no-directional-locks"
                 },
                 {
                     "how": [
                         "includes"
                     ],
                     "name": "quiet"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
                 }
             ],
             "inheritedFlags": [
@@ -3795,7 +8194,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "make",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "make-seedling-sphere-order.mjs",
@@ -3815,6 +8216,42 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "THE SEGMENT CAMPAIGN'S MAP — AP's own collection order for the honest playthrough, read back out of the sphere log (R7 kickoff §3.5, slice 5).",
             "path": "scripts/procgen/make-seedling-sphere-order.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "make",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "state"
+            ],
+            "file": "make-seedling-spiral-room-preset.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "state"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Write a one-room Seedling preset, built headless from its state in `procgenPipeline/presetDefs.js` (`--state=`, default `spiral`):",
+            "path": "scripts/procgen/make-seedling-spiral-room-preset.mjs"
         },
         {
             "argvHelpers": [],
@@ -3846,7 +8283,35 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "make",
             "citedBy": [
-                "docs/json/developer/procgen/architecture.md"
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "make-seedling-subregion-partition.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "The SUB-REGION PARTITION of the Seedling atlases: which tile of a level is in which sub-region (solver-walk §5.17, logical sub-region links).",
+            "path": "scripts/procgen/make-seedling-subregion-partition.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "make",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-editor.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -3876,6 +8341,251 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "scripts/procgen/make-seedling-vanilla-overlay — **THE VANILLA AUTHORED OVERLAY** (EDITOR v3 slice E5; plan §27.6, §34).",
             "path": "scripts/procgen/make-seedling-vanilla-overlay.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "measure",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "json",
+                "samples"
+            ],
+            "file": "measure-apworld-raw-view.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "all"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-sweep"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "samples"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "measure-apworld-raw-view — **WHAT COUNTS AS \"TOO BIG\" FOR THE APWORLD HUB'S RAW VIEW, MEASURED IN A REAL BROWSER** (APWORLD EDITOR HUB slice H2; ⚖ user: *\"Or maybe this should be disabled if the data is too big.",
+            "path": "scripts/procgen/measure-apworld-raw-view.mjs"
+        },
+        {
+            "argvHelpers": [
+                "argOf",
+                "seedDir"
+            ],
+            "browser": false,
+            "category": "measure",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json",
+                "legs",
+                "log",
+                "orderings",
+                "penalties",
+                "preset",
+                "rules"
+            ],
+            "file": "measure-bot-route-orders.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "log"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "orderings"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "penalties"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "preset"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "rules"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-bot-route-orders — **WHAT ORDER SHOULD THE PLAYBACK BOT VISIT LOCATIONS IN?** Prices the bot's walk route under several orderings of the same sphere log, offline: no browser, no game.",
+            "path": "scripts/procgen/measure-bot-route-orders.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "measure",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "measure-seedling-cleartag-patch.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-tapes"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-seedling-cleartag-patch — **THE FALLBACK, MEASURED, NOT APPLIED** (Seedling fidelity CLEARTAG, D4).",
+            "path": "scripts/procgen/measure-seedling-cleartag-patch.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "measure",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "event"
+            ],
+            "file": "measure-seedling-cleartag.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "event"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-seedling-cleartag — **THE `clear-tag` CENSUS** (Seedling fidelity CLEARTAG, D1 + D3).",
+            "path": "scripts/procgen/measure-seedling-cleartag.mjs"
+        },
+        {
+            "argvHelpers": [
+                "list",
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "measure",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "cells",
+                "horizons",
+                "residue"
+            ],
+            "file": "measure-seedling-escape-kernel.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "cells"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "horizons"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "residue"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-seedling-escape-kernel — ⛓ SEEDLING HAMMER-PHASE A D2: what `spaceTimeReach` costs on L18.",
+            "path": "scripts/procgen/measure-seedling-escape-kernel.mjs"
         },
         {
             "argvHelpers": [
@@ -3914,6 +8624,102 @@ export const INSTRUMENTS = frz({
         {
             "argvHelpers": [],
             "browser": false,
+            "category": "measure",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "residues"
+            ],
+            "file": "measure-seedling-l18-live-gap.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "residues"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-seedling-l18-live-gap — ⛓ SEEDLING HAMMER-PHASE A D3: is the live playthrough's longer L18 solve at residues 40/41/42 the WORK BUDGET cutting the press kill's search? (measure only; read-only use of the JS arc).",
+            "path": "scripts/procgen/measure-seedling-l18-live-gap.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "measure",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-solver-surface.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only",
+                "write"
+            ],
+            "file": "measure-seedling-solver-surface.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "measure-seedling-solver-surface — the DYNAMIC half of engine-prep C1: what the solver family actually reaches in the simulation while its committed routes are re-solved.",
+            "path": "scripts/procgen/measure-seedling-solver-surface.mjs"
+        },
+        {
+            "argvHelpers": [
+                "dest"
+            ],
+            "browser": false,
+            "category": "migrate",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "migrate-per-player-blocks.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "migrate-per-player-blocks.mjs — **THE SHAPE MOVES of the committed corpus's top-level per-player keys into their per-player homes**, and the census that keeps them moved: - `procgen_metadata` / `loop_costs` → `{\"<p>\": block}` (APWORLD SUBSTRATE CHANGE P1a; ⚖ user 2026-09-27, plan §34.5 / §36.5: *\"I want to replace t…",
+            "path": "scripts/procgen/migrate-per-player-blocks.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
             "category": "mine",
             "citedBy": [],
             "docblockStyle": "block",
@@ -3943,18 +8749,1182 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/mine-seedling-roster-history.mjs"
         },
         {
-            "argvHelpers": [
-                "addEdge"
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
             ],
+            "file": "plan-seedling-axe-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-axe-witness — ⛓⛓⛓ SEEDLING FIDELITY AXE: THE SOLVER CROSSES A SPINNING AXE BY ITS PHASE, AND THE GAME LETS IT THROUGH.",
+            "path": "scripts/procgen/plan-seedling-axe-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-binding-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-binding-witness — ⛓⛓ THE EVENT-LAYER BINDING LEDGER (slice rules-sharedbinding-witnesses): ONE GAME WITNESS PER RE-ADMITTED `sharedBinding` EVENT.",
+            "path": "scripts/procgen/plan-seedling-binding-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-bobsoldier.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-bobsoldier — ⛓⛓⛓ seedling-fidelity-bobsoldier: THE BOBSOLDIER'S DRIVEN WITNESSES.",
+            "path": "scripts/procgen/plan-seedling-bobsoldier.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "out"
+            ],
+            "file": "plan-seedling-bobsoldier2.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-bobsoldier2 — ⛓⛓⛓ SEEDLING FIDELITY BOBSOLDIER2: L30's TORCHPICKUP, PAST THE BOBSOLDIER, BY THE KILL ARM'S OWN FORECAST.",
+            "path": "scripts/procgen/plan-seedling-bobsoldier2.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "out"
+            ],
+            "file": "plan-seedling-bulb.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-bulb — ⛓⛓⛓ seedling-fidelity-bulb: THE BULB'S DRIVEN WITNESSES.",
+            "path": "scripts/procgen/plan-seedling-bulb.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-burn-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-burn-witness — ⛓⛓⛓ SEEDLING FIDELITY BURN: A BURNABLE TREE ON THE FRONTIER OF A REACH-EXIT, BURNED BY THE SOLVER'S `burn` VERB.",
+            "path": "scripts/procgen/plan-seedling-burn-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
             "browser": false,
             "category": "plan",
             "citedBy": [
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-c1-static-sword.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-c1-static-sword — ⛓⛓ SEEDLING HAMMER-PHASE C1: THE STATIC SWORD ARM'S GAME WITNESSES, PLANNED BY THE SOLVER WITH `CHOOSER_HIT_SOURCES` AND `STATIC_SWORD_ARM` ON.",
+            "path": "scripts/procgen/plan-seedling-c1-static-sword.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-crusher-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-crusher-witness — ⛓⛓⛓ SEEDLING FIDELITY CRUSHER: L42's TOTEM PART, AND THE WAY BACK, BY THE SOLVER'S `bait` VERB.",
+            "path": "scripts/procgen/plan-seedling-crusher-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-encounters.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-encounters — ⛓⛓ seedling-fidelity-encounters: THE ENCOUNTER WITNESSES FROM NON-SURVEY ARRIVALS.",
+            "path": "scripts/procgen/plan-seedling-encounters.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f1-l5-lock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f1-l5-lock — ⛓⛓⛓ SEEDLING FIDELITY F1: L5's KILL LOCK, ASKED OF THE GAME WITH A WALK THAT CAN TELL THE TWO READINGS APART.",
+            "path": "scripts/procgen/plan-seedling-f1-l5-lock.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f1-l5-open-lock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f1-l5-open-lock — ⛓⛓⛓ SEEDLING FIDELITY F1 D2: L5's OPEN-LOCK ARRIVAL, THE SOLVER'S OWN WALK UP TO ITS REFUSAL, AS A TAPE THE GAME CAN REPLAY.",
+            "path": "scripts/procgen/plan-seedling-f1-l5-open-lock.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f1c-l18-lock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f1c-l18-lock — ⛓⛓⛓ SEEDLING FIDELITY F1c D2: L18's SPINNER KILL LOCK, ASKED OF THE GAME WITH A WALK THAT TELLS THE TWO SPELLINGS APART.",
+            "path": "scripts/procgen/plan-seedling-f1c-l18-lock.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f1c-l18-phase.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f1c-l18-phase — ⛓⛓⛓ SEEDLING FIDELITY F1c D1: THE HAMMER-PHASE RUNG's SOLVE, HANDED TO THE GAME.",
+            "path": "scripts/procgen/plan-seedling-f1c-l18-phase.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f4-l8-sandtraps.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f4-l8-sandtraps — Seedling fidelity F4, D1: L8's two sandtraps die to `arrowtrap@96,16`'s column, measured on the game, as a committed witness tape.",
+            "path": "scripts/procgen/plan-seedling-f4-l8-sandtraps.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f6-reentry.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f6-reentry — ⛓⛓⛓ SEEDLING FIDELITY F6: THREE ROOMS RE-ENTERED IN THE GAME'S OWN SAVED STATE (I1's I01 · I02 · I03).",
+            "path": "scripts/procgen/plan-seedling-f6-reentry.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-f7-reentry.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-f7-reentry — ⛓⛓⛓ SEEDLING FIDELITY F7 (D-A): L16 RE-ENTERED WITH ITS ROPE ALREADY PULLED.",
+            "path": "scripts/procgen/plan-seedling-f7-reentry.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-frontier3-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-frontier3-witness — ⛓⛓⛓ SEEDLING FIDELITY FRONTIER3: THE PLANNER ROUTES THROUGH WHAT THE PIXEL MASK LETS THROUGH.",
+            "path": "scripts/procgen/plan-seedling-frontier3-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-ghostmotion.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-ghostmotion — ⛓⛓⛓ seedling-fidelity-ghostmotion: THE GHOST SWORD'S DASH CLOCK, DRIVEN ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-ghostmotion.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-ghostsword.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-ghostsword — ⛓⛓⛓ seedling-fidelity-ghostsword: THE GHOST SWORD'S DRIVEN WITNESSES.",
+            "path": "scripts/procgen/plan-seedling-ghostsword.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-hammer-a-escape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-a-escape — ⛓⛓⛓ SEEDLING HAMMER-PHASE A D2: THE ESCAPE's SOLVE, HANDED TO THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-a-escape.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-hammer-b1-approach.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-b1-approach — ⛓⛓⛓ SEEDLING HAMMER-PHASE B1 D2: THE APPROACH's SOLVE, HANDED TO THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-b1-approach.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-hammer-b2-fight.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-b2-fight — ⛓⛓⛓ SEEDLING HAMMER-PHASE B2 D2: THE FIGHT's SOLVE, HANDED TO THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-b2-fight.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
             "documentedFlags": [],
+            "file": "plan-seedling-hammer-bw-bombstand.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "samples"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-bw-bombstand — ⛓⛓⛓ SEEDLING HAMMER-PHASE BW, D2: THE PRESS KILL'S STAND, PRICED AGAINST THE LOBBER, ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-bw-bombstand.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-hammer-c2-ghost.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-c2-ghost — ⛓⛓⛓ SEEDLING HAMMER-PHASE C2 D1: THE GHOST SWORD AGAINST A SPINNER, ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-c2-ghost.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-hammer-d-ghostwall.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-d-ghostwall — ⛓⛓⛓ SEEDLING HAMMER-PHASE D, D2: THE GHOST SWORD PRESSES A SPINNER THROUGH A WALL.",
+            "path": "scripts/procgen/plan-seedling-hammer-d-ghostwall.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "plan-seedling-hammer-dd-walkkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "samples"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-dd-walkkill — ⛓⛓⛓ SEEDLING HAMMER-PHASE DD: A PRESS KILL WHOSE TARGET DIED ON THE WALK, ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-dd-walkkill.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "plan-seedling-hammer-g1-ghostkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-g1-ghostkill — ⛓⛓⛓ SEEDLING HAMMER-PHASE G1, D2: THE KILL RUNG'S GHOST PRESS KILL, ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-g1-ghostkill.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "plan-seedling-hammer-sf-strikefloor.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-hammer-sf-strikefloor — ⛓⛓⛓ SEEDLING HAMMER-PHASE SF: THE ADMISSIBLE STRIKE FLOOR PLUS THE MEASURED ETA (`solverBot.STRIKE_ETA_FLOOR`, ON since hammer-phase SFF), ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-hammer-sf-strikefloor.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "from-view"
+            ],
+            "file": "plan-seedling-l100-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "from-view"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l100-witness — ⛓⛓⛓ SEEDLING FIDELITY L100: THE ROCK DOOR'S SWING STANCE IS HALF A TILE OFF THE GRID.",
+            "path": "scripts/procgen/plan-seedling-l100-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-l12doors-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "plan-seedling-l12keyline-witness.mjs",
+                    "name": "dry"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l12doors-witness — ⛓⛓⛓ SEEDLING FIDELITY L12DOORS: THE SOLVER'S OWN L12 → L83 PLANS, AS TAPES THE GAME PLAYS (`probe-seedling-l12doors.mjs`) AND THE MODEL REPRODUCES (`fidelityL12Doors.test.js`).",
+            "path": "scripts/procgen/plan-seedling-l12doors-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-l12keyline-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dry"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l12keyline-witness — ⛓⛓⛓ SEEDLING FIDELITY L12KEYLINE: THE GAME WITNESS FOR THE WAY ROUND L12'S SEALED LOCK.",
+            "path": "scripts/procgen/plan-seedling-l12keyline-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-l14-swordless.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l14-swordless — ⛓⛓⛓ SEEDLING FIDELITY L14: THE SWORDLESS CROSSING OF L14, SOLVED BY THE DETOUR RUNG AND HANDED TO THE GAME.",
+            "path": "scripts/procgen/plan-seedling-l14-swordless.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-l30keylock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l30keylock — ⛓⛓⛓ SEEDLING FIDELITY L30KEYLOCK: L30 → L22 THROUGH `bosslock@64,32`, PAST THE BOBSOLDIER THAT STANDS BESIDE IT.",
+            "path": "scripts/procgen/plan-seedling-l30keylock.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only"
+            ],
+            "file": "plan-seedling-l40button-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-l40button-witness — Seedling fidelity L40BUTTON (wave 12), D3: the solver's own plan for `Level 040 - Totem Part 64,144` from L40's two NORTH arrivals (sweep-4 legs 378 and 381), written as roster tapes for `check-seedling-bot-differential --record` to record on the game (p4f; re-recorded on p4g, damag…",
+            "path": "scripts/procgen/plan-seedling-l40button-witness.mjs"
+        },
+        {
+            "argvHelpers": [
+                "check"
+            ],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "refuted"
+            ],
+            "file": "plan-seedling-ladder2-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "refuted"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-ladder2-witness — ⛓⛓⛓ SEEDLING FIDELITY LADDER2: THE SOLVER CROSSES A PLACED GRENADE, A LAVA CHAIN AND A BEAM TOWER, AND THE GAME LETS IT THROUGH.",
+            "path": "scripts/procgen/plan-seedling-ladder2-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "from-view"
+            ],
+            "file": "plan-seedling-lightpole-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "from-view"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-lightpole-witness — ⛓⛓⛓ SEEDLING FIDELITY LIGHTPOLE (wave 34): AN IN-ROOM POLE IS LIT FROM ITS OWN ROOM.",
+            "path": "scripts/procgen/plan-seedling-lightpole-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-proximity-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-proximity-witness — ⛓⛓⛓ SEEDLING FIDELITY PROXIMITY: THE GAME WITNESSES FOR THE PROXIMITY-HAZARD ROWS.",
+            "path": "scripts/procgen/plan-seedling-proximity-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-pushblock-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-pushblock-witness — ⛓⛓⛓ SEEDLING FIDELITY PUSHBLOCK: A `PushableBlockSpear` ON THE FRONTIER OF A REACH-EXIT, MOVED BY THE SOLVER'S `shove` VERB'S THRUST ARM.",
+            "path": "scripts/procgen/plan-seedling-pushblock-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-r1-dark-suit.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-r1-dark-suit — ⛓⛓⛓ R1-swim D1/D2: THE DARK SUIT'S RETALIATION AND THE DARK STUFF'S KILL, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-r1-dark-suit.mjs"
+        },
+        {
+            "argvHelpers": [
+                "addEdge"
+            ],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r1-route.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -3994,15 +9964,22 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "plan",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "clears",
                 "reach"
             ],
             "file": "plan-seedling-r2-route.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4041,13 +10018,107 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-r2-singles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-r2-singles — ⛓⛓⛓ R2-swim D3: THE CENSUS SINGLES, WITNESSED ON THE GAME BEFORE THE MODEL STEP.",
+            "path": "scripts/procgen/plan-seedling-r2-singles.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-r2-wallflyer.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-r2-wallflyer — ⛓⛓⛓ R2-swim D1: THE WALLFLYER, WITNESSED ON THE GAME BEFORE THE RUN STEPPED IT.",
+            "path": "scripts/procgen/plan-seedling-r2-wallflyer.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-r3-death.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-r3-death — ⛓⛓⛓ R3-swim: PLAYER DEATH THE GAME'S WAY, WITNESSED ON THE GAME BEFORE THE MODEL STEP EXISTED.",
+            "path": "scripts/procgen/plan-seedling-r3-death.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "reach"
             ],
             "file": "plan-seedling-r3-route.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "startsWith"
@@ -4093,11 +10164,18 @@ export const INSTRUMENTS = frz({
             ],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "reach",
                 "survey"
             ],
             "file": "plan-seedling-r4-route.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "startsWith"
@@ -4136,14 +10214,50 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-r4.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-r4 — ⛓⛓⛓ R4-swim: THE WITNESSES, RECORDED ON THE GAME BEFORE THE MODEL STEP.",
+            "path": "scripts/procgen/plan-seedling-r4.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "read",
                 "write"
             ],
             "file": "plan-seedling-r5-bobboss.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4173,10 +10287,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-bosskey.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4200,10 +10321,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-conch.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4227,10 +10355,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-feather.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4254,10 +10389,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-karlore.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4281,6 +10423,7 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "only",
                 "record",
                 "win",
@@ -4288,6 +10431,12 @@ export const INSTRUMENTS = frz({
             ],
             "file": "plan-seedling-r5-l37-burn.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4311,10 +10460,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-l40-join.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4337,9 +10493,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r5-l40-part0.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4363,6 +10527,7 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "only",
                 "record",
                 "win",
@@ -4370,6 +10535,12 @@ export const INSTRUMENTS = frz({
             ],
             "file": "plan-seedling-r5-l40-part1.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4392,9 +10563,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r5-l40-part5.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4417,9 +10596,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r5-l41-part3.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4454,9 +10641,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r5-l42-part4.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4485,9 +10680,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r5-l43-wand.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4511,10 +10714,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-l60-kill.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4538,10 +10748,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-shaft.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4565,10 +10782,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-swim.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4592,10 +10816,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-totem-entrance.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4619,10 +10850,17 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "write"
             ],
             "file": "plan-seedling-r5-waterfall.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4645,9 +10883,18 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check",
+                "write"
+            ],
             "file": "plan-seedling-r6-shieldboss.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4670,9 +10917,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r6-wblood.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4695,9 +10950,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r6-wdoor.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4720,9 +10983,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r6-wowl.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4751,9 +11022,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r6-wseed.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4776,9 +11055,17 @@ export const INSTRUMENTS = frz({
             "category": "plan",
             "citedBy": [],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "plan-seedling-r6-wtalk.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -4827,7 +11114,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "plan",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5023,6 +11310,1060 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-return-l15.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-return-l15 — ⛓⛓⛓ SEEDLING FIDELITY RETURN (D1): L15 RE-ENTERED FROM L16 ON THE WAY BACK, WITH AND WITHOUT THE FORWARD TRIP'S CLEARS.",
+            "path": "scripts/procgen/plan-seedling-return-l15.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "from-view"
+            ],
+            "file": "plan-seedling-rulesref-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "from-view"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-rulesref-witness — ⛓⛓⛓ SEEDLING FIDELITY RULESREF: L66's HALF-TILE DOORWAY, BEHIND A SPEAR BRIDGE.",
+            "path": "scripts/procgen/plan-seedling-rulesref-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-sealdoor-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-sealdoor-witness — ⛓⛓⛓ SEEDLING FIDELITY SEALDOOR: THE FINAL DOOR IS OPENED BY THE SOLVER'S `approach` VERB, AND STAYS SHUT WHEN THE RUN DOES NOT HOLD ITS PREDICATES.",
+            "path": "scripts/procgen/plan-seedling-sealdoor-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-slots-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-slots-witness — ⛓⛓⛓ SEEDLING FIDELITY SLOTS: THE SLOT ARRAY IN ARRIVAL ORDER, ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-slots-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-stance-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dry"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-stance-witness — ⛓⛓⛓ SEEDLING FIDELITY STANCE: THE GAME WITNESSES FOR THE STANCES THE SOLVER USED TO LOOP ON.",
+            "path": "scripts/procgen/plan-seedling-stance-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u10-puncher-dwell.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u10-puncher-dwell — ⛓⛓⛓ U10-swim D2: THE GAME WITNESS FOR PRICING THE PUNCHER'S PUNCH BY THE FORECAST INSTEAD OF THE PAD.",
+            "path": "scripts/procgen/plan-seedling-u10-puncher-dwell.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u11-dark-shield.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u11-dark-shield — ⛓⛓⛓ U11-swim D3: THE DARK SHIELD'S `shieldBump` HIT, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-u11-dark-shield.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u11-facing.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u11-facing — ⛓⛓⛓ U11-swim D2: THE PLAYER'S FACING DURING A KNOCKBACK'S I-FRAME, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-u11-facing.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u12-pull.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u12-pull — ⛓⛓⛓ U12-swim D1: `Pull.update`, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-u12-pull.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u14-moonrock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u14-moonrock — ⛓⛓⛓ U14-swim D1: `Moonrock.update`, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-u14-moonrock.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u15-turret.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u15-turret — ⛓⛓⛓ U15-swim D1: `Turret` + `TurretSpit`, WITNESSED ON THE GAME.",
+            "path": "scripts/procgen/plan-seedling-u15-turret.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u7-puncher.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u7-puncher — ⛓⛓⛓ U7-swim: THE PUNCHER'S DRIVEN WITNESSES.",
+            "path": "scripts/procgen/plan-seedling-u7-puncher.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-u9-shield-bump.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-u9-shield-bump — ⛓⛓⛓ U9-swim: `Player.shieldBump`'s DRIVEN WITNESSES.",
+            "path": "scripts/procgen/plan-seedling-u9-shield-bump.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-wallflyer.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-wallflyer — ⛓⛓⛓ seedling-fidelity-wallflyer: THE WALLFLYER'S DEATH AND THE SHIELD'S TURN, DRIVEN.",
+            "path": "scripts/procgen/plan-seedling-wallflyer.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "out"
+            ],
+            "file": "plan-seedling-wand-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-wand-witness — ⛓⛓⛓ SEEDLING FIDELITY WAND: THE TWO TAPES THE WAND WITNESSES EMBED.",
+            "path": "scripts/procgen/plan-seedling-wand-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-watcher-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-watcher-witness — ⛓⛓⛓ SEEDLING FIDELITY WATCHER: A SILENT WATCHER ON THE FRONTIER OF A REACH-EXIT IS NOT AN OBSTACLE, AND A SPEAKING ONE IS PASSED BY ITS DIALOGUE.",
+            "path": "scripts/procgen/plan-seedling-watcher-witness.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "plan",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check"
+            ],
+            "file": "plan-seedling-watchertalk-witness.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "plan-seedling-watchertalk-witness — ⛓⛓⛓ fidelity WATCHERTALK D3: THE WATCHER'S EVENT `{114,0}`, EARNED BY THE SOLVER'S CLEAR-TAG FROM THE DIVERGENCE SWEEP'S TWO L114 ARRIVALS (`CONTACT_FIDELITY.watcherTalkVerb` ON).",
+            "path": "scripts/procgen/plan-seedling-watchertalk-witness.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-cloudberry-status-strip.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "port"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "viewport"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-cloudberry-status-strip — **THE CLOUDBERRY PANEL'S STATUS STRIP, PLAYED AND PHOTOGRAPHED** (cloudberry P7a).",
+            "path": "scripts/procgen/probe-cloudberry-status-strip.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/cloudberry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-cloudberry-touch-up.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "hold"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "port"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rounds"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "wait"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-cloudberry-touch-up — **THE ON-SCREEN ↑ AT A CLOUDBERRY DOOR, TAPPED MANY TIMES, MISSES COUNTED** (cloudberry P3a; P1b's one unexplained live miss: a touch ↑ at the end door that did not open the exit menu).",
+            "path": "scripts/procgen/probe-cloudberry-touch-up.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "probe-rule-k-dstar-on.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
+            "path": "scripts/procgen/probe-rule-k-dstar-on.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "probe-seedling-apchest.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's AP CHEST (`Pickups/APChest`), ON THE GAME (slice seedling-fidelity-apchest).",
+            "path": "scripts/procgen/probe-seedling-apchest.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "expect",
+                "flag",
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-arrival-escape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "expect"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "flag"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the player enters level 0 through L12's `teleporter@0,80`, whose landing (288,176) is INSIDE `breakablerock@288,176` while its saved flag holds (the out-of-order arrival; the sweep's #2, `arrival-solid-edges.j…",
+            "path": "scripts/procgen/probe-seedling-arrival-escape.mjs"
+        },
+        {
+            "argvHelpers": [
+                "travelOf"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only",
+                "record"
+            ],
+            "file": "probe-seedling-arrival-solid.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity ARRIVAL (D1/D2): **A LANDING INSIDE A SOLID, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page.",
+            "path": "scripts/procgen/probe-seedling-arrival-solid.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-axe-phase.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "model-only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-axe-phase — ⛓⛓⛓ SEEDLING FIDELITY AXE, D1: **WHICH UPDATE OF THE SPINNING AXE TESTS WHICH OBSERVATION, ASKED OF THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-axe-phase.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "record"
+            ],
+            "file": "probe-seedling-bobiframe.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "⛓ SEEDLING FIDELITY BOBIFRAME (wave 39) — L40's `bob@736,752` on the game, tick by tick, under the solver's own `Level 040 - Chest ← L39` plans (sweep leg key `level_40__r23c29 <- in_L39_144_0 -> location:Level 040 - Chest`).",
+            "path": "scripts/procgen/probe-seedling-bobiframe.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-bobsoldier-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-bobsoldier-mobiles — ⛓⛓⛓ seedling-fidelity-bobsoldier: THE BOBSOLDIER'S OWN POSITION, ASKED OF THE GAME, TICK BY SAMPLED TICK (U7's `probe-seedling-u7-puncher-mobiles.mjs`, one class over).",
+            "path": "scripts/procgen/probe-seedling-bobsoldier-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "classOf"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-bomb-blast-body.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "game-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "reuse"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "window"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-bomb-blast-body — ⛓ seedling-fidelity-bombblast D1/D2: A BOMB'S EXPLOSION ON A BODY, ASKED OF THE GAME TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-bomb-blast-body.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-bombpusher.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "game-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "reuse"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-bombpusher — ⛓ seedling-fidelity-bombpusher D1/D2: THE LOBBER, ASKED OF THE GAME TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-bombpusher.mjs"
+        },
+        {
+            "argvHelpers": [],
             "browser": true,
             "category": "probe",
             "citedBy": [],
@@ -5050,7 +12391,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5089,11 +12430,123 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-boot-reset.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-bosskills.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dir"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-bosskills — ⛓⛓⛓ seedling-fidelity-bosskills D1/D2: THE KING OF FIRE (`LavaBoss`, L82) AND THE TENTACLED BEAST (L57), ASKED OF THE GAME TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-bosskills.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "strict",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-bosslock-latch.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "strict"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling BOSSLOCK LATCH, THE GAME'S WAY (rules `rules-lock-events`, W0).",
+            "path": "scripts/procgen/probe-seedling-bosslock-latch.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5144,6 +12597,123 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-build-cost.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-burn-write.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity BURN, D1: **WHEN THE BURN'S PERSISTENCE WRITE LANDS, ON THE GAME.** `BurnableTree.hit()` removes nothing; `burnEnd -> die()` removes the tree twenty animation frames later, and `removed()` calls `Game.setPersistence(tag, false)` (`Scenery/BurnableTree.as:39-54`).",
+            "path": "scripts/procgen/probe-seedling-burn-write.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "compare",
+                "expect-flag",
+                "expect-median",
+                "moved",
+                "paired",
+                "paired-first",
+                "paired-order",
+                "paired-tip",
+                "ref",
+                "tip"
+            ],
+            "file": "probe-seedling-calib-levels.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "compare"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "expect-flag"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "expect-median"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "moved"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "paired"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "paired-first"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "paired-order"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "paired-tip"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tip"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling P3 TIMING PROBE: the calib scripted pass, timed per level, and a tip compared with a control.",
+            "path": "scripts/procgen/probe-seedling-calib-levels.mjs"
+        },
+        {
             "argvHelpers": [
                 "arg"
             ],
@@ -5183,6 +12753,629 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-ceremony.mjs"
         },
         {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-ceremony126.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-ceremony126 — ⛓⛓⛓ seedling-fidelity-ceremony126: L64's GHOSTSPEAR CEREMONY ON THE GAME — the solver's route-survey step-125 tape (the stance walk enters the pickup, the verb pages the ceremony) and a `primary` press whose thrust lands on the ceremony's first frozen frame (LOST) — PLAYED ON THE GAME AN…",
+            "path": "scripts/procgen/probe-seedling-ceremony126.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-certifier-tail.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "The whole-game certifier's TAIL, ON THE GAME (slice rules-certifier-tail): the two rows whose verdict the rules and the maze dispute, each answered by the game itself.",
+            "path": "scripts/procgen/probe-seedling-certifier-tail.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-chaser-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "camera"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "class"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "frames"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "player-hits"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-chaser-mobiles — ⛓ seedling-fidelity-staticladder D3: ONE BRIDGED CHASER CLASS, ASKED OF THE GAME TICK BY SAMPLED TICK (`probe-seedling-bobsoldier-mobiles.mjs` with the class and the tape as arguments).",
+            "path": "scripts/procgen/probe-seedling-chaser-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "out"
+            ],
+            "file": "probe-seedling-chest-incidental.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "tape-only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "⛓ SEEDLING HAMMER CHEST-INCIDENTAL — two chests opened on ONE visit, witnessed on the game (W0's game witness).",
+            "path": "scripts/procgen/probe-seedling-chest-incidental.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "passedThroughChest"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-chestseal.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "⛓ SEEDLING FIDELITY CHESTSEAL — a chest `checkBySeal()` removed, witnessed on the game (wave 32, W0 + D1 + D2).",
+            "path": "scripts/procgen/probe-seedling-chestseal.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only",
+                "record",
+                "repeat",
+                "set"
+            ],
+            "file": "probe-seedling-cleartag.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "repeat"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "scan"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "set"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity CLEARTAG (D1/D2): **A SAVED OBSTACLE BROKEN FROM ITS OPEN SIDE, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page.",
+            "path": "scripts/procgen/probe-seedling-cleartag.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-collider-cells.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump-all"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's SIX SEALED-WITH-ROOM CELLS, ON THE GAME (slice rules-collider-mismatch): the cells `seedlingSemantics.entitySealedTiles` seals whole where the model flood (`census-seedling-offgrid-blockers.mjs`, its `sealed [...] has room for the box` lines) finds a free pixel for the player.",
+            "path": "scripts/procgen/probe-seedling-collider-cells.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "around",
+                "contact-fidelity",
+                "host",
+                "ids",
+                "legs",
+                "out",
+                "page",
+                "poll",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-contact-divergence.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "around"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "capture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "contact-fidelity"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ids"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "poll"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Measure-only (slice `seedling-fidelity-terrain` D1, planner `seedling-fidelity-planning-3`) — THE HELD PER-TICK COMPARE behind the divergence sweep's \"terrain\" rows: each leg of `--legs=<jsonl>` (`seedling-divergence-legs.mjs`) is served by the PRODUCTION wasm playback engine on the live `seedling_playthrough` page …",
+            "path": "scripts/procgen/probe-seedling-contact-divergence.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-corpse-bump.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-corpse-bump — ⛓⛓⛓ seedling-fidelity-corpsebump: THE BODIES A PUSHABLE'S GLIDE AND AN ICE-TURRET CORPSE'S SLIDE STOP ON (`CONTACT_FIDELITY.blockSweepBodies`), AND THE CORPSE BUMPED ONTO A BUTTON AS A WEIGH'S HOLDER (`CONTACT_FIDELITY.corpseBumpWeigh`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TIC…",
+            "path": "scripts/procgen/probe-seedling-corpse-bump.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-cross-room-button.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling CROSS-ROOM BUTTON WRITE, THE GAME'S WAY (rules `rules-l38-button-event`, W0).",
+            "path": "scripts/procgen/probe-seedling-cross-room-button.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-crusher-press.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-crusher-press — ⛓⛓⛓ seedling-fidelity-searchgaps D-A: THE SOLVER BAITS L41's CRUSHER ONTO THE COVER'S BUTTON (`CONTACT_FIDELITY.crusherBaitPressGoal`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-crusher-press.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
@@ -5208,6 +13401,121 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-ctor-args — THE CONSTRUCTOR ARGUMENT-TABLE AUDIT.",
             "path": "scripts/procgen/probe-seedling-ctor-args.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-darktrap-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "fidelity"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-darktrap-mobiles — ⛓⛓⛓ seedling-fidelity-staticladder D2: A DARKTRAP'S LIGHT DEATH, ASKED OF THE GAME TICK BY SAMPLED TICK (WALLFLYER's `probe-seedling-wallflyer-mobiles.mjs`, one class over).",
+            "path": "scripts/procgen/probe-seedling-darktrap-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out",
+                "tape",
+                "tape-file"
+            ],
+            "file": "probe-seedling-dash-window.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "arrows"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape-file"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity DASH, D1: **HOW MANY HIT TESTS DOES A SWORD PRESS BUY — ASKED OF THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-dash-window.mjs"
         },
         {
             "argvHelpers": [
@@ -5304,6 +13612,1281 @@ export const INSTRUMENTS = frz({
             ],
             "browser": false,
             "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md",
+                "docs/json/developer/procgen/seedling-derived-rules.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "levels",
+                "out",
+                "shards"
+            ],
+            "file": "probe-seedling-derived-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "levels"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shards"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ Robert 2026-11-02: \"Route A, R-A1 first (Recommended)\"): the DERIVED-RULES TABLE.",
+            "path": "scripts/procgen/probe-seedling-derived-rules.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only",
+                "record"
+            ],
+            "file": "probe-seedling-descent.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity DESCENT, D1: **A FALL'S DESCENT FIRES THE DOOR IT LANDS ON — ON THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-descent.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arrival-trace-ms",
+                "axe-dodge",
+                "capture-requests",
+                "contact-fidelity",
+                "dash-only-window",
+                "dash-shape",
+                "from",
+                "host",
+                "ids",
+                "keys",
+                "leg-budget-ms",
+                "legs",
+                "limit",
+                "memory-out",
+                "memory-probe-ms",
+                "mode",
+                "out",
+                "page",
+                "page-legs",
+                "producer",
+                "shard",
+                "shard-plan",
+                "solver-env",
+                "stage-flags",
+                "upgrade-window-work",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-divergence-sweep.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arrival-trace-ms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "axe-dodge"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "capture-requests"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "contact-fidelity"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "cpu-throttle"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dash-only-window"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dash-shape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "leg-budget-ms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "limit"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "memory-out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "memory-probe-ms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "mode"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-stage-events"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page-legs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "producer"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shard"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shard-plan"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "solver-env"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "stage-flags"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upgrade-window-work"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "blocks"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "carry-line-only"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "carry-route-flags"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "ids"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "keys"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "presets"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "stage-edge-events"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Measure-only (the divergence sweep, planner `seedling-js-planning-2`) — THE LIVE WASM DIVERGENCE SWEEP: every leg of `--legs=<jsonl>` (`seedling-divergence-legs.mjs`) served by the PRODUCTION wasm playback engine on the live `seedling_playthrough` page (default build p4f, headless logic-only, under the box lock), on…",
+            "path": "scripts/procgen/probe-seedling-divergence-sweep.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-drill-kill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-drill-kill — ⛓⛓⛓ seedling-fidelity-drillkill: THE SOLVER KILLS L28's DRILLS FIRST, THEN CUTS THE ROPE (`CONTACT_FIDELITY.drillKillFirst`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-drill-kill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-drill-mixed.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "plan"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-drill-mixed — ⛓⛓⛓ seedling-fidelity-drill: EVERY DRILL OF A MIXED ROOM (`CONTACT_FIDELITY. drillMixedRooms`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-drill-mixed.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-drill-water.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "probe-seedling-drill-mixed.mjs",
+                    "name": "plan"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-drill-water — ⛓ seedling-fidelity-drillwater: A DRILL THAT HOPS ONTO WATER DROWNS (`CONTACT_FIDELITY.drillTerrainSwitch`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-drill-water.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "clear-arm",
+                "clear-ticks",
+                "host",
+                "only",
+                "settle",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-encounter-latch.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "clear-arm"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "clear-ticks"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "settle"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling ENCOUNTER-LOCK LATCH, THE GAME'S WAY (rules `rules-l26-rocklock-pocket`).",
+            "path": "scripts/procgen/probe-seedling-encounter-latch.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-encounter-ticks.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "configure"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "hold-at"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "hold-block"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "hold-live"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tail"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape-file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "to"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "write-at"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-encounter-ticks — ⛓⛓ seedling-fidelity-encounters2: AN ENCOUNTER, ASKED OF THE GAME TICK BY SAMPLED TICK (the BobSoldier probe's harness, `probe-seedling-bobsoldier-mobiles.mjs`, pointed at the two encounters).",
+            "path": "scripts/procgen/probe-seedling-encounter-ticks.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-er-landings.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-model"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Three steps the shuffled world `seedling_er` asks for and the solver refuses, PLAYED ON THE GAME (slice rules-er-c1-c3-witness).",
+            "path": "scripts/procgen/probe-seedling-er-landings.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-f2-apitem.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity F2, D1b/D1c: **THE APITEM ON THE GAME.** Every generated preset room whose apitem the solver reaches (`collect-placement` resolving an APItem, strategy `apitem`) is mounted on the headless game (default build p4e, logic-only), and the solver's own tape is played on it.",
+            "path": "scripts/procgen/probe-seedling-f2-apitem.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "probe-seedling-f2-boundary.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity F2, D2: **IS A KEY STILL HELD WHEN A WINDOW ENDS?** (residue row 25: the LONE-KEYUP risk at window boundaries).",
+            "path": "scripts/procgen/probe-seedling-f2-boundary.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-f6-reentry.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity F6: **THE THREE RE-ENTRY CLEARS, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4e, logic-only), one arm per page:",
+            "path": "scripts/procgen/probe-seedling-f6-reentry.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-f7-reentry.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity F7 (D-A): **L16 RE-ENTERED WITH ITS ROPE PULLED, ASKED OF THE GAME — AND WITHOUT IT.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page:",
+            "path": "scripts/procgen/probe-seedling-f7-reentry.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-fire-break.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "set"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-fire-break — ⛓⛓⛓ seedling-fidelity-firebreak (wave 40): THE `break` VERB'S FIRE ARM (`CONTACT_FIDELITY.fireBreakArm`), ITS PLANS PLAYED ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-fire-break.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check",
+                "onButton"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-fire-move.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-fire-move — ⛓⛓⛓ seedling-fidelity-firemove: THE SOLVER'S OWN FIRE PRESSES (`CONTACT_FIDELITY.fireBlockRoute`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-fire-move.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-fire-push.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-fire-push — ⛓⛓⛓ seedling-fidelity-firepush: L40's BOSS KEY 2 BEHIND `pushableblockfire@576,576`, THE ROOM'S PULSER MOVING IT (`CONTACT_FIDELITY.fireBlockPulseShove`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-fire-push.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-fire-spinner.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "end"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "on"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "press"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-fire-spinner — ⛓⛓⛓ seedling-fidelity-firespinner: A FIRE PRESS REACHING A SPINNER, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-fire-spinner.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-frozen-press.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-frozen-press — ⛓⛓⛓ seedling-fidelity-frozenpress: A `primary` PRESS INSIDE AN ICE TURRET'S FREEZE IS LOST ON THE GAME, AND THE SAME PRESS MOVED TO THE FIRST INPUT THE MODEL'S `freezeForecast` CALLS FREE LANDS — PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-frozen-press.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "ent",
+                "has",
+                "trap"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "crossing",
+                "goal",
+                "items",
+                "json",
+                "rooms",
+                "size"
+            ],
+            "file": "probe-seedling-gen-arrowtrap-rooms.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "ent"
+                    ],
+                    "name": "arrowtrap"
+                },
+                {
+                    "how": [
+                        "ent"
+                    ],
+                    "name": "button"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "crossing"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "full"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "goal"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "items"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "ent"
+                    ],
+                    "name": "pushableblock"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rooms"
+                },
+                {
+                    "how": [
+                        "ent"
+                    ],
+                    "name": "rope"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "size"
+                },
+                {
+                    "how": [
+                        "ent"
+                    ],
+                    "name": "torchpickup"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-gen-arrowtrap-rooms — HAND-BUILT ARROW-TRAP ROOMS, SOLVED BY THE GENERATOR'S ORACLE.",
+            "path": "scripts/procgen/probe-seedling-gen-arrowtrap-rooms.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "has"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "items",
+                "rooms"
+            ],
+            "file": "probe-seedling-gen-chest-rooms.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "items"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rooms"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-gen-chest-rooms — HAND-BUILT CHEST ROOMS, SOLVED BY THE GENERATOR'S ORACLE.",
+            "path": "scripts/procgen/probe-seedling-gen-chest-rooms.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-ghost-rope.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-ghost-rope — seedling-hammer-ghost-rope (GHOSTROPE): DOES THE GHOST SWORD CUT A ROPE ON THE GAME?",
+            "path": "scripts/procgen/probe-seedling-ghost-rope.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-ghostsword-items.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "The Ghost Sword Fusion ON ITS OWN (slice rules-ghostsword-probe): what does each mix of the Fusion, the Ghost Spear and the Sword let the player do, and do the playthrough rules agree?",
+            "path": "scripts/procgen/probe-seedling-ghostsword-items.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -5339,6 +14922,182 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "window"
+            ],
+            "file": "probe-seedling-hold.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "window"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "HOLD-AFTER-LATCH, MEASURED ON THE GAME (R9 slice P4E, ⚖ 72 (a′)) — does a tape that declares `hold` freeze the room at its seam latch until the next `botStart`, and does the next window then start from EXACTLY the latch?",
+            "path": "scripts/procgen/probe-seedling-hold.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "author",
+                "record"
+            ],
+            "file": "probe-seedling-iceturret-spear.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "author"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-iceturret-spear — ⛓⛓ SEEDLING HAMMER-PHASE C3: **L98'S ICE TURRET, KILLED BY THE GHOST SPEAR THROUGH A WALL, ASKED OF THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-iceturret-spear.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-inroom-darktraps.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's two OTHER in-room darktraps, ON THE GAME (slice rules-l63-darktrap-probe, step 1 of its fix): are L65's darktrap@144,144 and L101's darktrap@160,80 the class `probe-seedling-l63-darktrap.mjs` witnessed — a barrier that only an UNWIRED lightpole of the same room kills (`tset` -1, no ButtonRoom writes its t…",
+            "path": "scripts/procgen/probe-seedling-inroom-darktraps.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-inventory-menu.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-inventory-menu — the GAME WITNESS for the V inventory menu (slice seedling-js-inventory-menu).",
+            "path": "scripts/procgen/probe-seedling-inventory-menu.mjs"
+        },
+        {
+            "argvHelpers": [],
             "browser": true,
             "category": "probe",
             "citedBy": [],
@@ -5361,14 +15120,158 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-js-vs-wasm-tape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "build"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "chain"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-js-vs-wasm-tape.mjs — ⛓ PHASE B (`seedling-js-tape-bridge`): ONE TAPE, RUN THE SAME WAY ON BOTH RUNTIMES, and the two drains diffed.",
+            "path": "scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arm-ticks",
+                "arms",
+                "clear-ticks",
+                "engage",
+                "host",
+                "margin",
+                "only",
+                "settle",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-killlock-arms.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arm-ticks"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "clear-ticks"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "engage"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "include-fired"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "margin"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "settle"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "probe-seedling-encounter-latch.mjs",
+                    "name": "clear-arm"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "probe-seedling-encounter-latch.mjs",
+                    "name": "ticks"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling KILL-LOCK ARMS, THE GAME'S WAY (rules `rules-l60-l71-killlock`).",
+            "path": "scripts/procgen/probe-seedling-killlock-arms.mjs"
+        },
+        {
+            "argvHelpers": [
                 "SEEDS",
                 "arg"
             ],
             "browser": false,
             "category": "probe",
-            "citedBy": [
-                "docs/json/developer/procgen/gotchas.md"
-            ],
+            "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-killlock-span1.mjs",
@@ -5423,6 +15326,1147 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": true,
             "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "author",
+                "record"
+            ],
+            "file": "probe-seedling-killlock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "author"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-killlock — ⛓⛓⛓ SEEDLING FIDELITY KILLLOCK, D1/D2: **THE KILL-LOCK ROOMS' BODIES, ASKED OF THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-killlock.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l0-tighter.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c19` WITHOUT the Feather?",
+            "path": "scripts/procgen/probe-seedling-l0-tighter.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l107-lane.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "capture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "fixed"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "model-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "request"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seams"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-l107-lane — measure-only (slice `seedling-js-l107-investigate`): **DOES L107 HAVE A ROUTE AT EVERY ARRIVAL CLOCK, ASKED OF THE GAME?**",
+            "path": "scripts/procgen/probe-seedling-l107-lane.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "want"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l12-bosslock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-model"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L12 → L83 door, ON THE GAME (slice rules-l12-bosslock-probe): survey route steps 172/203 (L12 visits 14/16, `reach-exit` teleporter@32,848 → L83; 167/198 at fidelity CHESTSEAL's base) refuse KEYLOCK-SEALED on `bosslock@112,192`, \"flag {12,11} held\".",
+            "path": "scripts/procgen/probe-seedling-l12-bosslock.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only"
+            ],
+            "file": "probe-seedling-l12doors.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "from-fixture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "plan-seedling-l12doors-witness.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "probe-seedling-l12-bosslock.mjs",
+                    "name": "dump"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "probe-seedling-l12-bosslock.mjs",
+                    "name": "host"
+                },
+                {
+                    "from": "probe-seedling-l12-bosslock.mjs",
+                    "name": "no-model"
+                },
+                {
+                    "from": "probe-seedling-l12-bosslock.mjs",
+                    "name": "repeat"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l12doors — ⛓⛓⛓ SEEDLING FIDELITY L12DOORS: THE SOLVER'S OWN L12 → L83 PLANS, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-l12doors.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l14-swordless.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-l14-swordless — ⛓ SEEDLING FIDELITY L14 D1: IS A 0-HIT SWORDLESS CROSSING OF L14 POSSIBLE AT ALL?",
+            "path": "scripts/procgen/probe-seedling-l14-swordless.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-l15-block-path.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L15 BLOCK PATH, ON THE GAME (rules `rules-block-path`).",
+            "path": "scripts/procgen/probe-seedling-l15-block-path.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-l15-chest-line.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L15 CHEST PROBE LINE, ON THE GAME (fidelity L1516 D1/D2, `CONTACT_FIDELITY.chestProbeLineEnd`).",
+            "path": "scripts/procgen/probe-seedling-l15-chest-line.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-l16-corner-pit.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L16 ENCLOSED PIT, ON THE GAME (fidelity L1516 D3, sweep leg 206 `level_16__r1c1 <- in_L15_144_16 -> exit:out_pit_8_3`).",
+            "path": "scripts/procgen/probe-seedling-l16-corner-pit.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l16-holder-bobs.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L16 walk-in block against its five Bobs, ON THE GAME (slice rules-l16-holder-enemies): do the Bobs stop the block on its way to the button that holds lock@320,112 open, where the rules price the entry from (19,7) on Sword|Spear alone?",
+            "path": "scripts/procgen/probe-seedling-l16-holder-bobs.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only"
+            ],
+            "file": "probe-seedling-l19-bosskey.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L19 BOSS KEY, ON THE GAME (slice tile-l19-bosskey, W0): can the player take `bosskey@96,64` (keyType 0) WITHOUT A SWORD?",
+            "path": "scripts/procgen/probe-seedling-l19-bosskey.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "probe-seedling-l25-apitem.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L25 AP CHEST, ON THE GAME (fidelity L25APITEM D1, `CONTACT_FIDELITY.apChestItem`).",
+            "path": "scripts/procgen/probe-seedling-l25-apitem.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l3-water-door.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "MEASUREMENT (slices tile-primitives-whole-game-classify → tile-primitives-whole-game-tools): Seedling's L3 door to L111 (`out_teleporter_0_64`, tile [0,4], under `breakablerockghost@0,64 {tag 1}`), ON THE GAME: does the player need the Conch (Progressive Swim) to reach it?",
+            "path": "scripts/procgen/probe-seedling-l3-water-door.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "out",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-l32-rock-move.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L32 Bob-arena rock, MOVED, ON THE GAME (rules `rules-l32-rock-move`).",
+            "path": "scripts/procgen/probe-seedling-l32-rock-move.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-l37-fallrock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling L37 FALLROCK, ON THE GAME (rules `rules-l37-fallrock-patch`).",
+            "path": "scripts/procgen/probe-seedling-l37-fallrock.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l39-pulser-kill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l39-pulser-kill — ⛓⛓ seedling-fidelity-l39phantom D0: A PULSER KILLS `spinner@112,88` IN L39, ON THE GAME, and what is left of it afterwards (its fade, its removal), compared with the model tick by tick at 0 px.",
+            "path": "scripts/procgen/probe-seedling-l39-pulser-kill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-l39-pulser.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L39 PULSER and ROPE SPAN, ON THE GAME (rules `rules-l39`). `rope@96,384` (tset 6, tag 9) arms `pulser@64,96` (tset 6): `RopeStart.set activate` publishes the rope's group (`RopeStart.as:79-91`) and a Pulser pulses only while `activate` (`Pulser.as:54-84`); on every later entry `check()` re-hits the rope f…",
+            "path": "scripts/procgen/probe-seedling-l39-pulser.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l39-shaft.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json-out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "on"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "set"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l39-shaft — ⛓⛓⛓ seedling-fidelity-l39shaft: L39'S THREE-BLOCK SHAFT, THE USER'S SOLUTION, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-l39-shaft.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l40-flag12-lock.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l40-flag12-lock — ⛓ R-A5's GAME WITNESS (⚖ design-4 2026-11-11: \"the rule is stricter than main, so it needs a game witness, not only static evidence\").",
+            "path": "scripts/procgen/probe-seedling-l40-flag12-lock.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l40bk2.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "from-fixture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l40bk2 — ⛓⛓⛓ seedling-fidelity-l40bk2: L40'S BOSS KEY 2 CHAIN AS THE SOLVER BUILDS IT FROM INSIDE THE LOCK ROOM (the Sword's circling kill, the corpse on t2, 35 Fire presses onto t5, the hold on `button@816,400`, the pulser's push), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-l40bk2.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l40bk2b.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "from-fixture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l40bk2b — ⛓⛓⛓ seedling-fidelity-l40bk2b: L40 BOSS KEY 2'S `bobsoldier@880,832` MET IN ITS NOTCH ABOVE THE ONE-TILE CORRIDOR (the orbit kill, shipped and with `orbitFreeAim`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-l40bk2b.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l40button.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-l40button — Measure-only (seedling fidelity L40BUTTON, wave 12): WHAT GATES `Totem Part 64,144` FROM L40's NORTH ARRIVALS, and why the solver read it as `wandlock@448,432`.",
+            "path": "scripts/procgen/probe-seedling-l40button.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-l40latch.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "from-fixture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-l40latch — ⛓⛓⛓ seedling-fidelity-l40latch: L40 BOSS KEY 2'S S-DOOR LATCH (`buttonroom@880,768`) UNDER `bobsoldier@880,832`, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-l40latch.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l55-waterfall.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L52 → L55 WAY IN, ON THE GAME (slice rules-l55-waterfall): does taking `bosskey@40,88` (keyType 3, \"Level 055 - Boss Key 3\") need the FEATHER when L52 is entered from below?",
+            "path": "scripts/procgen/probe-seedling-l55-waterfall.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5442,11 +16486,170 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-l59-l67.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l63-darktrap.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L63 darktraps over the two L65 arrivals, ON THE GAME (slice rules-l63-darktrap-probe): does darktrap@128,272 (tag 4) seal the arrival (128,288), what kills it, and which flag carries the kill to the next visit?",
+            "path": "scripts/procgen/probe-seedling-l63-darktrap.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l63-spear-block.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L63 spear block against its DarkTrap, ON THE GAME (slice rules-l63-pole-crossings, Part A): can a Spear holder cross from the r6c9 side (east of the block) into r0c1 WITHOUT lightpole@64,88 lit ({63,1})?",
+            "path": "scripts/procgen/probe-seedling-l63-spear-block.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l65-bob-block.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L65 spear block against its Bob, ON THE GAME (slice rules-block-stoppers): does a chasing Bob stop the pushed block where the rules let the crossing r0c8 -> r4c11 through on the Spear alone?",
+            "path": "scripts/procgen/probe-seedling-l65-bob-block.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5470,7 +16673,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5488,6 +16691,59 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-l65 — does a spear press actually move L65's block, and which way?",
             "path": "scripts/procgen/probe-seedling-l65.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l66-door.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L66 DOOR into Dungeon 6 (`out_teleporter_72_64` → L70), ON THE GAME (slice rules-l66-l57-probe): does the player need the Yellow Key to take it?",
+            "path": "scripts/procgen/probe-seedling-l66-door.mjs"
         },
         {
             "argvHelpers": [],
@@ -5512,12 +16768,392 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-l67-reach2.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l78-pull-order.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L78 LAVATRAPS on ONE step, ON THE GAME (session tile-primitives-sphere-order-10): when one tile step enters the discs of two traps at once, which trap reels the player in?",
+            "path": "scripts/procgen/probe-seedling-l78-pull-order.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l80-armed-start.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L80 LAVATRAP ARMED ON A FRESH START, ON THE GAME (slice tile-l80-armed-start; landed as the WITNESS PIN by slice tile-l80-armed-start-witness, ⚖ Robert 2026-12-04 \"Close, land probe\"): does the game reel a player who starts at (4,8)'s centre and steps into (5,6)'s disc?",
+            "path": "scripts/procgen/probe-seedling-l80-armed-start.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/gotchas.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l89-waterfall.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L89 TELEPORTER to L91 (`out_teleporter_208_0`, tile [13,0]), ON THE GAME (slice rules-l89-waterfall-probe): can a Swim-only player (the Conch, no Feather) touch it?",
+            "path": "scripts/procgen/probe-seedling-l89-waterfall.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l93-door.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L93 DOOR into L98 (`out_teleporter_112_80`, tile [7,5]), ON THE GAME (slice tile-primitives-pixelmask-l86): does the player need the Feather to reach it from `level_93__r10c7`?",
+            "path": "scripts/procgen/probe-seedling-l93-door.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-ladder2-phase.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "model-only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-ladder2-phase — ⛓⛓⛓ SEEDLING FIDELITY LADDER2, D1: **WHEN DO A PLACED GRENADE, A LAVA CHAIN AND A BEAM TOWER HIT A STANDING PLAYER, ASKED OF THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-ladder2-phase.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "also",
+                "host",
+                "near",
+                "only",
+                "out",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-landing-contact.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "also"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "near"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "screen-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling LANDING CONTACT, THE GAME'S WAY (rules `rules-landing-contact-census`).",
+            "path": "scripts/procgen/probe-seedling-landing-contact.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "cross",
+                "host",
+                "only",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-lethal-landings.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "cross"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling LETHAL LANDINGS, THE GAME'S WAY (rules `rules-game-truth-gaps`, R2).",
+            "path": "scripts/procgen/probe-seedling-lethal-landings.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
-            "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
-            ],
+            "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-level-set-transport.mjs",
@@ -5534,6 +17170,261 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-level-set-transport — the RECEIVER's half of the level-set delivery, driven in the built artifact.",
             "path": "scripts/procgen/probe-seedling-level-set-transport.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-lights.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "compare"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "frames"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-lights — ⛓⛓⛓ seedling-fidelity-lights D1/D2: THE L69 LIGHTS FIGHT, ASKED OF THE GAME TICK BY SAMPLED TICK, and (with `--compare`) of the model at the same ticks.",
+            "path": "scripts/procgen/probe-seedling-lights.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-loop-restart.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *\"Loop mode has its own restart mechanic, which returns to the start region and also resets mana.\"* / *\"The start region should always be menu, not a Seedling region.\"*) — the loops' Restart moves nobody (`loopState.restartFromStart` → `_resetLoop`: mana, progress,…",
+            "path": "scripts/procgen/probe-seedling-loop-restart.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-mask-lines.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-mask-lines — ⛓⛓⛓ seedling-fidelity-masks: THE SWING'S LINE OF SIGHT SAMPLES THE \"Solid\" PIXELMASKS (`CONTACT_FIDELITY.pixelMaskSightLines`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-mask-lines.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "host",
+                "screens",
+                "taller-px",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-mobile-fit.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "screens"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "taller-px"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling MOBILE FIT (slice `seedling-js-mobile-polish`, ⚖ the user 2026-10-27: *\"On mobile, the bottom of the Seedling panel is covered by the panel select bar at the bottom of the screen.\"*) — in a phone viewport, the Seedling panel's bottom edge, and the game + touch strip inside it, are at or above the panel sele…",
+            "path": "scripts/procgen/probe-seedling-mobile-fit.mjs"
+        },
+        {
+            "argvHelpers": [
+                "ONLY",
+                "VARIANTS",
+                "WORLDS",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "only",
+                "record",
+                "variants",
+                "worlds"
+            ],
+            "file": "probe-seedling-moonrock.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "variants"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "worlds"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity MOONROCK, D3: **THE DELIVERED SET'S MOONROCK, ON THE GAME.**",
+            "path": "scripts/procgen/probe-seedling-moonrock.mjs"
         },
         {
             "argvHelpers": [],
@@ -5556,6 +17447,399 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-music-pair — the Music no-repeat pair, WITNESSED at last.",
             "path": "scripts/procgen/probe-seedling-music-pair.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-obstacle-events.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling OBSTACLE EVENTS, LIVE — **break before first use** (⚖ the user, 2026-10-05) on both runtimes.",
+            "path": "scripts/procgen/probe-seedling-obstacle-events.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-oneway-census.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's ONE-WAY EVENT CENSUS, ON THE GAME (rules `rules-oneway-event-census`, measure only).",
+            "path": "scripts/procgen/probe-seedling-oneway-census.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget",
+                "dump-plan",
+                "exit",
+                "fixture"
+            ],
+            "file": "probe-seedling-page-budget-step.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump-plan"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "exit"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "fixture"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "work-sites"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Measure-only — SOLVE A COMMITTED BOOT FIXTURE UNDER THE PAGE'S WORK BUDGET, in node: the page's own `solveAnytime` request at `SOLVER_BUDGET_WORK` (640) with the upgrade window, then — when the answer is a refusal cut at its budget with a pass left unanswered (`wasmPlayback.expiryAction` = 'retry') — the ONE held re…",
+            "path": "scripts/procgen/probe-seedling-page-budget-step.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "freeze",
+                "host",
+                "lock",
+                "only",
+                "rock",
+                "seq",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-persistence-rebuild.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "expect-skip-ignores"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "freeze"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "lock"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rock"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seq"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling: DOES A STAGED PERSISTENCE FLAG REACH THE ENTITIES, PER BOOT PATH? (slice `seedling-js-persistence`, after the rules arc's W0 finding: several tapes on ONE page leaked bosslock state across `botStart`).",
+            "path": "scripts/procgen/probe-seedling-persistence-rebuild.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-pit-doors.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "plan-seedling-watcher-witness.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's PIT DOORS, ON THE GAME (fidelity PITPORT D1; `CONTACT_FIDELITY.pitTeleporterCrossing`).",
+            "path": "scripts/procgen/probe-seedling-pit-doors.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-pushblock-weapon.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "model-only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-pushblock-weapon — does a SWORD slash move a `PushableBlockSpear`, or only a spear thrust?",
+            "path": "scripts/procgen/probe-seedling-pushblock-weapon.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "levels"
+            ],
+            "file": "probe-seedling-r1-suit-census.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "levels"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-r1-suit-census — ⛓⛓ R1-swim D1: J0(a)'s twelve dark-suit levels, re-driven on the MODEL.",
+            "path": "scripts/procgen/probe-seedling-r1-suit-census.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "levels"
+            ],
+            "file": "probe-seedling-r2-census.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "levels"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-r2-census — ⛓⛓ R2-swim D5: J0(a)'s census levels for R2's items, re-driven on the MODEL (R1's `probe-seedling-r1-suit-census.mjs`, widened to EVERY arrival and set to the census's own persistence setting).",
+            "path": "scripts/procgen/probe-seedling-r2-census.mjs"
         },
         {
             "argvHelpers": [],
@@ -5697,7 +17981,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5784,7 +18068,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-r5-l42-solver.mjs",
@@ -5840,7 +18126,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -5933,39 +18219,6 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
-                "write"
-            ],
-            "file": "probe-seedling-r5-press-axes.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "includes"
-                    ],
-                    "name": "write"
-                },
-                {
-                    "how": [
-                        "includes"
-                    ],
-                    "name": "write-probes"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "probe-seedling-r5-press-axes — WHICH PRESS DID THE GAME REFUSE, AND WHY?",
-            "path": "scripts/procgen/probe-seedling-r5-press-axes.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "probe",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [
                 "plan-only"
             ],
             "file": "probe-seedling-r5-shaft-solver.mjs",
@@ -5993,6 +18246,7 @@ export const INSTRUMENTS = frz({
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [
+                "check",
                 "only",
                 "record",
                 "win",
@@ -6000,6 +18254,12 @@ export const INSTRUMENTS = frz({
             ],
             "file": "probe-seedling-r5-spinner.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
                 {
                     "how": [
                         "includes"
@@ -6101,7 +18361,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -6155,7 +18415,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "quick"
@@ -6390,6 +18652,175 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-rect-inputs.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-restart-held-items.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "expect-key-delivered"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling RESTART KEEPS WHAT THE PLAYER HOLDS — the Menu panel's Restart (the warp to `seedlingStartSpawn`, a `new Game(level, x, y)`) changes no held item, no slot ORDER (session state, acquisition order) and no key, in the game's own readouts, gameState's and the AP side's; on the GAME (wasm, default build) and on …",
+            "path": "scripts/procgen/probe-seedling-restart-held-items.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "expect",
+                "flag",
+                "host",
+                "only",
+                "pocket"
+            ],
+            "file": "probe-seedling-restart-route.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "expect"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "flag"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "pocket"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling RESTART ROUTE (⚖ the user, 2026-10-05: *\"I want the logic to be aware that returning to the menu at any point is always possible.\"*) — the Playback Bot's route planner takes the built-in RESTART move (`procgenCore/restartRoute.js`) when the slot declares `exporter[p].return_to_menu` and the player's region …",
+            "path": "scripts/procgen/probe-seedling-restart-route.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-restart-warp.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling RESTART (⚖ the user, 2026-10-05: *\"We already have a menu panel with a button to return to the start region.",
+            "path": "scripts/procgen/probe-seedling-restart-warp.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": true,
             "category": "probe",
@@ -6412,6 +18843,364 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-rng — take the generator's own stream FROM THE GAME.",
             "path": "scripts/procgen/probe-seedling-rng.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rock-button.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "off"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rock-button — ⛓⛓⛓ seedling-fidelity-rockbutton (wave 41): A LANDED FALLROCK HOLDS A BUTTON DOWN (`CONTACT_FIDELITY.fallRockHoldsButton`), PLAYED ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-rock-button.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rock-fire.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "on"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rock-fire — ⛓⛓⛓ seedling-fidelity-rockfire: A FIRE PRESS REACHING A BREAKABLE ROCK, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-rock-fire.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rock-gone.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rock-gone — ⛓⛓⛓ seedling-fidelity-knockback376 D1: THE TICK A BROKEN `BreakableRock` STOPS BEING SOLID, PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK (`CONTACT_FIDELITY.rockGoneFencepost`).",
+            "path": "scripts/procgen/probe-seedling-rock-gone.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-rock-remove.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling ROCKMOVE's \"Remove bundle\", ON THE GAME (rules `rules-rock-remove`).",
+            "path": "scripts/procgen/probe-seedling-rock-remove.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-rope-events.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's ROPE CUTS, ON THE GAME (rules `rules-rope-events`).",
+            "path": "scripts/procgen/probe-seedling-rope-events.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rope-stance.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rope-stance — ⛓⛓⛓ seedling-fidelity-ropestance: THE `rope` VERB'S SPEAR AND FIRE CUTS (`CONTACT_FIDELITY.ropeCutAnyWeapon`), ITS PLANS PLAYED ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-rope-stance.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rope-verb.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rope-verb — ⛓⛓⛓ seedling-fidelity-rope: THE SOLVER'S `rope` VERB (`CONTACT_FIDELITY.ropeCutVerb`), ITS PLANS PLAYED ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-rope-verb.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-seal-delivery.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "control"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling SEAL DELIVERY — an AP Seal reaches the game's seal slots, and every other AP item is asked of the game too (the census). `seedling_playthrough` loaded by `?rules=`, headless logic-only, under the box lock; every session on a FRESH page.",
+            "path": "scripts/procgen/probe-seedling-seal-delivery.mjs"
         },
         {
             "argvHelpers": [],
@@ -6443,11 +19232,134 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-seam-chain.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "name",
+                "record"
+            ],
+            "file": "probe-seedling-secondary-use.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-secondary-use — ⛓ seedling-fidelity-secuse W0: THE X+C TICK, ASKED OF THE GAME.",
+            "path": "scripts/procgen/probe-seedling-secondary-use.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-shake-exact.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "off"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "reuse"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "split"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-shake-exact — ⛓ seedling-fidelity-shakeexact D2: THE SHAKING CAMERA, ASKED OF THE GAME TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-shake-exact.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -6463,12 +19375,281 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-shortcut-grade.mjs"
         },
         {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-since-begin.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "THE SINCE-BEGIN RECORD, MEASURED ON THE GAME (seedling-wasm-leak L4 item 4c, ⚖ D3 capability `sincebegin`) — the acceptance witness for `botSeam().sinceBegin = {stepped, dead, input_frames, pressed, held_at_begin, rng_first}`, which p4f added so a host can adopt a room it did not start.",
+            "path": "scripts/procgen/probe-seedling-since-begin.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check",
+                "fmtHits",
+                "gameKey",
+                "mKey"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-skin-swing.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "boot"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-skin-swing — ⛓⛓⛓ seedling-fidelity-skinswing: DOES THE GAME LAND THE TWO ART-STANDS' SWINGS?",
+            "path": "scripts/procgen/probe-seedling-skin-swing.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-slot-order.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity SLOTS, D1: **THE SLOT ARRAY IS SESSION STATE, ON THE GAME.** `Inventory.items` is static (`Inventory.as:51`); `addItemsFromSave` (`:291-332`) only appends what the item flags imply and the array lacks, and its two fusions splice; only `Main.clearSave` / `freshSaveForLevelSet` (`Inventory.clearItems…",
+            "path": "scripts/procgen/probe-seedling-slot-order.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md",
+                "docs/json/developer/procgen/seedling-solve-progress.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "deadline",
+                "every",
+                "goal",
+                "hook",
+                "out",
+                "repeat",
+                "residue",
+                "tape"
+            ],
+            "file": "probe-seedling-solve-progress.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "compare"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "deadline"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "every"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "goal"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "hook"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "residue"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-solve-progress — Measure-only (SEEDLING HAMMER-PHASE D1): THE SOLVER'S PROGRESS STREAM, without a page.",
+            "path": "scripts/procgen/probe-seedling-solve-progress.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "at",
+                "budget",
+                "dash",
+                "deny",
+                "gap",
+                "goal",
+                "step",
+                "view"
+            ],
+            "file": "probe-seedling-solve-sites.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "at"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dash"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "deny"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "gap"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "goal"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "step"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "view"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-solve-sites — Measure-only (SEEDLING FIDELITY CRUSHER, D1): WHERE A LONG SOLVE SPENDS ITS TIME, read off the solver's own deadline sites.",
+            "path": "scripts/procgen/probe-seedling-solve-sites.mjs"
+        },
+        {
             "argvHelpers": [
                 "arg"
             ],
             "browser": true,
             "category": "probe",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "max",
@@ -6507,6 +19688,177 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-span-ceiling — how many input SPANS can `botLoadTape` actually take before the recompiled runtime runs out of heap?",
             "path": "scripts/procgen/probe-seedling-span-ceiling.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-spearrect.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-spearrect — ⛓⛓ seedling-fidelity-spearrect: THE SPEAR'S TEST AS THE GAME RUNS IT (`CONTACT_FIDELITY.spearGameTest`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-spearrect.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-staged-hits.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "keys2"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "n2"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "t1"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-staged-hits — ⛓ seedling-fidelity-stagedhits D3: THE PLAYER'S DAMAGE ACROSS A RE-STAGE IN ONE WORLD, ASKED OF THE GAME.",
+            "path": "scripts/procgen/probe-seedling-staged-hits.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-static-sword-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "off"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-static-sword-mobiles — ⛓⛓ SEEDLING HAMMER-PHASE C1: A STATIC BODY KILLED BY THE SWORD, ASKED OF THE GAME TICK BY SAMPLED TICK (`probe-seedling-wallflyer-mobiles.mjs`'s shape, for `SandTrap` and `Turret`).",
+            "path": "scripts/procgen/probe-seedling-static-sword-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "record"
+            ],
+            "file": "probe-seedling-stepoff.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Seedling fidelity STEP-OFF (D1/D2/D3): **AN ARRIVAL ON A DOOR, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page.",
+            "path": "scripts/procgen/probe-seedling-stepoff.mjs"
         },
         {
             "argvHelpers": [
@@ -6560,6 +19912,363 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/probe-seedling-swim-sound.mjs"
         },
         {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "ticks",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-tentacle-mouth.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ticks"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling L57's DEATH-SPAWNED EXIT, THE GAME'S WAY (rules `rules-game-truth-gaps`, the L57 lift: ⚖ the user 2026-10-06, \"lift L57 like L82\").",
+            "path": "scripts/procgen/probe-seedling-tentacle-mouth.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-timed-pass.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-timed-pass — ⛓⛓⛓ seedling-fidelity-timedpass: THE SOLVER WALKS PAST L28's HOPPING DRILLS WITH FIRE ALONE (`CONTACT_FIDELITY.drillTimedPass`), PLAYED ON THE GAME AND COMPARED WITH THE MODEL TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-timed-pass.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-turret-circle.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-turret-circle — ⛓⛓⛓ seedling-fidelity-turretcircle: L40'S ICE TURRET KILLED WITH THE PLAIN SWORD, HITLESS, BY CIRCLING IT (⚖ the user, 2026-10-24: \"keep moving while attacking\"), AND A BLAST STOPPED BY THE PLAYER'S SHIELD (`CONTACT_FIDELITY.iceBlastShield`), PLAYED ON THE GAME AND COMPARED WITH THE MO…",
+            "path": "scripts/procgen/probe-seedling-turret-circle.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-turret-snap.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-turret-snap — ⛓⛓ seedling-fidelity-turretsnap D1: WHICH BOX OF L40'S LIVE ICE TURRET THE GAME TOUCHES.",
+            "path": "scripts/procgen/probe-seedling-turret-snap.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-u11-wall5.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-u11-wall5 — ⛓⛓⛓ U11-swim D1: STEP 24'S FIFTH WALL, MEASURED.",
+            "path": "scripts/procgen/probe-seedling-u11-wall5.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-u15-turret-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "game-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-u15-turret-mobiles — ⛓⛓⛓ U15-swim: THE TURRETS AND THEIR SPITS, ASKED OF THE GAME, TICK BY SAMPLED TICK.",
+            "path": "scripts/procgen/probe-seedling-u15-turret-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-u7-puncher-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-u7-puncher-mobiles — ⛓⛓⛓ U7-swim: THE PUNCHER'S OWN POSITION, ASKED OF THE GAME, TICK BY SAMPLED TICK.",
+            "path": "scripts/procgen/probe-seedling-u7-puncher-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-u9-shield-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "class"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape-file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "upto"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-u9-shield-mobiles — ⛓⛓⛓ U9-swim: A STEPPED BODY'S OWN POSITION, ASKED OF THE GAME, TICK BY SAMPLED TICK — for the shield-bump witnesses (`plan-seedling-u9-shield-bump.mjs`).",
+            "path": "scripts/procgen/probe-seedling-u9-shield-mobiles.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": true,
             "category": "probe",
@@ -6583,13 +20292,1221 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "expect",
+                "host",
+                "max-restarts",
+                "only",
+                "order",
+                "preset",
+                "stall-s",
+                "until"
+            ],
+            "file": "probe-seedling-walk-order.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "expect"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "max-restarts"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "order"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "preset"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "stall-s"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "trace"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "until"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling WALK ORDER (slice `bot-route-chooser`, ⚖ the user 2026-10-20: *\"the playback bot restarts the second dungeon twice because the sphere order says to collect some seals elsewhere first\"*) — the Playback Bot plays `seedling_playthrough` from the new game under a walk order (`playbackBot/walkOrder.js`) on the r…",
+            "path": "scripts/procgen/probe-seedling-walk-order.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wallflyer-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wallflyer-mobiles — ⛓⛓⛓ seedling-fidelity-wallflyer: THE WALLFLYER'S OWN BODY, AND ITS DEATH, ASKED OF THE GAME TICK BY SAMPLED TICK (BOBSOLDIER's `probe-seedling-bobsoldier-mobiles.mjs`, one class over).",
+            "path": "scripts/procgen/probe-seedling-wallflyer-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "sorted"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "max-nodes",
+                "only",
+                "repeat",
+                "search"
+            ],
+            "file": "probe-seedling-wallflyer-nohit.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "chest"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "max-nodes"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "search"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Which item gives a NO-HIT line across a wallflyer's flight, PLAYED ON THE GAME (slice rules-no-hit-l22).",
+            "path": "scripts/procgen/probe-seedling-wallflyer-nohit.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wand-mobiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "tape"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "witness"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wand-mobiles — ⛓⛓⛓ seedling-fidelity-wand D1: A WAND SHOT AND WHAT IT OPENS, ASKED OF THE GAME TICK BY SAMPLED TICK (`probe-seedling-darktrap-mobiles.mjs`'s shape, one class over).",
+            "path": "scripts/procgen/probe-seedling-wand-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandchaserkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandchaserkill — ⛓ SEEDLING FIDELITY WANDCHASERKILL (wave 75): THE WAND KILL OF A NON-BULB BRIDGED CHASER, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandchaserkill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandenemybodies.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandenemybodies — ⛓ SEEDLING FIDELITY WANDENEMYBODIES (wave 68): A WAND SHOT AT A TURRET, LAVATRAP, WALLFLYER, ICETRAP, SANDTRAP OR DRILL, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL WITH `wandShotEnemyBodies` ON.",
+            "path": "scripts/procgen/probe-seedling-wandenemybodies.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandkill — ⛓ SEEDLING FIDELITY WANDKILL (wave 71): THE PLAIN WAND'S KILL, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL WITH `wandShotKill` ON (and `wandShotEnemyBodies` beside it, which it requires).",
+            "path": "scripts/procgen/probe-seedling-wandkill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "near"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandkillblast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandkillblast — ⛓ SEEDLING FIDELITY WANDKILLBLAST (wave 73): THE WAND KILL'S EXPLOSION, ITS TWO UNWITNESSED HALVES, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandkillblast.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandswingdrill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandswingdrill — ⛓ SEEDLING FIDELITY WANDSWINGDRILL (wave 70): TWO MODEL ERRORS WAVE 68 MEASURED, WITNESSED ON THE GAME TICK BY SAMPLED TICK, AGAINST THE MODEL OFF AND WITH THE SLICE'S KEY ON.",
+            "path": "scripts/procgen/probe-seedling-wandswingdrill.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandtrapbodies.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandtrapbodies — ⛓ SEEDLING FIDELITY WANDTRAPBODIES (wave 67): A WAND SHOT AT A DARKTRAP OR A PLACED GRENADE, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL WITH `wandShotTrapBodies` ON.",
+            "path": "scripts/procgen/probe-seedling-wandtrapbodies.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-adopt.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk, slice W8 — can the wasm Playback Bot ADOPT a room it never saw arrive (the COLD START), with no re-arrival?",
+            "path": "scripts/procgen/probe-seedling-wasm-adopt.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "legs",
+                "only"
+            ],
+            "file": "probe-seedling-wasm-arrival-composites.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk, slice W4 — the live witness of the wasm ARRIVAL COMPOSITES and the fail-fast on an exact repeat, on `seedling_atlas` (default build p4f, headless logic-only, under the box lock).",
+            "path": "scripts/procgen/probe-seedling-wasm-arrival-composites.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "record"
+            ],
+            "file": "probe-seedling-wasm-arrival-solve.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling JS solver-walk, slice W1 (plan `seedling-js-solver-walk-plan.md` §5.3) — a wasm room ARRIVAL on the live flashPanel page → a JS staging → the S2 worker's solve, with NO play.",
+            "path": "scripts/procgen/probe-seedling-wasm-arrival-solve.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "c",
+                "host",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-continuation.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "base"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "c"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk, slice W7 — the live witness that the wasm Playback Bot KEEPS THE ROOM STILL between goals and solves the next goal as a CONTINUATION (S0's prefix from the held room), with no forced re-arrival on the main path.",
+            "path": "scripts/procgen/probe-seedling-wasm-continuation.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "roomOf",
+                "walkable"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "pairs",
+                "runtime",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-er-retarget.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-item"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-refusal"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "pairs"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "runtime"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "ENTRANCE RANDOMIZATION E5, IN THE LEVEL DATA — the witness, on the wasm runtime (the default) or on the Seedling JS runtime (`--runtime=js`, below). `seedling_er` loaded by `?rules=`, the preset's own build (`flash_panel.wasm`), headless logic-only, under the box lock, on ONE fresh page.",
+            "path": "scripts/procgen/probe-seedling-wasm-er-retarget.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "record"
+            ],
+            "file": "probe-seedling-wasm-generated-playback.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling JS solver-walk, slice WG (plan `seedling-js-solver-walk-plan.md` §5, the WG AS-BUILT) — the Playback Bot walks GENERATED Seedling rooms (`flash_seedling_gen`) ON THE WASM RUNTIME (default build p4e, headless logic-only, under the box lock).",
+            "path": "scripts/procgen/probe-seedling-wasm-generated-playback.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "releaseAll"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host"
+            ],
+            "file": "probe-seedling-wasm-host-tape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "fiii"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "jhold"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling JS solver-walk, slice W0 (plan `seedling-js-solver-walk-plan.md` §5.3) — MEASURE ONLY: can the wasm game take a HOST-BUILT tape mid-play, on the LIVE flashPanel page (the `seedling_atlas_location` atlas world, default build p4e)?",
+            "path": "scripts/procgen/probe-seedling-wasm-host-tape.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only"
+            ],
+            "file": "probe-seedling-wasm-level0.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk, slice W5 — the live witness of LEVEL 0 (the overworld hub) on the wasm solver, on `seedling_atlas` (default build p4f, headless logic-only, under the box lock).",
+            "path": "scripts/procgen/probe-seedling-wasm-level0.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "host",
+                "only",
+                "pocket",
+                "restart-budget-s",
+                "solver-budget-work",
+                "solver-upgrade-window-work",
+                "trace",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-logical-links.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "pocket"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "restart-budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "solver-budget-work"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "solver-upgrade-window-work"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "trace"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk §5.17 — LOGICAL SUB-REGION LINKS on the wasm runtime. `seedling_playthrough` loaded by `?rules=`, default build p4f, headless logic-only, under the box lock; every session on a FRESH page.",
+            "path": "scripts/procgen/probe-seedling-wasm-logical-links.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "host",
+                "item",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-midroom-replan.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "item"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk — MID-ROOM REPLAN on an item delivery.",
+            "path": "scripts/procgen/probe-seedling-wasm-midroom-replan.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only"
+            ],
+            "file": "probe-seedling-wasm-playback.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling JS solver-walk, slice W2 (plan `seedling-js-solver-walk-plan.md` §5.3) — the WASM PlaybackController's witness: on `seedling_atlas_location` (default build p4e, headless logic-only, under the box lock) the Playback Bot opens the Starting House chest and leaves by its door ON THE WASM RUNTIME — each goal sol…",
+            "path": "scripts/procgen/probe-seedling-wasm-playback.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "host",
+                "max-checks",
+                "only",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-wasm-vanilla-map.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "max-checks"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling solver-walk, slice VANILLA MAP — the Playback Bot walks `seedling_playthrough`, the VANILLA randomizer arm's world, through the name → cell map `seedlingPlaybackController.realRoomPlaybackMap` derives (the arm's own placement table read off the set it DELIVERED; the sidecars' exit_tiles).",
+            "path": "scripts/procgen/probe-seedling-wasm-vanilla-map.mjs"
+        },
+        {
+            "argvHelpers": [
                 "HOST",
                 "NAME"
             ],
             "browser": true,
             "category": "probe",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -6629,6 +21546,482 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-watch-page — does `watch.html` actually DRAW a tape, all the way through, without dying?",
             "path": "scripts/procgen/probe-seedling-watch-page.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "check"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-weapon-reach.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "The WEAPON REACH witnesses (slice rules-weapon-reach-census): a stance from which the Spear THRUST lights a pole and the Ghost Sword SWING may not (LOOSER: the rules charge the pole's door `Or(<event>, Ghost Spear)` there, and a Ghost Sword holder holds the Ghost Spear but can no longer thrust it), and the reverse (…",
+            "path": "scripts/procgen/probe-seedling-weapon-reach.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arms",
+                "out",
+                "shards",
+                "source"
+            ],
+            "file": "probe-seedling-whole-game-certify.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "shards"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "source"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "MEASUREMENT (slices tile-primitives-whole-game-classify → tile-primitives-whole-game-tools): the WHOLE-GAME maze certifier.",
+            "path": "scripts/procgen/probe-seedling-whole-game-certify.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out"
+            ],
+            "file": "probe-seedling-yeti.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "plan-seedling-watcher-witness.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's YETI, ON THE GAME (fidelity YETI D1; `CONTACT_FIDELITY.yetiTalk`).",
+            "path": "scripts/procgen/probe-seedling-yeti.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "md5",
+                "nowMs"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget",
+                "dir",
+                "fine",
+                "gap-ms",
+                "ids",
+                "jobs",
+                "legs",
+                "no-hook",
+                "no-profile",
+                "one",
+                "out",
+                "sword",
+                "timeout",
+                "window"
+            ],
+            "file": "probe-solver-hook-gaps.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "budget"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dir"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fine"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "gap-ms"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ids"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-hook"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-profile"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "one"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "sword"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "timeout"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "window"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Measure-only (fidelity CHECKPOINTS, planner `seedling-fidelity-planning-3`) — THE HOOK GAPS: every leg of `--legs=<jsonl>` (`seedling-divergence-legs.mjs`) solved BARE (no inventory) through the same request path `seedling-divergence-bare.mjs` stages (`arrivalSolverGoal` → `arrivalSolveRequest` → one `solveSegment` …",
+            "path": "scripts/procgen/probe-solver-hook-gaps.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "profile",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "count",
+                "gen",
+                "json",
+                "killgate",
+                "kinds",
+                "script",
+                "seeds"
+            ],
+            "file": "profile-seedling-hammer-approach.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "gen"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "killgate"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "script"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "profile-seedling-hammer-approach — ⛓ SEEDLING HAMMER-PHASE B1: WHAT THE APPROACH SEARCH SPENDS.",
+            "path": "scripts/procgen/profile-seedling-hammer-approach.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "profile",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "count",
+                "gen",
+                "json",
+                "killgate",
+                "kinds",
+                "script",
+                "seeds"
+            ],
+            "file": "profile-seedling-hammer-escape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "gen"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "killgate"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "script"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "profile-seedling-hammer-escape — ⛓ SEEDLING HAMMER-PHASE A4 W0: WHERE THE ESCAPE'S SEARCH TIME GOES.",
+            "path": "scripts/procgen/profile-seedling-hammer-escape.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "profile",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "depth",
+                "focus",
+                "i",
+                "id",
+                "interval-us",
+                "json",
+                "long",
+                "requests",
+                "seam-time",
+                "top"
+            ],
+            "file": "profile-seedling-solve-wall.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "depth"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "focus"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "i"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "id"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "interval-us"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "long"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "requests"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seam-time"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "top"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "profile-seedling-solve-wall — ⛓ SEEDLING HAMMER-PHASE SPINNER880 step 1: **WHERE A SOLVE'S WALL CLOCK GOES WHEN NO WORK UNIT IS SPENT.** Measure only: it replays one captured solve request (the divergence sweep's / the whole-game walk's `--capture-requests` file, as `replay-seedling-solve-request.mjs` reads it) in T…",
+            "path": "scripts/procgen/profile-seedling-solve-wall.mjs"
         },
         {
             "argvHelpers": [
@@ -6681,7 +22074,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "reach",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -6741,7 +22134,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "recon",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -6816,7 +22209,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "recon",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -6932,7 +22325,6 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "censusOf",
                 "flag",
                 "opt",
                 "rawTileAt"
@@ -7089,7 +22481,9 @@ export const INSTRUMENTS = frz({
             ],
             "browser": false,
             "category": "record",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "body-file",
@@ -7252,6 +22646,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "channel"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "covered-by"
                 },
                 {
@@ -7288,6 +22688,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "reused-run"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "tapes"
                 },
                 {
@@ -7311,6 +22717,150 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "record-standing-value — **ONE STANDING VALUE, RECORDED BY THE COMMAND THAT MEASURES IT** (R9 slice 12e, ⚖ ruling 38 item (5)).",
             "path": "scripts/procgen/record-standing-value.mjs"
+        },
+        {
+            "argvHelpers": [
+                "setMode",
+                "value"
+            ],
+            "browser": false,
+            "category": "refresh",
+            "citedBy": [
+                "docs/json/developer/procgen/pipeline-presets.md",
+                "docs/json/developer/procgen/seedling-derived-rules.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "allow-sha-mismatch",
+                "check",
+                "dispatch",
+                "no-chain",
+                "ref",
+                "run",
+                "wait-max"
+            ],
+            "file": "refresh-seedling-derived-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "allow-sha-mismatch"
+                },
+                {
+                    "how": [
+                        "case",
+                        "setMode"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "case",
+                        "setMode"
+                    ],
+                    "name": "dispatch"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "no-chain"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "ref"
+                },
+                {
+                    "how": [
+                        "setMode",
+                        "startsWith"
+                    ],
+                    "name": "run"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "wait-max"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "refresh-seedling-derived-rules — **THE DERIVED-RULE TABLE'S REFRESH, AS ONE COMMAND: DISPATCH → FETCH → COPY → CHAIN → COUNT CHECK** (slice rule-table-doc-command; ⚖ Robert 2026-11-17 \"Rule-table doc + command (Recommended)\").",
+            "path": "scripts/procgen/refresh-seedling-derived-rules.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "regen",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md",
+                "docs/json/developer/procgen/pipeline-presets.md",
+                "docs/json/developer/procgen/seedling-derived-rules.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "from",
+                "list",
+                "only",
+                "rule-k-dstar",
+                "write"
+            ],
+            "file": "regen-seedling.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "list"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "regen-seedling — **THE SEEDLING PLAYTHROUGH PRODUCER CHAIN, IN ORDER, AS ONE COMMAND** (slice seedling-regen-chain; ⚖ Robert 2026-11-17 \"Regen-chain command (Recommended)\").",
+            "path": "scripts/procgen/regen-seedling.mjs"
         },
         {
             "argvHelpers": [],
@@ -7337,7 +22887,10 @@ export const INSTRUMENTS = frz({
             ],
             "browser": false,
             "category": "region",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md",
+                "docs/json/developer/procgen/substrate-registry.md"
+            ],
             "docblockStyle": "line",
             "documentedFlags": [
                 "game-config",
@@ -7357,6 +22910,12 @@ export const INSTRUMENTS = frz({
                         "has"
                     ],
                     "name": "check"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "embed-sphere-log"
                 },
                 {
                     "how": [
@@ -7509,8 +23068,214 @@ export const INSTRUMENTS = frz({
                 "arg"
             ],
             "browser": false,
+            "category": "replay",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "dir"
+            ],
+            "file": "replay-seedling-contact-capture.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "bodies"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dir"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Measure-only (slice `seedling-fidelity-terrain` D1/D3) — REPLAY A CAPTURED GAME WITNESS ON THE MODEL, in node, no browser, no box.",
+            "path": "scripts/procgen/replay-seedling-contact-capture.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "replay",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "every",
+                "i",
+                "id",
+                "jobs",
+                "n",
+                "out",
+                "requests",
+                "seam-time-sweep",
+                "summarize"
+            ],
+            "file": "replay-seedling-solve-request.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "at"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "every"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "i"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "id"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "live"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "one"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "requests"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seam-time-sweep"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "summarize"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Measure-only — REPLAY A CAPTURED SOLVE REQUEST in node, N times, each in a FRESH process: is the solver's answer a function of the request?",
+            "path": "scripts/procgen/replay-seedling-solve-request.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "report",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md"
+            ],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "content",
+                "exists",
+                "numbers",
+                "numbers-mode",
+                "substrate"
+            ],
+            "file": "report-content-gaps.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Content gap report — resolves (substrate, the three settings) through the pack resolver and prints its gap report (⛓ CONTENT SETS PL-2; Z.5 the resolver, Z.6 the fill rules and the report).",
+            "path": "scripts/procgen/report-content-gaps.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "report",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md"
+            ],
+            "docblockStyle": "line",
+            "documentedFlags": [
+                "json"
+            ],
+            "file": "report-pack-provenance.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Pack provenance report — counts, per committed content pack and layer, the entries each provenance source accounts for (⛓ CONTENT SETS PL-1, Z.7 check 4).",
+            "path": "scripts/procgen/report-pack-provenance.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
             "category": "rerecord",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
@@ -7626,6 +23391,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "wait-for-box"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -7703,11 +23474,55 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/run-seedling-director.mjs"
         },
         {
+            "argvHelpers": [
+                "load"
+            ],
+            "browser": false,
+            "category": "run",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-constants.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "expect",
+                "profile"
+            ],
+            "file": "run-seedling-tape.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "expect"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "seedlingProfileLoader.mjs",
+                    "name": "entities"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "seedlingProfileLoader.mjs",
+                    "name": "list-defaulted"
+                },
+                {
+                    "from": "seedlingProfileLoader.mjs",
+                    "name": "profile"
+                }
+            ],
+            "oneLiner": "run-seedling-tape — replay one Seedling tape through the JS model and print its observation stream's md5 and the live profile stamp (engine-prep A3).",
+            "path": "scripts/procgen/run-seedling-tape.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "seedling",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -7723,10 +23538,339 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/seedling-atlas-goals.mjs"
         },
         {
+            "argvHelpers": [
+                "fail"
+            ],
+            "browser": false,
+            "category": "seedling",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "seedling-control-for.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "seedling-control-for — **IS THERE ALREADY A GREEN DIVERGENCE SWEEP AT THIS SHA WITH THESE INPUTS?** (ci-skip-rules rule 3, ⚖ user 2026-10-17)",
+            "path": "scripts/procgen/seedling-control-for.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "seedling",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "dump",
+                "ids",
+                "jobs",
+                "keys",
+                "legs",
+                "out"
+            ],
+            "file": "seedling-divergence-bare.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "legs"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-stage-events"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "one"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "timeout"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "blocks"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "carry-line-only"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "carry-route-flags"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "ids"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "keys"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "presets"
+                },
+                {
+                    "from": "seedling-divergence-legs.mjs",
+                    "name": "stage-edge-events"
+                }
+            ],
+            "oneLiner": "Measure-only (the divergence sweep, planner `seedling-js-planning-2`) — THE BARE PASS, in node: every leg of `--legs=<jsonl>` (`seedling-divergence-legs.mjs`) asked of the solver with NO inventory, from a JS-runtime arrival staged in the rooms the game plays (the vanilla arm's DELIVERED set, `--dump` of `probe-seedl…",
+            "path": "scripts/procgen/seedling-divergence-bare.mjs"
+        },
+        {
+            "argvHelpers": [
+                "M",
+                "arg"
+            ],
+            "browser": false,
+            "category": "seedling",
+            "citedBy": [
+                "docs/json/developer/procgen/playback-and-debugging.md",
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out",
+                "presets"
+            ],
+            "file": "seedling-divergence-legs.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "blocks"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "carry-line-only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "carry-route-flags"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "ids"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "keys"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "presets"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "stage-edge-events"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "Measure-only (the divergence sweep, planner `seedling-js-planning-2`) — THE LEG LIST: every exit and location leg of the committed Seedling atlas worlds + `seedling_playthrough`, from each region's RESOLVED arrivals, with the inventory the AP route holds there.",
+            "path": "scripts/procgen/seedling-divergence-legs.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "seedling",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "import"
+            ],
+            "file": "seedling-solve-progress-hook.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "seedling-solve-progress-hook — a NODE PRELOAD (SEEDLING HAMMER-PHASE D3): every solve in the process runs under a progress hook that never peeks, so any producer or instrument can be shown byte-identical under one without editing it.",
+            "path": "scripts/procgen/seedling-solve-progress-hook.mjs"
+        },
+        {
+            "argvHelpers": [
+                "flag"
+            ],
+            "browser": false,
+            "category": "seedling",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "write"
+            ],
+            "file": "seedling-wasm-readme.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "seedling-wasm-readme — **WRITE (AND GATE) THE seedling-wasm README'S BUILD TABLE FROM `builds.json`** (SEEDLING ORIGINAL WASM slice W2, ⚖ user 2026-09-07: the build table *\"GENERATED from `builds.json` with a check gate\"*, and *\"I want to fix the false and stale things in the readme\"*).",
+            "path": "scripts/procgen/seedling-wasm-readme.mjs"
+        },
+        {
             "argvHelpers": [],
             "browser": false,
             "category": "no prefix",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/substrate-registry.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "seedlingEntranceShuffleHooks.mjs",
+            "flags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "seedlingEntranceShuffleHooks — **SEEDLING'S HOOKS FOR THE ENTRANCE-SHUFFLE MODE** (ENTRANCE RANDOMIZATION E4b), the object `procgenPipeline/entranceShuffleSteps.js` drives.",
+            "path": "scripts/procgen/seedlingEntranceShuffleHooks.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "no prefix",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-constants.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "entities",
+                "list-defaulted",
+                "profile"
+            ],
+            "file": "seedlingProfileLoader.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "entities"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "list-defaulted"
+                },
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "profile"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "seedlingProfileLoader — install a Seedling physics profile override from a file, for a node process (engine-prep A3).",
+            "path": "scripts/procgen/seedlingProfileLoader.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "no prefix",
+            "citedBy": [
+                "docs/json/developer/procgen/gotchas.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "seedlingRouteGraph.mjs",
@@ -7739,6 +23883,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "seedlingRouteGraph — the `(level, component)` reachability graph the seedling route planners walk, with ONE implementation and two callers.",
             "path": "scripts/procgen/seedlingRouteGraph.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": true,
+            "category": "shot",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "shot-loaded-composite-map.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "H4a — **THE BEFORE/AFTER PAIR FOR THE CONNECTION LINES.**",
+            "path": "scripts/procgen/shot-loaded-composite-map.mjs"
         },
         {
             "argvHelpers": [],
@@ -7763,8 +23936,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "solve",
             "citedBy": [
-                "docs/json/developer/procgen/gotchas.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -7808,7 +23980,9 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "solve",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "solve-seedling-r8-d2-chain.mjs",
@@ -7842,6 +24016,12 @@ export const INSTRUMENTS = frz({
                         "startsWith"
                     ],
                     "name": "walk-report"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -7997,7 +24177,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "solve",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -8026,6 +24206,12 @@ export const INSTRUMENTS = frz({
                         "startsWith"
                     ],
                     "name": "walk-report"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "win"
                 }
             ],
             "inheritedFlags": [
@@ -8046,7 +24232,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "solve",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
@@ -8082,7 +24268,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "stamp-seedling-vanilla-set.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -8100,13 +24293,18 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "standing",
             "citedBy": [
-                "docs/json/developer/procgen/gotchas.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "standing-values.mjs",
             "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "force-row"
+                },
                 {
                     "how": [
                         "arg"
@@ -8129,6 +24327,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "flag"
                     ],
+                    "name": "keys"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
                     "name": "list"
                 },
                 {
@@ -8142,6 +24346,18 @@ export const INSTRUMENTS = frz({
                         "flag"
                     ],
                     "name": "quote"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "redrive-unchanged"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "rekey"
                 },
                 {
                     "how": [
@@ -8167,21 +24383,34 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "DISABLE",
+                "PRESET",
                 "argOf"
             ],
             "browser": false,
             "category": "survey",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
                 "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "derive-only",
+                "disable",
                 "only",
+                "out",
+                "route",
+                "through",
                 "timeout"
             ],
             "file": "survey-seedling-route.mjs",
             "flags": [
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "carry-earned"
+                },
                 {
                     "how": [
                         "startsWith"
@@ -8198,7 +24427,31 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "argOf"
                     ],
+                    "name": "disable"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
                     "name": "only"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "preset"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "route"
                 },
                 {
                     "how": [
@@ -8211,6 +24464,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "table"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "through"
                 },
                 {
                     "how": [
@@ -8233,6 +24492,190 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "survey-seedling-route — THE ROUTE-ONLY SOLVER COVERAGE SURVEY.",
             "path": "scripts/procgen/survey-seedling-route.mjs"
+        },
+        {
+            "argvHelpers": [
+                "argOf",
+                "argsOf",
+                "fail",
+                "jobMinutes",
+                "readJson",
+                "walk"
+            ],
+            "browser": false,
+            "category": "survey",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "base",
+                "bound",
+                "compare",
+                "costs",
+                "fetch",
+                "force",
+                "json",
+                "md",
+                "merge",
+                "only",
+                "out-dir",
+                "partial",
+                "plan",
+                "repo",
+                "route",
+                "route-json",
+                "shard",
+                "shards",
+                "shards-dir",
+                "through",
+                "timeout",
+                "with"
+            ],
+            "file": "survey-seedling-shards.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "base"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "bound"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "compare"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "costs"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "fetch"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "force"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "md"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "merge"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "out-dir"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "partial"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "plan"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "repo"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "route"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "route-json"
+                },
+                {
+                    "how": [
+                        "argsOf"
+                    ],
+                    "name": "shard"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "shards"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "shards-dir"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "through"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "timeout"
+                },
+                {
+                    "how": [
+                        "argOf"
+                    ],
+                    "name": "with"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "survey-seedling-shards — THE ROUTE SURVEY'S PLAN, MERGE, COMPARE AND FETCH, for running it SHARDED on CI runners (rules arc, slice `rules-survey-ci`; ⚖ user 2026-10-06: CPU-heavy work runs in CI, off the box).",
+            "path": "scripts/procgen/survey-seedling-shards.mjs"
         },
         {
             "argvHelpers": [
@@ -8425,12 +24868,108 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "shiftTo",
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "sweep",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot-log.md",
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "approach",
+                "escape",
+                "fight",
+                "fight-bounds",
+                "full",
+                "json",
+                "no-escape",
+                "no-fallback",
+                "residues",
+                "twice"
+            ],
+            "file": "sweep-seedling-l18-residues.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "approach"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "escape"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fight"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "fight-bounds"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "full"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-escape"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "no-fallback"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "residues"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "twice"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "sweep-seedling-l18-residues — ⛓ SEEDLING HAMMER-PHASE A W0: L18's press kill across the hammer's 45 phases.",
+            "path": "scripts/procgen/sweep-seedling-l18-residues.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": false,
             "category": "sweep",
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -8491,8 +25030,9 @@ export const INSTRUMENTS = frz({
             "category": "sweep",
             "citedBy": [
                 "docs/json/developer/procgen/architecture.md",
+                "docs/json/developer/procgen/flash.md",
                 "docs/json/developer/procgen/maze.md",
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
             "documentedFlags": [
@@ -8549,6 +25089,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "startsWith"
+                    ],
+                    "name": "goal"
+                },
+                {
+                    "how": [
                         "arg"
                     ],
                     "name": "json"
@@ -8599,6 +25145,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "arg"
+                    ],
+                    "name": "terrains"
+                },
+                {
+                    "how": [
                         "num"
                     ],
                     "name": "tries"
@@ -8617,1142 +25169,344 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [],
             "browser": false,
             "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-atlas-sphere-roundtrip.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "End-to-end round-trip gate for REGION-ATLAS placement in sphere growth (CC/docs/plans/region-atlas-plan.md, Phase 6 — the atlas analogue of verify-region-library-sphere-roundtrip.mjs).",
-            "path": "scripts/procgen/verify-atlas-sphere-roundtrip.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-bot-playthrough.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the PLAYBACK BOT driving bounce regions (sphere- driven growth priority #4): the bot replays the committed preset's Python sphere log end-to-end through REAL physics — the host-side PlaybackProxy publishes controller commands, the in-iframe flash bridge translates AP names to game goals, and the ga…",
-            "path": "scripts/procgen/verify-bot-playthrough.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
             "citedBy": [
-                "docs/json/developer/procgen/architecture.md",
-                "docs/json/developer/procgen/bounce.md",
-                "docs/json/developer/procgen/playback-and-debugging.md"
+                "docs/json/developer/procgen/maze-lab.md"
             ],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-bounce-embed.mjs",
-            "flags": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures"
+            ],
+            "file": "verify-hand-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
                     "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "8b in-app playthrough — seed 1 canonical placement.",
-            "path": "scripts/procgen/verify-bounce-embed.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-bounce-touch.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Bounce touch-controls retrofit gate (runner plan §6): standalone bounce page in a hasTouch context — holding the RIGHT half-panel touch zone sets keys.right and produces horizontal drift during the bounce (abilities gate it: no drift before the Right arrow item).",
-            "path": "scripts/procgen/verify-bounce-touch.mjs"
+            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
+            "path": "scripts/procgen/verify-hand-rules.mjs"
         },
         {
             "argvHelpers": [],
             "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-cli-sphere-config.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase-2 check: the headless CLIs build their sphere-growth config through the SAME substrate-hook assembly the panel uses (sphereConfigHooks), so the CLI's emitted regionParams / starting items / exclusive spheres match what the panel produces — no more inline arrow block + minimal {fallBehavior, physicsProfile} reg…",
-            "path": "scripts/procgen/verify-cli-sphere-config.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-dj-real-embed.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the REAL-DJ renderer embed: with moduleSettings.bounceDemo.renderer = 'ruffle', bounce region loads route to the bounceDjRealPanel iframe (modules/bounceDemo/djReal/), whose page patches the user-supplied original Doodle Jump SWF in-browser (loader bytecode splice + 600px header RECT) and runs it u…",
-            "path": "scripts/procgen/verify-dj-real-embed.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-dj-swf-patch.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "verify-dj-swf-patch.mjs — assert the in-browser SWF patcher (frontend/modules/bounceDemo/djReal/swf_inject.mjs, vendored verbatim from SWFRecomp-CC tools/divergence/) produces output byte-identical to SWFRecomp-CC's reference tool: inject_tracer.py <original DJ swf> --bytecode loader_bytecode.bin --stage-width 600",
-            "path": "scripts/procgen/verify-dj-swf-patch.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-grid-growth-ui.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for gridGrowth mode's async generation + live progress.",
-            "path": "scripts/procgen/verify-grid-growth-ui.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-item-channels.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the cross-substrate item channels (cross-game P1).",
-            "path": "scripts/procgen/verify-item-channels.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
+            "category": "walk",
             "citedBy": [
-                "docs/json/developer/procgen/jta.md"
+                "docs/json/developer/procgen/seedling-bot.md"
             ],
             "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-balance-pass.mjs",
-            "flags": [],
-            "inheritedFlags": [
+            "documentedFlags": [
+                "budget-s",
+                "capture-requests",
+                "log",
+                "min",
+                "port",
+                "python",
+                "runtime",
+                "seed",
+                "skip-refusals",
+                "solver-env",
+                "stall-s",
+                "wait-for-box"
+            ],
+            "file": "walk-seedling-whole-game.mjs",
+            "flags": [
                 {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase 3d verification: run the Pass-B forward balancing pass against a REAL post-fill seed and report what it produced.",
-            "path": "scripts/procgen/verify-jta-balance-pass.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/jta.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-cost-hooks.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase 3d-hooks verification: behavior probe for the two Tier-1 fork hooks added to frontend/modules/journey-to-ascension (branch `substrate`):",
-            "path": "scripts/procgen/verify-jta-cost-hooks.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-dataset-load.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Headless load smoke for the fork's synthetic game data boundary (`window.loadGameData`, Fork 1.7; jta-synthetic-data plan §3 / Phase 5b).",
-            "path": "scripts/procgen/verify-jta-dataset-load.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/stepped-pipeline.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-dataset-pipeline-preset.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Stepped-spiral Part 3, Phase-B gate (c): a panel/pipeline-generated jta spiral world solves + plays in-app.",
-            "path": "scripts/procgen/verify-jta-dataset-pipeline-preset.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-jta-dataset-transfer.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Verify the new-stack dataset import/export logic (synthetic-data rider D-b, jta-synthetic-post-v1-design.md §4.4) — the pure datasetTransfer.js half the wrapper panel's toolbar wraps.",
-            "path": "scripts/procgen/verify-jta-dataset-transfer.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-jta-dataset-url-boot.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Verify the fork's standalone `?dataset=<url>` boot (synthetic-data rider D-a, jta-synthetic-post-v1-design.md §4.4).",
-            "path": "scripts/procgen/verify-jta-dataset-url-boot.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-generated-dataset.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase 5d guard: generated synthetic datasets are deterministic, valid, and PLAY on the committed fork build.",
-            "path": "scripts/procgen/verify-jta-generated-dataset.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/stepped-pipeline.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-locations-roundtrip.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase 1 round-trip verification for the jta zone-locations channel (plan §2b enabler).",
-            "path": "scripts/procgen/verify-jta-locations-roundtrip.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/jta.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-jta-managed-zone-skip.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Regression probe: `skipFreeZones()` must terminate in MANAGED (substrate) mode.",
-            "path": "scripts/procgen/verify-jta-managed-zone-skip.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-maze-consumable-tiles.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
+                    "how": [
+                        "case"
+                    ],
+                    "name": "budget-s"
                 },
                 {
-                    "from": "boxLock.js",
+                    "how": [
+                        "case"
+                    ],
+                    "name": "capture-requests"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "log"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "min"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "port"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "python"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "runtime"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "seed"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "skip-refusals"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "solver-env"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "stall-s"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "In-app verify for X1 maze consumable tiles (cross-game consumable pool).",
-            "path": "scripts/procgen/verify-maze-consumable-tiles.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-maze-loop-mana.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the MAZE mana leg under LOOP MODE after its migration onto the shared resourceChannels helpers (cross-game R1 slice 3).",
-            "path": "scripts/procgen/verify-maze-loop-mana.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-omsi-mana-leg.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the OMSI (Idle Loops) mana leg — cross-game R2 slice 2. The unit suite pins the registry entry / zone channel; the in-app substrate tests drive the bridge through the test controller; this script is the independent stratum: it drives the leg through the REAL app boot path — real preset load, real d…",
-            "path": "scripts/procgen/verify-omsi-mana-leg.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-preset-panel-click.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "The Presets-panel CLICK gate: open the panel the way a user does and click through to real presets.",
-            "path": "scripts/procgen/verify-preset-panel-click.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-procgen-presets.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for the Procgen Pipeline panel's preset drop-down (presetDefs.js + _renderPresetBar). verify-sphere-growth-ui.mjs is the template.",
-            "path": "scripts/procgen/verify-procgen-presets.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-library-roundtrip.mjs",
-            "flags": [],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
                     "name": "help"
                 }
             ],
-            "oneLiner": "End-to-end round-trip verification for the region-library content source (region-library-plan.md gate §5.3).",
-            "path": "scripts/procgen/verify-region-library-roundtrip.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-library-sphere-roundtrip-maze.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "End-to-end round-trip verification for the region-library content source in SPHERE-GROWTH mode with a MAZE library and the connection settings BOTH OFF (region-library F6c — the maze analogue of the bounce/runner sphere roundtrips).",
-            "path": "scripts/procgen/verify-region-library-sphere-roundtrip-maze.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-library-sphere-roundtrip-runner.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "End-to-end round-trip verification for the region-library content source in SPHERE-GROWTH mode with a RUNNER library (region-library F6c, the runner analogue of verify-region-library-sphere-roundtrip.mjs).",
-            "path": "scripts/procgen/verify-region-library-sphere-roundtrip-runner.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-library-sphere-roundtrip.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "End-to-end round-trip verification for the region-library content source in SPHERE-GROWTH mode (region-library F6a, the sphere analogue of verify-region-library-roundtrip.mjs).",
-            "path": "scripts/procgen/verify-region-library-sphere-roundtrip.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-library-ui.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app UI verification for the region-library panel (region-library F3/F5).",
-            "path": "scripts/procgen/verify-region-library-ui.mjs"
+            "oneLiner": "The whole-game Seedling walk, as a measure: N/48 and where it stopped.",
+            "path": "scripts/procgen/walk-seedling-whole-game.mjs"
         },
         {
             "argvHelpers": [
-                "HOST"
+                "opt"
             ],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
+            "browser": false,
+            "category": "witness",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-constants.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
-                "host"
+                "check",
+                "jobs",
+                "only",
+                "records",
+                "write"
             ],
-            "file": "verify-region-marking-tool.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "startsWith"
-                    ],
-                    "name": "host"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app UI verification for the Region Marking Tool panel (region-atlas plan, Phase 2, Deliverable 2).",
-            "path": "scripts/procgen/verify-region-marking-tool.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-region-step-editing.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Headless engine-level proofs for ③ region-step editing (re-roll + bounce editor save).",
-            "path": "scripts/procgen/verify-region-step-editing.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-rule-gated-portals.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for RULE-GATED PORTALS (sphere-driven growth priority #2): a bounce world where a non-ability item (key_red) gates a portal as an AUTHORED LOCK — no geometry; the host bridge evaluates the payload's gate_rules against live inventory and pushes booleans into the game (__swfBridge.setGateStates).",
-            "path": "scripts/procgen/verify-rule-gated-portals.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/runner.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-runner-bot.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Runner phase-8 gate (plan §4.8, phase table row 8) — the playback bot drives a runner_worldgen region in the REAL frontend, end to end through the phase-8 chain: the registry entry's getPlaybackController (the PlaybackProxy runnerDemo/index.js injects) publishes walkTo on runner:playbackControl → the in-iframe flash…",
-            "path": "scripts/procgen/verify-runner-bot.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/runner.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-runner-embed.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Runner phase-9 gate (plan §4.9, phase table row 9) — the full embed round-trip on a SPHERE-GROWN world, first check → Victory, driven end to end by the phase-8 playback bot (no sendLocation/sendExit shortcuts — every check and region move is the game playing itself). verify-bounce-embed.mjs is the template; verify-r…",
-            "path": "scripts/procgen/verify-runner-embed.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/runner.md"
-            ],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-runner-game.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Runner phase-2 gate (plan §5 row 2) — standalone game page, all synthesized input, no manual play: A. keyboard: input tape traverses the gapJump fixture — the 3.2-unit gap needs a FULL-HOLD running jump — and the portal touch is observed (dev harness records sendExit).",
-            "path": "scripts/procgen/verify-runner-game.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/runner.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-runner-smoke.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "verify-runner-smoke — **VERIFIES THAT A GENERATED RUNNER WORLD BOOTS, RENDERS AND IS PLAYED THROUGH BY ITS OWN SOLVER WITNESS IN THE REAL FRONTEND** (runner phase-7 gate, plan §5 row 7) — no manual play anywhere in it.",
-            "path": "scripts/procgen/verify-runner-smoke.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/flash.md",
-                "docs/json/developer/procgen/seedling-bot.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-ap-placement.mjs",
+            "file": "witness-seedling-entities.mjs",
             "flags": [
                 {
                     "how": [
                         "includes"
                     ],
-                    "name": "no-panel"
+                    "name": "check"
                 },
                 {
                     "how": [
-                        "includes"
+                        "opt"
                     ],
-                    "name": "win"
+                    "name": "jobs"
                 },
                 {
                     "how": [
-                        "startsWith"
-                    ],
-                    "name": "win-port"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "verify-seedling-ap-placement — **AP'S PLACEMENT, DELIVERED INTO THE LIVE ARTIFACT, AND THE ROOM MEASURED** (EDITOR INTEGRATION slice H7/H8; plan §17.1.4, §17.2).",
-            "path": "scripts/procgen/verify-seedling-ap-placement.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-atlas-maze.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "includes"
-                    ],
-                    "name": "no-browser"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Phase-5b gate for the region atlas (CC/docs/plans/region-atlas-plan.md): the atlas's analyzed tile map, projected into the MAZE substrate, is a payload the runtime can actually play — and the committed preset still IS that projection.",
-            "path": "scripts/procgen/verify-seedling-atlas-maze.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/flash.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-atlas-play.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Phase-4 milestone check for the region atlas (CC/docs/plans/region-atlas-plan.md): the REAL Seedling game plays inside the compiled atlas preset — walking through one of the game's own level transitions crosses the AP region boundary, and arriving in a region teleports the player to the marked entrance spawn.",
-            "path": "scripts/procgen/verify-seedling-atlas-play.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-atlas-preset.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "Phase-3 milestone check for the region atlas (CC/docs/plans/region-atlas-plan.md): the compiled Seedling atlas preset LOADS IN THE FRONTEND with the full region graph.",
-            "path": "scripts/procgen/verify-seedling-atlas-preset.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-bot-differential.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "startsWith"
+                        "opt"
                     ],
                     "name": "only"
                 },
                 {
                     "how": [
-                        "includes"
+                        "opt"
                     ],
-                    "name": "record"
+                    "name": "records"
                 },
                 {
                     "how": [
                         "includes"
                     ],
-                    "name": "resume"
+                    "name": "write"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "witness-seedling-profile.mjs",
+                    "name": "child"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "witness-seedling-profile.mjs",
+                    "name": "pct10"
+                },
+                {
+                    "from": "witness-seedling-profile.mjs",
+                    "name": "tapes"
+                },
+                {
+                    "from": "witness-seedling-profile.mjs",
+                    "name": "tier"
+                },
+                {
+                    "from": "witness-seedling-profile.mjs",
+                    "name": "ulp"
+                }
+            ],
+            "oneLiner": "witness-seedling-entities — per entity-record NUMBER leaf, does perturbing it move any committed replay? (behaviour-parameters P1; the profile witness's sibling).",
+            "path": "scripts/procgen/witness-seedling-entities.mjs"
+        },
+        {
+            "argvHelpers": [
+                "valueOf"
+            ],
+            "browser": false,
+            "category": "witness",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "horizon",
+                "residues",
+                "tapes"
+            ],
+            "file": "witness-seedling-press-forecast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "horizon"
+                },
+                {
+                    "how": [
+                        "valueOf"
+                    ],
+                    "name": "residues"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "tapes"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "witness-seedling-press-forecast — ⛓⛓ SEEDLING HAMMER-PHASE A D1: the hit-aware forecast against the run, model vs model, exact.",
+            "path": "scripts/procgen/witness-seedling-press-forecast.mjs"
+        },
+        {
+            "argvHelpers": [
+                "cell",
+                "opt"
+            ],
+            "browser": false,
+            "category": "witness",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-constants.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "check",
+                "jobs",
+                "only",
+                "tier",
+                "write"
+            ],
+            "file": "witness-seedling-profile.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "child"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "jobs"
+                },
+                {
+                    "how": [
+                        "opt"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "cell"
+                    ],
+                    "name": "pct10"
                 },
                 {
                     "how": [
                         "startsWith"
+                    ],
+                    "name": "tapes"
+                },
+                {
+                    "how": [
+                        "opt"
                     ],
                     "name": "tier"
                 },
                 {
                     "how": [
+                        "cell"
+                    ],
+                    "name": "ulp"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
-                    "name": "win"
+                    "name": "write"
                 }
             ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
                     "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "verify-seedling-bot-differential — replay every committed tape through the REAL recompiled Seedling and compare what the game did against the committed observation streams.",
-            "path": "scripts/procgen/verify-seedling-bot-differential.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-seedling-wasm-bridge.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the flashPanel WASM transport (Seedling Stage 1): the SWFRecomp-recompiled Seedling page (same-origin iframe, __swfBridge contract) driven by WasmBridgeAdapter, against the seed-1 seedling preset (which wires flash_panel.wasm).",
-            "path": "scripts/procgen/verify-seedling-wasm-bridge.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-sphere-batch-stepping.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for SPHERE-MAJOR (batch < all) stepping in the Procgen Pipeline panel (Phase 2.8).",
-            "path": "scripts/procgen/verify-sphere-batch-stepping.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-sphere-envelope-resume.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verification of the sphere-growth ENVELOPE interop (export / load & auto-resume) in the Procgen Pipeline panel.",
-            "path": "scripts/procgen/verify-sphere-envelope-resume.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-sphere-growth-ui.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for the sphereGrowth pipeline mode (sphere-driven growth step 6).",
-            "path": "scripts/procgen/verify-sphere-growth-ui.mjs"
-        },
-        {
-            "argvHelpers": [
-                "HOST"
-            ],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-sphere-steps-ui.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "startsWith"
-                    ],
-                    "name": "host"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for the STEPPED sphere-growth pipeline + plan editor.",
-            "path": "scripts/procgen/verify-sphere-steps-ui.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-spiral-steps-ui.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for the STEPPED shuffled-spiral pipeline (Part 2c).",
-            "path": "scripts/procgen/verify-spiral-steps-ui.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-ta-mana-leg.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app verify for the TEXT-ADVENTURE mana leg after its migration onto the shared resourceChannels helpers (cross-game R1 slice 2).",
-            "path": "scripts/procgen/verify-ta-mana-leg.mjs"
-        },
-        {
-            "argvHelpers": [
-                "HOST"
-            ],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-topdown-steps-ui.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "startsWith"
-                    ],
-                    "name": "host"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app smoke test for the STEPPED top-down pipeline (Phase 2).",
-            "path": "scripts/procgen/verify-topdown-steps-ui.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "verify",
-            "citedBy": [
-                "docs/json/developer/procgen/stepped-pipeline.md"
-            ],
-            "docblockStyle": "line",
-            "documentedFlags": [],
-            "file": "verify-topdown-steps.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "Verify the stepped TOP-DOWN runner (topDownSteps.js) reproduces the monolithic topDownFromRulesJson engine-phase output byte-for-byte, and that ④ compile yields a well-formed rules.json.",
-            "path": "scripts/procgen/verify-topdown-steps.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": true,
-            "category": "verify",
-            "citedBy": [],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "verify-world-persistence-reload.mjs",
-            "flags": [],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                },
-                {
-                    "from": "boxLock.js",
-                    "name": "wait-for-box"
-                }
-            ],
-            "oneLiner": "In-app end-to-end verify for \"World persistence across reloads\".",
-            "path": "scripts/procgen/verify-world-persistence-reload.mjs"
+            "oneLiner": "witness-seedling-profile — per physics-profile key, does perturbing it move any committed replay? (engine-prep A3; RWK's check_profile_live.py, restated).",
+            "path": "scripts/procgen/witness-seedling-profile.mjs"
         }
     ],
     "terms": [
@@ -9766,13 +25520,13 @@ export const INSTRUMENTS = frz({
     "unresolvedByDesign": [
         {
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "name": "plan-seedling-r7-act2.mjs"
         },
         {
             "citedBy": [
-                "docs/json/developer/procgen/seedling-bot.md"
+                "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "name": "plan-seedling-segment.mjs"
         }

@@ -25,7 +25,12 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { generateEntryId } from '../shared/actionQueue/actionTypes.js';
+import { normalizeEntry } from '../shared/actionQueue/actionTypes.js';
+import {
+    REQUIRED_ENVELOPE_FIELD, envelopeExitNames, nameMapValues,
+} from '../procgenCore/sidecarFields.js';
+import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
+import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
 import {
     buildUnlockPool,
     accessRuleFor,
@@ -89,12 +94,18 @@ export function ingestVisitRecording(payload) {
  * The fork's authored plan → the shared `actionQueue` vocabulary (jta
  * precedent: `convertPerformedActionsToQueue`). A native entry names an
  * action and how many reps of it the loop should run, which is exactly a
- * `clickTask` with `loops` = reps; `loopsType` and `disabled` ride along as
- * riders so a recording can be reinstalled as the plan it was captured from.
+ * `clickTask` with `loops` = reps; `disabled` is a declared field and
+ * `loopsType` rides in `params` so a recording can be reinstalled as the plan
+ * it was captured from.
  *
  * The action NAME is the id: omsi action names are stable engine identifiers
  * (`getActionPrototype` keys off them, and the fork's own save format stores
- * names), unlike jta's numeric task ids.
+ * names), unlike jta's numeric task ids. That is also why omsi needs no name
+ * table for `describeAction` — the id IS the name.
+ *
+ * ⛔ NO `entryId` and NO `label` (plan §23.1 A1/A8): a recording must be
+ * byte-identical to a second capture of the same plan, which a wall-clock id
+ * makes impossible, and the label is derived from the id anyway.
  * @param {object[]} entries native NextActionEntry-shaped objects
  * @returns {object[]}
  */
@@ -102,17 +113,28 @@ export function convertPlanToQueue(entries) {
     const out = [];
     for (const e of Array.isArray(entries) ? entries : []) {
         if (typeof e?.name !== 'string' || !e.name) continue;
-        out.push({
-            entryId: generateEntryId(),
+        out.push(normalizeEntry({
+            substrate: 'omsi',
             actionType: 'clickTask',
             actionId: e.name,
-            label: e.name,
             loops: _readLoops(e.loops),
             disabled: e.disabled === true,
-            loopsType: typeof e.loopsType === 'string' ? e.loopsType : 'actions',
-        });
+            params: { loopsType: typeof e.loopsType === 'string' ? e.loopsType : 'actions' },
+        }));
     }
     return out;
+}
+
+/**
+ * Registry hook `describeAction` — how omsi says one queue entry out loud.
+ * The action name IS the id, so this is exact rather than a lookup.
+ * @param {object} entry - a shared actionQueue entry
+ * @returns {string}
+ */
+export function describeOmsiAction(entry) {
+    if (!entry || typeof entry.actionType !== 'string') return '';
+    if (typeof entry.actionId === 'string' && entry.actionId) return entry.actionId;
+    return entry.actionType;
 }
 
 /**
@@ -134,11 +156,12 @@ export function convertQueueToPlan(actions) {
     for (const a of Array.isArray(actions) ? actions : []) {
         if (a?.actionType !== 'clickTask') continue;
         if (typeof a.actionId !== 'string' || !a.actionId) continue;
+        const loopsType = a.params?.loopsType ?? a.loopsType;
         out.push({
             name: a.actionId,
             loops: _readLoops(a.loops),
             disabled: a.disabled === true,
-            loopsType: typeof a.loopsType === 'string' ? a.loopsType : 'actions',
+            loopsType: typeof loopsType === 'string' ? loopsType : 'actions',
         });
     }
     return out;
@@ -187,6 +210,11 @@ let _unlockScale = 1;
 export function getOmsiTownCount() { return _townCount; }
 export function getOmsiEmitUnlockLocations() { return _emitUnlockLocations; }
 export function getOmsiUnlockScale() { return _unlockScale; }
+
+/** ⛓ R6b — every key `applyPipelineConfig` reads (the registry's `pipelineConfigKeys`). */
+export const OMSI_PIPELINE_CONFIG_KEYS = Object.freeze([
+    'awardSchedule', 'towns', 'emitUnlockLocations', 'unlockScale', 'regionSplit',
+]);
 
 // arc C region splitting. Absent ⇒ today's behavior exactly (byte-inert):
 // zoneCount is _townCount and no zone carries an omsiRegion descriptor. When
@@ -275,6 +303,75 @@ export const OMSI_LIBRARY_ITEMS = Object.freeze({
     [OMSI_VICTORY_ITEM_NAME]: { classification: 'progression', is_victory: true },
 });
 
+/** The one pipeline writer of every substrate field below. */
+const ZONE_RULES = '`extractZoneRules` (`omsiSubstrateWrapperLibrary.js`)';
+
+/**
+ * ⛓⛓ PRESET SIDECARS D0 — **THE OMSI PAYLOAD, DECLARED** (the registry's
+ * `sidecarFields` slot; vocabulary in `procgenCore/sidecarFields.js`).
+ * Everything `extractZoneRules` writes is DERIVED from the town table and the
+ * pipeline config — except `awardSchedule`, which is AUTHORED (a schedule the
+ * generator script hands in through `applyPipelineConfig`, deep-copied onto
+ * zone 0). `required` is read off the committed corpus: every omsi entry there
+ * is written by `buildPresetSidecars` with loop mode on, so the engine's
+ * `exits`, `fogEnabled` and `manaEnabled` are claimed required.
+ */
+export const OMSI_SIDECAR_FIELDS = Object.freeze({
+    exits: REQUIRED_ENVELOPE_FIELD,
+    fogEnabled: REQUIRED_ENVELOPE_FIELD,
+    manaEnabled: REQUIRED_ENVELOPE_FIELD,
+    omsiTown: Object.freeze({
+        type: 'integer', required: true, derived: true,
+        description: `The town the fork loads, written by ${ZONE_RULES}: the zone ordinal, or — when `
+            + 'regions are split — the one town every zone overlays.',
+    }),
+    ap_locations: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `Fork row id → AP location name (\`<region>__<id>\`), derived by ${ZONE_RULES}. Absent `
+            + 'on a split region that carries no location. A mismatch desyncs the checks.',
+        schema: Object.freeze({ additionalProperties: Object.freeze({ type: 'string' }) }),
+    }),
+    victoryTown: Object.freeze({
+        type: 'integer', required: false, derived: true,
+        description: `The town count the bridge's victory watch waits for, written by ${ZONE_RULES} on `
+            + 'the LAST town when unlock locations are emitted.',
+    }),
+    unlockMeta: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `The unlock pool's item → variable map and per-variable counts, derived by `
+            + `\`unlockMetaForWorld\` in ${ZONE_RULES} when unlock locations are emitted. A hand edit `
+            + 'mis-scales the pool silently.',
+        schema: Object.freeze({
+            required: Object.freeze(['itemToVar', 'vars']),
+            properties: Object.freeze({
+                itemToVar: Object.freeze({ type: 'object' }),
+                vars: Object.freeze({ type: 'object' }),
+            }),
+        }),
+    }),
+    omsiRegion: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `The Explore-gate descriptor of a split region, written by ${ZONE_RULES} when region `
+            + 'splitting is configured; the bridge installs it as the town\'s rescale while the region '
+            + 'is active.',
+        schema: Object.freeze({
+            required: Object.freeze(['townIndex', 'regionId', 'exploreThreshold', 'exploreMaxLevel']),
+            properties: Object.freeze({
+                townIndex: Object.freeze({ type: 'integer' }),
+                regionId: Object.freeze({ type: 'string' }),
+                exploreVar: Object.freeze({ type: 'string' }),
+                exploreThreshold: Object.freeze({ type: 'number' }),
+                exploreMaxLevel: Object.freeze({ type: 'integer' }),
+            }),
+        }),
+    }),
+    awardSchedule: Object.freeze({
+        type: 'object', required: false,
+        description: 'The award carrier\'s schedule — AUTHORED: the pipeline config hands it in and '
+            + 'zone 0 carries a deep copy. The fork validates it and plays vanilla when it fails.',
+    }),
+});
+
 export const substrateRegistryEntry = Object.freeze({
     // Identity / runtime
     id: 'omsi',
@@ -359,6 +456,22 @@ export const substrateRegistryEntry = Object.freeze({
             : (Array.isArray(w.exits) ? w.exits : []);
         return { ...w, exits: exitsArray };
     },
+    // ⛓ PRESET SIDECARS D0 — what that pass-through writes (above).
+    sidecarFields: OMSI_SIDECAR_FIELDS,
+    // ⛓ PRESET SIDECARS G0 — an omsi town is SIDES only: the host labels an exit
+    // by its `side` and reads no tile, so the engine mints no `x`/`y` for it
+    // (`procgenCore/regionGeometry.js`).
+    regionGeometry: REGION_GEOMETRY.SIDES,
+    // ⛓ PIPELINE RELAYOUT R2 (⚖ the user, relayout plan §5 Q3) — an omsi exit's
+    // side is its synthetic exit action's LABEL; the action is KEYED by the exit's
+    // `exitName` (`exitActions.js`), and nothing else in the payload is keyed by a
+    // side (measured over the committed sidecars, M3 §22.9 #2). So it declares
+    // the ONE side-agnostic declaration — a side may hold two exits.
+    exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
+    // ⛓ PRESET SIDECARS V0 — where the payload carries its AP names (the
+    // bridge maps a task to its AP location through `ap_locations`).
+    apLocationNamesOf: nameMapValues('ap_locations'),
+    apExitNamesOf: envelopeExitNames,
 
     getPlaybackController: () => _playbackProxy,
 
@@ -415,6 +528,10 @@ export const substrateRegistryEntry = Object.freeze({
     // a coarse omsi would double-bill every visit (loops charging
     // loop_costs on top of the bridge's native mana mirror).
     takeLastRecording: () => takeLastVisitRecording(),
+
+    // The action LABELLER (plan §23.1 A8) — recordings carry no `label`, so a
+    // panel, a tooltip or a cross-substrate queue viewer asks the substrate.
+    describeAction: (entry) => describeOmsiAction(entry),
 
     // Cross-substrate sharing: participates in the shared-mana channel
     // (cross-game plan D1/D8). The in-iframe bridge publishes the
@@ -474,6 +591,29 @@ export const substrateRegistryEntry = Object.freeze({
         _regionSplit = _readRegionSplit(cfg?.regionSplit);
         _libraryItemsCache = null;
     },
+
+    // ⛓ APWORLD SUBSTRATE CHANGE R6b — the keys `applyPipelineConfig` reads.
+    pipelineConfigKeys: OMSI_PIPELINE_CONFIG_KEYS,
+
+    // ⛓⛓ R6b — **THE CONFIG A DOCUMENT RECORDS** (`procgen_metadata.
+    // substrate_configs.omsi`): the installed knobs, the defaults included.
+    // `awardSchedule` is left out — the zone-0 payload already carries it, as
+    // jta's host entry carries its dataset. `regionSplit` is written in the
+    // shape `applyPipelineConfig` reads (per-zone caps as `regions` overrides),
+    // so installing the record reproduces it. The FETCHED unlock table is data,
+    // not config: it is not recordable here.
+    recordablePipelineConfig: () => ({
+        towns: _townCount,
+        emitUnlockLocations: _emitUnlockLocations,
+        unlockScale: _unlockScale,
+        regionSplit: _regionSplit ? {
+            count: _regionSplit.count,
+            townIndex: _regionSplit.townIndex,
+            exploreVar: _regionSplit.exploreVar,
+            exploreThreshold: _regionSplit.exploreThreshold,
+            regions: _regionSplit.exploreMaxLevels.map((exploreMaxLevel) => ({ exploreMaxLevel })),
+        } : null,
+    }),
 
     extractZoneRules: (zoneIdx, { region_id } = {}) => {
         const locations = [];

@@ -1,5 +1,6 @@
 // MainContentUI - Central panel containing console and connection status
 
+import { subscribeWithReplay } from '../../../app/core/eventBus.js';
 import ConsoleUI from './consoleUI.js';
 import { stateManagerProxySingleton as stateManager } from '../../stateManager/index.js';
 import messageHandler from '../core/messageHandler.js';
@@ -7,10 +8,13 @@ import connection from '../core/apClient.js';
 import storage from '../core/storage.js';
 import {
   setMainContentUIInstance,
-  getClientModuleDispatcher,
   getClientModuleEventBus,
 } from '../index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js'; // RE-ADD import
+import { docsBase } from '../../../app/config/docsBase.js';
+import { mountChecksLine } from '../../commonUI/checksLine.js';
+import { createOfferTabMarker } from './offerTabMarker.js';
+import { getSlotRulesPending, RULES_PENDING_EVENTS, rulesPendingText } from '../../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -23,8 +27,6 @@ function log(level, message, ...data) {
   }
 }
 
-// const TIMER_UI_COMPONENT_TYPE = 'TimerProgressUI'; // May not be needed, or keep for logging
-const CLIENT_MODULE_ID = 'client'; // This module's ID for logging or other purposes
 
 class MainContentUI {
   constructor(container, componentState) {
@@ -40,7 +42,7 @@ class MainContentUI {
     }
 
     this.componentState = componentState;
-    this.timerHostPlaceholder = null;
+    this.checksLine = null;
 
     setMainContentUIInstance(this); // ADDED - Register instance with module's index.js
 
@@ -108,6 +110,38 @@ class MainContentUI {
       this.setConnectionState('error', `Connection refused: ${reason}`);
     });
 
+    // Logged in while this slot's rules are pending (a build, an overlay, or the wait for the player's
+    // rules.json): game:connected comes only once they load, so the status line says what it waits for
+    // instead of "Connecting..." (sdc-waiting-screen-2 (b)). Repainted on the pending events and at login.
+    for (const event of [...RULES_PENDING_EVENTS, 'client:slotLoggedIn']) {
+      this.eventBus.subscribe(event, () => this.updateConnectionStatus(this._connectionState));
+    }
+
+    // The game picker: RoomInfo's games are its options; it shows itself
+    // when the loaded rules don't fit the room and the handler needs a pick.
+    this._roomGames = [];
+    this._gamePickerShown = false;
+    this.eventBus.subscribe('game:roomInfo', (data) => {
+      this._roomGames = [...(data?.games || [])].filter((g) => g !== 'Archipelago');
+      this._renderGamePicker();
+    });
+    this.eventBus.subscribe('client:offlineProgressOffer', (offer) => this._renderOfflineProgress(offer));
+    this.eventBus.subscribe('client:offlineProgressOfferClosed', () => this._renderOfflineProgress(null));
+    // While an offer waits and this panel is another tab, its tab shows " •" (DOM only; never
+    // setTitle, which would write the marker into the saved layout). Its own subscriptions,
+    // dropped in dispose(), so a remounted panel's dead instance marks nothing.
+    this.offerTabMarker = createOfferTabMarker({
+      container: this.container,
+      bus: this.eventBus,
+      getOffer: () => this.messageHandler?.getOfflineProgressOffer?.() ?? null,
+    });
+    this.eventBus.subscribe('client:gameChoiceNeeded', (data) => {
+      if (Array.isArray(data?.games)) this._roomGames = data.games;
+      this._gamePickerShown = true;
+      this._renderGamePicker();
+      this.gameInput?.focus();
+    });
+
     // ADDED: Subscribe to the game:connected event to show the final success message
     this.eventBus.subscribe('game:connected', (data) => {
       // The AP handshake completed — this, and only this, is "connected".
@@ -167,47 +201,12 @@ class MainContentUI {
       this.initializeElements(this.container.element);
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup
       this.dispose();
-    });
-
-    this.container.on('open', () => {
-      // When the panel (re)opens, ensure it is set as an active host if it has a placeholder
-      // OLD LOGIC - REMOVED
-      // if (this.timerHostPlaceholder) {
-      //   centralRegistry.setUIHostActive(
-      //     TIMER_UI_COMPONENT_TYPE,
-      //     CLIENT_MODULE_ID,
-      //     true
-      //   );
-      // }
-      // New logic: if a rehome is needed when a panel opens, system:rehomeTimerUI should be dispatched.
-      // This panel will respond if it's the highest priority viable host.
-      // Perhaps dispatch a rehome event here? Or rely on a general rehome event.
-      // For now, per plan, this panel just becomes ready. If Timer is not homed, a general rehome event is needed.
-      // log('info', '[MainContentUI] Panel opened. Ready to host TimerUI if system:rehomeTimerUI is dispatched.');
-    });
-
-    this.container.on('hide', () => {
-      // When the panel is hidden (e.g. tab closed but not destroyed), mark as inactive host
-      // OLD LOGIC - REMOVED
-      // centralRegistry.setUIHostActive(
-      //   TIMER_UI_COMPONENT_TYPE,
-      //   CLIENT_MODULE_ID,
-      //   false
-      // );
-      // New logic: If this panel was hosting and is now hidden, the TimerUI might need rehoming.
-      // This panel should not proactively detach. The Timer's attachToHost should handle moving.
-      // If this panel becomes non-viable, the next system:rehomeTimerUI event will find another host.
-      // If it was hosting, it might need to signal that its viability changed.
-      // The Timer UI should ideally be detached if this panel is no longer a good host.
-      // This might require a call to Timer's detach or a new rehome dispatch.
-      // For now, we focus on this panel's reaction to rehome requests.
-      // If it was hosting, and then hidden, and TimerUI needs to move,
-      // another dispatch of 'system:rehomeTimerUI' would be needed.
     });
   }
 
@@ -239,10 +238,22 @@ class MainContentUI {
               <input id="server-address" value="ws://localhost:38281" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
               <button class="connect-button" style="padding: 4px 10px;">Connect</button>
             </div>
+            <div id="client-game-picker" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
+              <label for="client-game" title="Used when the loaded rules are not for a game in this room">Game:</label>
+              <input id="client-game" list="client-game-options" placeholder="Choose your game" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
+              <datalist id="client-game-options"></datalist>
+            </div>
+          </div>
+
+          <div id="client-offline-progress" role="group" aria-label="Offline progress" style="display: none; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 8px; background-color: #3a3522; border: 1px solid #8a7a3a; border-radius: 3px;">
+            <span class="offline-progress-message" style="flex: 1 1 280px;"></span>
+            <span class="offline-progress-goal" style="display: none; flex: 1 1 100%; color: #ffb366;"></span>
+            <button class="offline-progress-send" style="padding: 4px 10px;">Send</button>
+            <button class="offline-progress-later" style="padding: 4px 10px;">Not now</button>
+            <button class="offline-progress-discard" style="padding: 4px 10px;">Discard</button>
           </div>
           
-          <!-- Timer UI Placeholder -->
-          <div id="timer-ui-placeholder" style="margin-bottom: 10px;"></div>
+          <div id="console-checks-line" style="font-size: 0.9em;"></div>
         </div>
         
         <div id="main-console" class="main-console" style="flex-grow: 1; overflow-y: auto; background-color: #222; border: 1px solid #444; padding: 10px;">
@@ -283,6 +294,10 @@ class MainContentUI {
     this.statusIndicator = root.querySelector('#server-status');
     this.connectButton = root.querySelector('.connect-button');
     this.serverAddressInput = root.querySelector('#server-address');
+    this.gamePicker = root.querySelector('#client-game-picker');
+    this.gameInput = root.querySelector('#client-game');
+    this.gameOptions = root.querySelector('#client-game-options');
+    this.offlineProgressBar = root.querySelector('#client-offline-progress');
 
     this.attachEventListeners();
     this.initializeConsole();
@@ -291,21 +306,16 @@ class MainContentUI {
     // arrived before the elements existed (updateConnectionStatus keeps the
     // state but has nothing to draw on until now).
     this.updateConnectionStatus(this._connectionState, this._connectionDetail);
+    this._renderGamePicker();
+    // An offer made before this panel existed (or while it was another tab) is still open on the handler.
+    this._renderOfflineProgress(this.messageHandler?.getOfflineProgressOffer?.() ?? null);
 
-    // Inject Timer UI
-    const timerPlaceholder = this.rootElement.querySelector(
-      '#timer-ui-placeholder'
-    );
-    if (timerPlaceholder) {
-      this.timerHostPlaceholder = timerPlaceholder; // Store reference
-      log('info', 
-        '[MainContentUI] Timer host placeholder identified. Ready for TimerUI via event.'
-      );
-    } else {
-      log('error', 
-        '[MainContentUI] Placeholder div for Timer UI (#timer-ui-placeholder) not found.'
-      );
-    }
+    this.checksLine?.dispose();
+    this.checksLine = mountChecksLine(root.querySelector('#console-checks-line'), {
+      bus: this.eventBus,
+      stateManager: this.stateManager,
+      moduleName: 'client',
+    });
 
     log('info', '[MainContentUI] Elements initialized and references stored');
   }
@@ -348,7 +358,64 @@ class MainContentUI {
     return slotName;
   }
 
+  _renderGamePicker() {
+    if (this.gameOptions) {
+      this.gameOptions.replaceChildren(
+        ...this._roomGames.map((game) => {
+          const option = document.createElement('option');
+          option.value = game;
+          return option;
+        })
+      );
+    }
+    if (this.gamePicker) {
+      this.gamePicker.style.display = this._gamePickerShown ? 'flex' : 'none';
+    }
+  }
+
+  /**
+   * The offline-progress offer (messageHandler._offerOfflineProgress): its text, the goal
+   * warning when the goal is in it, and Send / Not now / Discard. Hidden when there is none.
+   */
+  _renderOfflineProgress(offer) {
+    const bar = this.offlineProgressBar;
+    if (!bar) return;
+    if (!offer) {
+      bar.style.display = 'none';
+      return;
+    }
+    // The bar shows the summary; the goal sentence gets its own line, so it can't be missed.
+    const [summary, goalPart] = offer.message.split(/ (?=This includes your goal)/);
+    bar.querySelector('.offline-progress-message').textContent = summary;
+    const goal = bar.querySelector('.offline-progress-goal');
+    goal.textContent = goalPart ? `⚠ ${goalPart}` : '';
+    goal.style.display = goalPart ? 'block' : 'none';
+    bar.style.display = 'flex';
+  }
+
+  /** Hands the Game field's value to the handler (connects if it is waiting). */
+  _submitGameChoice() {
+    const game = this.gameInput?.value?.trim();
+    if (!game) return;
+    this.messageHandler?.chooseGame?.(game);
+  }
+
   attachEventListeners() {
+    if (this.offlineProgressBar) {
+      for (const [cls, choice] of [['send', 'send'], ['later', 'later'], ['discard', 'discard']]) {
+        this.offlineProgressBar.querySelector(`.offline-progress-${cls}`)?.addEventListener('click', () => {
+          this.messageHandler?.respondToOfflineProgress?.(choice);
+        });
+      }
+    }
+
+    if (this.gameInput) {
+      this.gameInput.addEventListener('change', () => this._submitGameChoice());
+      this.gameInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') this._submitGameChoice();
+      });
+    }
+
     if (this.connectButton && this.serverAddressInput) {
       this.connectButton.addEventListener('click', () => {
         log('info',
@@ -367,6 +434,7 @@ class MainContentUI {
         } else {
           const slotName = this._promptPlayerName();
           if (!slotName) return; // User cancelled the prompt
+          if (this._gamePickerShown) this._submitGameChoice();
 
           // A deliberate retry: report its outcome even if it fails the same
           // way the last attempt did.
@@ -410,10 +478,7 @@ class MainContentUI {
     this.appendConsoleMessage(
       'Console initialized. Type "help" for local commands, or "!help" for server commands.'
     );
-    const isStable = window.location.pathname.startsWith('/Archipelago/');
-    const overviewUrl = isStable
-      ? 'https://github.com/PeerInfinity/Archipelago/blob/JSONExport/docs/json/user/overview.md'
-      : 'https://github.com/PeerInfinity/Archipelago-CC/blob/main/docs/json/user/overview.md';
+    const overviewUrl = docsBase() + 'docs/json/user/overview.md';
     this.appendConsoleLink(
       'New here? See the ',
       'Overview',
@@ -1188,8 +1253,21 @@ class MainContentUI {
     this._connectionState = state;
 
     if (!this.statusIndicator) return;
+    let waiting = null;
 
-    if (state === 'connected') {
+    if ((state === 'connecting' || state === 'connected') && (waiting = this._loggedInRulesPending())) {
+      // Logged in (the server has the slot), the slot's rules not loaded yet: not "Connecting...".
+      const game = waiting.game ? `${waiting.game} ` : '';
+      this.statusIndicator.textContent =
+        waiting.kind === 'wait'
+          ? `Logged in; waiting for ${game}rules`
+          : waiting.kind === 'lookup'
+            ? "Logged in; looking for this room's rules..."
+            : `Logged in; loading ${game}rules...`;
+      this.statusIndicator.style.color = '#7fc8ff';
+      this.statusIndicator.title = rulesPendingText(waiting);
+      if (this.connectButton) this.connectButton.textContent = 'Disconnect';
+    } else if (state === 'connected') {
       this.statusIndicator.textContent = 'Connected';
       this.statusIndicator.style.color = 'lightgreen';
       this.statusIndicator.title = '';
@@ -1216,170 +1294,29 @@ class MainContentUI {
     }
   }
 
+  /** The pending slot rules, when the server has logged this client in (a slot), else null. */
+  _loggedInRulesPending() {
+    const pending = getSlotRulesPending();
+    const slot = this.messageHandler?.getClientSlot?.();
+    return pending && slot !== null && slot !== undefined ? pending : null;
+  }
+
   dispose() {
     log('info', '[MainContentUI] Disposing...');
     setMainContentUIInstance(null); // Clear instance on dispose
 
-    // Unsubscribe from eventBus events to prevent memory leaks
-    // (Assuming eventBus.unsubscribe requires the original handler reference,
-    // which might need to be stored if not using anonymous functions)
-    // For simplicity, if subscriptions were like eventBus.subscribe('event', this.handler.bind(this)),
-    // then unsubscription is more complex. If they are module-level or with anonymous functions
-    // as shown in constructor, they might auto-clean or need specific handling.
-    // The provided code uses anonymous functions for eventBus.subscribe, so unsubscription
-    // would require storing those handler functions. Let's assume this is handled or not critical for this refactor.
-
-    // OLD LOGIC - REMOVED. No explicit unregister needed for the new system from here.
-    // if (this.timerHostPlaceholder) {
-    //   centralRegistry.unregisterUIHost(TIMER_UI_COMPONENT_TYPE, CLIENT_MODULE_ID);
-    // }
+    this.checksLine?.dispose();
+    this.checksLine = null;
+    this.offerTabMarker?.dispose();
+    this.offerTabMarker = null;
 
     // Detach any DOM elements this UI created if necessary
     if (this.rootElement && this.rootElement.parentNode) {
       this.rootElement.parentNode.removeChild(this.rootElement);
     }
     this.rootElement = null;
-    this.timerHostPlaceholder = null; // Clear reference
 
-    // Other cleanup
     log('info', '[MainContentUI] Disposed.');
-
-    // ADDED: Dispatch rehome event when panel is disposed (destroyed)
-    const dispatcher = getClientModuleDispatcher();
-    if (dispatcher && typeof dispatcher.publish === 'function') {
-      log('info', 
-        '[MainContentUI] Panel disposed, dispatching system:rehomeTimerUI.'
-      );
-      // Use setTimeout to ensure this dispatch happens after current call stack (including GL destroy) unwinds
-      setTimeout(() => {
-        dispatcher.publish(
-          'client', // Origin module ID
-          'system:rehomeTimerUI', // Event name
-          {}, // Event data
-          { initialTarget: 'top' } // Dispatch options
-        );
-      }, 0);
-    } else {
-      log('warn', 
-        '[MainContentUI] Could not get dispatcher or publish function to rehome TimerUI on panel dispose.'
-      );
-    }
-  }
-
-  // --- New Timer Hosting Logic --- //
-  handleRehomeTimerUI(eventData, propagationOptions, dispatcher) {
-    const panelIdForLog =
-      this.container?.config?.id || this.container?.id || CLIENT_MODULE_ID;
-    log('info', 
-      `[MainContentUI - ${panelIdForLog}] handleRehomeTimerUI called.`
-    );
-    let isViableHost = false;
-
-    if (
-      this.container &&
-      this.container.element &&
-      this.timerHostPlaceholder &&
-      document.body.contains(this.timerHostPlaceholder)
-    ) {
-      isViableHost = true;
-      // A more robust check for visibility:
-      // GoldenLayout's isVisible is on the item container, not the component directly.
-      // The component's container (this.container) is the item container.
-      if (
-        typeof this.container.isVisible === 'boolean' &&
-        !this.container.isVisible
-      ) {
-        isViableHost = false;
-        log('info', 
-          `[MainContentUI - ${panelIdForLog}] Panel container reports not visible.`
-        );
-      }
-      // Additional check: if the tab itself is not active, it might not be truly "visible" for hosting.
-      // However, GoldenLayout's isVisible should ideally cover this.
-      // If the panel is in a stack, only the active tab's content is usually fully visible.
-      // Let's rely on this.container.isVisible for now.
-    } else {
-      if (!this.container || !this.container.element)
-        log('info', 
-          `[MainContentUI - ${panelIdForLog}] Container or container.element missing.`
-        );
-      if (!this.timerHostPlaceholder)
-        log('info', 
-          `[MainContentUI - ${panelIdForLog}] Timer host placeholder not found.`
-        );
-      else if (
-        this.timerHostPlaceholder &&
-        !document.body.contains(this.timerHostPlaceholder)
-      ) {
-        log('info', 
-          `[MainContentUI - ${panelIdForLog}] Timer host placeholder found but not in document body.`
-        );
-      }
-    }
-
-    if (isViableHost) {
-      log('info', 
-        `[MainContentUI - ${panelIdForLog}] Is a viable host. Attempting to attach TimerUI.`
-      );
-      if (
-        centralRegistry &&
-        typeof centralRegistry.getPublicFunction === 'function'
-      ) {
-        const attachFn = centralRegistry.getPublicFunction(
-          'timer', // Module name used by Timer module in moduleInfo.name
-          'attachTimerToHost'
-        );
-        if (attachFn && typeof attachFn === 'function') {
-          // Ensure attachFn is a function
-          try {
-            attachFn(this.timerHostPlaceholder);
-            log('info', 
-              `[MainContentUI - ${panelIdForLog}] TimerUI attach function called. Propagation stopped.`
-            );
-          } catch (e) {
-            log('error', 
-              `[MainContentUI - ${panelIdForLog}] Error calling attachFn for TimerUI:`,
-              e
-            );
-            isViableHost = false; // Mark as not successful if attachFn throws
-          }
-        } else {
-          log('error', 
-            `[MainContentUI - ${panelIdForLog}] Could not get 'attachTimerToHost' function from Timer module, or it's not a function. Function received:`,
-            attachFn
-          );
-          isViableHost = false; // Mark as not successful
-        }
-      } else {
-        log('error', 
-          `[MainContentUI - ${panelIdForLog}] centralRegistry or centralRegistry.getPublicFunction not available.`
-        );
-        isViableHost = false; // Mark as not successful
-      }
-    }
-
-    if (!isViableHost) {
-      // If not viable OR became not viable due to errors above
-      log('info', 
-        `[MainContentUI - ${panelIdForLog}] Not a viable host or attach failed. Attempting to propagate event.`
-      );
-      // Explicitly propagate if this panel isn't hosting
-      if (dispatcher && typeof dispatcher.publishToNextModule === 'function') {
-        dispatcher.publishToNextModule(
-          CLIENT_MODULE_ID,
-          'system:rehomeTimerUI',
-          eventData, // Original event data
-          { direction: 'up' } // CORRECTED: 'up' to go to lower index (higher actual priority)
-        );
-        log('info', 
-          `[MainContentUI - ${panelIdForLog}] Called publishToNextModule for system:rehomeTimerUI (direction: up).`
-        );
-      } else {
-        log('warn', 
-          `[MainContentUI - ${panelIdForLog}] Could not propagate system:rehomeTimerUI: dispatcher or publishToNextModule missing.`
-        );
-      }
-    }
   }
 }
 

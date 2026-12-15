@@ -6,7 +6,7 @@
  * seals its own exit) and a `useItem` arm `levelRun` REFUSED by name. This
  * is the verb.
  *
- * Brief: `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §4 slice 2,
+ * Brief: the R6 kickoff §4 slice 2,
  * §2.3 (superseded in three places — see below), §8.2 (the anim clock
  * table, CANONICAL) and §8.16 (the corrections).
  * Source, all read at first hand on fork `bot` @ `a9f84ab`:
@@ -117,6 +117,7 @@
 
 import { FP_MAX_ELAPSED } from './breakableRocks.js';
 import { animTimeline } from './fireVerb.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class WandVerbError extends Error {
     constructor(message) { super(message); this.name = 'WandVerbError'; }
@@ -140,7 +141,7 @@ const toInt = (n) => {
 };
 
 /** `Player.wandSpeed` (`Player.as:167`). */
-export const WAND_SPEED = 3;
+export const WAND_SPEED = PROFILE.wandSpeed;
 
 /**
  * `sprWand` / `sprFireWand`, from the two `Spritemap` constructions and the
@@ -546,3 +547,28 @@ export const WAND_MIXED_WINDOW_LAW = Object.freeze({
     perBodyCadenceIsTheEnemys: true,
     src: 'Enemies/Enemy.as:141-181 (`hitsTimer <= 0`) + combatVerbs.KILL_PRESS_CADENCE',
 });
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY WAND — **THE SWITCH** (OFF by default; `SEEDLING_WAND_VERB=1` turns it on for a process).
+ *
+ * One object, read by two modules: `solverBot` (the `wand` verb for a `MagicalLock`, and a `wandlock` refined to its
+ * own opener — see `solverBot.WAND_VERB`'s docblock there) and `levelRun` (a `MagicalLock`'s
+ * `Game.setPersistence(tag, false)` folded into `earnedClears`, at the hit tick, as `MagicalLock.hit` writes it).
+ * With it OFF both modules answer exactly what they did before it existed.
+ */
+// ⚖ ON by default since the wave-11 harvest (user, 2026-10-10); `SEEDLING_WAND_VERB=0` turns it OFF for a process.
+export const WAND_VERB = { enabled: globalThis.process?.env?.SEEDLING_WAND_VERB !== '0' };
+
+export function withWandVerb(enabled, fn) {
+    const prior = WAND_VERB.enabled;
+    WAND_VERB.enabled = Boolean(enabled);
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(() => { WAND_VERB.enabled = prior; });
+        WAND_VERB.enabled = prior;
+        return out;
+    } catch (e) {
+        WAND_VERB.enabled = prior;
+        throw e;
+    }
+}

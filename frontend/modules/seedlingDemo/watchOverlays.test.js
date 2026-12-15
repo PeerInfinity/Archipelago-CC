@@ -27,7 +27,7 @@ import {
     pathPointsUpTo, sampleMovers, SWING_WINDOW_NOTE, traceRowFields, traceSidecarPath,
     visibleDialogueText, worldChangesAt,
 } from './watchOverlays.js';
-import { SLASH_HIT_TICKS, SPEAR_HIT_TICKS_UNMODELLED } from './presses.js';
+import { SLASH_HIT_TICKS, SPEAR_HIT_TICKS } from './presses.js';
 import { PUSHABLE_SPEED, TICKS_PER_TILE } from './pushables.js';
 import { formatTraceRow } from './decisionTrace.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -41,6 +41,7 @@ import { detectionRects } from './crusher.js';
 import { createTapeStepper, runTapeToStream, stagingFromTape } from './tapeRunner.js';
 import { solveForPage } from './watchSolve.js';
 import { parseTape } from './tapeFormat.js';
+import { withContactFidelity } from './contactFidelity.js';
 
 /** One level source for the slice-9 rows — built once, like the page's. */
 const levelSourceForTests = atlasLevelSource();
@@ -529,16 +530,33 @@ describe('⛔ kickoff §4 slice 2 acceptance — the overlays on committed tapes
          * both its ticks and its arithmetic, and it is what slice 11 measured.
          * A row that compared the raw press list was pinning the tail of a walk
          * alongside the finding it meant to keep.
+         *
+         * ⛓⛓ SEEDLING SWIM U6b — RE-PINNED AT THE SEVEN-TAPE RE-RECORD (⚖ Q36):
+         * `r8-solve-18` 485 -> 522 under U6's levers (the dwell priced, the
+         * transit clock paired, `stepToward` scoring the diagonals). The walk
+         * now lands SIX presses for its six hits — 44, 113, 146, 168, 231, 307 —
+         * so on this tape no swing lands on both bodies; the double landing
+         * slice 11 measured belonged to that walk, not to the room.
+         *
+         * ⛓⛓ HAMMER-PHASE A2 — RE-PINNED AT THE LICENSED RE-RECORD (`HAMMER_ESCAPE` on, ⚖ user 2026-10-07):
+         * `r8-solve-18` 520 -> 363. FIVE presses land the six hits again — 44, 77, 110, 159, 192 — and the
+         * one at t110 lands on BOTH bodies (`spinner@48,96`'s third, `spinner@112,48`'s first). No press
+         * before the last kill (t193) misses.
+         *
+         * ⛓⛓ HAMMER-PHASE SFF — RE-PINNED AT THE FLIP'S RE-RECORD (`STRIKE_ETA_FLOOR` ON, ⚖ user 2026-10-23):
+         * `r8-solve-18` 363 -> 467. SIX presses land the six hits — 33, 127, 160, 240, 273, 306 — so no swing
+         * lands on both bodies again (the A2 double landing was that walk's).
          */
         const landing = collected.run.presses.filter((p) => p.hits.some((h) => h.landed));
         expect([...new Set(landing.map((p) => p.t))].sort((a, b) => a - b))
-            .toEqual([44, 112, 145, 245, 278]);
+            .toEqual([33, 127, 160, 240, 273, 306]);
         expect(landing.reduce((n, p) => n + p.hits.filter((h) => h.landed).length, 0)).toBe(6);
         // …and every press that does NOT land comes after the last kill.
+        // ⛓ U6b: the 522-t walk made one press between the kills that landed
+        // nothing (t 161). ⛓ hammer-phase A2: the 363-t walk makes none (measured), nor does SFF's 467-t walk.
         const lastKill = Math.max(...collected.run.spinnerPressKills.map((k) => k.t));
-        for (const t of pressTicks) {
-            if (![44, 112, 145, 245, 278].includes(t)) expect(t).toBeGreaterThan(lastKill);
-        }
+        expect(pressTicks.filter((t) => ![33, 127, 160, 240, 273, 306].includes(t) && t <= lastKill))
+            .toEqual([]);
 
         // (c) ZERO damage markers — the honest L18 took nothing.
         expect(markers.filter((m) => m.layer === 'damage')).toEqual([]);
@@ -803,29 +821,34 @@ describe('slice 8 — the hitboxes `why` channel', () => {
 
     /**
      * ⛓⛓⛓ THE DRIVEN CASE, and it is a PAIR because one picture proves
-     * nothing. L14 draws six boxes for six census bodies; L16 next door draws
-     * ZERO for NINE, and before this channel the two empty-looking outcomes
-     * were indistinguishable on the page.
+     * nothing. L14 draws six boxes for six census bodies; L8 draws ZERO for
+     * TWO, and before this channel the two empty-looking outcomes were
+     * indistinguishable on the page.
+     *
+     * ⛓ R9 SLICE L16 (kickoff §59.4 D3): this pair was L14 / L16 (0 of 9). L16's
+     * roster is STEPPED now — its sandtraps stand outside every lane, so the
+     * predicate no longer refuses it — and L8 is the one trap room the atlas
+     * still refuses (its sandtraps stand IN `arrowtrap@96,16`'s lane).
      */
-    it('⛓⛓⛓ L16 draws 0 of 9 and says WHY — while L14 draws 6 of 6 and says nothing', () => {
+    it('⛓⛓⛓ L8 draws 0 of 2 and says WHY — while L14 draws 6 of 6 and says nothing', () => {
         const l14 = sampleAt(14);
-        const l16 = sampleAt(16);
+        const l8 = sampleAt(8);
         // the populations, measured rather than quoted
         expect(l14.census.enemies).toBe(6);
-        expect(l16.census.enemies).toBe(9);
+        expect(l8.census.enemies).toBe(2);
         expect(l14.census.stepped).toBe(true);
-        expect(l16.census.stepped).toBe(false);
+        expect(l8.census.stepped).toBe(false);
 
         const drawn14 = bodiesAt([l14], 0, 14);
         expect(drawn14.bodies).toHaveLength(6);
         // ⛔ A ROOM THAT DREW EVERYTHING HAS NOTHING TO EXPLAIN. A `why` that
         // were always present would be noise, and a check that only asserted
-        // the L16 string would pass on a page that printed it everywhere.
+        // the L8 string would pass on a page that printed it everywhere.
         expect(drawn14.why).toBe(null);
 
-        const drawn16 = bodiesAt([l16], 0, 16);
-        expect(drawn16.bodies).toEqual([]);
-        expect(drawn16.why).toMatch(/^room refused: 9 census bod\(ies\)/);
+        const drawn8 = bodiesAt([l8], 0, 8);
+        expect(drawn8.bodies).toEqual([]);
+        expect(drawn8.why).toMatch(/^room refused: 2 census bod\(ies\)/);
     });
 
     /**
@@ -834,10 +857,10 @@ describe('slice 8 — the hitboxes `why` channel', () => {
      */
     it('⛓ the refusal text is `chaserRoomVerdict`\'s own, not a paraphrase', () => {
         const run = createLevelRun({
-            levelSource: atlasLevelSource(), boot: { level: 16, x: 16, y: 16 }, roles: ROLES,
+            levelSource: atlasLevelSource(), boot: { level: 8, x: 16, y: 16 }, roles: ROLES,
         });
-        const verdict = run.chaserRoomVerdict(16);
-        const why = bodiesAt([sampleMovers(run)], 0, 16).why;
+        const verdict = run.chaserRoomVerdict(8);
+        const why = bodiesAt([sampleMovers(run)], 0, 8).why;
         expect(verdict.stepped).toBe(false);
         expect(why.endsWith(verdict.why)).toBe(true);
     });
@@ -1056,9 +1079,17 @@ describe('slice 9 — the WORLD-STATE layer', () => {
         expect(first.engine).toEqual([{ id: 'chest@32,48', effect: 'gone', stillThere: null }]);
     });
 
-    it('⛓ L37\'s burnable tree is GONE at tick 118, at the 2x2 box the level built', () => {
+    it('⛓ L37\'s burnable tree is GONE at tick 105, at the 2x2 box the level built', () => {
         const first = firstChange('r5-l37-burn');
-        expect(first.tick).toBe(118);
+        // 118 → 119 (fidelity SLOTS D4, game-witnessed by
+        // `slots-l24-burn-fencepost`): the update that enters at `goneAt - 1`
+        // is still blocked in the game, so the tree's geometry is asked at
+        // `ticksCompleted`, not `+ 1` — the world-state layer reads it a tick later.
+        // 119 → 105 (seedling-js-producer-checks-r1r6): the tape was re-derived
+        // 226 → 212 t once fidelity WATCHER D1 (84708dfa9e) made L37's text-less
+        // `watcher@104,264` silent, so the walk no longer steers around it and
+        // reaches the tree 14 ticks sooner. Re-recorded on the game (p4g).
+        expect(first.tick).toBe(105);
         expect(first.level).toBe(37);
         expect(first.got.changes.map((c) => [c.id, c.family, c.effect]))
             .toEqual([['burnabletree@128,192', 'burnedTrees', 'gone']]);
@@ -1427,21 +1458,41 @@ describe('group B — the attack window and the held afterimage', () => {
     /**
      * ⚠ AND THE SPEAR IS THE MODEL'S BOUND, NOT THE GAME'S TIMING. The game
      * tests on T+1/T+3/T+5; the ladder fires ONE, by a named decision
-     * (`SPEAR_HIT_TICKS_UNMODELLED`). The layer draws the hit test this run
+     * (`SPEAR_HIT_TICKS`). The layer draws the hit test this run
      * MADE, and the readout carries the reason the other two are absent — an
      * absence with no written cause reads as a room where nothing happened.
      */
-    it('⚠ a SPEAR press is ONE row, and the missing two are a NAMED model bound', () => {
+    // ⛓ planning-10's SPEARRECT flip (`spearGameTest` ON by default) models T+3 / T+5 — this row is the OFF control of the
+    //   old bound (ON every thrust carries two `repeat` rows; fidelitySpearRect pins them).
+    // ⛓ planning-10's SPEARRECT flip (`spearGameTest` ON by default): every thrust is THREE rows — the thrust (T+1) and
+    //   its `repeat` rows 2 and 4 (T+3, T+5), each on the thrust's own press tick — and the note says exactly that.
+    it('a SPEAR press is THREE rows with spearGameTest ON: the thrust, then repeats 2 and 4 on T+3 / T+5', () => {
         const presses = collectRun(tape('r4-walk-full'), levelSourceForTests).run.presses;
+        const thrusts = presses.filter((p) => !p.repeat);
+        expect(thrusts.length).toBeGreaterThan(0);
+        expect(thrusts.every((p) => p.weapon === 'spear' && p.fired === p.t + 1)).toBe(true);
+        for (const p of thrusts) {
+            const reps = presses.filter((r) => r.repeat && r.t === p.t);
+            expect(reps.map((r) => r.repeat), `thrust t${p.t}`).toEqual([2, 4]);
+            expect(reps.map((r) => r.fired), `thrust t${p.t}`).toEqual([p.t + 3, p.t + 5]);
+        }
+        expect(presses.length).toBe(thrusts.length * 3);
+        expect(SWING_WINDOW_NOTE.spear).toMatch(/a spear press fires 3 hit tests, on ticks T\+1, T\+3, T\+5/);
+        expect(SWING_WINDOW_NOTE.spear).toMatch(/the thrust's row, then two `repeat` rows/);
+    });
+
+    it('⚠ a SPEAR press is ONE row, and the missing two are a NAMED model bound (spearGameTest OFF)', () => {
+        const presses = withContactFidelity({ spearGameTest: false }, () => collectRun(tape('r4-walk-full'), levelSourceForTests).run.presses);
         expect(presses.length).toBeGreaterThan(0);
         expect(presses.every((p) => p.weapon === 'spear')).toBe(true);
         expect(presses.every((p) => p.fired === p.t + 1)).toBe(true);
         expect(new Set(presses.map((p) => p.t)).size).toBe(presses.length);
         // the readout says WHICH fact the absence is, and it says it in the
         // engine's own numbers rather than in a page-side paraphrase
-        expect(SPEAR_HIT_TICKS_UNMODELLED.ticks).toEqual([1, 3, 5]);
-        expect(SWING_WINDOW_NOTE.spear).toContain('1, 3, 5');
-        expect(SWING_WINDOW_NOTE.spear).toMatch(/bound on the\s+MODEL/);
+        expect(SPEAR_HIT_TICKS.ticks).toEqual([1, 3, 5]);
+        // ⛓ the note names the OFF bound together with its switch (planning-10's SPEARRECT flip).
+        expect(SWING_WINDOW_NOTE.spear).toMatch(/With `spearGameTest` OFF the model fires the first test only/);
+        expect(SWING_WINDOW_NOTE.spear).toMatch(/a bound on the MODEL, and the two extra rects are then absent/);
     });
 
     /**
@@ -1775,7 +1826,7 @@ describe('group B — the ceremony text channel', () => {
  *
  * ⛔ TRAP 383'S GATE. `watch.html`'s per-tick verdict feeds
  * `diffObservationStreams` a stream taken off the walk the page ALREADY made;
- * `verify-seedling-bot-differential.mjs` feeds it `runTapeToStream`. If those
+ * `check-seedling-bot-differential.mjs` feeds it `runTapeToStream`. If those
  * two ever stop being the same thing, the page would be comparing a different
  * subject and reporting it under the same word — so the equality is a ROW,
  * over a committed tape with a real level crossing in it.

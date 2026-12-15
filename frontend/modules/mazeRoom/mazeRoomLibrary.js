@@ -32,14 +32,41 @@ import {
     instantiateTileGridLibraryEntryForSpecs,
     instantiateAtlasEntryForSpecs,
     validateTileGridLibraryEntry,
+    tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { generateHazards } from '../shared/procgen/contentModules/hazardPathGen.js';
 import {
     generateConsumableTiles,
     consumableTilesActive,
 } from '../shared/procgen/contentModules/consumableTileGen.js';
 import { getPanelInstance } from './index.js';
+import { describeMazeAction } from './mazeKeys.js';
+import { drawMazeCompositeRegion } from './mazeCompositeMap.js';
+import {
+    mazeDisplayRegionOf, mazeLayoutGraph, mazeLocationTiles, mazeRegionExtent,
+} from './mazeRegionMapHooks.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
+import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
+import { mazeCapacityAt } from './mazeLocationCapacity.js';
+import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import {
+    MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
+} from './mazeContent.js';
+import { thingsDeserializer, thingsRegionCore, thingsSerializer } from './mazeThings.js';
+import { tileKindsDeserializer } from './mazeTileKinds.js';
+import {
+    HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
+} from './mazeHazardsGen.js';
+import { tileKindsRegionCore, tileKindsSerializer } from './mazeTileKindsGen.js';
+import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, mazeBiomeRegionParams, regionBiomeOf } from './mazeRegionBiomes.js';
+import { LOCATION_CAPACITY_KINDS } from '../procgenCore/locationCapacity.js';
+import {
+    DEFAULT_MAZE_PROCGEN_PARAMS,
+    renderMazeProcgenParams,
+    buildMazeLibraryRegionParams,
+    renderMazeLibraryProcgenParams,
+} from './mazeProcgenParams.js';
 
 /**
  * Content-module pass (registry `applyContentModules` hook): stamp tile-grid
@@ -57,18 +84,20 @@ import { getPanelInstance } from './index.js';
  *
  * @param {object} world - target world (must have width/height/tiles)
  * @param {object} opts
- * @param {object|null} opts.hazardOpts - { enabled, count?,
- *   maxConsecutiveFails?, wallOverlapAllowed? }; null/disabled = no-op
+ * Hazards come only from the world's hazard plan (⛓ HAZ-1/HAZ-2: its "what
+ *   exists" packs offer hazard kinds, `mazeHazardsGen.js`), placed under the
+ *   neutral law. There is no hazard option (⚖ Robert 2026-12-05 Q2: the old
+ *   `enableHazards` switch is gone, with no compatibility code; HAZ-3 removed its channel).
  * @param {object|null} opts.consumableTileOpts - { consumableCount?,
  *   manaCount?, manaAmount?, pool?, countPerTile? } (X1); null/inactive = no-op
  * @param {{next:()=>number}} rng
  */
 export function applyMazeContentModules(
     world,
-    { hazardOpts = null, consumableTileOpts = null } = {},
+    { consumableTileOpts = null } = {},
     rng,
 ) {
-    applyHazards(world, hazardOpts, rng);
+    applyHazards(world, rng);
     // X1 consumable tiles. Deliberately last and deliberately guarded by
     // consumableTilesActive: at the byte-inert defaults this returns
     // before touching `rng`, so the shared stream is identical to a
@@ -78,43 +107,15 @@ export function applyMazeContentModules(
     }
 }
 
-function applyHazards(world, hazardOpts, rng) {
-    if (!hazardOpts || !hazardOpts.enabled) return;
-    const count = Math.max(0, Math.floor(hazardOpts.count ?? 0));
-    if (count === 0) return;
-    // Keep hazards off entrance / exit / location tiles. Hazards don't
-    // statically block tiles (the player walks through them when the cycle
-    // phase allows), but a hazard whose path includes one of these "anchor"
-    // tiles would obscure them visually and create UX confusion — entrance is
-    // where the player spawns, exits route between regions, and locations hold
-    // the item sprite.
-    const reservedTiles = new Set();
-    if (world.entrance) {
-        reservedTiles.add(`${world.entrance.x},${world.entrance.y}`);
-    }
-    if (world.exits) {
-        for (const exit of world.exits.values()) {
-            if (typeof exit?.x === 'number' && typeof exit?.y === 'number') {
-                reservedTiles.add(`${exit.x},${exit.y}`);
-            }
-        }
-    }
-    // world.items is a Map<posKey, itemId>; each entry is a location tile.
-    // Reserve them all so hazards stay clear of pickups.
-    if (world.items) {
-        for (const key of world.items.keys()) {
-            reservedTiles.add(key);
-        }
-    }
-    const result = generateHazards(world, {
-        count,
-        maxConsecutiveFails: hazardOpts.maxConsecutiveFails ?? 10,
-        wallOverlapAllowed: !!hazardOpts.wallOverlapAllowed,
-        initialReservedTiles: reservedTiles,
-    }, rng);
-    if (result.hazards.length > 0) {
-        world.hazards = result.hazards.map((h) => ({ ...h, phase: 0 }));
-    }
+/**
+ * The hazard module: a world whose region core recorded a hazard PLAN (its "what exists" packs offer hazard shapes,
+ * `mazeHazardsGen.js`) places from the plan under the neutral law; the plan is removed. No plan: nothing, no draw.
+ */
+function applyHazards(world, rng) {
+    const plan = world[HAZARD_PLAN_FIELD] ?? null;
+    if (!plan) return;
+    delete world[HAZARD_PLAN_FIELD];
+    placePlannedHazards(world, plan, rng);
 }
 
 export const substrateRegistryEntry = Object.freeze({
@@ -132,11 +133,43 @@ export const substrateRegistryEntry = Object.freeze({
         'arbitrary_location_rules',
         'arbitrary_exit_rules',
     ]),
-    deserializeWorld: tileGridDeserializer,
+    // ⛓ CONTENT SETS S2 — the engine's deserializer, then the region's `things` copied back (`mazeThings.js`):
+    // the engine copies named fields, so it would drop them.
+    // ⛓ CONTENT SETS TILE-3 — and its placed tile kinds (`mazeTileKinds.js`), which the engine drops the same way.
+    deserializeWorld: tileKindsDeserializer(thingsDeserializer(tileGridDeserializer)),
+
+    /**
+     * ⛓⛓ CONCEPT LIBRARY T1 — **WHAT THE MAZE REALISES** (`mazeConcepts.js`;
+     * the contract is `procgenCore/concepts.js`). `sword`/`swim` are pickups
+     * (`mechanic`); `guardian`/`water` are `skin` gates — a planned rule that
+     * is exactly `Has(sword)` / `Has(swim)`, in a world that names the concept
+     * (`params.concepts`), is placed as a `guardian_gate_<n>` / `water_gate_<n>`
+     * over the same rule gate, and painted as the concept.
+     */
+    //
+    // ⛔ NO `libraryItems` for the concept items (T1, measured): top-down GRANTS
+    // every in-mix substrate's `libraryItems` as free starting items
+    // (`topDownSteps.grantedLibraryItems`), so declaring them here moved the two
+    // shipped top-down presets' bytes with no concept named. A world that NAMES
+    // an item concept gets its rows in its item library instead
+    // (`presetRun.mergedItemLib`), which is inert for a concept-less world.
+    conceptRealisations: MAZE_CONCEPT_REALISATIONS,
+    // ⛓ CONTENT SETS C0 — the EDIT half of every feature concept (`procgenCore/featureConcepts.js`): payload fields,
+    // the engine primitive named, link role, and the editor slots a later slice fills (`mazeFeatureEditHalf.js`;
+    // the contract `procgenCore/editHalf.js`). Editor-facing only: the planner reads `conceptRealisations` above.
+    featureRealisations: MAZE_FEATURE_REALISATIONS,
+    // ⛓ CONTENT SETS R2 — the NAMES, colours and symbols of those realisations
+    // come from content packs: this default pack (`frontend/packs/maze/`) is in
+    // every world's stack, and a later pack that fills a role wins. The roles say
+    // what a pack concept must supply; `mazeContent.js` reads them in a
+    // PRESENTATION PASS after the engine returns (the build hooks below), so the
+    // engine — in the Seedling derived-rule table's closure — stays logic only.
+    defaultContentPack: MAZE_DEFAULT_CONTENT_PACK,
+    contentRoles: MAZE_CONTENT_ROLES,
 
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE ROOM-EDITOR DECLARATION**
-     * (`NewDocs/plans/editor-integration.md` §3.2). The maze's room editor is
+     * (the editor-integration plan §3.2). The maze's room editor is
      * not a panel: it is `lab.html`'s SET arm, hosted in `procgenLabPanel`.
      * `regionEditors.getRegionEditor('maze')` binds
      * `procgenLabPanel/labRoomEditor` to this page and arm, and the whole
@@ -154,6 +187,63 @@ export const substrateRegistryEntry = Object.freeze({
      * so the two are separate fields on purpose.
      */
     roomEditor: Object.freeze({ kind: 'lab', page: 'maze', arm: 'set' }),
+
+    /**
+     * ⛓⛓⛓ APWORLD EDITOR HUB H4b — **THE DOCUMENT ⇄ ROOM ROUND TRIP.**
+     * `roomEditor` says WHICH editor opens a room; this says what that editor
+     * wants handed IN when the room comes out of a `rules.json` document, and
+     * how to read its save back into one. The hub
+     * (`apworldEditor/regionRoundTrip.js`) resolves it through the registry and
+     * imports no substrate module — the `compositeMap` precedent, and the same
+     * ⚖ behind it.
+     *
+     * ⛔ **DATA, like the other two.** The implementation lives in
+     * `mazeRegionRoundTrip.js` beside its imports (the engine, the serializer,
+     * the library capture path, the compiler), so this file stays
+     * `loadable: true` in the generated matrix.
+     */
+    regionRoundTrip: mazeRegionRoundTrip,
+
+    /**
+     * ⛓⛓⛓ APWORLD EDITOR HUB H3 — **THE COMPOSITE-MAP DECLARATION**
+     * (⚖ user 2026-09-04: *"each substrate declares whether it supports map
+     * rendering, and has a way to call the renderer. I don't want to hardcode
+     * support for map rendering for specific substrates."*).
+     *
+     * `drawRegion(ctx, region, {offX, offY, regionSize, tilePx, colors})` paints
+     * ONE cell of the composite grid. The shared renderer
+     * (`procgenCore/compositeMapRenderer.js`) draws the grid, the connection
+     * lines, the stub cells and the selection, and resolves each region's
+     * painter THROUGH THIS SLOT — it names no substrate. Absent ⇒ the region
+     * gets the generic box labelled with its own substrate id.
+     *
+     * ⛔ **DATA, like `roomEditor`**, and for the same reason: this file is
+     * `loadable: true` in the generated capability matrix, so the painter lives
+     * in `mazeCompositeMap.js` and takes `ctx` as a parameter. Nothing here
+     * touches a DOM at module load.
+     *
+     * ⛓ region-map-maze-hooks — the Region Map's DATA hooks, as Seedling declares them (`mazeRegionMapHooks.js`, pure,
+     * reading the sidecar's JSON payload): `regionExtent` (the level's `width` × `height`), `locationTiles` (each
+     * item's `locationName` at its tile, each rope's event at its rope), `displayRegionOf` (a sub-region folds onto
+     * its level: `atlas_region`, else the sidecar's `shared_world`; ⚖ "Fold, no dimming", 2026-11-27T17:24:33.938Z)
+     * and `layoutGraph` (the exits, with the side each door is on). No `remoteLocationTiles`: a maze location is
+     * always a tile of its own level's payload.
+     */
+    compositeMap: Object.freeze({
+        drawRegion: drawMazeCompositeRegion,
+        regionExtent: mazeRegionExtent,
+        locationTiles: mazeLocationTiles,
+        displayRegionOf: mazeDisplayRegionOf,
+        layoutGraph: mazeLayoutGraph,
+    }),
+
+    // Action labelling (Q-a A8). How the maze says one shared actionQueue
+    // entry out loud — `move E`, `wait`, `check Sword Room`. The ONE owner of
+    // this wording: the panel's icon-row tooltips, loops' blockAnnotations and
+    // a cross-substrate queue viewer all read it rather than each carrying a
+    // copy. The `×n` suffix for a run-length folded entry is the CALLER's.
+    // Lives in mazeKeys.js so this file stays DOM-free and panel-free.
+    describeAction: (entry) => describeMazeAction(entry),
 
     // Runtime — playback. Returns the live panel's controller so the
     // bot can drive the visualizer directly. null when no panel mounted.
@@ -191,11 +281,38 @@ export const substrateRegistryEntry = Object.freeze({
     }),
 
     // Build-time adapters
-    generateRegionCore: spatialCore,
+    // ⛓ CONTENT SETS R2 — the engine, then `mazeContent.js`'s presentation pass
+    // (concept rows' looks from `params.contentSet`).
+    // ⛓ CONTENT SETS S2 — and the region's THING recorded on the world, with no position yet (`mazeThings.js`).
+    // ⛓ CONTENT SETS GEN-1 — OUTERMOST: a region biome (`mazeRegionBiomes.js`) hands the engine its base and records
+    //   the tile kinds to place (`mazeTileKindsGen.js`); any other biome passes through untouched.
+    // ⛓ CONTENT SETS HAZ-1 — OUTERMOST: a region whose "what exists" packs offer hazard kinds records the hazard plan
+    //   the content-module pass places from (`mazeHazardsGen.js`); any other region passes through untouched.
+    generateRegionCore: hazardsRegionCore(
+        tileKindsRegionCore(thingsRegionCore(presentingRegionCore(spatialCore))), DEFAULT_MAZE_PROCGEN_PARAMS),
     placeFromItems: itemBasedPlacer,
-    placeFromRules: ruleGatePlacer,
+    placeFromRules: presentingPlaceFromRules(ruleGatePlacer),
     extractPathsAndObstacles: tileGridPathExtractor,
-    serializeWorld: tileGridSerializer,
+    // ⛓ CONTENT SETS S2 — the engine's serializer, then each thing given a free floor cell and written as `things`.
+    // ⛓ CONTENT SETS GEN-1 — OUTERMOST: with a plan, the kinds placed under the law after the things are seated.
+    serializeWorld: tileKindsSerializer(thingsSerializer(tileGridSerializer)),
+    // ⛓ PRESET SIDECARS D0 — what `serializeWorld` writes, declared beside the
+    // serializer itself (`mazeSerializer.js`); `text_adventure` carries the
+    // same object, and `check-sidecar-fields.mjs` holds the corpus to it.
+    sidecarFields: TILE_GRID_SIDECAR_FIELDS,
+    // ⛓ PRESET SIDECARS V0 — where the payload carries its AP names, so the
+    // hub's validity report (`apworldEditor/sidecarIssues.js`) can hold them to
+    // the document's region without naming this substrate. The exit list is
+    // the engine's re-attached one; the atlas projection may DROP a colliding
+    // crossing by name (`exit_tile_collision`), which the report then shows.
+    apLocationNamesOf: tileGridApLocationNames,
+    apExitNamesOf: tileGridApExitNames,
+    // ⛓ APWORLD SUBSTRATE CHANGE C2 — how many locations a room holds at a
+    // size (`mazeLocationCapacity.js`): an OPEN room's floor, of which the
+    // gated ones may take the percolation share; `null` for a walled room.
+    // The realiser sizes a room once from it and the Initialise form prints
+    // the grown size (`procgenCore/locationCapacity.js`).
+    locationCapacity: Object.freeze({ kind: LOCATION_CAPACITY_KINDS.TILES, capacityAt: mazeCapacityAt }),
 
     // Content-module pass (hazards). The generic engine calls this after the
     // base region build at both build sites; substrates that don't declare it
@@ -232,9 +349,32 @@ export const substrateRegistryEntry = Object.freeze({
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
+    // ⛓ APWORLD SUBSTRATE CHANGE R6 — the hook's openings refusal, asked before
+    //   it runs (the hub's library picker disables the entry in these words).
+    libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, { substrate: 'maze' }),
     validateLibraryEntry: (entry) => validateTileGridLibraryEntry(entry, {
         deserialize: tileGridDeserializer,
     }),
+
+    // --- Procgen Pipeline integration (mazeProcgenParams.js) ---
+    // The panel defaults, the hazard controls, and the regionParams + controls
+    // a SELECTED maze library entry reads (the two connection-strictness flags
+    // above).
+    defaultProcgenParams: DEFAULT_MAZE_PROCGEN_PARAMS,
+    renderProcgenParams: renderMazeProcgenParams,
+    buildLibraryRegionParams: buildMazeLibraryRegionParams,
+    // ⛓ CONTENT SETS GEN-1 (⚖ Robert 2026-11-22: "controlled by the biome, and the generation settings"; Q8 "A per-room
+    //   mix") — the world's maze biome (one id or a weighted list) and the tile numbers, each in regionParams ONLY when
+    //   not the default (refused by name at settings time); `regionBiomeOf` is the pipeline's hook for a region whose
+    //   spec names no biome (the mix picked by hash of the seed and the region id, no rng draw).
+    // ⛓ CONTENT SETS HAZ-1 — and the hazard numbers (`hazards`) the same way: only when the world names a pack under
+    //   "what exists" and a number is not the default (`mazeHazardsGen.hazardRegionParams`).
+    buildRegionParams: (args) => ({ ...mazeBiomeRegionParams(args), ...hazardRegionParams(args, DEFAULT_MAZE_PROCGEN_PARAMS) }),
+    regionBiomeOf,
+    // The regionParams keys the drivers record in `procgen_metadata[p]` (`worldContent.recordedContentOf`); the mix's
+    // seed with it, so a rebuilt world (an append) picks every room as before.
+    recordedRegionParams: Object.freeze([MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, HAZARDS_KEY]),
+    renderLibraryProcgenParams: renderMazeLibraryProcgenParams,
 
     // --- Region-atlas content-source hook (region-atlas Phase 6) ---
     // The THIRD capture contract: an atlas entry is a piece of a real game map,

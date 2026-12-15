@@ -4,7 +4,7 @@
  * APPROACH.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 6c. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §16.7 item 2, with §14.9's
+ * the R6 kickoff §16.7 item 2, with §14.9's
  * clock and §8.7's mechanism, modelled in `endingChain.stepFinalDoor`.
  *
  * ── WHAT THE WINDOW DOES ──────────────────────────────────────────────
@@ -102,20 +102,22 @@
  *
  * Usage:
  *   node scripts/procgen/plan-seedling-r6-wdoor.mjs [--write]
+ *   node scripts/procgen/plan-seedling-r6-wdoor.mjs --check   # the committed fixtures are byte-identical
  */
 
-import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { emitFixtures } from './producerFixtureBytes.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 const WRITE = process.argv.includes('--write');
+const CHECK = process.argv.includes('--check');
 
 const { createLevelRun } = await import(join(MODULE, 'levelRun.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
@@ -414,12 +416,10 @@ if (checks.some((k) => !k.ok)) {
     process.exit(1);
 }
 
-if (WRITE) {
-    for (const t of [tape, control]) {
-        const path = join(MODULE, 'fixtures', 'tapes', `${t.name}.json`);
-        writeFileSync(path, `${serializeTape(t)}\n`);
-        console.log(`wrote ${path}`);
-    }
-} else {
+const outputs = [tape, control].map((t) => {
+    const path = join(MODULE, 'fixtures', 'tapes', `${t.name}.json`);
+    return { path, text: `${serializeTape(t)}\n` };
+});
+if (!emitFixtures(outputs, { write: WRITE, check: CHECK })) {
     console.log('\n(dry run — pass --write to emit the tapes)');
 }

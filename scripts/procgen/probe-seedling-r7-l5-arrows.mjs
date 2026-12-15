@@ -2,7 +2,7 @@
 /**
  * probe-seedling-r7-l5-arrows — CAN THE SWORD BE REACHED AT ALL? R7 slice 6.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §4 slice 6 (the
+ * Brief: the R7 kickoff §4 slice 6 (the
  * first honest segments, sphere 0). Order:
  * `frontend/modules/flashPanel/atlases/seedling-sphere-order.json` (0.1 is
  * `Level 010 - Sword`).
@@ -100,7 +100,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-r7-l5-arrows.mjs', kind: 'windows' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
@@ -180,7 +180,7 @@ const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
 
 /**
  * One tape on real-GPU Windows Chrome, staged where `py.exe` can see it.
- * The same shape `verify-seedling-bot-differential.mjs` uses — the driver
+ * The same shape `check-seedling-bot-differential.mjs` uses — the driver
  * stays dumb, every decision stays here.
  */
 function replayOnWindows(name, tapeObj, deadlineSec) {

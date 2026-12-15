@@ -139,22 +139,24 @@
 import {
     DASH_DISPLACEMENT, ORDINARY_SWING_PERIOD, SLASH_DASH_FORCE, SLASH_SCALE_NORMAL,
     slashPressForecast,
-} from './combatVerbs.js';
-import {
     DEFAULT_FRICTION, MOVE_SPEEDS, WALK_SPEED, applyFriction, applyInput,
     knockbackImpulse,
-} from './playerPhysicsV1.js';
-import { plannerContactFree } from './combat.js';
-import { chaseEnvelope } from './encounters.js';
-import { KILL_ARM_POLICY, MODELLED_KILL_ARMS } from './enemyDamage.js';
-import {
+    plannerContactFree,
+    KILL_ARM_POLICY, killArmModelled,
     SLASH_HIT_TICKS, distanceRectPoint, slashReachFor, slashRect,
-} from './presses.js';
-import { rectsOverlap } from './levelWorld.js';
-// ⛓ R9 slice 12e‴ (⚖ ruling 53): the talk radius, from the module that
-// transcribed it. Two spellings of 24 would be two rules
-// ([[feedback_two_cost_models_must_agree]]).
-import { TALK_RANGE } from './endingChain.js';
+    rectsOverlap,
+    // ⛓ R9 slice 12e‴ (⚖ ruling 53): the talk radius, from the module that
+    // transcribed it. Two spellings of 24 would be two rules
+    // ([[feedback_two_cost_models_must_agree]]).
+    TALK_RANGE,
+    // ⛓ fidelity L74LEG624 D3: the contact switches, through the door (`STRIKE_IFRAME_LAPSE`).
+    CONTACT_FIDELITY,
+} from './solverView.js';
+// ⛓ hammer-phase STRIKE-SLOT: the stood-down count (`slotIsBlade`; a family file).
+import { STRIKE_SLOT_COUNTS } from './strikeSlot.js';
+// ⛓ hammer-phase SPEAR-ARM: the swallowed-aim count (a geometry policy's; a family file).
+import { SPEAR_ARM_COUNTS } from './spearArm.js';
+import { chaseEnvelope } from './encounters.js';
 
 export class StrikePolicyError extends Error {
     constructor(message) { super(message); this.name = 'StrikePolicyError'; }
@@ -162,6 +164,89 @@ export class StrikePolicyError extends Error {
 const fail = (m) => { throw new StrikePolicyError(m); };
 
 /** What a tick's decision can be. */
+/**
+ * ⛓ fidelity FROZENPRESS D1 — the freeze guard's counts (`decide`'s `freeze`): `stoodDown` every tick the policy was
+ * asked on a refused tick; `dropped` the ones that withheld an owed press or a scheduled one. Reset by the reader.
+ */
+export const FROZEN_PRESS_COUNTS = { stoodDown: 0, dropped: 0 };
+/** ⛓ fidelity CEREMONY126 D1 — the aims, presses and scheduled presses `ceremonyGuard` withheld. Reset by the reader. */
+export const CEREMONY_PRESS_COUNTS = { aim: 0, press: 0, planned: 0 };
+/** ⛓ fidelity CEREMONYEXACT D1 — the exact guard's asks: `stepped` (a pickup within reach), `cleared` (no ceremony). */
+export const CEREMONY_EXACT_COUNTS = { stepped: 0, cleared: 0 };
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE OPP-DASH-DEFERS — **A BODY-GATED PRESS THAT WOULD DASH IS REFUSED BY THE RUN'S OWN SLASH
+ * STATE, WHOEVER PRESSED LAST** (`OPP_DASH_DEFERS`, OFF; `SEEDLING_OPP_DASH_DEFERS=1`, `withOppDashDefers`).
+ *
+ * ⛔ MEASURED (`CC/docs/cloud-reports/seedling-hammer-opp-dash-defers.md` § 3): with `allowDash` false (every dashless
+ * pass) `decide`'s dash refusal asks `lastPressAt` — THIS policy's own previous press — and nothing else, because
+ * `forecast` is built only under `allowDash`. A press of another verb (the press kill's own `PRESS`) is invisible to
+ * it, so the opportunistic aim after a kill's press is offered, and its press lands inside `set slashing`'s
+ * double-tap window and DASHES (`Player.as:779` has no `!slashing` term). Leg `level_40__r48c54 <- in_L39_144_0 ~>
+ * level_40__r26c13 -> … flag 12`: the kill pressed at t719, OPP aimed at t722 and pressed at t723 → vy 0.8 → 2.55.
+ * The policy's own docblock promises the opposite (*"at `allowDash: false` … the refusal below already forbids every
+ * press that could dash"*).
+ *
+ * ⇒ ON, when the caller supplied the slash state (the drive's `run.progress('slashInfo')`, the preview's own threaded
+ * state — ⚖ 30(c) holds because both already pass it), a candidate press is also asked of `slashPressForecast` at
+ * `tick + 1`, the same question the `allowDash: true` arm asks: an outcome of `dash` is refused, the walk keeps its
+ * keys. Only the REFUSAL reads it; the scan's rect stays the plain swing's (a refused press swings no rect).
+ */
+export const OPP_DASH_DEFERS = { enabled: globalThis.process?.env?.SEEDLING_OPP_DASH_DEFERS === '1' };
+/**
+ * The switch's instrument, counted OFF and ON: `asked` aims with a body chosen that the own-press rule let through
+ * with a slash state to ask, `inWindow` of them whose press would dash, `deferred` the ones refused (ON only).
+ */
+export const OPP_DASH_DEFERS_COUNTS = { asked: 0, inWindow: 0, deferred: 0 };
+/** `{tick, targets, enabled, why}` per in-window aim, for a census (inert while `null`). */
+export const OPP_DASH_DEFERS_TRACE = { sink: null };
+
+/** Run `fn` with `OPP_DASH_DEFERS` set to `enabled`, restoring the previous value. */
+export function withOppDashDefers(enabled, fn) {
+    const was = OPP_DASH_DEFERS.enabled;
+    OPP_DASH_DEFERS.enabled = enabled === true;
+    const restore = () => { OPP_DASH_DEFERS.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * OPP-DASH-DEFERS — would the press an aim at `tick` earns DASH, by the caller's slash state? `null` when it would
+ * not, when no slash state was supplied, or with the switch OFF (counted all the same); else `{why}`.
+ */
+function pressDashesByRunSlash(slash, state, tick, chosen) {
+    if (chosen.length === 0 || !slash?.state || !slash?.gate) return null;
+    OPP_DASH_DEFERS_COUNTS.asked += 1;
+    const f = slashPressForecast(slash, { tick, ticksAhead: 1, direction: state.direction ?? 0 });
+    if (f.outcome !== 'dash') return null;
+    OPP_DASH_DEFERS_COUNTS.inWindow += 1;
+    OPP_DASH_DEFERS_TRACE.sink?.({ tick, targets: chosen.map((c) => c.id), enabled: OPP_DASH_DEFERS.enabled,
+        why: f.why });
+    if (!OPP_DASH_DEFERS.enabled) return null;
+    OPP_DASH_DEFERS_COUNTS.deferred += 1;
+    return { why: `a press at tick ${f.at} WOULD DASH by the run's slash state (${f.why}) — a press of another `
+        + 'verb is inside the double-tap window, which this policy\'s own `lastPressAt` cannot see. `allowDash` is '
+        + 'false, so no press may dash at all and this one is refused (OPP_DASH_DEFERS).' };
+}
+
+/**
+ * ⛓ fidelity FROZENPRESS D1 — **THE OPTIONS A RUN-SIDE `decide` IS ASKED WITH**: the run's slash state, and with
+ * `CONTACT_FIDELITY.frozenPressForecast` ON the run's `freezeForecast` (`levelRun.freezeForecastNow`: will the next
+ * tick's input be refused). OFF: `{ slash }`, the object every caller built before — byte-identical. The preview
+ * (`solverBot.previewWalk`) steps no blast and passes its own threaded slash state, so it is not a caller.
+ */
+export function strikeDecideOpts(run) {
+    const slash = run.progress('slashInfo');
+    return CONTACT_FIDELITY.frozenPressForecast ? { slash, freeze: run.progress('freezeForecast') } : { slash };
+}
+
 export const STRIKE_NONE = 'none';
 export const STRIKE_AIM = 'aim';
 export const STRIKE_PRESS = 'press';
@@ -192,7 +277,7 @@ export const STRIKE_PRESS = 'press';
  */
 export function armIsModelled(body) {
     if (body.as3 === 'Enemy') {
-        return MODELLED_KILL_ARMS.includes(body.enemyClass);
+        return killArmModelled(body.enemyClass);
     }
     return KILL_ARM_POLICY[body.as3]?.policy === 'modelled';
 }
@@ -229,7 +314,32 @@ function armRefusalWhy(body) {
  */
 export function strikeCandidates(player, bodies, {
     facingToward, owed, tick, scale = SLASH_SCALE_NORMAL, direction = null,
+    /**
+     * ⛓⛓⛓ seedling-fidelity-bulb D3 — `(body, player) => null | {why}`: a body this press must NOT kill (a Bulb whose
+     * lava would cut the segment's corridor, `bulbPlacement.dropKillVetoFor`). A candidate whose swing rect would
+     * cover a vetoed body is rejected with the veto's reason — the slash hits EVERY body in its rect. `null` (every
+     * caller before this slice) asks nothing.
+     */
+    vetoBody = null,
+    /**
+     * ⛓ fidelity L74LEG624 D3 — the ticks from the READING's tick to the PRESS: 1 for an aim (the press is the next
+     * tick), 0 for a press taken on this tick (the planned press). Read only by `CONTACT_FIDELITY.strikeIframeLapse`.
+     */
+    pressAhead = 1,
+    /**
+     * ⛓ seedling-fidelity LAPSECOST D1 — the WALK's permission to admit a body inside its i-frame (`true`: the
+     * switch decides, as before). `false` asks the pre-lapse question even with `CONTACT_FIDELITY.strikeIframeLapse`
+     * ON: the narrow policy `solverBot`'s walk falls back to when its lapse-admitting corridor probes dangerous
+     * (`LAPSE_NARROW_RETRY`). OFF the switch, inert.
+     */
+    iframeLapse: lapseAllowed = true,
+    /**
+     * ⛓ hammer-phase SPEAR-ARM — the press's own geometry when it is not the sword's (`spearArm.spearStrikeGeometry`:
+     * `{rect(x, y, facing), touches(rect, box), reach}`). `null` (every sword caller): `slashRect` / `slashReachFor`.
+     */
+    geometry = null,
 }) {
+    const lapseOn = CONTACT_FIDELITY.strikeIframeLapse && lapseAllowed !== false;
     /**
      * ⛓⛓⛓ R9 SLICE 12c — **THE SCAN ASKS WITH THE RECT THE PRESS WILL SWING.**
      *
@@ -246,7 +356,7 @@ export function strikeCandidates(player, bodies, {
      * roster-wide default (⚖ ruling 42) — asks exactly the question it asked
      * before this parameter existed.
      */
-    const reachLimit = slashReachFor(scale);
+    const reachLimit = geometry ? geometry.reach : slashReachFor(scale);
     const chosen = [];
     const rejected = [];
     for (const b of bodies) {
@@ -265,12 +375,24 @@ export function strikeCandidates(player, bodies, {
         // body inside 16 px that the rect does not cover is not a candidate —
         // and at the corners the two disagree by up to the box's half-diagonal.
         const facing = direction ?? facingToward(player, b.rect);
-        if (!rectsOverlap(slashRect(player.x, player.y, facing, scale), b.rect)) {
+        if (geometry ? !geometry.touches(geometry.rect(player.x, player.y, facing), b.rect)
+            : !rectsOverlap(slashRect(player.x, player.y, facing, scale), b.rect)) {
             rejected.push({ id: b.id, why: `in reach (${reach.toFixed(3)}) but the `
-                + `slash rect facing ${facing} does not cover it` });
+                + `${geometry ? `${geometry.weapon} thrust` : 'slash'} rect facing ${facing} does not cover it` });
             continue;
         }
-        if (b.hitsTimer > 0) {
+        // ⛓ fidelity L74LEG624 D3 (`STRIKE_IFRAME_LAPSE`): the gate is each TEST tick's, so a press whose window
+        // reaches the lapse is admitted; OFF, the press tick's reading refuses it, as before. ON, a body in its death
+        // (`spent`, `Enemy.hit`'s `hits < hitsMax`) is refused first: no test of any window lands on it, and the
+        // forecast drains its frozen i-frame where the drive's body has left `strikeBodies` (leg 624, t114).
+        if (b.spent && lapseOn) {
+            rejected.push({ id: b.id, why: '`hits` has reached `hitsMax` (the body is in its death) — `Enemy.hit` '
+                + 'refuses every test' });
+            continue;
+        }
+        const lapse = (b.hitsTimer > 0 && lapseOn)
+            ? iframeLapse(b.hitsTimer, tick, pressAhead) : null;
+        if (b.hitsTimer > 0 && !lapse) {
             rejected.push({ id: b.id, why: `hitsTimer ${b.hitsTimer} — \`Enemy.hit\` `
                 + 'refuses while it is up' });
             continue;
@@ -288,13 +410,45 @@ export function strikeCandidates(player, bodies, {
                 + 'landed yet, so `hitsTimer` reading 0 is not an invitation' });
             continue;
         }
+        if (vetoBody) {
+            const v = vetoedInRect(player, bodies, facing, scale, vetoBody,
+                { pressAhead, iframeLapse: lapseAllowed, ...(geometry ? { geometry } : {}) });
+            if (v) {
+                rejected.push({ id: b.id, why: `the swing facing ${facing} would kill ${v.id}: ${v.why}`, veto: v });
+                continue;
+            }
+        }
         chosen.push({ id: b.id, as3: b.as3, enemyClass: b.enemyClass, reach,
-            direction: facing, rect: b.rect });
+            direction: facing, rect: b.rect, ...(lapse ? { iframeLapse: lapse } : {}) });
     }
     // NEAREST first, ties broken by id so the order is total and reproducible
     // on both sides of the preview/drive equality.
     chosen.sort((a, b) => (a.reach - b.reach) || (a.id < b.id ? -1 : 1));
     return { chosen, rejected };
+}
+
+/**
+ * ⛓ seedling-fidelity-bulb D3 — the first body a press facing `direction` would reach AND the veto refuses, with the
+ * veto's reason; null when none. `Player.slash`'s own two gates (the rect, then the reach), and `Enemy.hit`'s
+ * i-frame gate (a body inside its i-frame takes nothing, so its death is not this press's).
+ */
+export function vetoedInRect(player, bodies, direction, scale, vetoBody, { pressAhead = 1, iframeLapse: lapseAllowed = true,
+    geometry = null } = {}) {
+    if (!vetoBody) return null;
+    const r = geometry ? geometry.rect(player.x, player.y, direction) : slashRect(player.x, player.y, direction, scale);
+    const reachLimit = geometry ? geometry.reach : slashReachFor(scale);
+    for (const o of bodies) {
+        if (geometry ? !geometry.touches(r, o.rect) : !rectsOverlap(r, o.rect)) continue;
+        if (distanceRectPoint(player.x, player.y, o.rect) > reachLimit) continue;
+        // ⛓ fidelity L74LEG624 D3: ON, a body whose i-frame lapses anywhere inside the window may take the hit, so it
+        // is asked — with no spare test: the veto is the conservative reading, the opposite end of the admission's.
+        if ((o.hitsTimer ?? 0) > 0
+            && !(CONTACT_FIDELITY.strikeIframeLapse && lapseAllowed !== false
+                && iframeLapse(o.hitsTimer, 0, pressAhead, 0))) continue;
+        const v = vetoBody(o, player);
+        if (v) return { id: o.id, ...v };
+    }
+    return null;
 }
 
 /**
@@ -330,6 +484,46 @@ export const CONTACT_READING_LAG = 1;
  */
 export function projectedHitsTimer(hitsTimer, offset) {
     return (hitsTimer ?? 0) - (CONTACT_READING_LAG + 1 + offset);
+}
+
+/**
+ * ⛓ fidelity L74LEG624 D3 — **ONE SPARE TEST.** A press admitted on the window's LAST test at the fastest drain is a
+ * press with nothing in hand: measured on L6 (R9 slice 12b's equality room, `bob@112,48`), an aim at reading 7 pressed
+ * at t37, the body's timer still read 1 at the last test, the press landed nothing, the bob's contact billed at t43 and
+ * the preview/drive key equality parted. One spare test (an aim admits a reading ≤ 6) restores both rows; the L74
+ * witnesses (readings 5 and 4) are inside it.
+ */
+export const IFRAME_LAPSE_SPARE_TESTS = 1;
+
+/**
+ * ⛓⛓⛓ fidelity L74LEG624 D3 (`CONTACT_FIDELITY.strikeIframeLapse`) — **DOES THIS PRESS'S WINDOW REACH THE LAPSE?**
+ *
+ * `Enemy.hit`'s `hitsTimer > 0` gate is asked on every TEST tick, `T+1 … T+SLASH_HIT_TICKS` after the press at `T`,
+ * not on the press tick. The reading is `CONTACT_READING_LAG` old and the press is `pressAhead` ticks after the
+ * decision, so the test at `T+i` reads `projectedHitsTimer(hitsTimer, pressAhead + i - 1)` — derived from the same
+ * two lags as the dash's projection, not measured off a fixture. The press can damage iff a test reads ≤ 0; it is
+ * ADMITTED iff one does with `IFRAME_LAPSE_SPARE_TESTS` tests still to run after it.
+ *
+ * ⛓ Measured: L74 leg 624 (`tape-l74-624-press84`/`-press85`, hammer C4): the body's i-frame from its t57 hit lapses at
+ * t87 (the reading 4 at t84's decision); an aim at t83 (reading 5) or t84 (reading 4) presses at t84/t85, and its
+ * test lands at t87 — `firstTick` below — killing `lavarunner@208,96` before its contact, game and model at 0 px.
+ *
+ * ⚠ THE FASTEST DRAIN, as `projectedHitsTimer` says: a timer frozen off screen lapses later, so an admitted press
+ * may land nothing. That costs the swing (and the `ORDINARY_SWING_PERIOD` after it), never a hit the model bills
+ * wrongly — the run's own `Enemy.hit` arm still gates each test.
+ *
+ * @param {number} spare  tests that must remain after the first landing one (`IFRAME_LAPSE_SPARE_TESTS`; the veto
+ *   passes 0 — a body that MIGHT die is vetoed).
+ * @returns {?{hitsTimer: number, firstTest: number, firstTick: number}} null when no test of the window reaches it.
+ *   `firstTest` is `i` (1-based) of the first test reading ≤ 0; `firstTick` is that test's tick, from `tick`.
+ */
+export function iframeLapse(hitsTimer, tick, pressAhead = 1, spare = IFRAME_LAPSE_SPARE_TESTS) {
+    for (let i = 1; i <= SLASH_HIT_TICKS - spare; i += 1) {
+        if (projectedHitsTimer(hitsTimer, pressAhead + i - 1) <= 0) {
+            return { hitsTimer, firstTest: i, firstTick: tick + pressAhead + i };
+        }
+    }
+    return null;
 }
 
 /**
@@ -669,18 +863,22 @@ export function oneTickTravelBound(vx = 0, vy = 0) {
  * radius) or `null`.
  *
  * @param {object} state       the player, `{x, y, vx, vy}`
- * @param {object[]} circles   `[{id, tag, ex, ey}]` — `run.talkCircles`
+ * @param {object[]} circles   `[{id, tag, ex, ey, talkRange?}]` — `run.talkCircles`
  * @param {number} aheadTicks  how many ticks until the RELEASE (1 for a press
  *   decided now, 2 for an aim whose press lands next tick)
  */
 export function talkGuard(state, circles, aheadTicks = 1) {
     if (!circles || circles.length === 0) return null;
-    const reach = TALK_RANGE + aheadTicks * oneTickTravelBound(state.vx ?? 0, state.vy ?? 0);
+    const travel = aheadTicks * oneTickTravelBound(state.vx ?? 0, state.vy ?? 0);
     let worst = null;
     for (const c of circles) {
+        // ⛓ fidelity DASHSTEP: a circle's own radius (`run.talkCircles`' `talkRange`, set only under
+        // `CONTACT_FIDELITY.statueTalkRange`), else the NPC default.
+        const reach = (c.talkRange ?? TALK_RANGE) + travel;
         const d = Math.hypot(c.ex - state.x, c.ey - state.y);
         if (d <= reach && (worst === null || d < worst.distance)) {
-            worst = { id: c.id, tag: c.tag, distance: d, guardRadius: reach, aheadTicks };
+            worst = { id: c.id, tag: c.tag, distance: d, guardRadius: reach, aheadTicks,
+                ...(c.talkRange !== undefined ? { talkRange: c.talkRange } : {}) };
         }
     }
     return worst;
@@ -690,17 +888,97 @@ export function talkGuard(state, circles, aheadTicks = 1) {
 function talkWhy(g, pressTick) {
     return `a \`primary\` press at tick ${pressTick} would be RELEASED inside `
         + `\`${g.id}\`'s talk range — ${g.distance.toFixed(2)} px from it, guard radius `
-        + `${g.guardRadius.toFixed(2)} (talkRange ${TALK_RANGE} + ${g.aheadTicks} tick(s) of `
+        + `${g.guardRadius.toFixed(2)} (talkRange ${g.talkRange ?? TALK_RANGE} + ${g.aheadTicks} tick(s) of `
         + 'travel). `NPCs/NPC.as:191` reads the SWORD key as the talk key, so the release '
         + 'would open the dialogue and freeze the player until its pages run out (⚖ ruling '
         + '53). The press is refused, not priced — re-time it or route around the circle.';
 }
 
+/**
+ * ⛓ fidelity CEREMONY126 D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **WOULD A PICKUP'S CEREMONY START ON THE TICK
+ * THIS PRESS'S THRUST FIRES?** The thrust a press schedules fires on the next tick; a placed pickup is touched at a
+ * tick's top from where the previous tick left the player, and that tick is the ceremony's first `Game.freezeObjects`
+ * frame — `genericHit` returns (`Player.as:1075-1078`), the thrust is lost (`levelRun.runFrozenTick`'s
+ * `FROZEN_TICK_PRESS`). `aheadTicks` of travel (1 for a press decided now, 2 for an aim whose press lands next tick)
+ * against `freeze.pickupGap` (`levelRun.freezeForecastNow`; absent with the key OFF → null, byte-identical). `null`
+ * when clear.
+ */
+export function ceremonyGuard(state, freeze, aheadTicks, { held = null } = {}) {
+    if (freeze === null || freeze.pickupGap === null || freeze.pickupGap === undefined) return null;
+    if (held === null || !ceremonyExact(freeze)) {
+        const bound = aheadTicks * oneTickTravelBound(state.vx ?? 0, state.vy ?? 0);
+        return freeze.pickupGap <= bound ? { pickupGap: freeze.pickupGap, bound, aheadTicks } : null;
+    }
+    /**
+     * ⛓ fidelity CEREMONYEXACT D1 — **THE EXACT ANSWER, WHEN THE CALLER SAYS WHAT IT WILL HOLD.** `held` is one held
+     * set per tick (`aheadTicks` of them); `freeze.ceremonyStep` (`levelRun.ceremonyStepNow`) steps them with the run's
+     * own stepper and names the tick a ceremony would start on. The press is refused only when its thrust's tick (or the
+     * press's own, or an aim's press tick) is that ceremony's — the presses the game would actually lose. A pickup
+     * farther than `aheadTicks` ticks of the greatest possible travel (`ceremonyReach`, SOUND for n ticks — the 1-tick
+     * reach is `oneTickTravelBound`) is not stepped. Without `held` (a 3-argument caller) or without `ceremonyStep`:
+     * CEREMONY126's bound, unchanged.
+     */
+    const reach = ceremonyReach(state.vx ?? 0, state.vy ?? 0, aheadTicks);
+    if (freeze.pickupGap > reach) return null;
+    CEREMONY_EXACT_COUNTS.stepped += 1;
+    const starts = freeze.ceremonyStep(held);
+    if (starts === null) {
+        CEREMONY_EXACT_COUNTS.cleared += 1;
+        return null;
+    }
+    return { pickupGap: freeze.pickupGap, bound: reach, aheadTicks, exact: true, startsAt: starts.at,
+        pickup: `${starts.tag}@${starts.x},${starts.y}` };
+}
+
+/** ⛓ fidelity CEREMONYEXACT D1 — does this forecast carry the exact one-tick question (`levelRun.ceremonyStepNow`)? */
+export function ceremonyExact(freeze) {
+    return freeze !== null && freeze !== undefined && typeof freeze.ceremonyStep === 'function';
+}
+
+/**
+ * ⛓ fidelity CEREMONYEXACT D1 — the greatest displacement `n` ticks can make from velocity (vx, vy), by the talk
+ * guard's own derivation applied tick by tick: each tick adds at most `MAX_MOVE_SPEED * sqrt(2) + SLASH_DASH_FORCE` to
+ * the speed (friction only shrinks it), so tick k moves at most `|v| + k * (that)`. n = 1 is `oneTickTravelBound`.
+ */
+export function ceremonyReach(vx, vy, n) {
+    const add = MAX_MOVE_SPEED * Math.SQRT2 + SLASH_DASH_FORCE;
+    return n * Math.hypot(vx, vy) + (n * (n + 1) / 2) * add;
+}
+
+function ceremonyWhy(c, what) {
+    // ⛓ fidelity CEREMONYEXACT D1: an exact refusal names the pickup and the tick its ceremony starts on.
+    if (c.exact) {
+        return `${c.pickup}'s ceremony starts ${c.startsAt === 0 ? 'on the next tick' : `${c.startsAt} tick(s) after the next`} `
+            + `with the keys ${what} sends (stepped: CEREMONYEXACT), and \`genericHit\` returns under `
+            + '`Game.freezeObjects` — the thrust would be lost, so the policy stands down';
+    }
+    return `a pickup is ${c.pickupGap} px away (bound ${c.bound.toFixed(2)} over ${c.aheadTicks} tick(s)): its ceremony `
+        + `could start on the tick ${what}'s thrust fires, and \`genericHit\` returns under \`Game.freezeObjects\` — `
+        + 'the thrust would be lost, so the policy stands down (CEREMONY126)';
+}
+
 export function createStrikePolicy({
     facingToward, facingKeys, allowDash = false, hasSword = true, dashPlan = null,
     talkCircles = [],
+    /** ⛓ seedling-fidelity-bulb D3 — see `strikeCandidates`' `vetoBody`. `null`: nothing is asked. */
+    vetoBody = null,
+    /** ⛓ seedling-fidelity LAPSECOST D1 — see `strikeCandidates`' `iframeLapse`. `true`: the switch decides. */
+    iframeLapse: lapseAllowed = true,
+    /**
+     * ⛓ hammer-phase STRIKE-SLOT (`strikeSlot.STRIKE_SLOT`, ON only) — `() => boolean`: is a `primary` press, with the
+     * slot selected NOW, a blade swing? Asked on every `decide`; `false` stands the policy down for that tick (the walk
+     * keeps its own keys, an owed aim is dropped). `null` (the default, and OFF): nothing is asked.
+     */
+    slotIsBlade = null,
+    /**
+     * ⛓ hammer-phase SPEAR-ARM (`spearArm.SPEAR_ARM`, ON only) — a non-sword press's geometry
+     * (`spearArm.spearStrikeGeometry`), handed to every scan and veto; its `period` replaces the swing period's
+     * would-dash guard with the thrust's swallow guard. A geometry policy never dashes. `null`: the sword's, unchanged.
+     */
+    geometry = null,
 } = {}) {
     if (typeof facingToward !== 'function') fail('createStrikePolicy: facingToward is required');
+    if (geometry && (allowDash || dashPlan)) fail('createStrikePolicy: a non-sword press geometry has no dash arm');
     if (!facingKeys) fail('createStrikePolicy: facingKeys is required');
     /**
      * ⛓⛓⛓ R9 SLICE 12c′ — **THE PLANNER'S SCHEDULE, AND IT IS WHAT
@@ -803,8 +1081,36 @@ export function createStrikePolicy({
          *   THIS tick, from whichever side is asking.
          * @param {number} tick
          */
-        decide(state, bodies, tick, walkHeld, { slash = null } = {}) {
+        decide(state, bodies, tick, walkHeld, { slash = null, freeze = null } = {}) {
             if (!hasSword) return { held: walkHeld, decision: STRIKE_NONE };
+            if (slotIsBlade !== null && !slotIsBlade()) {
+                aimed = null;
+                STRIKE_SLOT_COUNTS.stoodDown += 1;
+                return { held: walkHeld, decision: STRIKE_NONE };
+            }
+            /**
+             * ⛓ fidelity FROZENPRESS D1 (`CONTACT_FIDELITY.frozenPressForecast`) — **A TICK WHOSE INPUT THE GAME
+             * REFUSES IS NOT A TICK THIS POLICY SPENDS.** `freeze` is the run's `freezeForecast` (`strikeDecideOpts`;
+             * `null` OFF and on the preview, byte-identical). On a refused tick `Player.input()` returns at its first
+             * line (`Player.as:1521`), so an aim key steers nothing and a press is LOST (`levelRun`'s
+             * `FROZEN_TICK_PRESS`): the policy stands down (an owed aim is dropped, `owed` untouched, so the body is
+             * aimable again once the freeze drains). ⚠ No aim-time half: past this guard the timer is 0, so the
+             * press tick can only be refused by a blast contact ON that tick, which depends on where the aim key
+             * puts the player — it is caught exactly when that tick is asked (the aim is then dropped here).
+             */
+            if (freeze !== null && freeze.refusedNext) {
+                const dropped = aimed;
+                aimed = null;
+                FROZEN_PRESS_COUNTS.stoodDown += 1;
+                if (dropped !== null || plannedTicks.has(tick)) {
+                    FROZEN_PRESS_COUNTS.dropped += 1;
+                    trace.push({ tick, decision: STRIKE_NONE, target: dropped?.id ?? null,
+                        frozenRefused: { timerNext: freeze.timerNext, contact: freeze.contact ?? null },
+                        why: `input is refused at tick ${tick} (frozenTimer ${freeze.timerNext} after its `
+                            + '`freezeStep`): a press there is lost, so the policy stands down' });
+                }
+                return { held: walkHeld, decision: STRIKE_NONE };
+            }
             // ── the PRESS half of a two-tick strike ──────────────────
             if (aimed !== null) {
                 const target = aimed.id;
@@ -818,6 +1124,16 @@ export function createStrikePolicy({
                  * The aim is dropped, not deferred: `owed` is untouched, so
                  * the same body is aimable again once the walk is clear.
                  */
+                // ⛓ fidelity CEREMONY126 D1: a ceremony starting on the thrust's tick — dropped like the talk refusal.
+                // ⛓ fidelity CEREMONYEXACT D1: asked with the one key this arm sends.
+                const lateCeremony = ceremonyGuard(state, freeze, 1, { held: [new Set(['primary'])] });
+                if (lateCeremony !== null) {
+                    aimed = null;
+                    CEREMONY_PRESS_COUNTS.press += 1;
+                    trace.push({ tick, decision: STRIKE_NONE, target, ceremonyRefused: lateCeremony,
+                        why: ceremonyWhy(lateCeremony, 'this press') });
+                    return { held: walkHeld, decision: STRIKE_NONE };
+                }
                 const late = talkGuard(state, talkCircles, 1);
                 if (late !== null) {
                     aimed = null;
@@ -828,6 +1144,21 @@ export function createStrikePolicy({
                         talkRefused: late,
                         why: talkWhy(late, tick),
                     });
+                    return { held: walkHeld, decision: STRIKE_NONE };
+                }
+                /**
+                 * ⛓ seedling-fidelity-bulb D3 — AND THE VETO, RE-ASKED WITH THIS TICK'S BODIES: the aim was taken
+                 * against last tick's, and a Bulb that walked into the rect since would die where it stands.
+                 * Dropped like the talk refusal (`owed` untouched).
+                 */
+                const vetoed = vetoBody
+                    ? vetoedInRect(state, bodies, aimed.direction, SLASH_SCALE_NORMAL, vetoBody,
+                        { pressAhead: 0, iframeLapse: lapseAllowed, ...(geometry ? { geometry } : {}) })
+                    : null;
+                if (vetoed) {
+                    aimed = null;
+                    trace.push({ tick, decision: STRIKE_NONE, target, vetoRefused: vetoed,
+                        why: `the press would kill ${vetoed.id}: ${vetoed.why}` });
                     return { held: walkHeld, decision: STRIKE_NONE };
                 }
                 aimed = null;
@@ -866,6 +1197,15 @@ export function createStrikePolicy({
                 // release opens the same dialogue. The plan yields rather
                 // than triggers; `planSwordDash` is free to schedule the
                 // displacement elsewhere on the route.
+                // ⛓ fidelity CEREMONY126 D1: a scheduled press yields to a ceremony starting on its thrust's tick.
+                // ⛓ fidelity CEREMONYEXACT D1: asked with the walk's keys and the press, as this arm sends them.
+                const nearCeremony = ceremonyGuard(state, freeze, 1, { held: [new Set([...walkHeld, 'primary'])] });
+                if (nearCeremony !== null) {
+                    CEREMONY_PRESS_COUNTS.planned += 1;
+                    trace.push({ tick, decision: STRIKE_NONE, planned: true, ceremonyRefused: nearCeremony,
+                        why: ceremonyWhy(nearCeremony, 'the scheduled press') });
+                    return { held: walkHeld, decision: STRIKE_NONE };
+                }
                 const near = talkGuard(state, talkCircles, 1);
                 if (near !== null) {
                     trace.push({
@@ -892,9 +1232,16 @@ export function createStrikePolicy({
                  * `walkHeld` and not the returned set — `primary` is not a
                  * direction key and `applyInput` never reads it.
                  */
-                const verdict = now.outcome === 'dash'
+                const certified = now.outcome === 'dash'
                     ? certifyDash(state, bodies, now.impulse, { held: walkHeld })
                     : { certified: true, why: null, worst: null };
+                // ⛓ seedling-fidelity-bulb D3: a scheduled press swings too, and kills what its rect covers.
+                const plannedVeto = (opens && vetoBody)
+                    ? vetoedInRect(state, bodies, state.direction ?? 0, now.scale, vetoBody,
+                        { pressAhead: 0, iframeLapse: lapseAllowed }) : null;
+                const verdict = plannedVeto
+                    ? { certified: false, why: `the press would kill ${plannedVeto.id}: ${plannedVeto.why}`, worst: null }
+                    : certified;
                 if (opens && verdict.certified) {
                     /**
                      * ⛓ WHICH BODIES THE RECT COVERS — ALL OF THEM. `slashDirection`
@@ -907,7 +1254,7 @@ export function createStrikePolicy({
                      */
                     const { chosen } = strikeCandidates(state, bodies, {
                         facingToward, owed, tick, scale: now.scale,
-                        direction: state.direction ?? 0,
+                        direction: state.direction ?? 0, pressAhead: 0, iframeLapse: lapseAllowed,
                     });
                     const targets = chosen.map((c) => c.id);
                     for (const id of targets) owed.set(id, tick);
@@ -970,6 +1317,17 @@ export function createStrikePolicy({
              * travel — and the press arm re-checks with one tick's when the
              * real position is known.
              */
+            // ⛓ fidelity CEREMONY126 D1: the press this aim earns would fire its thrust two ticks of travel from here.
+            // ⛓ fidelity CEREMONYEXACT D1: with the exact forecast the aim is asked BELOW, once its key is known.
+            const aimCeremony = ceremonyExact(freeze) ? null : ceremonyGuard(state, freeze, 2);
+            if (aimCeremony !== null) {
+                if (bodies.length > 0) {
+                    CEREMONY_PRESS_COUNTS.aim += 1;
+                    trace.push({ tick, decision: STRIKE_NONE, saw: bodies.length, ceremonyRefused: aimCeremony,
+                        why: ceremonyWhy(aimCeremony, 'the press this aim earns') });
+                }
+                return { held: walkHeld, decision: STRIKE_NONE };
+            }
             const aimTalk = talkGuard(state, talkCircles, 2);
             if (aimTalk !== null) {
                 trace.push({
@@ -1010,7 +1368,8 @@ export function createStrikePolicy({
                 return { held: walkHeld, decision: STRIKE_NONE };
             }
             const { chosen, rejected } = strikeCandidates(state, bodies,
-                { facingToward, owed, tick, scale: forecast?.scale ?? SLASH_SCALE_NORMAL });
+                { facingToward, owed, tick, scale: forecast?.scale ?? SLASH_SCALE_NORMAL, vetoBody,
+                    iframeLapse: lapseAllowed, ...(geometry ? { geometry } : {}) });
             /**
              * ⛔⛔⛔ R9 SLICE 12c′ — **THE OPPORTUNISTIC DASH IS RETIRED, AND
              * THE REFUSAL IS NOW THE SAME UNDER BOTH FLAG STATES.**
@@ -1046,9 +1405,23 @@ export function createStrikePolicy({
              * reached* — which is the right list for a refusal row to carry,
              * and is never a list anything acts on.
              */
-            const wouldDash = forecast
+            /**
+             * ⛓ hammer-phase SPEAR-ARM — a thrust has no dash: a press while `spearing` is up is SWALLOWED (`set
+             * spearing`'s `!spearing && _s`), so the aim is refused for that reason and the walk keeps its keys.
+             */
+            if (geometry && chosen.length > 0 && lastPressAt !== null && (tick + 1) - lastPressAt <= geometry.period) {
+                SPEAR_ARM_COUNTS.swallowed += 1;
+                trace.push({ tick, decision: STRIKE_NONE, saw: bodies.length, rejected,
+                    swallowRefused: { lastPressAt, wouldPressAt: tick + 1, period: geometry.period } });
+                return { held: walkHeld, decision: STRIKE_NONE };
+            }
+            const ownWouldDash = forecast
                 ? forecast.outcome === 'dash'
                 : (lastPressAt !== null && (tick + 1) - lastPressAt < ORDINARY_SWING_PERIOD);
+            // ⛓ OPP-DASH-DEFERS: the run's slash state, asked only where the rule above had none to ask (OFF ⇒ `null`)
+            // (harvest merge: a geometry policy — SPEAR_ARM's thrust — has no dash arm, so it never asks)
+            const anyVerb = forecast || ownWouldDash || geometry ? null : pressDashesByRunSlash(slash, state, tick, chosen);
+            const wouldDash = ownWouldDash || anyVerb !== null;
             if (chosen.length > 0 && wouldDash) {
                 trace.push({
                     tick,
@@ -1060,7 +1433,8 @@ export function createStrikePolicy({
                         wouldPressAt: forecast?.at ?? tick + 1,
                         inReach: chosen.map((c) => c.id),
                         opportunistic: true,
-                        why: forecast
+                        ...(anyVerb !== null ? { anyVerb: true } : {}),
+                        why: anyVerb !== null ? anyVerb.why : forecast
                             ? `a press at tick ${forecast.at} WOULD DASH (${forecast.why}) and `
                                 + 'it is an OPPORTUNISTIC one — chosen because a body is in '
                                 + 'reach, not for the displacement it buys along the route. '
@@ -1085,6 +1459,20 @@ export function createStrikePolicy({
                 return { held: walkHeld, decision: STRIKE_NONE };
             }
             const pick = chosen[0];
+            /**
+             * ⛓ fidelity CEREMONYEXACT D1 — the aim's ceremony question, EXACT: its two ticks stepped with the keys
+             * they send (the aim key, then the press alone). Only with the exact forecast (above: the bound otherwise).
+             */
+            if (ceremonyExact(freeze)) {
+                const aimExact = ceremonyGuard(state, freeze, 2,
+                    { held: [new Set([facingKeys[pick.direction]]), new Set(['primary'])] });
+                if (aimExact !== null) {
+                    CEREMONY_PRESS_COUNTS.aim += 1;
+                    trace.push({ tick, decision: STRIKE_NONE, saw: bodies.length, target: pick.id,
+                        ceremonyRefused: aimExact, why: ceremonyWhy(aimExact, 'the aim and its press') });
+                    return { held: walkHeld, decision: STRIKE_NONE };
+                }
+            }
             aimed = {
                 id: pick.id, direction: pick.direction, tick,
                 dash: forecast?.outcome === 'dash',
@@ -1106,6 +1494,8 @@ export function createStrikePolicy({
                 // not only "which one".
                 alsoInReach: chosen.slice(1).map((c) => ({ id: c.id, reach: c.reach })),
                 rejected,
+                // ⛓ fidelity L74LEG624 D3: present only when the pick was admitted INSIDE its i-frame (the switch ON).
+                ...(pick.iframeLapse ? { iframeLapse: pick.iframeLapse } : {}),
             });
             return {
                 held: new Set([facingKeys[pick.direction]]),

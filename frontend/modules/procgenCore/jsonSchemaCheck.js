@@ -14,8 +14,16 @@
  * The repo ships no JSON-Schema library for JS (`package.json`: `playwright`,
  * `@playwright/test`, `@vitest/coverage-v8`, `esbuild`, `jsdoc`, `vitest` —
  * zero schema hits), and the two schemas this repo actually validates against
- * use exactly the keyword subset below, MEASURED: `rules.schema.json` (833 l)
- * needs nothing this evaluator lacked; `region-atlas.schema.json` (218 l)
+ * use exactly the keyword subset below, MEASURED: `rules.schema.json` (1,067 l
+ * since LOOP COSTS R-a tightened `loop_costs` — `required`, `enum` on the two
+ * XP-effect fields, `additionalProperties: false` on the block and on a region
+ * entry; 1,046 l since APWORLD HUB H1 set its top level
+ * `additionalProperties: false`; 1,045 l after H0 declared nine of the ten
+ * previously-undeclared top-level keys, 833 l when this was written) needs
+ * nothing this evaluator lacked — `additionalProperties`, `required` and `enum`
+ * were all already both KNOWN and implemented here (`ASSERTION_KEYWORDS` and
+ * `schemaErrors`), which is why H1's strict top level and R-a's tightening each
+ * cost this file a line count and no code; `region-atlas.schema.json` (218 l)
  * needed six more, which slice D0b added. Python's `jsonschema` covers the
  * committed presets in `test/general/test_schema_validation.py` and is the
  * cross-check for the rules half. Adding ajv would buy a user-visible
@@ -55,6 +63,11 @@ const ASSERTION_KEYWORDS = [
     // ⛓ D0b — the six `region-atlas.schema.json` uses and the promoted
     //   checker lacked, each with draft-07 semantics:
     'minLength', 'minItems', 'maxItems', 'uniqueItems', 'pattern',
+    // ⛓ rules S6/S7/S12 — `propertyNames` (itemDefinition refuses the retired
+    //   advancement/useful/trap flags BY NAME), `not` (that refusal, and the
+    //   astRule's retired `setting_value` type), `minProperties` (`game_info`
+    //   needs a slot row), each with draft-07 semantics:
+    'not', 'propertyNames', 'minProperties',
 ];
 const ANNOTATION_KEYWORDS = [
     'description', 'title', 'examples', 'default', '$comment',
@@ -131,6 +144,9 @@ export function schemaErrors(value, schema, root, path = '$') {
     for (const branch of schema.allOf ?? []) {
         errs.push(...schemaErrors(value, branch, root, path));
     }
+    if (schema.not && schemaErrors(value, schema.not, root, path).length === 0) {
+        errs.push(`${path}: ${JSON.stringify(value)} must NOT match ${JSON.stringify(schema.not)}`);
+    }
     if (schema.const !== undefined && value !== schema.const) {
         errs.push(`${path}: expected const ${JSON.stringify(schema.const)}`);
     }
@@ -175,6 +191,15 @@ export function schemaErrors(value, schema, root, path = '$') {
     if (typeOf(value) === 'object') {
         for (const req of schema.required ?? []) {
             if (!(req in value)) errs.push(`${path}: missing required '${req}'`);
+        }
+        if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) {
+            errs.push(`${path}: ${Object.keys(value).length} properties < minProperties ${schema.minProperties}`);
+        }
+        if (schema.propertyNames) {
+            // Each KEY is validated as a string instance against the subschema.
+            for (const key of Object.keys(value)) {
+                errs.push(...schemaErrors(key, schema.propertyNames, root, `${path}.${key} (property name)`));
+            }
         }
         for (const [key, sub] of Object.entries(value)) {
             let matched = false;

@@ -75,7 +75,10 @@ describe('R9 P3 (C): the producers answer for themselves', () => {
             return /Authored by scripts\/procgen\/solve-seedling|LIVE SOLVER/i.test(d);
         }).sort();
         expect(derived).toEqual(prose);
-        expect(derived.length).toBe(23);
+        // ⛓ swim U13: 27 → 28 with `r9-solve-13-v2`, a campaign segment the producer emits.
+        // ⛓ swim U14: 28 → 32 with `r9-solve-0-v3`, `-12`, `-21`, `-22`.
+        // ⛓ swim U15: 32 → 36 with `r9-solve-29`, `-31`, `-30`, `-32`.
+        expect(derived.length).toBe(36);
     });
 
     /**
@@ -90,7 +93,10 @@ describe('R9 P3 (C): the producers answer for themselves', () => {
             expect(existsSync(join(TAPES, `${w}.json`)), `${w} is not committed`).toBe(true);
             expect(derived.has(w), `${w} is unexpectedly inside the solver roster`).toBe(false);
         }
-        expect(derived.size + witnesses.length).toBe(26);
+        // ⛓ swim U13: 30 → 31, the roster's `r9-solve-13-v2`.
+        // ⛓ swim U14: 31 → 35, the roster's four new campaign segments.
+        // ⛓ swim U15: 35 → 39, and four more (route steps 27–30).
+        expect(derived.size + witnesses.length).toBe(39);
     });
 });
 

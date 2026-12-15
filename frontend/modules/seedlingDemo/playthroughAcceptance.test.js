@@ -835,7 +835,7 @@ describe('chainGoalFindings — EARNED is measured, and the set is two-sided', (
      * ⛓⛓⛓ R9 SLICE 7 — THE DECLARED BOUND, GATED WHERE CI CAN SEE IT.
      *
      * `chainFindings` gained the same row, but its only roster-wide runner is
-     * `verify-seedling-bot-differential.mjs` — a gate that needs the user's
+     * `check-seedling-bot-differential.mjs` — a gate that needs the user's
      * Chrome. A bound that decayed silently for four slices should not depend
      * on a GPU row to notice the next one, so the claim is ALSO made here,
      * over the real `PLAYTHROUGH_CHAINS`, where `npm test` and CI run it.
@@ -917,17 +917,28 @@ describe('chainGoalFindings — EARNED is measured, and the set is two-sided', (
         //   the HEADLINE's own rebased declarations, retired with the tape
         //   (⚖ ruling 37). `carriesAt`/`absentAt` are the surviving evidence
         //   fields, and they are measurements in exactly the same sense.
+        // ⛓ fidelity F5: the last `carriesAt`/`absentAt` rows (L8's two sandtrap
+        //   clears, by truncation) retired with `r8-solve-8`'s declarations — the
+        //   model computes that death now (F4), so no tape declares it. The model
+        //   rows' `removedAt` and `fade` are the surviving evidence fields.
         expect(declarations).toMatch(/removedAt: \d+/);
-        expect(declarations).toMatch(/carriesAt: \d+/);
-        expect(declarations).toMatch(/absentAt: \d+/);
+        expect(declarations).toMatch(/fade: \d+/);
+        expect(declarations).not.toMatch(/carriesAt: \d+/);
     });
 
     it('⛓ THE REAL CHAIN declares exactly the rows R7 ends on', () => {
         // ⛓ R9 slice 7: was `act2-the-sword`. ⚖ Ruling 14 retired it and
         //   `r9-campaign` inherited the claim WITHOUT changing it — the same
         //   two ledger rows, now credited from solver tapes (§14.5).
+        // ⛓ R9 slice L18b: `r9-solve-19` adds the third — boss key 0 in L19 —
+        //   and `r9-solve-20` the fourth, the shield in L20 (the route's end).
+        // ⛓ Swim U15: `r9-solve-32` the Fire; ⛓ swim R5 D4: `r9-solve-29` the
+        //   Green Key, a key's flip being its own placement witness now.
+        // ⛓ R7 (p4g + R4b): the boss kills are locations — `shieldspire@L19` ({19,0}, r9-solve-19) and
+        //   `times@L32` ({32,3}, r9-solve-32), measured EARNED by the full tier at de1c1f49c1.
         const chain = PLAYTHROUGH_CHAINS.find((c) => c.id === 'r9-campaign');
-        expect(chain.earns).toEqual(['sword@L10', 'chest@L11']);
+        expect(chain.earns).toEqual(['sword@L10', 'chest@L11', 'bosskey0@L19', 'shieldspire@L19',
+            'shield@L20', 'bosskey1@L29', 'fire@L32', 'times@L32']);
     });
 
     /**
@@ -946,7 +957,7 @@ describe('chainGoalFindings — EARNED is measured, and the set is two-sided', (
      * the crossing, so exactly one segment BOOTS L14 now and the tail's own
      * stream ends one room further on.
      */
-    it('⛓⛓ every campaign segment ARRIVES where its successor BOOTS, and the tail reaches L16', () => {
+    it('⛓⛓ every campaign segment ARRIVES where its successor BOOTS, and the tail reaches its pinned arrival', () => {
         const chain = PLAYTHROUGH_CHAINS.find((c) => c.id === 'r9-campaign');
         const arrivalOf = (n) => loadExpectation(n).stream.ticks.at(-1).level;
         const seams = chain.segments.slice(0, -1).map((n, i) => ({
@@ -959,8 +970,15 @@ describe('chainGoalFindings — EARNED is measured, and the set is two-sided', (
         // ⛓ THE TAIL — the sixteenth room is L14 and the walk CROSSES it
         expect(chain.segments.filter((n) => loadTape(n).boot.level === 14))
             .toEqual(['r9-solve-14']);
-        // ⛓ R9 slice L15: the tail is `r9-solve-15` and it arrives in L16.
-        expect(arrivalOf(chain.segments.at(-1))).toBe(16);
+        // ⛓ R9 slice L15: the tail was `r9-solve-15`, arriving in L16; ⛓ R9 slice
+        // L16: it was `r9-solve-16`, arriving in L18; ⛓ R9 slice L18b: it is
+        // `r9-solve-18`, arriving in L19; then `r9-solve-19`, arriving in L20; and the
+        // TERMINAL `r9-solve-20` ends the route IN L20 (it crosses nothing); ⛓ swim
+        // U13: `r9-solve-20` leaves by its stairs to L13, and the tail is
+        // `r9-solve-13-v2`, arriving in L0; ⛓ swim U14: `r9-solve-22`, arriving in L29;
+        // ⛓ swim U15: the TERMINAL `r9-solve-32`, whose encounter falls L32's pit to L30; ⛓ fidelity APFLIP (R4): the
+        // Fire drop grants nothing, so it ends IN L32 after the collect.
+        expect(arrivalOf(chain.segments.at(-1))).toBe(32);
     });
 
     /**
@@ -977,7 +995,8 @@ describe('chainGoalFindings — EARNED is measured, and the set is two-sided', (
         expect(R7_GOAL_LEDGER.filter((r) => r.level === 15).map((r) => r.id))
             .toContain('chest@L15');
         expect(chain.earns).not.toContain('chest@L15');
-        expect(chain.earns).toEqual(['sword@L10', 'chest@L11']);
+        expect(chain.earns).toEqual(['sword@L10', 'chest@L11', 'bosskey0@L19', 'shieldspire@L19',
+            'shield@L20', 'bosskey1@L29', 'fire@L32', 'times@L32']);
     });
 });
 
@@ -1352,9 +1371,12 @@ describe('⚖ condition 1 — the staged arm does not touch custody chains', () 
         // the chain has to carry the provenance for it. The pin is exact on
         // purpose: a chain that gains or loses a timed clear should red here
         // and be looked at, which is what happened.
-        expect(withClears).toBe(3);
+        // ⛓ fidelity F5: THREE -> TWO. `r8-battery-8` lost its two L8 clears:
+        // F4 taught the model the sandtraps' arrow death, so `r8-solve-8`'s
+        // re-solve declares neither and the run's own death earns both tags.
+        expect(withClears).toBe(2);
         expect(staged.filter((c) => (c.clears ?? []).length > 0).map((c) => c.id).sort())
-            .toEqual(['r8-battery-5', 'r8-battery-8', 'r8-d2']);
+            .toEqual(['r8-battery-5', 'r8-d2']);
     });
 });
 

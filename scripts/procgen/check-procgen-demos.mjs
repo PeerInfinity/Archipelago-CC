@@ -33,6 +33,9 @@
  *            asserted to EXIST on the page (never pressed; see below)
  *   press    optional: a CSS selector this row CLICKS before reading the claim
  *            — for an entry whose subject IS what the press produces (slice 10)
+ *   keys     optional: DOM key names this row PRESSES, in order, through the
+ *            REAL keyboard, after `press` — for an arm whose subject IS a
+ *            keyboard binding (the maze lab's MANUAL arm, slice S2b)
  *   claim    `<path> <op> <value>`, asserted off the page's readout
  *   prose    an entry that names no url of its own (it points at a doc)
  *
@@ -100,6 +103,10 @@ import {
 import { AREAS, TERMS, termById } from '../../frontend/modules/procgenDocs/glossary.js';
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { gateRoster } from './gateRoster.js';
+import { siblingGatesIn } from './gateDedup.js';
+import { DROPPED_CEILING, DROPPED_GRID, dryGridMessage, findDroppedSubject }
+    from './droppedElementSubject.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7) — **THE BOX LOCK.** This gate drives the machine (browser),
@@ -110,17 +117,106 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
-takeBoxLockOrExit({ name: 'check-procgen-demos.mjs', kind: 'browser' });
+/** ⛓ …and the return value is READ, not discarded — see `UNDER_A_BATTERY`. */
+const BOX = takeBoxLockOrExit({ name: 'check-procgen-demos.mjs', kind: 'browser' });
+
+/**
+ * ⛓⛓⛓ **UNDER A BATTERY, A `cli` ROW THAT IS A SIBLING GATE IS NOT RE-DRIVEN**
+ * (⚖ ruling 71 (a), slice SG1; census in memory `note_slow_procgen_gates`).
+ *
+ * ⛔⛔ THE COST, MEASURED. Three of this catalogue's `cli` fields name a
+ * gate that `gates.mjs` ALREADY RUNS AS ITS OWN ROW:
+ * `check-seedling-editor-generate.mjs` (129–146 s) once and
+ * `check-seedling-editor-sequence.mjs` (~31 s) TWICE — about two thirds of this
+ * row's measured 310 s. A full `standing-values --write` therefore paid
+ * `editor-generate` about THREE times (the battery runs both of its arms) and
+ * `editor-sequence` three times, to re-learn the same verdict.
+ *
+ * ⛓ HOW THE GATE KNOWS. `takeBoxLockOrExit` already answers it: rule 3 of the
+ * box lock returns `passthrough: true` when the token in the environment is the
+ * live holder's — i.e. when this process is a CHILD of `gates.mjs`,
+ * `standing-values.mjs` or `record-standing-value.mjs`. That is exactly "a
+ * battery is running me", and it needed no new flag, no environment variable of
+ * our own and nothing for a caller to remember to pass.
+ *
+ * ⛔ STANDALONE IS UNCHANGED, AND THAT IS THE POINT. Trap 476 — *a catalogue
+ * field nothing EXECUTES is prose* — is what put these commands on the clock in
+ * the first place. A bare `node scripts/procgen/check-procgen-demos.mjs` still
+ * runs every one of them, so the field is still executed by the run a reader
+ * makes; what is dropped is only the SECOND execution inside a run that is
+ * already paying for the first.
+ *
+ * ⛔⛔ AND WHAT IS DEDUPED IS THE GATE, NOT THE COMMAND LINE. The battery runs
+ * a roster gate under the roster's OWN argv — `argvFor` gives
+ * `check-seedling-editor-sequence.mjs` a `--host=`, where the catalogue spells
+ * it bare (its own-server arm). The two are the same gate answering the same
+ * claims against two servers, and the dedup says so BY NAME in the line it
+ * prints rather than pretending the command lines matched. ⛓ The narrower
+ * rule — dedup only on argv equality with a battery ARM — was considered and
+ * would have licensed n21 alone (its bare spelling IS `own server`'s declared
+ * arm) and left n22/n23, the rows the census actually named, running.
+ */
+const UNDER_A_BATTERY = BOX?.passthrough === true;
+
+/**
+ * ⛓ `gates.mjs`'s ROSTER, derived from the same module `gates.mjs` derives it
+ * from (⚖ 17: read out of the instruments, never a typed list) — and the
+ * LICENCE rule itself lives in `gateDedup.js`, where a unit test can reach it
+ * without taking the box. Built on FIRST USE: a `--pages=` run, and a
+ * catalogue with no `cli` fields, never pay the readdir.
+ */
+let ROSTER_FILES = null;
+const dedupedSiblingIn = (command) => siblingGatesIn(
+    command, (ROSTER_FILES ??= new Set(gateRoster().map((g) => g.file))));
+
+/**
+ * ⛓⛓⛓ **A SUBJECT A SOLVER CHANGE CAN REVOKE IS SEARCHED, AND THE CATALOGUE'S
+ * LITERAL IS ASSERTED EQUAL TO THE SEARCH** (Seedling fidelity GATESUBJ, D1).
+ *
+ * Demo 9 (`dropped-element`) needs a level whose element the certification
+ * DROPS. Its url typed `seed=3&biome=post-sword` and went red at `e346241d6a`
+ * (swim U6b/U9/U10): seed 3 now certifies, so the claim read `refused = null`
+ * for three weeks under a `continue-on-error` arm. This is the THIRD recurrence
+ * of the trap the phases gate's docblock names (*"a pinned SUBJECT over a
+ * property that a solver change can revoke"*).
+ *
+ * ⛔ WHY THE LITERAL STAYS IN `demos.js` RATHER THAN BEING GENERATED FROM THE
+ * SEARCH: `demos.js` is a static data module with three readers — this row,
+ * `demos.html` in a browser (on GitHub Pages too) and the generated reference
+ * (`generated/catalogue.js`). A search there would run the generator in every
+ * reader's page load, and the reference would stop being byte-stable. So the
+ * search lives HERE, in the one reader that executes things, and a mismatch
+ * FAILS BY NAME with the line to paste. It shares its rule with
+ * `check-seedling-editor-phases.mjs`'s CLAIM 5 through `droppedElementSubject.js`.
+ *
+ * Keyed by entry id; each value returns `{seed, biome, elements}` or `null`.
+ */
+const SEARCHED_SUBJECTS = Object.freeze({
+    'dropped-element': async () => {
+        const { generateStep } = await import(
+            '../../frontend/modules/seedlingDemo/watchGenerate.js');
+        return findDroppedSubject(generateStep).subject;
+    },
+});
+/** `{seed, biome, elements}` as the url and the cli each spell it. */
+const urlSubject = (url) => {
+    const q = new URLSearchParams(url);
+    return { seed: Number(q.get('seed')), biome: q.get('biome'), elements: q.get('elements') };
+};
+const cliSubject = (command) => {
+    const flag = (k) => (new RegExp(`--${k}=(\\S+)`).exec(command) ?? [])[1] ?? null;
+    return { seed: Number(flag('seed')), biome: flag('biome'), elements: flag('elements') };
+};
+const sameSubject = (a, b) => a.seed === b.seed && a.biome === b.biome
+    && a.elements === b.elements;
 
 /** ⛓ The catalogue PAGE — the module's other reader, gated below. */
 const DEMOS_PAGE = '/frontend/modules/procgenDocs/demos.html';
 /** ⛓ And the GLOSSARY page (P2), the same shape one module over. */
 const GLOSSARY_PAGE = '/frontend/modules/procgenDocs/glossary.html';
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /**
@@ -185,6 +281,17 @@ const chosen = only
 console.log(`catalogue: ${DEMOS.length} entr(ies) in procgenDocs/demos.js `
     + `(${DEMOS.filter((e) => e.prose).length} prose)`
     + (only ? ` — --only=${only} selects ${chosen.length}` : ''));
+/**
+ * ⛓⛓ **THE RUN SAYS WHICH BUILD IT IS** (trap 820: a guard cannot see which
+ * build it drives — make the artifact announce it). Two runs of this gate at one
+ * head can legitimately spend 310 s and 100 s, and the only difference is
+ * whether a battery held the box; a log that did not say so would be a timing
+ * mystery.
+ */
+console.log(`cli mode: ${UNDER_A_BATTERY
+    ? 'UNDER A BATTERY (box token inherited) — a `cli` row whose targets are ALL '
+      + '`gates.mjs` roster gates is NOT re-driven; every other row runs'
+    : 'STANDALONE (this process took the box) — every `cli` row RUNS'}`);
 if (only && chosen.length === 0) {
     console.log(`\n--only=${only} matched NO entry; ids: [${DEMOS.map((e) => e.id).join(', ')}]`);
     process.exit(1);
@@ -234,6 +341,34 @@ try {
             entry.prose ? 'prose entry — it points at a doc and names no URL of its own'
                 : entry.claim);
         if (entry.prose) continue;
+        if (SEARCHED_SUBJECTS[entry.id]) {
+            // eslint-disable-next-line no-await-in-loop
+            const found = await SEARCHED_SUBJECTS[entry.id]();
+            check(found !== null,
+                `⛓⛓⛓ "${name}"'s SUBJECT is SEARCHED, not typed — it still exists `
+                + `(${DROPPED_GRID.biome}/${DROPPED_GRID.elements}, seeds 1..${DROPPED_CEILING}, `
+                + 'smaller seed wins)',
+                found ? `seed ${found.seed}` : dryGridMessage());
+            if (found) {
+                const want = (text, spell) => text
+                    .replace(spell.seed, `$1${found.seed}`).replace(spell.biome, `$1${found.biome}`);
+                const urlFix = want(entry.url, { seed: /(seed=)\d+/, biome: /(biome=)[\w-]+/ });
+                check(sameSubject(urlSubject(entry.url), found),
+                    '⛓⛓ …and the catalogue\'s `url` NAMES the searched subject',
+                    sameSubject(urlSubject(entry.url), found) ? entry.url
+                        : `${JSON.stringify(urlSubject(entry.url))} ≠ search ${JSON.stringify(found)} `
+                        + `— paste into demos.js: url: '${urlFix}',`);
+                if (entry.cli) {
+                    const cliFix = want(entry.cli.command,
+                        { seed: /(--seed=)\d+/, biome: /(--biome=)[\w-]+/ });
+                    check(sameSubject(cliSubject(entry.cli.command), found),
+                        '⛓⛓ …and so does its `cli`',
+                        sameSubject(cliSubject(entry.cli.command), found) ? entry.cli.command
+                            : `${JSON.stringify(cliSubject(entry.cli.command))} ≠ search `
+                            + `— paste into demos.js: command: '${cliFix}'`);
+                }
+            }
+        }
         /**
          * ⛓⛓⛓ E1 — THE HEADLESS TWIN, EXECUTED. ⛔ It runs BEFORE the page is
          * loaded so that a catalogue whose CLI has rotted says so first: the
@@ -241,8 +376,19 @@ try {
          * failing is the more useful first answer.
          */
         if (entry.cli && !pages) {
-            if (entry.cli.skip) {
-                check(true, `⛓ "${name}" — its CLI is NOT RUN, by name`, entry.cli.skip);
+            /**
+             * ⛓ Order matters and it is the DECLARATION that wins: n14's
+             * `skip` is a refusal the catalogue makes with its own reason, and
+             * its target (`check-seedling-wasm-ship.mjs`) is a roster gate too
+             * — read the other way round, a battery run would rewrite a
+             * "needs a real GPU" skip as a dedup and lose the sentence.
+             */
+            const sibling = UNDER_A_BATTERY && !entry.cli.skip
+                ? dedupedSiblingIn(entry.cli.command) : null;
+            if (entry.cli.skip || sibling) {
+                check(true, `⛓ "${name}" — its CLI is NOT RUN, by name`,
+                    entry.cli.skip
+                    ?? `deduped — the battery runs ${sibling} as its own row`);
             } else {
                 const t0 = Date.now();
                 const r = spawnSync('bash', ['-c', entry.cli.command], {
@@ -489,7 +635,25 @@ try {
                     readout, { timeout: 300000 }).catch(() => {});
             }
         }
-        if (entry.phase || entry.facts.length || entry.layer || entry.press) {
+        /**
+         * ⛓⛓⛓ SLICE S2b — **THE KEYS ARE PRESSED FOR REAL.** `page.keyboard`,
+         * never a synthesised event and never a call into the page: an arm
+         * whose whole claim is *"`keydown` on `window`, under this arm's
+         * lifetime, reaches the session"* is not gated by anything that skips
+         * the browser's own dispatch.
+         *
+         * ⛔ NO WAIT AFTER THEM, AND THAT IS DERIVED: the page's `keydown`
+         * handler runs its executor and its `render()` SYNCHRONOUSLY, so the
+         * readout is already republished by the time the press resolves. A poll
+         * here would have to be a poll on the claim itself, which is a row
+         * waiting for its own assertion to come true.
+         */
+        for (const key of entry.keys ?? []) {
+            // eslint-disable-next-line no-await-in-loop
+            await page.keyboard.press(key);
+        }
+        if (entry.phase || entry.facts.length || entry.layer || entry.press
+            || (entry.keys ?? []).length) {
             // eslint-disable-next-line no-await-in-loop
             driven = await page.evaluate((r) => window[r] ?? null, readout);
         }

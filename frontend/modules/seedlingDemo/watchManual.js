@@ -108,6 +108,58 @@ export function heldFromCodes(codes) {
 }
 
 /**
+ * ⛓⛓ THE ONE WRITER OF THE MANUAL ARM'S HELD SET (slice `seedling-lab-touch-controls`).
+ *
+ * The keyboard listener and the on-screen controls (`flashPanel/touchControls.js`) BOTH press through `key`, so a
+ * touch press is a keyboard press: the same `KeyboardEvent.code`, the same driving gate, the same unbound-key
+ * refusal. ⛔ There is no second door into `codes` — it is not exposed, only read (`held`, `codes()` as a copy) — so a
+ * touch path with its own rules would have to be written here, where the tests are.
+ *
+ * `release(why)` is the one release: it releases every attached control (so a finger still on the d-pad stops
+ * counting as held and its next move presses afresh) and then empties the set. STOP, an arm switch, a window blur
+ * and a hidden page each call it; `lastRelease` names the most recent, for the browser row to assert on.
+ *
+ * @param {{isDriving: () => boolean}} o
+ */
+export function createManualKeys({ isDriving }) {
+    const codes = new Set();
+    const controls = new Set();
+    let lastRelease = null;
+    return {
+        /** A press (`down`) or release of a physical key. True when it drove the run (the caller may preventDefault). */
+        key(down, code) {
+            if (!isDriving()) return false;
+            if (!tapeKeyForCode(code)) return false;
+            if (down) codes.add(code); else codes.delete(code);
+            return true;
+        },
+        /** The tape keys held right now. */
+        held: () => heldFromCodes(codes),
+        /** The physical codes held right now, as a copy. */
+        codes: () => [...codes],
+        /** An on-screen control (anything with `releaseAll`) whose held keys `release` must also let go. */
+        attach(control) {
+            controls.add(control);
+            return () => controls.delete(control);
+        },
+        release(why) {
+            lastRelease = String(why);
+            for (const c of [...controls]) c.releaseAll();
+            codes.clear();
+        },
+        lastRelease: () => lastRelease,
+    };
+}
+
+/**
+ * The `send` an on-screen control is mounted with: its `keydown`/`keyup` of a key spec (`{key, code, keyCode}`, the
+ * shape `touchControls` sends) becomes a `key` press on the ONE writer. Nothing else.
+ */
+export const touchSendFor = (keys) => (type, k) => {
+    keys.key(type === 'keydown', k?.code);
+};
+
+/**
  * ⛓⛓⛓ A MANUAL SESSION — the run, driven by hand, recorded as it goes.
  *
  * ⚠ RECORD-THEN-ACT, the same rule `createTapeStepper` obeys and for the
@@ -140,11 +192,64 @@ export function heldFromCodes(codes) {
  *   convenience: `watchViewer` sets it only for a level the GENERATE arm
  *   handed over, and says so in the panel when it does.
  */
+/**
+ * ⛓ seedling-js-inventory-menu — the staging a fold writes, with the V menu's writes on it.
+ *
+ * A menu session is zero tape ticks (its frames are the Bot's dead frames), so all it can leave on a tape is its
+ * outcome. An X write is `Main.primary = selected`, which IS a tape `equips` row (`{t, slot}` at the tick the run had
+ * reached), so the menu's rows join the staging's (a menu row wins on a shared tick, as the later store does). A C
+ * write is `Main.secondary`: the Bot directive `secondaries: [{t, slot}]` (tape_version 13, `tapeFormat.js`'s
+ * `SECONDARIES_TAPE_VERSION`) carries it on a build declaring the `secondaries` capability (p4h). ⛓ seedling-p4h-beside:
+ * with `secondariesCapable` true the fold EMITS the rows as `staging.secondaries`; otherwise (p4g, the JS runtime, an
+ * unread manifest) it still REFUSES by name rather than drop the write. Untouched sessions return the staging itself.
+ * @param {object} staging
+ * @param {object} run
+ * @param {{secondariesCapable?: boolean}} [o]
+ */
+export function withMenuWrites(staging, run, { secondariesCapable = false } = {}) {
+    const secondaries = run.secondariesFired ?? [];
+    if (secondaries.length > 0 && !secondariesCapable) {
+        throw new Error(`watchManual.fold: this session set \`Main.secondary\` from the inventory menu `
+            + `(${secondaries.map((r) => `slot ${r.slot} at tick ${r.t}`).join(', ')}). The tape field for it is the Bot `
+            + 'directive `secondaries: [{t, slot}]` (tape_version 13, mirroring `equips`), and only a build declaring '
+            + 'the `secondaries` capability reads it; the build this tape is for does not declare `secondaries`, so the fold refuses rather than write a tape '
+            + 'the game would replay with a different C slot.');
+    }
+    const menu = run.inventoryMenuEquips ?? [];
+    if (menu.length === 0 && secondaries.length === 0) return staging;
+    let out = staging;
+    if (menu.length > 0) {
+        const byTick = new Map((staging.equips ?? []).map((e) => [e.t, e]));
+        for (const e of menu) byTick.set(e.t, { t: e.t, slot: e.slot });
+        out = { ...out, equips: [...byTick.values()].sort((a, b) => a.t - b.t) };
+    }
+    if (secondaries.length > 0) {
+        // The LAST write on a tick wins (the later store), like the menu's equips above.
+        const byTick = new Map((staging.secondaries ?? []).map((e) => [e.t, e]));
+        for (const e of secondaries) byTick.set(e.t, { t: e.t, slot: e.slot });
+        out = { ...out, secondaries: [...byTick.values()].sort((a, b) => a.t - b.t) };
+    }
+    return out;
+}
+
+/**
+ * @param {boolean} [o.declared] ⛓ PHASE B (`jsRuntimeCore`'s `botStart`) — run the staging AS DECLARED, without
+ *   `solveStaging`: a TAPE replayed in the JS frame plays the world the tape (and `runTape`) declares, relaxations
+ *   included. ⛔ Such a session is a REPLAY, not a producer: `fold()` refuses it by name, so the ONE-CONSTRUCTION
+ *   law above still holds for every tape a manual drive writes. Default false: every other caller is unchanged.
+ */
+/**
+ * @param {() => boolean} [o.secondariesCapable] ⛓ seedling-p4h-beside — asked at FOLD time: does the build this tape
+ *   is for declare `secondaries`? Default: no (the fold refuses a C write by name, as before p4h).
+ */
 export function createManualSession({
-    levelSource, staging, name = 'manual', scratchPersistence = false,
+    levelSource, staging, name = 'manual', scratchPersistence = false, declared = false,
+    secondariesCapable = () => false,
+    // ⛓ seedling-p4h-capability-plumbing — the build the session models (`modelBuild.js`); null = the default's (p4h since P2).
+    capabilities = null,
 }) {
-    const honest = solveStaging(staging);
-    const run = createRunForStaging(honest, levelSource, { scratchPersistence });
+    const honest = declared ? staging : solveStaging(staging);
+    const run = createRunForStaging(honest, levelSource, { scratchPersistence, capabilities });
     const perTick = [];
     const observations = [];
     const samples = [];
@@ -193,6 +298,22 @@ export function createManualSession({
     return {
         run,
         staging: honest,
+        /**
+         * ⛓ P2 JS-RUNTIME PIN — the build this session models, as it was given (a copy; null = the default's). The
+         * JS runtime's solver stamps it on every request, so the worker's shadow and forks model the same build.
+         */
+        capabilities: Array.isArray(capabilities) ? [...capabilities] : null,
+        /**
+         * ⛓ seedling-js-item-live-delivery — a host delivery written into the LIVE run at this tick boundary
+         * (`levelRun.deliver`), and RECORDED on the staging (`deliveries: [{t, change}]`) when it changed the run, so a
+         * run rebuilt from `staging` and replayed through `perTick` (the JS solver's shadow) applies it at the same tick.
+         */
+        deliver(change) {
+            const t = run.ticksCompleted;
+            const r = run.deliver(change);
+            if (r.changed) (honest.deliveries ??= []).push({ t, change: { ...change } });
+            return r;
+        },
         get name() { return name; },
         /** Completed movement ticks — `observations.length - 1`, always. */
         get tick() { return perTick.length; },
@@ -292,7 +413,14 @@ export function createManualSession({
          * one of them met a one-tick press.
          */
         fold() {
-            return buildStagedTape({ staging: honest, perTick, name });
+            if (declared) {
+                throw new Error('watchManual.fold: this session replays a DECLARED staging (a tape in the JS frame), '
+                    + 'not an honest one — it is not a producer, and a tape folded from it would claim a world it '
+                    + 'was not built under');
+            }
+            let capable = false;
+            try { capable = secondariesCapable() === true; } catch { capable = false; }
+            return buildStagedTape({ staging: withMenuWrites(honest, run, { secondariesCapable: capable }), perTick, name });
         },
         /**
          * ⛓ The DECLARED despawns, checked against what this drive computed
@@ -362,7 +490,8 @@ export function liveOverlaysFor(session) {
  */
 export function foldRoundTrip(session, levelSource) {
     const tape = session.fold();
-    const collected = collectRun(tape, levelSource);
+    // ⛓ P2 BUILD THREAD — the fold replays on the build the session models (the JS runtime's: p4g, by its pin).
+    const collected = collectRun(tape, levelSource, { capabilities: session.capabilities ?? null });
     const { frames } = collected;
     const mismatches = [];
 

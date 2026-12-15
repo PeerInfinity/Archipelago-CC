@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "SeedlingWorld"
-  },
   "regions": {
     "1": {
       "overworld_start__r1c6": {
@@ -35,13 +32,6 @@
                   }
                 }
               ]
-            }
-          },
-          {
-            "name": "overworld_start__r1c6 -> overworld_start__r8c0",
-            "connected_region": "overworld_start__r8c0",
-            "access_rule": {
-              "rule": "True_"
             }
           }
         ],
@@ -152,13 +142,6 @@
               "args": {
                 "item_name": "Progressive Swim"
               }
-            }
-          },
-          {
-            "name": "overworld_start__r8c0 -> overworld_start__r1c6",
-            "connected_region": "overworld_start__r1c6",
-            "access_rule": {
-              "rule": "True_"
             }
           },
           {
@@ -411,7 +394,11 @@
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "return_to_menu": true
+    }
+  },
   "canonical_placements": {
     "1": {}
   },
@@ -422,13 +409,17 @@
     "1": []
   },
   "region_atlas": {
-    "atlas_id": "seedling-ab0b2709",
-    "game": "seedling",
-    "map_document": "seedling-map.json"
+    "1": {
+      "atlas_id": "seedling-9ff3df2a",
+      "game": "seedling",
+      "map_document": "seedling-map.json"
+    }
   },
   "flash_panel": {
-    "config": "seedling.json",
-    "wasm": "seedling_bot_ap_p4d/game.html"
+    "1": {
+      "config": "seedling.json",
+      "wasm": "seedling_bot_ap_p4h/game.html"
+    }
   },
   "preset_sidecars": {
     "1": {
@@ -436,7 +427,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r1c6",
           "level": 0,
@@ -448,7 +439,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r2c13",
           "level": 0,
@@ -460,7 +451,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r4c16",
           "level": 0,
@@ -472,7 +463,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r8c0",
           "level": 0,
@@ -537,7 +528,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r11c19",
           "level": 0,
@@ -549,7 +540,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "overworld_start",
           "atlas_sub_region": "r14c0",
           "level": 0,
@@ -561,7 +552,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "starting_house",
           "level": 86,
           "tile_size": 16,
@@ -599,7 +590,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "owls_nest_entrance",
           "level": 2,
           "tile_size": 16,
@@ -663,7 +654,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "dungeon1_room1",
           "atlas_sub_region": "r0c4",
           "level": 3,
@@ -702,7 +693,7 @@
         "substrate": "flash_seedling",
         "playable_payload": {
           "gameId": "seedling",
-          "atlas_ref": "seedling-ab0b2709",
+          "atlas_ref": "seedling-9ff3df2a",
           "atlas_region": "dungeon1_room1",
           "atlas_sub_region": "r8c6",
           "level": 3,
@@ -711,5 +702,58 @@
         }
       }
     }
-  }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Starting House - Chest"
+          ],
+          "new_accessible_regions": [
+            "dungeon1_room1__r0c4",
+            "Menu",
+            "overworld_start__r8c0",
+            "owls_nest_entrance",
+            "starting_house"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Seal": 1
+            },
+            "resolved_items": {
+              "Seal": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Starting House - Chest"
+          ]
+        }
+      }
+    }
+  ]
 }

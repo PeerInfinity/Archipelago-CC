@@ -49,8 +49,15 @@ import { KILL_GATE_REFUSALS } from './elements/killGate.js';
 import { BLOCK_POCKET_REFUSALS } from './elements/blockPocket.js';
 import { OPEN_CHAMBER_REFUSALS } from './elements/openChamber.js';
 import { ARENA_REFUSALS } from './elements/arena.js';
+import { ROAM_REFUSALS } from './elements/roam.js';
 import { SHORTCUT_REFUSALS } from './elements/shortcut.js';
 import { ROOM_DOOR_REFUSALS } from './elements/roomDoor.js';
+import { SOLO_DOOR_REFUSALS } from './elements/soloDoor.js';
+import { ROPE_GATE_REFUSALS } from './elements/ropeGate.js';
+import { CHEST_DOOR_REFUSALS } from './elements/chestDoor.js';
+import { BURN_GATE_REFUSALS } from './elements/burnGate.js';
+import { STRATEGY_GATE_REFUSALS } from './elements/strategyGate.js';
+import { CHEST_LOOT_REFUSALS } from './elements/chestLoot.js';
 import { SEEDLING_ELEMENT_REFUSALS } from '../seedlingDemo/procgenSeedlingElements.js';
 import { SEEDLING_AREA_REFUSALS } from '../seedlingDemo/procgenSeedling.js';
 import { MAZE_REFUSALS, MAZE_REQUIRE_REFUSALS } from '../mazeRoom/procgenMaze.js';
@@ -94,8 +101,15 @@ const SOURCES = {
     blockPocket: 'frontend/modules/procgenCore/elements/blockPocket.js',
     openChamber: 'frontend/modules/procgenCore/elements/openChamber.js',
     arena: 'frontend/modules/procgenCore/elements/arena.js',
+    roam: 'frontend/modules/procgenCore/elements/roam.js',
     shortcut: 'frontend/modules/procgenCore/elements/shortcut.js',
     roomDoor: 'frontend/modules/procgenCore/elements/roomDoor.js',
+    soloDoor: 'frontend/modules/procgenCore/elements/soloDoor.js',
+    ropeGate: 'frontend/modules/procgenCore/elements/ropeGate.js',
+    chestDoor: 'frontend/modules/procgenCore/elements/chestDoor.js',
+    burnGate: 'frontend/modules/procgenCore/elements/burnGate.js',
+    strategyGate: 'frontend/modules/procgenCore/elements/strategyGate.js',
+    chestLoot: 'frontend/modules/procgenCore/elements/chestLoot.js',
     seedlingElements: 'frontend/modules/seedlingDemo/procgenSeedlingElements.js',
     seedling: 'frontend/modules/seedlingDemo/procgenSeedling.js',
     maze: 'frontend/modules/mazeRoom/procgenMaze.js',
@@ -130,6 +144,11 @@ const KEYS = [
         text: () => read(SOURCES.arena),
     },
     {
+        constant: 'ROAM_REFUSALS',
+        declared: ROAM_REFUSALS,
+        text: () => read(SOURCES.roam),
+    },
+    {
         constant: 'SHORTCUT_REFUSALS',
         declared: SHORTCUT_REFUSALS,
         text: () => read(SOURCES.shortcut),
@@ -141,6 +160,43 @@ const KEYS = [
         constant: 'ROOM_DOOR_REFUSALS',
         declared: ROOM_DOOR_REFUSALS,
         text: () => read(SOURCES.roomDoor),
+    },
+    {
+        /** ⛓ seedling substrate S1 — the ONE-OBSTACLE doors (rock gate, rock
+         *  shortcut, shield gate): one builder, one file, one key. */
+        constant: 'SOLO_DOOR_REFUSALS',
+        declared: SOLO_DOOR_REFUSALS,
+        text: () => read(SOURCES.soloDoor),
+    },
+    {
+        /** ⛓ seedling gen A1 — the ROPE GATE: one builder, one file, one key. */
+        constant: 'ROPE_GATE_REFUSALS',
+        declared: ROPE_GATE_REFUSALS,
+        text: () => read(SOURCES.ropeGate),
+    },
+    {
+        /** ⛓ seedling gen B2 — the CHEST DOOR: one builder, one file, one key. */
+        constant: 'CHEST_DOOR_REFUSALS',
+        declared: CHEST_DOOR_REFUSALS,
+        text: () => read(SOURCES.chestDoor),
+    },
+    {
+        /** ⛓ strategy switch r2 — the BURN GATE: one builder, one file, one key. */
+        constant: 'BURN_GATE_REFUSALS',
+        declared: BURN_GATE_REFUSALS,
+        text: () => read(SOURCES.burnGate),
+    },
+    {
+        /** ⛓ strategy gadgets (r3) — the HOLD and WEIGH gates: one builder, one file, one key. */
+        constant: 'STRATEGY_GATE_REFUSALS',
+        declared: STRATEGY_GATE_REFUSALS,
+        text: () => read(SOURCES.strategyGate),
+    },
+    {
+        /** ⛓ seedling gen B1 — the LOOT CHEST: one builder, one file, one key. */
+        constant: 'CHEST_LOOT_REFUSALS',
+        declared: CHEST_LOOT_REFUSALS,
+        text: () => read(SOURCES.chestLoot),
     },
     {
         constant: 'SEEDLING_ELEMENT_REFUSALS',

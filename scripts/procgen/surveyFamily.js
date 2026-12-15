@@ -29,6 +29,21 @@ import { KILL_ARM_POLICY }
  */
 export const FAMILY_RULES = [
     /**
+     * ⛓ SEEDLING FIDELITY ARRIVAL — AN ARRIVAL INSIDE A SOLID IS A SAVE STATE,
+     * NOT A ROOM. `solveSegment`'s entry refuses *"<name>: arrival-inside-solid
+     * — the run's box at (x,y) in level L is INSIDE <solid> …"* when the box
+     * overlaps a solid no cardinal hold moves it out of: the obstacle's saved
+     * flag still holds, so the route reached this door out of order. Its
+     * witnesses: the route survey's steps 42 (L0 from L12, `breakablerock@288,176`)
+     * and 186 (L71 from L76, `shieldlock@288,256`), which read `unclassified`
+     * before this row. Asked FIRST: the sentence is unique, and the words that
+     * follow it (a rock, a lock, an item) are not the work order.
+     */
+    [/: arrival-inside-solid — the run's box at \([^)]*\) in level \d+ is INSIDE ([^ ]+(?:, [^ ]+)*) and/,
+        (m) => `ARRIVAL-INSIDE-SOLID — the arrival box is inside ${m[1]}, whose saved flag still holds: `
+            + 'the route crossed this door before the obstacle was cleared from its own side (out of '
+            + 'order). The work order is the route (or the rules: track the saved state), not the room'],
+    /**
      * ⛔⛔ R9 SLICE 12b — THIS ROW USED TO PUBLISH A CLAIM THE CODE HAD
      * ALREADY FALSIFIED, and the survey printed it on every run for a whole
      * slice without anybody reading it.
@@ -61,6 +76,32 @@ export const FAMILY_RULES = [
         + 'edge inside `Game.shake`\'s jiggle (camera.js, "THE SHAKE, AND WHY IT IS A '
         + 'BAND"). Not a missing mechanism: a missing STANCE RULE. The refusal names its '
         + 'own cure — "move the stance away from the screen edge, or wait the shake out"'],
+    /**
+     * ⛓ SEEDLING FIDELITY BURN — A REGISTERED VERB REFUSED FOR THE INVENTORY.
+     * `break` and `burn` resolve an obstacle they cannot act on into an
+     * executor refusal *"-> <verb>: <id> cannot be <broken|burned> by this run —
+     * <why>"* (the run lacks the sword / ghost sword / Fire, or holds the Fire
+     * Wand whose press the model refuses). Asked BEFORE the VERB rows: the
+     * sentence is a work order about an ITEM, which none of them names. Its
+     * witnesses: the route survey's steps 30, 62 and 72 (`burn`, no Fire) and
+     * 252, 257 and 261 (`break`), which read `unclassified` before this row.
+     */
+    [/-> ([a-z]+): (\S+) cannot be [a-z]+ by this run — /,
+        (m) => `ITEM-GATE — the '${m[1]}' verb is registered and ${m[2]} is gated on an item `
+            + 'this run does not hold (or on a press the model refuses); the work order is the '
+            + 'item, not the room'],
+    /**
+     * ⛓ SEEDLING FIDELITY FRONTIER3 — A WALL WHOSE OPENER IS NOT IN THE ROOM.
+     * `solverBot.obstacleGateFor` names it for an obstacle with no strategy
+     * row: *"ITEM-GATE (finaldoor@112,0): …"* (the seal door, `Seal@16` and
+     * the Watcher's word) or *"ENCOUNTER-GATE (rocklock@112,16): …"* (L112's
+     * lock, opened by the Owl's death). Witnesses: the route survey's steps
+     * 235 (L113) and 234 (L112), which read VERB-MISSING before.
+     */
+    [/(ITEM|ENCOUNTER)-GATE \(([^)]+)\): /,
+        (m) => `${m[1]}-GATE — ${m[2]} has no strategy row and its opener is not in this room `
+            + `(${m[1] === 'ITEM' ? 'an item the run must hold' : 'an encounter the route must win'}); `
+            + 'the work order is the gate, not the room'],
     [/Strategy '([a-z]+)' failed to apply/,
         (m) => `VERB-APPLY — the '${m[1]}' strategy IS registered and did not apply here`],
     /**
@@ -84,6 +125,17 @@ export const FAMILY_RULES = [
             + 'order, not a missing mechanism — the room says which verb it wants'],
     [/No strategy row exists for this obstacle/,
         'VERB-MISSING — the selected obstacle has NO strategy row at all'],
+    /**
+     * ⛓ SWIM U5 — an `encounter` whose drop has no registered executor
+     * (`solverBot.ENCOUNTER_EXECUTORS`). An executor needs the fight SIMULATED
+     * first, so the missing piece is a simulation family. Its witness was
+     * survey step 30 (L32) until the BobBoss family landed and `Fire` was
+     * registered; it now reaches no route step.
+     */
+    [/no encounter executor is registered for a '([^']+)' drop/,
+        (m) => `ENCOUNTER-UNMODELLED — the '${m[1]}' drop's fight is not simulated by the `
+            + 'model, so no executor can be derived from it; the missing piece is a '
+            + 'simulation family, not a solver policy'],
     [/needs a GAME-sourced tick/,
         'ORACLE — a declaration the model refuses to compute; only the `--win` game '
         + 'channel can answer it, which is a RECORDING channel (R9\'s)'],
@@ -105,6 +157,61 @@ export const FAMILY_RULES = [
         (m) => `MISSING-FIXTURE — the child died opening \`${m[1].split('/').pop()}\`, which `
             + `is not on disk (${m[1]}). This is not a solver refusal: nothing was solved, `
             + 'so the row is a BROKEN INPUT and its verdict says nothing about the room'],
+    /**
+     * ⛓ SEEDLING FIDELITY STANCE — A KEY LINE ON THE LOCK'S FAR SIDE. A bosslock
+     * opens only on a player box on the row UNDER it (`BossLock.update`'s
+     * `collideLine`), so an arrival north of it is sealed while the save holds its
+     * flag (the SHUT state); a cleared flag builds no lock. `deriveKeylockStance`
+     * says *"… ⛔ SEALED BEHIND ITSELF: the key line is the row y=… under <lock>"*.
+     * Witnesses: the route survey's steps 102 (L48) and 135, 155, 176, 186 (L12),
+     * which read `unclassified` ("applied 4 strategies … keylock(…)") before.
+     */
+    [/SEALED BEHIND ITSELF: the key line is the row y=\d+ under (\S+) /,
+        (m) => `KEYLOCK-SEALED — ${m[1]}'s key line is on its far side from this arrival${
+            ((f) => (f ? ` and the save holds its flag {${f[1]},${f[2]}}` : ''))(
+                /holds its flag \{(\d+),(\d+)\}/.exec(m.input))} (the SHUT state). `
+            + 'The work order is the route or the save (open it from its own side first), not the room'],
+    /**
+     * ⛓ SEEDLING FIDELITY STANCE — A STANCE WALK THAT RE-ENTERS ITS OWN ORDER and
+     * the 8 px lattice does not plan either (`walkTo`'s `STANCE_REENTRY`). Before
+     * the guard this was the 4-strategy loop. No route step reaches it at the
+     * slice's head (the two chest loops plan on the fine lattice, and the keylock
+     * loops refuse in the derivation); it is named so the next one is not
+     * `unclassified`.
+     */
+    [/STANCE_REENTRY — the walk to (\S+)'s `([a-z]+)` stance/,
+        (m) => `STANCE-REENTRY — the \`${m[2]}\` stance of ${m[1]} is behind ${m[1]} itself, on both `
+            + 'lattices; applying the verb again would be the same walk again'],
+    /**
+     * ⛓ SEEDLING FIDELITY DARKTRAP2 — THE LIGHT ARM'S OWN REFUSALS (`solverBot.execLightArm`): the stance it walked to
+     * settled where the thrust misses the pole's core, the darktrap is not dying after the thrust or the wait, or the
+     * walk re-entered its own arm (`LIGHT_REENTRY`). PUSHBLOCK measured the first as `unclassified` (survey 145/180
+     * at its head, `lightpole@64,88`); DARKTRAP2's stance margin retired that instance. Named so the next one is not.
+     */
+    [/-> light \((\S+)\): (?:the stance settled|(\S+) is not dying)|\(LIGHT_REENTRY\)/,
+        (m) => `LIGHT-ARM — the DarkTrap light arm${m[1] ? ` at ${m[1]}` : ''} refused its own execution (the `
+            + 'stance missed the pole\'s core, the death did not come, or the walk re-entered the arm): the light '
+            + 'arm\'s region (`deriveLightPole` / `execLightArm`), not the body'],
+    /**
+     * ⛓ seedling-fidelity-bombpusher D3 — A WAIT INSIDE A LOBBER'S REACH (`CONTACT_FIDELITY.bombPusherLive`).
+     * `solverBot.lobberHoldRefusal`: a hold stands still, a standing player within 256 px of a `BombPusher` is
+     * always hit, and no verb waits while moving. Witness: L40BUTTON's legs 378/381 (the 131-tick hold of
+     * `buttonroom@272,208`). Not a damage-standard row: the hit is avoidable by a moving wait that is not built.
+     */
+    [/inside (bombpusher@\d+,\d+)'s 256 px reach — a Bomb's Explosion/,
+        (m) => `BOMB — the wait stands still inside ${m[1]}'s reach (a standing player is always hit; no verb `
+            + 'waits while moving)'],
+    /**
+     * ⛓ seedling-fidelity-unbilledgate D2 — THE SOLVE REACHED ITS GOALS AND ITS DRIVE WAS HIT WHERE NO PLAN BILLED IT
+     * (`solverBot.UNBILLED_DAMAGE`, `CONTACT_FIDELITY.unbilledDamageGate`; `obstacle.kind: 'unbilled-damage'`). Witnesses:
+     * route steps 19, 47, 53, 114 and 170 with the gate ON (each hit taken by the game at the same tick). The work order
+     * is the executor whose preview certified the hit-taking walk (the danger map's reading of the named body), not
+     * the goal.
+     */
+    [/UNBILLED DAMAGE — the segment reached its \d+ goal\(s\), but its drive took (\d+) hit\(s\) no plan billed \[t(\d+) \(run t\d+, L\d+\) ([a-z]+):([^\s,\]]+@\d+,\d+|[^\s,\]]+)(?:[^\n]*? and died (\d+) time\(s\))?/,
+        (m) => `UNBILLED-DAMAGE — the walk reached its goal but took ${m[1]} hit(s)${m[5] ? ` and ${m[5]} death(s)` : ''} `
+            + `no plan billed, the first at t${m[2]} (${m[3]} ${m[4]}): the danger map's reading of that body certified a `
+            + 'walk the drive was hit on'],
 ];
 
 /**

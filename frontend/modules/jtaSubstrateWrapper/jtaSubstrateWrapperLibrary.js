@@ -28,7 +28,13 @@ import { JTA_VANILLA_DATASET } from './vanillaDataset.js';
 import { activePerkItemNames } from './perkOrigin.js';
 import { createRng } from '../shared/rng.js';
 import { validateJtaDataset, stampDatasetIdentity } from './datasetValidator.js';
-import { generateEntryId } from '../shared/actionQueue/actionTypes.js';
+import { normalizeEntry } from '../shared/actionQueue/actionTypes.js';
+import { envelopeExitNames, nameMapValues } from '../procgenCore/sidecarFields.js';
+import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
+import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
+import { DEFAULT_JTA_PROCGEN_PARAMS, renderJtaProcgenParams } from './jtaProcgenParams.js';
+import { logicOnlyExitLocks } from '../procgenCore/logicExitLocks.js';
+import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 
 // Host-side PlaybackProxy, injected by index.js's initialize() once the
 // eventBus exists (setter injection rather than importing index.js so
@@ -102,27 +108,81 @@ export function convertPerformedActionsToQueue(actions) {
     for (const a of Array.isArray(actions) ? actions : []) {
         if (a?.type === 'task') {
             if (typeof a.task_id !== 'number') continue;
-            out.push({
-                entryId: generateEntryId(),
+            rememberActionName('clickTask', a.task_id, a.name);
+            out.push(normalizeEntry({
+                substrate: 'jta',
                 actionType: 'clickTask',
                 actionId: a.task_id,
-                label: a.name ?? String(a.task_id),
                 loops: (typeof a.reps === 'number' && a.reps > 0) ? a.reps : 1,
                 disabled: false,
-            });
+            }));
         } else if (a?.type === 'item') {
             if (a.item == null) continue;
-            out.push({
-                entryId: generateEntryId(),
+            rememberActionName('useItem', a.item, a.name);
+            out.push(normalizeEntry({
+                substrate: 'jta',
                 actionType: 'useItem',
                 actionId: a.item,
-                label: a.name ?? String(a.item),
                 loops: (typeof a.count === 'number' && a.count > 0) ? a.count : 1,
                 disabled: false,
-            });
+            }));
         }
     }
     return out;
+}
+
+// --- The action LABELLER (plan §23.1 A8) ---
+//
+// A recording stores no `label`: the name of a task or an item is DERIVED from
+// its id, and the substrate is the one that knows the derivation. The registry
+// entry's `describeAction(entry)` is that function; a cross-substrate queue
+// viewer, the jta queue panel and the loops annotation folder all call it
+// rather than each carrying their own copy of the wording.
+//
+// jta's ids are the fork's numeric task / item ids, so the derivation needs the
+// live name table. It is filled from the two places jta ever sees names: the
+// performed-actions stream above (a capture always names what it performed) and
+// `noteCatalogNames`, which the panel's catalogue build can hand over. An id
+// never seen resolves to `'<actionType> <id>'` rather than to nothing.
+const _actionNames = new Map();
+
+function nameKey(actionType, actionId) {
+    return `${actionType}:${actionId}`;
+}
+
+function rememberActionName(actionType, actionId, name) {
+    if (typeof name !== 'string' || !name) return;
+    _actionNames.set(nameKey(actionType, actionId), name);
+}
+
+/**
+ * Feed the labeller from an action CATALOGUE (jtaActionDefs.buildCatalogFrom*).
+ * @param {{tasks?: object[], items?: object[], prestige?: object[]}} catalog
+ */
+export function noteCatalogNames(catalog) {
+    for (const group of ['tasks', 'items', 'prestige']) {
+        for (const entry of (catalog?.[group] ?? [])) {
+            rememberActionName(entry?.actionType, entry?.actionId, entry?.label);
+        }
+    }
+}
+
+/**
+ * Registry hook `describeAction` — how jta says one queue entry out loud.
+ * @param {object} entry - a shared actionQueue entry
+ * @returns {string}
+ */
+export function describeJtaAction(entry) {
+    if (!entry || typeof entry.actionType !== 'string') return '';
+    const known = _actionNames.get(nameKey(entry.actionType, entry.actionId));
+    if (known) return known;
+    if (entry.actionId === null || entry.actionId === undefined) return entry.actionType;
+    return `${entry.actionType} ${entry.actionId}`;
+}
+
+/** Test-only — drop the remembered names so one test cannot leak into another. */
+export function _testOnly_clearActionNames() {
+    _actionNames.clear();
 }
 
 // --- Zone-locations channel (Phase 1 skeleton, param-gated) ---
@@ -171,6 +231,21 @@ export function setJtaGoalZone(zoneIdx) {
 }
 export function getJtaGoalZone() { return _goalZone; }
 
+// Whether the goal zone carries the `Victory` item. In a shuffled spiral the
+// engine owns the goal (⚖ user 2026-10-11: it goes on the last region that can
+// hold an item, handed to a jta zone as a pool item, `goalOwned`), so the panel
+// installs it OFF and a spiral ignores it. On, the goal zone places its own
+// Victory — the worlds `buildRulesJson` writes straight from jta zones (the
+// committed jta test presets). Default true: every world built before this
+// flag had its Victory.
+let _goalVictory = true;
+export function setJtaGoalVictory(on) {
+    _goalVictory = on !== false;
+    _placementCache = null;
+    _universeCache = null;
+}
+export function getJtaGoalVictory() { return _goalVictory; }
+
 // Loose count-based zone gating, ported from the old worlds/jta apworld
 // (Rules.py + Options.py): zone Z requires
 //   max(0, Z - free_zones + 1 - starting_perks)
@@ -194,6 +269,11 @@ export function setJtaStartingPerks(n) {
     _startingPerks = (typeof n === 'number' && n >= 0) ? Math.floor(n) : 0;
 }
 export function getJtaStartingPerks() { return _startingPerks; }
+
+/** ⛓ R6b — every key `applyPipelineConfig` reads (the registry's `pipelineConfigKeys`). */
+export const JTA_PIPELINE_CONFIG_KEYS = Object.freeze([
+    'datasetDoc', 'emitZoneLocations', 'goalZone', 'freeZones', 'startingPerks', 'perkShuffleSeed', 'goalVictory',
+]);
 
 // --- Synthetic dataset mode (Phase 5d, jta-synthetic-data-plan §4.1) ---
 //
@@ -231,10 +311,9 @@ export function getJtaDataset() { return _dataset; }
 // documents since unification U-a). Shape matches what the placement
 // machinery needs: zones[zoneIdx] = { zone, tasks: [{ id,
 // perk: <item name|null> }] }, plus the grant-suppression sentinel (the
-// source's perk count) and the excluded task ids. The exclusion set stays
-// source-specific: vanilla keeps the v1-scoped SBtV four (the fixture's
-// prestige.sbtv_unlock_task_ids also lists 209/zone-20, which the vanilla
-// channel has never excluded); synthetic datasets carry [] by generation.
+// source's perk count) and the excluded task ids: the source's
+// prestige.sbtv_unlock_task_ids (sbtvGatedTaskIds) — vanilla's five, [] for a
+// synthetic dataset by generation.
 let _zoneViewCache = null;
 let _libraryItemsCache = null;
 function _zoneView() {
@@ -245,13 +324,12 @@ function _zoneView() {
             zone: i,
             tasks: z.tasks.map((t) => ({
                 id: t.id,
+                type: t.type ?? null,
                 perk: t.perk != null ? (doc.perks[t.perk]?.name ?? null) : null,
             })),
         })),
         perkCount: doc.perks.length,
-        excluded: _dataset
-            ? new Set(_dataset.prestige?.sbtv_unlock_task_ids ?? [])
-            : SBTV_GATED_TASK_IDS,
+        excluded: sbtvGatedTaskIds(doc),
     };
     return _zoneViewCache;
 }
@@ -260,13 +338,17 @@ function _zoneView() {
 let _placementCache = null; // { key, byZone: Map<zoneIdx, Map<taskId, itemName>> }
 let _universeCache = null;  // { key, names: string[] }
 
-// The four zone-0..14 tasks with no in-game unlocker
-// (Divinity/SeeBeyondTheVeil-gated): Use Secret Fishing Spot (17),
-// Training Dummy (28), Train at Every Guild (88), Write Down Some
-// Learnings (158). Unobtainable without prestige, which v1 (zones 0–14)
-// never reaches, so they are excluded from the location pool, the pacing
-// walk, and the verification universe (plan §6 open-q 10, RULED).
-const SBTV_GATED_TASK_IDS = new Set([17, 28, 88, 158]);
+// The tasks with no in-game unlocker (Divinity/SeeBeyondTheVeil-gated) — in
+// vanilla Use Secret Fishing Spot (17), Training Dummy (28), Train at Every
+// Guild (88), Write Down Some Learnings (158) and Gaze Beyond the Veil (209,
+// zone 19). Unobtainable without prestige, so they are excluded from the
+// location pool, the pacing walk, and the verification universe (plan §6
+// open-q 10, RULED). Read from the source document: v1 (zones 0–14) left 209
+// out, and a panel world with 20+ jta zones then carried a location nothing
+// in a run unlocks (jta-loop-mode, 2026-10-12).
+function sbtvGatedTaskIds(doc) {
+    return new Set(doc?.prestige?.sbtv_unlock_task_ids ?? []);
+}
 
 // v1 filler item (plan §6 open-q 7, RULED: filler items do nothing). Held
 // by every location that doesn't carry a perk or Victory, giving AP fill a
@@ -315,7 +397,7 @@ function _placeIdentity(ensureZone) {
 // Map<zoneIdx, Map<taskId, itemName>>.
 function _computePlacement() {
     const view = _zoneView();
-    const key = `${_dataset?.dataset_id ?? ''}|${_perkShuffleSeed}|${_goalZone}`;
+    const key = `${_dataset?.dataset_id ?? ''}|${_perkShuffleSeed}|${_goalZone}|${_goalVictory}`;
     if (_placementCache && _placementCache.key === key) return _placementCache.byZone;
 
     const byZone = new Map();
@@ -352,20 +434,33 @@ function _computePlacement() {
         _placeIdentity(ensureZone);
     }
 
-    // Victory: one goal-zone task not already holding a perk (every zone has
-    // a Travel task, which has no perk, so a free slot always exists).
+    // Victory: the goal zone's Travel task — the check for leaving the final
+    // zone (⚖ user 2026-10-11). Every zone has a Travel task and Travel holds
+    // no perk, so it is free unless a perk shuffle dealt a perk onto it; then
+    // the first free task of the zone takes the Victory, as before. The slot
+    // is chosen even with the Victory off: scenario items keep clear of it.
+    let victorySlot = null;
     if (_goalZone != null) {
         const zone = view.zones[_goalZone];
         if (zone) {
             const zoneMap = ensureZone(_goalZone);
-            const slot = zone.tasks.find((t) =>
-                !view.excluded.has(t.id) && !zoneMap.has(t.id));
-            if (slot) zoneMap.set(slot.id, JTA_VICTORY_ITEM_NAME);
+            const free = (t) => !view.excluded.has(t.id) && !zoneMap.has(t.id);
+            const slot = zone.tasks.find((t) => t.type === 'Travel' && free(t)) ?? zone.tasks.find(free);
+            if (slot) {
+                victorySlot = slot.id;
+                if (_goalVictory) zoneMap.set(slot.id, JTA_VICTORY_ITEM_NAME);
+            }
         }
     }
 
-    _placementCache = { key, byZone };
+    _placementCache = { key, byZone, victorySlot };
     return byZone;
+}
+
+/** The goal zone's Victory task id (placed or reserved), or null. */
+function _victorySlot() {
+    _computePlacement();
+    return _placementCache.victorySlot;
 }
 
 // The perk item names that actually reach the AP pool: the perks placed on
@@ -407,11 +502,41 @@ function _perksRequiredForZone(zoneIdx, universeSize) {
 // perk-tasks. Exits are left to the layout driver (always-open) — jta
 // region transitions are driven by Travel-task completion, not gated
 // exits — so extractZoneRules emits no exitRules/exitPaths.
-function buildZoneLocations(zoneIdx, region_id) {
+// Which of a zone's filler tasks take the world's own (scenario) items, best
+// first. A JtA zone plays under the game's automation, which always finishes
+// the Mandatory tasks (Travel needs them) and Travel itself, but may never
+// reach a deep Normal task (the `other` threshold category — jta.md). Every
+// vanilla zone has at least two Mandatory tasks, so a default
+// maxItemsPerRegion of 2 never needs a Normal one.
+const POOL_SLOT_TYPE_ORDER = Object.freeze(['Mandatory', 'Travel', 'Normal', 'Boss']);
+function poolSlotRank(type) {
+    const i = POOL_SLOT_TYPE_ORDER.indexOf(type);
+    return i < 0 ? POOL_SLOT_TYPE_ORDER.length : i;
+}
+
+/**
+ * Build the zone-locations result for one zone.
+ *
+ * `itemsToPlace` — the pool items the shuffled spiral dealt this zone (its item
+ * layer, `planSpiralItems`); the goal (`Victory`) goes on the zone's Travel task
+ * — the check for leaving the zone (⚖ user 2026-10-11) — and every other item
+ * on a filler task, best slot first (`POOL_SLOT_TYPE_ORDER`, then task order).
+ * The ones placed come back as `placedItems`. `goalOwned` — the engine places
+ * the world's goal, so the zone's own Victory (`goalZone` + `goalVictory`) is
+ * filler and its slot is not reserved. `locationSpecs` — `{name, item}` the
+ * document already places (the APWorld hub's re-extraction): a filler task whose
+ * location the document gives another item answers that item, so a region that
+ * took pool items reproduces. Perk slots never move.
+ */
+function buildZoneLocations(zoneIdx, region_id, { itemsToPlace = [], locationSpecs = [], goalOwned = false } = {}) {
     const view = _zoneView();
     const zone = view.zones[zoneIdx];
-    if (!zone) return { locations: [], payload: {} };
+    if (!zone) return { locations: [], payload: {}, placedItems: [] };
     const placement = _computePlacement().get(zoneIdx) ?? new Map();
+    const ownItem = (taskId) => {
+        const item = placement.get(taskId);
+        return goalOwned && item === JTA_VICTORY_ITEM_NAME ? undefined : item;
+    };
     const universe = _perkUniverse();
     const required = _perksRequiredForZone(zoneIdx, universe.length);
     // Free zones carry no access_rule at all — assembleZoneRegion omits the
@@ -423,10 +548,40 @@ function buildZoneLocations(zoneIdx, region_id) {
     const apLocations = {};
     const locations = [];
     const taskPatches = [];
+    const specItem = new Map(locationSpecs
+        .filter((sp) => typeof sp?.name === 'string' && typeof sp?.item === 'string')
+        .map((sp) => [sp.name, sp.item]));
+    const absorbed = new Map();
+    const placedItems = [];
+    if (itemsToPlace.length) {
+        const reserved = !goalOwned && zoneIdx === _goalZone ? _victorySlot() : null;
+        const free = zone.tasks
+            .map((t, order) => ({ t, order }))
+            .filter(({ t }) => !view.excluded.has(t.id) && ownItem(t.id) === undefined && t.id !== reserved)
+            .sort((a, b) => (poolSlotRank(a.t.type) - poolSlotRank(b.t.type)) || (a.order - b.order));
+        const take = (slot, item) => {
+            free.splice(free.indexOf(slot), 1);
+            absorbed.set(slot.t.id, item);
+            placedItems.push(item);
+        };
+        for (const item of itemsToPlace.filter((it) => it === JTA_VICTORY_ITEM_NAME)) {
+            const slot = free.find(({ t }) => t.type === 'Travel') ?? free[0];
+            if (slot) take(slot, item);
+        }
+        for (const item of itemsToPlace.filter((it) => it !== JTA_VICTORY_ITEM_NAME)) {
+            if (free.length) take(free[0], item);
+        }
+    }
     for (const task of zone.tasks) {
         if (view.excluded.has(task.id)) continue;
-        apLocations[task.id] = `${region_id}__${task.id}`;
-        const item = placement.get(task.id) ?? JTA_FILLER_ITEM_NAME;
+        const locationName = `${region_id}__${task.id}`;
+        apLocations[task.id] = locationName;
+        const own = ownItem(task.id);
+        const item = own
+            ?? absorbed.get(task.id)
+            ?? (specItem.has(locationName) && specItem.get(locationName) !== JTA_FILLER_ITEM_NAME
+                ? specItem.get(locationName) : null)
+            ?? JTA_FILLER_ITEM_NAME;
         locations.push({
             id: task.id, item, position: null,
             ...(accessRule ? { access_rule: accessRule } : {}),
@@ -451,8 +606,202 @@ function buildZoneLocations(zoneIdx, region_id) {
         };
         if (zoneIdx === 0) payload.jta_dataset = _dataset;
     }
-    return { locations, payload };
+    return { locations, payload, placedItems };
 }
+
+/** The obstacle id prefix of a jta region's logic-only exit locks (sphere growth). */
+export const JTA_EXIT_LOCK_PREFIX = 'jta_exit_lock_';
+
+/**
+ * A jta zone built to a sphere-growth (or top-down) spec: `generateZoneForSpecs`.
+ *
+ * ⚖ The user, 2026-10-11: a sphere jta zone exposes ONLY its planned locations
+ * — each spec's item on one of the zone's tasks: the goal (`Victory`) on the
+ * Travel task, the others Mandatory first (`POOL_SLOT_TYPE_ORDER`, then task
+ * order). The zone's perks stay native game rewards: no perk is an AP item, no
+ * location carries a perk count, and no task's grant is suppressed. The tree's
+ * exit gates are LOGIC ONLY (`logicOnlyExitLocks`): the bridge does not enforce
+ * an exit's rule, so leaving early is out of logic.
+ *
+ * `ctx.ordinal` is the zone: sphere growth's `sphereZoneOrdinal` (the Nth jta
+ * node takes zone N). Location ids are the specs' ids; `ap_locations` maps each
+ * hosting task to the name the compiler gives the spec's location.
+ */
+function generateZoneForSpecs({ region_id, exitSpecs = [], locationSpecs = [] } = {}, { ordinal = 0 } = {}) {
+    const view = _zoneView();
+    const zoneIdx = ordinal;
+    const zone = view.zones[zoneIdx];
+    if (!zone) {
+        throw new Error(`jta: region '${region_id}' needs zone ${zoneIdx}, but the ${_dataset ? 'dataset' : 'vanilla '
+            + 'fixture'} has ${view.zones.length} zone(s) — lower the jta quota`);
+    }
+    const free = zone.tasks
+        .map((t, order) => ({ t, order }))
+        .filter(({ t }) => !view.excluded.has(t.id))
+        .sort((a, b) => (poolSlotRank(a.t.type) - poolSlotRank(b.t.type)) || (a.order - b.order));
+    if (locationSpecs.length > free.length) {
+        throw new Error(`jta: region '${region_id}' (zone ${zoneIdx}) has ${free.length} task(s) to hold `
+            + `${locationSpecs.length} location(s)`);
+    }
+    const taskOf = new Map();
+    const take = (spec, slot) => { free.splice(free.indexOf(slot), 1); taskOf.set(spec, slot.t.id); };
+    for (const spec of locationSpecs.filter((sp) => sp.item === JTA_VICTORY_ITEM_NAME)) {
+        take(spec, free.find(({ t }) => t.type === 'Travel') ?? free[0]);
+    }
+    for (const spec of locationSpecs.filter((sp) => sp.item !== JTA_VICTORY_ITEM_NAME)) take(spec, free[0]);
+    const locations = locationSpecs.map((sp) => ({ id: sp.id, item: sp.item ?? null, position: null }));
+    const apLocations = Object.fromEntries(locationSpecs
+        .map((sp) => [taskOf.get(sp), makeLocationName(region_id, sp.id, null)]));
+    const payload = { jtaZone: zoneIdx, ap_locations: apLocations, task_patches: [] };
+    if (_dataset) {
+        payload.jta_dataset_ref = { dataset_id: _dataset.dataset_id, schema_version: _dataset.schema_version };
+        if (zoneIdx === 0) payload.jta_dataset = _dataset;
+    }
+    const { exitPaths, obstacleDefs } = logicOnlyExitLocks(exitSpecs, JTA_EXIT_LOCK_PREFIX);
+    return { locations, payload, exitPaths, obstacleDefs };
+}
+
+/**
+ * ⛓ R5b — the perk names an IDENTITY placement puts on zones 0..g of `doc`, for
+ * every g (sorted, as `_perkUniverse` sorts them). Pure: reads the document, not
+ * the installed state. The excluded tasks follow `_zoneView`'s rule.
+ */
+function identityUniverses(doc) {
+    const excluded = sbtvGatedTaskIds(doc);
+    const names = new Set();
+    return doc.zones.map((z) => {
+        for (const t of z.tasks) {
+            if (excluded.has(t.id) || t.perk == null) continue;
+            const name = doc.perks[t.perk]?.name;
+            if (name) names.add(name);
+        }
+        return [...names].sort();
+    });
+}
+
+/** ⛓ R5b — `{zone}` whose identity universe equals a zone rule's `item_names`, or null. */
+/**
+ * ⛓ R6b — what the document cannot read back from its entries, at the setters'
+ * own defaults: the `assumed` half of `zoneConfigFromSlot`'s answer.
+ */
+const JTA_ASSUMED_CONFIG = Object.freeze({ perkShuffleSeed: null, freeZones: 1, startingPerks: 0, goalVictory: true });
+const JTA_UNREAD_CONFIG_KEYS = Object.freeze(Object.keys(JTA_ASSUMED_CONFIG));
+
+/**
+ * ⛓ R6b — the recorded config (`procgen_metadata.substrate_configs.jta`), kept
+ * to the keys `recordablePipelineConfig` writes, in `JTA_PIPELINE_CONFIG_KEYS`
+ * order; anything that is not a plain object records nothing.
+ */
+function recordedJtaConfig(recorded) {
+    if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) return {};
+    return Object.fromEntries(JTA_PIPELINE_CONFIG_KEYS
+        .filter((k) => k !== 'datasetDoc' && Object.hasOwn(recorded, k))
+        .map((k) => [k, recorded[k]]));
+}
+
+function goalZoneFromUniverse(doc, payloads, locations) {
+    const seen = new Set();
+    for (const [region] of payloads) {
+        for (const l of locations[region] ?? []) {
+            const r = l?.access_rule;
+            if (r?.rule === 'HasFromListUnique' && Array.isArray(r.args?.item_names)) {
+                seen.add(JSON.stringify(r.args.item_names));
+            }
+        }
+    }
+    if (!seen.size) return null;
+    if (seen.size > 1) return { ambiguous: `its zone rules name ${seen.size} different perk universes` };
+    const want = [...seen][0];
+    const universes = identityUniverses(doc);
+    const g = universes.findIndex((u) => JSON.stringify(u) === want);
+    return g < 0 ? null : { zone: g };
+}
+
+/** ⛓ R5b — `{zone}` of the one region of this substrate holding the victory placement, or null. */
+function goalZoneFromVictory(payloads, locations) {
+    const zones = [...new Set(payloads
+        .filter(([region]) => (locations[region] ?? []).some((l) => l?.item === JTA_VICTORY_ITEM_NAME))
+        .map(([, p]) => p.jtaZone))];
+    if (zones.length > 1) return { ambiguous: `\`${JTA_VICTORY_ITEM_NAME}\` is placed in ${zones.length} zones [${zones.join(', ')}]` };
+    return zones.length ? { zone: zones[0] } : null;
+}
+
+/** The zone-locations channel — the one pipeline writer of every field below. */
+const ZONE_CHANNEL = '`buildZoneLocations` (the zone-locations channel of `extractZoneRules`)';
+
+/**
+ * ⛓⛓ PRESET SIDECARS D0 — **THE JTA PAYLOAD, DECLARED** (the registry's
+ * `sidecarFields` slot; vocabulary in `procgenCore/sidecarFields.js`).
+ * Everything the substrate writes is DERIVED — a zone ordinal, the AP location
+ * map, the grant-suppression patches and the dataset carried by reference;
+ * the one AUTHORED field is the engine's `manaEnabled`, a run option, which is
+ * the envelope's to declare. `required` is read off the committed corpus: only
+ * `jtaZone` is on every entry — the two hand-authored Python fixtures
+ * (`generate-jta-substrate-test-preset.py`, `generate-jta-mixed-test-preset.py`)
+ * write `jtaZone` and `manaEnabled` (and `exits`, not always) and nothing else,
+ * and the zone-locations channel is opt-in. So no envelope field is claimed
+ * required here either.
+ */
+export const JTA_SIDECAR_FIELDS = Object.freeze({
+    jtaZone: Object.freeze({
+        type: 'integer', required: true, derived: true,
+        description: 'The zone ordinal the fork loads, emitted FIRST by `extractZoneRules` for every '
+            + 'zone (the hand-authored fixtures write it too). The bridge reads `world.jtaZone` '
+            + 'directly.',
+    }),
+    ap_locations: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `Task id → AP location name (\`<region>__<task>\`), derived by ${ZONE_CHANNEL} `
+            + 'when zone locations are emitted. A mismatch means a check never fires.',
+        schema: Object.freeze({ additionalProperties: Object.freeze({ type: 'string' }) }),
+    }),
+    task_patches: Object.freeze({
+        type: 'array', required: false, derived: true,
+        description: `Grant-suppression patches \`{id, perk}\` derived by ${ZONE_CHANNEL}: a task `
+            + 'that natively grants a perk has its perk patched to the Count sentinel, so the perk '
+            + 'arrives only as an AP item.',
+        schema: Object.freeze({
+            items: Object.freeze({
+                type: 'object',
+                required: Object.freeze(['id', 'perk']),
+                properties: Object.freeze({
+                    id: Object.freeze({ type: 'integer' }),
+                    perk: Object.freeze({ type: 'integer' }),
+                }),
+            }),
+        }),
+    }),
+    jta_dataset_ref: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `\`{dataset_id, schema_version}\` of a loaded dataset, written by ${ZONE_CHANNEL} on `
+            + 'every region. It points at a SIBLING ENTRY (the zone-0 carrier), not a file — the '
+            + 'play-time warehouse resolves it in memory and REFUSES the region when it cannot.',
+        // ⛓ PRESET SIDECARS V0 — that pointer, declared: `buildWarehouse` matches
+        //   `dataset_id` against a sibling's `jta_dataset.dataset_id`, and so does
+        //   the hub's validity report, by reading this rather than knowing jta.
+        references: Object.freeze({ field: 'jta_dataset', key: 'dataset_id' }),
+        schema: Object.freeze({
+            required: Object.freeze(['dataset_id', 'schema_version']),
+            properties: Object.freeze({
+                dataset_id: Object.freeze({ type: 'string' }),
+                schema_version: Object.freeze({ type: 'integer' }),
+            }),
+        }),
+    }),
+    jta_dataset: Object.freeze({
+        type: 'object', required: false, derived: true,
+        description: `The whole loaded dataset, carried ONCE — on zone 0 — by ${ZONE_CHANNEL}, validated `
+            + 'and identity-stamped (`stampDatasetIdentity`). A hand edit that is not re-stamped '
+            + 'mismatches the identity every ref carries.',
+        schema: Object.freeze({
+            required: Object.freeze(['dataset_id', 'schema_version']),
+            properties: Object.freeze({
+                dataset_id: Object.freeze({ type: 'string' }),
+                schema_version: Object.freeze({ type: 'integer' }),
+            }),
+        }),
+    }),
+});
 
 export const substrateRegistryEntry = Object.freeze({
     // Identity / runtime
@@ -547,6 +896,25 @@ export const substrateRegistryEntry = Object.freeze({
             : (Array.isArray(w.exits) ? w.exits : []);
         return { ...w, exits: exitsArray };
     },
+    // ⛓ PRESET SIDECARS D0 — what that pass-through writes (above).
+    sidecarFields: JTA_SIDECAR_FIELDS,
+    // ⛓ PRESET SIDECARS G0 — a jta zone is SIDES only: the fork labels an exit by
+    // its `side` and reads no tile, so the engine mints no `x`/`y` for it
+    // (`procgenCore/regionGeometry.js`).
+    regionGeometry: REGION_GEOMETRY.SIDES,
+    // ⛓ PIPELINE RELAYOUT R2 (⚖ the user, relayout plan §5 Q3) — a jta exit's side
+    // is its exit-choice task's LABEL ("Go North (to X)"); the task id comes from
+    // the exit's index and nothing else in the payload is keyed by a side
+    // (measured over the committed sidecars, M3 §22.9 #2). So it declares the
+    // ONE side-agnostic declaration, and its exits move by side like the text
+    // adventure's — a side may hold two.
+    exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
+    // ⛓ PRESET SIDECARS V0 — where the payload carries its AP names. A payload
+    // with no `ap_locations` (base scope: the two Python fixtures) carries none,
+    // and the bridge's zone-location channel is then dormant — the reader
+    // answers null and the hub's validity report says it did not check.
+    apLocationNamesOf: nameMapValues('ap_locations'),
+    apExitNamesOf: envelopeExitNames,
 
     // Host-side proxy publishing jta:playbackControl events that the
     // in-iframe bridge executes (play/stop → resume/pause the game
@@ -561,6 +929,11 @@ export const substrateRegistryEntry = Object.freeze({
     // discriminator is `takeLastRecording` on the registry entry); loops
     // persists it to savedQueueStore only on a successful Record-mode exit.
     takeLastRecording: () => takeLastVisitRecording(),
+
+    // Runtime — the action LABELLER (plan §23.1 A8). Recordings carry no
+    // `label`; this is how jta names one entry for a panel, a tooltip, the
+    // loops annotation folder or a cross-substrate queue viewer.
+    describeAction: (entry) => describeJtaAction(entry),
 
     // Loop-mode capabilities (M4). jta is a FINE-GRAINED substrate:
     //   - record + playback: DECLARED — the fork performed-actions recorder
@@ -663,10 +1036,33 @@ export const substrateRegistryEntry = Object.freeze({
     // The zone-LOCATIONS half is opt-in (setJtaEmitZoneLocations): off,
     // the payload is just {jtaZone}; on, it also emits the zone's tasks
     // as AP locations (buildZoneLocations) alongside jtaZone.
-    extractZoneRules: (zoneIdx, { region_id } = {}) => {
+    extractZoneRules: (zoneIdx, {
+        region_id, itemsToPlace, locationSpecs, goalOwned,
+    } = {}) => {
         if (!_emitZoneLocations) return { locations: [], payload: { jtaZone: zoneIdx } };
-        const result = buildZoneLocations(zoneIdx, region_id);
+        const result = buildZoneLocations(zoneIdx, region_id, { itemsToPlace, locationSpecs, goalOwned });
         return { ...result, payload: { jtaZone: zoneIdx, ...result.payload } };
+    },
+
+    // Sphere growth (and top-down): a zone built to the planned locations.
+    generateZoneForSpecs,
+    // The APWorld editor's Region generation form opens on Zone N for jta: a
+    // jta region's own zone is the source that keeps its perks; Generate (the
+    // spec path above) builds a sphere-style zone without them.
+    regionSourceDefault: 'zone',
+
+    // The shuffled spiral's item layer (`planSpiralItems`): how many pool items
+    // zone `zoneIdx` can hold — its tasks that carry no perk (the zone's own
+    // Victory slot included: the engine owns the goal in a spiral). Zone
+    // locations off: none, the zone has no locations.
+    spiralItemCapacity: (zoneIdx) => {
+        if (!_emitZoneLocations) return 0;
+        const view = _zoneView();
+        const zone = view.zones[zoneIdx];
+        if (!zone) return 0;
+        const placement = _computePlacement().get(zoneIdx) ?? new Map();
+        return zone.tasks.filter((t) => !view.excluded.has(t.id)
+            && (!placement.has(t.id) || placement.get(t.id) === JTA_VICTORY_ITEM_NAME)).length;
     },
 
     // --- Stepped-spiral ② content seam (stepped-spiral-parity plan Part 3) ---
@@ -707,8 +1103,134 @@ export const substrateRegistryEntry = Object.freeze({
         setJtaFreeZones(c.freeZones);
         setJtaStartingPerks(c.startingPerks);
         setJtaPerkShuffleSeed(c.perkShuffleSeed);
+        setJtaGoalVictory(c.goalVictory);
         return getJtaDataset();
     },
+
+    // The panel's JtA knobs (jtaProcgenParams.js), turned into the
+    // `substrateConfig.jta` spiral ① installs (presetRun.buildSpiralRun asks
+    // every quota substrate). `quota` = how many jta regions the world has:
+    // the spiral gives the Nth one zone N, so the goal is the last of them.
+    // The Victory is OFF: the spiral engine places the world's goal itself
+    // (⚖ user 2026-10-11). Zone locations off
+    // answers null, so the library's defaults apply — the world is the
+    // location-less one it always was.
+    defaultProcgenParams: DEFAULT_JTA_PROCGEN_PARAMS,
+    renderProcgenParams: renderJtaProcgenParams,
+    pipelineConfigFromParams: ({ params = {}, quota = 0 } = {}) => {
+        const on = params.jtaZoneLocations ?? DEFAULT_JTA_PROCGEN_PARAMS.jtaZoneLocations;
+        if (!on) return null;
+        const zones = Math.min(Math.floor(Number(quota) || 0), (_dataset ?? JTA_VANILLA_DATASET).zones.length);
+        const seed = Number(params.seed);
+        return {
+            emitZoneLocations: true,
+            goalZone: zones > 0 ? zones - 1 : null,
+            goalVictory: false,
+            freeZones: params.jtaFreeZones ?? DEFAULT_JTA_PROCGEN_PARAMS.jtaFreeZones,
+            startingPerks: params.jtaStartingPerks ?? DEFAULT_JTA_PROCGEN_PARAMS.jtaStartingPerks,
+            perkShuffleSeed: (params.jtaShufflePerks && Number.isFinite(seed)) ? seed : null,
+        };
+    },
+
+    // ⛓ APWORLD SUBSTRATE CHANGE R6b — the keys `applyPipelineConfig` reads,
+    // declared beside it so a registry row can hold `recordablePipelineConfig`'s
+    // answer to them without typing them in the test.
+    pipelineConfigKeys: JTA_PIPELINE_CONFIG_KEYS,
+
+    // ⛓⛓ R6b — **THE CONFIG A DOCUMENT RECORDS**: the installed config minus
+    // `datasetDoc`, which the document already carries (the host entry's
+    // `jta_dataset`). `buildRulesJson` writes it to
+    // `procgen_metadata.substrate_configs.jta` for a world that realised a jta
+    // region, and `zoneConfigFromSlot` prefers it over `assumed`. The defaults
+    // are recorded too: they are exactly what a read-back cannot know.
+    recordablePipelineConfig: () => ({
+        emitZoneLocations: getJtaEmitZoneLocations(),
+        goalZone: getJtaGoalZone(),
+        freeZones: getJtaFreeZones(),
+        startingPerks: getJtaStartingPerks(),
+        perkShuffleSeed: getJtaPerkShuffleSeed(),
+        goalVictory: getJtaGoalVictory(),
+    }),
+
+    // ⛓⛓ APWORLD SUBSTRATE CHANGE R5b — **THE CONFIG A DOCUMENT RECORDS FOR ITS
+    // ZONES**, read back without installing anything (the hub's *Zone N* source,
+    // `apworldEditor/regionContent.js`). `entries` = this substrate's sidecar
+    // entries of ONE slot by region; `locations` = region → `[{name, item,
+    // access_rule}]` (the placed item, or null) for EVERY region of the slot.
+    // What the document records:
+    //   · `datasetDoc` — the sibling that CARRIES the `jta_dataset` every
+    //     `jta_dataset_ref` points at (no ref anywhere ⇒ the bundled vanilla
+    //     fixture, which is what the channel writes no ref for);
+    //   · `emitZoneLocations` — an entry carries `ap_locations`;
+    //   · `goalZone` — read off the perk UNIVERSE a zone rule names (the perks
+    //     placed on zones 0..goalZone, `_perkUniverse`), else the zone of the
+    //     region holding the victory placement.
+    // What it does NOT record — the shuffle seed and the zone gating — is
+    // answered as `assumed` (the setters' own defaults), and the hub VERIFIES it
+    // by re-extracting every committed zone; a slot that does not reproduce is
+    // refused by name there, never guessed.
+    // ⛓ R6b — `recorded` = the document's `procgen_metadata.substrate_configs.jta`
+    //   (`recordablePipelineConfig` at compile time). A field it holds is taken
+    //   over both the read-back and the assumption, and named in the answer's
+    //   `recorded`; `assumed` keeps only what it lacks. Still VERIFIED.
+    zoneConfigFromSlot: ({ entries = {}, locations = {}, recorded = null } = {}) => {
+        const rec = recordedJtaConfig(recorded);
+        const payloads = Object.entries(entries)
+            .map(([region, e]) => [region, e?.playable_payload])
+            .filter(([, p]) => p && typeof p === 'object' && !Array.isArray(p));
+        const refs = [...new Set(payloads.map(([, p]) => p.jta_dataset_ref?.dataset_id).filter(Boolean))];
+        const hosts = payloads.filter(([, p]) => p.jta_dataset && typeof p.jta_dataset === 'object');
+        if (refs.length > 1) {
+            return { ok: false, why: `its regions point at ${refs.length} different datasets [${refs.join(', ')}]` };
+        }
+        const host = refs.length
+            ? hosts.find(([, p]) => p.jta_dataset.dataset_id === refs[0]) ?? null
+            : (hosts[0] ?? null);
+        if (refs.length && !host) {
+            return { ok: false, why: `its regions point at dataset \`${refs[0]}\`, but no entry of the slot carries it` };
+        }
+        const datasetDoc = host ? host[1].jta_dataset : null;
+        if (datasetDoc) {
+            const v = validateJtaDataset(datasetDoc);
+            if (!v.ok) return { ok: false, why: `the dataset \`${host[0]}\` carries is invalid: ${v.errors[0]}` };
+        }
+        const source = datasetDoc ?? JTA_VANILLA_DATASET;
+        const goalZone = Object.hasOwn(rec, 'goalZone')
+            ? (rec.goalZone === null ? null : { zone: rec.goalZone })
+            : (goalZoneFromUniverse(source, payloads, locations)
+                ?? goalZoneFromVictory(payloads, locations));
+        if (goalZone && goalZone.ambiguous) return { ok: false, why: goalZone.ambiguous };
+        const emitZoneLocations = Object.hasOwn(rec, 'emitZoneLocations') ? rec.emitZoneLocations
+            : payloads.some(([, p]) => p.ap_locations && typeof p.ap_locations === 'object');
+        // ⛓ With the zone locations on, the pipeline ALWAYS sets a goal zone (the
+        //   deepest emitted one). No rule universe and no victory placement left in
+        //   this substrate's regions (the hub relabelled the goal's holder) means
+        //   the document no longer records it — `null` would silently drop the
+        //   goal from every zone extracted (measured, trap 1415), so: refused.
+        if (emitZoneLocations && !goalZone && !Object.hasOwn(rec, 'goalZone')) {
+            return {
+                ok: false,
+                why: 'its goal zone is not recorded — no zone rule names the perk universe and no `jta` region '
+                    + `holds the \`${JTA_VICTORY_ITEM_NAME}\` placement (give the region that holds it back its \`jta\` label)`,
+            };
+        }
+        return {
+            ok: true,
+            cfg: {
+                datasetDoc,
+                emitZoneLocations,
+                goalZone: goalZone ? goalZone.zone : null,
+                ...Object.fromEntries(JTA_UNREAD_CONFIG_KEYS.filter((k) => Object.hasOwn(rec, k)).map((k) => [k, rec[k]])),
+            },
+            assumed: Object.fromEntries(Object.entries(JTA_ASSUMED_CONFIG).filter(([k]) => !Object.hasOwn(rec, k))),
+            recorded: Object.keys(rec),
+            zoneCount: source.zones.length,
+            host: host ? host[0] : null,
+        };
+    },
+
+    // ⛓ R5b — the zone a payload plays (the hub's "held by" test), or null.
+    zoneOfPayload: (payload) => (Number.isInteger(payload?.jtaZone) ? payload.jtaZone : null),
 
     // The installed content document for the ② content step to materialise onto
     // the envelope as the editable artifact (null when no dataset is active).

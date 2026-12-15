@@ -16,6 +16,9 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+
 // Deterministic slot order: top-to-bottom, left-to-right.
 function byPosition(a, b) {
     return (a.position.y - b.position.y) || (a.position.x - b.position.x);
@@ -24,6 +27,29 @@ function byPosition(a, b) {
 function sideOf(exit) {
     return exit.side;
 }
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3, 2026-12-05 "Allow interior exits") — an exit whose `side` is `null` is an
+ * INTERIOR exit (a teleporter, door or seam; ⚖ design-11 condition 1: never "unknown, pick one"). It is not an edge side:
+ * `exit_sides` lists EDGE sides only, and the interior exits are COUNTED in `interior_exits`, written only when > 0, so
+ * every entry without one is byte-identical to before (no committed library or preset byte moves).
+ * ⛔ No side is inferred for it, here or anywhere (⚖ design-11 condition 2).
+ * ⛓ ONE definition: C0's realisation (`MAZE_FEATURE_REALISATIONS.interior_exit`'s `match`), read, never re-spelled.
+ */
+export const isInteriorExit = MAZE_FEATURE_REALISATIONS.interior_exit.fields[0].match;
+
+/** ⛓ F1 — how many interior exits a payload's (or a world's) exit list holds. */
+export const interiorExitCount = (exits) => [...(exits ?? [])].filter(isInteriorExit).length;
+
+/**
+ * ⛓ DEDUP M13 — **THE SLOT NAME IS MINTED IN ONE PLACE.** `mazeSetLab`'s
+ * location `<select>` re-spelled `slot_${i}` as the label for an entry whose
+ * `items[]` carries no `id`, which is a second author of the same name: a
+ * rename here would leave that list labelling the slots by a name nothing else
+ * uses. ⛔ The ORDINAL is the caller's (it is the `items[]` index both sides
+ * address a `mark-location` by); only the spelling lives here.
+ */
+export const slotName = (i) => `slot_${i}`;
 
 /**
  * Capture a live tile-grid region descriptor into a library entry.
@@ -56,16 +82,19 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
         .map((it) => ({ x: it.x, y: it.y }))
         .sort((a, b) => (a.y - b.y) || (a.x - b.x));
     sidecar.items = slots.map((s, i) => ({
-        x: s.x, y: s.y, id: `slot_${i}`, locationName: null,
+        x: s.x, y: s.y, id: slotName(i), locationName: null,
     }));
 
-    const exit_sides = [...new Set((sidecar.exits ?? []).map(sideOf))];
+    const exits = sidecar.exits ?? [];
+    const exit_sides = [...new Set(exits.filter((x) => !isInteriorExit(x)).map(sideOf))];
+    const interior_exits = interiorExitCount(exits);
     return {
         entry_id: meta.entry_id ?? region.region_id,
         ...(meta.name ? { name: meta.name } : {}),
         substrate,
         region_size: { width: world.width, height: world.height },
         exit_sides,
+        ...(interior_exits > 0 ? { interior_exits } : {}),
         payload: sidecar,
         carried_rules: null,
         location_slots: slots.length,
@@ -124,6 +153,37 @@ export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
         biome: world.biome ?? null,
         grow_telemetry: null,
     };
+}
+
+/**
+ * The sentence the sphere hook throws when an entry has fewer captured openings
+ * than the slot has CHILD sides — one builder for the hook's throw and its
+ * precheck (`tileGridLibraryEntryRefusal`), so the two cannot word it apart.
+ */
+export function tileLibraryOpeningsSentence(substrate, entryId, offered, childSides) {
+    return `instantiateLibraryEntryForSpecs(${substrate}): entry '${entryId}' offers `
+        + `${offered} captured opening(s) but the slot needs `
+        + `${childSides.length} child side(s) [${childSides.join(',')}]`;
+}
+
+/**
+ * ⛓ APWORLD SUBSTRATE CHANGE R6 — **THE HOOK'S OPENINGS REFUSAL, ASKED BEFORE IT
+ * RUNS** (registry field `libraryEntryRefusal`): the sentence
+ * `instantiateTileGridLibraryEntryForSpecs` would throw for this `ctx` when the
+ * entry has fewer captured openings than the slot has CHILD sides (slot 0 is the
+ * entrance, served by the driver's back portal), else null. Read off the entry's
+ * own `payload.exits` — one captured opening per payload exit, the count the
+ * hook's `deserialize` yields (a row pins the two equal over the served packs) —
+ * so a picker can disable the entry without deserialising it. ⛔ The
+ * `mazeRequireSameWall` / `mazeRequireTileAlign` refusals are knob-dependent and
+ * stay the hook's own at the press.
+ */
+export function tileGridLibraryEntryRefusal(entry, ctx = {}, { substrate }) {
+    const childSides = (ctx.exitSides ?? []).slice(1);
+    const offered = Array.isArray(entry?.payload?.exits) ? entry.payload.exits.length : 0;
+    return offered < childSides.length
+        ? tileLibraryOpeningsSentence(substrate, entry?.entry_id, offered, childSides)
+        : null;
 }
 
 /**
@@ -233,10 +293,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         }
         const leftover = capturedExits.filter((ex) => !usedIds.has(ex.exit_id));
         if (leftover.length < unmatched.length) {
-            throw new Error(
-                `instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' offers `
-                + `${capturedExits.length} captured opening(s) but the slot needs `
-                + `${childSides.length} child side(s) [${childSides.join(',')}]`);
+            throw new Error(tileLibraryOpeningsSentence(substrate, entry.entry_id, capturedExits.length, childSides));
         }
         unmatched.forEach((side, i) => {
             const ex = leftover[i];
@@ -470,14 +527,31 @@ export function validateTileGridLibraryEntry(entry, deps) {
     if (rs.width !== world.width || rs.height !== world.height) {
         errors.push(`region_size ${rs.width}x${rs.height} contradicts payload ${world.width}x${world.height}`);
     }
-    const actual = [...new Set([...world.exits.values()].map((e) => e.side))].sort();
+    const worldExits = [...world.exits.values()];
+    const actual = [...new Set(worldExits.filter((e) => !isInteriorExit(e)).map((e) => e.side))].sort();
     const declared = [...(entry.exit_sides ?? [])].sort();
     if (JSON.stringify(actual) !== JSON.stringify(declared)) {
         errors.push(`exit_sides [${declared.join(',')}] contradict payload exit sides [${actual.join(',')}]`);
     }
+    const interior = interiorExitCount(worldExits);
+    if ((entry.interior_exits ?? 0) !== interior) {
+        errors.push(`interior_exits ${entry.interior_exits ?? 0} contradicts the payload's ${interior} interior `
+            + '(side-null) exit(s)');
+    }
+    // ⛓ F7 (lab-maze-hand-rules): `hand_rules` counts the payload's hand rules (written only when > 0), and a
+    //   Seedling-derived payload (`level`) carries none (⚖ the maintainer 9696ab76, S6).
+    const handRules = Array.isArray(entry.payload?.hand_rules) ? entry.payload.hand_rules.length : 0;
+    if ((entry.hand_rules ?? 0) !== handRules) {
+        errors.push(`hand_rules ${entry.hand_rules ?? 0} contradicts the payload's ${handRules} hand rule(s)`);
+    }
+    if (handRules > 0 && entry.payload.level !== undefined) {
+        errors.push('Seedling-derived rooms cannot carry hand rules. Make an editable copy first.');
+    }
     if (entry.location_slots !== world.items.size) {
         errors.push(`location_slots ${entry.location_slots} contradicts payload slot count ${world.items.size}`);
     }
+    // ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07): no target reachable only across another exit (mazeExitPocket.js).
+    for (const p of exitPocketsOf(world)) errors.push(exitPocketSentence(p));
     return { errors };
 }
 

@@ -94,7 +94,10 @@
             },
             "obstacle": {
                 "kind": "danger",
-                "id": "sandtrap@96,80"
+                "id": "sandtrap@96,80",
+                "sources": [
+                    "enemy:sandtrap@96,80"
+                ]
             },
             "strategy": {
                 "verb": "kill",
@@ -148,7 +151,7 @@
             "note": "merged: bait decided on the same tick; merged: walk decided on the same tick"
         },
         {
-            "tick": 247,
+            "tick": 249,
             "saw": {
                 "level": 8,
                 "x": 72.68409192161283,
@@ -276,7 +279,10 @@
             },
             "obstacle": {
                 "kind": "danger",
-                "id": "sandtrap@96,128"
+                "id": "sandtrap@96,128",
+                "sources": [
+                    "enemy:sandtrap@96,128"
+                ]
             },
             "strategy": {
                 "verb": "kill",
@@ -310,7 +316,7 @@
             "note": "merged: bait decided on the same tick; merged: walk decided on the same tick"
         },
         {
-            "tick": 646,
+            "tick": 649,
             "saw": {
                 "level": 8,
                 "x": 71.91845608476545,

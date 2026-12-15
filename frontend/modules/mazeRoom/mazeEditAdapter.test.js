@@ -1,7 +1,7 @@
 /**
  * ⛓⛓⛓ **THE MAZE ADAPTER — the core's six words, spoken by a real substrate.**
  *
- * EDITOR v3 arc, slice A1 (`NewDocs/plans/seedling-editor-v3.md` §7.2, §8.1).
+ * EDITOR v3 arc, slice A1 (the EDITOR v3 plan §7.2, §8.1).
  * `editCore.test.js` proves the core is agnostic against a TOY; this file
  * proves the adapter is thin — that every claim the core makes still holds when
  * the record is a maze world the generator actually produced, with an oracle
@@ -53,6 +53,31 @@ const SAMPLE_OPS = {
     setButton: { op: 'setButton', x: 3, y: 3, index: null },
     setFlag: { op: 'setFlag', x: 3, y: 3, index: null },
     clearEntity: { op: 'clearEntity', x: 5, y: 3 },
+    // ⛓ CONTENT SETS TILE-3 — a pack-declared tile kind; it is checked against the loaded packs' declared kinds,
+    //   which the op's row hands both paths (`SAMPLE_OPTS`).
+    setTileKind: { op: 'setTileKind', x: 3, y: 3, kind: 'fixture:object/lantern' },
+    // ⛓ F3 lab-maze-exits-entry-gates — interior exits and entry gates; the two clears run on a room their setter
+    //   prepared (`SAMPLE_SETUP`), since the generated room holds neither.
+    setExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
+    clearExit: { op: 'clearExit', x: 3, y: 3 },
+    setEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: 'door_green' },
+    clearEntryGate: { op: 'clearEntryGate', x: 3, y: 3, dir: 'N' },
+};
+
+/** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
+const SAMPLE_SETUP = {
+    clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
+    clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
+};
+const sampleWorld = (name) => {
+    const w = world();
+    if (SAMPLE_SETUP[name]) expect(applyEditOp(w, SAMPLE_SETUP[name]).ok).toBe(true);
+    return w;
+};
+
+/** ⛓ TILE-3 — the options an op needs beyond the op itself, given to the direct call AND the adapter alike. */
+const SAMPLE_OPTS = {
+    setTileKind: { tileKinds: { 'fixture:object/lantern': { artKey: null, base: 'marker', pack: 'fixture' } } },
 };
 
 describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
@@ -72,18 +97,18 @@ describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
      */
     it.each(EDIT_OPS)('a session apply of `%s` equals a direct applyEditOp', (name) => {
         const op = SAMPLE_OPS[name];
-        const base = world();
+        const base = sampleWorld(name);
         const direct = cloneWorld(base);
-        const ref = applyEditOp(direct, op);
+        const ref = applyEditOp(direct, op, SAMPLE_OPTS[name]);
         expect(ref.ok).toBe(true);
 
-        const s = createEditSession(mazeEditAdapter, base);
+        const s = createEditSession(SAMPLE_OPTS[name] ? createMazeEditAdapter(SAMPLE_OPTS[name]) : mazeEditAdapter, base);
         const res = s.apply(op);
         expect(res.ok).toBe(true);
         expect(res.op).toEqual(ref.op);
         expect(worldsEqual(s.record(), direct)).toBe(true);
         // ⛔ and the BASE the session was opened on never moved
-        expect(worldsEqual(base, world())).toBe(true);
+        expect(worldsEqual(base, sampleWorld(name))).toBe(true);
     });
 
     /**

@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { SPINNER } from './spinner.js';
+import { withContactFidelity } from './contactFidelity.js';
 import {
     ACTIVATOR_RESPONDERS,
     CLIFFSIDE_CLASS,
@@ -33,6 +34,7 @@ import {
     MODELLED_TILE_TYPES,
     PICKUP_CLEARS_OWN_TAG,
     PICKUP_WRITES_NO_TAG,
+    PICKUP_CLEARS_OPTIONAL_TAG,
     PLAYER_SOLID_TYPES,
     PUSHABLE_FAMILIES,
     PRE_R5_ROLES,
@@ -263,8 +265,14 @@ describe('census: every fixture level is fully classified', () => {
 
         // ARM: clearing a FallRock tag is refused by name, because it would
         // ADD a live blocker rather than remove one.
-        expect(() => buildLevelWorld(levelRecord(74), { cleared: [2] }))
-            .toThrow(/BUILDS IT FALLEN/);
+        // ⛓ fidelity FLIP14: the refusal is the OFF arm of `fallRockPostFall` (⚖ ON since the wave-14 flip, user
+        // 2026-10-12); ON the same clear builds the rock FALLEN, as `FallRock.as:42-47` does.
+        withContactFidelity({ fallRockPostFall: false }, () => {
+            expect(() => buildLevelWorld(levelRecord(74), { cleared: [2] }))
+                .toThrow(/BUILDS IT FALLEN/);
+        });
+        expect(buildLevelWorld(levelRecord(74), { cleared: [2] }).fallRocks.filter((r) => r.postFall))
+            .toEqual([expect.objectContaining({ id: 'fallrock@288,144', persistTag: 2 })]);
     });
 
     /**
@@ -1204,7 +1212,14 @@ describe('roles: the census is per-role, and wider than the fixture levels', () 
         for (const level of atlas.levels) {
             for (const e of level.entities ?? []) used.add(e.type);
         }
-        expect([...used].sort()).toEqual(Object.keys(ENTITY_CLASSES).sort());
+        // ⛓ Seedling JS J1 (⚖ user, 2026-10-01): ONE entry no vanilla level
+        // carries, by ruling — `apitem`, which the HOST writes into a
+        // delivered level set (`apPlacementRewriter`, `seedlingGeneratedSet`)
+        // and the fork's `Pickups/APItem.as` builds. Named here so a second
+        // host-only row is a decision, not a drift.
+        const HOST_WRITTEN = ['apitem'];
+        for (const tag of HOST_WRITTEN) expect(used.has(tag), `${tag} is host-written`).toBe(false);
+        expect([...used, ...HOST_WRITTEN].sort()).toEqual(Object.keys(ENTITY_CLASSES).sort());
         expect(used.size).toBe(137);
     });
 
@@ -1366,15 +1381,31 @@ describe('roles: pickups and proximity hazards are AVOID VOLUMES', () => {
             .toMatchObject({ x: 32, y: 48, right: 48, bottom: 66 });
     });
 
-    it('bounds the watcher\'s 24 px talk CIRCLE by its square', () => {
+    it('prices the watcher\'s 24 px talk CIRCLE as the circle', () => {
         // `FP.distance(x, y, p.x, p.y) <= talkRange` from the NPC's own
-        // centre (the ctor half-tile). Level 94's watcher is at oel
-        // (152,128) -> centre (160,136) -> [136,184) x [112,160).
-        const w = relaxed(94);
+        // centre (the ctor half-tile). Level 114's watcher is at oel
+        // (72,72) -> centre (80,80).
+        // ⛓ FIDELITY WATCHER: this row was L94's, bounding the circle by its
+        // 48x48 square, until that watcher was measured SILENT (below) and the
+        // square was measured to put L114's corridor top "in contact" with a
+        // circle it is 25.3 px from. L114's is the extract's only speaking one.
+        const w = relaxed(114);
         expect(w.proximityHazards).toHaveLength(1);
-        expect(w.proximityHazards[0]).toMatchObject({ tag: 'watcher', kind: 'auto-talk' });
-        expect(w.proximityHazards[0].rect)
-            .toMatchObject({ x: 136, y: 112, right: 184, bottom: 160 });
+        expect(w.proximityHazards[0]).toMatchObject({ tag: 'watcher', kind: 'auto-talk', rect: null });
+        expect(w.proximityHazards[0].disc).toEqual({ x: 80, y: 80, r: 24, inclusive: true });
+        expect(w.silentHazards).toEqual([]);
+    });
+
+    it('lists a watcher placed with NO TEXT as silent, never as a volume', () => {
+        // ⛓⛓⛓ FIDELITY WATCHER: `NPC.talk()` runs only
+        // `if (p && myText[0].length > 0)` (`NPCs/NPC.as:188`), so L94's
+        // `watcher@152,128` (text "") never talks: no circle, no freeze.
+        // ⛓ WATCHERFLIP released WATCHER's held square: no planner volume.
+        const w = relaxed(94);
+        expect(w.proximityHazards).toEqual([]);
+        expect(w.silentHazards).toEqual([expect.objectContaining({
+            tag: 'watcher', id: 'watcher@152,128', why: expect.stringMatching(/myText\[0\]\.length > 0/),
+        })]);
     });
 
     /**
@@ -1992,6 +2023,18 @@ describe('a pickup\'s own persistence tag (R6 debt 2)', () => {
         // could accidentally bank; `undefined` cannot be banked by mistake.
         expect(key.persistTag).toBeUndefined();
         expect('persistTag' in key).toBe(false);
+    });
+
+    it('⛓ P4E — a HOST-TAGGED bosskey carries its tag; the optional table ⊂ the no-tag one', () => {
+        for (const t of Object.keys(PICKUP_CLEARS_OPTIONAL_TAG)) {
+            expect(Object.keys(PICKUP_WRITES_NO_TAG)).toContain(t);
+        }
+        const room = atlasLevelSource()(19);
+        const tagged = { ...room, entities: room.entities.map((e) => (e.type === 'bosskey'
+            ? { ...e, attrs: { ...e.attrs, tag: '7' } } : e)) };
+        const key = buildLevelWorld(tagged, { roles: ROLES })
+            .pickups.find((p) => p.tag === 'bosskey');
+        expect(key.persistTag).toBe(7);
     });
 });
 

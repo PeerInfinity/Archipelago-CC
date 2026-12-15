@@ -28,8 +28,8 @@ process.exit(2);
  * probe-seedling-killlock-span1 — **THE OUTCOME × COST × GEOMETRY TABLE** for
  * the span-1 corridor kill lock (`wall-gap-spinner-killlock`, `span=1`).
  *
- * PROCGEN ELEMENTS arc 3, PROBE 2b (`NewDocs/plans/procgen-elements-arc3-
- * kickoff.md` §9b). Slice 2 shipped the corridor form and its yield table
+ * PROCGEN ELEMENTS arc 3, PROBE 2b (the arc-3 kickoff
+ * §9b). Slice 2 shipped the corridor form and its yield table
  * carried two numbers nobody could attribute: `winding`/`branchy`/`rooms`
  * REVERT more often than they KEEP, and one solve took **28,010 ms**. The
  * wave-1 sweep (`sweep-seedling-wave1-domains.mjs --kinds=`) counts outcomes
@@ -346,12 +346,12 @@ say('| n | sum ms | outcome | class (numbers masked) |');
 say('|---|---|---|---|');
 const byClass = new Map();
 for (const r of rows.filter((x) => x.outcome !== 'SOLVED+discharged' && x.outcome !== 'SOLVED-no-verb')) {
-    const key = `${r.outcome} ${r.klass}`;
+    const key = `${r.outcome}\0${r.klass}`;
     if (!byClass.has(key)) byClass.set(key, []);
     byClass.get(key).push(r);
 }
 for (const [key, here] of [...byClass.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    const [outcome, klass] = key.split(' ');
+    const [outcome, klass] = key.split('\0');
     say(`| ${here.length} | ${sum(here.map((r) => r.ms))} | ${outcome} | \`${klass}\` |`);
 }
 say('');

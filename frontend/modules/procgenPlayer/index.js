@@ -29,7 +29,9 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { buildWarehouse, findStartRegion } from './procgenPlayerEngine.js';
+import { arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 
 export const moduleInfo = {
     name: 'procgenPlayer',
@@ -41,6 +43,12 @@ let eventBus = null;
 let dispatcher = null;
 let logger = null;
 let gateSubstrateAction = null;
+// menuPanel.isSkipMenuEnabled — read at rules-load time, not cached as a
+// boolean, so the checkbox's value at the moment of the load is what counts.
+let getSkipMenuEnabled = null;
+// The loaded document and player, kept for that rule at rules-load time.
+let startDoc = null;
+let startPlayerId = null;
 let unsubRawJsonLoaded = null;
 let unsubRulesLoaded = null;
 let unsubIframeAppReady = null;
@@ -53,6 +61,10 @@ let pendingStartTransition = null;
 // (e.g. the first real region after a synthetic 'Menu'). Cached here
 // so substrate-driven loop resets can teleport directly to it.
 let resolvedStartRegion = null;
+// The start HOP itself (`findStartRegion`'s `{region, sourceRegion,
+// exitName}`), kept past the load: `retakeStartHop` re-publishes it, and a
+// move along it is marked `startHop` on the substrate's loadRegion.
+let startHop = null;
 // Last-broadcast active substrate. Cached so late-mounted substrate
 // panels can query getActiveSubstrate() at mount time — the eventBus
 // has no replay semantics for late subscribers.
@@ -80,7 +92,7 @@ function publishActiveSubstrateChanged(regionId) {
     }
 }
 
-function publishLoadRegion(regionId, arrivedFrom) {
+function publishLoadRegion(regionId, arrivedFrom, marks = null) {
     if (!warehouse || !eventBus?.publish) return false;
     const entry = warehouse.get(regionId);
     if (!entry || !entry.loadRegionEvent) return false;
@@ -88,9 +100,27 @@ function publishLoadRegion(regionId, arrivedFrom) {
         region_id: regionId,
         world: entry.world,
         arrivedFrom,
+        // ⛓ ADDITIVE (`startHop`, `restart`): see handleRegionMove.
+        ...(marks ?? {}),
     });
     publishActiveSubstrateChanged(regionId);
     return true;
+}
+
+/**
+ * The "skip the menu" setting, owned by `menuPanel`. Defaults to the schema
+ * default when that module is not loaded — which is this module's pre-M1
+ * behaviour (always hop), so a module set without menuPanel is unchanged.
+ */
+function isSkipMenuEnabled() {
+    const fn = getSkipMenuEnabled
+        ?? centralRegistry?.getPublicFunction?.('menuPanel', 'isSkipMenuEnabled');
+    if (typeof fn !== 'function') return SKIP_MENU_DEFAULT;
+    try {
+        return fn() === true;
+    } catch {
+        return SKIP_MENU_DEFAULT;
+    }
 }
 
 function handleRawJsonLoaded(data) {
@@ -104,6 +134,7 @@ function handleRawJsonLoaded(data) {
         warehouse = null;
         pendingStartTransition = null;
         resolvedStartRegion = null;
+        startHop = null;
         activeSubstrate = null;
         if (eventBus?.publish) {
             eventBus.publish('procgen:activeSubstrateChanged', null);
@@ -120,6 +151,9 @@ function handleRawJsonLoaded(data) {
     // start). A regionMove published before that reset lands would
     // be wiped out. Defer until handleRulesLoaded runs.
     pendingStartTransition = findStartRegion(rulesJson, playerId, warehouse);
+    startHop = pendingStartTransition;
+    startDoc = rulesJson;
+    startPlayerId = playerId;
     // Cache the resolved start so substrate-driven loop resets can
     // teleport the player to the first real region (skipping the
     // synthetic Menu wrapper, which has no playable payload).
@@ -128,6 +162,29 @@ function handleRawJsonLoaded(data) {
 
 function handleRulesLoaded() {
     if (!pendingStartTransition || !dispatcher?.publish) return;
+    // "Skip the menu" — ONE setting, TWO publishers. This module owns the hop
+    // for a warehoused world; `menuPanel` owns it for every other world and
+    // owns the SETTING. Absent menuPanel (a module set without it, a test
+    // harness) the answer is the schema default, which is this module's
+    // historical unconditional behaviour.
+    // ⛓ M2 — a hop OUT of the declared start (`sourceRegion` set: the start is
+    // not warehoused) takes `menuPanelEngine.skipsStart`, the ONE rule both
+    // publishers read — the setting (through menuPanel's `isSkipMenuEnabled`,
+    // as before) AND exactly one exit. A start
+    // with several exits is never skipped (menuPanel raises itself). A start
+    // that is itself warehoused (`sourceRegion` null) is not left at all — the
+    // publish only loads its payload — and keeps the setting alone.
+    const skip = pendingStartTransition.sourceRegion
+        ? skipsStart(startDoc, startPlayerId, pendingStartTransition.sourceRegion, isSkipMenuEnabled())
+        : isSkipMenuEnabled();
+    if (!skip) {
+        // The player plays the start region. Drop the pending hop —
+        // `resolvedStartRegion` deliberately SURVIVES, because loop resets
+        // teleport to it whether or not the initial hop was taken.
+        pendingStartTransition = null;
+        logger?.info?.('[procgenPlayer] the start hop is not taken (skip off, or the start has more than one exit); leaving the player at the declared start');
+        return;
+    }
     // Synthesize a user:regionMove for the "Menu -> first real
     // region" transition. This keeps gameState's path +
     // currentRegion in sync with what the maze is rendering, and
@@ -139,13 +196,57 @@ function handleRulesLoaded() {
     // the loop-mode action gate and from the loop-mode path-append
     // retirement (loops/loopModeExemptions.js), so the initial hop
     // behaves identically whether or not loop mode auto-enabled first.
-    dispatcher.publish('user:regionMove', {
-        sourceRegion: pendingStartTransition.sourceRegion,
-        targetRegion: pendingStartTransition.region,
-        exitName: pendingStartTransition.exitName,
-        source: 'procgenPlayer-start',
-    }, { initialTarget: 'bottom' });
+    publishStartHop(pendingStartTransition);
     pendingStartTransition = null;
+}
+
+/** The synthesized start hop's `source` (loop-mode exempt — see above). */
+export const START_HOP_SOURCE = 'procgenPlayer-start';
+
+/**
+ * ⛓ THE ONE PUBLISH OF THE START HOP — the load's (above) and a Restart's
+ * (`retakeStartHop`), so the two cannot drift: same source, same exit, same
+ * dispatcher shape. `restart: true` is the only addition a Restart makes.
+ */
+function publishStartHop(hop, { restart = false } = {}) {
+    dispatcher.publish('user:regionMove', {
+        sourceRegion: hop.sourceRegion,
+        targetRegion: hop.region,
+        exitName: hop.exitName,
+        source: START_HOP_SOURCE,
+        ...(restart ? { restart: true } : {}),
+    }, { initialTarget: 'bottom' });
+}
+
+/**
+ * ⛓⛓ **RESTART RE-TAKES THE START HOP** (the Menu panel's Restart on a world
+ * whose start region is a substrate that asks for it — today Seedling's two
+ * entries, decided by flashPanel, which owns those ids). The Menu panel's
+ * Restart lands the player on the DECLARED start (M2, unchanged); where the
+ * load would have skipped that start — the ONE rule, `skipsStart`: the setting
+ * AND exactly one exit — this takes the same hop the load took, so a Restart
+ * ends where a new game begins.
+ *
+ * Refused BY NAME, never guessed: no warehouse; a start that is itself
+ * warehoused (nothing to hop out of); the player not at the declared start
+ * (the reset has not landed); the load would not have skipped it.
+ *
+ * @returns {{taken: boolean, why: string|null, region: string|null}}
+ */
+export function retakeStartHop() {
+    const refuse = (why) => ({ taken: false, why, region: startHop?.region ?? null });
+    if (!warehouse || !startHop) return refuse('no procgen start hop is loaded');
+    if (!startHop.sourceRegion) return refuse('the start region is itself warehoused — there is no hop to re-take');
+    if (!dispatcher?.publish) return refuse('no dispatcher');
+    const here = centralRegistry?.getPublicFunction?.('gameState', 'getCurrentRegion')?.() ?? null;
+    if (here !== startHop.sourceRegion) {
+        return refuse(`the player is at "${here}", not the declared start "${startHop.sourceRegion}"`);
+    }
+    if (!skipsStart(startDoc, startPlayerId, startHop.sourceRegion, isSkipMenuEnabled())) {
+        return refuse('the load does not skip this start (skip off, or more than one exit) — the player stays on the menu');
+    }
+    publishStartHop(startHop, { restart: true });
+    return { taken: true, why: null, region: startHop.region };
 }
 
 function handleRegionMove(data) {
@@ -172,15 +273,34 @@ function handleRegionMove(data) {
         // exitName when the source exit doesn't carry the link (e.g.
         // pre-bidirectional sidecars or initial-load synthesized
         // events).
-        let arrivedExitId = data?.exitName ?? null;
-        const sourceEntry = data?.sourceRegion ? warehouse.get(data.sourceRegion) : null;
-        const sourceWorld = sourceEntry?.world;
-        if (sourceWorld?.exits && data?.exitName && sourceWorld.exits.has(data.exitName)) {
-            const srcExit = sourceWorld.exits.get(data.exitName);
-            if (srcExit?.targetExitId) arrivedExitId = srcExit.targetExitId;
-        }
-        const arrivedFrom = arrivedExitId ? { exit_id: arrivedExitId } : null;
-        publishLoadRegion(target, arrivedFrom);
+        // ⛓ tile-arrival-fix: `arrivedFromFor` (procgenPlayerEngine.js) builds it — the same `exit_id` / `source_region` as
+        // before, plus `source_exit`, `source_regions` (a shared source world) and `arrival_tile`, the source exit's
+        // `arrivalTile` (where the GAME lands this crossing), which `resolveMazeArrival` puts first.
+        const arrivedFrom = arrivedFromFor(warehouse, data);
+        // ⛓ `startHop`: this move is the declared start → the resolved start
+        // (the load's hop, a Restart's re-take, or the Menu panel's own exit
+        // button with skip off) — the arrival a NEW GAME makes, which a
+        // substrate may place differently from an ordinary door. `restart`:
+        // a Restart re-took it. A start that is itself warehoused has no hop to
+        // re-take (`sourceRegion` null), so there the RESET's move into it is
+        // the start arrival: `restart` AND `fromReset` (the loop-reset fallback,
+        // `flashPanel`'s `handleLoopReset`).
+        const isStartHop = target === startHop?.region && (startHop.sourceRegion
+            ? data?.sourceRegion === startHop.sourceRegion
+            : data?.restart === true && data?.fromReset === true);
+        // ⛓ SHARED LEVEL WORLD (tile-primitives Stage 2): a move between two
+        // regions of ONE level world is a walk inside it, not a load. The
+        // region still changes (activeSubstrateChanged, gameState's current
+        // region and path, discovery — everything downstream of this event),
+        // but the substrate is told `sameWorld` so it KEEPS the player, the
+        // blocks and what was broken rather than re-entering the level.
+        // A start hop, a restart and a reset are never same-world: each is a
+        // fresh entry by definition.
+        const sameWorld = !isStartHop && data?.fromReset !== true && data?.restart !== true
+            && sharesWorld(warehouse, data?.sourceRegion, target);
+        publishLoadRegion(target, arrivedFrom, isStartHop
+            ? { startHop: true, ...(data?.restart === true ? { restart: true } : {}) }
+            : (sameWorld ? { sameWorld: true } : null));
     } else if (warehouse) {
         // Target is a region the warehouse doesn't own (e.g. AP-native
         // Menu, or a non-procgen region). No substrate panel is "the
@@ -225,6 +345,9 @@ export function register(registrationApi) {
             () => resolvedStartRegion,
         );
 
+        // ⛓ A Restart's re-take of the load's start hop (see retakeStartHop).
+        registrationApi.registerPublicFunction('procgenPlayer', 'retakeStartHop', retakeStartHop);
+
         // Lightweight per-region metadata lookup. Used by the loops
         // module to decide whether to delegate a queue action to the
         // substrate panel (Phase 6: substrate-handled completion).
@@ -240,10 +363,15 @@ export function register(registrationApi) {
                 const registryEntry = entry.substrate
                     ? substrateRegistry.get(entry.substrate)
                     : null;
+                const rate = entry.world?.timeDrainPerSecond;
                 return {
                     substrate: entry.substrate,
                     label: registryEntry?.label ?? entry.substrate ?? null,
                     manaEnabled: entry.world?.manaEnabled === true,
+                    // ⛓ bulletml N5: the drain rate the payload names (Noiz2sa's
+                    // priced regions), for the runtime cost planner's write-by-class
+                    ...(typeof rate === 'number' && Number.isFinite(rate) && rate > 0
+                        ? { timeDrainPerSecond: rate } : {}),
                 };
             },
         );
@@ -285,6 +413,12 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     // means no gating.
     gateSubstrateAction = initializationApi.getModuleFunction?.('loops', 'gateSubstrateAction') ?? null;
 
+    // menuPanel is a LOWER load priority than this module (it must see the
+    // rules-load events after we do), but every module's register() runs before
+    // any initialize(), and menuPanel registers this public function there — so
+    // the lookup resolves here.
+    getSkipMenuEnabled = initializationApi.getModuleFunction?.('menuPanel', 'isSkipMenuEnabled') ?? null;
+
     // Register as publisher for every substrate's loadRegion event.
     // The substrate registry is populated by all substrates' register()
     // hooks, which run before any module's initialize().
@@ -323,11 +457,13 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
         warehouse = null;
         pendingStartTransition = null;
         resolvedStartRegion = null;
+        startHop = null;
         activeSubstrate = null;
         eventBus = null;
         dispatcher = null;
         logger = null;
         gateSubstrateAction = null;
+        getSkipMenuEnabled = null;
     };
 }
 
@@ -339,10 +475,14 @@ export function _testOnly_resetModuleState() {
     warehouse = null;
     pendingStartTransition = null;
     resolvedStartRegion = null;
+    startHop = null;
     activeSubstrate = null;
     eventBus = null;
     dispatcher = null;
     logger = null;
+    getSkipMenuEnabled = null;
+    startDoc = null;
+    startPlayerId = null;
 }
 
 export function _testOnly_getWarehouse() {

@@ -7,7 +7,7 @@
  * human; this one has every field the code puts on an entry, because the code
  * already knows them:
  *
- *   `substrateRegistry.getAll()`  the columns, in REGISTRATION order
+ *   `substrateRegistry.getAll()`  the columns, in ID order (the registry sorts)
  *   `Object.keys(entry)`          the rows — a new field appears without an
  *                                 edit here, which is the whole point
  *
@@ -20,10 +20,12 @@
  * Entries self-register as a SIDE EFFECT of importing their `*Library.js`
  * (`substrate-registry.md` § *Registry mechanics*: "that first bullet is
  * load-bearing"), which is how every `scripts/procgen/` CLI gets a populated
- * registry with no panel and no eventBus. This file imports the same eight
- * libraries the doc's own "Entry sources" line names, IN A DECLARED ORDER,
- * and the registry is a `Map` — so `getAll()` is insertion order and the
- * declared import order below IS the column order.
+ * registry with no panel and no eventBus. This file imports the libraries
+ * `procgenCore/substrateLibraries.js` lists, IN A DECLARED ORDER.
+ * The import order does NOT set the column order: `getAll()` sorts by id
+ * (registration order is not observable — the page imports its modules in
+ * parallel, so it varied by page load), so the columns are the same here,
+ * in the Substrate Registry panel and in every boot.
  *
  * ⛔ A library that cannot load headless is NOT guessed at: the import is
  * caught, the failure is recorded BY NAME, and its column says so rather than
@@ -48,6 +50,8 @@ import { join } from 'node:path';
 
 import { REPO, src } from './lib.mjs';
 import { M } from './sources.mjs';
+import { fieldNamesOf, shapeRows } from '../../../frontend/modules/procgenDocs/registryShape.js';
+import { SUBSTRATE_LIBRARIES } from '../../../frontend/modules/procgenCore/substrateLibraries.js';
 
 /** ⛓ THE DOC THIS TABLE LIVES IN — its headings group the rows, and its
  *  "Capability matrix" section is the region the generator writes. */
@@ -59,34 +63,29 @@ export const REGISTRY_DOC = 'docs/json/developer/procgen/substrate-registry.md';
 const DOC_DIR = 'docs/json/developer/procgen';
 
 /**
- * ⛓⛓ THE LIBRARY IMPORT ORDER — DECLARED, and it IS the column order.
+ * ⛓⛓ THE LIBRARY IMPORT ORDER — DECLARED (the library table's order; the
+ * columns are in id order whatever this order is).
  *
- * These are the eight files `substrate-registry.md` names on its own "Entry
- * sources" line. ⚠ `flash` registers as a side effect of `bounceDemoLibrary`
- * (bounce's entry factory builds on the flash one), so `flash` lands in the
- * column order at bounce's position rather than at its own library's — which
- * is a fact about the code, and the table PRINTS which library each id
- * actually arrived with.
+ * These are the files the library table at the end of the matrix region in
+ * `substrate-registry.md` lists — `procgenCore/substrateLibraries.js`, the one
+ * list the regenerate worker and the pipeline drivers read too, rooted at the
+ * repo. ⚠ `flashSubstrateLibrary` is NOT one of them: it holds only the
+ * `createFlashSubstrateEntry` FACTORY and registers no entry (⚖ user,
+ * 2026-10-18: the generic `flash` entry "isn't really a substrate").
+ * The table PRINTS which library each id actually arrived with.
  */
-export const REGISTRY_LIBRARIES = Object.freeze([
-    'frontend/modules/mazeRoom/mazeRoomLibrary.js',
-    'frontend/modules/bounceDemo/bounceDemoLibrary.js',
-    'frontend/modules/runnerDemo/runnerDemoLibrary.js',
-    'frontend/modules/textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js',
-    'frontend/modules/flashSubstrate/flashSubstrateLibrary.js',
-    'frontend/modules/flashPanel/flashSeedlingLibrary.js',
-    'frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js',
-    'frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js',
-]);
+export const REGISTRY_LIBRARIES = Object.freeze(SUBSTRATE_LIBRARIES.map((rel) => `frontend/modules/${rel}`));
 
 /** ⛓ THE REGISTRY ITSELF — in the `shared/` submodule, imported read-only. */
 const REGISTRY_MODULE = 'frontend/modules/shared/procgen/substrateRegistry.js';
 
 /**
  * Import every library, recording which entries each one brought and which
- * ones REFUSED to load headless.
+ * ones REFUSED to load headless. ⛓ Exported for `capabilities.mjs`, which asks
+ * the same entries its own question (the libraries are imported once; a second
+ * call finds them registered and reports `registered: []` per library).
  */
-async function loadRegistry() {
+export async function loadRegistry() {
     const { substrateRegistry } = await import(join(REPO, REGISTRY_MODULE));
     const libraries = [];
     for (const rel of REGISTRY_LIBRARIES) {
@@ -173,51 +172,11 @@ function mentionedElsewhere(name) {
  * THE VALUES
  * ══════════════════════════════════════════════════════════════════════ */
 
-/** ⛓ What ONE entry says about ONE field — the TYPE always, the value where a
- *  value is a fact a reader can use. A function is a `function` and nothing
- *  more: its body is not this table's subject. */
-function cellOf(value) {
-    if (value === undefined) return { present: false, type: 'absent', value: null, short: '—' };
-    /** ⛔ `null` IS A VALUE HERE, not an absence: bounce declares
-     *  `gateableItems: null`, and the doc's own bullet says what it means —
-     *  *null ⇒ full vocabulary*. Reading it as an object crashed the page. */
-    if (value === null) return { present: true, type: 'null', value: null, short: '`null`' };
-    if (typeof value === 'function') {
-        return { present: true, type: 'function', value: null, short: 'fn' };
-    }
-    if (Array.isArray(value)) {
-        return {
-            present: true,
-            type: 'array',
-            value: value.map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v))),
-            short: value.length <= 3 && value.join(', ').length <= 44
-                ? value.join(', ') : `${value.length} items`,
-        };
-    }
-    if (value && typeof value === 'object') {
-        const keys = Object.keys(value).sort();
-        return {
-            present: true, type: 'object', value: keys,
-            short: keys.join(', ').length <= 44 ? `{${keys.join(', ')}}` : `${keys.length} keys`,
-        };
-    }
-    if (typeof value === 'boolean') {
-        return { present: true, type: 'boolean', value, short: value ? 'yes' : 'no' };
-    }
-    return {
-        present: true, type: typeof value, value,
-        short: String(value).length <= 44 ? String(value) : `${String(value).length} chars`,
-    };
-}
-
-const digTwo = (entry, path) => {
-    let v = entry;
-    for (const k of path.split('.')) {
-        if (v === null || typeof v !== 'object' || !(k in v)) return undefined;
-        v = v[k];
-    }
-    return v;
-};
+/** ⛓ The cell shaper (`cellOf`, `digTwo`) and the row universe
+ *  (`fieldNamesOf`, `shapeRows`) live in `frontend/modules/procgenDocs/
+ *  registryShape.js`, browser-safe, because the in-app `substrateRegistryPanel`
+ *  shapes the LIVE registry with the same code and diffs it against this
+ *  snapshot. */
 
 /**
  * ⛓ WHICH FIELDS GET EXPANDED into `parent.child` rows — DERIVED, not listed:
@@ -258,28 +217,12 @@ export async function buildRegistry() {
 
     /* ⛓ THE ROW UNIVERSE — the union of what the ENTRIES carry, plus the
      * dotted sub-fields of every expandable parent. ⛔ Never a hand list. */
-    const names = new Set();
-    for (const e of entries) {
-        for (const k of Object.keys(e)) {
-            names.add(k);
-            if (!expandable.has(k)) continue;
-            const child = e[k];
-            if (!child || typeof child !== 'object' || Array.isArray(child)) continue;
-            for (const c of Object.keys(child)) {
-                names.add(`${k}.${c}`);
-                if (!expandable.has(`${k}.${c}`)) continue;
-                const grand = child[c];
-                if (!grand || typeof grand !== 'object' || Array.isArray(grand)) continue;
-                for (const g of Object.keys(grand)) names.add(`${k}.${c}.${g}`);
-            }
-        }
-    }
+    const names = fieldNamesOf(entries, expandable);
 
     const UNDOCUMENTED = 'Not documented in the registry reference';
     const findings = [];
-    const rows = [...names].sort().map((name) => {
+    const rows = shapeRows(entries, names).map(({ name, cells }) => {
         const doc = documented.get(name) ?? null;
-        const cells = entries.map((e) => ({ id: e.id, ...cellOf(digTwo(e, name)) }));
         if (!doc) {
             const elsewhere = mentionedElsewhere(name.split('.')[0]);
             findings.push({
@@ -346,10 +289,9 @@ export async function buildRegistry() {
         rows,
         libraries,
         findings,
-        columnOrder: 'the registry is a Map, so `getAll()` is INSERTION order; the generator '
-            + 'imports the libraries in the order declared in `scripts/procgen/reference/'
-            + 'registry.mjs` — the table at the end of this region prints it — and each entry '
-            + 'lands when the library that registers it is imported',
+        columnOrder: '`getAll()` returns the entries ordered by id, so the columns are the '
+            + 'same in every boot and in the Substrate Registry panel; the order the generator '
+            + 'imports the libraries in (the table at the end of this region) does not move them',
         shortValueRule: 'a cell in the markdown region is SHORT: a function is `fn`, a '
             + 'boolean is yes/no, an array of at most 3 short values is the list and any '
             + 'longer one is its count, an object is its key set or its key count. The '

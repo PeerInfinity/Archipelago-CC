@@ -4,7 +4,7 @@
  * that kill him.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 6e. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §8.5, §8.6, §14.4, §16.5,
+ * the R6 kickoff §8.5, §8.6, §14.4, §16.5,
  * §16.8. The draw schedule this module consumes is `finalBossRng.js`.
  *
  * ── THE SHAPE OF THE FIGHT ────────────────────────────────────────────
@@ -80,7 +80,7 @@
  */
 
 import {
-    OwlDrawStream, ROCK_FREQUENCY, GRENADE_FREQUENCY, as3Int,
+    OwlDrawStream, ROCK_FREQUENCY, GRENADE_FREQUENCY, as3Int, owlStreamForBuild,
 } from './finalBossRng.js';
 /**
  * ⛓⛓⛓ R9 P3 (E) — **ONE TRANSCRIPTION OF `Point.length`, NOT TWO.** This file
@@ -93,6 +93,7 @@ import {
  * left to drift.
  */
 import { pointLength } from './playerPhysicsV1.js';
+import { PROFILE } from './seedlingProfile.js';
 
 /** Thrown by everything in this module. */
 export class FinalBossError extends Error {
@@ -103,7 +104,7 @@ export class FinalBossError extends Error {
 }
 
 /** `Main.as:36` — `super(160, 160, FPS)`, and `FP.elapsed` clamped (§8.2). */
-export const FP_ELAPSED_CLAMPED = 0.0333;
+export const FP_ELAPSED_CLAMPED = PROFILE.fpElapsedClamped;
 
 /**
  * The update on which a Spritemap's callback fires, counting the `play()`
@@ -469,7 +470,7 @@ export function stepFinalBoss(b, ctx) {
      * see the arm: the walk/coast split is `v.length <= moveSpeed` measured
      * AFTER friction, the move and the cap, and a consumer that tested the
      * boss's speed before or after the step would get the other answer part
-     * of the time. `levelRun` asserts `owlTickDraws(phase, shaking)` against
+     * of the time. `levelRun` asserts `owlTickDraws(phase)` against
      * the stream's own delta on every tick, which is the
      * one-table-two-computations law applied to a draw schedule.
      */
@@ -511,6 +512,14 @@ export function stepFinalBoss(b, ctx) {
         // `!destroy` arm. ⚠ NOT freeze-gated: `Enemy.update` calls it after
         // `mobileUpdate`, which is where the freeze test lives.
         if (b.hitsTimer > 0) b.hitsTimer -= 1;
+        // ⛓ fidelity OWLSUIT D2 (the caller's `CONTACT_FIDELITY.owlContactInStep`) — `hitPlayer()`, the LAST call of
+        // `Enemy.update`'s `!destroy` arm (`Enemies/Enemy.as:107-111`): below `hitUpdate`, and ABOVE every line
+        // `FinalBoss.update` runs after `super.update()` (`Enemies/FinalBoss.as:110`) — the lava test (`:116-124`),
+        // the cap and the phase arms (`:126-182`), which read the Owl's `v`/`hitsTimer` and the player's `v` that a
+        // contact writes. Its own gate is `!destroy && currentAnim != "die" && hitsTimer <= 0` (`Enemy.as:213`); the
+        // box test and the bill are the caller's, and `frozen` is `Game.freezeObjects` (`Player.hit`'s gate,
+        // `Player.as:1382`), the intro's freeze included. Absent (OFF), nothing here changes.
+        if (ctx.onHitPlayer && b.anim !== 'die' && b.hitsTimer <= 0) ctx.onHitPlayer({ frozen: worldFrozen });
     }
 
     if (worldFrozen || b.destroy) {
@@ -549,7 +558,8 @@ export function stepFinalBoss(b, ctx) {
         // and `complete` is true: no updates, no callbacks, no draws.
         b.anim = '';
         b.animAge = null;
-        if (stream.barrageRoll()) {
+        // ⛓ p4h (`bossdraws`): the pattern reads the decremented `rockfallTime`; the seeded stream ignores it.
+        if (stream.barrageRoll(b.rockfallTime)) {
             phase = 'barrageSpawn';
             const argX = stream.spawnX(player.x, player.vx);
             const argY = stream.spawnY(player.y, player.vy);
@@ -602,6 +612,8 @@ export function stepFinalBoss(b, ctx) {
                 b.x = pod.x;
                 b.y = pod.y + 1;
                 b.rockfallTime = FINAL_BOSS.rockfallTimeMax;
+                // ⛓ p4h (`bossdraws`): `rockIndex = 0; walkTicks = 0;` — the patterns' counters (a no-op elsewhere).
+                stream.podSnap?.();
                 pod.open = false;
                 events.push({ what: 'barrageBegan', pod: b.cpod });
             }
@@ -1030,16 +1042,17 @@ export function finalBossCoast({
  *      LAST. Each entity's `update()` is immediately followed by its own
  *      `_graphic.update()` in the same pass — which is trap 104's whole
  *      mechanism and why the death arm's five rocks draw in the boss's slot.
- *   2. `view()` — the jiggle, 2 draws whenever `shake > 0`, then the
- *      one-per-FRAME decay.
+ *   2. `view()` — the jiggle, then the one-per-FRAME decay. ⛓ Since p4f
+ *      (seedling-wasm-leak L4 3′c) the jiggle takes NO draw under the split
+ *      (`finalBossRng.shakeJiggle`).
  *   3. `updateLists()` — the queued adds and removes land, which is why a
  *      rock's first update is the tick AFTER the boss made it.
  *
- * ⇒ every tick's draws are `[the boss's, if any] ++ [the jiggle's, if any]`,
+ * ⇒ every tick's draws are `[the boss's, if any]`,
  * and nothing else in this room can get between them.
  */
 export function createOwlRoom({ tiles, seed, bossX = 72, bossY = 104, tag = 0,
-    solidAt = null, shake = 0 } = {}) {
+    solidAt = null, shake = 0, bossDraws = false } = {}) {
     if (!Array.isArray(tiles)) {
         throw new FinalBossError('createOwlRoom needs the level\'s `tiles`, in .oel order');
     }
@@ -1055,7 +1068,8 @@ export function createOwlRoom({ tiles, seed, bossX = 72, bossY = 104, tag = 0,
         }
         return false;
     });
-    const stream = new OwlDrawStream(seed);
+    // ⛓ p4h (`bossdraws`): the patterns (`OwlPatternStream`); otherwise the seeded stream, as before.
+    const stream = owlStreamForBuild({ bossDraws, seed });
     // ⛔ THE ROOM'S OWN CONSTRUCTION IS ON THE SEEDED STREAM. `Game.begin()`
     // is where `loadlevel` lives and it runs AFTER `Bot.botStart` reseeded,
     // so the two gameplay ctor draws L112 makes come first, in add order.
@@ -1166,10 +1180,12 @@ export function stepOwlRoom(room, ctx = {}) {
     //     needs from it is `playerShake`.
     room.shake += playerShake;
 
-    // 2. `view()` — the jiggle, then the decay, once per FRAME.
+    // 2. `view()` — the jiggle, then the decay, once per FRAME. ⛓ p4f 3′c: the
+    //    split jiggle is a pure function of `Game.time` and takes NO draw; this
+    //    model does not carry the clock, so it reports the shake `view()` read.
     let jiggle = null;
     if (room.shake > 0) {
-        jiggle = room.stream.jiggle(room.shake);
+        jiggle = { shake: room.shake, draws: 0 };
         room.shake = Math.max(room.shake - 1, 0);
     }
     out.jiggle = jiggle;

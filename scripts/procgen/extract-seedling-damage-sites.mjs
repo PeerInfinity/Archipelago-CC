@@ -4,7 +4,7 @@
 // the ONE committed module `seedlingDemo/seedlingDamageSites.js`.
 //
 // Region-atlas Phase 8, subtractive ladder rung R5, slice 2. Brief:
-// `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §2.4, §4 slice 2.
+// the R5 kickoff §2.4, §4 slice 2.
 //
 // ── ⚠⚠ WHY THIS EXISTS AT ALL: THE §14 LESSON, PAID FORWARD ───────────
 //
@@ -42,8 +42,12 @@
 // (`feedback_browser_safe_export_node_module`).
 //
 // Usage:
-//   node scripts/procgen/extract-seedling-damage-sites.mjs --source ~/CC/seedling
-//   node scripts/procgen/extract-seedling-damage-sites.mjs --source <path> --check
+//   node scripts/procgen/extract-seedling-damage-sites.mjs
+//   node scripts/procgen/extract-seedling-damage-sites.mjs --check
+//   node scripts/procgen/extract-seedling-damage-sites.mjs --source <seedling-checkout> [--check]
+//
+// The source is the `vendor/seedling` submodule unless `--source` names another
+// checkout; an uninitialised submodule is a refusal by name (`seedlingSource.js`).
 //
 // --check re-extracts and compares against the committed module WITHOUT
 // writing, exiting 1 on any difference. The module holds no timestamp so the
@@ -54,6 +58,7 @@ import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { seedlingSourceOrExit } from './seedlingSource.js';
 
 argvHelp(import.meta.url);
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -88,8 +93,7 @@ const optOf = (name, fallback = null) => {
     return eq === undefined ? fallback : eq.slice(name.length + 3);
 };
 const CHECK = args.includes('--check');
-const SOURCE = resolve((optOf('source') ?? join(process.env.HOME ?? '/home/robert', 'CC/seedling'))
-    .replace(/^~/, process.env.HOME ?? '/home/robert'));
+const SOURCE = seedlingSourceOrExit(optOf('source'), { tool: 'extract-seedling-damage-sites.mjs' });
 const OUT = resolve(optOf('out') ?? DEFAULT_OUT);
 
 function walk(dir, out = []) {
@@ -208,9 +212,9 @@ function render(byClass) {
  * \`combat.assertDamageFamilyCovered\` requires this list and those tables to
  * agree, and every disagreement is a missing row or a declared exclusion.
  *
- * Regenerate + verify:
- *   node scripts/procgen/extract-seedling-damage-sites.mjs --source ~/CC/seedling
- *   node scripts/procgen/extract-seedling-damage-sites.mjs --source ~/CC/seedling --check
+ * Regenerate + verify (from the vendor/seedling submodule):
+ *   node scripts/procgen/extract-seedling-damage-sites.mjs
+ *   node scripts/procgen/extract-seedling-damage-sites.mjs --check
  *
  * \`net/flashpunk\` (the runtime's own move sweep) and \`Player.as\` (the
  * player's own body — lava, drowning, the fall) are declared exclusions, not

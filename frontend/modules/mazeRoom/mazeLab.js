@@ -2,8 +2,8 @@
  * mazeRoom/mazeLab — **THE MAZE LAB PAGE, WITHOUT THE DOM.** Generate, edit,
  * solve; the URL grammar; the payload.
  *
- * CONSTRUCTIVE-MODE arc, slice 3 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.5 / ⚖ ruling 7). This is `seedlingDemo/watchGenerate.js`'s
+ * CONSTRUCTIVE-MODE arc, slice 3 (the constructive-mode kickoff
+ * §3.5 / ⚖ ruling 7). This is `seedlingDemo/watchGenerate.js`'s
  * counterpart and it is deliberately NOT a copy of it: everything about the two
  * pages that is GRAMMAR now lives in `procgenCore/urlParams.js` and
  * `procgenCore/labView.js` (see `urlParams.js`'s docblock for the measurement
@@ -18,11 +18,14 @@
  * reached through `procgenMaze.generateMazeLevel` — the same entry
  * `scripts/procgen/generate-maze-level.mjs` calls.
  *
- * ── ⛔⛔ THREE MODES, ONE STATE, AND THE THIRD ONE IS THE POINT ────────
+ * ── ⛔⛔ FOUR ARMS, ONE STATE, AND THE THIRD ONE IS THE POINT ─────────
  *
  * GENERATE is the ladder (STEP = "obstacleTarget = k, re-run", so a step-k
  * level IS `generate-maze-level.mjs --seed=S --count=k` byte for byte).
- * EDIT is `mazeRoomEditor.js`'s palette. SOLVE is `mazeOracle`.
+ * EDIT is `mazeRoomEditor.js`'s palette. SOLVE is `mazeOracle` — and its plan
+ * is STEPPED, not merely drawn: `planFrames` replays it through the engine's
+ * own `step` and the page walks the frames. SET (⚖ ruling 9(b), slice 5) is
+ * the region library, and `SOURCES` has had four values since it landed.
  *
  * ⚖ §3.8's certification law is what binds them: **editing never bypasses the
  * oracle.** A generated state is certified — the loop's own last accepting
@@ -93,20 +96,37 @@ import {
     DEFAULT_ELEMENTS, elementSpecOf, formatElementSpec, normalizeElementSpec,
 } from '../procgenCore/elementSpec.js';
 import {
-    DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, SKELETON_KINDS, formatSkeleton,
+    BIOMES, DEFAULT_BIOME_ID, DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, SKELETON_KINDS, formatSkeleton,
     normalizeSkeleton,
 } from '../procgenCore/skeletonKinds.js';
 import {
     MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES,
 } from './mazeRoomEditor.js';
-import { createState, step } from './mazeRoomEngine.js';
 import {
     DEFAULT_MAZE_BUDGET, MAZE_DEFAULTS, MAZE_PALETTE, MAZE_SKELETON_KINDS, assertMazeBudget,
     deserializeMazeLevel, generateMazeLevel, mazeCostRecords, mazeModel, mazeOracle,
-    requireOutcome, serializeMazeLevel, worldsEqual,
+    requireOutcome, serializeMazeLevel, startStateFor, worldsEqual,
 } from './procgenMaze.js';
+/**
+ * ⛓⛓⛓ S1 — **THE PAGE REPLAYS A WALK THROUGH THE SUBSTRATE'S OWN EXECUTOR.**
+ * ⛔ `mazeQueueExecutor` is the headless half of the panel's queue driver (Q-b)
+ * and `mazeKeys` is the shared-actionQueue vocabulary both sides speak; neither
+ * imports the DOM, the app core or the panel, which is exactly why the lab may
+ * have them. `framesForActions` is what they buy: ONE stepper for the oracle's
+ * plan here and for slice S2b's hand walk.
+ */
+import { moveEntry } from './mazeKeys.js';
+import { executeMazeEntry, expandEntries, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
+/**
+ * ⛓⛓ MAZE PANEL REDESIGN S2 — **THE PANEL'S WALL GENERATOR, CALLED FROM THE LAB.** Two named imports and NO new
+ * module: `mazeRoomEngine.js` is already in this page's graph through `procgenMaze.js` and `mazeSerializer.js` through
+ * `mazeEditAdapter.js`, and both lines sit AFTER those imports, so the module evaluation order (and with it the wall
+ * backends' registration order) cannot move. See `generateWallMaze`.
+ */
+import { generateMaze } from './mazeRoomEngine.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
 
 export class MazeLabError extends Error {
     constructor(message) {
@@ -147,7 +167,15 @@ export function paletteFor(biome) {
 }
 
 /**
- * The FOUR arms. ⛔ Named, because `?source=` selects one and a typo must refuse.
+ * The FIVE arms. ⛔ Named, because `?source=` selects one and a typo must refuse.
+ *
+ * ⛓⛓⛓ SLICE S2b — **`MANUAL` IS THE FIFTH, AND IT JOINS THE ENUM FOR THE SAME
+ * REASON `SET` DID.** It drives the level on screen with the KEYBOARD: one press
+ * is one shared `actionQueue` entry executed at once, and the walk it authors is
+ * the same recording a region visit produces (`mazeLabWalk.js`). ⚠ Adding it RED
+ * `check-maze-lab` CLAIM 17b, which matched the refusal's literal
+ * `[generate, edit, solve, set]` — that is the gate working, and the row now
+ * derives the list from `Object.values(SOURCES)` as this file does.
  *
  * ⛓⛓ EDITOR v3 E2c — **`SET` IS THE FOURTH, AND IT JOINS THE ENUM RATHER THAN
  * BYPASSING IT.** The refusal in `readLabParams` reads `Object.values(SOURCES)`,
@@ -162,6 +190,7 @@ export const SOURCES = Object.freeze({
     EDIT: 'edit',
     SOLVE: 'solve',
     SET: 'set',
+    MANUAL: 'manual',
 });
 
 /**
@@ -180,6 +209,165 @@ export { DEFAULT_SKELETON };
 
 /** ⛓ The kinds this page offers — the maze can run every one (§ the simulator). */
 export const SKELETON_KIND_NAMES = MAZE_SKELETON_KINDS;
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ THE WALL MAZE — `?wallmaze=` (maze panel redesign S2)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The maze panel's Generator section, hosted here so the panel can drop it (S3) with nothing lost: pick a wall biome,
+ * a size, a seed, the two `random_walls` budgets, and get the room `mazeRoomEngine.generateMaze` builds — gate, key,
+ * corner entrance and exit, fallback and all — BYTE FOR BYTE the room the panel's Generate press builds, because it is
+ * the same call with the same arguments. It opens in EDIT, UNCERTIFIED until SOLVE, through `loadPayload` (the one
+ * loader a preset-room link uses).
+ *
+ * ⛔ IT IS NOT `?skeleton=`. Both read the same id table (`skeletonKinds.BIOMES`), but `?skeleton=` is the room the
+ * CONSTRUCTIVE ladder starts from (`carveSkeleton`: goal drawn from the room stream, no gate, no budgets, ladder on
+ * top), and `?wallmaze=` is the panel's whole generator. The same (seed, id) gives two different rooms; neither path
+ * touches the other.
+ *
+ * ⛔ AND IT HAS NO `?gen=`: `?gen=` re-runs the ladder, and no ladder built this room. The URL (`?wallmaze=` +
+ * `?seed=`/`?width=`/`?height=`) IS its reproduction; a saved payload LOADs as it stands.
+ */
+
+/**
+ * ⛓ THE KNOBS THE PANEL EXPOSED, as the ONE list the reader, the writer, the form and the call all walk. Each key is a
+ * `generateMaze` `params` key that `random_walls` reads (`classic` is the biome that reads them; the tree/division
+ * backends ignore them). `mazeLab.test.js` pins that each one CHANGES `generateMaze`'s output, so a key that stopped
+ * being read goes red. ⚠ A NEW knob added to `generateMaze` later is NOT caught here: its `DEFAULT_PARAMS` is not
+ * exported (exporting it would be an edit to the engine closure), so this list is declared, not derived.
+ * The bounds are the panel's own input bounds.
+ */
+export const WALL_MAZE_KNOBS = Object.freeze([
+    Object.freeze({ key: 'maxIterations', label: 'max iterations', min: 1, max: 100000 }),
+    Object.freeze({ key: 'stallLimit', label: 'stall limit', min: 1, max: 10000 }),
+]);
+/** ⛓ The panel's size bounds (its Width/Height inputs). */
+export const WALL_MAZE_SIZE = Object.freeze({ min: 2, max: 80 });
+/** ⛓ The panel's default biome — the REGION default, `classic` (NOT the constructive `empty`). */
+export const DEFAULT_WALL_MAZE_BIOME = DEFAULT_BIOME_ID;
+
+const wallMazeIds = () => Object.keys(BIOMES);
+
+/**
+ * `?wallmaze=<id>[;key=value…]` → `{biome, params}`. ⛔ Every refusal names what was on offer, read off the table at
+ * refusal time — never a respelled list.
+ */
+export function parseWallMaze(value) {
+    const [id, ...pairs] = String(value ?? '').split(';');
+    if (!Object.prototype.hasOwnProperty.call(BIOMES, id)) {
+        fail(`mazeLab: ?wallmaze=${JSON.stringify(value)} — ${JSON.stringify(id)} is not a wall biome. The biomes are `
+            + `[${wallMazeIds().join(', ')}].`);
+    }
+    const params = {};
+    for (const pair of pairs) {
+        const eq = pair.indexOf('=');
+        const key = eq < 0 ? pair : pair.slice(0, eq);
+        const knob = WALL_MAZE_KNOBS.find((k) => k.key === key);
+        if (!knob) {
+            fail(`mazeLab: ?wallmaze= names the knob ${JSON.stringify(key)}, which the wall generator does not take. `
+                + `Its knobs are [${WALL_MAZE_KNOBS.map((k) => k.key).join(', ')}].`);
+        }
+        if (Object.prototype.hasOwnProperty.call(params, key)) {
+            fail(`mazeLab: ?wallmaze= names the knob ${JSON.stringify(key)} twice.`);
+        }
+        const raw = eq < 0 ? '' : pair.slice(eq + 1);
+        const v = /^-?\d+$/.test(raw) ? Number(raw) : NaN;
+        if (!Number.isInteger(v) || v < knob.min || v > knob.max) {
+            fail(`mazeLab: ?wallmaze= ${key}=${JSON.stringify(raw)} — it must be an integer in `
+                + `${knob.min}..${knob.max}.`);
+        }
+        params[key] = v;
+    }
+    return Object.freeze({ biome: id, params: Object.freeze(params) });
+}
+
+/** The inverse: the id, then each knob that is SET, in `WALL_MAZE_KNOBS` order. An unset knob is spelled by absence. */
+export function formatWallMaze(spec) {
+    const parts = [spec.biome];
+    for (const { key } of WALL_MAZE_KNOBS) {
+        if (spec.params?.[key] !== undefined) parts.push(`${key}=${spec.params[key]}`);
+    }
+    return parts.join(';');
+}
+
+/**
+ * ⛓⛓⛓ GENERATE THE PANEL'S ROOM. `generateMaze` with exactly the panel's argument shape, then
+ * `serializeMazeWorld` (the room's sidecar payload) and `loadPayload` (the lab's one loader). Returns the lab state,
+ * carrying `wallMaze` — the recipe and the generator's own stats — tied to the room it built (`base`), so an edit keeps
+ * it and a ladder press or a LOAD of anything else drops it.
+ */
+export function generateWallMaze({ biome = DEFAULT_WALL_MAZE_BIOME, seed, width, height, params = {} } = {}) {
+    const spec = parseWallMaze(formatWallMaze({ biome, params }));
+    for (const [name, v] of [['seed', seed], ['width', width], ['height', height]]) {
+        const lo = name === 'seed' ? 0 : WALL_MAZE_SIZE.min;
+        const hi = name === 'seed' ? SEED_MAX : WALL_MAZE_SIZE.max;
+        if (!Number.isInteger(v) || v < lo || v > hi) {
+            fail(`mazeLab: the wall maze's ${name} must be an integer in ${lo}..${hi}, got ${JSON.stringify(v)}.`);
+        }
+    }
+    const { world, stats } = generateMaze({
+        width, height, seed, biome: { id: spec.biome }, params: { ...spec.params },
+    });
+    const room = serializeMazeWorld(world);
+    const state = loadPayload({ substrate: 'maze', seed, playable_payload: room });
+    return Object.freeze({
+        ...state,
+        wallMaze: Object.freeze({
+            biome: spec.biome, seed, width, height, params: spec.params,
+            stats: Object.freeze({ ...stats }), base: state.baseRecord,
+        }),
+    });
+}
+
+/** ⛓ The state's `wallMaze`, while it is still about the room on screen (the `convertedFrom` rule). */
+export function wallMazeOfState(state) {
+    const w = state?.wallMaze;
+    return w && w.base === state.baseRecord ? w : null;
+}
+
+/**
+ * ⛓ THE PANEL'S STATS LINE, in the panel's words, from the generator's own `stats` (`mazeRoomUI._renderStats`
+ * builds the same parts).
+ */
+export function wallMazeStatsLine(stats) {
+    const parts = [];
+    if (stats.biome) parts.push(`biome ${stats.biome}`);
+    if (stats.usedFallback) parts.push('fallback');
+    parts.push(
+        `iter ${stats.iterations}`,
+        `accepted ${stats.accepted}`,
+        `rej ${stats.rejected}`,
+        `path ${stats.shortestPath ?? '—'}`,
+    );
+    if (stats.gateKeyPlaced) {
+        parts.push('gate+key');
+    } else if (stats.gateKeyReason && stats.gateKeyReason !== 'disabled') {
+        parts.push(`no-gate (${stats.gateKeyReason})`);
+    }
+    parts.push(stats.stalled ? 'stalled' : 'complete');
+    return parts.join(' · ');
+}
+
+/**
+ * A payload's `wall_maze` block → the state's recipe (no `base`), or null when absent or malformed (ignored). ⛔ And
+ * null when the payload carries EDITS: its level is then not the room the recipe builds, and a loaded state claiming
+ * the recipe would put a `?wallmaze=` in the bar that reproduces a different room.
+ */
+function wallMazeOfPayload(payload) {
+    const w = payload?.wall_maze;
+    if (!w || typeof w !== 'object') return null;
+    if ((payload.edits ?? []).length) return null;
+    try {
+        const spec = parseWallMaze(formatWallMaze({ biome: w.biome, params: w.params ?? {} }));
+        if (![w.seed, w.width, w.height].every(Number.isInteger)) return null;
+        return {
+            biome: spec.biome, seed: w.seed, width: w.width, height: w.height, params: spec.params,
+            stats: w.stats && typeof w.stats === 'object' ? Object.freeze({ ...w.stats }) : null,
+        };
+    } catch {
+        return null;
+    }
+}
 
 /**
  * ⛓ THE DIRECTED BOUND. Seedling measured 12 against its own room; the maze's
@@ -248,8 +436,8 @@ export const DIRECTED_ANCHOR_TRIES = 12;
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W3 — **`?room=` OPENS ONE ENTRY OF THE HELD LIBRARY.**
  *
- * The room-editor contract's middle move (`NewDocs/plans/editor-integration.md`
- * §3.2): a host hands this page a REGION LIBRARY over `procgenLab:load` and
+ * The room-editor contract's middle move (the editor-integration plan
+ *§3.2): a host hands this page a REGION LIBRARY over `procgenLab:load` and
  * then asks for room *n* of it over `procgenLab:navigate`. ⛔ It is a
  * NAVIGATION parameter, not a load channel — `?library=` names the document and
  * this names which of its entries the SET arm opens a room session on, through
@@ -273,9 +461,52 @@ export const DIRECTED_ANCHOR_TRIES = 12;
  */
 export { readRoomParam };
 
+/**
+ * ⛓⛓ MAZE CONVERTED LINK (step 2 of 3) — **`?preset=` + `?region=` OPEN ONE ROOM OF A COMMITTED PRESET.** `?preset=`
+ * is a key of `presets/preset_files.json` (`<id>`, or `<id>/<folder>` when it has several folders) and `?region=` a
+ * region of its `preset_sidecars`; `mazeLabPreset.openPresetRegion` resolves them (a room-less region of a shared level
+ * world opens the room that lists it) and the page hands the sidecar to `loadPayload`. ⛔ Both or neither, and never
+ * beside `?gen=`: two level sources on one bar would be a link that names two levels. A preset or region the documents
+ * do not have is refused at BOOT, by name, on the status line (the reader cannot see the documents).
+ * ⚠ COPIED FORWARD while the room on screen is the one the link opened, and DELETED by `writeLabParams` once a
+ * GENERATE press or a LOAD replaces it — so a reload re-opens the room, and never a room nobody is looking at.
+ */
+export function readPresetLinkParams(q) {
+    const preset = q.get('preset');
+    const region = q.get('region');
+    if ((preset === null) !== (region === null)) {
+        fail(`mazeLab: ?${preset === null ? 'region' : 'preset'}= without ?${preset === null ? 'preset' : 'region'}= — `
+            + 'a preset room is named by BOTH: `?preset=<preset id>&region=<region name>`');
+    }
+    if (preset !== null && (!preset || !region)) {
+        fail(`mazeLab: ?preset=${JSON.stringify(preset)}&region=${JSON.stringify(region)} — both must name something`);
+    }
+    if (preset !== null && q.get('gen') !== null) {
+        fail('mazeLab: ?preset= and ?gen= both name a level — a link opens ONE (drop one of them)');
+    }
+    return { preset, region };
+}
+
+/** ⛓ TILE-3 — `?packs=a,b` → `['a', 'b']`; absent or empty → null. A pack id that is not one is refused by name. */
+export function readPacksParam(raw) {
+    if (raw === null || raw === undefined || raw.trim() === '') return null;
+    const ids = raw.split(',').map((s) => s.trim());
+    for (const id of ids) {
+        if (!/^[a-z][a-z0-9-]*$/.test(id)) {
+            fail(`mazeLab: ?packs= names ${JSON.stringify(id)}, which is not a content pack id (lowercase, digits, -)`);
+        }
+    }
+    return ids;
+}
+
 export function readLabParams(search) {
     const q = new URLSearchParams(search);
-    const source = (q.get('source') || SOURCES.GENERATE).toLowerCase();
+    /**
+     * ⛓ S2 — `?wallmaze=` opens the panel's room in EDIT, so it IMPLIES `?source=edit` when the bar names no arm.
+     * ⛔ Without it the default stays GENERATE, so a URL with no `?wallmaze=` reads exactly as before.
+     */
+    const wallMazeRaw = q.get('wallmaze');
+    const source = (q.get('source') || (wallMazeRaw !== null ? SOURCES.EDIT : SOURCES.GENERATE)).toLowerCase();
     if (!Object.values(SOURCES).includes(source)) {
         fail(`mazeLab: ?source=${JSON.stringify(q.get('source'))} is not one of `
             + `[${Object.values(SOURCES).join(', ')}]. ⛔ It REFUSES rather than falling back `
@@ -340,6 +571,13 @@ export function readLabParams(search) {
          */
         library: q.get('library'),
         /**
+         * ⛓ CONTENT SETS TILE-3 — **THE CONTENT PACKS THE EDITOR READS**, a comma list in stack order (a later pack
+         * wins). Their declared tile kinds are what the TILE KIND palette entry places, and their art draws them.
+         * Absent: no pack is loaded, no kind is declared, and the entry refuses by name. Copied forward, never
+         * written.
+         */
+        packs: readPacksParam(q.get('packs')),
+        /**
          * ⛓⛓⛓ EDITOR INTEGRATION W4 — **A WORLD BUNDLE TO FETCH AND HOLD**,
          * `?library=`'s own sibling one document up. ⛔ It names a `.zip`, not a
          * JSON: a world NAMES its parts and holds no rooms, so the only arrival
@@ -361,9 +599,36 @@ export function readLabParams(search) {
          * document's rooms — one document up. See `readRoomParam`.
          */
         room: readRoomParam(q.get('room')),
+        /**
+         * ⛓ MAZE WORLD MAP (step A) — the SET overview's view: the one-row STRIP (the default here) or, with
+         * `?setView=map`, the 2D MAP derived from the overlay's links. ⛔ The default is the strip, not the map as on
+         * `watch.html`: a WORLD session (`?world=`) in this same arm has no map, and a default that differed between
+         * a library and a world would make the one parameter mean two things. Copied forward, never written.
+         */
+        setView: q.get('setView') === 'map' ? 'map' : 'strip',
+        ...readPresetLinkParams(q),
+        /** ⛓ S2 — the panel's wall maze (`parseWallMaze`), or null. See `readWallMazeParam`. */
+        wallMaze: readWallMazeParam(q, wallMazeRaw),
         /** RUN-ALL on load. `?run=1` is also how the step encoding is read. */
         run: q.get('run') === '1',
     };
+}
+
+/**
+ * ⛓ S2 — `?wallmaze=` is ONE ROOM'S WHOLE RECIPE, so it refuses beside anything else that names the room on screen:
+ * `?gen=` (a ladder payload) or `?preset=` (a committed room). ⚠ Any ARM is accepted (EDIT when none is named): the
+ * page writes the arm it is in, and a wall maze being SOLVED writes `?source=solve` — a bar the reader must reload.
+ */
+function readWallMazeParam(q, raw) {
+    if (raw === null) return null;
+    const spec = parseWallMaze(raw);
+    for (const other of ['gen', 'preset']) {
+        if (q.has(other)) {
+            fail(`mazeLab: ?wallmaze= and ?${other}= both name the room to open — give one. ⛔ It REFUSES rather `
+                + 'than picking one, because a link that names two rooms is a link to neither.');
+        }
+    }
+    return spec;
 }
 
 /**
@@ -384,10 +649,30 @@ export function readLabParams(search) {
 export function writeLabParams(search, {
     source = SOURCES.GENERATE, seed, biome, width, height, bounds, budget, step,
     roster = null, payloadOwned = false, skeleton = DEFAULT_SKELETON,
-    areas = DEFAULT_AREAS, require = null, elements = DEFAULT_ELEMENTS,
+    areas = DEFAULT_AREAS, require = null, elements = DEFAULT_ELEMENTS, presetLink = null, wallMaze = null,
 } = {}) {
     const q = new URLSearchParams(search);
     if (payloadOwned) return q.toString();
+    /**
+     * ⛓ S2 — the wall maze's recipe, written while ITS room is on screen and DELETED once a press or a LOAD has
+     * replaced it (the `presetLink` rule). ⛔ Rewritten in place when present; a bar without it is untouched.
+     */
+    if (wallMaze) {
+        q.set('wallmaze', formatWallMaze(wallMaze));
+    } else {
+        q.delete('wallmaze');
+    }
+    /**
+     * ⛓⛓ MAZE CONVERTED LINK — `presetLink` is the `{preset, region}` the room ON SCREEN was opened by (see
+     * `readPresetLinkParams`): written back while it is, DELETED once a press or a LOAD has replaced that room.
+     */
+    if (presetLink) {
+        q.set('preset', String(presetLink.preset));
+        q.set('region', String(presetLink.region));
+    } else {
+        q.delete('preset');
+        q.delete('region');
+    }
     q.delete('gen');
     q.set('source', String(source));
     writeInt(q, 'seed', seed);
@@ -858,6 +1143,104 @@ export { skeletonCatalogue } from '../procgenCore/skeletonKinds.js';
  * which is the one reconstruction. What differs is who holds the op list.
  */
 
+/* ═════════════════════════════════════════════════════════════════════
+ * THE IDENTITY FIELDS — ONE list, and every reader is a PROJECTION (dedup M4)
+ * ═════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓⛓⛓ **WHICH LEVEL IS THIS** — the field list the base tag, the payload,
+ * the URL writer and the readout all PROJECT FROM.
+ *
+ * ⛔ IT EXISTS BECAUSE THE LIST WAS RESTATED FIVE TIMES AND ONE COPY DRIFTED.
+ * `editBaseTag`, `labPayload`, `mazeLabView.writeUrl`, `window.__mazeLab` and
+ * `mazeLabBridge.mazeLabSummary` each spelled it out; when `elements` was added
+ * it reached FOUR of the five and missed the URL writer, so the SELECTOR built
+ * the gadget and handed back a bar naming no element — *"a link to a level it
+ * does not describe"* (`mazeLabView.writeUrl`'s own note). A reader that DROPS
+ * a field now has to say so by name, and `mazeLab.test.js`'s coverage row is
+ * derived over `Object.keys(identityFields(...))` rather than typed.
+ *
+ * ⚠ IT IS THE IDENTITY, NOT THE STATE. What the run PRODUCED (`record`,
+ * `model`, `trace`, `summary`), what somebody ASSERTED about it (`certified`,
+ * `edits`) and what the page is DOING (`stop`, `saturated`) are not in it —
+ * only the answer to *which level is this*. ⛓ `loaded` IS one of them: a level
+ * that came in through LOAD is not the level its seed and step reproduce, which
+ * is the whole reason `__mazeLab.loaded` was added (slice 4's mutant).
+ *
+ * ⛔ AND THE DEFAULT ARMS ARE WRITTEN HERE AND NOWHERE ELSE. Every generated,
+ * directed and loaded state carries all four specs already (`generateStep`'s
+ * `common`, `loadPayload`'s tail), so a `??` arm is the shape a PARTIAL state
+ * takes in a test — and it must be the SAME arm for all four readers, which is
+ * exactly what five copies could not guarantee (the readout said `?? null`
+ * where the payload said `?? DEFAULT_SKELETON`).
+ */
+export function identityFields(state) {
+    return Object.freeze({
+        seed: state.seed,
+        biome: state.biome,
+        width: state.width,
+        height: state.height,
+        step: state.step,
+        bounds: state.bounds,
+        budget: state.budget,
+        roster: state.roster ?? null,
+        skeleton: state.skeleton ?? DEFAULT_SKELETON,
+        areas: state.areas ?? DEFAULT_AREAS,
+        elements: state.elements ?? DEFAULT_ELEMENTS,
+        require: state.require ?? null,
+        directives: state.directives ?? [],
+        loaded: Boolean(state.loaded),
+    });
+}
+
+/**
+ * ⛓⛓ **THE BAR'S SHARE OF THE IDENTITY** — every field except two, and both are
+ * DESTRUCTURED OUT BY NAME rather than left off a list. ⛔ That is the whole
+ * fix: the URL writer used to restate the list, and the restatement is what
+ * missed `elements`.
+ *
+ * ⛔ `directives` — ⚖ §3.9 took the list off the bar (the reader REFUSES
+ * `?directed=`, and `writeLabParams` DELETES a stale one on the way out).
+ * ⛔ `loaded` — how a level ARRIVED is not a parameter that reproduces it. A
+ * bar saying `loaded=1` would be an instruction nobody can run.
+ */
+export function labUrlFields(state) {
+    const { directives: _offTheBar, loaded: _howItArrived, ...bar } = identityFields(state);
+    return bar;
+}
+
+/**
+ * ⛓⛓ **THE READOUT'S IDENTITY BLOCK** — `window.__mazeLab`'s share of the
+ * projection, here rather than in `mazeLabView` so it is unit-testable and so
+ * the DOM arm SPREADS it instead of restating it for a fifth time.
+ *
+ * ⛔ `directives` IS THE OUTCOME RECORD AND NOT THE INSTANCE STRING: a browser
+ * row asks whether a directive was KEPT and what kind was kept in its place,
+ * which the instance alone cannot say. It is still a projection OF
+ * `identityFields`' list — the same directives, read shallower.
+ */
+export function labReadoutIdentity(state) {
+    const id = identityFields(state);
+    return {
+        seed: id.seed,
+        biome: id.biome,
+        width: id.width,
+        height: id.height,
+        step: id.step,
+        bounds: id.bounds,
+        budget: id.budget,
+        roster: id.roster,
+        skeleton: id.skeleton,
+        areas: id.areas,
+        elements: id.elements,
+        require: id.require,
+        directives: id.directives.map((d) => ({
+            instance: d.instance, outcome: d.outcome, keptKind: d.keptKind, at: d.at,
+        })),
+        loaded: id.loaded,
+    };
+}
+
 /**
  * ⛓⛓ **THE IDENTITY TAG A PAYLOAD CARRIES** — §3.2's `base`, in this page's
  * own spelling and in the payload's own field names.
@@ -866,21 +1249,34 @@ export { skeletonCatalogue } from '../procgenCore/skeletonKinds.js';
  * opaque tagged value, carried verbatim, and resolving one back to a record is
  * a substrate's business. It exists so a payload can say *what these edits are
  * edits OF* without the reader having to diff two levels to find out.
+ *
+ * ⚠⚠ **IT OMITS `bounds`, `budget` AND `roster`, AND THIS SLICE DID NOT ADD
+ * THEM.** `roster` is the one that bites: two runs of one seed and step under
+ * different rosters draw from different palettes and produce different levels,
+ * and this tag calls them the same base. Adding a field would move every
+ * committed payload's `base` block, which is the byte gate D1 is written
+ * under — so it is NAMED here as residue rather than fixed silently, and the
+ * omission is asserted (`mazeLab.test.js`, the identity-coverage row) so it
+ * stays a decision instead of becoming a second drift.
  */
 export function editBaseTag(state) {
+    const id = identityFields(state);
     return Object.freeze({
         kind: 'maze-lab',
-        seed: state.seed,
-        biome: state.biome,
-        width: state.width,
-        height: state.height,
-        step: state.step,
-        skeleton: state.skeleton ?? DEFAULT_SKELETON,
-        areas: state.areas ?? DEFAULT_AREAS,
-        elements: state.elements ?? DEFAULT_ELEMENTS,
-        require: state.require ?? null,
-        directives: (state.directives ?? []).map((d) => d.instance),
-        loaded: Boolean(state.loaded),
+        seed: id.seed,
+        biome: id.biome,
+        width: id.width,
+        height: id.height,
+        step: id.step,
+        skeleton: id.skeleton,
+        areas: id.areas,
+        elements: id.elements,
+        require: id.require,
+        /** ⛓ The INSTANCE STRINGS, not the outcome records: a base tag says
+         *  what was ASKED FOR, and what each directive's run DID is the trace's
+         *  business (and the readout's). */
+        directives: id.directives.map((d) => d.instance),
+        loaded: id.loaded,
     });
 }
 
@@ -1058,8 +1454,9 @@ export function undoEdit(state) {
  * them. ⚠ A state's existing edits are replayed in, so entering EDIT twice in
  * one page life does not lose the first visit's work.
  */
-export function openEditSession(state) {
-    const session = createEditSession(mazeEditAdapter, state.baseRecord ?? state.record, {
+export function openEditSession(state, { adapter = mazeEditAdapter } = {}) {
+    // ⛓ CONTENT SETS TILE-3 — the page passes its own adapter, which knows the loaded packs' declared tile kinds.
+    const session = createEditSession(adapter, state.baseRecord ?? state.record, {
         base: editBaseTag(state),
         certified: state.certified ?? null,
     });
@@ -1156,71 +1553,132 @@ export function certify(state) {
 }
 
 /**
- * ⛓ THE CELLS A PLAN WALKS — what the canvas overlay draws.
+ * ⛓⛓⛓ **THE STEPPER — ONE OF THEM, FOR EVERY AUTHOR OF A WALK.**
  *
- * ⛔ IT REPLAYS THE PLAN THROUGH THE ENGINE'S OWN `step`, from the same start
- * construction the oracle used. A page-side "apply the direction letters to a
- * coordinate" would be a SECOND movement model, and the first world with a
- * closed door in it would draw a path through it — the picture would show the
- * walk the solver was refused. ⚠ Which is also why this returns `null` for a
- * plan that does not replay rather than a partial path: the oracle's own replay
- * throws a SEAM DEFECT in that case, and an overlay is not the place to
- * discover one.
+ * Dedup findings M1 + M2 (plan §16.1). Before S1 this page replayed a walk in
+ * TWO hand-written loops (`planFrames` and `planCells`), each with its own
+ * `createState` + palette boot and its own `step` call, beside the oracle's own
+ * certifying replay and the panel's queue driver. Now there is one:
+ *
+ *   - the BOOT is `procgenMaze.startStateFor` — the construction the ORACLE
+ *     certifies from (M1), so the walk this page steps through starts exactly
+ *     where the certified one did;
+ *   - the STEP is `mazeQueueExecutor.executeMazeEntry` — Q-b's headless
+ *     executor, the same one the substrate panel runs its keyboard and its
+ *     recordings through, so `wait` passes a turn the way the ENGINE says it
+ *     does (S2a) and a refusal is a refusal for the same reason in both places;
+ *   - the INPUT is a list of shared `actionQueue` ENTRIES, not letters, which
+ *     is what lets an oracle plan (`planFrames`, below) and a hand walk
+ *     (slice S2b) be the same array with a different author.
+ *
+ * ⛔ **IT REPLAYS THROUGH THE ENGINE, NEVER OVER A COORDINATE.** A page-side
+ * "apply the direction letters to a position" would be a SECOND movement model,
+ * and the first thing it would get wrong is which cell a push vacates — the
+ * whole reverse-pull gadget is a claim about pushing.
+ *
+ * ⚠ **A REFUSAL IS `null`, NOT A PARTIAL WALK** — unless the entry SAYS it was
+ * refused when it was recorded. An oracle plan that does not replay is a SEAM
+ * DEFECT (the oracle's own replay throws on one) and an animation is not where
+ * one is discovered. But a RECORDING keeps its refused presses, stamped
+ * `params.refused` by `projectActions`, because a refused turn still ticked the
+ * hazards and dropping it would shift every later phase (plan §28, R2). Such an
+ * entry refused AGAIN is a COMPLETION: the frame it yields is the previous
+ * frame's engine state — the player did not move and `step` never returned a
+ * new state, so `turn` does not advance either; the per-turn side effects a
+ * refusal DOES have live around this call, in the panel, not in it.
+ *
+ * @param {object} state a lab state (`record` is the world, `palette.items` the
+ *   ids the player starts holding)
+ * @param {object[]} entries shared actionQueue entries; `loops` is expanded
+ *   here (`expandEntries`), so a folded recording and a live queue give the
+ *   same frames
+ * @returns {ReadonlyArray<object>|null} `expandedLength(entries) + 1` frames —
+ *   frame 0 is the start — or `null` when the walk does not replay
  */
-/**
- * ⛓⛓⛓ **THE SOLVE, FRAME BY FRAME** — arc-2 §10.11.4 / ⚖ design ruling 6 fn. 3
- * (*"step-through visualisation is non-negotiable"*), and the mechanism this
- * arc exists for is only visible in it: **A BLOCK MOVES.** A static plan line
- * over the room shows where the player walked; it cannot show that the walk
- * PUSHED something, and the whole reverse-pull gadget is a claim about pushing.
- *
- * ⛔ **IT REPLAYS THROUGH THE ENGINE'S OWN `step`, from `createState`** — the
- * same construction the oracle used, and for `planCells`' reason one order of
- * magnitude louder now that there are blocks: a page-side "apply the direction
- * letters to a coordinate" would be a SECOND movement model, and the first
- * thing it would get wrong is which cell a push vacates.
- *
- * ⚠ It returns `null` for a plan that does not replay, exactly as `planCells`
- * does: the oracle's own replay throws a SEAM DEFECT in that case and an
- * animation is not the place to discover one.
- *
- * @returns {Array<{player:{x,y}, blocks:string[]|null, inventory:string[]}>|null}
- *   one frame per position ALONG the plan, `plan.length + 1` of them (frame 0
- *   is the start). `blocks` is `state.blocks` VERBATIM — the engine's sorted
- *   posKey array — or `null` on a world that has none (⚖ ruling 5: absence, not
- *   emptiness, is the switch, and this projection keeps it).
- */
-export function planFrames(state, solved) {
-    if (!solved?.plan?.length) return null;
-    let s = createState(state.record);
-    for (const id of state.palette?.items ?? []) s.inventory.add(id);
-    const frameOf = (t) => Object.freeze({
-        player: Object.freeze({ x: t.player_pos.x, y: t.player_pos.y }),
-        blocks: t.blocks === undefined ? null : Object.freeze([...t.blocks]),
-        inventory: Object.freeze([...t.inventory].sort()),
-    });
-    const frames = [frameOf(s)];
-    for (const input of solved.plan) {
-        const next = step(state.record, s, input);
-        if (!next) return null;
-        s = next;
-        frames.push(frameOf(s));
+export function framesForActions(state, entries) {
+    if (!state?.record || !Array.isArray(entries)) return null;
+    const world = state.record;
+    const expanded = expandEntries(entries);
+    if (expanded.length === 0) return null;
+    let s = startStateFor(world, state.palette?.items ?? null);
+    const frames = [frameOf(s, null)];
+    for (const entry of expanded) {
+        const { next, faced } = executeMazeEntry(world, s, entry);
+        if (next === null) {
+            // ⛔ A refusal the entry ALREADY CARRIES is a completion; any other
+            //   refusal means this walk does not replay through this world.
+            if (!isRefused(entry)) return null;
+            if (faced) s = faced;   // ⚖ "Refusal + facing"
+        } else {
+            s = next;
+        }
+        frames.push(frameOf(s, entry));
     }
     return Object.freeze(frames);
 }
 
-export function planCells(state, solved) {
+/**
+ * ⛓⛓ ONE FRAME — what the picture, the HUD and the readout all read.
+ *
+ * ⛔ `blocks` is `state.blocks` VERBATIM (the engine's sorted posKey array), or
+ * `null` on a world that has none: ⚖ ruling 5's ABSENCE, not emptiness, and this
+ * projection keeps it. `turn` is the ENGINE's turn counter and not the frame
+ * index — a `locationCheck` costs no engine turn and a refusal costs none
+ * either, so the two numbers part company the moment a hand walk has one in it.
+ * `input` is the ENTRY that produced this frame (`null` on frame 0, the start).
+ *
+ * @param {object} t an engine state
+ * @param {object|null} [input] the queue entry that produced it
+ */
+export function frameOf(t, input = null) {
+    return Object.freeze({
+        player: Object.freeze({ x: t.player_pos.x, y: t.player_pos.y }),
+        blocks: t.blocks === undefined ? null : Object.freeze([...t.blocks]),
+        inventory: Object.freeze([...t.inventory].sort()),
+        turn: t.turn ?? 0,
+        input: input === null || input === undefined ? null : Object.freeze({ ...input }),
+        // ⛓ ITEM ACTIONS: present ONLY on an item-action world's frames, so
+        // every other frame (and every frame-hash row) is unchanged.
+        ...(t.facing !== undefined
+            ? { facing: t.facing, broken: Object.freeze([...t.broken]) }
+            : {}),
+        // ⛓ LATCHING BUTTONS: present ONLY on a world that places one (session tile-mechanisms-m4-latch).
+        ...(t.latched !== undefined ? { latched: Object.freeze([...t.latched]) } : {}),
+    });
+}
+
+/**
+ * ⛓⛓⛓ **THE SOLVE, FRAME BY FRAME** — arc-2 §10.11.4 / ⚖ design ruling 6
+ * fn. 3 (*"step-through visualisation is non-negotiable"*), and the mechanism
+ * this arc exists for is only visible in it: **A BLOCK MOVES.** A static plan
+ * line over the room shows where the player walked; it cannot show that the
+ * walk PUSHED something, and the whole reverse-pull gadget is a claim about
+ * pushing.
+ *
+ * ⛓ **THE ORACLE'S PLAN IS A TAPE OF MOVES** — `res.plan` is the engine's own
+ * input letters, and `INPUT_N` *is* `'N'`, which is the maze's counterpart of a
+ * recorded walk with `author: 'oracle'`. So this is `framesForActions` over one
+ * `moveEntry` per letter and nothing else; the boot, the step and the refusal
+ * rule are all up there, in one place, with the hand walk's.
+ */
+export function planFrames(state, solved) {
     if (!solved?.plan?.length) return null;
-    let s = createState(state.record);
-    for (const id of state.palette?.items ?? []) s.inventory.add(id);
-    const cells = [{ x: s.player_pos.x, y: s.player_pos.y }];
-    for (const input of solved.plan) {
-        const next = step(state.record, s, input);
-        if (!next) return null;
-        s = next;
-        cells.push({ x: s.player_pos.x, y: s.player_pos.y });
-    }
-    return cells;
+    return framesForActions(state, solved.plan.map((dir) => moveEntry(dir)));
+}
+
+/**
+ * ⛓ THE CELLS A PLAN WALKS — what the canvas overlay draws.
+ *
+ * ⛓⛓ IT IS A PROJECTION OF THE FRAMES, NOT A SECOND REPLAY (dedup M2). It was
+ * its own `createState`+`step` loop, and the DOM arm called it on EVERY DRAW
+ * while `play` already held the same positions — a per-repaint re-run of the
+ * whole walk. The view now maps `play.frames`; this stays for the callers that
+ * have no `play` (the unit tests, and any reader who wants the route without
+ * animating it).
+ */
+export function planCells(state, solved) {
+    const frames = planFrames(state, solved);
+    return frames ? frames.map((f) => f.player) : null;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1241,18 +1699,27 @@ export function planCells(state, solved) {
  * no seed will reproduce).
  */
 export function labPayload(state) {
+    /**
+     * ⛓ DEDUP M4 — the identity fields come from the ONE projection.
+     * ⚠ `step` and `loaded` reach a payload through `base` and NOT at the top
+     * level, and that is deliberate: `loadPayload` puts a loaded level at step
+     * 0 and marks it `loaded: true`, so a top-level `step` would be a number no
+     * reader may believe. The coverage row names them as `base`-only rather
+     * than letting the absence pass for an oversight.
+     */
+    const id = identityFields(state);
     return {
         generator: 'frontend/modules/mazeRoom/lab.html',
-        seed: state.seed,
+        seed: id.seed,
         palette: state.palette?.name ?? null,
-        biome: state.biome,
-        width: state.width,
-        height: state.height,
-        bounds: state.bounds,
-        budget: state.budget,
-        roster: state.roster ?? null,
-        directives: state.directives ?? [],
-        skeleton: state.skeleton ?? DEFAULT_SKELETON,
+        biome: id.biome,
+        width: id.width,
+        height: id.height,
+        bounds: id.bounds,
+        budget: id.budget,
+        roster: id.roster,
+        directives: id.directives,
+        skeleton: id.skeleton,
         /**
          * ⛓ SLICE 3 — the AREA SPEC and the DIRECTIVE, beside the skeleton's
          * block and on the same terms: written UNCONDITIONALLY, because a
@@ -1260,7 +1727,7 @@ export function labPayload(state) {
          * their default (`agreementWithPayload` normalizes both sides, so a
          * payload written before this slice still AGREES).
          */
-        areas: state.areas ?? DEFAULT_AREAS,
+        areas: id.areas,
         /**
          * ⛓ ARC 2 SLICE 4 — THE ELEMENT SPEC, on the same terms as `areas`.
          * ⚠ AND IT IS THE **SPEC**, NOT `elementSummaryOf`'s block: this payload
@@ -1271,8 +1738,8 @@ export function labPayload(state) {
          * a CLI payload — whose `elements` IS the summary — be read back all the
          * same.
          */
-        elements: state.elements ?? DEFAULT_ELEMENTS,
-        require: state.require ?? null,
+        elements: id.elements,
+        require: id.require,
         /**
          * ⛓⛓ EDITOR v3 SLICE A2 — **THE IDENTITY TAG THE EDITS ARE EDITS OF**
          * (§3.2's `base`, carried opaquely by `editCore`). ⛔ It is written
@@ -1298,7 +1765,67 @@ export function labPayload(state) {
         summary: state.summary,
         level: serializeMazeLevel(state.record),
         trace: state.trace ?? [],
+        /**
+         * ⛓⛓ MAZE PASTED ROOM LINK — **WHICH MAP THIS ROOM'S LEVEL NUMBER INDEXES, written only when this page was
+         * TOLD**: a room opened by preset link whose rules declare its map (the view sets `state.convertedFrom`), or a
+         * paste of such a payload (`loadPayload` keeps it). `edits` counts the maze edits folded into `level` since the
+         * conversion, so a paste of an edited room still says the Seedling level is the ORIGINAL. ⛔ Absent for every
+         * other room (generated, directed, a bare sidecar paste), so their payloads are byte-identical to before.
+         */
+        /**
+         * ⛓ S2 — THE WALL MAZE'S RECIPE AND THE GENERATOR'S STATS, written only for a room `?wallmaze=` built (and
+         * still about it). ⛔ Absent for every other room, so their payloads are byte-identical to before.
+         */
+        ...(wallMazeOfState(state) ? {
+            wall_maze: (({ base: _b, ...w }) => w)(wallMazeOfState(state)),
+        } : {}),
+        ...(convertedFromOfState(state) ? {
+            converted_from: {
+                map_document: state.convertedFrom.map_document,
+                level: state.convertedFrom.level,
+                edits: (state.convertedFrom.edits ?? 0) + (state.edits ?? []).length,
+            },
+        } : {}),
     };
+}
+
+/**
+ * ⛓ MAZE PASTED ROOM LINK — the state's `convertedFrom`, while it is still about the room on screen: it is tied to the
+ * BASE it was recorded on (`base`), the same rule as the view's origin WeakMap. Edits fold from that base and keep it;
+ * a directive or a ladder step moves the base, and the claim lapses (null).
+ */
+export function convertedFromOfState(state) {
+    const c = state?.convertedFrom;
+    return c && c.base === state.baseRecord ? c : null;
+}
+
+/**
+ * ⛓⛓ MAZE PASTED ROOM LINK — a payload's `converted_from` block, or null when it is absent or malformed (a malformed
+ * one is IGNORED, not trusted: the link line then shows its reason, and a wrong link is worse than none).
+ */
+export function convertedFromOf(payload) {
+    const c = payload?.converted_from;
+    if (!c || typeof c !== 'object') return null;
+    if (typeof c.map_document !== 'string' || c.map_document === '' || !Number.isInteger(c.level)) return null;
+    const edits = Number.isInteger(c.edits) && c.edits >= 0 ? c.edits : 0;
+    return Object.freeze({ map_document: c.map_document, level: c.level, edits });
+}
+
+/** ⛓ `convertedFrom` for a state: the block plus the BASE record it is about (see `convertedFromOfState`). */
+export const convertedFromFor = (block, baseRecord) => (block ? Object.freeze({ ...block, base: baseRecord }) : null);
+
+/**
+ * ⛓ A room opened by preset link, given what its rules proved (`mazeSeedlingLink.seedlingOriginOf`'s answer): a
+ * LINKABLE origin is recorded as the state's `convertedFrom`, so the save box names the map; anything else (no origin,
+ * an unlinkable one) leaves the state exactly as it was.
+ */
+export function withConvertedFrom(state, origin) {
+    if (!origin?.linkable) return state;
+    return Object.freeze({
+        ...state,
+        convertedFrom: convertedFromFor({ map_document: origin.mapDocument, level: origin.level, edits: 0 },
+            state.baseRecord),
+    });
 }
 
 /**
@@ -1450,15 +1977,60 @@ export function agreementWithPayload(payload, state) {
 }
 
 /**
+ * ⛓⛓ MAZE CONVERTED LOAD — **WHICH OBJECT IN A LOADED DOCUMENT IS THE LEVEL**, decided by SHAPE (no preset name):
+ * - a lab payload: its `level` is an object (`serializeMazeLevel`'s);
+ * - a preset SIDECAR envelope (`rules.json` → `preset_sidecars[player][region]`): `{substrate, playable_payload}`;
+ *   a non-maze substrate is refused by name;
+ * - a sidecar with NO room (`{substrate: 'maze', shared_world: '<level world>'}`: a region of a shared level world,
+ *   148 of the 264 in `seedling_playthrough_maze`) is refused by name, pointing at the sidecar that carries the room;
+ * - a sidecar's bare `playable_payload`, or a CLI `--json` level: the document itself. ⚠ A converted room's
+ *   `playable_payload.level` is its Seedling LEVEL NUMBER, so `payload.level ?? payload` read 16 as the level.
+ * `loadPayload` is the one caller; a link that opens a preset room hands it the sidecar.
+ */
+export function levelOfPayload(payload) {
+    if (payload && typeof payload === 'object' && payload.playable_payload !== undefined) {
+        if (payload.substrate !== 'maze') {
+            fail(`mazeLab: this is a ${JSON.stringify(payload.substrate)} sidecar — the maze lab loads a maze room `
+                + '(`substrate: "maze"`)');
+        }
+        return payload.playable_payload;
+    }
+    if (payload && typeof payload === 'object' && payload.substrate === 'maze' && typeof payload.shared_world === 'string'
+        && payload.tiles === undefined) {
+        fail(`mazeLab: this sidecar has no room of its own — it is a region of the shared level world `
+            + `${JSON.stringify(payload.shared_world)}, whose room is the sidecar that carries a \`playable_payload\` `
+            + 'for that level. Load that one');
+    }
+    if (payload?.level && typeof payload.level === 'object') return payload.level;
+    return payload;
+}
+
+/**
  * ⛓ LOAD a payload's level AS IT STANDS — the channel an EDITED level travels
  * on. The state that comes back is UNCERTIFIED whatever the payload claimed:
  * `certified: true` in a file is somebody else's assertion, and this page's
  * certification is its own oracle's answer or nothing.
  */
+/**
+ * ⛓⛓ LAB BIOME — **A SIDECAR'S `biome` IS THE REGION BIOME, NOT A PALETTE NAME**, so it never reaches `paletteFor`.
+ * The two words collided exactly as the note above `MAZE_BIOMES` predicted: `generateRegionCore` has recorded the
+ * region biome (`{id: 'classic'}`, `mazeRoomBiomeLibrary` / `mazeRegionBiomes`) on every pipeline maze sidecar since
+ * 794d343444, and `loadPayload` read it as `?biome=`, refusing every such room. Decided by SHAPE, the way
+ * `levelOfPayload` decides it: an envelope (`playable_payload` present) is a sidecar and its `biome` is the region's;
+ * anything else is a lab payload or a bare level, whose `biome` IS the palette and is still refused when unknown.
+ * ⚠ The region biome changes nothing the lab draws — the room's walls are its `tiles`, already concrete — so it is
+ * carried on the state as `regionBiome` (absent otherwise) for a reader, not looked up.
+ */
+function isSidecarEnvelope(payload) {
+    return !!payload && typeof payload === 'object' && payload.playable_payload !== undefined;
+}
+
 export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
-    const world = deserializeMazeLevel(payload?.level ?? payload);
+    const world = deserializeMazeLevel(levelOfPayload(payload));
     const seed = Number.isInteger(payload?.seed) ? payload.seed : 1;
-    const palette = paletteFor(payload?.biome ?? biome);
+    const sidecar = isSidecarEnvelope(payload);
+    const paletteName = sidecar ? biome : (payload?.biome ?? biome);
+    const palette = paletteFor(paletteName);
     /**
      * ⛔ THE MODEL IS REBUILT AROUND THE LOADED WORLD'S OWN GOAL, not around
      * the seed's. A payload may have been edited — its exit MOVED — and a model
@@ -1488,7 +2060,8 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
     });
     return Object.freeze({
         seed,
-        biome: payload?.biome ?? biome,
+        biome: paletteName,
+        ...(sidecar && payload.biome !== undefined ? { regionBiome: payload.biome } : {}),
         palette,
         roster: payload?.roster ?? null,
         step: 0,
@@ -1543,6 +2116,13 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
          *  page's answer is its own oracle's or none. */
         certified: null,
         loaded: true,
+        /** ⛓ MAZE PASTED ROOM LINK — the map/level a lab payload says it was converted from; the key is ABSENT (not
+         *  null) for every payload without one, so those states are unchanged. */
+        ...(convertedFromOf(payload) ? { convertedFrom: convertedFromFor(convertedFromOf(payload), world) } : {}),
+        /** ⛓ S2 — a saved wall maze says what built it; ABSENT (not null) for every payload without the block. */
+        ...(wallMazeOfPayload(payload) ? {
+            wallMaze: Object.freeze({ ...wallMazeOfPayload(payload), base: world }),
+        } : {}),
     });
 }
 
@@ -1567,7 +2147,7 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
  * ⚠ EVERY BOUND THAT RAN IS IN IT (⚖ kickoff §5), including the two the
  * Seedling line has no room for: the ROOM and the EXPANSION cap.
  */
-export function describeState(state, solved = null) {
+export function describeState(state, solved = null, walk = null) {
     const s = state.summary;
     const edits = (state.edits ?? []).length;
     /**
@@ -1605,6 +2185,8 @@ export function describeState(state, solved = null) {
     /** ⛓ ARC 2 SLICE 4 — the element, in the URL's own spelling and through the
      *  SAME formatter, named only when one was asked for. */
     const elementText = formatElementSpec(state.elements ?? DEFAULT_ELEMENTS);
+    /** ⛓ S2 — a wall maze names its recipe and the generator's stats line in place of the LOADED clause. */
+    const wallMaze = wallMazeOfState(state);
     const bits = [
         `seed ${state.seed} · ${state.biome} · ${state.width}x${state.height} · step ${state.step}`
             + (skelText === DEFAULT_SKELETON_KIND
@@ -1614,7 +2196,10 @@ export function describeState(state, solved = null) {
             + (requireText === '' ? '' : ` · requires: ${requireText}`)
             + (directives ? `, then ${directives} directed attempt(s)` : '')
             + (edits ? `, then ${editText}` : '')
-            + (state.loaded ? ' · LOADED from a payload' : ''),
+            + (wallMaze
+                ? ` · WALL MAZE ${formatWallMaze(wallMaze)} (the panel's generator)`
+                    + `${wallMaze.stats ? ` — ${wallMazeStatsLine(wallMaze.stats)}` : ''}`
+                : (state.loaded ? ' · LOADED from a payload' : '')),
         /**
          * ⛓⛓⛓ ARC 5, SLICE 6b — **THE DENSITY IDENTITY BLOCK** (§3.6), the same
          * six levers the Seedling page prints and through the SAME function
@@ -1703,7 +2288,8 @@ export function describeState(state, solved = null) {
      * exists to state, and the one case where it used to be silent was the
      * case where the level came from somebody else's file.
      */
-    if (directives || edits || state.loaded) {
+    /** ⛓ S2 — ⚠ a wall maze with no edits IS reproduced by its URL (`?wallmaze=` + seed/size), so it is exempt. */
+    if (directives || edits || (state.loaded && !wallMaze)) {
         bits.push('⚠ the URL is NOT a reproduction of this construction — it names the '
             + 'LADDER alone; the PAYLOAD is (download / the save box)');
     }
@@ -1712,6 +2298,15 @@ export function describeState(state, solved = null) {
         bits.push(`solve: ${solved.verdict}`
             + (solved.ticks ? ` in ${solved.ticks} step(s)` : ''));
     }
+    /**
+     * ⛓⛓⛓ SLICE S2b — **THE WITNESS CLAUSE.** ⚖ §3.8 / §13.1: a hand walk that
+     * reached the goal is EVIDENCE that a route exists and is NOT a
+     * certification — `certified` is the oracle's answer or nothing, and this
+     * line touches it in neither direction. ⛔ The sentence itself is
+     * `mazeLabWalk.witnessOf`'s, so the identity line and the SEAM check cannot
+     * drift apart; this function only decides WHERE it goes.
+     */
+    if (walk?.clause) bits.push(walk.clause);
     return bits.join('  ·  ');
 }
 

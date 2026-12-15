@@ -24,19 +24,27 @@
 // Byte-identity: running all four steps reproduces the monolithic
 // topDownFromRulesJson + buildRulesJson output exactly (the rng is created in ①
 // and threaded live through ②; ③/④ draw none). See scripts/procgen/
-// verify-topdown-steps.mjs.
+// check-topdown-steps.mjs.
 
 import { createRng } from '../shared/rng.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { startingInventoryNeeds } from '../procgenCore/startingInventory.js';
 import {
     layoutTopDown,
     realiseTopDownGen,
+    yieldedWait,
     finalizeTopDown,
     buildRulesJson,
+    discoveryModeConfig,
     computeSourceCounts,
+    ruleItemWarnings,
+    sphereLogRefusal,
+    recordedConceptsOf,
+    sourceLocationsOf,
     serializeGrid,
     deserializeGrid,
 } from './procgenPipelineEngine.js';
+import { recordedContentOf } from './worldContent.js';
 // Generic stepped-pipeline machinery — the driver/resume/serde skeleton shared
 // with sphere (and spiral). This module supplies the top-down DESCRIPTOR; the
 // harness drives it. See steppedPipeline.js for the descriptor + codec contract.
@@ -50,6 +58,8 @@ import {
     deserializeEnvelope as deserializeEnvelopeGeneric,
     invalidateFromStep as invalidateFromStepGeneric,
     editsBehindStep as editsBehindStepGeneric,
+    FIELD_VISIBILITY,
+    envelopeSchema,
 } from './steppedPipeline.js';
 // Recorded layout edits — the op vocabulary + replay. This module supplies the
 // TOP-DOWN binding (below); layoutEdits.js stays envelope-agnostic.
@@ -83,7 +93,7 @@ async function stepRealise(env, { onProgress = null } = {}) {
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
     env.realise = { grid: env.layout.grid };
@@ -106,31 +116,43 @@ function stepFinalize(env, { onProgress = null } = {}) {
 // _runTopDown compile tail exactly.
 function stepCompile(env, { onProgress = null } = {}) {
     onProgress?.({ type: 'phase', name: 'compile rules.json' });
-    const c = env.compileIn;
     const {
         grid, startCell, stats, sphereTree, spherePlan, attributionWarnings,
+        menuRegion, menuWarnings,
     } = env.finalize;
+    // ⛓ P5d — grant only the free items the realise drifted onto (`grantsUsedBy`).
+    const granted = grantsUsedBy({
+        sourceStarting: (env.compileIn.startingItems ?? [])
+            .filter((n) => !(env.compileIn.grantedItems ?? []).includes(n)),
+        grantedItems: env.compileIn.grantedItems ?? [],
+        startingItems: env.compileIn.startingItems ?? [],
+    }, env.layout?.stats?.freeItemsUsed ?? null, {
+        substrateIds: [...new Set(grid.allRegions().map((r) => r.substrate))],
+    });
+    const c = { ...env.compileIn, startingItems: granted.startingItems, grantedItems: granted.grantedItems };
     const enriched = !!(c.sphereLog && sphereTree && spherePlan);
     const rulesJson = buildRulesJson(grid, {
         startCell,
         seed: c.seed,
         enableLoopMode: !!c.enableLoopMode,
         regionXpEffect: c.regionXpEffect ?? 'cost',
+        discoveryMode: c.discoveryMode ?? 'follow',
         assumeBidirectional: c.assumeBidirectional,
         startingItems: c.startingItems,
-        // Embed the AUTHORITATIVE log verbatim so loop_costs reflect real AP logic.
-        ...(enriched ? { sphereLog: c.sphereLog } : {}),
+        // ⛓ M1 — the source Menu ③ kept (null → the synthetic one).
+        menuRegion: menuRegion ?? null,
         // Granted ability items are placed at no location, so synthesise defs
-        // (ids 999↓ stay clear of the compiled pool's upward numbering).
+        // (`grantedItemDef`: ids 999↓ stay clear of the compiled pool's upward numbering).
         sourceItems: {
             ...c.sourceItemDefs,
-            ...Object.fromEntries((c.grantedItems ?? []).map((name, i) => [name, {
-                name,
-                id: 999 - i,
-                classification: 'progression',
-                groups: ['Everything'],
-            }])),
+            ...grantedItemDefs(c.grantedItems ?? []),
         },
+        // The source's item group list, verbatim (its items carry theirs).
+        sourceItemGroups: env.source?.item_groups?.['1'] ?? null,
+        // The source's locations: a source event location compiles as one.
+        sourceLocations: sourceLocationsOf(env.source, '1'),
+        // ⛓ F3 — the rules ride in verbatim, so the blocks they read do too.
+        source: env.source ?? null,
         procgenMetadata: {
             driver: enriched ? 'top-down-sphere' : 'top-down',
             source_game: c.sourceGameName ?? null,
@@ -140,9 +162,20 @@ function stepCompile(env, { onProgress = null } = {}) {
             // when nothing was edited, so unedited metadata is byte-identical.
             ...(env.edits?.length ? { edits: env.edits } : {}),
             ...(enriched ? { sphere_tree: sphereTree, sphere_plan: spherePlan } : {}),
+            // ⛓ T0b — the world's concept list (omitted when it names none).
+            ...recordedConceptsOf(env.opts?.regionParams),
+            // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
+            ...recordedContentOf(env.opts?.regionParams),
         },
     });
-    env.compile = { rulesJson, enriched, attributionWarnings: attributionWarnings ?? [] };
+    env.compile = {
+        rulesJson, enriched, attributionWarnings: attributionWarnings ?? [],
+        menuWarnings: menuWarnings ?? [],
+        // ⛓ B1 — a rule naming an item neither the pool nor the source defines.
+        ruleItemWarnings: ruleItemWarnings(rulesJson, '1'),
+        // Why no sphere_log was embedded (rules an inventory cannot decide), or null.
+        sphereLogRefusal: sphereLogRefusal(rulesJson, '1'),
+    };
     env.completed = 3;
     return env;
 }
@@ -167,23 +200,59 @@ export function newTopDownEnvelope({ source, opts, compileIn, regionSize }) {
 }
 
 /**
- * Build a top-down envelope from a source rules.json + already-assembled inputs
- * (substrate mix, regionParams, hazardOpts, consumableTileOpts, sphereLog). Shared by the panel
- * (_buildTDEnvelope) and the CLI so the preamble — granting each in-mix
- * substrate's ability items as FREE starting items, and packing the engine opts
- * + compile inputs — lives in ONE place. `regionParams` is wrapped with the
- * top-down default `{ maxIterations: 0 }` (open maze rooms).
+ * ⛓ The id the FIRST granted item gets; the i-th gets `GRANTED_ITEM_FIRST_ID - i`
+ * (999↓ stays clear of the compiled pool's upward numbering).
  */
-export function buildTopDownEnvelope({
-    source, seed = 1, gridDims, regionSizeBase,
-    substrateMix = null, regionParams = null, hazardOpts = null, consumableTileOpts = null,
-    sphereLog = null, enableLoopMode = false, regionXpEffect = 'cost',
-}) {
-    const sourceStarting = source?.starting_items?.['1'] ?? [];
-    const sourceItemDefs = source?.items?.['1'] ?? {};
+export const GRANTED_ITEM_FIRST_ID = 999;
+
+/** ⛓ The item definition a granted library item gets — placed at no location,
+ *  so synthesised: the i-th granted name, id 999↓, `progression`, `Everything`. */
+export function grantedItemDef(name, i) {
+    return {
+        name,
+        id: GRANTED_ITEM_FIRST_ID - i,
+        classification: 'progression',
+        groups: ['Everything'],
+    };
+}
+
+/**
+ * ⛓ `{name: grantedItemDef(name, i)}` for the granted names, in grant order.
+ * `avoidIds` (the APWorld Editor's: the ids the document already uses) moves
+ * `i` past a taken id; the pipeline passes none, so its i-th name is 999 - i.
+ */
+export function grantedItemDefs(grantedItems, { avoidIds = null } = {}) {
+    const out = {};
+    let i = 0;
+    for (const name of grantedItems) {
+        while (avoidIds?.has(GRANTED_ITEM_FIRST_ID - i)) i += 1;
+        out[name] = grantedItemDef(name, i);
+        i += 1;
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓⛓ **THE LIBRARY ITEMS A SOURCE IS GRANTED** — top-down's free-item rule,
+ * the ONE copy (the APWorld Editor's initialise and per-region Generate import
+ * it): for each substrate in `substrateIds` (in order), every `libraryItems`
+ * entry that is not `is_victory`, that the source does not define in
+ * `items[p]`, and that is not already a starting item (or granted) — granted
+ * as a starting item. The realiser is handed `startingItems` as FREE, so the
+ * geometry may lean on them (surplus exits drift onto one); the compile writes
+ * `startingItems` and backfills a def per granted name (`defs`).
+ *
+ * `avoidIds` is `grantedItemDefs`' (the pipeline passes none).
+ *
+ * @returns {{sourceStarting: string[], sourceItemDefs: object, grantedItems: string[],
+ *   startingItems: string[], defs: object}}
+ */
+export function grantedLibraryItems(source, playerId, substrateIds, { avoidIds = null } = {}) {
+    const p = String(playerId);
+    const sourceStarting = source?.starting_items?.[p] ?? [];
+    const sourceItemDefs = source?.items?.[p] ?? {};
     const grantedItems = [];
-    for (const [id, weight] of Object.entries(substrateMix ?? {})) {
-        if (!(Number(weight) > 0)) continue;
+    for (const id of substrateIds ?? []) {
         const lib = substrateRegistry.get(id)?.libraryItems;
         if (!lib) continue;
         for (const [name, def] of Object.entries(lib)) {
@@ -193,7 +262,67 @@ export function buildTopDownEnvelope({
             grantedItems.push(name);
         }
     }
-    const startingItems = [...sourceStarting, ...grantedItems];
+    return {
+        sourceStarting,
+        sourceItemDefs,
+        grantedItems,
+        startingItems: [...sourceStarting, ...grantedItems],
+        defs: grantedItemDefs(grantedItems, { avoidIds }),
+    };
+}
+
+/**
+ * ⛓⛓ P5d (⚖ Robert 2026-11-05: *"Only what was used"*, scope *"Both"*) — **THE
+ * GRANT NARROWED TO WHAT THE BUILT ROOMS LEAN ON.** `grantedLibraryItems` is the
+ * CANDIDATE list: what the realiser is handed free (unchanged, so the geometry is
+ * unchanged). Two things lean on a candidate, and only those candidates are granted:
+ *   - the engine's surplus-exit drift (`used`, from `collectUsedFreeItems`): a
+ *     drifted exit's geometry needs the item, its logic does not;
+ *   - a substrate's declared `startingInventory` need (bounce: an arrow to move at
+ *     all — its braid puts every portal on a free arrow), for each realised
+ *     substrate in `substrateIds` whose need the source's own starting items do not
+ *     already meet: every candidate the need names.
+ * `used` null = unknown (a hand-edited room may lean on any candidate): the full
+ * candidate grant, the pre-P5d answer. A source starting item is never dropped.
+ *
+ * @param {{sourceStarting: string[], grantedItems: string[]}} grant `grantedLibraryItems`' answer
+ * @param {string[]|null} used the realise's `freeItemsUsed`
+ * @param {{substrateIds?: string[], avoidIds?: Set<number>|null}} [opts]
+ * @returns {object} the same shape, `grantedItems` / `startingItems` / `defs` narrowed
+ */
+export function grantsUsedBy(grant, used, { substrateIds = [], avoidIds = null } = {}) {
+    if (!Array.isArray(used)) return grant;
+    const lean = new Set(used);
+    for (const id of substrateIds ?? []) {
+        const entry = substrateRegistry.get(id);
+        for (const need of startingInventoryNeeds(entry, grant.sourceStarting)) {
+            if (!need.met) for (const item of need.anyOf) lean.add(item);
+        }
+    }
+    const grantedItems = grant.grantedItems.filter((n) => lean.has(n));
+    return {
+        ...grant,
+        grantedItems,
+        startingItems: [...grant.sourceStarting, ...grantedItems],
+        defs: grantedItemDefs(grantedItems, { avoidIds }),
+    };
+}
+
+/**
+ * Build a top-down envelope from a source rules.json + already-assembled inputs
+ * (substrate mix, regionParams, consumableTileOpts, sphereLog). Shared by the panel
+ * (_buildTDEnvelope) and the CLI so the preamble — granting each in-mix
+ * substrate's ability items as FREE starting items, and packing the engine opts
+ * + compile inputs — lives in ONE place. `regionParams` is wrapped with the
+ * top-down default `{ maxIterations: 0 }` (open maze rooms).
+ */
+export function buildTopDownEnvelope({
+    source, seed = 1, gridDims, regionSizeBase,
+    substrateMix = null, regionParams = null, consumableTileOpts = null,
+    sphereLog = null, enableLoopMode = false, regionXpEffect = 'cost', discoveryMode = 'follow',
+}) {
+    const inMix = Object.entries(substrateMix ?? {}).filter(([, w]) => Number(w) > 0).map(([id]) => id);
+    const { sourceItemDefs, grantedItems, startingItems } = grantedLibraryItems(source, '1', inMix);
     const resolvedLog = sphereLog
         ?? (Array.isArray(source?.sphere_log) ? source.sphere_log : null);
     return newTopDownEnvelope({
@@ -205,7 +334,6 @@ export function buildTopDownEnvelope({
             seed,
             ...(substrateMix ? { substrateMix } : {}),
             ...(resolvedLog ? { sphereLog: resolvedLog } : {}),
-            hazardOpts,
             consumableTileOpts,
             freeItems: startingItems,
             regionParams: { maxIterations: 0, ...(regionParams ?? {}) },
@@ -214,11 +342,15 @@ export function buildTopDownEnvelope({
             seed,
             enableLoopMode,
             regionXpEffect,
-            assumeBidirectional: source?.assume_bidirectional_exits !== false,
+            ...discoveryModeConfig(discoveryMode),
+            assumeBidirectional: source?.exporter?.['1']?.assume_bidirectional_exits !== false,
             startingItems,
             grantedItems,
             sourceItemDefs,
             sourceGameName: source?.game_name ?? null,
+            // The SOURCE log's only compile-time role: it names the driver
+            // 'top-down-sphere' and gates sphere_tree/sphere_plan. The embedded
+            // sphere_log is generated over the compiled world (buildRulesJson).
             sphereLog: resolvedLog,
         },
     });
@@ -401,7 +533,28 @@ const TD_STEP_OUTPUT_PRESENT = {
 };
 
 // The top-down mode descriptor — the whole per-mode surface the harness needs.
+/**
+ * ⛓ EVERY TOP-LEVEL FIELD a serialized top-down envelope may carry (§5au
+ * item 9; the contract is THE FIELDS in steppedPipeline.js). `step` is the
+ * first step that writes the field; the schema under
+ * `frontend/schema/envelopes/` is generated from this table.
+ */
+export const TOPDOWN_ENVELOPE_FIELDS = Object.freeze({
+    source: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'The source rules.json the top-down world is laid out from.' },
+    opts: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'The resolved layout options (gridDims, seed, substrateMix, sphereLog, …).' },
+    compileIn: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'The compile inputs.' },
+    regionSize: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'Region size {width, height}.' },
+    completed: { type: 'integer', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'Index into TOPDOWN_STEPS of the last step run; -1 = none.' },
+    edits: { type: 'array', visibility: FIELD_VISIBILITY.PUBLIC, step: null, about: 'Recorded layout edits, replayed after the step each one belongs to.' },
+    layout: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'layout', about: 'The layout state: the tagged Grid encoding, placement order, per-region seeds and substrates.' },
+    rng: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'layout', about: 'The rng position after layout.' },
+    realise: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'realise', about: 'Realise bookkeeping (aliases the layout Grid).' },
+    finalize: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'finalize', internalKeys: ['grid'], about: 'startCell, stats, the sphere tree and plan, and warnings.' },
+    compile: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'compile', about: 'The compiled result: rulesJson and its warnings.' },
+});
+
 const TD_DESCRIPTOR = {
+    kind: 'topdown-envelope',
     steps: TOPDOWN_STEPS,
     runners: RUNNERS,
     present: TD_STEP_OUTPUT_PRESENT,
@@ -409,7 +562,11 @@ const TD_DESCRIPTOR = {
     nextStep: nextTopDownStep,
     editBinding: TD_EDIT_BINDING,
     dropOutputs: TD_DROP_OUTPUTS,
+    fields: TOPDOWN_ENVELOPE_FIELDS,
 };
+
+/** The JSON Schema of a serialized envelope of this mode (from its `fields`). */
+export const topDownEnvelopeSchema = () => envelopeSchema(TD_DESCRIPTOR);
 
 /**
  * Roll the envelope back so `stepName` (and everything after it) re-runs — the

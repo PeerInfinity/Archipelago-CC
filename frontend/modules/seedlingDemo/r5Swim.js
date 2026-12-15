@@ -2,7 +2,7 @@
  * seedlingDemo/r5Swim — R5 slice 5's route constants: THE WATER.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 4 steps 4-5.
- * Brief: `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §15.10, which is
+ * Brief: the R5 kickoff §15.10, which is
  * the list of what slice 4 did NOT do and this module is the first half of
  * the answer to.
  *
@@ -32,7 +32,15 @@ export class R5SwimError extends Error {
 }
 const fail = (m) => { throw new R5SwimError(m); };
 
-/** `Scenery/Tile.as` — the pitch every OEL coordinate is in. */
+/**
+ * `Scenery/Tile.as` — the pitch every OEL coordinate is in.
+ *
+ * ⛓ NOT imported from `levelWorld.TILE_SIZE` (maze-lab arms F-a / plan §17.1 F9),
+ * and the reason is measured, not stylistic: this module has NO imports at all (1 file, 35,911 B), and
+ * a `levelWorld` import would make its static closure 10 files / 788,886 B
+ * (measured at `8a1eb6b1a`) to share one integer. The three files that kept the
+ * literal are the three where it is not free; the other eleven import it.
+ */
 export const TILE = 16;
 
 // ─────────────────────────────────────────────────────────────────────
@@ -42,7 +50,7 @@ export const TILE = 16;
 /**
  * ⛔ THE FIXTURES THAT ARE SUPPOSED TO DROWN, AND HOW MUCH.
  *
- * `verify-seedling-bot-differential` asserts `drownTimer === 0` on every
+ * `check-seedling-bot-differential` asserts `drownTimer === 0` on every
  * tape that reports one, and that assert is not a formality — it is the
  * POSITIVE CONTROL for the forbidden-floor policy. `Player.as:1426`'s timer
  * is never reset off-hazard (the only three writes in the class are

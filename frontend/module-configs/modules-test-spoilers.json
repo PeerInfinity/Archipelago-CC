@@ -4,8 +4,28 @@
       "path": "./modules/modules/index.js",
       "enabled": false
     },
+    "quickLaunch": {
+      "path": "./modules/quickLaunch/index.js",
+      "enabled": false
+    },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": false
+    },
+    "miniPanels": {
+      "path": "./modules/miniPanels/index.js",
+      "enabled": false
+    },
+    "checksPanel": {
+      "path": "./modules/checksPanel/index.js",
+      "enabled": false
+    },
     "json": {
       "path": "./modules/json/index.js",
+      "enabled": false
+    },
+    "storagePanel": {
+      "path": "./modules/storagePanel/index.js",
       "enabled": false
     },
     "events": {
@@ -22,10 +42,6 @@
     },
     "timer": {
       "path": "./modules/timer/index.js",
-      "enabled": false
-    },
-    "timerPanel": {
-      "path": "./modules/timerPanel/index.js",
       "enabled": false
     },
     "inventory": {
@@ -164,10 +180,6 @@
       "path": "./modules/iframeManagerPanel/index.js",
       "enabled": false
     },
-    "mazeGameDataPanel": {
-      "path": "./modules/mazeGameDataPanel/index.js",
-      "enabled": false
-    },
     "jtaGameDataPanel": {
       "path": "./modules/jtaGameDataPanel/index.js",
       "enabled": false
@@ -212,6 +224,10 @@
       "path": "./modules/jtaArchipelago/index.js",
       "enabled": false
     },
+    "mysteryArchipelago": {
+      "path": "./modules/mysteryArchipelago/index.js",
+      "enabled": true
+    },
     "vibeCodingSim": {
       "path": "./modules/vibeCodingSim/index.js",
       "enabled": false
@@ -223,12 +239,16 @@
   },
   "loadPriority": [
     "modules",
+    "quickLaunch",
+    "mobileLayout",
+    "miniPanels",
+    "checksPanel",
     "json",
+    "storagePanel",
     "events",
     "stateManager",
     "client",
     "timer",
-    "timerPanel",
     "inventory",
     "editorCore",
     "editor",
@@ -263,7 +283,6 @@
     "iframeAdapter",
     "iframePanel",
     "iframeManagerPanel",
-    "mazeGameDataPanel",
     "jtaGameDataPanel",
     "jtaCostDebugger",
     "windowAdapter",
@@ -275,6 +294,7 @@
     "jtaQueueEngine",
     "jtaActionQueue",
     "jtaArchipelago",
+    "mysteryArchipelago",
     "vibeCodingSim",
     "apcalc"
   ]

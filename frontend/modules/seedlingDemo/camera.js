@@ -3,7 +3,7 @@
  * every enemy update.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 2. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §2.1 coupling 2, §3.2.
+ * the R5 kickoff §2.1 coupling 2, §3.2.
  *
  * ── WHY A CAMERA IS A PHYSICS QUESTION IN THIS RUNG ───────────────────
  *
@@ -99,6 +99,11 @@
  *    whatever is left. Only a new `Game` clears it, because `loadlevel`
  *    writes `FP.camera` raw.
  *
+ * ⛓ unbilledhits D3 — ⚠ SINCE ⚖ the user's "Exact for split" (2026-10-25, `CONTACT_FIDELITY.shakeExactSplit`, ON):
+ * a SPLIT run (`Rng.split`) is EXACT — `view()` jiggles by `Game.shakeJiggle(Game.time, axis)` and takes no draw, so
+ * point 2 does not apply there (`stepCameraSplit`). Only the `SHAKE_BAND_KEPT` cases band (below, by name: unsplit,
+ * noClock, bandAlready, acrossLoad, rebootSettle), and the on-screen refusals name the case that opened the band.
+ *
  * ⇒ the model carries an INTERVAL, folds each `view()`'s two draws into it
  * as a mutation (never a sample), and answers `onScreen` with three values
  * — yes / no / **uncertain**. `stepCamera` still refuses, but now only for
@@ -113,12 +118,15 @@
  * survive the SHORTEST fade, a named refusal when it can.
  */
 
+import { shakeJiggle } from './finalBossRng.js';
+import { PROFILE } from './seedlingProfile.js';
+
 /** `Main.as:36` — `super(160, 160, FPS)`. `FP.screen` never changes size. */
-export const SCREEN_W = 160;
-export const SCREEN_H = 160;
+export const SCREEN_W = PROFILE.screenW;
+export const SCREEN_H = PROFILE.screenH;
 
 /** `Game.as:569-570` — `cameraSpeedDivisorDef`. */
-export const CAMERA_SPEED_DIVISOR = 10;
+export const CAMERA_SPEED_DIVISOR = PROFILE.cameraSpeedDivisor;
 
 /**
  * `Inventory.width / 2 + Inventory.offset.x / 2`, SUBTRACTED from the x
@@ -128,8 +136,8 @@ export const CAMERA_SPEED_DIVISOR = 10;
  * the -2 so the arithmetic is checkable against the two source lines
  * (`Inventory.as:31` and `:38`) instead of against a number.
  */
-export const INVENTORY_WIDTH = 66;
-export const INVENTORY_OFFSET_X = -70;
+export const INVENTORY_WIDTH = PROFILE.inventoryWidth;
+export const INVENTORY_OFFSET_X = PROFILE.inventoryOffsetX;
 export const INVENTORY_TERM = INVENTORY_WIDTH / 2 + INVENTORY_OFFSET_X / 2;
 
 export class CameraError extends Error {
@@ -260,6 +268,53 @@ export const SHAKE_WRITERS = Object.freeze({
     rockFallLanding: Object.freeze({
         op: '+=', value: null, src: 'Scenery/RockFall.as:66',
         who: 'every RockFall landing — `scale + 1`, in [1.25, 1.75), a DRAW per rock',
+    }),
+    /**
+     * ⛓ U14-swim D1 — the moonrock's landing (`moonrock.js`), the first of the
+     * "seven more" above that a modelled route reaches. It lands inside the
+     * beam's own freeze, 91 frames before the release, so the 60 has decayed to
+     * 0 by the first live tick after it (measured: `static.Game.shake` 0 in
+     * `u14-moonrock-beam`'s latch); the band it leaves is L0's, which holds no
+     * on-screen-gated body.
+     */
+    moonrockLanding: Object.freeze({
+        op: '=', value: 60, src: 'Scenery/Moonrock.as:115',
+        who: 'the moonrock\'s landing, once per game — inside its own freeze',
+    }),
+    /**
+     * ⛓ fidelity TIMEDPASS D1 — a `FallRock`'s landing (`levelRun.fallRockFrozenFrame`, under
+     * `CONTACT_FIDELITY.drillTimedPass`): `Game.shake = 30`, inside its own freeze, 90 frames before the release —
+     * decayed to 0 by the first live tick (measured: `timedpass-l28-fire-l26`, `camera.shake` 0 at t127).
+     */
+    fallRockLanding: Object.freeze({
+        op: '=', value: 30, src: 'Scenery/FallRock.as:88',
+        who: 'a FallRock\'s landing — inside its own freeze',
+    }),
+    /**
+     * ⛓ fidelity BEAMTOWER D3 — the tower's beam on the player (`levelRun.stepBeamTowersNow`, under
+     * `CONTACT_FIDELITY.beamTowerBeamHit`): `if (p) { p.hit(null, force, (x, y), damage); Game.shake = 15; }` — an
+     * ASSIGNMENT, written whether or not the hit lands (i-frames), on every update the beam touches the player.
+     * Only a player in the beam opens it, so no room reaches it on its own schedule (`shakeWritersHere` never names it).
+     */
+    beamTowerBeam: Object.freeze({
+        op: '=', value: 15, src: 'Puzzlements/BeamTower.as:89-94',
+        who: 'every update a BeamTower\'s beam touches the player',
+    }),
+    /**
+     * ⛓ seedling-fidelity-bosskills D2 — the King of Fire's sweep (`lavaBoss.js`, under
+     * `CONTACT_FIDELITY.kingOfFireFight`): `Game.shake = 15` as the five-ball fan leaves, once a 99-update cycle.
+     */
+    lavaBossSweep: Object.freeze({
+        op: '=', value: 15, src: 'Enemies/LavaBoss.as:246',
+        who: 'every sweep of the King of Fire (L82), once a cycle',
+    }),
+    /**
+     * ⛓ seedling-fidelity-bosskills D3 — the Tentacled Beast rising (`tentacleBeast.js`, under
+     * `CONTACT_FIDELITY.tentacleBeastFight`): `Game.shake = 5` every update its "rise" plays.
+     */
+    tentacleRise: Object.freeze({
+        op: '=', value: 5, src: 'Enemies/TentacleBeast.as:89-92',
+        who: 'every update the Tentacled Beast (L57) plays its rise',
     }),
 });
 
@@ -438,8 +493,9 @@ export function stepCameraBand(band, player, world, {
  * One `Game.view()` with the two draws SUPPLIED — the concrete transcription
  * the band is derived from.
  *
- * ⚠ NOTHING IN THE RUN CALLS THIS, and that is deliberate: a caller that had
- * the draws would need the draw INDEX, which is the thing nobody has. It
+ * ⚠ NOTHING IN THE RUN CALLS THIS WITH DRAWS, and that is deliberate: a caller that had
+ * the draws would need the draw INDEX, which is the thing nobody has. (⛓ SHAKEEXACT: `stepCameraSplit` calls it
+ * with the split jiggle's two VALUES, which are no draw.) It
  * exists so the band can be CHECKED rather than argued — `camera.test.js`
  * runs this at the extremes and inside, and asserts the result always lies
  * within `stepCameraBand`'s interval. A band that could not be falsified by
@@ -478,6 +534,44 @@ export function stepCameraJiggled(cam, player, world, {
     }
     return { x: Math.round(x), y: Math.round(y), shake: Math.max(shake - 1, 0) };
 }
+
+/**
+ * ⛓ fidelity SHAKEEXACT D1 — ONE `Game.view()` UNDER `Rng.split`, EXACT.
+ *
+ * ⚖ The user (2026-10-25, "Exact for split"): since AS3 3′c (`vendor/seedling` 0869ede) `view()` under `Rng.split`
+ * jiggles by `shake * Game.shakeJiggle(Game.time, axis) - shake/2` and takes NO draw (`Game.as:2004-2011`) — so on a
+ * split run the "two draws nobody can index" of the band's premise are not draws at all, and the camera is a POINT on
+ * every shaking frame. This is `stepCameraJiggled` with the two values `finalBossRng.shakeJiggle` gives (the one
+ * spelling of `Game.shakeJiggle`, 174/174 shaking frames at 0 px on p4f).
+ *
+ * @param {number} opts.time the `Game.time` this `view()` reads — BEFORE that frame's `time += timeRate`
+ *        (`Game.as:889-890`), i.e. `botStatus.game_time − 1` read after the frame. The caller must KNOW it; a run
+ *        whose clock is not exact keeps the band (`levelRun.stepCameraNow`).
+ * @returns {{x:number, y:number, shake:number}}
+ */
+export function stepCameraSplit(cam, player, world, {
+    shake = 0, time, cameraTarget = null, speedDivisor = CAMERA_SPEED_DIVISOR,
+} = {}) {
+    if (!Number.isFinite(time)) fail(`stepCameraSplit: the jiggle needs the exact Game.time, got ${time}`);
+    return stepCameraJiggled(cam, player, world, {
+        shake, cameraTarget, speedDivisor, r1: shakeJiggle(time, 0), r2: shakeJiggle(time, 1),
+    });
+}
+
+/**
+ * ⛓ fidelity SHAKEEXACT D1 — WHERE THE BAND STAYS ON A SPLIT RUN, by name (`levelRun.stepCameraNow` steps
+ * `stepCameraSplit` everywhere else while `CONTACT_FIDELITY.shakeExactSplit` is ON). Data, not a refusal: each row is
+ * a case where the model cannot know the jiggle, so the camera is a band exactly as before the ruling.
+ */
+export const SHAKE_BAND_KEPT = Object.freeze({
+    unsplit: 'a split:false tape: the jiggle is `Rng.cos()`, which IS `Math.random()` there (a draw nobody indexes)',
+    noClock: 'the run\'s `Game.time` is null (`gameTimeRefusal`: no `save.time`, no `dead_frames` pin, or the wind '
+        + 'cutscene\'s decaying `timeRate`)',
+    bandAlready: 'the camera is already a band: the jiggle is written into `FP.camera` and every later lerp compounds '
+        + 'on it, so only a level load collapses it',
+    acrossLoad: '`shakeAcrossLoad`: a fade is 17..24 frames, so a shake that can survive the shortest is refused',
+    rebootSettle: 'the `rebootShake` settle: its frames are the model\'s settle count, not the game\'s fade',
+});
 
 /**
  * ⛔⛔⛔ THE BAND NEVER CLOSES, AND THIS IS HOW WIDE IT STAYS.

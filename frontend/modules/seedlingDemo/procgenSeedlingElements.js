@@ -5,8 +5,8 @@
  * FIRST with the composite carve, GUARDING a `buttonroom` FLAG whose lock is a
  * CUT of the main path.
  *
- * PROCGEN ELEMENTS arc 3, slice 3 (`NewDocs/plans/procgen-elements-arc3-
- * kickoff.md` §3.4, D2-D4). The maze's binding (`mazeRoom/procgenMaze.js` §10)
+ * PROCGEN ELEMENTS arc 3, slice 3 (the arc-3 kickoff
+ * §3.4, D2-D4). The maze's binding (`mazeRoom/procgenMaze.js` §10)
  * is the PATTERN — read, not imported: the two substrates share the ELEMENT and
  * the CONTRACT, and nothing else. Everything here is Seedling's own vocabulary
  * (`{tx,ty}` anchors, terrain records, `tset`/`tag` attributes,
@@ -103,12 +103,25 @@
 
 import { TILE_FLOOR } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 import {
-    DIR_DELTA, LAW_CUT, LAW_SHORTCUT, chooseEntryPort, guardIdsFor,
+    DIR_DELTA, LAW_CUT, LAW_NONE, LAW_SHORTCUT, chooseEntryPort, guardIdsFor,
 } from '../procgenCore/elements.js';
 import { KILL_BODY_ID, KILL_DOOR_ID } from '../procgenCore/elements/killGate.js';
 import {
     SHORTCUT_BODY_ID, SHORTCUT_DOOR_ID,
 } from '../procgenCore/elements/shortcut.js';
+import {
+    CORRIDOR_BODY_DOOR_ID, ROCK_GATE_DOOR_ID, ROCK_SHORTCUT_DOOR_ID, SHIELD_GATE_DOOR_ID,
+    WATER_GATE_DOOR_ID, WATER_SHORTCUT_DOOR_ID, WATERFALL_GATE_DOOR_ID,
+} from '../procgenCore/elements/soloDoor.js';
+import { ROPE_GATE_ROPE_ID, ROPE_GATE_TRAP_ID } from '../procgenCore/elements/ropeGate.js';
+import { CHEST_DOOR_CHEST_ID } from '../procgenCore/elements/chestDoor.js';
+import { CHEST_LOOT_CHEST_ID } from '../procgenCore/elements/chestLoot.js';
+import { KEY_GATE_KEY_ID, KEY_GATE_LOCK_ID } from '../procgenCore/elements/keyGate.js';
+import { BURN_GATE_DOOR_ID } from '../procgenCore/elements/burnGate.js';
+import {
+    HOLD_GATE_BUTTON_ID, HOLD_GATE_DOOR_ID, WEIGH_GATE_BUTTON_ID, WEIGH_GATE_DOOR_ID,
+} from '../procgenCore/elements/strategyGate.js';
+import { BAIT_GATE_BODY_ID, BAIT_GATE_LURE_ID } from '../procgenCore/elements/baitGate.js';
 import { connected, reachableFrom, shortestPath } from '../procgenCore/gridFlood.js';
 import { ELEMENT_TABLE, NONE as ELEMENTS_NONE } from '../procgenCore/elementSpec.js';
 
@@ -191,6 +204,24 @@ export const SEEDLING_ELEMENT_REFUSALS = Object.freeze([
      *  re-asked of the whole composite, refused 4 of the census's cells. It is
      *  raised in this file, by `compositeSeedlingElement`'s clause (vi). */
     'the-tunnel-shortens-the-way-to-the-goal',
+    /**
+     * ⛓⛓ concept library F1b — the THROUGH-ROOM's own four (an element that
+     * declares `through`, which is `roam` alone). Named apart from their
+     * dead-end siblings so the census tells a through-room's refusal from a
+     * sealed room's: the exit mouth on the border ring, the exit mouth with no
+     * way to the goal's side, the route that walks round the blob (not a CUT),
+     * and the composite that shortens the walk (clause (vi) asked of a room
+     * whose route now crosses the blob, where the dead-end name speaks of one
+     * tunnel to one mouth).
+     */
+    'the-exit-mouth-is-the-rooms-border-ring',
+    'the-exit-port-cannot-be-joined',
+    'the-through-room-is-not-on-the-route',
+    'the-through-room-shortens-the-way',
+    /** ⛓ seedling gen B1 — the `none` law at the ON-CONNECTOR commit (the loot chest): its two, named apart
+     *  from the door law's because a loot chest is never meant to be a cut. */
+    'the-elements-open-cell-walls-off-the-room',
+    'the-elements-open-law-is-not-offered',
 ]);
 
 /** The RESERVED rectangle: the site plus the one-cell ring the binding writes. */
@@ -401,10 +432,24 @@ export function vestibuleCellsAround({ width, height, walkable, goal, radius, ex
  * writer (`withTerrain`/`withEntities`) and this file never learns the record
  * format. ⛔ AND IT SPENDS NO DRAW — every decision here reads tiles.
  *
+ * @param {boolean} [o.killLock] ⛓ concept library F1 (D4) — whether a placement
+ *   that declares BODIES gets the binding's KILL LOCK. `true` (the default) is
+ *   the arena's `cut` law and every caller before F1; `false` is the roaming
+ *   enemy's `none` law — its bodies are a danger with NOTHING waiting on their
+ *   death. The caller reads it off the element's DECLARED law, never its name.
+ * @param {boolean} [o.through] ⛓ concept library F1b — the element's DECLARED
+ *   `through`. `false` (the default) is every caller before F1b: the exit
+ *   mouth is SEALED. `true` opens BOTH mouths of the chosen pair and JOINS
+ *   both — the entry to the START's side, the exit to the GOAL's — by the one
+ *   shortest-tunnel rule, and then asks that the blob be a CUT: with its cells
+ *   walled the goal is unreachable, or the placement is refused by name
+ *   (`the-through-room-is-not-on-the-route`). ⛔ The seal's reason (arm
+ *   `bothjoin`: a guard's DOOR walked round) is about doors; a through element
+ *   has none, and a guard or a chamber never passes `true`.
  * @returns {{placed}|{refused:{reason, detail}}}
  */
 export function compositeSeedlingElement({
-    width, height, groundAt, site, placement, start, goal,
+    width, height, groundAt, site, placement, start, goal, killLock = true, through = false,
 }) {
     const mask = new Uint8Array(width * height);
     for (let y = 0; y < height; y += 1) {
@@ -435,8 +480,23 @@ export function compositeSeedlingElement({
     const mouthOf = (p) => Object.freeze({
         x: p.x + DIR_DELTA[p.dir].dx, y: p.y + DIR_DELTA[p.dir].dy,
     });
+    /** ⛓ F1b — a THROUGH element opens the pair's exit mouth too, so the pair
+     *  is usable only when NEITHER mouth is the border ring. A sealed element
+     *  asks the entry alone, exactly as before. */
+    const mouthOk = (p) => !onBorderRing(mouthOf(p).x, mouthOf(p).y);
     const chosen = chooseEntryPort(placement,
-        (entry) => !onBorderRing(mouthOf(entry).x, mouthOf(entry).y));
+        (entry, exit) => mouthOk(entry) && (!through || mouthOk(exit)));
+    if (chosen.refusedAll && through && chosen.refusedAll.some(({ entry }) => mouthOk(entry))) {
+        return { refused: { reason: 'the-exit-mouth-is-the-rooms-border-ring',
+            detail: 'the gadget is a THROUGH-ROOM, so each pair opens its entry AND its exit '
+                + 'mouth, and on every pair whose entry mouth the room can open the EXIT mouth '
+                + 'is a cell of the room\'s BORDER RING — '
+                + `${chosen.refusedAll.map(({ entry, exit }) => `${entry.dir}:(${mouthOf(entry).x},`
+                    + `${mouthOf(entry).y})->${exit.dir}:(${mouthOf(exit).x},${mouthOf(exit).y})`)
+                    .join(', ')}. Opening it would open the room. ⛓ Refused rather than redrawn, `
+                + 'and never sealed instead: a sealed roam is the dead-end room F1 measured '
+                + 'the route never enters.' } };
+    }
     if (chosen.refusedAll) {
         const [first] = chosen.refusedAll;
         const firstMouth = mouthOf(first.entry);
@@ -472,6 +532,7 @@ export function compositeSeedlingElement({
     const entryPort = chosen.entry;
     const exitPort = chosen.exit;
     const entryMouth = mouthOf(entryPort);
+    const exitMouth = through ? mouthOf(exitPort) : null;
 
     /** ⛓ THE NON-VACUITY WITNESS: how many cells the carve had made different
      *  from what the element wants. `0` means the reservation decided nothing on
@@ -491,13 +552,18 @@ export function compositeSeedlingElement({
      * ⛔ THE RING IS WALL EXCEPT THE ENTRY MOUTH — the exit mouth is SEALED.
      * The maze measured the alternative: with both mouths open the player walks
      * round the OUTSIDE of the site and the guard door is not a cut on ~30% of
-     * runs (arc-2 §10.1 arm `bothjoin`).
+     * runs (arc-2 §10.1 arm `bothjoin`). ⛓ F1b: a THROUGH element (`roam`,
+     * which has no door) opens the pair's exit mouth too, and the walk-round
+     * `bothjoin` measured is refused by name for it (clause (vii)).
      */
+    /** ⛓ F1b — a THROUGH element's exit mouth is the ring's second opening. */
+    const isMouth = (x, y) => (x === entryMouth.x && y === entryMouth.y)
+        || (exitMouth !== null && x === exitMouth.x && y === exitMouth.y);
     for (let y = reserved.y; y < reserved.y + reserved.h; y += 1) {
         for (let x = reserved.x; x < reserved.x + reserved.w; x += 1) {
             if (x < 0 || y < 0 || x >= width || y >= height) continue;
             if (inRect(site, x, y)) continue;
-            paint(x, y, x === entryMouth.x && y === entryMouth.y);
+            paint(x, y, isMouth(x, y));
         }
     }
     /**
@@ -517,16 +583,39 @@ export function compositeSeedlingElement({
      *    and the thing that keeps it honest is that it may not enter the
      *    reserved rectangle, which is what stops it opening a second way in.
      */
-    const live = reachableFrom(width, height, at, { x: start.tx, y: start.ty });
+    /**
+     * ⛓ F1b — **THE OUTSIDE**: the room with the blob's own cells walled. A
+     * THROUGH element's two sides are asked of it (with both mouths open the
+     * blob itself would join them); a sealed element's single mouth is asked
+     * of the room as it stands, which is the flood it always was.
+     */
+    const outside = (x, y) => at(x, y) && !inRect(site, x, y);
+    const live = reachableFrom(width, height, through ? outside : at,
+        { x: start.tx, y: start.ty });
     const beforeLen = (() => {
         const p = shortestPath(width, height, groundAt,
             { x: start.tx, y: start.ty }, { x: goal.tx, y: goal.ty });
         return p ? p.length : null;
     })();
-    let tunnel = [];
-    if (!live.has(`${entryMouth.x},${entryMouth.y}`)) {
-        const parent = new Map([[`${entryMouth.x},${entryMouth.y}`, null]]);
-        const queue = [entryMouth];
+    if (through && live.has(`${goal.tx},${goal.ty}`)) {
+        return { refused: { reason: 'the-through-room-is-not-on-the-route',
+            detail: `with the ${site.w}x${site.h} blob at (${site.x},${site.y}) walled, the START `
+                + `(${start.tx},${start.ty}) already reaches the GOAL (${goal.tx},${goal.ty}) round `
+                + 'the outside of the reserved rectangle, before either tunnel is carved. ⛔ A '
+                + 'through-room the route can walk round is the dead-end room F1 measured with a '
+                + 'second door: the bodies would stand where the walk need not go. Refused, '
+                + 'never certified as a through-room.' } };
+    }
+    /**
+     * The shortest tunnel from `mouth` to any cell of `target`, breadth-first
+     * in the one neighbour order, never the border ring and never the reserved
+     * rectangle; painted as it is found. `null` when there is none.
+     */
+    const tunnelTo = (mouth, target) => {
+        const cells = [];
+        if (target.has(`${mouth.x},${mouth.y}`)) return cells;
+        const parent = new Map([[`${mouth.x},${mouth.y}`, null]]);
+        const queue = [mouth];
         let hit = null;
         while (queue.length && hit === null) {
             const p = queue.shift();
@@ -539,16 +628,11 @@ export function compositeSeedlingElement({
                 const k = `${nx},${ny}`;
                 if (parent.has(k)) continue;
                 parent.set(k, `${p.x},${p.y}`);
-                if (live.has(k)) { hit = k; break; }
+                if (target.has(k)) { hit = k; break; }
                 queue.push({ x: nx, y: ny });
             }
         }
-        if (hit === null) {
-            return { refused: { reason: 'the-entry-port-cannot-be-joined',
-                detail: `the gadget's entry mouth (${entryMouth.x},${entryMouth.y}) has no `
-                    + 'route to any ground the START reaches that stays outside the reserved '
-                    + 'rectangle and off the border ring.' } };
-        }
+        if (hit === null) return null;
         /** ⛔ THE WALK STOPS **BEFORE** THE MOUTH — the mouth is a RING cell,
          *  already written ground by the ring pass, and including it would make
          *  "the tunnel never enters the reserved rectangle" false for every
@@ -556,15 +640,41 @@ export function compositeSeedlingElement({
         for (let k = parent.get(hit); parent.get(k) !== null; k = parent.get(k)) {
             const [cx, cy] = k.split(',').map(Number);
             paint(cx, cy, true);
-            tunnel.push(Object.freeze({ x: cx, y: cy }));
+            cells.push(Object.freeze({ x: cx, y: cy }));
         }
-        tunnel = tunnel.reverse();
+        return cells.reverse();
+    };
+    const tunnel = tunnelTo(entryMouth, live);
+    if (tunnel === null) {
+        return { refused: { reason: 'the-entry-port-cannot-be-joined',
+            detail: `the gadget's entry mouth (${entryMouth.x},${entryMouth.y}) has no `
+                + 'route to any ground the START reaches that stays outside the reserved '
+                + 'rectangle and off the border ring.' } };
+    }
+    /**
+     * ⛓⛓ F1b — **THE EXIT MOUTH IS JOINED TO THE GOAL'S SIDE, BY THE SAME
+     * RULE.** The goal's side is flooded AFTER the entry tunnel is painted, on
+     * the outside (blob walled), so the corridor runs start → entry mouth →
+     * blob → exit mouth → goal. ⛔ A tunnel that crosses the START's side on
+     * its way joins the two sides round the blob; that is not repaired here —
+     * it is the cut check below, refused by name.
+     */
+    let exitTunnel = null;
+    if (through) {
+        const goalSide = reachableFrom(width, height, outside, { x: goal.tx, y: goal.ty });
+        exitTunnel = tunnelTo(exitMouth, goalSide);
+        if (exitTunnel === null) {
+            return { refused: { reason: 'the-exit-port-cannot-be-joined',
+                detail: `the through-room's exit mouth (${exitMouth.x},${exitMouth.y}) has no `
+                    + 'route to any ground the GOAL reaches that stays outside the reserved '
+                    + 'rectangle and off the border ring.' } };
+        }
     }
 
     // ── (i) `demand` — the element's own claim about what it does NOT write ──
     for (const dm of placement.demand) {
         if (dm.x < 0 || dm.y < 0 || dm.x >= width || dm.y >= height) continue;
-        if (dm.x === entryMouth.x && dm.y === entryMouth.y) continue;
+        if (isMouth(dm.x, dm.y)) continue;
         if (at(dm.x, dm.y) !== (dm.must === 'floor')) {
             return { refused: { reason: 'the-elements-demand-is-not-met',
                 detail: `the gadget demands ${dm.must} at (${dm.x},${dm.y}) and the finished `
@@ -684,7 +794,15 @@ export function compositeSeedlingElement({
     const bodies = placement.symbols.holds.length === 0
         ? placement.entities.obstacles : [];
     let killLockCell = null;
-    if (bodies.length > 0) {
+    /**
+     * ⛓⛓ F1 (D4) — **A ROAMING BODY GETS NO LOCK**, and so no cut is asked for
+     * one: `killLock` is `false` for the `none` law, `killLockCell` stays
+     * `null`, and the record below still carries `bodies` (the ENTITIES are
+     * the same spinners). ⛔ Nothing else here changes for it: the ring, the
+     * mouth, the demand, the connectivity and clause (vi)'s NO-SHORTCUT are
+     * all the BINDING's claims about the room and all still run.
+     */
+    if (bodies.length > 0 && killLock) {
         const lock = flagLockCellFor({ width, height, walkable: at,
             start: { x: start.tx, y: start.ty }, goal: { x: goal.tx, y: goal.ty },
             reserved, entryMouth, reason: 'no-cut-for-the-kill-lock' });
@@ -692,9 +810,35 @@ export function compositeSeedlingElement({
         killLockCell = lock.cell;
     }
 
+    /**
+     * ⛓⛓⛓ F1b — **(vii) THE THROUGH-ROOM IS A CUT**, asked of the FINISHED
+     * room: with the blob's cells walled the goal is unreachable from the
+     * start. The early refusal above caught a room the outside already joined;
+     * this one catches the tunnels joining it (an entry tunnel that crossed
+     * the goal's side, an exit tunnel that crossed the start's). ⛔ Without it
+     * a placement the route bypasses would be certified as a through-room and
+     * its bodies graded INERT for the reason F1 found.
+     */
+    if (through && connected(width, height, outside, { x: start.tx, y: start.ty },
+        { x: goal.tx, y: goal.ty })) {
+        return { refused: { reason: 'the-through-room-is-not-on-the-route',
+            detail: `with the ${site.w}x${site.h} blob at (${site.x},${site.y}) walled, the START `
+                + `still reaches the GOAL: the ${tunnel.length}-cell entry tunnel and the `
+                + `${exitTunnel.length}-cell exit tunnel joined the two sides round the outside `
+                + 'of the reserved rectangle. ⛔ The route would not have to cross the blob, so '
+                + 'it is refused, never certified as a through-room.' } };
+    }
+
     // ── (vi) NO SHORTCUT — slice 2's carve clause (b), asked of the whole composite ──
     const afterPath = shortestPath(width, height, at,
         { x: start.tx, y: start.ty }, { x: goal.tx, y: goal.ty });
+    if (through && beforeLen !== null && afterPath && afterPath.length < beforeLen) {
+        return { refused: { reason: 'the-through-room-shortens-the-way',
+            detail: `the through-room would shorten the start->goal path from ${beforeLen - 1} `
+                + `steps to ${afterPath.length - 1}: the route now crosses the blob by its two `
+                + 'tunnels, and slice 2\'s carve rule\'s NO-SHORTCUT clause applies to the whole '
+                + 'composite — pass 1 committed to the skeleton\'s distances.' } };
+    }
     if (beforeLen !== null && afterPath && afterPath.length < beforeLen) {
         return { refused: { reason: 'the-tunnel-shortens-the-way-to-the-goal',
             detail: `the composite would shorten the start->goal path from ${beforeLen - 1} `
@@ -742,6 +886,13 @@ export function compositeSeedlingElement({
         } : {}),
         areaCells: placement.area.cells,
         tunnel: Object.freeze(tunnel),
+        /** ⛓ F1b — PRESENT ONLY ON A THROUGH-ROOM, for the reason `bodies` is
+         *  (this record rides every payload that holds an element). */
+        ...(through ? {
+            through: true,
+            exitMouth,
+            exitTunnel: Object.freeze(exitTunnel),
+        } : {}),
         carveOverwrote,
         painted: Object.freeze([...painted].map(([k, terrain]) => {
             const [tx, ty] = k.split(',').map(Number);
@@ -750,6 +901,49 @@ export function compositeSeedlingElement({
         cost: Object.freeze({ ...placement.cost }),
     }) };
 }
+
+/**
+ * ⛓⛓⛓ **THE DOORS THAT ARE TERRAIN** (seedling swim S1, D3/D4) — the one
+ * table of on-connector ids that realise as a TILE rather than an entity. A
+ * water door is ONE `water` cell at the door: no entity, no tag. ⛔ It joins
+ * `painted` AFTER both laws are asked, because the laws ask the door OPEN
+ * (`paintedFor(null)`) and a water cell is not `ground` to the flood — the
+ * door's closed half is `doorKeys`, exactly as it is for a rock.
+ */
+export const WATER_DOOR_IDS = Object.freeze([WATER_GATE_DOOR_ID, WATER_SHORTCUT_DOOR_ID,
+    WATERFALL_GATE_DOOR_ID]);
+
+/**
+ * ⛓⛓ **THE DOORS THAT ARE BODIES** (seedling swim U3, D3) — the one table of
+ * on-connector ids that realise as a lock-less ENEMY rather than a door that
+ * opens. The composite carries them on the record as `bodies` with
+ * `killLockCell: null` — the roam's own two fields — so the binding's
+ * roaming-body rules (the textless certification goal, the
+ * `the-solver-cannot-cross-the-roaming-body` refusal, the body ablation, the
+ * kill-lock-counts-the-roamers clause) reach them without a second spelling.
+ */
+export const ON_CONNECTOR_BODY_IDS = Object.freeze([CORRIDOR_BODY_DOOR_ID]);
+
+/**
+ * ⛓ Swim T2 (D3) — WHICH terrain each terrain door paints. The water doors
+ * are one `water` cell; the waterfall gate's door is one `waterfall` cell
+ * (`procgenLevel.TERRAIN.waterfall`, level 0's own column). Keyed by the
+ * same ids as `WATER_DOOR_IDS`, and a unit row holds the two equal.
+ */
+export const DOOR_TERRAIN = Object.freeze({
+    [WATER_GATE_DOOR_ID]: 'water',
+    [WATER_SHORTCUT_DOOR_ID]: 'water',
+    [WATERFALL_GATE_DOOR_ID]: 'waterfall',
+});
+
+/**
+ * ⛓⛓ Seedling gen baitgate — **THE PARTS THAT ARE TERRAIN BUT NOT A DOOR**: the bait gate's LURE, one `water`
+ * cell on the start side (the cell a chaser drowns in). Painted with the water doors, after both laws are asked,
+ * and like them it realises as no entity and no tag. ⛔ Not in `WATER_DOOR_IDS`: the lure is never the door.
+ */
+export const PART_TERRAIN = Object.freeze({
+    [BAIT_GATE_LURE_ID]: 'water',
+});
 
 /**
  * ⛓⛓⛓ **THE `on-connector` COMPOSITE — EVERY CHECK THE BINDING OWES A ROOM-
@@ -778,7 +972,7 @@ export function compositeSeedlingElement({
  */
 export function compositeSeedlingOnConnector({
     width, height, groundAt, skeletonWallAt, placement, start, goal, doorLaw, carveLaw,
-    law = LAW_CUT, shortcutLaw = null,
+    law = LAW_CUT, shortcutLaw = null, openLaw = null,
 }) {
     const painted = new Map();
     for (const t of placement.tiles) {
@@ -808,7 +1002,20 @@ export function compositeSeedlingOnConnector({
     const carved = placement.tiles
         .filter((t) => t.tile === TILE_FLOOR && skeletonWallAt(t.x, t.y))
         .map((t) => ({ x: t.x, y: t.y }));
-    const carveWhy = carveLaw({ carved, walkableAfter: at, walkableBefore: before });
+    /**
+     * ⛓ Seedling gen B2 — A DOOR THAT IS SOLID UNTIL OPENED, AS ITS OWN POCKET'S
+     * WALL. The chest door's pocket ends under the chest by construction (the
+     * stance is the cell BELOW it), so with the chest cell read as ground the
+     * pocket always has a second "mouth" — the door itself, which the door law
+     * below adjudicates on its own terms. An element that says
+     * `doorSolidForCarve` has its door cells read as wall by the carve law
+     * ONLY. ⛔ Opt-in per placement: every other element's carve is asked
+     * exactly as before, so no other room moves.
+     */
+    const carveDoor = placement.doorSolidForCarve
+        ? new Set(placement.doorCells.map((c) => `${c.x},${c.y}`)) : null;
+    const carveAt = carveDoor ? (x, y) => !carveDoor.has(`${x},${y}`) && at(x, y) : at;
+    const carveWhy = carveLaw({ carved, walkableAfter: carveAt, walkableBefore: before });
     if (carveWhy) {
         return { refused: { reason: 'the-elements-carve-is-not-legal', detail: carveWhy } };
     }
@@ -884,12 +1091,40 @@ export function compositeSeedlingOnConnector({
             return { refused: { reason: 'the-elements-shortcut-is-not-a-shortcut',
                 detail: why } };
         }
+    } else if (law === LAW_NONE) {
+        /**
+         * ⛓ seedling gen B1 — **THE `none` LAW, AT THE ON-CONNECTOR COMMIT.** A
+         * LOOT CHEST is solid and gates nothing: with its cell walled the goal
+         * must STILL be reachable and so must its clearer (the stance it is
+         * opened from). ⛔ Asked only of an element that DECLARES `none` — no
+         * other element's commit moves. A binding that offers no `openLaw`
+         * refuses by name, as one with no `shortcutLaw` does.
+         */
+        if (typeof openLaw !== 'function') {
+            return { refused: { reason: 'the-elements-open-law-is-not-offered',
+                detail: 'the element declares `law: "none"` at the on-connector phase and the '
+                    + 'binding offered no `openLaw`. ⛔ The door law would refuse every such '
+                    + 'placement (it is not a cut by definition), so the run refuses BY NAME.' } };
+        }
+        const why = openLaw({ paintedFor, doorKeys, clearerKeys });
+        if (why) {
+            return { refused: { reason: 'the-elements-open-cell-walls-off-the-room', detail: why } };
+        }
     } else {
         const doorWhy = doorLaw({ paintedFor, doorKeys, clearerKeys });
         if (doorWhy) {
             return { refused: { reason: 'the-elements-door-is-not-a-cut', detail: doorWhy } };
         }
     }
+
+    /** ⛓ Swim S1 — the water door's cell, painted only now (see `WATER_DOOR_IDS`). */
+    for (const o of placement.entities.obstacles) {
+        if (WATER_DOOR_IDS.includes(o.id)) painted.set(`${o.x},${o.y}`, DOOR_TERRAIN[o.id]);
+        /** ⛓ seedling gen baitgate — the lure (`PART_TERRAIN`) */
+        if (Object.hasOwn(PART_TERRAIN, o.id)) painted.set(`${o.x},${o.y}`, PART_TERRAIN[o.id]);
+    }
+    /** ⛓ Swim U3 — the obstacles that are BODIES (`ON_CONNECTOR_BODY_IDS`). */
+    const bodies = placement.entities.obstacles.filter((o) => ON_CONNECTOR_BODY_IDS.includes(o.id));
 
     return { placed: Object.freeze({
         doorCell: Object.freeze({ ...placement.doorCells[0] }),
@@ -915,6 +1150,16 @@ export function compositeSeedlingOnConnector({
             ...placement.entities.blocks.map((b) => Object.freeze({ role: 'block', ...b })),
             ...placement.entities.obstacles.map((o) => Object.freeze({ role: 'obstacle', ...o })),
         ]),
+        /**
+         * ⛓ Swim U3 — PRESENT ONLY WHERE THERE ARE ANY, the pre-carve record's
+         * own rule for the same two keys: this object rides every payload that
+         * holds an on-connector element, so a key written unconditionally would
+         * move every rock gate's md5.
+         */
+        ...(bodies.length > 0 ? {
+            bodies: Object.freeze(bodies.map((b) => Object.freeze({ x: b.x, y: b.y, id: b.id }))),
+            killLockCell: null,
+        } : {}),
         /** ⛓ THE CELLS PASS 2 MAY NOT TOUCH — the door, its clearer, the wall
          *  and the carve. ⛔ NOT a rectangle: this element has none, and
          *  reserving one would take a corridor's worth of room away from the
@@ -954,9 +1199,29 @@ export function compositeSeedlingOnConnector({
  * carries no tag, so the block pocket is the first element in the arc that
  * costs nothing out of `TAGS_PER_LEVEL`'s 30.
  */
-export function seedlingOnConnectorEntities({ placed, tagFor }) {
+export function seedlingOnConnectorEntities({ placed, tagFor, groupIdFor = null }) {
     const tags = {};
     const entities = [];
+    /** ⛓ Seedling gen A1 — the rope gate's ONE group: the TRAP cell's
+     *  (`placementGroupId`, the anchor arithmetic every group here uses). */
+    const trapCell = placed.entities.find((e) => e.id === ROPE_GATE_TRAP_ID);
+    const ropeGroup = trapCell ? (() => {
+        if (typeof groupIdFor !== 'function') {
+            fail('procgenSeedlingElements: a ROPE GATE needs `groupIdFor` — its trap and its rope '
+                + 'share a `tset` group, and the group is the binding\'s allocation.');
+        }
+        return String(groupIdFor({ tx: trapCell.x, ty: trapCell.y }));
+    })() : null;
+    /** ⛓ Strategy gadgets (r3) — the hold/weigh gate's ONE group: the PRESSER cell's. */
+    const presserCell = placed.entities.find((e) => e.id === HOLD_GATE_BUTTON_ID
+        || e.id === WEIGH_GATE_BUTTON_ID);
+    const presserGroup = presserCell ? (() => {
+        if (typeof groupIdFor !== 'function') {
+            fail('procgenSeedlingElements: a HOLD/WEIGH GATE needs `groupIdFor` — its lock and its '
+                + 'presser share a `tset` group, and the group is the binding\'s allocation.');
+        }
+        return String(groupIdFor({ tx: presserCell.x, ty: presserCell.y }));
+    })() : null;
     for (const e of placed.entities) {
         if (e.role === 'block') {
             entities.push({ type: 'pushableblock', tx: e.x, ty: e.y });
@@ -993,6 +1258,180 @@ export function seedlingOnConnectorEntities({ placed, tagFor }) {
             entities.push({ type: 'spinner', tx: e.x, ty: e.y, attrs: { tag: '-1' } });
             continue;
         }
+        /**
+         * ⛓⛓⛓ **THE ROCK GATE'S ONE OBSTACLE** (seedling substrate, slice S1) —
+         * a rockType-0 `breakablerock` (`Game.as` builds every `breakablerock`
+         * with `_type = 0`, so a plain sword breaks it: `BreakableRock.hit(_t)`
+         * is `rockType <= _t`). ⛔ **IT TAKES A TAG OF ITS OWN, AND THAT IS NOT
+         * DECORATION**: `endAnim` is `Game.setPersistence(tag, false)`
+         * UNCONDITIONALLY (`breakableRocks.js` part 3) — a `tag = -1` rock writes
+         * one slot BELOW this level's block, into the previous level's
+         * persistence (`outOfBandFlagFor`). An allocated tag keeps the write in
+         * band, and `check()`'s `tag >= 0 && !checkPersistence(tag)` then keeps a
+         * broken rock broken on a revisit — the kill lock's own durable clear.
+         */
+        /** ⛓ S1, D2 — the ROCK SHORTCUT's rock is the rock gate's rock: the
+         *  mechanism is identical and only the LAW that chose the cell differs
+         *  (the kill-lock shortcut's own argument, one element over). */
+        if (e.id === ROCK_GATE_DOOR_ID || e.id === ROCK_SHORTCUT_DOOR_ID) {
+            const tag = tagFor();
+            tags.rock = tag;
+            entities.push({ type: 'breakablerock', tx: e.x, ty: e.y,
+                attrs: { tag: String(tag) } });
+            continue;
+        }
+        /**
+         * ⛓⛓ S1, D3 — THE SHIELD GATE'S ONE OBSTACLE: a `shieldlocknorm`
+         * (`new ShieldLock(x, y, tag, 0)`, `Game.as:2323` — the PLAIN shield;
+         * `shieldlock` is the dark one). ⛓ A `Lock` with `tSet` forced to -2, so
+         * it takes a tag of its own like every lock here, and nothing else.
+         */
+        if (e.id === SHIELD_GATE_DOOR_ID) {
+            const tag = tagFor();
+            tags.lock = tag;
+            entities.push({ type: 'shieldlocknorm', tx: e.x, ty: e.y,
+                attrs: { tag: String(tag) } });
+            continue;
+        }
+        /**
+         * ⛓⛓ Strategy switch r2 — THE BURN GATE'S ONE OBSTACLE: a `burnabletree`
+         * written at the element's 2x2 `anchor` (`Tree`'s ctor is
+         * `super(_x + 16, _y + 16)` with a 32 px hitbox, so OEL `(tx, ty)` is
+         * solid over `tx..tx+1 x ty..ty+1`). ⛔ A TAG OF ITS OWN, the rock's
+         * reason: `BurnableTree.removed()` is `Game.setPersistence(tag, false)`
+         * UNCONDITIONALLY, so a `-1` tree would write out of band; an allocated
+         * tag keeps the write in band and keeps a burned tree burned.
+         */
+        if (e.id === BURN_GATE_DOOR_ID) {
+            const tag = tagFor();
+            tags.tree = tag;
+            entities.push({ type: 'burnabletree', tx: e.anchor.x, ty: e.anchor.y,
+                attrs: { tag: String(tag) } });
+            continue;
+        }
+        /** ⛓ Swim S1 — a water door is TERRAIN, already in `placed.painted`:
+         *  no entity and no tag (`WATER_DOOR_IDS`). */
+        if (WATER_DOOR_IDS.includes(e.id)) continue;
+        /** ⛓ seedling gen baitgate — the lure is terrain too (`PART_TERRAIN`). */
+        if (Object.hasOwn(PART_TERRAIN, e.id)) continue;
+        /**
+         * ⛓⛓ Seedling gen baitgate — THE BAIT GATE'S BODY: a `bob`, the vanilla spelling (every map-doc bob is
+         * `<bob x y/>`, no attributes), and nothing else: no lock, so NO TAG from the 30.
+         */
+        if (e.id === BAIT_GATE_BODY_ID) {
+            entities.push({ type: 'bob', tx: e.x, ty: e.y, attrs: {} });
+            continue;
+        }
+        /**
+         * ⛓⛓ Swim U3 (D3) — THE CORRIDOR BODY: a `spinner {tag:'-1'}`, the
+         * roam's and the kill gate's own spelling, and NOTHING else — no lock,
+         * and so NO TAG from the 30 (a spinner's `-1` is the palette literal,
+         * not an allocation).
+         */
+        if (e.id === CORRIDOR_BODY_DOOR_ID) {
+            entities.push({ type: 'spinner', tx: e.x, ty: e.y, attrs: { tag: '-1' } });
+            continue;
+        }
+        /**
+         * ⛓⛓⛓ Seedling gen A1 — **THE ROPE GATE'S TWO**, the L16 pattern:
+         *   `ropegate_trap` -> `arrowtrap {tset: g, shoot: '1'}`  armed while
+         *                      `activate XOR shootDefault` (`ArrowTrap.as:31-62`),
+         *                      so `shoot 1` fires until its group is activated.
+         *                      ⛔ NO TAG: a trap holds no persistence slot.
+         *   `ropegate_rope` -> `rope {tset: g, tag: <own>}` + its `<node>`
+         *                      (`RopeStart`: a sword cut activates the group and
+         *                      LATCHES it by persistence, so a cut rope stays
+         *                      cut on a revisit) — ONE tag from the 30.
+         */
+        if (e.id === ROPE_GATE_TRAP_ID) {
+            entities.push({ type: 'arrowtrap', tx: e.x, ty: e.y,
+                attrs: { tset: ropeGroup, shoot: '1' } });
+            continue;
+        }
+        if (e.id === ROPE_GATE_ROPE_ID) {
+            const tag = tagFor();
+            tags.rope = tag;
+            entities.push({ type: 'rope', tx: e.x, ty: e.y,
+                attrs: { tset: ropeGroup, tag: String(tag) },
+                nodes: [{ tx: e.node.x, ty: e.node.y }] });
+            continue;
+        }
+        /**
+         * ⛓⛓⛓ Seedling gen B2 — **THE CHEST DOOR'S ONE CHEST**:
+         *   `chestdoor_chest` -> `chest {tag: <own>}`, the vanilla spelling
+         *                        (every map-doc chest is `<chest tag x y/>`).
+         *                        ⛓ ONE tag from the 30, and it is LOAD-BEARING
+         *                        twice: `open()` writes it by `setPersistence`
+         *                        (an opened chest stays open on a revisit), and
+         *                        it is the CHECK ADDRESS — the game reports a
+         *                        chest as `pendingCheck "<seq>|<level>|<tag>|0"`,
+         *                        so `(level, tag)` is this chest's AP location.
+         */
+        /** ⛓ seedling gen B1 — the LOOT chest is the same entity, spelled the same way (ONE tag). */
+        if (e.id === CHEST_DOOR_CHEST_ID || e.id === CHEST_LOOT_CHEST_ID) {
+            const tag = tagFor();
+            tags.chest = tag;
+            entities.push({ type: 'chest', tx: e.x, ty: e.y, attrs: { tag: String(tag) } });
+            continue;
+        }
+        /**
+         * ⛓⛓⛓ Strategy gadgets (r3) — **THE HOLD GATE'S TWO and THE WEIGH GATE'S TWO**
+         * (the weigh gate's block is a `role: 'block'` row, above):
+         *   `holdgate_door` / `weighgate_door` -> `lock {tset: g, tag: <own>}`, the
+         *                      guard's own spelling of a grouped lock (ONE tag);
+         *   `holdgate_button`  -> `buttonroom {tset: g, tag: <own>, flip:'0', room:'-1'}`,
+         *                      the guard's FLAG spelling: the local arm latches the
+         *                      group (`activators.localPublish`) — ONE more tag;
+         *   `weighgate_button` -> `button {tset: g}`, momentary, NO tag.
+         * `g` = `placementGroupId(presser cell)`.
+         */
+        if (e.id === HOLD_GATE_DOOR_ID || e.id === WEIGH_GATE_DOOR_ID) {
+            const tag = tagFor(...Object.values(tags));
+            tags.lock = tag;
+            entities.push({ type: 'lock', tx: e.x, ty: e.y,
+                attrs: { tset: presserGroup, tag: String(tag) } });
+            continue;
+        }
+        if (e.id === HOLD_GATE_BUTTON_ID) {
+            const tag = tagFor(...Object.values(tags));
+            tags.presser = tag;
+            entities.push({ type: 'buttonroom', tx: e.x, ty: e.y,
+                attrs: { tset: presserGroup, tag: String(tag), flip: '0', room: '-1' } });
+            continue;
+        }
+        if (e.id === WEIGH_GATE_BUTTON_ID) {
+            entities.push({ type: 'button', tx: e.x, ty: e.y, attrs: { tset: presserGroup } });
+            continue;
+        }
+        /**
+         * ⛓⛓⛓ Strategy elements round 2 — **THE KEY GATE'S TWO** (the L19 pattern):
+         *   `keygate_lock` -> `bosslock {keyType: t, tag: <own>}` — `Game.as:2365` reads
+         *                     `o.@tag` with no default and `BossLock.update` writes it
+         *                     UNCONDITIONALLY (`setPersistence(tag, …)`), so it takes a tag
+         *                     of its own, the rock's reason: an opened lock stays open.
+         *   `keygate_key`  -> `bosskey {keyType: t, tag: <own>}` — the key's VANILLA
+         *                     LOCATION; its tag is the CHECK ADDRESS (`BossKey.removed`'s
+         *                     `setPersistence(tag, false)`, P4E C4). In an AP set the row is
+         *                     an ordinary location and the assembler replaces this entity
+         *                     with an `apitem` (⚖ no special grants: the key reaches the
+         *                     player only through that location's item).
+         * `t` = the element's `type` parameter (⚖ the user 2026-11-03, "B: Distinct colour per
+         * room"; 0 when omitted). TWO tags.
+         */
+        if (e.id === KEY_GATE_LOCK_ID) {
+            const tag = tagFor(...Object.values(tags));
+            tags.lock = tag;
+            entities.push({ type: 'bosslock', tx: e.x, ty: e.y,
+                attrs: { keyType: String(e.keyType), tag: String(tag) } });
+            continue;
+        }
+        if (e.id === KEY_GATE_KEY_ID) {
+            const tag = tagFor(...Object.values(tags));
+            tags.key = tag;
+            entities.push({ type: 'bosskey', tx: e.x, ty: e.y,
+                attrs: { keyType: String(e.keyType), tag: String(tag) } });
+            continue;
+        }
         fail(`procgenSeedlingElements: the on-connector element named the id `
             + `${JSON.stringify(e.id)} and this binding has no Seedling part for it. ⛔ The `
             + 'mapping is a TABLE and an id it does not carry is an element the binding '
@@ -1002,6 +1441,7 @@ export function seedlingOnConnectorEntities({ placed, tagFor }) {
         tags: Object.freeze(tags),
         entities: Object.freeze(entities.map((e) => Object.freeze({
             ...e, ...(e.attrs ? { attrs: Object.freeze(e.attrs) } : {}),
+            ...(e.nodes ? { nodes: Object.freeze(e.nodes.map((n) => Object.freeze(n))) } : {}),
         }))),
     };
 }
@@ -1084,6 +1524,25 @@ export function seedlingElementEntities({ placed, groupIdFor, tagFor, ids }) {
          * ONE of `TAGS_PER_LEVEL`'s 30 at `bodies=1` and ONE at `bodies=n` —
          * the count buys enemies, never persistence.
          */
+        /**
+         * ⛓⛓⛓ **THE ROAMING ENEMY'S REALISATION — SPINNERS AND NOTHING ELSE**
+         * (concept library F1, D4). A placement with bodies and NO kill lock
+         * (`killLockCell === null`, the `none` law) is each declared body ->
+         * `spinner {tag:'-1'}`, the arena's own spelling, and nothing more.
+         * ⛔ **NO TAG AT ALL**: the lock was the only thing an arena had with
+         * durable state, and a spinner's `tag:'-1'` is the palette's literal,
+         * not an allocation — so a roaming enemy spends NONE of the 30.
+         */
+        if ((placed.bodies?.length ?? 0) > 0 && placed.killLockCell === null) {
+            return {
+                groups: Object.freeze({}),
+                tags: Object.freeze({}),
+                ids,
+                entities: Object.freeze(placed.bodies.map((b) => Object.freeze({
+                    type: 'spinner', tx: b.x, ty: b.y, attrs: Object.freeze({ tag: '-1' }),
+                }))),
+            };
+        }
         if ((placed.bodies?.length ?? 0) > 0) {
             const tag = tagFor();
             return {
@@ -1551,6 +2010,9 @@ export function elementSummaryOf(model, { certification = null } = {}) {
         tags: p.tags,
         ids: p.ids,
         tunnel: p.tunnel.length,
+        /** ⛓ F1b — a through-room's second mouth and tunnel, on its own rows only. */
+        ...(p.through ? { through: true, exitMouth: p.exitMouth,
+            exitTunnel: p.exitTunnel.length } : {}),
         carveOverwrote: p.carveOverwrote,
     });
     return {

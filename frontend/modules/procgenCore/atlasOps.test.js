@@ -212,9 +212,11 @@ describe('⛓ copy-on-write means STRUCTURAL SHARING', () => {
         expect(r.atlas.vanilla_layout).not.toBe(atlas.vanilla_layout);
     });
 
-    it('the real 113-region atlas rebuilds ONE region and shares the other 112', () => {
+    // ⛓ RULES game-truth-gaps: 113 -> 114 regions (L57 lifted from never-enter, ⚖ 2026-10-06).
+    // ⛓ R4b (rules-boss-locations): 114 -> 115 (L69 lifted too, ⚖ 2026-10-19 "All 7 bosses").
+    it('the real 115-region atlas rebuilds ONE region and shares the other 114', () => {
         const doc = JSON.parse(readFileSync(PLAYTHROUGH, 'utf8'));
-        expect(doc.regions.length).toBe(113);
+        expect(doc.regions.length).toBe(115);
         const region = doc.regions[0];
         const exit = region.exits[0];
         const r = ok(doc, {
@@ -239,7 +241,7 @@ describe('⛔ KEY ORDER is preserved exactly — the atlases are byte-gated', ()
      * ⛓ `{...obj, key: v}` overwrites an EXISTING key in place and appends a
      * NEW one at the end, which is exactly what the in-place assignments the
      * ops replaced did. If that were not true, every committed atlas would
-     * regenerate with different bytes and `verify-region-marking-tool` and the
+     * regenerate with different bytes and `check-region-marking-tool` and the
      * playthrough `--check` would both go red — so the property is asserted
      * here, where the failure names the key rather than the file.
      */
@@ -664,14 +666,16 @@ describe('B-a: apply-analysis — ONE op, because a group cannot say it', () => 
 describe('B-a: the marking tool has no direct-mutation hatch left', () => {
     /**
      * ⛓ DERIVED FROM THE SOURCE, because the panel is a DOM class no bounded
-     * node run can mount — its live gate is `verify-region-marking-tool`'s
+     * node run can mount — its live gate is `check-region-marking-tool`'s
      * Phase H, in a browser. This row is what keeps a REGRESSION cheap to
      * catch: the six assignments are named one by one, so a new inspector
      * field that writes straight into the document reds here rather than in a
      * browser row somebody runs weekly.
      *
-     * ⚠ `readFileSync`, never grep: this file carries NUL bytes and plain grep
-     * SKIPS it silently ([[feedback_grep_skips_nul_bearing_files]], trap 764).
+     * ⚠ `readFileSync`, never grep: this file used to carry NUL bytes, and plain
+     * grep SKIPS such a file silently ([[feedback_grep_skips_nul_bearing_files]],
+     * trap 764). Tracked text is now NUL-free, held by
+     * `scripts/test/noNulBytesInTrackedText.test.js`.
      */
     it('the six inspector fields go through the session, not through the field', () => {
         const src = readFileSync(new URL('../regionMarkingTool/regionMarkingToolUI.js', import.meta.url), 'utf8');

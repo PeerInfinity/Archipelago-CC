@@ -6,6 +6,7 @@ import '../bounceDemo/bounceDemoLibrary.js';
 import {
     growSpheres, growSpheresBatchedGen, buildRulesJson, compactSphereTree,
     rebuildEnvelopeFromRulesJson, growMaze, topDownFromRulesJson, getRegionExits,
+    sphereRebuildRefusal, Grid,
 } from './procgenPipelineEngine.js';
 import { planSpheres } from './spherePlanner.js';
 import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
@@ -25,7 +26,6 @@ function makeConfig(overrides = {}) {
         regionSize: { width: 8, height: 6 },
         itemLib: DEFAULT_ITEMS,
         regionParams: { physicsProfile: 'dj' },
-        hazardOpts: undefined,
         maxItemsPerRegion: 2,
         fillerCount: 0,
         revisitRatio: 0.25,
@@ -35,7 +35,7 @@ function makeConfig(overrides = {}) {
         victoryItem: 'victory',
         exclusiveSpheres: {},
         startingItems: [],
-        lockedCanonicalItems: [],
+        pinnedCanonicalItems: [],
         enableLoopMode: false,
         regionXpEffect: 'cost',
         itemPool: { key_red: 1, key_blue: 1, key_green: 1, victory: 1 },
@@ -58,7 +58,6 @@ function monolithic(config) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
             spherePlan: plan,
@@ -71,7 +70,7 @@ function monolithic(config) {
     });
     return buildRulesJson(grid, {
         startCell, seed: config.seed, itemLib: config.itemLib,
-        startingItems: [], lockedCanonicalItems: [],
+        startingItems: [], pinnedCanonicalItems: [],
         enableLoopMode: config.enableLoopMode,
         regionXpEffect: config.regionXpEffect,
         completionConditionItem: config.victoryItem,
@@ -100,7 +99,6 @@ function monolithicBatched(config, spheresPerBatch) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
             spherePlan: plan,
@@ -117,7 +115,7 @@ function monolithicBatched(config, spheresPerBatch) {
     const { grid, stats, startCell, tree } = r.value;
     return buildRulesJson(grid, {
         startCell, seed: config.seed, itemLib: config.itemLib,
-        startingItems: [], lockedCanonicalItems: [],
+        startingItems: [], pinnedCanonicalItems: [],
         enableLoopMode: config.enableLoopMode,
         regionXpEffect: config.regionXpEffect,
         completionConditionItem: config.victoryItem,
@@ -171,7 +169,7 @@ describe('sphereSteps runner', () => {
     it('embeds a compact sphere_tree (no grid) sufficient to resume wiring', async () => {
         const config = makeConfig();
         const env = await runToStep(newEnvelope(config));
-        const meta = env.compile.rulesJson.procgen_metadata;
+        const meta = env.compile.rulesJson.procgen_metadata['1'];
         const tree = meta.sphere_tree;
         expect(tree).toBeTruthy();
         expect(tree.nodes.length).toBe(env.nodes.length);
@@ -529,12 +527,76 @@ describe('appendSphere (envelope path)', () => {
         expect(env.compile.oracleErrors).toEqual([]);
     });
 
+    /**
+     * ⛓⛓ P1a — the rules.json branch reads `procgen_metadata[opts.playerId]`:
+     * the same world relabelled to slot 2 reconstructs for slot 2, and is NOT
+     * a rules.json for slot 1 (its metadata is slot 2's). The relabel is derived
+     * — every top-level map keyed by the slot id moves.
+     */
+    it('⛓⛓ P1a — importSphereEnvelope reads the slot opts.playerId names', async () => {
+        const src = await runToStep(newEnvelope(makeConfig()));
+        const rj = JSON.parse(JSON.stringify(src.compile.rulesJson));
+        for (const [k, v] of Object.entries(rj)) {
+            if (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, '1')) {
+                rj[k] = Object.fromEntries(Object.entries(v).map(([p, x]) => [p === '1' ? '2' : p, x]));
+            }
+        }
+        expect(Object.keys(rj.procgen_metadata)).toEqual(['2']);
+        const { env, fromRulesJson } = importSphereEnvelope(rj, { playerId: '2' });
+        expect(fromRulesJson).toBe(true);
+        expect(env.nodes.length).toBe(src.nodes.length);
+        expect(env.config.regionSize).toEqual(makeConfig().regionSize);
+        expect(importSphereEnvelope(rj).fromRulesJson).toBe(false);
+    });
+
     it('importSphereEnvelope deserializes a serialized envelope unchanged', async () => {
         const src = await runToStep(newEnvelope(makeConfig()));
         const { env, fromRulesJson } = importSphereEnvelope(serializeEnvelope(src));
         expect(fromRulesJson).toBe(false);
         expect(env.config.regionSize).toEqual(makeConfig().regionSize);
         expect(detectCompleted(env)).toBe(5);
+    });
+
+    /**
+     * ⛓⛓⛓ APWORLD EDITOR HUB slice H5 — **THE REFUSAL AND THE THROW ARE ONE
+     * SENTENCE.** The pipeline panel shows a person what it can do with a
+     * document handed to it from the APWorld editor, and it must not invent a
+     * second predicate for *"is this appendable"*: `sphereRebuildRefusal`
+     * answers with the string `rebuildEnvelopeFromRulesJson` would throw.
+     * ⛔ These rows compare the two AGAINST EACH OTHER rather than against a
+     * typed expectation — a guard that read its own constant could not see
+     * either half move.
+     */
+    it('⛓⛓ sphereRebuildRefusal returns null exactly when the rebuild succeeds', async () => {
+        const src = await runToStep(newEnvelope(makeConfig()));
+        expect(sphereRebuildRefusal(src.compile.rulesJson)).toBeNull();
+        expect(() => rebuildEnvelopeFromRulesJson(src.compile.rulesJson)).not.toThrow();
+    });
+
+    it('⛓⛓ and its sentence is VERBATIM the one the rebuild throws — zone '
+        + 'substrate, and a document that is not sphere-grown at all', async () => {
+        const zone = await runToStep(newEnvelope(makeConfig({
+            substrateQuotas: { bounce: 99 }, startSubstrate: 'bounce',
+            sphereCount: 2, maxItemsPerRegion: 4, victoryItem: 'Victory',
+            exclusiveSpheres: { 2: ['Springs', 'Victory'] },
+            itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
+        })));
+        for (const doc of [zone.compile.rulesJson, { regions: { 1: {} } }, {}]) {
+            const said = sphereRebuildRefusal(doc);
+            expect(said).toBeTruthy();
+            let thrown = null;
+            try { rebuildEnvelopeFromRulesJson(doc); } catch (e) { thrown = e.message; }
+            expect(thrown).toBe(said);
+        }
+    });
+
+    it('⛓ names the MISSING SIDECAR by region, not by a count', async () => {
+        const src = await runToStep(newEnvelope(makeConfig()));
+        const doc = JSON.parse(JSON.stringify(src.compile.rulesJson));
+        const [firstRegion] = Object.keys(doc.preset_sidecars['1']);
+        delete doc.preset_sidecars['1'][firstRegion];
+        expect(sphereRebuildRefusal(doc)).toContain(firstRegion);
+        expect(() => rebuildEnvelopeFromRulesJson(doc)).toThrow(firstRegion);
     });
 
     it('rebuild throws for a zone substrate (bounce) — needs the saved envelope', async () => {
@@ -569,7 +631,7 @@ describe('appendSphere (envelope path)', () => {
             gridDims: { width: 6, height: 6 }, seed: 1, sphereLog,
         });
         const rulesJson = buildRulesJson(grid, {
-            startCell, sphereLog,
+            startCell,
             procgenMetadata: {
                 driver: 'top-down-sphere',
                 sphere_tree: sphereTree,
@@ -598,6 +660,62 @@ describe('appendSphere (envelope path)', () => {
             expect(n.wave).toBeLessThan(2);
             if (n.cell) expect(env.grow.grid.hasRegion(n.cell)).toBe(true);
         }
+    });
+
+    // PIPELINE RELAYOUT R1: the teleporter table is keyed by EXIT, so dropping a
+    // later-wave teleporter child deletes the parent exit that led to IT — a
+    // same-side sibling in a kept wave keeps its mapping (the old hand-built
+    // `cell:side` key deleted both).
+    it('truncateSphereWorld deletes a dropped teleporter child and keeps its same-side sibling', () => {
+        const grid = new Grid({ width: 5, height: 3 });
+        const fwd = (id, target) => [id, { exit_id: id, side: 'E', targetRegion: target, isTeleporter: true }];
+        grid.placeRegion({ gx: 0, gy: 0 }, {
+            region_id: 'Root', exits: new Map([fwd('toKept', 'Kept'), fwd('toDropped', 'Dropped')]),
+            exits_placed: [{ exit_id: 'toKept', side: 'E' }, { exit_id: 'toDropped', side: 'E' }],
+        });
+        grid.placeRegion({ gx: 4, gy: 0 }, { region_id: 'Kept', exits: new Map() });
+        grid.placeRegion({ gx: 4, gy: 2 }, { region_id: 'Dropped', exits: new Map() });
+        grid.setTeleporter({ gx: 0, gy: 0 }, 'toKept', { gx: 4, gy: 0 });
+        grid.setTeleporter({ gx: 0, gy: 0 }, 'toDropped', { gx: 4, gy: 2 });
+        const env = {
+            nodes: [
+                { index: 0, wave: 0, parent: null, cell: { gx: 0, gy: 0 }, region_id: 'Root' },
+                { index: 1, wave: 0, parent: 0, side: 'E', isTeleporter: true, cell: { gx: 4, gy: 0 }, region_id: 'Kept' },
+                { index: 2, wave: 1, parent: 0, side: 'E', isTeleporter: true, cell: { gx: 4, gy: 2 }, region_id: 'Dropped' },
+            ],
+            grow: { grid },
+        };
+        truncateSphereWorld(env, 1);
+        expect(grid.getTeleporter({ gx: 0, gy: 0 }, 'toDropped')).toBeNull();
+        expect(grid.getTeleporter({ gx: 0, gy: 0 }, 'toKept')).toEqual({ gx: 4, gy: 0 });
+        expect(grid.teleporters.size).toBe(1);
+    });
+
+    // PIPELINE RELAYOUT C1: a dropped teleporter child whose PARENT is dropped
+    // too — the parent has already left the grid when the child is reached, so
+    // its exit toward the child could not be read and the entry outlived both.
+    // The world is the measured harm case (maze, seed 2, six spheres, keep 1):
+    // the stale `6,5:exit → 0,0` stole the regrown region_6_5's forward exit.
+    it('truncateSphereWorld drops a dropped parent\'s teleporter entries, so a regrow keeps its exits', async () => {
+        const env = await runToStep(newEnvelope(makeConfig({
+            seed: 2, sphereCount: 6, maxItemsPerRegion: 1, fillerCount: 12,
+            substrateQuotas: { maze: 80 },
+            itemPool: { key_red: 3, key_blue: 3, key_green: 3, key_yellow: 3, victory: 1 },
+        })));
+        const cut = env.nodes.findIndex((n) => n.wave >= 1);
+        // Premise: the fixture holds the case — a dropped teleporter child of a dropped parent.
+        expect(env.nodes.some((n, i) => i >= cut && n.isTeleporter && n.parent >= cut)).toBe(true);
+        truncateSphereWorld(env, 1);
+        const grid = env.grow.grid;
+        const orphaned = [...grid.teleporters]
+            .filter(([k, to]) => !grid.cells.has(k.split(':')[0]) || !grid.cells.has(to));
+        expect(orphaned).toEqual([]);
+        await appendSphere(env, { items: ['key_red'], truncateToWave: 1 });
+        const region = env.grow.grid.getRegion({ gx: 6, gy: 5 });
+        expect(region?.region_id).toBe('region_6_5');
+        const exit = getRegionExits(region).get('exit');
+        expect(exit && { side: exit.side, target: exit.targetRegion })
+            .toEqual({ side: 'E', target: 'region_7_5' });
     });
 });
 
@@ -862,6 +980,43 @@ describe('sphereSteps — recorded layout edits', () => {
             .some((e) => e.side === child.side)).toBe(true);
     });
 
+    // ⛓ PIPELINE RELAYOUT R2 — measured on `check-region-step-editing.mjs` phase K
+    // (red at `62d359ec1a`, green before R1): an exit-side edit that turns a
+    // parent → child link into a TELEPORTER, then a re-roll of that parent. The
+    // re-realised region mints NEW exit ids, and `Grid.teleporters` is keyed by
+    // exit (R1), so the entry kept under the replaced id pointed nowhere, the
+    // child's link was walled off, and the oracle reported "sphere count
+    // mismatch". The re-roll now re-derives each child's teleporter by the law.
+    it('a re-roll after an exit-side edit keeps the parent\'s teleporter to its child (oracle clean)', async () => {
+        const env = await grownEnv();
+        const grid = env.grow.grid;
+        const exitsOf = (cell) => [...getRegionExits(grid.getRegion(cell)).values()];
+        let target = null;
+        for (const child of env.nodes) {
+            if (child.parent == null || !child.region_id) continue;
+            const parent = env.nodes[child.parent];
+            if (!parent?.cell || !grid.getRegion(parent.cell)) continue;
+            const list = exitsOf(parent.cell);
+            const fwd = list.find((e) => !e.isBackExit && e.targetRegion === child.region_id);
+            const used = new Set(list.map((e) => e.side));
+            const free = ['N', 'S', 'E', 'W'].find((x) => !used.has(x));
+            if (fwd && free) { target = { child, parent, fwd, free }; break; }
+        }
+        expect(target, 'need a parent with a forward exit and a free side').toBeTruthy();
+        const { child, parent, fwd, free } = target;
+        expect(pushLayoutEdit(env, {
+            op: 'move-exit-side', cell: { ...parent.cell }, exitId: fwd.exit_id, side: free,
+        }, SPHERE_EDIT_BINDING).ok).toBe(true);
+        const moved = exitsOf(parent.cell).find((e) => e.targetRegion === child.region_id);
+        expect(moved.isTeleporter, 'the premise: the edit made the link a teleporter').toBe(true);
+        const r = pushLayoutEdit(env, { op: 're-roll', region_id: sphereNodeKey(parent), n: 1 }, SPHERE_EDIT_BINDING);
+        expect(r.ok, r.error).toBe(true);
+        const after = exitsOf(parent.cell).find((e) => !e.isBackExit && e.side === free);
+        expect(after?.targetRegion).toBe(child.region_id);
+        await runToStep(env, 'compile');
+        expect(env.compile.oracleErrors).toEqual([]);
+    });
+
     it('the codec carries the recording across a serialise/deserialise boundary', async () => {
         const env = await grownEnv();
         const mover = env.grow.grid.allRegions()[1];
@@ -892,7 +1047,7 @@ describe('sphereSteps — recorded layout edits', () => {
     it('procgen_metadata carries the recording — and omits it when unedited', async () => {
         const clean = newEnvelope(bounceConfig());
         await runToStep(clean, 'compile');
-        expect('edits' in clean.compile.rulesJson.procgen_metadata).toBe(false);
+        expect('edits' in clean.compile.rulesJson.procgen_metadata['1']).toBe(false);
 
         const env = await grownEnv();
         const mover = env.grow.grid.allRegions()[1];
@@ -900,7 +1055,7 @@ describe('sphereSteps — recorded layout edits', () => {
             op: 'move-region', from: { ...mover.cell }, to: emptyCell(env.grow.grid),
         }, SPHERE_EDIT_BINDING);
         await runToStep(env, 'compile');
-        expect(env.compile.rulesJson.procgen_metadata.edits).toEqual(env.edits);
+        expect(env.compile.rulesJson.procgen_metadata['1'].edits).toEqual(env.edits);
     });
 
     // The measured round-trip. Maze, because rebuildEnvelopeFromRulesJson

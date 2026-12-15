@@ -22,12 +22,12 @@ import { buildLevelView, indexLevels, levelLabel, entityMarkers } from './mapSou
 import { compactJsonFile } from '../procgenPipeline/compactJson.js';
 import { compileRegionAtlas, formatCompileReport } from '../procgenPipeline/regionAtlasCompiler.js';
 import { formatAnalysisReport, describeRule } from '../procgenPipeline/regionAtlasAnalyzer.js';
-import { analyzeSeedlingRegion } from '../flashPanel/seedlingAtlasAnalysis.js';
+import { regionAnalyzerFor } from './regionAnalyzers.js';
 import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
 
-// Per-game analyzers, the same registry shape the batch CLI carries
-// (scripts/procgen/region-atlas-analyze.mjs). One entry today; Phase 7 adds RWK.
-const ANALYZERS = { seedling: analyzeSeedlingRegion };
+// Per-game analyzers: the SAME registry the batch CLI reads
+// (scripts/procgen/region-atlas-analyze.mjs), model oracles included — see
+// regionAnalyzers.js.
 const GAME_CONFIG_URL = (game) => `modules/flashPanel/games/${game}.json`;
 
 function log(level, message, ...data) {
@@ -79,6 +79,8 @@ export class RegionMarkingToolUI {
         // A pending analyzer proposal, session-local until accepted.
         this.analysis = null;
         this._gameConfigCache = null;
+        // ⛓ H5 — the hand-off caller's return path; null = Save downloads a file.
+        this._onSaveHandoff = null;
         this.showEntities = true;
         this.status = 'loading map…';
 
@@ -103,6 +105,11 @@ export class RegionMarkingToolUI {
     _consumeSession() {
         const session = consumePendingSession();
         if (!session) return;
+        // ⛓ H5 — the caller's return path, replaced wholesale by each hand-off:
+        //   a session that supplies no `onSave` means "download it", and
+        //   carrying the PREVIOUS caller's callback forward would post one
+        //   person's atlas into another person's document.
+        this._onSaveHandoff = typeof session.onSave === 'function' ? session.onSave : null;
         if (session.atlas) {
             this.session = this._newSession(session.atlas);
             this.selectedRegionId = this.session.regions()[0]?.region_id ?? null;
@@ -130,7 +137,7 @@ export class RegionMarkingToolUI {
     _buildDom() {
         this.rootElement = el('div', { class: 'rmt-panel panel-container' });
         // A handle on the root element rather than a global: the UI verifier
-        // (scripts/procgen/verify-region-marking-tool.mjs) drives real canvas
+        // (scripts/procgen/check-region-marking-tool.mjs) drives real canvas
         // drags, which needs the renderer's current pan/zoom to aim at a tile.
         this.rootElement.__panel = this;
 
@@ -176,7 +183,8 @@ export class RegionMarkingToolUI {
                 onClick: () => this._exportRules(),
             }),
             el('button', {
-                class: 'rmt-btn', textContent: 'Edit in APWorld Editor',
+                // ⛓ H4c — one spelling across all five doors; this said "Edit in".
+                class: 'rmt-btn', textContent: 'Open in APWorld Editor',
                 title: 'compile and hand the rules.json straight to the APWorld Editor for detail-filling',
                 onClick: () => this._editInApworldEditor(),
             }),
@@ -549,6 +557,22 @@ export class RegionMarkingToolUI {
             if (!window.confirm(`This atlas has ${result.errors.length} validation error(s). Save anyway?`)) return;
         }
         const doc = this.session.toDocument();
+        // ⛓⛓ H5 — **A HAND-OFF CALLER IS THE DESTINATION.** `toDocument()` has
+        //   already stamped the identity, so what the caller receives is the
+        //   same document the download would have carried, byte for byte. ⛔ A
+        //   throwing caller must not eat the author's Save: the status line
+        //   names the refusal and the atlas is still in the session.
+        if (this._onSaveHandoff) {
+            try {
+                this._onSaveHandoff(doc);
+                this._setStatus(`handed ${doc.atlas_id} back to the editor that opened this tool`
+                    + `${result.ok ? '' : ' (with errors)'}`);
+            } catch (e) {
+                log('error', 'hand-off onSave threw', e);
+                this._setStatus(`hand-off refused: ${e.message}`, true);
+            }
+            return;
+        }
         const text = compactJsonFile(doc);
         const blob = new Blob([text], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -663,7 +687,7 @@ export class RegionMarkingToolUI {
     async _analyzeRegion() {
         const region = this._currentRegion();
         if (!region) { this._setStatus('select a region first', true); return; }
-        const analyze = ANALYZERS[this.session.atlas.game];
+        const analyze = regionAnalyzerFor(this.session.atlas.game);
         if (!analyze) {
             this._setStatus(`no analyzer for game "${this.session.atlas.game}" — its tile semantics have not been transcribed`, true);
             return;
@@ -1049,7 +1073,7 @@ export class RegionMarkingToolUI {
         });
 
         const endpoints = this.session.regions().flatMap(
-            (r) => r.exits.map((e) => ({ value: `${r.region_id} ${e.exit_id}`, label: `${r.region_id}/${e.exit_id}` })),
+            (r) => r.exits.map((e) => ({ value: `${r.region_id}\0${e.exit_id}`, label: `${r.region_id}/${e.exit_id}` })),
         );
         const mkPicker = () => el('select', { class: 'rmt-select' },
             endpoints.map((o) => el('option', { value: o.value, textContent: o.label })));
@@ -1058,7 +1082,7 @@ export class RegionMarkingToolUI {
         list.append(el('div', { class: 'rmt-addrow' }, [
             from, to,
             el('button', { class: 'rmt-btn', textContent: 'Connect', onClick: () => this._try(
-                () => this.session.connect(from.value.split(' '), to.value.split(' ')), 'connected',
+                () => this.session.connect(from.value.split('\0'), to.value.split('\0')), 'connected',
             ) }),
         ]));
 

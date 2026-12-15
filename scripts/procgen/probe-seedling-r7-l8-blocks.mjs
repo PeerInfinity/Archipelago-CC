@@ -3,7 +3,7 @@
  * probe-seedling-r7-l8-blocks — L8: THE BLOCK IS THE DOOR, AND THE CEILING
  * IS THE WEAPON. R7 slice 6f.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §18.6 (the USER's
+ * Brief: the R7 kickoff §18.6 (the USER's
  * own route for L8, supplied from play) and §19.7 (the room measured
  * offline, the map this starts from). Chain data:
  * `frontend/modules/seedlingDemo/playthroughWalk.js`, chain `act2-to-l10`.
@@ -104,7 +104,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-r7-l8-blocks.mjs', kind: 'windows' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
@@ -526,7 +526,7 @@ console.log('\n── full: + the column-6 walk to the teleporter, then the MODE
      * ⛔ THE COMPARISON IS OFFSET BY ONE ON PURPOSE — the driver pushes an
      * observation for tick 0 before dispatching any input, so `game[i + 1]`
      * is the state after the model's `i`th `advance` (the same alignment
-     * `verify-seedling-bot-differential` uses).
+     * `check-seedling-bot-differential` uses).
      */
     const run = createLevelRun({
         levelSource: atlasLevelSource(),

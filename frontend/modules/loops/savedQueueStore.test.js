@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
+import { convertPerformedActionsToQueue } from '../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
 import {
     SAVED_QUEUE_PER_REGION_LIMIT,
     getSavedQueues,
@@ -9,6 +10,9 @@ import {
     hasPlayableRecording,
     hasSummaryRecording,
     _testOnly_clearAll,
+    _testOnly_resetCache,
+    _testOnly_snapshotRaw,
+    _testOnly_restoreRaw,
 } from './savedQueueStore.js';
 
 const RULES_HASH = 'a1b2c3d4';
@@ -19,7 +23,7 @@ function makeQueue(overrides = {}) {
         substrate: 'maze',
         arrivalExitId: 'entrance',
         departureExitId: 'east',
-        actions: [{ type: 'move', dir: 'E' }],
+        actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }],
         manaAtEntry: 100,
         manaAtExit: 80,
         manaMin: 75,
@@ -46,7 +50,7 @@ describe('savedQueueStore', () => {
         expect(queues[0]).toMatchObject({
             arrivalExitId: 'entrance',
             departureExitId: 'east',
-            actions: [{ type: 'move', dir: 'E' }],
+            actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }],
             manaAtEntry: 100,
             manaAtExit: 80,
             manaMin: 75,
@@ -86,9 +90,9 @@ describe('savedQueueStore', () => {
     });
 
     it('REPLACES the same-tag entry on re-record (different actions)', () => {
-        saveQueue(RULES_HASH, makeQueue({ actions: [{ type: 'move', dir: 'E' }] }));
+        saveQueue(RULES_HASH, makeQueue({ actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }] }));
         const status = saveQueue(RULES_HASH, makeQueue({
-            actions: [{ type: 'move', dir: 'E' }, { type: 'move', dir: 'W' }],
+            actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }, { actionType: 'move', actionId: 'W', substrate: 'maze', loops: 1 }],
         }));
         expect(status).toBe('saved');
         const queues = getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
@@ -280,5 +284,195 @@ describe('savedQueueStore — the M5 summary envelope', () => {
         const bucket = getSavedQueues(RULES_HASH, 'region_2_2', 'runner');
         expect(bucket).toHaveLength(1);
         expect(bucket[0].summary.durationSeconds).toBe(9);
+    });
+});
+
+describe('actionQueue-vocabulary recordings (format slice Q-a)', () => {
+    // A jta visit, converted the way the substrate converts it. Before A1 the
+    // converter minted `aq_${Date.now()}_n` ids INTO the recording, so two
+    // captures of the same visit never compared equal and the 'duplicate'
+    // no-op was dead for every actionQueue substrate (plan §23.1 Q1).
+    const jtaVisit = () => [
+        { type: 'task', name: 'Chop Wood', task_id: 12, reps: 5 },
+        { type: 'item', name: 'Food', item: 7, count: 2 },
+    ];
+    const jtaQueue = () => ({
+        regionName: 'region_1_0',
+        substrate: 'jta',
+        arrivalExitId: 'entrance',
+        departureExitId: 'east',
+        actions: convertPerformedActionsToQueue(jtaVisit()),
+        manaAtEntry: 100,
+        manaAtExit: 80,
+        manaMin: 75,
+        locationsChecked: [],
+        itemsPickedUp: [],
+    });
+
+    it('a re-record of an unchanged jta visit reads "duplicate"', () => {
+        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('saved');
+        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('duplicate');
+    });
+
+    it('a CHANGED jta visit still reads "saved"', () => {
+        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('saved');
+        const changed = jtaQueue();
+        changed.actions = convertPerformedActionsToQueue([
+            { type: 'task', name: 'Chop Wood', task_id: 12, reps: 6 },
+        ]);
+        expect(saveQueue(RULES_HASH, changed)).toBe('saved');
+    });
+
+    it('REFUSES a malformed actionQueue recording as invalid (A6)', () => {
+        const bad = jtaQueue();
+        bad.actions = [{ actionType: 'clickTask', actionId: 1, loops: 1 }, { actionType: 'clickTask', loops: 1.5 }];
+        expect(saveQueue(RULES_HASH, bad)).toBe('invalid');
+        expect(getSavedQueues(RULES_HASH, 'region_1_0', 'jta')).toEqual([]);
+    });
+
+    it('leaves a recording in ANOTHER vocabulary alone', () => {
+        // The maze's native shape has no `actionType` — not this gate's business.
+        expect(saveQueue(RULES_HASH, makeQueue())).toBe('saved');
+    });
+
+    it('accepts a legacy entry that still carries entryId and label', () => {
+        const legacy = jtaQueue();
+        legacy.actions = [{
+            entryId: 'aq_1700000000000_3', actionType: 'useItem', actionId: 7,
+            label: 'Food', loops: 2, disabled: false,
+        }];
+        expect(saveQueue(RULES_HASH, legacy)).toBe('saved');
+    });
+});
+
+// ---------------------------------------------------------------------------
+// Slice Q-b — legacy maze recordings are DISCARDED on read.
+//
+// The user ruled there are no saved maze queues worth keeping compatible, so
+// `loadCache` drops a `substrate:'maze'` entry whose actions carry the retired
+// `type` key rather than upgrading it. No upgrade code, no version dance; the
+// store key stays `v1`, because jta and omsi entries are already
+// actionQueue-shaped and are not the maze's to drop.
+// ---------------------------------------------------------------------------
+
+describe('savedQueueStore — the legacy-maze filter (Q-b)', () => {
+    const KEY = 'loops:savedQueues:v1';
+    let store;
+    let warnings;
+    let realLocalStorage;
+    let realConsoleWarn;
+
+    function seed(obj) {
+        store.set(KEY, JSON.stringify(obj));
+        _testOnly_resetCache();
+    }
+
+    beforeEach(() => {
+        store = new Map();
+        warnings = [];
+        realLocalStorage = globalThis.localStorage;
+        realConsoleWarn = console.warn;
+        globalThis.localStorage = {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, v),
+            removeItem: (k) => store.delete(k),
+        };
+        console.warn = (msg) => warnings.push(String(msg));
+    });
+
+    afterEach(() => {
+        globalThis.localStorage = realLocalStorage;
+        console.warn = realConsoleWarn;
+        _testOnly_clearAll();
+    });
+
+    const legacyMaze = {
+        regionName: 'Forest', substrate: 'maze',
+        arrivalExitId: 'entrance', departureExitId: 'east',
+        actions: [{ type: 'move', dir: 'E' }, { type: 'wait' }],
+        manaAtEntry: 100, manaAtExit: 80, manaMin: 75,
+        locationsChecked: [], itemsPickedUp: [], recordedAt: 1,
+    };
+    const currentMaze = {
+        ...legacyMaze,
+        actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 2 }],
+        recordedAt: 2,
+    };
+
+    it('drops a maze recording whose actions carry the retired `type` key', () => {
+        seed({ [`h1|maze|Forest`]: [legacyMaze, currentMaze] });
+        const queues = getSavedQueues('h1', 'Forest', 'maze');
+        expect(queues).toHaveLength(1);
+        expect(queues[0].recordedAt).toBe(2);
+    });
+
+    it('names how many it dropped on the console', () => {
+        seed({ [`h1|maze|Forest`]: [legacyMaze, { ...legacyMaze, recordedAt: 3 }] });
+        getSavedQueues('h1', 'Forest', 'maze');
+        expect(warnings.join('\n')).toMatch(/dropped 2 maze recordings/);
+    });
+
+    it('says nothing when there is nothing to drop', () => {
+        seed({ [`h1|maze|Forest`]: [currentMaze] });
+        getSavedQueues('h1', 'Forest', 'maze');
+        expect(warnings.join('\n')).not.toMatch(/dropped/);
+    });
+
+    it('a NON-maze recording in another vocabulary is NOT the maze\'s to drop', () => {
+        const textAdventure = {
+            ...legacyMaze, substrate: 'text_adventure',
+            actions: [{ type: 'go', dir: 'north' }], recordedAt: 4,
+        };
+        seed({ [`h1|text_adventure|Forest`]: [textAdventure] });
+        expect(getSavedQueues('h1', 'Forest', 'text_adventure')).toHaveLength(1);
+    });
+
+    it('an ACTIONS-LESS maze entry (a coarse annotations envelope) survives', () => {
+        const annotationsOnly = { ...legacyMaze, actions: [], recordedAt: 5 };
+        seed({ [`h1|maze|Forest`]: [annotationsOnly] });
+        expect(getSavedQueues('h1', 'Forest', 'maze')).toHaveLength(1);
+    });
+
+    it('the store key is still v1 — the ruling was DISCARD, not migrate', () => {
+        seed({ [`h1|maze|Forest`]: [currentMaze] });
+        getSavedQueues('h1', 'Forest', 'maze');
+        expect([...store.keys()]).toEqual(['loops:savedQueues:v1']);
+    });
+});
+
+describe('_testOnly_snapshotRaw / _testOnly_restoreRaw — an in-app row puts the saved queues back (local-storage V1)', () => {
+    let store;
+    let real;
+    beforeEach(() => {
+        store = new Map();
+        real = globalThis.localStorage;
+        globalThis.localStorage = {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, String(v)),
+            removeItem: (k) => store.delete(k),
+        };
+        _testOnly_resetCache();
+    });
+    afterEach(() => {
+        globalThis.localStorage = real;
+        _testOnly_resetCache();
+    });
+
+    it('a row that records a queue leaves the store byte-identical to what it found', () => {
+        saveQueue(RULES_HASH, makeQueue({ regionName: 'mine' }));
+        const raw = _testOnly_snapshotRaw();
+        saveQueue('otherhash', makeQueue({ regionName: 'test_region' }));
+        _testOnly_restoreRaw(raw);
+        expect(store.get('loops:savedQueues:v1')).toBe(raw);
+        expect(getSavedQueues('otherhash', 'test_region', 'maze')).toEqual([]);
+        expect(getSavedQueues(RULES_HASH, 'mine', 'maze')).toHaveLength(1);
+    });
+
+    it('an absent key stays absent', () => {
+        const raw = _testOnly_snapshotRaw();
+        expect(raw).toBe(null);
+        saveQueue(RULES_HASH, makeQueue());
+        _testOnly_restoreRaw(raw);
+        expect(store.has('loops:savedQueues:v1')).toBe(false);
     });
 });

@@ -16,6 +16,7 @@ import {
     SeedlingRegionBinding,
     resolveArrivalSpawn,
     resolveCrossingExit,
+    departureExitOf,
     exitList,
     outExitIdOf,
     parsePendingExit,
@@ -23,6 +24,7 @@ import {
     ARRIVAL_ECHO_TIMEOUT_MS,
 } from './seedlingRegionBinding.js';
 import { LINK_TAGS, outExitId } from '../seedlingDemo/seedlingAtlasDerivation.js';
+import { returnSpawnTable } from './seedlingReturnSpawns.js';
 
 const PRESET = JSON.parse(readFileSync(
     fileURLToPath(new URL('../../presets/seedling_atlas/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
@@ -147,6 +149,27 @@ describe('trap 1 — the teleport echo', () => {
         expect(b.pendingArrival).toBeNull();
         // Region is `starting_house` now, which has no exit to level 2.
         expect(types(effects)).toEqual(['warn']);
+    });
+
+    it('⛔ the STALE arrival mark does not swallow the genuine return to that level', () => {
+        // ⛓ trap 961's shape, on the ARRIVAL half (slice P2 residue). The mark
+        // matches ONE level — and the level a teleport TARGETS is exactly the
+        // level the player comes back to through that same door. So with the
+        // equality tested before the age, an arrival that never landed and was
+        // never written off ate that return however much later it came, and
+        // the timeout beside it was decorative on the only report it could
+        // ever have applied to.
+        const b = binding();
+        load(b, OVERWORLD, null);
+        b.onStateReport('level', 0);
+        load(b, HOUSE, { exit_id: 'door' });   // arms level 86
+        expect(b.pendingArrival).toMatchObject({ level: 86 });
+        clock += ARRIVAL_ECHO_TIMEOUT_MS + 1;
+        // ⛔ THE MUTANT THIS ROW IS FOR: put `pendingArrival.level === level`
+        // back above the age check and this is `[]` — a silent swallow that
+        // looks exactly like a correct echo suppression.
+        expect(types(b.onStateReport('level', 86))).toEqual(['warn']);
+        expect(b.pendingArrival).toBeNull();
     });
 
     it('swallows unrelated reports while an arrival is still in flight', () => {
@@ -339,6 +362,20 @@ describe('unmapped levels — the atlas is partial by design', () => {
         b.onStateReport('level', 42);
         b.onStateReport('level', 0);
         expect(b.onStateReport('level', 42)[0].repeat).toBe(true);
+    });
+
+    // ⛓ G2: measured on the box — mounting a delivered set reports level −1 between
+    //   the arrival and the reset. The game's "no game" sentinel is not a room.
+    it('a NEGATIVE level (the game\'s "no game" sentinel) is neither a crossing nor a baseline', () => {
+        const b = binding();
+        load(b, OVERWORLD, null);
+        expect(b.onStateReport('level', -1)).toEqual([]);
+        expect(b.baselineSeen).toBe(false);
+        expect(types(b.onStateReport('level', 0))).toEqual(['teleport']); // the real baseline, and its arrival
+        expect(b.onStateReport('level', -1)).toEqual([]);
+        expect(b.lastLevel).toBe(0);
+        expect(b.onStateReport('level', 0)).toEqual([]);
+        expect(b.warnedLevels.size).toBe(0);
     });
 
     it('a region with no arrival spawn warns rather than teleporting nowhere', () => {
@@ -544,13 +581,78 @@ describe('H3 — the pendingExit arm', () => {
             for (const n of [0, 8, -1, 104, 4096]) expect(String(n)).not.toContain('|');
         });
 
-        /** ⛔ PINNED to the derivation's own formula, so the two cannot drift. */
+        /**
+         * ⛔⛔ **THIS ROW IS THE LICENCE FOR THE ONE SPELLING IT PINS**
+         * (maze-lab arms F-a / plan §17.1 F6). F6 proposed importing
+         * `seedlingAtlasDerivation.outExitId` instead of restating it. Measured
+         * at `8a1eb6b1a` over the static import closure, that import costs the
+         * panel **+27 files and +1,267,998 B** (`flashPanel/index.js`: 43
+         * files / 650,891 B → 70 / 1,918,889) — `seedlingRegionBinding` is IN
+         * the panel's static closure, so every page that mounts the panel would
+         * pay 1.27 MB for twelve characters. The panel reaches the derivation
+         * the other way, dynamically, through `AP_MODULE_PATHS.derivation`.
+         *
+         * ⇒ the spelling stays and THIS is the drift guard. A test file is not
+         * in the bundle, so the pin costs the page nothing; delete it and the
+         * duplicate has no reason to be allowed.
+         *
+         * ⛓ Every `LINK_TAGS` value, not three literals — a fourth tag is
+         * covered the day it is added.
+         */
         it('rebuilds the exit id the ATLAS spells, per seedlingAtlasDerivation.outExitId', () => {
+            expect(LINK_TAGS.length).toBeGreaterThan(0);
             for (const type of LINK_TAGS) {
-                const e = { type, x: 104, y: 72 };
-                expect(outExitIdOf(e)).toBe(outExitId(e));
+                for (const [x, y] of [[104, 72], [0, 0], [8, 8], [4096, 1]]) {
+                    expect(outExitIdOf({ type, x, y })).toBe(outExitId({ type, x, y }));
+                }
             }
         });
+    });
+
+    /**
+     * ⛔⛔ **THE MEASUREMENT F6 TURNS ON, DERIVED RATHER THAN TYPED.** The
+     * docblock above `outExitIdOf` says the import was refused because it costs
+     * the panel 1.27 MB. A number in a comment is unfalsifiable; this row walks
+     * the static import graph from `flashPanel/index.js` and asserts the shape
+     * that number describes — the panel's SHIPPED closure does not reach
+     * `seedlingAtlasDerivation`, which it uses through a dynamic
+     * `AP_MODULE_PATHS.derivation` import instead.
+     *
+     * ⛓ It is a claim about STATIC imports only: a dynamic `import(...)` is a
+     * separate chunk and is deliberately not followed, which is the whole
+     * arrangement being asserted.
+     */
+    it('the panel\'s STATIC closure does not reach seedlingAtlasDerivation — F6\'s refusal, derived', async () => {
+        const { readFileSync } = await import('node:fs');
+        const { dirname, resolve } = await import('node:path');
+        const { fileURLToPath } = await import('node:url');
+
+        const SPEC = /^\s*(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]/gm;
+        const walk = (entry) => {
+            const seen = new Set();
+            const stack = [entry];
+            while (stack.length) {
+                const file = stack.pop();
+                if (seen.has(file)) continue;
+                seen.add(file);
+                let src;
+                try { src = readFileSync(file, 'utf8'); } catch { continue; }
+                for (const m of src.matchAll(SPEC)) {
+                    const spec = m[1] ?? m[2];
+                    if (spec?.startsWith('.')) stack.push(resolve(dirname(file), spec));
+                }
+            }
+            return seen;
+        };
+
+        const closure = walk(fileURLToPath(new URL('./index.js', import.meta.url)));
+        // the subject really is in it — otherwise the assertion below is vacuous
+        expect([...closure].some((f) => f.endsWith('/seedlingRegionBinding.js'))).toBe(true);
+        expect([...closure].some((f) => f.endsWith('/seedlingAtlasDerivation.js'))).toBe(false);
+        // …and the panel does reach it, the other way
+        const wiring = readFileSync(
+            fileURLToPath(new URL('./seedlingRandomizerWiring.js', import.meta.url)), 'utf8');
+        expect(wiring).toContain('derivation: \'modules/seedlingDemo/seedlingAtlasDerivation.js\'');
     });
 
     it('an EXTERNAL door publishes a regionMove, naming the exit it matched', () => {
@@ -631,6 +733,32 @@ describe('H3 — the pendingExit arm', () => {
         expect(types(b.onStateReport('level', 30))).toEqual(['regionMove']);
     });
 
+    /**
+     * ⛓ solver-walk §5.36 — the departure lands IN the level its own region move's arrival teleport
+     * targets (a generated door between two generated rooms). The arrival was armed while `lastLevel`
+     * was the old level; its same-level landing reports nothing, so the mark must go with the
+     * departure's report — left armed, it swallowed the next real crossing and blocked every hold.
+     */
+    it('a departure landing in its own arrival\'s level SPENDS that arrival mark too (no same-level echo will come)', () => {
+        const b = armed();
+        b.onStateReport('pendingExit', '1|19|stairsup|8|8|31');
+        b.pendingArrival = { level: 31, x: 8, y: 8, at: clock }; // what the region move's arrival teleport arms
+        expect(b.onStateReport('level', 31)).toEqual([]);
+        expect([b.pendingDeparture, b.pendingArrival]).toEqual([null, null]);
+        // the next REAL crossing, well inside the echo window, is a crossing — not "pre-arrival noise"
+        expect(types(b.onStateReport('level', 30))).toEqual(['regionMove']);
+    });
+
+    it('…while an arrival into ANOTHER level stays armed for its own landing (the parking-door case)', () => {
+        const b = armed();
+        b.onStateReport('pendingExit', '1|19|stairsup|8|8|31');
+        b.pendingArrival = { level: 30, x: 8, y: 8, at: clock };
+        expect(b.onStateReport('level', 31)).toEqual([]);
+        expect(b.pendingArrival?.level).toBe(30);
+        expect(b.onStateReport('level', 30)).toEqual([]); // its echo, swallowed
+        expect(b.pendingArrival).toBeNull();
+    });
+
     it('a PARKED binding reads no door at all', () => {
         const b = armed();
         b.setActive(false);
@@ -642,5 +770,141 @@ describe('H3 — the pendingExit arm', () => {
         b.onStateReport('pendingExit', '1|19|stairsup|8|8|31');
         b.onGameRestart();
         expect(b.pendingDeparture).toBeNull();
+    });
+});
+
+/**
+ * ⛓⛓⛓ SEEDLING IN THE PIPELINE T1 — **A ROOM THE PIPELINE PLACED.** Its sidecar
+ * keeps the atlas door id as `exit_id`, carries the engine's `exit_<side>` as
+ * `exitName`, and every door is `external`. Built here exactly as the pipeline
+ * builds it: `extractZoneRules` then the entry's own `serializeWorld` over a
+ * stitched exit table (the spiral leaves `targetExitId` null), then the
+ * warehouse's `deserializeWorld`.
+ */
+describe('T1 — arrival and departure in a room the pipeline placed', () => {
+    const placedWorld = () => {
+        const k = [...Array(seedlingEntry.zoneCount).keys()].find((i) => (
+            seedlingEntry.extractZoneRules(i, { region_id: 'p', exitSides: [] }).notes?.length ?? 0) >= 2);
+        const z = seedlingEntry.extractZoneRules(k, { region_id: 'r_0_0', exitSides: ['S', 'E'] });
+        const engine = new Map([
+            ['exit_S', { exit_id: 'exit_S', side: 'S', exitName: 'exit_S', targetRegion: 'r_0_1', targetExitId: null }],
+            ['exit_E', { exit_id: 'exit_E', side: 'E', exitName: 'exit_E', targetRegion: 'r_1_0', targetExitId: null }],
+        ]);
+        const payload = seedlingEntry.serializeWorld({ ...z.payload, exits: engine }, null, null, null,
+            { substrateOfRegion: () => 'maze' });
+        return seedlingEntry.deserializeWorld(payload);
+    };
+
+    /** The resolution before T1: `exit_id` alone, else the first exit. */
+    const exitIdOnly = (world, arrivedFrom) => {
+        const exits = exitList(world);
+        return exits.find((e) => e.exit_id === arrivedFrom?.exit_id) ?? exits[0];
+    };
+
+    it('⛓ a compiled seedling_atlas world resolves EXACTLY as before — every exit, with and without source_region', () => {
+        let rows = 0;
+        for (const regionId of Object.keys(SIDECARS)) {
+            const world = worldFor(regionId);
+            const asks = [null, { exit_id: 'GameStart', source_region: 'Menu' },
+                ...exitList(world).flatMap((e) => [{ exit_id: e.exit_id },
+                    { exit_id: e.exit_id, source_region: e.targetRegion }])];
+            for (const ask of asks) {
+                const want = exitIdOnly(world, ask);
+                const got = resolveArrivalSpawn(world, ask);
+                if (!want?.entrance_spawn) { expect(got).toBeNull(); continue; }
+                expect(got.exitId, `${regionId} ${JSON.stringify(ask)}`).toBe(want.exit_id);
+                rows += 1;
+            }
+        }
+        expect(rows).toBeGreaterThan(10);
+    });
+
+    it('the placed room\'s exits keep the atlas id and carry exit_<side> as exitName', () => {
+        const exits = exitList(placedWorld());
+        expect(exits.map((e) => e.exitName)).toEqual(['exit_S', 'exit_E']);
+        expect(exits.every((e) => e.external === true && !e.exit_id.startsWith('exit_'))).toBe(true);
+    });
+
+    it('arm 2 — an arrival that names the engine exit (a world with targetExitId) lands on that door', () => {
+        const world = placedWorld();
+        const east = exitList(world)[1];
+        expect(resolveArrivalSpawn(world, { exit_id: 'exit_E' }))
+            .toMatchObject({ exitId: east.exit_id, x: east.entrance_spawn.x, matchedArrivedFrom: true });
+    });
+
+    it('arm 3 — a SPIRAL arrival (the source exit\'s own name + source_region) lands on the door leading back', () => {
+        const world = placedWorld();
+        const east = exitList(world)[1];
+        expect(resolveArrivalSpawn(world, { exit_id: 'exit_1', source_region: 'r_1_0' }))
+            .toMatchObject({ exitId: east.exit_id, matchedArrivedFrom: true });
+        // …and with no source it is the first-door fallback, flagged
+        expect(resolveArrivalSpawn(world, { exit_id: 'exit_1' }).matchedArrivedFrom).toBe(false);
+    });
+
+    it('arm 2 of the departure — a hand-named door is matched by its TILE (payload tile_size), and publishes the move', () => {
+        const world = placedWorld();
+        const east = exitList(world)[1];
+        const [tx, ty] = east.exit_tiles[0];
+        const door = { type: 'teleporter', x: tx * world.tile_size, y: ty * world.tile_size };
+        expect(outExitIdOf(door)).not.toBe(east.exit_id); // the id arm cannot see it
+        expect(departureExitOf(world, door)).toBe(east);
+        const b = binding();
+        b.onLoadRegion({ region_id: 'r_0_0', world, arrivedFrom: null });
+        b.onStateReport('level', world.level); // baseline
+        const out = b.onStateReport('pendingExit', `1|${world.level}|${door.type}|${door.x}|${door.y}|86`);
+        expect(out).toEqual([expect.objectContaining({
+            type: 'regionMove', targetRegion: 'r_1_0', exitName: 'exit_E', exitId: east.exit_id, external: true,
+        })]);
+    });
+
+    it('a door report on no exit tile matches nothing — the partial-atlas silence stands', () => {
+        const world = placedWorld();
+        expect(departureExitOf(world, { type: 'teleporter', x: 0, y: 0 })).toBeNull();
+    });
+});
+
+/**
+ * ⛓ T2b U2b — an arrival lands on the GAME'S OWN return spawn when the map has
+ * one (the reverse link's playerx/playery, one tile off the door), and on the
+ * door tile otherwise. The table is the real one, off the real map.
+ */
+describe('T2b — the game\'s own return spawn', () => {
+    const MAP = JSON.parse(readFileSync(
+        fileURLToPath(new URL('./atlases/seedling-map.json', import.meta.url)), 'utf8'));
+    const TABLE = returnSpawnTable(MAP);
+
+    it('a table entry for the arrival door → its return spawn (the house door: 160,288, one tile below)', () => {
+        expect(resolveArrivalSpawn(worldFor(OVERWORLD), null, TABLE)).toMatchObject({
+            level: 0, x: 160, y: 288, exitId: 'house_door', landing: 'return-spawn',
+        });
+        expect(resolveArrivalSpawn(worldFor(OVERWORLD), { exit_id: 'owls_nest_stairs' }, TABLE)).toMatchObject({
+            level: 0, x: 256, y: 256, exitId: 'owls_nest_stairs', matchedArrivedFrom: true, landing: 'return-spawn',
+        });
+    });
+
+    it('no entry for the door (or no table) → the door tile, as before, and it says so', () => {
+        const empty = new Map();
+        expect(resolveArrivalSpawn(worldFor(OVERWORLD), null, empty))
+            .toMatchObject({ x: 160, y: 272, landing: 'entrance-spawn' });
+        expect(resolveArrivalSpawn(worldFor(OVERWORLD), null))
+            .toMatchObject({ x: 160, y: 272, landing: 'entrance-spawn' });
+    });
+
+    it('the binding teleports to the return spawn once it has the table', () => {
+        const b = binding();
+        b.setReturnSpawns(TABLE);
+        load(b, OVERWORLD, { exit_id: 'owls_nest_stairs' });
+        const out = b.onStateReport('level', 0); // baseline releases the queued arrival
+        expect(out).toEqual([expect.objectContaining({ type: 'teleport', level: 0, x: 256, y: 256 })]);
+    });
+
+    it('a table that arrives AFTER an arrival was queued re-resolves the queued one', () => {
+        const b = binding();
+        load(b, OVERWORLD, null);               // queued (not booted), on the door tile
+        expect(b.pendingSpawn).toMatchObject({ x: 160, y: 272, landing: 'entrance-spawn' });
+        b.setReturnSpawns(TABLE);
+        expect(b.pendingSpawn).toMatchObject({ x: 160, y: 288, landing: 'return-spawn' });
+        expect(b.onStateReport('level', 0))
+            .toEqual([expect.objectContaining({ type: 'teleport', x: 160, y: 288 })]);
     });
 });

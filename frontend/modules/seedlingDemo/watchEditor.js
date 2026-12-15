@@ -1,7 +1,7 @@
 /**
  * seedlingDemo/watchEditor — **THE SEEDLING EDITOR'S DOM GLUE**, over
  * `procgenCore/editorView.js` (substrate-agnostic) and `watchEdit.js` (pure).
- * Plan `NewDocs/plans/seedling-editor-v3.md` §3.1, slices C1 and C2.
+ * The EDITOR v3 plan §3.1, slices C1 and C2.
  *
  * ⛔ **WHAT IS HERE AND WHAT IS NOT.** Here: the CONTROLS — the entity
  * palette, the typed attribute form, the layer and 45-column tile picker, the
@@ -47,8 +47,8 @@ import {
     transcribeBoundText, untranscribedTypes,
 } from './watchEdit.js';
 import {
-    LAYER_COLUMNS, RESIZE_ANCHORS, ROOM_TILES_MAX, ROOM_TILES_MIN, TERRAIN, TERRAIN_NAMES,
-    TILE_LAYERS, columnOfSpec,
+    LAYER_COLUMNS, ProcgenLevelError, RESIZE_ANCHORS, ROOM_TILES_MAX, ROOM_TILES_MIN, TERRAIN,
+    TERRAIN_NAMES, TILE_LAYERS, columnOfSpec,
 } from './procgenLevel.js';
 /**
  * ⛓ EDITOR v3 C2 — the SEMANTICS table, for the column picker's GROUPS and for
@@ -58,9 +58,41 @@ import {
 import {
     CLIFFSIDE_FRAME_FACES, TILE_COLUMN_TO_TYPE, TILE_TYPE_NAMES, tileSemantics,
 } from '../flashPanel/seedlingSemantics.js';
-import { TOOLS, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
+import {
+    EDIT_TOOLS, PASTE_MODES, REDO_COMMAND_ID, TOOLS, UNDO_COMMAND_ID, mountEditorView,
+} from '../procgenCore/editorView.js';
 import { createLifetime } from './watchLifetime.js';
-import { describeOps, descriptorFieldsOf } from '../procgenCore/editCore.js';
+import {
+    describeOps, descriptorFieldsOf,
+} from '../procgenCore/editCore.js';
+import {
+    bindOps, describeLinks, groupOf, isLinkable, isPathed, linkIssues, linkShapes, linksOf, ropeEndOp, solverNotes,
+    unlinkableReason,
+} from './entityLinks.js';
+import { tileAtOel } from './procgenLevel.js';
+import { freezeWarnings, groupChoices, guardHost } from './groupFreeze.js';
+
+/**
+ * ⛓⛓ **THE PANEL'S GESTURES** — `editorView` page tools, so they share its ONE
+ * armed value, its command table and its key map. FILL, CLEAR and MOVE
+ * (Seedling editor E1) are `editorView`'s SHARED tools since editor-tools B1:
+ * this page opts in by naming them, and only LINK and NODE (E2) are its own.
+ */
+export const PANEL_TOOLS = Object.freeze({
+    ...EDIT_TOOLS, LINK: 'link', NODE: 'node',
+});
+const PANEL_TOOL_ROWS = Object.freeze([
+    Object.freeze({ id: PANEL_TOOLS.LINK, label: 'LINK a group', key: 'k' }),
+    Object.freeze({ id: PANEL_TOOLS.NODE, label: 'NODE a rope end', key: 'n' }),
+]);
+
+/** ⛓ The two paste kinds (`#genEditPasteMode`), re-exported from `editorView`, which fills the select now. */
+export { PASTE_MODES };
+
+/** ⛓ FILL's sentence when the brush names no target — the Seedling modes, which `editorView` cannot know. */
+const FILL_REFUSAL = 'FILL has no target — set the brush mode to PAINT '
+    + '(a tile or cliffside column) or PLACE (an entity) first; ATTRS and '
+    + 'REMOVE are not "make this cell look like X".';
 
 export class WatchEditorError extends Error {
     constructor(message) {
@@ -527,7 +559,8 @@ export function paintOptionGroups(layer) {
  * ⚠ **THERE IS NO TILESET IMAGE TO SHOW, MEASURED.** The brief asked for the
  * tile IMAGE *"if the tileset PNG is served"*: it is not — there is not one
  * `.png` under `frontend/modules/flashPanel/` at all, and the art lives inside
- * the recompiled `.wasm` (`seedling_bot_ap_p4c.wasm`), which is where the SWF
+ * the recompiled `.wasm` (the build `watchWasm.WASM_PAGE` names —
+ * `seedling_bot_ap_p4h.wasm` since the L4 rebuild), which is where the SWF
  * put it. ⇒ a colour swatch, and it is the SAME table `previewLevel` paints the
  * canvas with, INJECTED rather than copied: a picker with its own palette would
  * show a reader one colour and paint them another.
@@ -713,10 +746,9 @@ export function mountRoomFlags({
                 //   works here (`remove {which}` names this body), so a note that
                 //   said "cannot be changed" would be telling the author not to
                 //   press a control that does exactly what it says.
-                n.textContent = `⚠ at (${f.tx},${f.ty}) and NOT the last body there — `
-                    + 'it can be REMOVED (the op names it by ordinal) but its values cannot '
-                    + 'be edited here (see the note below)';
-                n.className = 'note bad';
+                n.textContent = `at (${f.tx},${f.ty}), body ${f.which} of that cell (NOT the `
+                    + 'last) — both REMOVE and its values address it by ordinal (`which`)';
+                n.className = 'note';
             } else {
                 n.textContent = `at (${f.tx},${f.ty})`;
                 n.className = 'note';
@@ -803,9 +835,13 @@ export function mountRoomFlags({
                 }
                 const g = guard(row.tag, 'attrs');
                 if (g === undefined || g === null) return;
-                // ⛔ NO `which` — `attrs` addresses the LAST body in the cell by
-                //    contract, and the guard has just established this row IS it.
-                view.apply({ op: 'attrs', tx: g.tx, ty: g.ty, attrs: attrsOf(row.tag) });
+                // ⛓ Seedling editor E1 — `which` ONLY when the flag is not the last
+                //    body (attrs takes it now); for the last one the op stays bare,
+                //    byte for byte the op this form always wrote.
+                view.apply({
+                    op: 'attrs', tx: g.tx, ty: g.ty, attrs: attrsOf(row.tag),
+                    ...(g.last ? {} : { which: g.which }),
+                });
             });
         }
     }
@@ -973,10 +1009,19 @@ export const brushNoteText = (mode) => ({
  * cannot count bodies; this can, and it counts them in the CLIP, which is what
  * the reader is about to put down.
  */
-export function seedlingClipWarnings(clip, record, adapter) {
+export function seedlingClipWarnings(clip, record, adapter, { replace = false } = {}) {
     const out = [];
     const bodies = (clip?.cells ?? [])
         .flat().reduce((n, c) => n + (c?.entities?.length ?? 0), 0);
+    if (replace) {
+        // ⛓ E1 — a REPLACE paste empties each landed cell's kept fields first, so
+        //   nothing accumulates; the warning says what it does instead.
+        if (bodies > 0 || clip) {
+            out.push('REPLACE mode: each landed cell\'s kept fields are EMPTIED first, so the '
+                + 'destination ends up holding exactly what the clip holds');
+        }
+        return out;
+    }
     if (bodies > 0) {
         out.push(`the clip carries ${bodies} body/bodies and a paste ADDS them — it does NOT `
             + 'clear the destination, so a cell that already holds one will hold both '
@@ -1029,13 +1074,21 @@ export function mountWatchEditor({
      */
     buildWorld = null,
     /**
-     * ⛓ …and the CANVAS's own tile palette, injected. ⚠ There is no tileset PNG
-     * in this repo (measured: not one `.png` under `frontend/modules/flashPanel/`
-     * — the art is inside the recompiled `.wasm`), so the column picker shows a
-     * SWATCH, and it must be the colour the canvas actually paints or the picker
-     * would show one thing and the room another.
+     * ⛓ …and the CANVAS's own tile palette, injected — the `<select>`'s
+     * swatches (an `<option>` can hold a colour, never an image) and the
+     * tile-art grid's fallback. ⛓ Seedling editor E1: the art itself arrives
+     * through `tileFrame`; the swatches were chosen when no tileset image was
+     * served (the art lived only inside the recompiled `.wasm`), and the lab's
+     * content-pack art (`watchArt`, `graphics.seedling`) removed that reason.
      */
     tileColours = null, solidColour = null, floorColour = null,
+    /**
+     * ⛓ Seedling editor E1 — the TILE ART, injected: `(layer, column) →
+     * {image, sx, sy, sw, sh} | null`, read off the sheets `watchArt` draws the
+     * room with (`watchArt.paletteTileFrame`). Absent, or `null` for a column
+     * whose sheet is missing or not yet decoded, and that chip is its SWATCH.
+     */
+    tileFrame = null,
     doc = globalThis.document,
 } = {}) {
     const $ = (id) => doc.getElementById(id);
@@ -1119,7 +1172,7 @@ export function mountWatchEditor({
                 if (colour) {
                     el.style.backgroundColor = colour;
                     el.title = `${o.label} — swatch ${colour} (the canvas's own colour for `
-                        + 'this tile TYPE; there is no tileset image in this repo)';
+                        + 'this tile TYPE — the tile ART is the grid beside this picker)';
                 }
                 og.appendChild(el);
             }
@@ -1130,9 +1183,73 @@ export function mountWatchEditor({
         const sel = groups.flatMap((g) => g.options).find((o) => o.value === terrainSel.value);
         terrainSel.style.backgroundColor = swatchOf(sel?.type ?? null) ?? '';
     };
-    fillTerrain();
-    if (layerSel) mine.on(layerSel, 'change', fillTerrain);
-    mine.on(terrainSel, 'change', fillTerrain);
+    /**
+     * ⛓⛓⛓ **THE TILE-ART PALETTE** (Seedling editor E1) — one chip per option
+     * of the picker above, drawn from the SAME sheets the room is drawn with.
+     *
+     * ⛔ WHY A GRID BESIDE THE `<select>` AND NOT ART IN IT: an `<option>` can
+     * hold text and a background colour, never an image, so the swatch was the
+     * most a `<select>` could show. The swatch's own stated reason (*"there is
+     * no tileset PNG in this repo — the art is inside the recompiled .wasm"*)
+     * stopped being true when the lab gained `watchArt`: the sheets are served
+     * by the `graphics.seedling` content packs and decoded once per page. The
+     * `<select>` stays the ONE value the op is built from; a chip only sets it.
+     *
+     * ⚠ A chip whose sheet is missing (or not decoded yet) is the column's
+     * SWATCH, marked `data-fallback`, so a missing sheet is visible, not blank.
+     */
+    const artBox = $('genEditTileArt');
+    let artDrawnWith = null;
+    const renderTileArt = () => {
+        if (!artBox) return;
+        const groups = paintOptionGroups(layerNow());
+        const key = `${layerNow()}|${tileFrame ? 'art' : 'none'}|${tileFrame?.state?.() ?? ''}`;
+        if (artDrawnWith !== key) {
+            artDrawnWith = key;
+            artBox.innerHTML = '';
+            const seen = new Set();
+            // ⛓ COLUMN order (the sheet's own), one chip per column: a terrain NAME
+            //   and its `column:N` option are one tile, and the name wins the click.
+            const byColumn = groups.flatMap((g) => g.options).slice()
+                .sort((a, b) => a.column - b.column);
+            for (const o of byColumn) {
+                if (seen.has(o.column)) continue;
+                seen.add(o.column);
+                const chip = doc.createElement('canvas');
+                chip.width = 16;
+                chip.height = 16;
+                chip.className = 'tileChip';
+                chip.dataset.column = String(o.column);
+                chip.title = o.label;
+                const fr = tileFrame ? tileFrame(layerNow(), o.column) : null;
+                const ctx = typeof chip.getContext === 'function' ? chip.getContext('2d') : null;
+                if (ctx) ctx.imageSmoothingEnabled = false;
+                if (fr && ctx) {
+                    ctx.drawImage(fr.image, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, 16, 16);
+                    chip.dataset.art = '1';
+                } else {
+                    const colour = swatchOf(o.type) ?? '#444';
+                    if (ctx) { ctx.fillStyle = colour; ctx.fillRect(0, 0, 16, 16); }
+                    chip.dataset.fallback = colour;
+                }
+                mine.on(chip, 'click', () => {
+                    const want = [...terrainSel.options].find((op) => op.value === o.value)
+                        ?? [...terrainSel.options].find((op) => op.value === COLUMN_VALUE(o.column));
+                    if (want) terrainSel.value = want.value;
+                    fillTerrainAndArt();
+                });
+                artBox.appendChild(chip);
+            }
+        }
+        const sel = groups.flatMap((g) => g.options).find((o) => o.value === terrainSel.value);
+        for (const chip of artBox.children) {
+            chip.classList?.toggle?.('picked', Number(chip.dataset.column) === sel?.column);
+        }
+    };
+    const fillTerrainAndArt = () => { fillTerrain(); renderTileArt(); };
+    fillTerrainAndArt();
+    if (layerSel) mine.on(layerSel, 'change', fillTerrainAndArt);
+    mine.on(terrainSel, 'change', fillTerrainAndArt);
 
     const palette = mountEntityPalette({
         typeInput: $('genEditType'),
@@ -1145,6 +1262,99 @@ export function mountWatchEditor({
         lifetime: mine,
         doc,
     });
+
+    /* ── ⛓⛓⛓ THE GROUP MENU (lab slice `lab-group-picker`) ─────────── */
+
+    /**
+     * ⛓⛓ Shown when the typed type takes a group (the schema declares `tset` on it and its constructor does not fix
+     * it): "new group" first, then each group the room holds, labelled by its contents. A choice that would freeze
+     * the game is marked by the SAME test the chokepoint refuses with (`groupFreeze.freezeRefusal`), so the mark and
+     * the refusal cannot disagree.
+     *
+     * ⛔ THE ATTRS BOX STAYS THE ONE VALUE THE OP IS BUILT FROM. The menu WRITES the box's `tset` (on a pick, and
+     * "new group" when the type changes) and READS it back on every draw, exactly as the typed form does. A `tset`
+     * typed into the box (or set by a gate) is what is placed, and the chokepoint judges it like any other.
+     */
+    const groupSel = $('genEditGroup');
+    const groupLabel = $('genEditGroupLabel');
+    const typeEl = $('genEditType');
+    const attrsEl = $('genEditAttrs');
+    let groupRows = [];
+    /**
+     * ⛓ The type the menu last defaulted the box for, and the group last written. A `change` that repeats the type
+     * (the input's blur after a pick fires one, and the palette re-suggests its attrs on it) restores the pick.
+     */
+    let defaultedFor = null;
+    let chosen = null;
+    const fire = (el, type) => (typeof el.dispatchEvent === 'function' && typeof Event === 'function'
+        ? el.dispatchEvent(new Event(type)) : el.dispatch?.(type));
+    const boxAttrs = () => {
+        try {
+            const raw = attrsEl.value.trim();
+            const a = raw === '' ? {} : JSON.parse(raw);
+            return a && typeof a === 'object' && !Array.isArray(a) ? a : null;
+        } catch { return null; }
+    };
+    const renderGroupMenu = () => {
+        if (!groupSel || !typeEl || !attrsEl) return;
+        const record = host.record();
+        const attrs = boxAttrs() ?? {};
+        groupRows = record && schema
+            ? groupChoices(record, { schema, adapter, buildWorld, type: typeEl.value.trim(), attrs })
+            : [];
+        groupSel.hidden = groupRows.length === 0;
+        if (groupLabel) groupLabel.hidden = groupRows.length === 0;
+        groupSel.innerHTML = '';
+        if (groupRows.length === 0) return;
+        const t = groupOf(attrs);
+        let hit = groupRows.find((r) => r.t === t) ?? null;
+        const rows = hit ? groupRows
+            : [...groupRows, { value: 'typed', t, label: `group ${t} (typed in attrs)`, refusal: null }];
+        hit = hit ?? rows[rows.length - 1];
+        for (const r of rows) {
+            const o = doc.createElement('option');
+            o.value = r.value;
+            o.textContent = r.label;
+            if (r.refusal) {
+                o.dataset.freezes = '1';
+                o.className = 'freezes';
+                o.title = r.refusal.message;
+            }
+            groupSel.appendChild(o);
+        }
+        groupSel.value = hit.value;
+        groupSel.className = hit.refusal ? 'freezes' : '';
+    };
+    const writeGroup = (t) => {
+        const a = boxAttrs();
+        if (a === null) { say(ATTRS_REFUSAL(new Error('the group menu cannot write a tset into it')), true); return; }
+        attrsEl.value = JSON.stringify({ ...a, tset: String(t) });
+        chosen = t;
+        fire(attrsEl, 'input');
+        renderGroupMenu();
+    };
+    if (groupSel && typeEl && attrsEl) {
+        mine.on(groupSel, 'change', () => {
+            const r = groupRows.find((x) => x.value === groupSel.value);
+            if (!r) return;
+            writeGroup(r.t);
+            if (r.refusal) say(`${r.refusal.message} A PLACE with this group is refused.`, true);
+            else say(`PLACE puts the body in group ${r.t}${r.fresh ? ' (a new group)' : ''}.`);
+        });
+        // ⛓ The palette's own `change` listener (registered first) has put the type's suggested attrs in the box.
+        mine.on(typeEl, 'change', () => {
+            const type = typeEl.value.trim();
+            renderGroupMenu();
+            if (groupRows.length) writeGroup(type !== defaultedFor || chosen === null ? groupRows[0].t : chosen);
+            defaultedFor = groupRows.length ? type : null;
+        });
+        mine.on(typeEl, 'input', renderGroupMenu);
+        mine.on(attrsEl, 'input', () => {
+            const a = boxAttrs();
+            if (a && a.tset !== undefined) chosen = groupOf(a);
+            renderGroupMenu();
+        });
+    }
 
     /* ── THE BRUSH MODE, READ AT THE PRESS ────────────────────────── */
 
@@ -1170,6 +1380,46 @@ export function mountWatchEditor({
      * does: the palette moves without re-arming the brush, and a template
      * captured at arming time would go stale the moment it did.
      */
+    /**
+     * ⛓⛓ **THE BODY PICKER** (Seedling editor E1, `#genEditWhich`) — which body
+     * of a cell `attrs` and `remove` address. ⛔ Its default is "the LAST", which
+     * is the bare op every payload so far recorded, so a click with the picker
+     * untouched writes the op it always wrote. The picker is filled with the
+     * bodies of the cell the last attrs/remove click landed on; picking one and
+     * clicking THAT cell again adds `which`. Another cell resets it to "last".
+     */
+    const whichSel = $('genEditWhich');
+    let whichCell = null;
+    const fillWhich = (tx, ty) => {
+        if (!whichSel) return;
+        const bodies = adapter.readCell(host.record(), tx, ty).entities;
+        whichCell = `${tx},${ty}`;
+        whichSel.innerHTML = '';
+        const last = doc.createElement('option');
+        last.value = '';
+        last.textContent = `the LAST body of (${tx},${ty})`;
+        whichSel.appendChild(last);
+        bodies.forEach((b, i) => {
+            const o = doc.createElement('option');
+            o.value = String(i);
+            o.textContent = `#${i} <${b.type}> at (${tx},${ty})`;
+            whichSel.appendChild(o);
+        });
+        whichSel.value = '';
+    };
+    const whichFor = (tx, ty) => {
+        if (!whichSel) return {};
+        if (whichCell === `${tx},${ty}` && whichSel.value !== '') {
+            return { which: Number(whichSel.value) };
+        }
+        if (whichCell !== `${tx},${ty}`) {
+            const n = adapter.readCell(host.record(), tx, ty).entities.length;
+            if (n > 1) fillWhich(tx, ty);
+            else if (whichCell !== null) { whichCell = null; whichSel.innerHTML = ''; }
+        }
+        return {};
+    };
+
     const brushOp = (tx, ty) => {
         const m = mode();
         if (!BRUSH_MODES.includes(m) || m === 'off') return null;
@@ -1182,7 +1432,7 @@ export function mountWatchEditor({
         if (m === 'paint') {
             return { op: 'paint', tx, ty, layer: layerNow(), ...paintSpecOf(terrainSel.value) };
         }
-        if (m === 'remove') return { op: 'remove', tx, ty };
+        if (m === 'remove') return { op: 'remove', tx, ty, ...whichFor(tx, ty) };
         /**
          * ⛔ `{refused}` AND NOT `null` — `editorView`'s third answer. An
          * unparseable attributes box is not "no brush is armed", and reporting
@@ -1191,7 +1441,7 @@ export function mountWatchEditor({
          */
         let attrs;
         try { attrs = attrsFromBox(); } catch (e) { return { refused: ATTRS_REFUSAL(e) }; }
-        if (m === 'attrs') return { op: 'attrs', tx, ty, attrs };
+        if (m === 'attrs') return { op: 'attrs', tx, ty, attrs, ...whichFor(tx, ty) };
         return { op: 'place', tx, ty, type: $('genEditType').value.trim(), attrs };
     };
 
@@ -1207,8 +1457,17 @@ export function mountWatchEditor({
      * are both *"do this to whatever is already here"*), and `editorView` says
      * so by name when the target is `null`.
      */
+    /**
+     * ⛓⛓ Seedling editor E1 — **THE TARGET OUTLIVES THE MODE SELECT.** Arming
+     * any gesture other than BRUSH sets the mode select to `off` (`syncArmed`,
+     * so the select never claims a brush is armed), which left FLOOD — and
+     * would leave FILL — with no target the moment it was armed: MEASURED, the
+     * first E1 browser run's FILL refused "no target". The target is therefore
+     * the LAST PAINT/PLACE mode picked (`targetMode`), read at the press.
+     */
+    let targetMode = null;
     const floodTarget = () => {
-        const m = mode();
+        const m = mode() === 'off' ? targetMode : mode();
         if (m === 'paint') {
             /**
              * ⛓ C2 — THE FLOOD FILLS THE LAYER THE BRUSH IS ON, and it names
@@ -1219,8 +1478,10 @@ export function mountWatchEditor({
              * "flood this cliffside".
              */
             const layer = layerNow();
-            const column = columnOfSpec(paintSpecOf(terrainSel.value), layer,
-                'watchEditor: the FLOOD target');
+            // ⛓ E1 — a terrain NAME is `columnOfSpec`'s STRING spelling; it was passed
+            //   as `{terrain}` and refused, so a FLOOD with a name selected always threw.
+            const spec = paintSpecOf(terrainSel.value);
+            const column = columnOfSpec(spec.terrain ?? spec, layer, 'watchEditor: the FLOOD target');
             return layer === 'cliffsides' ? { cliff: { column } } : { tile: { column } };
         }
         if (m === 'place') {
@@ -1268,12 +1529,174 @@ export function mountWatchEditor({
     };
     fillPasteFilter();
 
+    /**
+     * ⛓ THE PASTE MODE (`#genEditPasteMode`) is `editorView`'s since B1: it
+     * fills the select and adds `replace: true` to these options when it reads
+     * `replace`, so this is the filter alone (`{}` or `{only}`).
+     */
     const pasteOptions = () => {
         const only = pasteSel?.value ?? '';
         return only === '' ? {} : { only };
     };
+    let view = null;
+    const replaceNow = () => view?.pasteMode === 'replace';
 
-    const clipWarnings = (clip) => seedlingClipWarnings(clip, host.record(), adapter);
+    const clipWarnings = (clip) => seedlingClipWarnings(clip, host.record(), adapter,
+        { replace: replaceNow() });
+
+    /* ── ⛓⛓⛓ FILL · CLEAR · MOVE — `editorView`'s shared tools (E1, moved in B1) ── */
+
+    /** ⛓ Named, not wired: `editorView` builds them, in this order, before LINK and NODE. */
+    const panelTools = [EDIT_TOOLS.FILL, EDIT_TOOLS.CLEAR, EDIT_TOOLS.MOVE];
+    const sayBad = (text) => say(text, true);
+    /* ── ⛓⛓⛓ LINK · NODE — what an entity is wired to (E2, `entityLinks`) ── */
+
+    /** The picked body, by its place in `entities` and what stood there; a stale pick resolves to `null`. */
+    let linkPick = null;
+    let pickTool = null;
+    let shiftHeld = false;
+    const showLinksBox = $('genEditShowLinks');
+    const pickNow = () => {
+        const e = linkPick ? host.record()?.entities?.[linkPick.index] : null;
+        return e && e.type === linkPick.type && e.x === linkPick.x && e.y === linkPick.y ? linkPick.index : null;
+    };
+    const setPick = (index) => {
+        const e = index === null ? null : host.record().entities[index];
+        linkPick = e ? { index, type: e.type, x: e.x, y: e.y } : null;
+    };
+    const cellIndices = (record, tx, ty) => record.entities.flatMap((e, i) => {
+        const at = tileAtOel(e.x, e.y);
+        return at.tx === tx && at.ty === ty ? [i] : [];
+    });
+    /**
+     * ⛓⛓ THE BODY A LINK CLICK MEANT. One body that can take part is that body. Several are the existing TARGET box's
+     * question (`#genEditWhich`): it lists the cell, the reader picks, and clicking the cell again takes the pick.
+     */
+    const linkBodyAt = (c, fits, nothing) => {
+        const record = host.record();
+        const inCell = cellIndices(record, c.tx, c.ty);
+        const able = inCell.filter((i) => fits(record.entities[i].type));
+        if (able.length === 1) return able[0];
+        if (able.length === 0) {
+            sayBad(inCell.length === 0 ? `(${c.tx},${c.ty}) holds no body — ${nothing}`
+                : unlinkableReason(record, inCell[inCell.length - 1], { schema }) ?? nothing);
+            return null;
+        }
+        if (whichSel && whichCell === `${c.tx},${c.ty}` && whichSel.value !== '') {
+            const chosen = inCell[Number(whichSel.value)];
+            if (able.includes(chosen)) return chosen;
+            sayBad(unlinkableReason(record, chosen, { schema }) ?? nothing);
+            return null;
+        }
+        if (!whichSel) return able[able.length - 1];
+        fillWhich(c.tx, c.ty);
+        sayBad(`(${c.tx},${c.ty}) holds ${able.length} bodies this can address — pick one in the target box and click `
+            + 'the cell again');
+        return null;
+    };
+    const choose = (index, tool, what) => {
+        setPick(index);
+        pickTool = tool;
+        say(`${describeLinks(host.record(), index, { schema })} ${what}`);
+        renderLinks();
+        view.repaint();
+    };
+    const unpick = () => {
+        setPick(null);
+        say('nothing is picked');
+        renderLinks();
+        view.repaint();
+    };
+    const applyBuilt = (built) => {
+        if (built.refused) { sayBad(built.refused); return; }
+        view.apply(built);
+    };
+    const linkAt = (c) => {
+        const got = linkBodyAt(c, (type) => isLinkable(schema, type), 'click a button, a rope or what answers them');
+        if (got === null) return;
+        const cur = pickNow();
+        if (cur === null) {
+            choose(got, PANEL_TOOLS.LINK, 'Click its new partner; Shift-click for a new group of the two.');
+        } else if (got === cur && !shiftHeld) {
+            unpick();
+        } else {
+            applyBuilt(bindOps(host.record(), cur, got, { schema, fresh: shiftHeld }));
+        }
+    };
+    const nodeAt = (c) => {
+        const cur = pickNow();
+        const record = host.record();
+        if (cur === null) {
+            const got = linkBodyAt(c, (type) => isPathed(schema, type), 'click a rope');
+            if (got !== null) choose(got, PANEL_TOOLS.NODE, 'Click the column its end goes to.');
+            return;
+        }
+        const here = tileAtOel(record.entities[cur].x, record.entities[cur].y);
+        if (here.tx === c.tx && here.ty === c.ty) { unpick(); return; }
+        applyBuilt(ropeEndOp(record, cur, c.tx, { schema }));
+    };
+    panelTools.push(
+        { ...PANEL_TOOL_ROWS[0], at: linkAt },
+        { ...PANEL_TOOL_ROWS[1], at: nodeAt },
+    );
+
+    const linkBox = $('genEditLinkNote');
+    const issueBox = $('genEditLinkIssues');
+    let linkFacts = { record: null, links: [], issues: [], notes: [], freezes: [] };
+    const factsNow = () => {
+        const record = host.record();
+        if (linkFacts.record !== record) {
+            linkFacts = record && schema
+                ? {
+                    record,
+                    links: linksOf(record, { schema }),
+                    issues: linkIssues(record, { schema }),
+                    notes: solverNotes(record, { schema, buildWorld }),
+                    // ⛓ lab-group-picker — a room that ALREADY freezes the game says so, by group.
+                    freezes: freezeWarnings(record, { buildWorld }),
+                }
+                : { record, links: [], issues: [], notes: [], freezes: [] };
+        }
+        return linkFacts;
+    };
+    /** ⛓ The readout of the room's links: the count, the pick, and every issue by name. */
+    function renderLinks() {
+        if (!linkBox) return;
+        const record = host.record();
+        if (!record || !schema) {
+            linkBox.textContent = record ? 'links: this page has no Ogmo schema, so it cannot say what is wired.' : '';
+            if (issueBox) issueBox.innerHTML = '';
+            return;
+        }
+        const { links, issues, notes, freezes } = factsNow();
+        const n = (kind) => links.filter((l) => l.kind === kind).length;
+        const cur = pickNow();
+        linkBox.textContent = `links: ${n('group')} group wire(s), ${n('rope')} rope(s), ${n('cross-room')} cross-room`
+            + `${cur === null ? '' : ` · ${describeLinks(record, cur, { schema })}`}`;
+        if (!issueBox) return;
+        issueBox.innerHTML = '';
+        for (const [cls, text] of [
+            ...freezes.map((t) => ['freeze', `⚠ ${t}`]),
+            ...issues.map((i) => [i.severity, `${i.severity === 'refuse' ? '⛔' : '⚠'} ${i.message}`]),
+            ...notes.map((t) => ['note', `⚠ ${t}`]),
+        ]) {
+            const li = doc.createElement('li');
+            li.className = `link-${cls}`;
+            li.textContent = text;
+            issueBox.appendChild(li);
+        }
+    }
+    if (showLinksBox) mine.on(showLinksBox, 'change', () => view.repaint());
+
+    const panelShapes = () => {
+        const out = [];
+        const room = host.record();
+        if (room && schema && (showLinksBox?.checked ?? true)) {
+            out.push(...linkShapes(room, { schema, selected: pickNow() }));
+        }
+        // ⛓ B1 — the FILL/CLEAR corner and the MOVE ghost are `editorView`'s, drawn after these.
+        return out;
+    };
 
     /* ── THE VIEW ─────────────────────────────────────────────────── */
 
@@ -1285,17 +1708,39 @@ export function mountWatchEditor({
      * describing what it holds.
      */
     const afterChange = (c) => {
+        // ⛓ E1 — a FILL/CLEAR corner dies with its tool: `editorView` drops it before calling here (B1).
+        // ⛓ E2 — a pick dies with the tool that made it.
+        if (linkPick && c?.tool !== pickTool) setPick(null);
         render();
         if (onChange) onChange(c);
     };
 
-    const view = mountEditorView({
+    /**
+     * ⛓⛓⛓ THE FREEZE CHOKEPOINT (lab slice `lab-group-picker`). `editorView`'s `applyOp` is the one place an op
+     * reaches the session, so the session it is handed refuses an op that creates a freezing activator group or adds
+     * a member to one (`groupFreeze.guardHost`, over the MODEL's `presserRecursionGroups`). Every route (brush,
+     * LINK, NODE, ATTRS, paste, move, fill, clear, the flags form, resize) is covered by construction. UNDO and REDO
+     * are the host's own commands and never reach `apply`. Absent a world builder, the host is handed over as is.
+     */
+    const session = guardHost(host, { adapter, buildWorld });
+
+    view = mountEditorView({
         canvas,
-        session: host,
+        session,
         adapter,
-        cellAt,
+        // ⛓ E2 — `at(cell)` is handed a cell, so the Shift of a LINK click is read here.
+        cellAt: (event) => { shiftHeld = Boolean(event?.shiftKey); return cellAt(event); },
         commands,
-        tools,
+        tools: [...tools, ...panelTools],
+        // ⛓ B1 — the shared tools' Seedling inputs: FILL's sentence, the record's own refusal
+        //   class, and the two selects `editorView` fills.
+        editTools: {
+            fillRefusal: FILL_REFUSAL,
+            isRefusal: (e) => e instanceof ProcgenLevelError,
+            clearWhat: $('genEditClearWhat'),
+            pasteMode: $('genEditPasteMode'),
+        },
+        shapes: panelShapes,
         brushOp,
         floodTarget,
         pasteOptions,
@@ -1319,8 +1764,9 @@ export function mountWatchEditor({
     const buttons = new Map();
     if (toolBox) {
         toolBox.innerHTML = '';
+        const gestureIds = [...Object.values(TOOLS), ...Object.values(PANEL_TOOLS)];
         for (const row of view.commands) {
-            if (!Object.values(TOOLS).includes(row.id)) continue;
+            if (!gestureIds.includes(row.id)) continue;
             const b = doc.createElement('button');
             b.id = `genEditGesture_${row.id}`;
             b.textContent = row.key ? `${row.label} (${row.key})` : row.label;
@@ -1366,6 +1812,7 @@ export function mountWatchEditor({
     };
 
     mine.on($('genEditTool'), 'change', () => {
+        if (mode() === 'paint' || mode() === 'place') targetMode = mode();
         view.setTool(mode() === 'off' ? null : TOOLS.BRUSH);
         syncArmed();
     });
@@ -1374,8 +1821,11 @@ export function mountWatchEditor({
     const renderClip = () => {
         if (!clipNote) return;
         clipNote.textContent = view.clip
-            ? `clipboard: ${view.clip.w}x${view.clip.h} — ${seedlingClipWarnings(view.clip,
-                host.record(), adapter).join(' ⚠ ') || 'nothing to warn about'}`
+            ? `clipboard: ${view.clip.w}x${view.clip.h}`
+                + `${view.clipOrigin ? ` from (${view.clipOrigin.x},${view.clipOrigin.y})` : ''}`
+                + `${view.clipSpent ? ' (MOVED — drag a new RECT to move again)' : ''} — `
+                + `${seedlingClipWarnings(view.clip, host.record(), adapter,
+                    { replace: replaceNow() }).join(' ⚠ ') || 'nothing to warn about'}`
             : 'clipboard: EMPTY — arm RECT and click two opposite corners.';
     };
 
@@ -1430,8 +1880,10 @@ export function mountWatchEditor({
         const cliff = c.cliff ? `cliffside column ${c.cliff.column}` : 'no cliffside';
         const bodies = c.entities.length === 0
             ? 'no bodies'
-            : `${c.entities.length} body/bodies: ${c.entities.map((e) => `<${e.type}>`).join(' ')}`
-                + ' (the LAST one is what `attrs` and `remove` address)';
+            : `${c.entities.length} body/bodies: ${c.entities.map((e, i) => `#${i} <${e.type}>`).join(' ')}`
+                + (c.entities.length > 1
+                    ? ' (attrs/remove address the LAST unless the TARGET box names another)'
+                    : '');
         return `(${at.tx},${at.ty}) — ${tile} · ${cliff} · ${bodies}`;
     };
     if (cellNote) {
@@ -1464,6 +1916,29 @@ export function mountWatchEditor({
             resize.reset();
             fillPasteFilter();
         }
+        if (record && record !== lastRecord) {
+            view.refreshEditTools();
+            // ⛓ E1 — the body picker described the OLD record's cell: re-list that
+            //   cell's bodies from the NEW record, keeping a pick that still exists.
+            if (whichSel && whichCell !== null) {
+                const [wx, wy] = whichCell.split(',').map(Number);
+                const keep = whichSel.value;
+                const n = wx < record.width && wy < record.height
+                    ? adapter.readCell(record, wx, wy).entities.length : 0;
+                if (n > 1) {
+                    fillWhich(wx, wy);
+                    if (keep !== '' && Number(keep) < n) whichSel.value = keep;
+                } else {
+                    whichCell = null;
+                    whichSel.innerHTML = '';
+                }
+            }
+        }
+        renderTileArt();
+        if (record !== lastRecord) renderGroupMenu();
+        renderLinks();
+        // ⛓ E2 — an undo or a redo moves the record with no gesture for the overlay to repaint after.
+        if (record !== lastRecord) view.repaint();
         lastRecord = record;
     };
 
@@ -1478,12 +1953,23 @@ export function mountWatchEditor({
         /** ⛓ The mode, for a host that has to write it (a reset, a replay). */
         setMode(m) {
             $('genEditTool').value = m;
+            if (m === 'paint' || m === 'place') targetMode = m;
             view.setTool(m === 'off' ? null : TOOLS.BRUSH);
             syncArmed();
         },
         mode,
         brushOp,
         undoCommandId: UNDO_COMMAND_ID,
+        redoCommandId: REDO_COMMAND_ID,
+        /** ⛓ E1 — re-draw the tile-art chips (the art finished loading, or the toggle moved). */
+        refreshTileArt: () => { artDrawnWith = null; renderTileArt(); },
+        /** ⛓ E2 — the links of the room on screen, for a readout and a browser row. */
+        links: () => {
+            const { links, issues, notes, freezes } = factsNow();
+            return { links, issues, notes, freezes, picked: pickNow() };
+        },
+        /** ⛓ lab-group-picker — the group menu's rows as drawn (`groupFreeze.groupChoices`), for a readout and a row. */
+        groupMenu: () => groupRows.map((r) => ({ value: r.value, t: r.t, label: r.label, freezes: Boolean(r.refusal) })),
         /**
          * ⛓⛓ **RETIRING `mine` IS WHAT DETACHES EVERY LISTENER THIS PANEL
          * REGISTERED** — its own, the palette's, the flags form's, the resize

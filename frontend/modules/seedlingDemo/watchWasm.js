@@ -67,7 +67,7 @@
 /**
  * ⛔⛔ ONE COMPARATOR, ONE OBSERVATION VOCABULARY, IMPORTED — NEVER RE-SPELLED.
  *
- * `diffObservationStreams` is the function `verify-seedling-bot-differential.mjs`
+ * `diffObservationStreams` is the function `check-seedling-bot-differential.mjs`
  * feeds, and `gameStreamFromDrain` is the wrap that turns `botDrain`'s payload
  * into the vocabulary it eats (`Bot.as` hardcodes `transitions: []`, so the
  * entries are DERIVED from the ticks — see the docblock over there). A page
@@ -75,8 +75,11 @@
  * subject and reporting it under the same word (trap 383).
  */
 import {
-    diffObservationStreams, gameStreamFromDrain, gameVisibleTape, KEY_CODES,
+    diffObservationStreams, gameStreamFromDrain, gameVisibleTape, holdingWindowTape, KEY_CODES,
 } from './tapeFormat.js';
+import {
+    buildNameFromWasmPath, capabilitiesOf, HOLD_CAPABILITY, SECONDARIES_CAPABILITY,
+} from '../flashPanel/seedlingRandomizerEligibility.js';
 /**
  * ⛓⛓⛓ R9 SLICE 2 (⚖ ruling 10) — THE DIRECTOR'S BOUNDARY RULES, IMPORTED, and
  * the LATCH→TAPE-BLOCKS inverse the recording harness already runs on.
@@ -113,11 +116,37 @@ export const BOOT_COST_FRAMES = LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES;
 /**
  * The build `watch.html` ships to.
  *
- * ⛓ p4b, NOT `seedling_bot_ap`, SINCE THE WASM-HYGIENE SLICE. p4b's bridge
+ * ⛓⛓⛓ p4e SINCE R9 SLICE DEF (⚖ user, 2026-09-27: *"I agree with those
+ * recommendations"* — the p4d → p4e default move), AND AGAIN THE LICENCE IS A
+ * MEASUREMENT: p4e is p4d plus `hold` and `tag` (kickoff §62), both inert for
+ * every tape below version 12 and every untagged level, and the CI full tier
+ * on p4e (run 36350758799 — 154 tapes, 3745 PASS / 0 FAIL / 46 SKIP, every
+ * committed tape the same verdict) is the proof. What moves is what the build
+ * DECLARES: the director now reads `hold` off THIS entry and holds every
+ * window with a successor in production. ⛓ p4d stays pinned as the CONTROL for
+ * the two absent-capability branches (`flashPanel/README.md`, "the pin
+ * policy") — a default move is not a retirement.
+ *
+ * ⛓⛓ p4d FROM EDITOR INTEGRATION SLICE P2 (⚖ user, 2026-08-30: *"I want to
+ * make p4d the default"*), AND THE LICENCE IS A MEASUREMENT RATHER THAN A
+ * PREFERENCE. p4d is p4c plus `Pickups/APItem.as` and the two report seams;
+ * the differential gate's oracle recordings were made on the p4b/p4c lineages,
+ * and the 149-tape byte-inert sweep (plan §17.4.6 — 3,607 rows, 0 FAIL on p4d,
+ * `--win`) is exactly the proof that p4d still agrees with them. ⇒ moving this
+ * page onto p4d does not move a single recorded observation.
+ *
+ * ⛔ AND `check-seedling-wasm-pages.mjs`'s `BUILD` LITERAL MOVES WITH IT, in
+ * the same commit. That gate drives `watch.html` and asserts the iframe's src
+ * names its own `BUILD`; the two are one fact spelled twice, on purpose (a
+ * `BUILD` imported from here would read its own subject — a fixed point, trap
+ * 769 — and could never catch the page pointing somewhere else).
+ *
+ * ⛓ p4b, NOT `seedling_bot_ap`, SINCE THE WASM-HYGIENE SLICE — the move
+ * BEFORE last. p4b's bridge
  * surface is a strict SUPERSET (it adds botForgeSaveStamp, botLevelSet and
  * botLoadLevels — the last two are what makes the GENERATE ship possible at
  * all), and it was MEASURED to be the same game where it counts: the R8 tape
- * gate — `verify-seedling-bot-differential.mjs --win --only=<the 20 r8-*
+ * gate — `check-seedling-bot-differential.mjs --win --only=<the 20 r8-*
  * tapes>`, whose expectations are seedling_bot_ap's OWN oracle recordings —
  * reads 534 PASS / 0 FAIL / 67 SKIP on BOTH builds, and the two logs agree
  * line for line except in two free-running clocks whose control arm (the same
@@ -130,13 +159,219 @@ export const BOOT_COST_FRAMES = LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES;
  * would be invisible to it and could clear the build for retirement while this
  * page still loaded it (§18.14.5, trap 411).
  */
-export const WASM_PAGE = '../flashPanel/wasm/seedling_bot_ap_p4c/game.html';
+export const WASM_PAGE = '../flashPanel/wasm/seedling_bot_ap_p4h/game.html';
+
+/** The pin manifest beside the builds — the capabilities are read from it. */
+export const WASM_MANIFEST = '../flashPanel/wasm/builds.json';
+
+/**
+ * ⛓ R9 slice P4E — WHICH BUILD A SHIP DRIVES. `?wasm=<build directory>` names
+ * another build in the same submodule (P4E drove the director on the p4e
+ * candidate this way; since slice DEF p4e IS the default and `?wasm=` reaches
+ * the p4d CONTROL — a director that does not hold); anything else — absent, empty or
+ * not a plain directory name — is the default. ⛔ The page never guesses what a
+ * named build can do: `shipToWasm` reads its `capabilities` from the manifest.
+ * @param {string} search a `location.search`
+ * @returns {string} the page to load
+ */
+export function wasmPageFor(search) {
+    const name = new URLSearchParams(search ?? '').get('wasm');
+    if (!name || !/^[a-z0-9_]+$/.test(name)) return WASM_PAGE;
+    return `../flashPanel/wasm/${name}/game.html`;
+}
+
+/**
+ * Does the build a ship drives HOLD after the latch? Read from DATA (the
+ * manifest's `capabilities`, ⚖ user 2026-08-29), never assumed from a name.
+ * ⛔ An unreadable manifest is NO hold, with the reason — a director that held
+ * on a build that cannot would have every continuation refused at
+ * `botLoadTape` (tape_version 12) instead of played.
+ * @param {object|null} manifest the parsed `builds.json`
+ * @param {string} page the page `wasmPageFor` chose
+ * @returns {{build: string|null, capable: boolean, why: string}}
+ */
+export function holdCapabilityOf(manifest, page) {
+    const build = buildNameFromWasmPath(page);
+    const { entry, capabilities } = capabilitiesOf(manifest, build);
+    if (!entry) {
+        return { build, capable: false,
+            why: `the manifest carries no entry for ${JSON.stringify(build)}` };
+    }
+    const capable = (capabilities ?? []).includes(HOLD_CAPABILITY);
+    return { build, capable,
+        why: capable ? `${build} declares \`${HOLD_CAPABILITY}\``
+            : `${build} does not declare \`${HOLD_CAPABILITY}\`` };
+}
+
+/**
+ * ⛓ seedling-p4h-beside — does the build a page drives declare `secondaries` (tape_version 13)? From DATA, as
+ * `holdCapabilityOf`: an unreadable manifest, or no entry, is NO. The MANUAL fold asks it so a C write folds into a
+ * tape only for a build that reads one (`watchManual.withMenuWrites`).
+ * @param {object|null} manifest the parsed `builds.json`
+ * @param {string} page the page `wasmPageFor` chose
+ * @returns {boolean}
+ */
+export function secondariesCapableOf(manifest, page) {
+    const { capabilities } = capabilitiesOf(manifest, buildNameFromWasmPath(page));
+    return (capabilities ?? []).includes(SECONDARIES_CAPABILITY);
+}
 
 /** ⛓ The ordered stage vocabulary. The rows assert on these names. */
 export const WASM_STAGES = Object.freeze([
     'probe', 'runtime', 'start', 'levels', 'tape', 'running', 'finished', 'drain',
     'verdict',
 ]);
+
+/**
+ * ── ⛓⛓⛓ LAB L3 — THE SECOND TRANSPORT: ▶ LOAD IN JS ─────────────────────
+ *
+ * The SAME ship, pointed at `jsRuntime.html` instead of a wasm build (⚖ user
+ * 2026-10-28: *"I also want the lab page to be able to run in JS mode"*, *"I
+ * want sound in 'Load in JS'"*). `shipToJs` and `shipToWasm` are one function
+ * (`shipToFrame`) with a transport name: the stage machine, its refusals, the
+ * fresh frame, the lifetime-guarded wait and the `levels` read-back are
+ * written ONCE, and the two transports part only after `levels`.
+ *
+ *   probe     `jsRuntime.html` is SERVED (HEAD) — else `js-page-missing`
+ *   runtime   `__runtimeReady` in the frame
+ *   start     the PERSON pressed the frame's ▶ Start (`?start=click`): the
+ *             bridge's callbacks appear only then, and that click is what
+ *             unlocks the page's sound. ⛔ The parent never presses it (the
+ *             wasm law, unchanged): a parent-side click carries no user
+ *             activation into the frame, so the AudioContext would stay shut.
+ *   levels    ONLY with a level set — the same `deliverChunks` + read-back
+ *   spot      the start spot and inventory through `__swfBridge.queueItems`,
+ *             the host's own channel (`games/seedling.json`'s teleport recipe
+ *             and item defs — the panel's AP warp and delivery items); passed
+ *             when `botStatus` reports the player there
+ *   play      LIVE: the keyboard (or the on-screen controls) drives the JS
+ *             game; `botStatus` is polled for the readout and never finishes
+ *
+ * ⛓⛓ PHASE B (js-arc slice `seedling-js-tape-bridge`) — A REPLAY SHIP NOW
+ * REPLAYS. The JS core has the Bot.as tape verbs (`jsRuntimeCore`'s
+ * `botLoadTape` / `botStart` / `botStatus.finished` / `botDrain`, same `'ok'`
+ * and refusal vocabulary), so a payload marked `replay: true` leaves the shared
+ * stages for the WASM TAIL, unchanged: `tape → running → finished → drain →
+ * verdict` (`JS_REPLAY_STAGES`), its per-tick verdict JS FRAME vs JS MODEL. The
+ * other arms (SOLVE, MANUAL, GENERATE, EDIT) still ship a SPOT for live play —
+ * `spot → play`, as Phase A.
+ *
+ * ⛓⛓ seedling-js-replay-continuation — AND A SEQUENCE CHAINS, through the SAME
+ * window loop. The JS core's `botStart` now continues where the game would not
+ * rebuild (`Bot.as:1843-1846`) and models P4E's `hold`, so a JS replay of N
+ * windows takes the wasm tail's stage list (`tape k/N … boundary k/N`) with a
+ * per-window verdict JS frame vs JS model. Where the JS transport parts from the
+ * wasm one, it parts BY NAME: the boundary's live world is the frame's
+ * `botJsLatch` (`director.jsLiveEnvelope` over the frame's own run — the game's
+ * `botSeam` envelope is an LFSR-and-seam latch the JS model does not keep), and
+ * a continuation window ships `gameVisibleTape`, NOT `continuationTape` (its
+ * tick-0 write is a game-side latch the JS model never applies — measured, see
+ * `jsRuntimeSequence.js`).
+ */
+export const JS_STAGES = Object.freeze(['probe', 'runtime', 'start', 'levels', 'spot', 'play']);
+/** ⛓ PHASE B — a JS REPLAY ship's stages: the shared head, then the wasm tail. */
+export const JS_REPLAY_STAGES = Object.freeze([
+    'probe', 'runtime', 'start', 'levels', 'tape', 'running', 'finished', 'drain', 'verdict',
+]);
+
+/** The JS runtime page, beside this one (`seedlingDemo/`). */
+export const JS_PAGE = 'jsRuntime.html';
+
+/**
+ * The URL a JS ship points the frame at: Seedling art (`?graphics=seedling`)
+ * and the page's own ▶ Start (`?start=click`, which is also the sound unlock).
+ * ⛓ `?jsCamera=<mode>` on the lab's URL passes through as the page's
+ * `?camera=` (the page validates it; absent = its default, `room`).
+ * @param {string} search a `location.search`
+ */
+export function jsPageFor(search) {
+    const camera = new URLSearchParams(search ?? '').get('jsCamera');
+    const q = new URLSearchParams({ graphics: 'seedling', start: 'click' });
+    if (camera && /^[a-z]+$/.test(camera)) q.set('camera', camera);
+    return `${JS_PAGE}?${q}`;
+}
+
+/**
+ * ⛓⛓ THE SPOT, AS THE HOST'S OWN QUEUE ITEMS — pure, so the shape is pinned in
+ * node. Everything is read off `games/seedling.json` (the panel's config): the
+ * class aliases (`classes.main.name` = `Main`), the boolean item flags, the
+ * `op: add` counter (`hitsMax`), the key setter (`hasKeySet`, `save_array:
+ * keys`), the two FILL setters (seal log, totem parts) and the teleport recipe
+ * (`preWrites`, then `new_instance Game [level, x, y]`). ⛔ No second spelling
+ * of any of them.
+ *
+ * ⛓ ORDER: inventory FIRST, the teleport LAST. A flag written while no run
+ * exists only sets the flag; the teleport's boot then stages it (one boot, no
+ * reboot in place). `mount()` clears the session's keys, so this runs AFTER
+ * the `levels` read-back, never before.
+ *
+ * ⚠ WHAT IS NOT CARRIED IS SAID, as a field (`dropped`): the tape's other
+ * seam fields, its persistence/grants/equips rows. The JS bridge takes the
+ * host's channel and nothing else; a silently partial start would read as the
+ * tape's own state.
+ *
+ * @param {object|null} tape  the shipped tape (its `boot`, `seam`, `save`)
+ * @param {object} config     `games/seedling.json`
+ * @returns {{items: object[], spot: {level,x,y}, dropped: string[]}}
+ */
+export function spotItemsOf(tape, config) {
+    const cls = (alias) => config?.classes?.[alias]?.name ?? alias;
+    const defs = config?.items ?? [];
+    const seam = tape?.seam ?? {};
+    const held = seam.items ?? {};
+    const save = tape?.save ?? {};
+    const items = [];
+    const used = new Set(['items']);
+    for (const def of defs) {
+        if (def.property && def.op === 'add' && def.property === 'hitsMax'
+            && Number.isInteger(seam.hits_max)) {
+            items.push({ class: cls(def.class), property: def.property, value: seam.hits_max });
+            used.add('hits_max');
+        } else if (def.property && !def.op && def.value === true && held[def.property] === true) {
+            items.push({ class: cls(def.class), property: def.property, value: true });
+        }
+    }
+    const method = (def, args) => ({
+        invocation: 'method_call', path: [{ class: cls(def.class) }], method: def.method, args,
+    });
+    for (const k of save.keys ?? []) {
+        const def = defs.find((d) => d.method && d.save_array === 'keys' && d.index === k);
+        if (def) items.push(method(def, [...def.args]));
+    }
+    for (const def of defs.filter((d) => d.fill)) {
+        const log = save[def.save_array] ?? [];
+        if (def.fill.rule === 'log') log.forEach((identity, slot) => items.push(method(def, [slot, identity])));
+        else log.forEach((index) => items.push(method(def, [index, def.fill.value])));
+    }
+    const boot = tape?.boot;
+    const spot = boot && Number.isFinite(boot.level) ? { level: boot.level, x: boot.x, y: boot.y }
+        : { level: -1, x: 0, y: 0 };
+    const tp = config?.teleport ?? {};
+    for (const w of tp.preWrites ?? []) items.push({ ...w, class: cls(w.class) });
+    items.push({ invocation: tp.invocation, className: tp.className, args: [spot.level, spot.x, spot.y] });
+    const dropped = [
+        ...Object.keys(seam).filter((k) => !used.has(k) && seam[k] !== null && seam[k] !== undefined),
+        ...['persistence', 'grants', 'equips', 'despawn'].filter((k) => (tape?.[k] ?? []).length > 0),
+        ...Object.entries(held).filter(([k, v]) => v === true
+            && !defs.some((d) => d.property === k && !d.op)).map(([k]) => `items.${k}`),
+    ];
+    return { items, spot, dropped };
+}
+
+/**
+ * Is the JS game at the spot? `botStatus` reports the PLAYER's position, and
+ * the `Game` constructor re-centres onto the tile, so the player stands at
+ * (x + 8, y + 8) — the boot panel's own note (`#bootX`). A `level < 0` spot is
+ * the set's start (or the vanilla spawn), whose coordinates the parent does
+ * not know: there, any booted level answers.
+ */
+export const SPOT_HALF_TILE = 8;
+export function atSpot(st, spot, startLevel = null) {
+    if (!st || !Number.isInteger(st.level) || st.level < 0) return false;
+    if (spot.level < 0) return startLevel === null || st.level === startLevel;
+    return st.level === spot.level && st.x === spot.x + SPOT_HALF_TILE
+        && st.y === spot.y + SPOT_HALF_TILE;
+}
 
 /**
  * ── ⛓⛓⛓ THE END-STATE TOLERANCE — **MEASURED AT ZERO**, WITH ITS COMMAND ──
@@ -191,7 +426,12 @@ export const END_STATE_TOLERANCE = 0;
  * (trap 262's shape), and a reader who could not see the stage at all could not
  * tell a MANUAL ship from one whose verdict was never computed.
  */
-export function stagesOf({ levelSet = null, windows = 1 } = {}) {
+export function stagesOf({ levelSet = null, windows = 1, transport = 'wasm', replay = false } = {}) {
+    // ⛓ LAB L3: the JS transport's own list, filtered by the SAME data rule (⛓ PHASE B: a replay's list).
+    // ⛓ seedling-js-replay-continuation: a JS replay of N > 1 windows takes the sequence list below, unchanged.
+    if (transport === 'js' && !(replay && windows > 1)) {
+        return (replay ? JS_REPLAY_STAGES : JS_STAGES).filter((s) => s !== 'levels' || Boolean(levelSet));
+    }
     /**
      * ⛔ ONE WINDOW IS THE OLD LIST, EXACTLY. Every browser row and every unit
      * row asserts on these names, and a ship of one tape must reach the same
@@ -387,6 +627,25 @@ export function continuationTape(tape) {
 }
 
 /**
+ * ⛓ WHAT `botLoadTape` RECEIVES FOR WINDOW `k` — `shipToFrame`'s window loop, stated once so a pin can hold it.
+ * Window 1 is `gameVisibleTape`; a continuation is `continuationTape`, and ⛓ seedling-js-replay-continuation: the JS
+ * frame takes that projection WITHOUT the tick-0 write (see the `JS_STAGES` docblock).
+ *
+ * ⛓ seedling-js-cloud-landings (lab review note 2): the JS arm keeps `continuationTape`'s `forwardRows`, and that is
+ * exact, not stale. `forwardRows` is read off `tape.persistence`'s TIMED rows only (`continuationTape`, before its
+ * `tick0` branch, returned unchanged on both its paths), so the tick-0 write cannot move it; and the tape the JS arm
+ * ships withholds the SAME rows (`gameVisibleTape` drops a timed row entirely, ⚖ ruling 23), so they ARE what was
+ * not handed over. Recomputing from `gameVisibleTape` would read `[]` — the rows are already gone. Pinned in
+ * `watchWasmJs.test.js`.
+ */
+export function windowProjection(wTape, k, js) {
+    const projected = k > 0 ? continuationTape(wTape) : { tape: gameVisibleTape(wTape),
+        tick0Applied: null, tick0Missing: false, forwardRows: [] };
+    if (js && k > 0) Object.assign(projected, { tape: gameVisibleTape(wTape), tick0Applied: null });
+    return projected;
+}
+
+/**
  * ⛓⛓⛓ THE WINDOW BOUNDARY, IN ONE PLACE — the streams concatenated the way the
  * HEADLINE ARITHMETIC does it.
  *
@@ -519,7 +778,7 @@ const heldItems = (items) => Object.entries(items ?? {})
  * frame — where the real game ended against where the JS model ended — and
  * two runs can agree there while disagreeing on every tick in between. The
  * per-tick differential is a separate instrument
- * (`verify-seedling-bot-differential.mjs`) and a separate slice.
+ * (`check-seedling-bot-differential.mjs`) and a separate slice.
  *
  * @param {object|null} expect  `{level, x, y, items}` — the JS model's last
  *   observation of the SAME tape, or `null` when the run is the user's own
@@ -660,7 +919,7 @@ export const VERDICT_SCOPE =
  * ⛓⛓ THE PER-TICK VERDICT'S OWN SCOPE — **TWO** LIMITS, BOTH NAMED (⚖ D3).
  *
  * 1. It is a comparison against **the JS MODEL of this same tape**, not against
- *    a committed expectation. `verify-seedling-bot-differential.mjs` compares
+ *    a committed expectation. `check-seedling-bot-differential.mjs` compares
  *    the game against RECORDED oracles; this compares two live runs, which is
  *    a weaker claim and a different one.
  * 2. ⛔ Trap 389: a cross-runtime identity claim cannot see a defect in code
@@ -724,7 +983,7 @@ function endStateContradiction(endState) {
  * ── ⛓⛓⛓ THE PER-TICK VERDICT ─────────────────────────────────────────
  *
  * ⛔ ONE COMPARATOR. `diffObservationStreams` from `tapeFormat.js` — the same
- * function `verify-seedling-bot-differential.mjs` feeds, fed the same
+ * function `check-seedling-bot-differential.mjs` feeds, fed the same
  * vocabulary: the GAME's side through `gameStreamFromDrain` (because `Bot.as`
  * hardcodes `transitions: []` and the entries are derived from the ticks), the
  * MODEL's side straight off the walk the page already made. Nothing here
@@ -892,14 +1151,15 @@ const PER_TICK_ANSWERED = new Set(['agrees', 'diverges', 'inconsistent', 'refuse
  * it is why the `end state only` sentence is on screen for every ship, which
  * is what `check-seedling-wasm-ship.mjs` has always asserted.
  */
-export function verdictBlock(v, note = null) {
+export function verdictBlock(v, note = null, who = 'wasm') {
     const pt = v?.perTick ?? null;
     const lines = [];
+    // ⛓ PHASE B: `who` names the subject — `js frame` for a JS replay, which is NOT a statement about the real game.
     if (pt && PER_TICK_ANSWERED.has(pt.kind)) {
-        lines.push(`wasm verdict: ${pt.text}  —  ${PER_TICK_SCOPE}`);
+        lines.push(`${who} verdict: ${pt.text}  —  ${PER_TICK_SCOPE}`);
         lines.push(`end state: ${v.text}  —  ${VERDICT_SCOPE}`);
     } else {
-        lines.push(`${verdictLine(v)}  —  ${VERDICT_SCOPE}`);
+        lines.push(`${who === 'wasm' ? verdictLine(v) : `${who} verdict: ${v.text}`}  —  ${VERDICT_SCOPE}`);
         // ⛓ A REFUSAL'S per-tick line would repeat the headline word for word —
         // the end-state verdict already reads `not finished (<reason>)`.
         if (pt && pt.kind !== 'not-finished') lines.push(`per tick: ${pt.text}`);
@@ -919,16 +1179,55 @@ export function verdictBlock(v, note = null) {
  * keeps its spelling.
  */
 // ⛔ IMPORTED, then re-exported — NOT `export … from …`, which creates no
-// LOCAL binding. `shipToWasm` calls this function itself (`the readback is the
-// point`), and the re-export-only form left that call site referencing a name
-// this module does not have: `node --check` is happy, every unit row that
+// LOCAL binding. `shipToWasm` used to call this function itself (`the readback
+// is the point`), and the re-export-only form left that call site referencing a
+// name this module does not have: `node --check` is happy, every unit row that
 // imports the SYMBOL is happy (the re-export resolves fine), and the page
 // throws `levelSetDisagreement is not defined` the moment a set mounts. Found
-// by `check-seedling-wasm-pages.mjs`'s GENERATE arm, which is the only thing
-// in the repo that drives this path.
+// by `check-seedling-wasm-pages.mjs`'s GENERATE arm, which is the only thing in
+// the repo that drives this path.
+//
+// ⛓ F-b MOVED THAT CALL SITE — the readback diff is inside `deliverChunks` now
+// — so this file no longer has a local reader and the two forms would behave
+// alike today. The form STAYS anyway: the next reader who adds one would walk
+// into the same trap, and the only thing that catches it is a browser gate.
 import { levelSetDisagreement } from './levelSetDisagreement.js';
 
 export { levelSetDisagreement };
+
+/**
+ * ⛓⛓ **THE TWO READINESS QUESTIONS, ASKED THE SAME WAY THE PANEL ASKS THEM**
+ * (maze-lab arms F-b / plan §17.1 F4). Four properties of one page were
+ * answering two questions with a different witness on each host; the
+ * predicates now live in `flashPanel/wasmGamePage.js`, which carries the boot
+ * order MEASURED on the live p4d page. ⛔ The two `until` calls below keep
+ * their loop, their cadence and their fuse — see `pollUntil.js`'s header for
+ * the four differences that were measured before `until` was kept.
+ *
+ * ⛔ AND THE IMPORT IS THE FREE DIRECTION. `seedlingDemo` → `flashPanel` costs
+ * the shipped panel bundle NOTHING (this file is not in
+ * `flashPanel/index.js`'s static closure, and the lab page is not bundled);
+ * `flashPanel` → `seedlingDemo` is the one F6 priced at +1,267,998 B.
+ * `wasmGamePage.js` imports nothing, so this costs the lab one file.
+ */
+import {
+    botOver, bridgeOf, frameWindow, gameUp, runtimeUp,
+} from '../flashPanel/wasmGamePage.js';
+
+/**
+ * ⛓⛓ **THE `botLoadLevels`/`botLevelSet` PROTOCOL, IMPORTED** (maze-lab arms
+ * F-b / plan §17.1 F1). This page's `levels` stage and
+ * `flashPanel/seedlingLevelSetDelivery`'s `deliver()` were the same three rules
+ * written twice, and they HAD drifted: the loop here read
+ * `if (said !== 'ok') throw` for a year, refusing the first chunk of every
+ * multi-chunk delivery, and the panel's copy is what found it. One
+ * implementation now; ⛔ the delivery's STATE MACHINE stays over there —
+ * `arm()`'s `apMappingInvalidation` precondition guards the panel's teleport
+ * tables, a hazard this page does not have (measured: `grep -n invalidation
+ * seedlingDemo/watch*.js` = 0 lines), and `watchViewer.validatedChunks` keeps
+ * its planning/validation boundary on the SENDER.
+ */
+import { deliverChunks } from '../flashPanel/seedlingLevelSetDelivery.js';
 
 /**
  * ── ⛓⛓⛓ SHIP IT ──────────────────────────────────────────────────────
@@ -958,7 +1257,32 @@ export { levelSetDisagreement };
  * @returns {Promise<object>} the ship's final state — also what the readout was
  *   told, so a caller has it without scraping the DOM.
  */
-export async function shipToWasm(payload, host) {
+export function shipToWasm(payload, host) {
+    return shipToFrame(payload, host, 'wasm');
+}
+
+/**
+ * ⛓⛓⛓ LAB L3 — THE SAME SHIP, TO THE JS RUNTIME PAGE. `payload` is the one
+ * every arm already builds (`tape`, `levelSet`, `chunks`, `label`, `note`);
+ * `host` adds `gameConfig` (`games/seedling.json`, for the spot's items) and
+ * optionally `jsPage`. Resolves when the ship reaches `play` (or refuses); the
+ * `botStatus` poll goes on until the lifetime retires or the frame is shipped
+ * again.
+ */
+export function shipToJs(payload, host) {
+    return shipToFrame(payload, host, 'js');
+}
+
+/**
+ * ⛓ A ship's identity on its frame. A JS ship's `play` poll never finishes on
+ * its own, so a second press on the same frame must stop the first one's poll:
+ * the poll stops when this number moves. (A WeakMap, not a DOM attribute: the
+ * wasm path's frame is untouched.)
+ */
+const shipOfFrame = new WeakMap();
+
+async function shipToFrame(payload, host, transport) {
+    const js = transport === 'js';
     const {
         levelSet = null, chunks = null, tape, expect = null, expectWhy = null, label = '',
         note = null, modelStream = null, modelStreamWhy = null,
@@ -988,16 +1312,24 @@ export async function shipToWasm(payload, host) {
          * reason to stop checking it.
          */
         levelSource = null,
+        /** ⛓ PHASE B — a JS ship that REPLAYS its tape (the wasm tail) instead of shipping a spot for live play. */
+        replay = false,
     } = payload;
     const windows = windowsIn ?? [{
         tape, expect, expectWhy, modelStream, modelStreamWhy, label,
     }];
     const { frame, lifetime, readout, tolerance = END_STATE_TOLERANCE } = host;
+    const wasmPage = js ? (host.jsPage ?? jsPageFor(globalThis.location?.search ?? ''))
+        : (host.wasmPage ?? wasmPageFor(globalThis.location?.search ?? ''));
+    const shipId = (shipOfFrame.get(frame) ?? 0) + 1;
+    shipOfFrame.set(frame, shipId);
     const state = {
         stage: null,
-        stages: stagesOf({ levelSet, windows: windows.length }),
+        stages: stagesOf({ levelSet, windows: windows.length, transport, replay: js && replay }),
         /** ⛓ One record per window: its stages, its own verdict, its boundary. */
         windows: [],
+        /** ⛓ P4E: `{build, capable, why}` — does this build hold after the latch. */
+        hold: null,
         reached: [],
         refusal: null,
         label,
@@ -1046,10 +1378,16 @@ export async function shipToWasm(payload, host) {
     };
 
     // ── probe ────────────────────────────────────────────────────────
-    const probe = await fetch(WASM_PAGE, { method: 'HEAD' }).catch(() => null);
+    // ⛓ P4E: `no-store` — the page is now CHOSEN (`wasmPageFor`), and the
+    // one-busted-fetch rule (`watchLifetime.test.js`) names the literal only.
+    const probe = await fetch(wasmPage, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+    if ((!probe || !probe.ok) && js) {
+        return refuse('probe', 'js-page-missing',
+            `${wasmPage} is missing (HTTP ${probe ? probe.status : 'unreachable'}).`);
+    }
     if (!probe || !probe.ok) {
         return refuse('probe', 'wasm-build-missing',
-            `${WASM_PAGE} is missing (HTTP ${probe ? probe.status : 'unreachable'}). `
+            `${wasmPage} is missing (HTTP ${probe ? probe.status : 'unreachable'}). `
             + 'Run `git submodule update --init '
             + 'frontend/modules/flashPanel/wasm`. Use &side=js meanwhile.');
     }
@@ -1070,7 +1408,24 @@ export async function shipToWasm(payload, host) {
      * TRUTH law, and precisely the class of defect a lift can introduce while
      * every line still looks familiar. ⇒ the frame moves first.
      */
-    await freshFrame(frame, lifetime);
+    /**
+     * ⛓ R9 slice P4E — THE HOLD, decided from the manifest BEFORE any window
+     * runs, and reported as a FIELD (trap 269): `state.hold`.
+     */
+    const manifest = windows.length > 1
+        ? await fetch(WASM_MANIFEST, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : null;
+    // ⛓ LAB L3: a JS frame holds nothing for a successor — there is no tape.
+    // ⛓ PHASE B: a JS REPLAY takes the wasm tail, which reads `state.hold` — a hold the JS runtime cannot make.
+    // ⛓ seedling-js-replay-continuation: …and a JS SEQUENCE holds — the core models P4E (`jsRuntimeCore` `holding`).
+    state.hold = js ? (replay ? (windows.length > 1
+        ? { build: null, capable: true, why: 'the JS core models `hold` (Bot.as P4E, :3326-3328)' }
+        : { build: null, capable: false, why: 'the JS runtime declares no `hold`' }) : null)
+        : (windows.length > 1 ? holdCapabilityOf(manifest, wasmPage)
+        : { build: buildNameFromWasmPath(wasmPage), capable: false,
+            why: 'a single window has no successor to hold for' });
+    await freshFrame(frame, lifetime, wasmPage);
     /**
      * ⛓⛓ THE TEARDOWN THE RELOAD USED TO DO. `about:blank` discards the
      * frame's document, and with it the runtime, its rAF chain and its audio.
@@ -1083,17 +1438,34 @@ export async function shipToWasm(payload, host) {
     });
     enter('probe', 'the build is served');
 
-    const win = () => frame.contentWindow;
-    const bot = (name, arg) => {
-        const g = win() && win().__swfBridge && win().__swfBridge.game;
-        if (!g || typeof g[name] !== 'function') return null;
-        return arg === undefined ? g[name]() : g[name](arg);
-    };
+    const win = () => frameWindow(frame);
+    /**
+     * ⛓ THE VERB-CALL RULE IS SHARED WITH THE PANEL (maze-lab arms F-b / plan
+     * §17.1 F2) — `flashPanel/wasmGamePage.botOver`, which is this page's own
+     * rule (re-read the callback table per call; null for a verb that is not
+     * there) stated once. The panel used to capture the table and throw.
+     */
+    const bot = botOver(win);
     const botJson = (name, arg) => {
         const raw = bot(name, arg);
         try { return raw ? JSON.parse(raw) : null; } catch { return null; }
     };
     /**
+     * ⛔ THIS IS **NOT** A FOURTH COPY OF THE PANEL'S `pollUntil`
+     * (`flashPanel/pollUntil.js`, F-a / plan §17.1 F3), and the difference was
+     * measured before it was kept. Four things this loop does that a
+     * `cancelled` predicate cannot express:
+     *
+     *  1. `lifetime.guard('wasm-until', …)` RECORDS the blocked tick in the
+     *     arm's `stopped` list (`procgenCore/pageLifetime.js:160-171`) — the
+     *     page's leak witness. Routing this through a boolean check would
+     *     delete that evidence, not a duplicate.
+     *  2. `lifetime.onRetire` rejects the INSTANT the arm retires, not at the
+     *     next tick, and with its own wording.
+     *  3. A throw from `pred` is swallowed here; the adapters let one out.
+     *  4. 200 ms / 180 s are the LAB's numbers, chosen against a user who has
+     *     not yet pressed ▶ Start.
+     *
      * ⚠ A THREE-MINUTE POLL IS A LOOP WITH A LONG FUSE. Retired, it would go
      * on asking a discarded iframe for `__runtimeReady` every 200 ms and then
      * TIME OUT under some other arm, painting a wasm refusal over whatever
@@ -1103,7 +1475,7 @@ export async function shipToWasm(payload, host) {
      */
     const until = (what, pred, ms = 180000) => new Promise((resolve, reject) => {
         const t0 = Date.now();
-        const tick = lifetime.guard('wasm-until', () => {
+        const tick = lifetime.guard(`${transport}-until`, () => {
             let v = null;
             try { v = pred(); } catch { v = null; }
             if (v) return resolve(v);
@@ -1111,13 +1483,13 @@ export async function shipToWasm(payload, host) {
             return setTimeout(tick, 200);
         });
         lifetime.onRetire(() => reject(new Error(
-            `the wasm arm was retired while waiting for ${what}`)));
+            `the ${transport} arm was retired while waiting for ${what}`)));
         tick();
     });
 
     // ── runtime ──────────────────────────────────────────────────────
     try {
-        await until('__runtimeReady', () => win() && win().__runtimeReady);
+        await until('__runtimeReady', () => runtimeUp(win()));
     } catch (e) {
         return refuse('runtime', 'runtime-never-ready', e.message);
     }
@@ -1151,7 +1523,7 @@ export async function shipToWasm(payload, host) {
     readout.onStage('start', 'waiting for ▶ Start inside the frame', state);
     try {
         await until('the game\'s bot callbacks (press Start in the frame)',
-            () => bot('botStatus') !== null);
+            () => gameUp(win()));
     } catch (e) {
         return refuse('start', 'start-never-pressed', `${e.message}. The frame is up but `
             + 'the SWF has not begun, which is what a missed Start looks like.');
@@ -1161,52 +1533,37 @@ export async function shipToWasm(payload, host) {
 
     // ── levels ───────────────────────────────────────────────────────
     if (levelSet) {
-        try {
-            /**
-             * ⛔⛔ `"pending"` IS THE SUCCESS ANSWER FOR EVERY CHUNK BUT THE
-             * LAST — `Bot.botLoadLevels`' own contract (`Bot.as:3358-3368`,
-             * `LevelSet.as:331`): *pending* = accepted, more chunks owed,
-             * nothing mounted; *ok* = this chunk COMPLETED the delivery.
-             *
-             * ⚠ THIS LINE READ `if (said !== 'ok') throw` FOR A YEAR, and it
-             * refuses the FIRST chunk of any delivery of more than one with
-             * the message `botLoadLevels: pending`. It never bit because every
-             * set THIS page ships is one chunk; the vanilla 116 is nine, and
-             * H7/H8's browser gate — the first multi-chunk delivery anyone
-             * drove — is what found it (plan §17.2.5, trap 954). One line owed
-             * to this file, paid here.
-             *
-             * ⛔ AND AN EARLY `ok` IS A REFUSAL TOO: it says the receiver
-             * mounted a set the sender had not finished sending, which is a
-             * PARTIAL set the game then runs happily on.
-             */
-            const list = chunks ?? [];
-            for (let i = 0; i < list.length; i += 1) {
-                const last = i === list.length - 1;
-                const want = last ? 'ok' : 'pending';
-                const said = bot('botLoadLevels', JSON.stringify(list[i]));
-                if (said !== want) {
-                    throw new Error(`botLoadLevels answered ${JSON.stringify(said)} to chunk `
-                        + `${i + 1}/${list.length}, and the ${last ? 'LAST' : 'non-final'} chunk `
-                        + `of a delivery must answer ${JSON.stringify(want)}`);
-                }
-            }
-        } catch (e) {
-            return refuse('levels', e.message,
-                `${(chunks ?? []).length} chunk(s) for ${levelSet.set_id}`);
-        }
         /**
-         * ⛔ THE READBACK IS THE POINT. Reading state back out of the artifact
-         * is the only check that does not share the producer's assumptions —
-         * Phase 3b's manifest gate caught `new Array(45)` this way, a defect
-         * no tape and no unit test could see because both read the same wrong
-         * object.
+         * ⛓ ONE PROTOCOL, TWO REFUSAL VOCABULARIES. `deliverChunks` sends the
+         * chunks on the `pending`/`ok` contract and reads the set back; what it
+         * hands back are the PARTS, so this page keeps its own stage codes —
+         * `set-readback-disagrees` is read by `watchSummary.test.js` and by
+         * `docs/json/developer/procgen/seedling-bot.md`, and a shared function
+         * that worded the refusal would have taken them with it.
+         *
+         * ⛔ THE CHUNKS ARRIVE ALREADY PLANNED AND ALREADY CHECKED.
+         * `watchViewer.validatedChunks` validates the set on the SENDER and
+         * refuses an oversized room before any of this; that boundary did not
+         * move.
          */
-        const back = botJson('botLevelSet');
-        const why = levelSetDisagreement(levelSet, back);
-        if (why) return refuse('levels', 'set-readback-disagrees', why);
-        state.readback = back;
+        const list = chunks ?? [];
+        const out = deliverChunks({ bot, chunks: list, set: levelSet });
+        if (!out.ok) {
+            return out.stage === 'readback'
+                ? refuse('levels', 'set-readback-disagrees', out.disagreement ?? out.why)
+                : refuse('levels', out.why, `${list.length} chunk(s) for ${levelSet.set_id}`);
+        }
+        state.readback = out.readback;
         enter('levels', `${levelSet.rooms.length} room(s) mounted — ${levelSet.set_id}`);
+    }
+
+    // ⛓ LAB L3: the transports part here — a JS ship that is not a replay plays live from its spot.
+    // ⛓ PHASE B: a JS REPLAY takes the wasm tail below (⛓ seedling-js-replay-continuation: every window of it).
+    if (js && !replay) {
+        return playInJs({
+            payload, host, state, enter, refuse, until, win, botJson,
+            alive: () => lifetime.alive() && shipOfFrame.get(frame) === shipId,
+        });
     }
 
     /**
@@ -1234,7 +1591,7 @@ export async function shipToWasm(payload, host) {
         const wLabel = w.label || `window ${k + 1}`;
         const rec = { index: k, label: wLabel, admission: null, verdict: null,
             continuation: null, movedAtBoundary: null, tick0Applied: null,
-            forwardRows: [] };
+            forwardRows: [], hold: false, heldAtFinish: null };
         state.windows.push(rec);
 
         if (k > 0) {
@@ -1288,14 +1645,16 @@ export async function shipToWasm(payload, host) {
 
             let blocks = null;
             let blocksWhy = null;
-            const env = botJson('botSeam');
+            const env = js ? null : botJson('botSeam');
             try {
-                blocks = segmentBootFromLatch(env);
+                if (!js) blocks = segmentBootFromLatch(env);
             } catch (e) {
                 blocksWhy = { all: 'the live world\'s latch could not be turned into tape '
                     + `blocks — ${e.message}` };
             }
-            const live = {
+            // ⛓ seedling-js-replay-continuation: the JS frame's own latch, already in the admission's vocabulary.
+            const jsLatch = js ? botJson('botJsLatch') : null;
+            const live = jsLatch ?? {
                 level: blocks ? blocks.boot.level : atRest?.level,
                 ctor: blocks ? { x: blocks.boot.x, y: blocks.boot.y } : null,
                 cleared: blocks ? blocks.persistence : (atRest?.persistence_cleared ?? null),
@@ -1380,7 +1739,7 @@ export async function shipToWasm(payload, host) {
          * on a persistence clear, and v10's `despawn` — both statements about
          * what the GAME DOES ON ITS OWN, never instructions to it). The
          * differential has projected since R7 slice 6d
-         * (`verify-seedling-bot-differential.mjs:1709`), the Windows driver's
+         * (`check-seedling-bot-differential.mjs:1709`), the Windows driver's
          * callers project, and this path did not.
          *
          * ⛓ IT WAS INVISIBLE UNTIL A v9 TAPE ENTERED A SEQUENCE, and R9 slice
@@ -1410,8 +1769,16 @@ export async function shipToWasm(payload, host) {
          * boot applies its own declaration and is the only window whose
          * declared position IS the state the page is in.
          */
-        const projected = k > 0 ? continuationTape(w.tape) : { tape: gameVisibleTape(w.tape),
-            tick0Applied: null, tick0Missing: false, forwardRows: [] };
+        /**
+         * ⛓ R9 slice P4E (⚖ 72 (a′)) — a window WITH A SUCCESSOR, on a build
+         * that declares `hold`, asks the game to hold the room at its latch, so
+         * the next window's tick 0 is the latch frame plus ZERO room updates —
+         * a fresh boot's count — however long the page takes between windows.
+         * The last window is never held: nothing follows it.
+         */
+        rec.hold = state.hold.capable && k < windows.length - 1;
+        const wTape = rec.hold ? holdingWindowTape(w.tape) : w.tape;
+        const projected = windowProjection(wTape, k, js);
         rec.forwardRows = projected.forwardRows;
         /**
          * ⛓ `{seed, cosmetic, fp, time, declared, bootCost, obeysBootCost}`
@@ -1439,7 +1806,7 @@ export async function shipToWasm(payload, host) {
         // ── running ──────────────────────────────────────────────────
         const started = bot('botStart');
         if (started !== 'ok') return refuse(`running${at}`, `botStart: ${started}`, '');
-        enter(`running${at}`, `${wLabel} — running in the real game`);
+        enter(`running${at}`, `${wLabel} — running in the ${js ? 'JS game' : 'real game'}`);
 
         /**
          * ⚠ THE POLL IS THE SAME 250 ms POLL IT ALWAYS WAS, wrapped in a
@@ -1462,6 +1829,10 @@ export async function shipToWasm(payload, host) {
             }
             pollTick();
         });
+        // ⛓ P4E: the game's own `held` FIELD at the finish poll — `true` on a
+        // held window of a build that holds, `undefined` → null on one that
+        // has no such readout (p4d).
+        rec.heldAtFinish = st.held ?? null;
         state.stage = `finished${at}`;
         state.reached.push(`finished${at}`);
         /**
@@ -1480,23 +1851,24 @@ export async function shipToWasm(payload, host) {
         rec.ticks = st.tick ?? null;
 
         /**
-         * ⛓⛓ R9 slice 12g′: THE ARM, AS THE BUILD REPORTS IT — and it is what
-         * makes `deadFrames` above interpretable ACROSS BUILDS.
+         * ⛓ NO `rec.arm` SINCE SLICE R2 (2026-09-12). R9 12g′ surfaced
+         * `botStatus.arm` here so a consumer asserting `deadFrames` could tell a
+         * build that arms after the world swap (p4c and later) from one that
+         * armed beside it (p4b). Its one reader, `check-seedling-wasm-ship.mjs`'s
+         * CLAIM 6, folded to the arm-after-swap value when p4b retired (⚖ user:
+         * *"I think it just needs to behave correctly with the new build"*);
+         * a mutant nulling this field red exactly CLAIM 6 before the fold, and
+         * nothing else read it.
          *
-         * `seedling_bot_ap_p4c` arms on the first frame where `FP.world` IS
-         * the world `botStart` constructed, so it no longer counts the
-         * pre-swap frame as a dead one; `p4b` and earlier armed beside the
-         * swap and did. That is a ONE FRAME difference in `deadFrames` on any
-         * window that boots by DECLARATION, and a consumer asserting the
-         * number has to know which build produced it.
-         *
-         * ⛔ `null` on a build without the readout is the SIGNAL, not a gap:
-         * the field's PRESENCE is the capability. Reading it here costs
-         * nothing — `st` is the status block `deadFrames` already came from —
-         * and it means no consumer has to key on a build NAME, which would
-         * break the next time one is minted.
+         * ⛓⛓ SEEDLING HEADLESS S1 (2026-09-13): ONE NUMBER OF IT COMES BACK,
+         * FOR A DIFFERENT QUESTION. `armedAt` is `Game.time` on the frame the
+         * tape armed. A TRUE START arms inside the page's own boot fade, and
+         * how many fade frames had elapsed (`armedAt − PAGE_BOOT_TIME`) is this
+         * page's poll timing, not a game law — so CLAIM 6's true-start branch
+         * computes its share from it per run (`gameClock.trueStartWindowDeadFrames`).
          */
-        rec.arm = st.arm ?? null;
+        rec.armedAt = st.arm?.armed_at ?? null;
+
 
         /**
          * ── ⛓⛓⛓ drain — ONCE PER WINDOW, AND ONLY ONCE ─────────────────
@@ -1626,6 +1998,69 @@ export async function shipToWasm(payload, host) {
 }
 
 /**
+ * ── ⛓⛓⛓ LAB L3 — `spot` AND `play`, THE JS TRANSPORT'S TAIL ──────────────
+ *
+ * Reached after the shared `levels` read-back. ⛔ It touches the frame only
+ * through `__swfBridge` (`queueItems`, and the callback table `botJson` reads)
+ * and the page's sound READOUT (`__seedlingJsSound.readout`) — never the
+ * runtime object behind them, and never the page's ▶ Start.
+ */
+async function playInJs({ payload, host, state, enter, refuse, until, win, botJson, alive }) {
+    const { levelSet = null, tape = null, windows = null } = payload;
+    // ── spot ─────────────────────────────────────────────────────────
+    if (!host.gameConfig) {
+        return refuse('spot', 'no-game-config',
+            'games/seedling.json was not handed over, so the spot\'s queue items cannot be spelled');
+    }
+    const first = tape ?? windows?.[0]?.tape ?? null;
+    const { items, spot, dropped } = spotItemsOf(first, host.gameConfig);
+    const bridge = bridgeOf(win());
+    if (!bridge || typeof bridge.queueItems !== 'function') {
+        return refuse('spot', 'no-queue-items', 'the frame\'s __swfBridge has no queueItems');
+    }
+    bridge.queueItems(items);
+    state.spot = { ...spot, items: items.length, dropped };
+    const startLevel = levelSet?.start?.level ?? null;
+    let arrived = null;
+    try {
+        arrived = await until('the player at the start spot', () => {
+            const st = botJson('botStatus');
+            return atSpot(st, spot, spot.level < 0 ? startLevel : null) ? st : null;
+        }, 20000);
+    } catch (e) {
+        const st = botJson('botStatus');
+        return refuse('spot', 'spot-never-reached', `${e.message}; botStatus level `
+            + `${st?.level ?? '?'} at (${st?.x ?? '?'}, ${st?.y ?? '?'})`
+            + `${st?.halted ? ` — HALTED: ${st.halted}` : ''}`);
+    }
+    state.status = arrived;
+    state.spot.arrived = { level: arrived.level, x: arrived.x, y: arrived.y };
+    enter('spot', spot.level < 0 ? `booted at the start — level ${arrived.level}`
+        : `level ${spot.level} at (${spot.x}, ${spot.y}) — ${items.length} queue item(s)`
+            + `${dropped.length ? `; not carried: ${dropped.join(', ')}` : ''}`);
+
+    // ── play ─────────────────────────────────────────────────────────
+    const sound = () => {
+        try { return win()?.__seedlingJsSound?.readout ?? null; } catch { return null; }
+    };
+    state.sound = sound();
+    enter('play', 'LIVE — the keyboard drives the JS game in the frame (click it first)');
+    const pollTick = host.lifetime.guard('js-poll', () => poll());
+    function poll() {
+        if (!alive()) return;
+        const now = botJson('botStatus');
+        if (now) {
+            state.status = now;
+            state.sound = sound();
+            host.readout.onTick(now, null, state);
+        }
+        setTimeout(pollTick, 250);
+    }
+    pollTick();
+    return state;
+}
+
+/**
  * ⛓ THE BETWEEN-WINDOW KEY RELEASES, dispatched INTO the frame.
  *
  * ⛔ THE SAME EVENTS AT THE SAME TARGETS AS THE WINDOWS DRIVER
@@ -1662,7 +2097,7 @@ function releaseKeysInFrame(w, codes) {
  * like a working ship reporting somebody else's end state. The blank has to
  * LAND first, which is a `load` event.
  */
-function freshFrame(frame, lifetime) {
+function freshFrame(frame, lifetime, page = WASM_PAGE) {
     return new Promise((resolve) => {
         let done = false;
         const finish = () => { if (!done) { done = true; resolve(); } };
@@ -1673,7 +2108,7 @@ function freshFrame(frame, lifetime) {
         // indistinguishable from a build that would not serve.
         setTimeout(finish, 500);
     }).then(() => {
-        frame.src = WASM_PAGE;
+        frame.src = page;
         frame.style.display = 'block';
     });
 }

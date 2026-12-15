@@ -43,6 +43,8 @@ import {
     rngBlockDeclaresAnything,
     RNG_SEED_MAX,
     requiredTapeVersion,
+    GAME_VISIBLE_KEEPS,
+    holdingWindowTape,
 } from './tapeFormat.js';
 import { stagingFromTape } from './tapeRunner.js';
 import { TILE_TYPE_NAMES } from '../flashPanel/seedlingSemantics.js';
@@ -288,7 +290,7 @@ describe('serialization', () => {
         // fixture file changes for no change in meaning.
         expect(JSON.parse(serializeTape(base)).tape_version).toBe(1);
         expect(JSON.parse(serializeTape(v2Base)).tape_version).toBe(2);
-        expect(TAPE_VERSION).toBe(11);
+        expect(TAPE_VERSION).toBe(12);
     });
 
     it('writes NO persistence field into a v1 or v2 tape either', () => {
@@ -710,7 +712,7 @@ describe('the game\'s stream, out of botDrain', () => {
 describe('version 2: what a v1 tape may and may not say', () => {
     it('still parses every v1 tape', () => {
         expect(parseTape(base).tape_version).toBe(1);
-        expect(SUPPORTED_TAPE_VERSIONS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        expect(SUPPORTED_TAPE_VERSIONS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     });
 
     it('normalises v1 to version 1 SEMANTICS so no engine branches on version', () => {
@@ -1246,8 +1248,8 @@ describe('version 7: the RNG state', () => {
     });
 
     it('TAPE_VERSION and SUPPORTED_TAPE_VERSIONS carry the bump', () => {
-        expect(TAPE_VERSION).toBe(11);
-        expect(SUPPORTED_TAPE_VERSIONS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        expect(TAPE_VERSION).toBe(12);
+        expect(SUPPORTED_TAPE_VERSIONS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     });
 });
 
@@ -1335,8 +1337,10 @@ describe('version 9: the witnessed mid-run clear', () => {
         // a tape that declares none — `parseTape` normalises the field to
         // `null` and the projection DELETES the key — which is the same
         // shape-not-content rule `despawn` follows two lines up.
+        // ⛓ R9 slice P4E: `hold` — normalised to `false` and DELETED by the
+        // projection unless true (the same shape-not-content rule).
         expect(differing.sort()).toEqual(
-            ['despawn', 'persistence', 'tape_version', 'tick0']);
+            ['despawn', 'hold', 'persistence', 'tape_version', 'tick0']);
         // …and the projection is a real v8 tape, which is the whole claim:
         // "declaring it v8 is a true statement about its contents".
         expect(() => parseTape(g)).not.toThrow();
@@ -1363,7 +1367,7 @@ describe('version 9: the witnessed mid-run clear', () => {
         // handed to the game.
         expect(gameVisibleTape(v8).tape_version).toBe(8);
         expect(GAME_VISIBLE_DROPS).toEqual(
-            ['persistence[] with at', 'despawn', 'tick0']);
+            ['persistence[] with at', 'despawn', 'tick0', 'profile']);
     });
 
     /**
@@ -1403,7 +1407,7 @@ describe('version 9: the witnessed mid-run clear', () => {
         // which a sub-v9 projection does not move.
         const differing = Object.keys(v8).filter(
             (k) => JSON.stringify(v8[k]) !== JSON.stringify(g[k]));
-        expect(differing.sort()).toEqual(['despawn', 'tick0']);
+        expect(differing.sort()).toEqual(['despawn', 'hold', 'tick0']);
         expect(() => parseTape(g)).not.toThrow();
     });
 
@@ -1548,8 +1552,10 @@ describe('version 10: the witnessed mid-run enemy removal', () => {
         // a tape that declares none — `parseTape` normalises the field to
         // `null` and the projection DELETES the key — which is the same
         // shape-not-content rule `despawn` follows two lines up.
+        // ⛓ R9 slice P4E: `hold` — normalised to `false` and DELETED by the
+        // projection unless true (the same shape-not-content rule).
         expect(differing.sort()).toEqual(
-            ['despawn', 'persistence', 'tape_version', 'tick0']);
+            ['despawn', 'hold', 'persistence', 'tape_version', 'tick0']);
         expect(() => parseTape(g)).not.toThrow();
     });
 
@@ -1698,5 +1704,142 @@ describe('version 11 — the tick-0 latch', () => {
         // `tick0` to `stagingFromTape`'s allowlist.
         expect(staging.rng).toEqual(t.rng);
         expect(staging.seam).toEqual(t.seam);
+    });
+});
+
+describe('version 12: HOLD-AFTER-LATCH (R9 slice P4E, ⚖ 72 (a′))', () => {
+    // A real v8 tape — every block its version requires.
+    const v8 = (over = {}) => ({
+        tape_version: 8, game: 'seedling', boot: { level: 6, x: 32, y: 16 },
+        noclip: false, noDamage: false, noHazards: [], grants: [], persistence: [],
+        equips: [], pins: [], save: { totem_parts: [], keys: [], seal_parts: [] },
+        rng: { seed: 514746467, split: false, cosmetic: 0, fp: 341033166 },
+        seam: { time: 6187 }, tick_count: 3, inputs: [], ...over,
+    });
+
+    it('normalises `hold: false` onto every tape and refuses `true` below 12', () => {
+        expect(parseTape(v8()).hold).toBe(false);
+        expect(parseTape(v8({ hold: false })).hold).toBe(false);
+        expect(() => parseTape(v8({ hold: true }))).toThrow(/versions below 12 mean hold: false/);
+        expect(() => parseTape(v8({ tape_version: 12, despawn: [], hold: 'yes' }))).toThrow(/hold must be a boolean/);
+        expect(parseTape(v8({ tape_version: 12, despawn: [], hold: true })).hold).toBe(true);
+        expect(parseTape(v8({ tape_version: 12, despawn: [] })).hold).toBe(false);
+    });
+
+    it('is GAME-VISIBLE: the projection carries it as the game\'s version 12', () => {
+        const g = gameVisibleTape(parseTape(v8({ tape_version: 12, despawn: [], hold: true })));
+        expect(g.hold).toBe(true);
+        expect(g.tape_version).toBe(12);
+        expect(() => parseTape(g)).not.toThrow();
+        // …and a non-holding tape's projection has NO `hold` key at all, so its
+        // bytes (the latch cache's key) did not move at this bump.
+        expect(gameVisibleTape(parseTape(v8()))).not.toHaveProperty('hold');
+        expect(GAME_VISIBLE_KEEPS).toEqual(['hold', 'secondaries']);
+    });
+
+    it('`holdingWindowTape` re-versions and declares; `requiredTapeVersion` says 12', () => {
+        const h = holdingWindowTape(v8());
+        expect(h.tape_version).toBe(12);
+        expect(h.hold).toBe(true);
+        expect(requiredTapeVersion(h)).toBe(12);
+        expect(requiredTapeVersion(parseTape(v8()))).toBe(8);
+        // a v11 window keeps its tick-0 block through the stamp
+        expect(holdingWindowTape(parseTape(v8({ tape_version: 11, despawn: [],
+            tick0: { rng: { seed: 5, split: false, cosmetic: 0, fp: 0 }, seam: { time: 600 } },
+        })))).toHaveProperty('tick0.seam.time', 600);
+    });
+
+    it('round-trips, and writes NO hold unless declared', () => {
+        const h = holdingWindowTape(v8());
+        expect(JSON.parse(serializeTape(h)).hold).toBe(true);
+        expect(serializeTape(parseTape(JSON.parse(serializeTape(h))))).toBe(serializeTape(h));
+        expect(JSON.parse(serializeTape(parseTape(v8())))).not.toHaveProperty('hold');
+    });
+});
+
+/**
+ * ── VERSION 13: the physics PROFILE (engine prep B1 D3) ─────────────────
+ *
+ * Model-only, presence-scoped, and byte-neutral: no committed tape declares
+ * it, so the 154 fixtures, their serialised bytes and their projected bytes
+ * do not move (the arc's W0 identity file, re-generated, is the gate).
+ */
+describe('version 13: the physics profile', () => {
+    const MD5 = '0123456789abcdef0123456789abcdef';
+    const v13 = (over = {}) => ({
+        tape_version: 13, game: 'seedling', boot: { level: 6, x: 32, y: 16 },
+        noclip: false, noDamage: false, noHazards: [], grants: [], persistence: [],
+        despawn: [], equips: [], pins: [],
+        save: { totem_parts: [], keys: [], seal_parts: [] },
+        rng: { seed: 514746467, split: false, cosmetic: 0, fp: 341033166 },
+        seam: { time: 6187 }, tick_count: 3, inputs: [],
+        profile: { id: 'seedling-p4e', md5: MD5 }, ...over,
+    });
+
+    it('parses a declared profile and refuses it below 13, by name', () => {
+        expect(parseTape(v13()).profile).toEqual({ id: 'seedling-p4e', md5: MD5 });
+        for (const v of [8, 11, 12]) {
+            expect(() => parseTape(v13({ tape_version: v })))
+                .toThrow(/versions below 13 have no profile BY DEFINITION/);
+        }
+        // absent / null is legal at every version, and a v12 re-parse is untouched
+        expect(() => parseTape(v13({ tape_version: 12, profile: null }))).not.toThrow();
+    });
+
+    it('validates the SHAPE with the envelope\'s own validator', () => {
+        expect(() => parseTape(v13({ profile: { id: 'x', md5: 'ABCDEF' } })))
+            .toThrow(/32 lowercase hex/);
+        expect(() => parseTape(v13({ profile: { id: '', md5: MD5 } })))
+            .toThrow(/profile.id must be a non-empty string/);
+        expect(() => parseTape(v13({ profile: { id: 'x', md5: MD5, build: 'p4e' } })))
+            .toThrow(/profile.build is not a profile field/);
+        expect(() => parseTape(v13({ profile: 'seedling' }))).toThrow(/profile must be an object/);
+    });
+
+    it('is PRESENCE-scoped: a tape that does not declare it carries no key', () => {
+        expect(parseTape(v13({ profile: undefined }))).not.toHaveProperty('profile');
+        expect(parseTape(v13({ tape_version: 8, despawn: undefined, profile: undefined })))
+            .not.toHaveProperty('profile');
+    });
+
+    it('`requiredTapeVersion` says 13, outranking `hold`', () => {
+        expect(requiredTapeVersion(parseTape(v13()))).toBe(13);
+        const both = holdingWindowTape(v13());
+        expect(both.tape_version).toBe(13);
+        expect(both.hold).toBe(true);
+        expect(requiredTapeVersion(both)).toBe(13);
+        expect(requiredTapeVersion(parseTape(v13({ profile: undefined })))).toBe(8);
+    });
+
+    /**
+     * ⛔ THE CLASSIFICATION PIN FOR v13. Mutant (a) — `'profile'` left out of
+     * the projection's drops — reds THIS row: the existing v9 pin projects a
+     * tape that declares no profile, so it cannot see the field at all.
+     */
+    it('⛓ is MODEL-ONLY: the projection drops it and its version rule is unchanged', () => {
+        const t = parseTape(v13());
+        const g = gameVisibleTape(t);
+        expect(g).not.toHaveProperty('profile');
+        expect(g.tape_version).toBe(8);
+        const differing = Object.keys(t).filter(
+            (k) => JSON.stringify(t[k]) !== JSON.stringify(g[k]));
+        expect(differing.sort()).toEqual(
+            ['despawn', 'hold', 'profile', 'tape_version', 'tick0']);
+        expect(() => parseTape(g)).not.toThrow();
+        // …and a HOLDING v13 tape projects to the game's 12, profile still dropped.
+        const gh = gameVisibleTape(holdingWindowTape(v13()));
+        expect(gh.tape_version).toBe(12);
+        expect(gh.hold).toBe(true);
+        expect(gh).not.toHaveProperty('profile');
+        expect(GAME_VISIBLE_DROPS).toContain('profile');
+        expect(GAME_VISIBLE_KEEPS).toEqual(['hold', 'secondaries']);
+    });
+
+    it('round-trips, and writes NO profile unless declared', () => {
+        const text = serializeTape(v13());
+        expect(JSON.parse(text).profile).toEqual({ id: 'seedling-p4e', md5: MD5 });
+        expect(serializeTape(parseTape(text))).toBe(text);
+        expect(parseTape(parseTape(v13()))).toEqual(parseTape(v13()));
+        expect(JSON.parse(serializeTape(v13({ profile: undefined })))).not.toHaveProperty('profile');
     });
 });

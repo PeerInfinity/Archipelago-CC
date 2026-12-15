@@ -3,7 +3,7 @@
  * plan-seedling-r5-feather — THE WALK THAT EARNS THE FEATHER.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 5, step 1. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §16.10 (the measurement
+ * the R5 kickoff §16.10 (the measurement
  * this retires) and §17.
  *
  * ── WHAT THIS WALK IS FOR ─────────────────────────────────────────────
@@ -22,9 +22,10 @@
  * Usage:
  *   node scripts/procgen/plan-seedling-r5-feather.mjs            # plan + report
  *   node scripts/procgen/plan-seedling-r5-feather.mjs --write    # write the tape
+ *   node scripts/procgen/plan-seedling-r5-feather.mjs --check    # the committed tape is byte-identical
  */
 
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,7 +37,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 
-const { buildLevelWorld, ROLES, TILE_SIZE } = await import(join(MODULE, 'levelWorld.js'));
+const { buildLevelWorld, ROLES, TILE_SIZE, PICKUP_CLEARS_OWN_TAG } = await import(join(MODULE, 'levelWorld.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
 const { playerBoxAt } = await import(join(MODULE, 'playerPhysicsV2.js'));
 const { synthesizeLegs } = await import(join(MODULE, 'botDriverV2.js'));
@@ -52,6 +53,24 @@ const {
 } = await import(join(MODULE, 'r5Feather.js'));
 
 const WRITE = process.argv.includes('--write');
+const CHECK = process.argv.includes('--check');
+
+/**
+ * `--check`: the committed fixture must be BYTE-identical to what this plan
+ * derives today — the regenerate-r*-tapes form, so a drift prints
+ * `DIFFERS <name>:` and reds the `producer-checks` CI job.
+ */
+const checkBytes = (name, json) => {
+    const path = join(MODULE, 'fixtures', 'tapes', `${name}.json`);
+    const have = existsSync(path) ? readFileSync(path, 'utf8') : null;
+    if (have === json) {
+        console.log(`same ${name}: ${json.length} bytes`);
+        return true;
+    }
+    console.log(`DIFFERS ${name}: ${have === null ? 'the file does not exist'
+        : `${have.length} bytes committed vs ${json.length} derived`} — re-run with --write`);
+    return false;
+};
 const source = atlasLevelSource();
 /** ⛓ The world the walk really runs in: both items are banked at the boot. */
 const held = { hasSword: true, canSwim: true };
@@ -143,6 +162,7 @@ const synth = synthesizeLegs(FEATHER_WALK.legs.map((l) => ({
         noHazards: [...FEATHER_WALK.noHazards],
         grants: FEATHER_WALK.grants.map((g) => ({ level: g.level, items: [...g.items] })),
         persistence: [],
+        equips: [],
         pins: [...FEATHER_WALK.pins],
     },
 });
@@ -216,12 +236,22 @@ if (run.inventory[FEATHER.property] !== true) {
 // ⚠ TWO LEDGERS. A pickup's clear comes through `collected`, an opener's
 // through `earnedClears`, and the game reports their UNION. Both are
 // checked as exact sets so neither can quietly absorb the other's entry.
+// ⛓ SINCE bb156222b6 (R7 slice 6, "a pickup's own tag reaches earnedClears")
+// a pickup whose `removed()` writes its own tag ALSO lands in `earnedClears`,
+// as its own family — `Feather.as:45` is `setPersistence(tag, false)`, so
+// {89,0} is a flag this walk turned off itself, and the model is right to
+// say so. The opener set is therefore the declared openers PLUS every
+// declared pickup whose class is in `PICKUP_CLEARS_OWN_TAG` — derived from
+// the model's own table, not listed here, so a pickup that writes no tag
+// (`bosskey`, …) still cannot appear on that side.
 const openers = (run.earnedClears ?? []).map((c) => `${c.level}:${c.tag}`).sort();
 const picked = (run.collected ?? []).map((c) => {
     const decl = FEATHER_EARNED.find((d) => d.level === c.level);
     return `${c.level}:${decl ? decl.tag : '?'}`;
 }).sort();
-const wantOpeners = FEATHER_EARNED.filter((c) => c.from === 'earnedClears')
+const wantOpeners = FEATHER_EARNED.filter((c) => c.from === 'earnedClears'
+    || (c.from === 'collected' && c.level === FEATHER.level
+        && PICKUP_CLEARS_OWN_TAG[FEATHER.item] !== undefined))
     .map((c) => `${c.level}:${c.tag}`).sort();
 const wantPicked = FEATHER_EARNED.filter((c) => c.from === 'collected')
     .map((c) => `${c.level}:${c.tag}`).sort();
@@ -295,7 +325,10 @@ for (const k of uncrossed) console.log(`      · ${k}`);
     }
 }
 
-if (WRITE) {
+if (CHECK) {
+    console.log('');
+    if (!checkBytes(tape.name, serializeTape(tape))) process.exit(1);
+} else if (WRITE) {
     const path = join(MODULE, 'fixtures', 'tapes', `${tape.name}.json`);
     writeFileSync(path, serializeTape(tape));
     console.log(`\n   wrote ${path}`);

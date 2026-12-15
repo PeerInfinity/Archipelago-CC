@@ -40,6 +40,16 @@
  * Run: node scripts/procgen/check-procgen-reference.mjs
  *      node scripts/procgen/check-procgen-reference.mjs --host=http://localhost:8000
  *      node scripts/procgen/check-procgen-reference.mjs --pages=https://peerinfinity.github.io/Archipelago-CC
+ *
+ * ⛓⛓ ITS INPUT KEY IS OVER THE TEXT, NOT THE TOKENS (key-strip K0). Claim 1
+ * runs the generator, and `reference/instruments.mjs` publishes every
+ * instrument's DOCBLOCK — its one-liner and its `Run:` flags — into the tables
+ * `--check` compares. A comment here is an input the runtime reads, so the
+ * CODE population is DECLARED, which digests it as bytes (`rowInputKey.
+ * hasherFor`); without this a one-liner edit would move no key while
+ * reddening claim 1. `rowInputKey.test.js`'s docblock-reader census holds it.
+ *
+ * @key-inputs code: scripts/procgen/*.mjs
  */
 
 import { execFileSync } from 'node:child_process';
@@ -57,7 +67,7 @@ import { REFUSALS } from '../../frontend/modules/procgenDocs/generated/refusals.
 import { REGISTRY } from '../../frontend/modules/procgenDocs/generated/registry.js';
 import { INSTRUMENTS } from '../../frontend/modules/procgenDocs/generated/instruments.js';
 import { DOCS_INDEX } from '../../frontend/modules/procgenDocs/generated/docsIndex.js';
-import { markdownMarkers } from './reference/lib.mjs';
+import { arg, markdownMarkers } from './reference/lib.mjs';
 import { REGISTRY_DOC } from './reference/registry.mjs';
 import { INSTRUMENTS_DOC } from './reference/instruments.mjs';
 import { INDEX_DOC } from './reference/docsIndex.mjs';
@@ -86,9 +96,6 @@ const LAB_PAGES = [
     '/frontend/modules/seedlingDemo/watch.html',
     '/frontend/modules/mazeRoom/lab.html',
 ];
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 let failed = 0;
 const check = (ok, what, detail) => {

@@ -12,6 +12,8 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 export * from './mazeRoomEngine.js';
 export { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -20,10 +22,15 @@ export const moduleInfo = {
     name: 'mazeRoom',
     title: 'Maze Room',
     componentType: 'mazeRoomPanel',
+    docs: 'docs/json/user/modules/mazeRoom.md',
     icon: '🧩',
     column: 3,
-    description: 'Generate and play walls-only maze rooms (simulator-core v1 consumer)',
+    category: 'Procgen Substrate Panels',
+    description: 'Shows a region\'s maze room and plays it with arrow keys or WASD.',
     requires: [],
+    storage: [
+        { key: 'mazeRoom_view', kind: STORAGE_KINDS.state, label: 'Maze Room view' },
+    ],
 };
 
 let panelInstance = null;
@@ -39,8 +46,9 @@ let pendingLoadRegion = null;
 
 function handleLoadRegion(payload) {
     // Self-activate. No-op when the panel is already the active item
-    // in its stack; in any other case ui:activatePanel is what brings
-    // it (or causes it to be created) into focus.
+    // in its stack; otherwise ui:activatePanel brings its tab into focus.
+    // `ensure: false` (S1): a region load never reopens a tab the user
+    // closed — this is a background raise, not a request for the panel.
     //
     // Skip activation when the loops panel has "Keep this panel focused"
     // on AND the queue is currently driving (loops.isFocusLocked()).
@@ -48,7 +56,7 @@ function handleLoadRegion(payload) {
     // only the tab-switch is suppressed.
     const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.();
     if (!focusLocked && eventBus?.publish) {
-        eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel', ensure: false });
     }
     if (panelInstance && typeof panelInstance.applyLoadedRegion === 'function') {
         panelInstance.applyLoadedRegion(payload);
@@ -87,6 +95,8 @@ export function register(registrationApi) {
 
     // Self-activation on maze:loadRegion publishes ui:activatePanel.
     registrationApi.registerEventBusPublisher('ui:activatePanel');
+    // ⛓ CONTENT SETS S2 — standing on a region's thing (not an AP check) reads it (`mazeRoomUI._readThingAt`).
+    registrationApi.registerEventBusPublisher('content:thingExamined');
 
     // Phase 3 visualizer publishes per-step playback snapshots so
     // opt-in subscribers (this panel itself, future bot consumers)
@@ -104,6 +114,10 @@ export function register(registrationApi) {
     // no AP-level event (not locations, no region change), so this is
     // the only signal a collect-detouring playback bot can wake on.
     registrationApi.registerEventBusPublisher('maze:consumableCollected');
+
+    // The Playback Bot's walkTo got stuck in this room ("no path … under
+    // current inventory", a refused step): the bot's named error status.
+    registrationApi.registerEventBusPublisher(PLAYBACK_WALK_FAILED_EVENT);
 
     // X1: the panel clears collected consumable / mana tiles on every
     // loop reset so they respawn (X1-R1). Declared here rather than
@@ -126,6 +140,26 @@ export function register(registrationApi) {
         // real user clicks. Terminal handlers subscribe to both.
         registrationApi.registerDispatcherSender('system:locationCheck', 'bottom', 'first');
         registrationApi.registerDispatcherSender('user:regionMove', 'bottom', 'first');
+    }
+
+    // ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's view.
+    // Read at each region load (mazeRoomUI's syncView), so a switch takes effect at the next load, no restart.
+    if (typeof registrationApi.registerSettingsSchema === 'function') {
+        registrationApi.registerSettingsSchema({
+            type: 'object',
+            properties: {
+                view: {
+                    type: 'string',
+                    default: 'js',
+                    enum: ['js', 'nes'],
+                    label: 'View',
+                    description: "'js' (default) plays the maze in the panel's own canvas | 'nes' plays the loaded "
+                        + 'world as an NES ROM built in the browser (an emulator in place of the canvas, with Build '
+                        + 'ROM and a .nes download). A world the ROM cannot hold falls back to the JS view with a '
+                        + 'notice naming the room and the feature. Takes effect at the next region load.',
+                },
+            },
+        });
     }
 
     // Make the maze discoverable by the substrate registry.

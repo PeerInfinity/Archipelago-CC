@@ -5,7 +5,7 @@
  * ⛓ This file imports the SAME module `docs.html` does, so it cannot pass with
  * a configuration the page does not have. What a browser row adds on top is
  * that the page actually mounts and that the anchors exist in a real DOM;
- * what this file adds is that all seventeen documents render at all, which no
+ * what this file adds is that every tracked document renders at all, which no
  * row wants to pay for one page load at a time.
  *
  * ⛔⛔ **THE CENTRAL CLAIM IS TWO INDEPENDENT READERS AGREEING.** `ghSlug.js`
@@ -44,8 +44,8 @@ describe('every tracked document renders', () => {
         expect(r.html.length).toBeGreaterThan(200);
     });
 
-    it('renders all 18 files the index allows, and the corpus IS those files', () => {
-        expect(DOC_FILES).toHaveLength(18);
+    it('renders every file the index allows, and the corpus IS those files', () => {
+        expect(DOC_FILES).toHaveLength(FILES.length);
         expect([...DOC_FILES].sort()).toEqual(FILES);
     });
 });
@@ -168,8 +168,8 @@ describe('⛓⛓ the anchors — two readers, one answer (the count is in the pi
         //   files on disk; `counts.headings` when the generator last ran. Edit a
         //   heading and skip the regeneration and this row goes RED by name —
         //   which is the staleness a literal could only catch by accident.
-        // ⚠ 695 spans EIGHTEEN files (`DOC_FILES` — README included, because
-        //   the page renders it), while `counts.docs` is 17. The reference
+        // ⚠ the heading total spans every file in `DOC_FILES` (README included,
+        //   because the page renders it), while `counts.docs` counts the rows. The reference
         //   carries both and says why.
         expect(total).toBe(DOCS_INDEX.counts.headings);
     });
@@ -219,7 +219,132 @@ describe('⛓ the links the render emits', () => {
                 checked += 1;
             }
         }
-        expect(checked).toBe(220);
+        // ⛓ 220 → 221: MAZE SLICE S2b's one new sibling-doc link in
+        //   `loop-recording.md`; 221 → 223: SLICE R-b's mutual pair between
+        //   `loop-recording.md` and `maze.md`; 223 → 225: APWORLD EDITOR HUB
+        //   H4c's two pointers at `docs/json/modules/apworldEditor.md` from
+        //   `maze.md` and `architecture.md`; 225 → 227: LOOP COSTS L5's pair
+        //   for the omsi Start/Pause rule — `gotchas.md` → `omsi.md`, and
+        //   `omsi.md`'s held-boundary § → its own stopped-gate §
+        //   (see `docLinks.test.js`'s census); 228 → 230: PRESET SIDECARS G0's
+        //   pointers from `jta.md` and `omsi.md` at the registry's region-geometry §;
+        //   230 → 233: PRESET SIDECARS G1's three more at that same § — from
+        //   `bounce.md`, `runner.md` and `stepped-pipeline.md`; 233 → 234: PROCGEN
+        //   PIPELINE PRESETS P1's README index row for `pipeline-presets.md`;
+        //   234 → 236: SEEDLING IN THE PIPELINE T1's mutual pair between the
+        //   registry's content-sources § and `flash.md`'s content-source §;
+        //   236 → 237: SEEDLING IN THE PIPELINE T2b's `flash.md` → `maze.md`
+        //   § Panel and runtime (the maze side of a return); 237 → 239: SEEDLING IN
+        //   THE PIPELINE T3's mutual pair between `sphere-growth.md` § Seedling as a
+        //   leaf and `flash.md` § As a sphere-growth leaf; 239 → 241: SEEDLING
+        //   GENERATED LEVELS G1's two registry pointers at `flash.md` § Generated
+        //   rooms; 241 → 243: G3's `flash.md` → `pipeline-presets.md` and
+        //   `sphere-growth.md` → `flash.md` § Generated rooms; 243 → 244: G4's
+        //   `sphere-growth.md` → `flash.md` § Host-enforced gates (G4); 244 → 245:
+        //   G5's `sphere-growth.md` → `flash.md` § The re-roll, in every case (G5);
+        //   245 → 250: G6's two `sphere-growth.md` → `flash.md` links and three
+        //   inside `flash.md` to and from § Host-enforced gates: real rooms (G6).
+        //   250 → 253: G7's three inside `flash.md` to § The atlas arm (G7)
+        //   (`sphere-growth.md`'s link to `flash.md` retargeted, not added);
+        //   253 → 254: seedling substrate S1's `flash.md` → `seedling-bot.md`
+        //   § Seedling substrate S1; 254 → 237: the procgen docs cleanup's
+        //   present-state rewrite of twelve docs (see docLinks.test.js); 237 → 291:
+        //   pass 3's split of architecture.md and maze.md into five documents;
+        //   291 → 293: the build log split out of seedling-bot.md; 293 → 300:
+        //   seedling-bot.md's present-state rewrite; 300 → 301: substrate chart S2's
+        //   `substrate-registry.md` → `../../features/procgen-substrates.md`; 301 → 302:
+        //   seedling swim S2 D1's `pipelineConfigFromParams` row → flash.md; 302 → 303:
+        //   C2's `maze.md` room-size paragraph → substrate-registry.md; 303 → 304:
+        //   G9's substrate-registry.md capacity section → flash.md § Declarations (G9);
+        //   304 → 305: engine-prep A1's README index row for seedling-constants.md; 305 → 312: concept library
+        //   T0's `concepts.md` (its README index row, five sibling links, one same-doc).
+        //   312 → 313: engine prep B1's README index row → tape-envelope.md.
+        //   313 → 314: C1's README index row for seedling-solver-surface.md.
+        //   314 → 315: concept library T2's `conceptRealisations` row in substrate-registry.md → concepts.md;
+        //   315 → 318: T2's text-adventure.md ⇄ concepts.md pair and text-adventure.md's same-doc § Prose link;
+        //   318 → 319: T1's maze.md § Concept gates → concepts.md;
+        //   319 → 320: T0b's concepts.md § Selection → § The two halves (same-doc);
+        //   320 → 322: T4's two pipeline-presets.md → concepts.md § The trial world links;
+        //   322 → 324: P3's seedling-solver-surface.md § Which blocks the solver models ⇄ concepts.md § Behaviour pair.
+        //   324 → 325: swim U8's seedling-bot.md → flash.md § The element defaults by biome.
+        //   325 → 327: Seedling JS J2's substrate-registry.md + playback-and-debugging.md → flash.md § The playback bot.
+        //   327 → 329: solver-walk S1's flash.md § The solver mode → seedling-bot.md + playback-and-debugging.md → it.
+        //   329 → 330: solver-walk W2's playback-and-debugging.md → flash.md § Wasm playback.
+        //   330 → 337: bulletml N3's noiz2sa.md (README index row, five sibling links) + its registry annotation.
+        //   337 → 339: bulletml N3b's playClock registry row + noiz2sa.md → loop-recording.md § The play clock.
+        //   339 → 341: N3b fix 2's flash.md play-clock row + noiz2sa.md's play-again line → flash.md.
+        //   341 → 344: bulletml N4's three loop-recording.md → noiz2sa.md links (training, game time, the bot).
+        //   344 → 347: bulletml N4b/N4c — flash.md's host-state row → noiz2sa.md, two noiz2sa.md links to its own § Loop mode.
+        //   347 → 354: bulletml N5 — two links to noiz2sa.md § Pricing, two to ../modules/loopsCostDebugger.md, three same-doc in noiz2sa.md.
+        //   354 → 356: persistence — flash.md ↔ seedling-bot.md (the botStart reuse path).
+        //   356 → 358: hammer-phase D1 — the README row for seedling-solve-progress.md and seedling-bot.md's link to it
+        //   358 → 359: SOLVE PROGRESS (JS half) — flash.md's "Solve progress" bullet → seedling-solve-progress.md §7
+        //   359 → 360: JtA zone locations — substrate-registry.md → jta.md.
+        //   360 → 362: spiral victory — architecture.md and substrate-registry.md → stepped-pipeline.md § The item layer.
+        //   362 → 364: Noiz2sa measured final span — noiz2sa.md § Pricing → the cloud measurement report, twice.
+        //   364 → 366: generic `flash` entry removed — architecture.md's substrate table → noiz2sa.md, flash.md.
+        //   366 → 367: shared level worlds — maze.md's persistence bullet → its own § Shared level worlds.
+        //   367 → 377: cloudberry substrate — the new cloudberry.md's eight sibling/README links and two same-doc ones.
+        //   377 → 381: cloudberry P2b — two links into cloudberry.md § Build-time generation, two same-doc ones.
+        //   381 → 387: cloudberry P3b — cloudberry.md § Loop mode ↔ loop-recording.md (3 doc) + its own 3 same-doc.
+        //   387 → 389: cloudberry P4a — cloudberry.md → flash.md § The __swfBridge contract (1 doc), net +1 same-doc.
+        //   389 → 383: cloudberry P4b — runner deleted: its README row and every link into runner.md gone, the
+        //              pointers that named it re-aimed (net −6 doc).
+        //   383 → 384: cloudberry P4c — cloudberry.md § Items → its own § Fill slack for tiny worlds (1 same-doc).
+        //   384 → 385: cloudberry P5a — cloudberry.md § Items' Double Jump note → its own § Generating it (1 same-doc).
+        //   385 → 387: keygate colours — substrate-registry.md § Build-time — item introduction → sphere-growth.md and
+        //              → flash.md § Declarations (G9) (2 doc).
+        //   387 → 388: cloudberry P5c — cloudberry.md § Generating it → modules/apworldEditor.md (1 repo).
+        //   388 → 389: goal-chest pipeline — substrate-registry.md § Build-time — goal containers → flash.md
+        //              § Declarations (G9) (1 doc).
+        //   389 → 390: cloudberry P5d — cloudberry.md § the back exit → modules/apworldEditor.md (1 repo).
+        //   390 → 396: cloudberry P7a — the status strip: cloudberry.md ↔ flash.md (3 doc), and 3 same-doc.
+        //   396 → 397: content sets C2 — substrate-registry.md's `contentRoles` paragraph → concepts.md § Content roles (1 doc).
+        //   397 → 399: content sets C3 — concepts.md § A world's content stack ↔ substrate-registry.md's
+        //   `defaultContentPack` paragraph (2 doc).
+        //   399 → 402: content sets R1 — concepts.md (role sentence) → text-adventure.md § Content roles, that §
+        //   → concepts.md § Content roles (2 doc), and text-adventure.md's realisations → its own § (1 same-doc).
+        //   402 → 404: content sets R2 — concepts.md (the maze's realisations) → maze.md § Content roles, that §
+        //   → concepts.md § Content roles (2 doc).
+        //   404 → 407: maze editor tools B2 — maze-lab.md § The edit tools ↔ editing-core.md (2 doc), and
+        //   maze-lab.md's `edit` row → that § (1 same-doc).
+        //   407 → 409: content sets R2b — concepts.md § A world's content stack and maze-lab.md's `tileArt` row →
+        //   maze.md § Tile art from a content pack (2 doc).
+        //   409 → 410: content sets R2b part 2 — maze.md § Tile art → frontend/modules/artLibrary/README.md § Shapes (1 repo).
+        //   410 → 412: content sets R3 — pipeline-presets.md → concepts.md § The theme trial world and § Selecting a
+        //   content set (2 doc).
+        //   412 → 414: content sets R4 — concepts.md § The theme trial world → maze.md § Tile art (1 doc), and that §
+        //   → frontend/packs/meta/art/manifest.json, the worked example (1 repo).
+        //   412 → 413: hammer PANEL-ROUTE — seedling-bot.md's solve-progress line → seedling-solve-progress.md § 7 (1 doc).
+        //   415 → 416: content sets S1 — text-adventure.md's `things` field → its own § Things that are not AP checks (1 same-doc).
+        //   416 → 418: content sets S2 — maze.md § Things ⇄ concepts.md § Content roles (2 doc).
+        //   416 → 419: region-map step 3a — region-layout.md (its index row, its registry link, the registry's row to it)
+        //   421 → 428: ActionNodes AN-1 — action-nodes.md (its index row, 5 links out, the registry's annotation row to it)
+        //   428 → 429: content packs PL-1 — concepts.md § Content roles → its own § What exists, the numbers and the bindings (1 same-doc).
+        //   429 → 430: content packs PL-2 — concepts.md § The resolver, the fill rules and the gap report → action-nodes.md (1 doc).
+        //   430 → 435: ActionNodes AN-2 — action-nodes.md § The runtime (2 same-doc links to it), its link to
+        //   loop-recording.md § The start gate and back, and the registry's `loopSupport.actionGate` row → it (3 doc).
+        //   435 → 437: ActionNodes AN-1b — the registry's `fillRules` row → concepts.md and its `strictQueueActions` row →
+        //   action-nodes.md § No explore (2 doc).
+        //   437 → 440: ActionNodes AN-3a — the registry's `loopBot` row → action-nodes.md § The bot planner, that § ⇄
+        //   playback-and-debugging.md § The playback bot (3 doc).
+        //   440 → 446: rule-table-doc-command — seedling-derived-rules.md: its index row, 2 links out, its
+        //   § Staleness self-link, and maze.md's and pipeline-presets.md's links to it (5 doc, 1 same-doc).
+        //   446 → 448: ActionNodes AN-3b — action-nodes.md's opening paragraph → its own § The node states and the node
+        //   card and § The bot planner (2 same-doc).
+        //   448 → 450: content sets GEN-1 — maze.md → its own § Region biomes, and substrate-registry.md's
+        //   `regionBiomeOf` row → it (1 same-doc, 1 doc).
+        //   450 → 452: document library B3 — editing-core.md ↔ seedling-editor.md § Saving to the library (2 doc).
+        //   452 → 453: ActionNodes AN-OMSI-2 — action-nodes.md → its own § The omsi town (1 same-doc).
+        //   453 → 456: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
+        //   456 → 459: AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+        //   459 → 462: document library B5 — editing-core.md § The app reads the library (1 doc in, 2 same-doc).
+        //   459 → 461: AN-MYST-2 (2026-11-28): action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
+        //   465 → 466: AN-REC-3 (2026-12-03): mystery.md's `record` bullet → action-nodes.md#the-mystery-link (1 doc).
+        //   466 → 468: loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (2 doc).
+        //   468 → 469: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
+        //   469 → 471: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc), and that section → § Selection (1 same-doc).
+        expect(checked).toBe(471);
     });
 
     it('tags each link with the kind that produced it', () => {
@@ -290,13 +415,13 @@ describe('⛓ the constructs the corpus is actually made of', () => {
      * ⚖ **THE PLACEHOLDER CENSUS, AND WHY IT IS ZERO.** A real renderer eats
      * `<a placeholder>` the way GitHub does. P4's first scan said the corpus
      * had none, using a regex that only matched single-word tags — and it was
-     * wrong: `seedling-bot.md` writes `<repo-relative json>` three times. They
+     * wrong: `seedling-bot-log.md` writes `<repo-relative json>` three times. They
      * survive because all three are inside INDENTED code blocks, which the
      * first scan also did not strip. The number is the same; the reason is
      * not, and only rendering the documents says which.
      */
     it('⚖ no prose text is EATEN as a tag — the 3 placeholders are inside code', () => {
-        const html = RENDERS.get('seedling-bot.md').html;
+        const html = RENDERS.get('seedling-bot-log.md').html;
         for (const p of ['&lt;repo-relative json&gt;', '&lt;a generate-seedling-level payload&gt;']) {
             expect(html, `${p} was swallowed`).toContain(p);
         }
@@ -327,7 +452,9 @@ describe('⛓ the biggest document — the one the budget is about', () => {
      * silently, and a test NAME is a label. The counts live in the `expect`s,
      * which are the only place that can red.
      */
-    it('seedling-bot.md renders its headings and its slugs are unique', () => {
+    // ⛓ The procgen docs cleanup moved the build log out of seedling-bot.md
+    //   into seedling-bot-log.md; this block follows the biggest document.
+    it('seedling-bot-log.md renders its headings and its slugs are unique', () => {
         // ⚠ 405 → 407: R9 slice 2's own § plus the ⛓ line under the R5
         // director's §, which is where the sequence's LINEAGE belongs.
         // ⚠ 402 → 405: SEEDLING BOT R9 slice 1's § *R9 — the solver rung, opened
@@ -393,20 +520,20 @@ describe('⛓ the biggest document — the one the budget is about', () => {
         // ⛓⛓⛓ **NO FURTHER RE-PINS: THE VALUE IS READ FROM THE REFERENCE**
         //   (R9 slice 12e) — the same staleness claim as the corpus total, one
         //   document narrower. The ledger above stays as history.
-        const want = DOCS_INDEX.docs.find((d) => d.file === 'seedling-bot.md').headings;
-        const ids = idsOf(RENDERS.get('seedling-bot.md').html);
+        const want = DOCS_INDEX.docs.find((d) => d.file === 'seedling-bot-log.md').headings;
+        const ids = idsOf(RENDERS.get('seedling-bot-log.md').html);
         expect(ids).toHaveLength(want);
         expect(new Set(ids).size).toBe(want);
         expect(ids.filter((i) => i !== ghSlug(i))).toEqual([]);
     });
 
     it('prints what it costs to render, so a page budget is not a guess', () => {
-        const md = read('seedling-bot.md');
+        const md = read('seedling-bot-log.md');
         const t0 = performance.now();
-        renderDoc(md, { doc: 'seedling-bot.md', siteRoot: '' });
+        renderDoc(md, { doc: 'seedling-bot-log.md', siteRoot: '' });
         const ms = performance.now() - t0;
         // eslint-disable-next-line no-console
-        console.log(`seedling-bot.md: ${md.length} bytes, ${md.split('\n').length} lines `
+        console.log(`seedling-bot-log.md: ${md.length} bytes, ${md.split('\n').length} lines `
             + `→ ${ms.toFixed(0)}ms in node`);
         expect(ms).toBeLessThan(10000);
     });

@@ -3,7 +3,7 @@
  * probe-seedling-r7-l6-bait — CAN L6 BE CROSSED AT ALL, AND BY WHOM? R7
  * slice 6e.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §18.6 (the USER's own
+ * Brief: the R7 kickoff §18.6 (the USER's own
  * route for L6, supplied from play) and §4 slice 6. Chain data:
  * `frontend/modules/seedlingDemo/playthroughWalk.js`, chain `act2-to-l8`.
  *
@@ -92,7 +92,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-r7-l6-bait.mjs', kind: 'windows' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
@@ -300,7 +300,7 @@ for (const arm of ARMS) {
  * ⛔ THE COMPARISON IS OFFSET BY ONE ON PURPOSE. The driver pushes an
  * observation for tick 0 BEFORE dispatching any input, so the game's stream
  * is `tick_count + 1` long and `game[i + 1]` is the state after the model's
- * `i`th `advance` — the same alignment `verify-seedling-bot-differential`
+ * `i`th `advance` — the same alignment `check-seedling-bot-differential`
  * uses. Comparing index for index would report every tick as divergent and
  * the LAST one as agreeing, which is exactly what it did the first time.
  */

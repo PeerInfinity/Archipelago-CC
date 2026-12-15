@@ -26,19 +26,20 @@ import { getGameStateSingleton } from '../gameState/singleton.js';
 import { PlaybackProxy } from '../textAdventureSubstrateWrapper/playbackProxy.js';
 import { getEngine } from '../jtaQueueEngine/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 export const moduleInfo = {
     name: 'jtaSubstrateWrapper',
-    title: 'JtA (substrate wrapper)',
+    title: 'JtA Substrate',
     componentType: 'jtaSubstrateWrapperPanel',
     icon: '⚔️',
     column: 3,
-    description:
-        'Journey to Ascension hosted in an iframe as a loop-mode '
-        + 'substrate. v1: one AP region = one JtA zone; the player '
-        + 'works the zone\'s tasks and the substrate dispatches region '
-        + 'transitions on Travel-task completion or exit-choice tasks.',
+    category: 'Procgen Substrate Panels',
+    description: 'Plays Journey to Ascension with each region as one zone: work its tasks, then travel or take an exit task.',
     requires: ['stateManager', 'gameState', 'iframeAdapter'],
+    storage: [
+        { prefix: 'incrementalGameSave_substrate', kind: STORAGE_KINDS.state, label: 'Journey to Ascension in-app (substrate) slots, one per dataset' },
+    ],
 };
 
 const INITIAL_STATE_EVENT = 'jtaSubstrateWrapper:initialState';
@@ -289,7 +290,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('jta:loadRegion', () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel', ensure: false });
     });
 
     // Stash each per-visit fine recording the bridge slices, for the loops

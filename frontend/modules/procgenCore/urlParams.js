@@ -1,8 +1,8 @@
 /**
  * procgenCore/urlParams — **THE URL GRAMMAR BOTH LAB PAGES SPEAK.**
  *
- * CONSTRUCTIVE-MODE arc, slice 3 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.4, and ⚖ open question 7). The rule the kickoff set was
+ * CONSTRUCTIVE-MODE arc, slice 3 (the constructive-mode kickoff
+ * §3.4, and ⚖ open question 7). The rule the kickoff set was
  * conditional and it was MEASURED before it was obeyed: *"a shared
  * `procgenCore/urlParams.js` ONLY if the two readers/writers would otherwise be
  * copies … if >70% is grammar-generic, lift the generic part."*
@@ -76,6 +76,7 @@ import {
     DEFAULT_ELEMENTS, formatElementSpec, normalizeElementSpec, parseElementSpec,
 } from './elementSpec.js';
 import { DEFAULT_BOUNDS, KEEP_POLICY } from './levelGenerator.js';
+import { describeDomain, enumerableValues, valueInDomain } from './templateContract.js';
 import {
     DEFAULT_SKELETON_KIND, formatSkeleton, normalizeSkeleton, parseSkeleton,
 } from './skeletonKinds.js';
@@ -178,8 +179,8 @@ export const URL_PARAM_REFUSALS = Object.freeze([
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W3 — **`?room=`, THE ONE READER BOTH PAGES SHARE.**
  *
- * The room-editor contract's middle move (`NewDocs/plans/editor-integration.md`
- * §3.2): a host hands a lab page a SET DOCUMENT over `procgenLab:load` and then
+ * The room-editor contract's middle move (the editor-integration plan
+ *§3.2): a host hands a lab page a SET DOCUMENT over `procgenLab:load` and then
  * asks for room *n* of it over `procgenLab:navigate`. Both pages spell the
  * parameter the same way and both refuse the same values — ⛔ which is why the
  * PARSE lives here and not on either page: two copies of *"is this a room
@@ -737,8 +738,9 @@ export function readElements(q) {
  * ⛔ **ON THE MAZE, ABSENT ≡ `none`. ON SEEDLING IT IS NOT.** Arc-2 ruling 5
  * made `?elements=` absent mean *the machinery does not run*, which on the maze
  * IS the default. Arc-3 slice 4c gave Seedling a BIOME-DEPENDENT default
- * (`defaultElementsFor(items)` — `guard+blockpocket+chamber;w=2;h=3`, plus
- * `killgate` post-sword), resolved in the SEAM, and the seam distinguishes `undefined`
+ * (`defaultElementsFor(items)` — `guard+blockpocket+chamber;w=2;h=3`, plus the
+ * heads each later boot lets certify since swim U8's ⚖ Q13 fold), resolved in
+ * the SEAM, and the seam distinguishes `undefined`
  * (*nobody said* ⇒ the biome default) from an explicit `{name:'none'}` (a
  * CHOICE, honoured). A page that could only hand it `readElements`' answer
  * could never ask for the default at all — it would spell `none` on every
@@ -1091,12 +1093,13 @@ export function parseDirective(text, palette) {
                     + 'A silently ignored parameter is a link that names one instance and '
                     + 'builds another.');
             }
-            const hit = p.domain.find((v) => String(v) === valueText);
+            // ⛓ P2: a template parameter is drawable (`defineTemplate` asked), so it enumerates.
+            const hit = enumerableValues(p).find((v) => String(v) === valueText);
             if (hit === undefined) {
                 fail('the-value-is-outside-the-declared-domain',
                     `urlParams: template "${name}" parameter "${key}" was given `
                     + `${JSON.stringify(valueText)}, which is not in its declared domain `
-                    + `[${p.domain.join(', ')}]. Every value in a domain is one a sweep `
+                    + `${describeDomain(p)}. Every value in a domain is one a sweep `
                     + 'measured; a value outside it is one nobody has adjudicated.');
             }
             if (Object.prototype.hasOwnProperty.call(params, key)) {
@@ -1206,11 +1209,11 @@ export function formatDirectives(directives, palette) {
                     + 'the same address, and the pin union cannot tell two instances of one '
                     + 'template apart.');
             }
-            if (!p.domain.includes(v)) {
+            if (!valueInDomain(p, v)) {
                 fail('cannot-write-a-value-outside-the-domain',
                     `urlParams: the directive for "${d.template}" gives "${p.key}" the `
                     + `value ${JSON.stringify(v)}, which is outside its declared domain `
-                    + `[${p.domain.join(', ')}].`);
+                    + `${describeDomain(p)}.`);
             }
             return `${p.key}=${v}`;
         }).join(',');

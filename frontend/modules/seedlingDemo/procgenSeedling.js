@@ -47,7 +47,9 @@
 import { TILE_SIZE, tagOf } from './levelWorld.js';
 import {
     FILL_DENSE, FILL_SHELL, ProcgenLevelError, SINGLE_SCREEN_TILES, assertRoomSize, bootAtTile,
-    emptyLevel, fillByName, hasTile, oelAtTile, shellOf, terrainAt, withEntities, withTerrain,
+    emptyLevel, fillByName, floodTerrainsFor, hasTile, oelAtTile, recordOwesSoundPin, shellOf, terrainAt,
+    withEntities,
+    withTerrain,
 } from './procgenLevel.js';
 import {
     DEFAULT_BUDGET, VERDICT, assertBudget, bootStaging, collectGoal, solve,
@@ -97,7 +99,7 @@ import { makeLedger, paintable, phaseRow } from './procgenLedger.js';
 import {
     DEFAULT_ELEMENTS, ELEMENT_TABLE, NONE as ELEMENTS_NONE, drawElementHead, formatElementSpec,
     formatParamValue, isElementList, isParamSubset, namedParams, normalizeElementSpec,
-    paramSubset, resolveElementSpec, resolveRequireDirective,
+    paramSubset, resolveElementSpec, resolveRequireDirective, strategyOfRequire,
 } from '../procgenCore/elementSpec.js';
 /**
  * ⛓ THE REQUIREMENTS DIFFERENTIAL — arc 3, slice 4d. ⛔ ONE implementation,
@@ -112,7 +114,7 @@ import {
     vestibuleCellsAround,
 } from './procgenSeedlingElements.js';
 import {
-    PHASE_ON_CONNECTOR, PHASE_PRE_CARVE, guardIdsFor,
+    LAW_NONE, PHASE_ON_CONNECTOR, PHASE_PRE_CARVE, guardIdsFor,
 } from '../procgenCore/elements.js';
 /**
  * ⛓⛓ PROCGEN ELEMENTS arc 3, slice 5b (D3) — **THE OFFERED CANDIDATE SET, FROM
@@ -128,6 +130,7 @@ import {
  * construct's own law calls rather than re-derived. Corrected here, in the file.
  */
 import { doorCandidates } from '../procgenCore/elements/roomDoor.js';
+import { stancePocket } from '../procgenCore/elements/chestDoor.js';
 import {
     DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, assertKind, carveSkeleton, formatSkeleton,
     kindsOffered, normalizeSkeleton, paramSchemaFor, parseSkeleton,
@@ -202,7 +205,13 @@ export const SEEDLING_AREA_REFUSALS = Object.freeze([
     'the-level-flood-disagrees-with-the-partition',
     'the-partition-yields-one-area-or-fewer',
     'the-skeleton-does-not-solve-with-the-element',
+    /** ⛓ concept library F1 (D4) — the ROAMING ENEMY's certification refusal:
+     *  the solver REFUSED the room with the body in it, in its own words. */
+    'the-solver-cannot-cross-the-roaming-body',
     'the-tag-budget-is-exceeded',
+    /** ⛓ seedling gen B3 — the GOAL CHEST's two (`GOAL_CHEST_REFUSALS`, the same names). */
+    'the-goal-chest-has-no-stance-pocket',
+    'the-goal-chest-pocket-is-not-legal',
 ]);
 
 /**
@@ -533,6 +542,32 @@ export function doorLawRefusal({
 }
 
 /**
+ * ⛓⛓ seedling gen B1 — **THE `none` LAW AT THE ON-CONNECTOR COMMIT** (the loot
+ * chest). The door law's clause 1 with its answer REQUIRED the other way round,
+ * and its clause 2 unchanged: with the door cell(s) walled the GOAL is still
+ * reachable from the START, and so is every clearer. ⛔ No length clause: walling
+ * a cell can never shorten a walk, and the element is off the main path by
+ * construction, so the main path itself is unmoved.
+ */
+export function openLawRefusal({ width, height, walkableFor, start, goal, doorKeys, clearerKeys, name }) {
+    const doorList = [...doorKeys].map((k) => `(${k})`).join(' ');
+    const reach = reachableFrom(width, height, walkableFor(doorKeys), start);
+    if (!reach.has(`${goal.x},${goal.y}`)) {
+        return `${name} stands at ${doorList}, and with it solid the GOAL (${goal.x},${goal.y}) is `
+            + `UNREACHABLE from the START (${start.x},${start.y}). ⛔ A \`none\`-law element gates `
+            + 'nothing — one that cuts the room is a door, and a door is the door law\'s to adjudicate.';
+    }
+    for (const key of clearerKeys) {
+        if (!reach.has(key)) {
+            return `${name} stands at ${doorList}, and with it solid its CLEARER (${key}) is `
+                + `unreachable from the START (${start.x},${start.y}): the cell it is opened from `
+                + 'is behind the thing it opens.';
+        }
+    }
+    return null;
+}
+
+/**
  * ⛓⛓⛓ **THE CARVE RULE — ONE RULE, TWO CLAUSES** (arc 3, slice 2, D3), at
  * module scope for the same reason the door law is: arc-3 slice 4a's
  * `on-connector` elements CARVE (the kill gate's pocket, the block pocket's
@@ -652,6 +687,57 @@ export const SEEDLING_DEFAULTS = Object.freeze({
     goalTag: '0',
     start: Object.freeze({ tx: 1, ty: 1 }),
 });
+
+/**
+ * ⛓⛓⛓ **THE CERTIFICATION GOAL WHEN THE RECORD HOLDS A ROAMING BODY** —
+ * concept library F1, D4. ⛔ `torchpickup` shows TEXT, and `levelRun` throws on
+ * any tick where a live spinner and a DIALOGUED ceremony coexist (*"level 900
+ * holds live spinners AND a DIALOGUED ceremony (torch) is running"*) — measured
+ * at F1 W0 on the census's own room: the torch THREW at ticks 222 (pre-sword)
+ * and 225/126 (post-sword) where the SAME rooms with `totempart` SOLVED
+ * certified. An arena never met it because its bodies are DEAD before the
+ * player reaches the goal (the kill lock is on the way); a roaming body is not.
+ *
+ * `totempart` is `PICKUP_CEREMONY`'s own textless row (`dialogue.js`): PHASE A
+ * only, 150 frames, no NPC. ⛓ Its side effect is `BossTotemPart.removed()`
+ * writing `Player.hasTotemPartSet` instead of an item flag — nothing the
+ * palette, the boot items or a pin reads (`bosskey` is the other textless row
+ * and is textless only for `keyType != 0`, a condition this binding would have
+ * to spell; the totem part is textless unconditionally, so it is the one).
+ *
+ * ⛔ ONLY A LEVEL WHOSE COMMITTED RECORD HOLDS A ROAMING BODY swaps; every other
+ * level keeps `SEEDLING_DEFAULTS.goalClass` byte for byte. In a pipeline room
+ * the goal pickup is replaced by AP location 0 anyway (`seedlingGenRoom.js`),
+ * which matches by POSITION, not by class.
+ */
+export const ROAMING_GOAL_CLASS = 'totempart';
+
+/**
+ * ⛓⛓⛓ **THE GOAL CHEST** (seedling gen content B3; ⚖ the user 2026-11-01: *"(e) Loot/goal chests"*).
+ * `defaults.goalClass: 'chest'` makes the room's certified target a CHEST: the goal is the one goal entity, a
+ * `chest {tag: goalTag}`, and the solver's `collect-placement` picks its `chest` verb there
+ * (`solverBot.resolveCollectStrategy`); the certificate reads the chest record
+ * (`procgenOracle.certifyCollects`' chest arm, seedling-js-chest-goal-collect). OPT-IN: the default class is
+ * still `torchpickup`, and nothing below runs for it.
+ *
+ * ⛓ A chest opens from the one-pixel line BELOW it (`Chest.update`; the solver's `chestStanceBand` searches
+ * downward only), so a goal chest owes a STANCE — the cell under it, floor, reached from the start without
+ * crossing the chest:
+ *   · the goal pick excludes the bottom interior row (whose stance would be the border ring) — still ONE
+ *     `pick`, over a shorter list, so only an opted-in room moves;
+ *   · after the carve, a stance that is wall (or cut off) gets the chest door's own POCKET
+ *     (`chestDoor.stancePocket`, at most `CHEST_POCKET_MAX` carved cells), asked of the binding's carve law
+ *     with the chest read as wall;
+ *   · a room that can give it no stance REFUSES the goal chest BY NAME (`GOAL_CHEST_REFUSALS`) and keeps the
+ *     default class — an element's own rule (*a refused gadget leaves an ordinary level, labelled*), on
+ *     `model.goalChest.refused`.
+ * ⛓ A roaming body does NOT swap a goal chest for `ROAMING_GOAL_CLASS`: that swap exists because the torch
+ * shows TEXT, and a chest's seal piece has no `PICKUP_CEREMONY` row.
+ */
+export const GOAL_CHEST_CLASS = 'chest';
+export const GOAL_CHEST_REFUSALS = Object.freeze([
+    'the-goal-chest-has-no-stance-pocket', 'the-goal-chest-pocket-is-not-legal',
+]);
 
 /**
  * ⛓⛓⛓ THE PLACEMENT'S OWN ACTIVATOR GROUP, DERIVED FROM ITS ANCHOR.
@@ -824,8 +910,12 @@ export function seedlingModel({
     seed, defaults = SEEDLING_DEFAULTS, skeleton: skeletonSpec = DEFAULT_SKELETON,
     elements: elementSpec = DEFAULT_ELEMENTS, areas: areaSpec = DEFAULT_AREAS,
     dropElement = false, ledger: recordLedger = true,
+    /** ⛓ seedling-gen-terrains (C3) — the terrains the floods walk (`procgenLevel.floodTerrainsFor`);
+     *  the seam passes its boot's. A caller with no boot gets the item-free set. */
+    floodTerrains = floodTerrainsFor(null),
 } = {}) {
     const d = { ...SEEDLING_DEFAULTS, ...defaults };
+    const floodWalks = new Set(floodTerrains);
     /**
      * ⛓⛓⛓ **THE ROOM CONTRACT'S SIZE, ADJUDICATED ONCE** (arc 5, slice 1;
      * ⚖ ruling 1). ⛔ Size is a CONSTANT INPUT and not a draw — it is read here,
@@ -905,8 +995,11 @@ export function seedlingModel({
      * ⚠ **IT MOVES EVERY COMMITTED PAIR**, and that is the point of bundling it
      * with the retirement: one re-record, not two (⚖ review §4 item 2).
      */
+    const goalChestAsked = d.goalClass === GOAL_CHEST_CLASS;
     const goalCandidates = interiorCells(blank)
         .filter((c) => !(c.tx === d.start.tx && c.ty === d.start.ty))
+        /** ⛓ B3 — a goal chest's stance (the row below) must be interior; inert for every other class. */
+        .filter((c) => !goalChestAsked || c.ty <= d.height - 3)
         .filter((c) => Math.abs(c.tx - d.start.tx) + Math.abs(c.ty - d.start.ty)
             >= GOAL_MIN_FROM_START);
     if (goalCandidates.length === 0) {
@@ -925,7 +1018,10 @@ export function seedlingModel({
     ]);
     /** ⛓ THE GOAL ENTITY, built once — the row below records it as the level's
      *  first entity and `skeleton()` writes the identical object. */
-    const goalEntity = { type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag } };
+    let goalEntity = { type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag } };
+    /** ⛓ F1 (D4) — the goal's CLASS, `d.goalClass` unless the committed record
+     *  holds a roaming body (`ROAMING_GOAL_CLASS`). Every write below reads it. */
+    let goalClass = d.goalClass;
     ledger.phase('goal', {
         sentence: `the GOAL is (${goalCell.tx},${goalCell.ty}), ONE \`pick\` over the `
             + `${goalCandidates.length} interior cell(s) at Manhattan >= `
@@ -1104,7 +1200,7 @@ export function seedlingModel({
         const bits = new Uint8Array(record.width * record.height);
         for (let ty = 0; ty < record.height; ty += 1) {
             for (let tx = 0; tx < record.width; tx += 1) {
-                if (terrainAt(record, tx, ty) === 'ground') bits[tx + ty * record.width] = 1;
+                if (floodWalks.has(terrainAt(record, tx, ty))) bits[tx + ty * record.width] = 1;
             }
         }
         maskRecord = record;
@@ -1130,7 +1226,7 @@ export function seedlingModel({
             const key = `${x},${y}`;
             if (walled && walled.has(key)) return false;
             const p = painted.get(key);
-            return p === undefined ? bits[x + y * w] === 1 : p === 'ground';
+            return p === undefined ? bits[x + y * w] === 1 : floodWalks.has(p);
         };
     };
 
@@ -1439,6 +1535,68 @@ export function seedlingModel({
     const carved = skeletonKind === DEFAULT_SKELETON_KIND ? null : carveRoom();
     let base = carved ? carved.record : blank;
     /**
+     * ⛓⛓ B3 — **THE GOAL CHEST'S STANCE**, decided on the carved room and BEFORE the skeleton is frozen, so
+     * every element, template and solve sees the room with its stance. ⛔ Not entered for any other class, and
+     * it spends NO draw (the pocket is the shortest, found in `NB4` order).
+     */
+    let goalChest = null;
+    if (goalChestAsked) {
+        const floorAt = (x, y) => x >= 0 && y >= 0 && x < d.width && y < d.height
+            && terrainAt(base, x, y) === 'ground';
+        const isGoal = (x, y) => x === goalCell.tx && y === goalCell.ty;
+        const startSide = reachableFrom(d.width, d.height, (x, y) => floorAt(x, y) && !isGoal(x, y),
+            { x: d.start.tx, y: d.start.ty });
+        const stance = Object.freeze({ x: goalCell.tx, y: goalCell.ty + 1 });
+        let pocket = [];
+        let refused = null;
+        if (!(floorAt(stance.x, stance.y) && startSide.has(`${stance.x},${stance.y}`))) {
+            const room = { width: d.width, height: d.height };
+            const p = floorAt(stance.x, stance.y) ? null
+                : stancePocket(room, floorAt, { x: goalCell.tx, y: goalCell.ty }, stance, startSide);
+            if (!p) {
+                refused = { reason: 'the-goal-chest-has-no-stance-pocket',
+                    detail: `the goal chest at (${goalCell.tx},${goalCell.ty}) opens from (${stance.x},`
+                        + `${stance.y}), which the start does not reach without crossing the chest, and no `
+                        + 'pocket of at most 3 carved wall cells joins it to the start side. The level keeps '
+                        + `the default goal class \`${SEEDLING_DEFAULTS.goalClass}\`.` };
+            } else {
+                const keys = new Set(p.map((c) => `${c.x},${c.y}`));
+                const why = carveLawRefusal({
+                    width: d.width,
+                    height: d.height,
+                    carved: p,
+                    walkableAfter: (x, y) => !isGoal(x, y) && (keys.has(`${x},${y}`) || floorAt(x, y)),
+                    walkableBefore: floorAt,
+                    start: { x: d.start.tx, y: d.start.ty },
+                    goal: { x: goalCell.tx, y: goalCell.ty },
+                    name: 'the goal chest\'s stance pocket',
+                });
+                if (why) refused = { reason: 'the-goal-chest-pocket-is-not-legal', detail: why };
+                else pocket = p;
+            }
+        }
+        if (refused) {
+            goalClass = SEEDLING_DEFAULTS.goalClass;
+            goalEntity = { ...goalEntity, type: goalClass };
+        } else if (pocket.length > 0) {
+            base = withTerrain(base, pocket.map((c) => ({ tx: c.x, ty: c.y, terrain: 'ground' })));
+        }
+        goalChest = Object.freeze(refused
+            ? { placed: false, refused: Object.freeze(refused) }
+            : { placed: true, stance, pocket: Object.freeze(pocket.map((c) => Object.freeze({ ...c }))) });
+        ledger.phase('goal-chest', {
+            sentence: refused
+                ? `the GOAL CHEST REFUSED: ${refused.reason} — the goal stays \`${goalClass}\``
+                : `the GOAL is a CHEST, opened from (${stance.x},${stance.y})`
+                    + (pocket.length > 0 ? ` — a pocket of ${pocket.length} carved cell(s)` : ''),
+            draws: roomRng.draws,
+            record: base,
+            entities: [goalEntity],
+            refusal: refused,
+            data: { stance, pocket: pocket.length, refused: refused?.reason ?? null },
+        });
+    }
+    /**
      * ⛓ THE CARVE ROW. ⛔ Written for `empty` TOO, and the sentence says what
      * happened: `empty` is not "the `empty` backend", it is the open bordered
      * room this file has always built, and a ledger that skipped the row would
@@ -1589,8 +1747,13 @@ export function seedlingModel({
     if (elementPhase === PHASE_ON_CONNECTOR) {
         const entry = ELEMENT_TABLE[elementValues.name];
         const drawsBefore = roomRng.draws;
+        /** ⛓ strategy elements r2 — the KEY GATE's `type` is never DRAWN: omitted, it is its declared default
+         *  (the colour is the world's allocation, not the room stream's), so `keygate` spends ONE draw like its
+         *  peers. Read off the schema (`type`), as the guard's `turns` is above. */
+        const named = namedParams(elementHead, { elementOnly: true });
+        const typeParam = entry.element.params.find((pp) => pp.key === 'type');
         const concrete = entry.element.instantiate(roomRng,
-            namedParams(elementHead, { elementOnly: true }));
+            typeParam && named.type === undefined ? { ...named, type: typeParam.default } : named);
         const drawsAtConstruct = roomRng.draws;
         const site = { x: 1, y: 1, w: d.width - 2, h: d.height - 2, room: probeWithStash() };
         doorLawStash = recordLedger ? [] : null;
@@ -1746,6 +1909,12 @@ export function seedlingModel({
             groundAt: (x, y) => terrainAt(base, x, y) === 'ground',
             site: elementPlan.site, placement: elementPlan.placement,
             start: d.start, goal: goalCell,
+            /** ⛓ F1 (D4) — read off the element's DECLARED law: a `none` law
+             *  (the roaming enemy) gets no kill lock. */
+            killLock: elementPlan.concrete.law !== LAW_NONE,
+            /** ⛓ F1b — the element's DECLARED wish: both mouths opened and
+             *  joined (the roaming enemy alone). */
+            through: elementPlan.concrete.through,
         });
         if (out.refused) {
             elementInfo = Object.freeze({
@@ -1772,8 +1941,17 @@ export function seedlingModel({
         } else {
             const p = out.placed;
             base = withTerrain(base, p.painted);
+            /**
+             * ⛓⛓ F1 (D4) — **THE TEXTLESS GOAL, DECIDED BY WHAT WAS COMMITTED**:
+             * bodies and no kill lock. ⛔ Decided HERE, on the committed
+             * placement, so a dropped or refused roam level keeps the torch.
+             */
+            if ((p.bodies?.length ?? 0) > 0 && p.killLockCell === null && goalClass !== GOAL_CHEST_CLASS) {
+                goalClass = ROAMING_GOAL_CLASS;
+                goalEntity = { ...goalEntity, type: goalClass };
+            }
             const withGoal = withEntities(base, [{
-                type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag },
+                type: goalClass, ...goalOel, attrs: { tag: d.goalTag },
             }]);
             const taken = [Number.parseInt(d.goalTag, 10)];
             const realised = seedlingElementEntities({
@@ -1801,6 +1979,8 @@ export function seedlingModel({
                 for (let x = rr.x; x < rr.x + rr.w; x += 1) elementCells.add(`${x},${y}`);
             }
             for (const c of p.tunnel) elementCells.add(`${c.x},${c.y}`);
+            /** ⛓ F1b — a through-room's EXIT tunnel is the route too. */
+            for (const c of (p.exitTunnel ?? [])) elementCells.add(`${c.x},${c.y}`);
             elementInfo = Object.freeze({
                 spec: elementSpecNorm,
                 ran: true,
@@ -1877,16 +2057,26 @@ export function seedlingModel({
             sentence: cp
                 ? `the COMPOSITE committed \`${cp.instance}\`: the reserved rectangle was `
                     + `re-walled, a ${cp.tunnel.length}-cell TUNNEL joined the entry mouth at `
-                    + `(${cp.entryMouth.x},${cp.entryMouth.y}), the exit mouth was SEALED, `
+                    + `(${cp.entryMouth.x},${cp.entryMouth.y}), `
+                    + (cp.through
+                        ? `a ${cp.exitTunnel.length}-cell TUNNEL joined the EXIT mouth at `
+                            + `(${cp.exitMouth.x},${cp.exitMouth.y}) — the route runs THROUGH `
+                            + 'the blob, which is a CUT of the level — '
+                        : 'the exit mouth was SEALED, ')
                     + (cp.flagCell
                         ? `the FLAG sits at (${cp.flagCell.x},${cp.flagCell.y}) and its LOCK on `
                             + `the main-path cut (${cp.flagLockCell.x},${cp.flagLockCell.y}). `
                         : `and it declared its ${cp.areaCells.length} floor cell(s) an AREA — `
                             + ((cp.bodies?.length ?? 0) === 0
                                 ? 'no door, no flag and no lock: it is SPACE. '
-                                : `${cp.bodies.length} body/bodies stand in it and their `
-                                    + 'death opens the KILL LOCK on the main-path cut '
-                                    + `(${cp.killLockCell.x},${cp.killLockCell.y}). `))
+                                /** ⛓ F1 (D4) — a roaming body has no lock to name. */
+                                : cp.killLockCell === null
+                                    ? `${cp.bodies.length} body/bodies ROAM in it and NOTHING `
+                                        + 'waits on their death — no lock, no tag; the goal '
+                                        + `is the textless \`${goalClass}\`. `
+                                    : `${cp.bodies.length} body/bodies stand in it and their `
+                                        + 'death opens the KILL LOCK on the main-path cut '
+                                        + `(${cp.killLockCell.x},${cp.killLockCell.y}). `))
                     + `The carve `
                     + `had written ${cp.carveOverwrote} of these cells differently. ⛔ NO draw.`
                 : `the COMPOSITE REFUSED: ${elementInfo.refused?.reason} — `
@@ -1897,6 +2087,7 @@ export function seedlingModel({
             refusal: elementInfo.ran ? null : elementInfo.refused,
             data: {
                 tunnel: cp?.tunnel.length ?? null,
+                ...(cp?.through ? { exitTunnel: cp.exitTunnel.length } : {}),
                 carveOverwrote: cp?.carveOverwrote ?? null,
                 entities: elementEntities.length,
                 dropped: dropElement,
@@ -1904,6 +2095,10 @@ export function seedlingModel({
             facts: cp ? [
                 paintable({ id: 'tunnel', label: `the ${cp.tunnel.length}-cell entry TUNNEL`,
                     kind: 'cells', cells: cp.tunnel }),
+                cp.through && paintable({ id: 'exit-tunnel',
+                    label: `the ${cp.exitTunnel.length}-cell EXIT tunnel — the through-room's `
+                        + 'way on to the goal',
+                    kind: 'cells', cells: cp.exitTunnel }),
                 paintable({ id: 'reserved-rect',
                     label: `the RESERVED rectangle — ${cp.site.w + 2}x${cp.site.h + 2} at `
                         + `(${cp.site.x - 1},${cp.site.y - 1}); pass 2 may not touch any of it`,
@@ -1928,7 +2123,14 @@ export function seedlingModel({
                 /** ⛓ arc 5, slice 4 — the ARENA's payload: where the bodies
                  *  stand and which cut their death opens. ⛔ Absent for a
                  *  chamber, whose `bodies` is empty. */
-                (cp.bodies?.length ?? 0) > 0 && paintable({ id: 'arena-bodies',
+                (cp.bodies?.length ?? 0) > 0 && cp.killLockCell === null && paintable({
+                    id: 'roaming-bodies',
+                    label: `the ${cp.bodies.length} ROAMING BODY/BODIES — no lock waits on `
+                        + 'their death; they are a danger on the route, not a gate across it',
+                    kind: 'outline',
+                    cells: cp.bodies.map((b) => ({ x: b.x, y: b.y })) }),
+                (cp.bodies?.length ?? 0) > 0 && cp.killLockCell !== null && paintable({
+                    id: 'arena-bodies',
                     label: `the ${cp.bodies.length} BODY/BODIES and the KILL LOCK their death `
                         + `opens — the lock is on a main-path CUT, with the arena's mouth on `
                         + 'the START\'s side of it',
@@ -2014,6 +2216,17 @@ export function seedlingModel({
                 askOpenHalf: true,
                 sets: doorSets,
             }),
+            /** ⛓ seedling gen B1 — the `none` law (the loot chest), asked only when the element declares it. */
+            openLaw: ({ paintedFor, doorKeys, clearerKeys }) => openLawRefusal({
+                width: d.width,
+                height: d.height,
+                walkableFor: paintedFor,
+                start: { x: d.start.tx, y: d.start.ty },
+                goal: { x: goalCell.tx, y: goalCell.ty },
+                doorKeys,
+                clearerKeys,
+                name: `the element "${onConnectorPlan.concrete.instance}"`,
+            }),
             carveLaw: ({ carved: cells, walkableAfter, walkableBefore }) => carveLawRefusal({
                 width: d.width,
                 height: d.height,
@@ -2044,17 +2257,29 @@ export function seedlingModel({
         } else {
             const p = out.placed;
             base = withTerrain(base, p.painted);
+            /** ⛓ Swim U3 (D3) — F1's TEXTLESS GOAL, one phase over: an
+             *  on-connector element that committed a lock-less BODY (the
+             *  corridor body) certifies against `ROAMING_GOAL_CLASS` too. */
+            if ((p.bodies?.length ?? 0) > 0 && p.killLockCell === null && goalClass !== GOAL_CHEST_CLASS) {
+                goalClass = ROAMING_GOAL_CLASS;
+                goalEntity = { ...goalEntity, type: goalClass };
+            }
             const withGoal = withEntities(base, [{
-                type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag },
+                type: goalClass, ...goalOel, attrs: { tag: d.goalTag },
             }]);
             const taken = [Number.parseInt(d.goalTag, 10)];
             const realised = seedlingOnConnectorEntities({
                 placed: p,
                 tagFor: (...more) => placementTagId(withGoal, [...taken, ...more]),
+                groupIdFor: (at) => placementGroupId(at, d.height),
             });
+            /** ⛓ Seedling gen A1 — a `rope`'s `<node>` rides through (OEL pixels,
+             *  the atlas's own spelling); absent on every other entity. */
             elementEntities = Object.freeze(realised.entities.map((e) => Object.freeze({
                 type: e.type, ...oelAtTile(e.tx, e.ty),
                 ...(e.attrs ? { attrs: Object.freeze({ ...e.attrs }) } : {}),
+                ...(e.nodes ? { nodes: Object.freeze(e.nodes
+                    .map((n) => Object.freeze(oelAtTile(n.tx, n.ty)))) } : {}),
             })));
             /** ⛔ THE OWNED CELLS ARE THE DOOR, ITS CLEARER, THE WALL AND THE
              *  CARVE — not a rectangle. This element has none, and reserving one
@@ -2444,7 +2669,7 @@ export function seedlingModel({
                  * answer, the reserved list is the declared one).
                  */
                 const recordSoFar = withEntities(base, [{
-                    type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag },
+                    type: goalClass, ...goalOel, attrs: { tag: d.goalTag },
                 }, ...elementEntities]);
                 const taken = [Number.parseInt(d.goalTag, 10)];
                 const takeTag = () => {
@@ -2829,8 +3054,19 @@ export function seedlingModel({
         }
     }
 
+    /**
+     * ⛓ F1 (D4) — THE ROAMING BODIES THE COMMITTED RECORD HOLDS: bodies with no
+     * kill lock. `[]` for every other level, including a roam level whose
+     * element was dropped or refused (then the record holds no body at all).
+     */
+    const roamingBodies = Object.freeze(elementInfo.ran
+        && (elementInfo.placed[0]?.bodies?.length ?? 0) > 0
+        && elementInfo.placed[0].killLockCell === null
+        ? elementInfo.placed[0].bodies.map((b) => Object.freeze({ x: b.x, y: b.y, id: b.id }))
+        : []);
+
     const skeleton = () => withEntities(base, [{
-        type: d.goalClass, ...goalOel, attrs: { tag: d.goalTag },
+        type: goalClass, ...goalOel, attrs: { tag: d.goalTag },
     }, ...elementEntities, ...areaEntities]);
 
     /**
@@ -2935,7 +3171,10 @@ export function seedlingModel({
         }
         return `(${tx},${ty}) belongs to the ELEMENT ${p.instance} — its reserved rectangle `
             + `(${p.site.w + 2}x${p.site.h + 2} at (${p.site.x - 1},${p.site.y - 1})) or the `
-            + `${p.tunnel.length}-cell tunnel that joins its entry mouth. ⛔ An element is `
+            + `${p.tunnel.length}-cell tunnel that joins its entry mouth`
+            + (p.through ? ` or the ${p.exitTunnel.length}-cell tunnel that joins its exit mouth`
+                : '')
+            + '. ⛔ An element is '
             + 'placed FIRST and the level is built AROUND it (⚖ design ruling 2), so pass 2 '
             + 'may not paint, carve or occupy any of it: the gadget\'s door is a CUT of this '
             + 'room, and a template that opened the ring or walled the push lane would break '
@@ -3163,7 +3402,7 @@ export function seedlingModel({
      */
     const sealRefusal = (record, template, tx, ty) => {
         const painted = paintedOf(template, tx, ty);
-        const blocking = [...painted.values()].filter((t) => t !== 'ground').length;
+        const blocking = [...painted.values()].filter((t) => !floodWalks.has(t)).length;
         // ⛔ A candidate that paints no blocking terrain cannot seal anything —
         // painting `ground` only ever ADDS walkable cells.
         if (blocking === 0) return null;
@@ -3310,7 +3549,42 @@ export function seedlingModel({
      * law's own docblock for what it claims; this closure only says WHERE the
      * cells came from.
      */
+    /**
+     * ⛓⛓⛓ **A KILL LOCK IN A ROOM THAT HOLDS A ROAMING BODY IS REFUSED BY NAME**
+     * — concept library F1, D4, and it is a MEASUREMENT rather than a worry.
+     *
+     * A `tset:-1` lock opens on the game's `totalEnemies() == 0`, which counts
+     * EVERY live enemy in the room — the roaming bodies too. Measured at F1 on
+     * the census's own arena room (lock at (4,1), one body in the blob) with a
+     * SECOND spinner in a pocket on the lock's GOAL side: **BUDGET_EXHAUSTED**
+     * (the lock never opens — the body that must die stands behind it), where
+     * the same room without the second spinner SOLVED in 358 ticks. ⇒ a kill
+     * lock and a roaming body cannot share a room this generator certifies.
+     *
+     * ⛔ WHO COULD PUT ONE THERE: through the element spec, nobody (one head per
+     * level, so `roam` never meets `killgate`/`arena`); through pass 2, nobody
+     * TODAY — `wall-gap-spinner-killlock` was RETIRED (2026-08-16) and neither
+     * biome's roster carries a `tset:-1` lock. This clause is for the day one
+     * returns: it answers BY NAME at the anchor rather than letting the loop
+     * discover it as a budget exhaustion. It reads nothing and costs nothing
+     * on a level without a roaming body.
+     */
+    const killLockCountsRoamers = (template, tx, ty) => {
+        if (roamingBodies.length === 0) return null;
+        const lock = (template.entities ?? [])
+            .find((e) => e.type === 'lock' && String(e.attrs?.tset) === '-1');
+        if (!lock) return null;
+        return `"${template.instance ?? template.name}" at (${tx},${ty}) `
+            + 'a-kill-lock-would-count-the-roaming-bodies: its `tset:-1` lock at '
+            + `(${tx + lock.dx},${ty + lock.dy}) opens on \`totalEnemies() == 0\`, which counts `
+            + `the ${roamingBodies.length} roaming body/bodies at `
+            + `${roamingBodies.map((b) => `(${b.x},${b.y})`).join(' ')} too — nothing waits on `
+            + 'their death, so the lock would wait on it instead.';
+    };
+
     const doorRefusal = (record, template, tx, ty) => {
+        const counted = killLockCountsRoamers(template, tx, ty);
+        if (counted) return counted;
         if (!template.door) return null;
         const painted = paintedOf(template, tx, ty);
         return doorLawRefusal({
@@ -3493,8 +3767,27 @@ export function seedlingModel({
          */
         roomDraws: roomRng.draws,
         goalCell: Object.freeze({ ...goalCell }),
+        /** ⛓ F1 (D4) — the goal's EFFECTIVE class: `defaults.goalClass`, or
+         *  `ROAMING_GOAL_CLASS` when the committed record holds a roaming body. */
+        goalClass,
+        /** ⛓ B3 — the goal chest's stance / pocket or its refusal; ABSENT unless `goalClass: 'chest'` was asked. */
+        ...(goalChest ? { goalChest } : {}),
+        /** ⛓ F1 (D4/D5) — the committed roaming bodies (`[]` for every other
+         *  level): what the body ablation removes and the kill-lock clause reads. */
+        roamingBodies,
         goalOel: Object.freeze({ ...goalOel }),
-        goals: Object.freeze([Object.freeze(collectGoal(goalOel.x, goalOel.y))]),
+        /**
+         * ⛓⛓ seedling gen B1 — **A LOOT CHEST IS A SECOND COLLECT GOAL, AHEAD OF THE ROOM'S OWN.** The
+         * chest gates nothing, so nothing else would make a certificate open it; with it named here every
+         * solve of the room (the certification and every pass-2 keep) must open it and take its seal piece
+         * (`procgenOracle.certifyCollects`' chest arm, seedling-js-chest-goal-collect). ⛔ Every level
+         * without a committed loot chest keeps the one-goal list byte for byte.
+         */
+        goals: Object.freeze([
+            ...lootChestGoals(elementInfo),
+            ...keyGateGoals(elementInfo),
+            Object.freeze(collectGoal(goalOel.x, goalOel.y)),
+        ]),
         boot: () => bootAtTile(blank, d.start.tx, d.start.ty),
         interiorCells,
         isFree,
@@ -3711,6 +4004,31 @@ export function seedlingModel({
 }
 
 /**
+ * ⛓⛓⛓ **THE PINS A RECORD OWES ITS STAGING** (seedling swim S1, D2; ⚖ Q4:
+ * DERIVED, not declared). `['dead_frames']`, plus every pin a KEPT TEMPLATE
+ * obliges (the union `seedlingOracle.pinsFor` always took), plus `'sound'` iff
+ * the record's tiles layer holds a WATER cell — `stepV2` refuses a wet tick on
+ * a block that does not pin it (R5 §13).
+ *
+ * ⛔ WHY THE RECORD AND NOT THE ELEMENT: an element cannot declare a pin, and
+ * `goalHoldsWithDoorsAsWalls` solves with NO templates at all — so a water
+ * door's `'sound'` had no route to the staging but the room itself. The
+ * record is the one source every caller already holds. ⛓ Byte-inert for every
+ * committed room: the one template that writes water (`water-pool`) already
+ * obliges `'sound'`, so the union is unchanged wherever water came from it.
+ *
+ * @param {object|null} record  a level record, or `null` for the template union alone
+ * @param {object[]} [templates] the kept template instances
+ * @returns {string[]}
+ */
+export function pinsForRecord(record, templates = []) {
+    const pins = new Set(['dead_frames']);
+    for (const t of templates ?? []) for (const p of t.pins ?? []) pins.add(p);
+    if (record && recordOwesSoundPin(record)) pins.add('sound');
+    return [...pins];
+}
+
+/**
  * THE SEEDLING ORACLE — kickoff §3.2's second injection, over `procgenOracle`.
  *
  * ⛓⛓ THE PINS ARE COMPUTED FROM THE KEPT TEMPLATES, WHICH IS WHY THE LOOP
@@ -3731,17 +4049,136 @@ export function seedlingOracle({ model, items = null, budget = DEFAULT_BUDGET,
     const boot = model.boot();
     return {
         budget: b,
-        pinsFor: (templates) => {
-            const pins = new Set(['dead_frames']);
-            for (const t of templates ?? []) for (const p of t.pins ?? []) pins.add(p);
-            return [...pins];
-        },
+        /** ⛓ Swim S1, D2: the record, when given, is the second source. */
+        pinsFor: (templates, record = null) => pinsForRecord(record, templates),
         solve(record, { templates = [] } = {}) {
-            const pins = this.pinsFor(templates);
+            const pins = this.pinsFor(templates, record);
             const staging = bootStaging({ boot, items, pins });
-            return solve(record, staging, model.goals, b,
+            const out = solve(record, staging, model.goals, b,
                 { name: `procgen-l${record.level}`, dashMode });
+            return chestDoorBypassRefusal(model, out) ?? out;
         },
+    };
+}
+
+/** ⛓ seedling gen B1 — the committed loot chest's collect goal (`[]` for every other level). */
+function lootChestGoals(elementInfo) {
+    const p = elementInfo?.ran ? elementInfo.placed[0] : null;
+    if (p?.family !== 'chestloot') return [];
+    const { x, y } = oelAtTile(p.doorCell.x, p.doorCell.y);
+    return [Object.freeze(collectGoal(x, y))];
+}
+
+/**
+ * ⛓⛓ Strategy elements round 2 — **THE KEY GATE'S KEY IS A COLLECT GOAL, AHEAD OF THE ROOM'S OWN.** The
+ * solver's `keylock` opens a lock with a key the run HOLDS; a key it does not hold is "a SUB-ORDER — a
+ * `collect-placement` goal the macro layer owes" (`solverBot`'s own refusal). So the committed key is named
+ * here, and every solve of the room (the certification and every pass-2 keep) collects it and then opens the
+ * lock. ⛔ `[]` for every level without a committed key gate: their goal lists stay byte for byte.
+ */
+function keyGateGoals(elementInfo) {
+    const p = elementInfo?.ran ? elementInfo.placed[0] : null;
+    if (p?.family !== 'keygate') return [];
+    const key = p.clearer[1];
+    const { x, y } = oelAtTile(key.x, key.y);
+    return [Object.freeze(collectGoal(x, y))];
+}
+
+/**
+ * ⛓ Strategy elements round 2 — the KEY GATE's key of a FINISHED level, as location rows
+ * `{kind: 'boss-key', cell, tag, keyType}`: the key's VANILLA LOCATION (its tag is the one the binding
+ * allocated, the game's check address). `[]` for a level without one.
+ */
+export function bossKeyLocationsOf(model, record) {
+    const p = model.elements?.ran ? model.elements.placed[0] : null;
+    if (p?.family !== 'keygate') return [];
+    const cell = p.clearer[1];
+    const { x, y } = oelAtTile(cell.x, cell.y);
+    const key = (record.entities ?? []).find((e) => e.type === 'bosskey' && e.x === x && e.y === y);
+    if (!key) return [];
+    return [Object.freeze({ kind: 'boss-key', cell: Object.freeze({ tx: cell.x, ty: cell.y }),
+        tag: Number.parseInt(key.attrs.tag, 10), keyType: Number.parseInt(key.attrs.keyType, 10) })];
+}
+
+/** The chest a chest-door element placed, as the solver's id (`chest@x,y`, OEL px). */
+function chestDoorIdOf(model) {
+    const p = model.elements?.ran ? model.elements.placed[0] : null;
+    if (p?.family !== 'chestdoor') return null;
+    const { x, y } = oelAtTile(p.doorCell.x, p.doorCell.y);
+    return `chest@${x},${y}`;
+}
+
+/**
+ * ⛓⛓ **A DOOR CHEST IS AN AP LOCATION, AND THIS IS ITS NAME** (seedling gen
+ * B2; ⚖ the user 2026-10-30: each door chest IS an Archipelago location — it
+ * always drops a seal piece). Vanilla names its 16 chests `Level NNN - Chest`
+ * (one chest per level), and a level holds at most one chest door (one
+ * element per level), so the same shape is stable here: `<room> - Chest`,
+ * where the ROOM's name is the caller's (`Level NNN` for a numbered level, a
+ * region's name in a pipeline world). ⛔ The generator does not know the
+ * room's name — it knows the chest's cell and tag, which are its CHECK
+ * ADDRESS: the game reports an opened chest as `pendingCheck
+ * "<seq>|<level>|<tag>|0"`.
+ */
+export const CHEST_DOOR_LOCATION_SUFFIX = 'Chest';
+export const chestDoorLocationName = (roomName) => `${roomName} - ${CHEST_DOOR_LOCATION_SUFFIX}`;
+
+/**
+ * The door chests of a FINISHED level, as location rows `{cell, tag, kind}` —
+ * the chest the element placed, read off the final record (its tag is the one
+ * the binding allocated). `[]` for a level without one.
+ */
+export function chestDoorLocationsOf(model, record) {
+    const id = chestDoorIdOf(model);
+    if (id === null) return [];
+    const chest = (record.entities ?? []).find((e) => e.type === 'chest' && `chest@${e.x},${e.y}` === id);
+    if (!chest) return [];
+    const { doorCell } = model.elements.placed[0];
+    return [Object.freeze({ kind: 'chest-door', cell: Object.freeze({ tx: doorCell.x, ty: doorCell.y }),
+        tag: Number.parseInt(chest.attrs.tag, 10) })];
+}
+
+/**
+ * ⛓ Seedling gen B1 — the LOOT chest of a FINISHED level, as location rows `{kind: 'chest-loot', cell, tag}`
+ * (`chestDoorLocationsOf`' shape; the tag is the one the binding allocated). `[]` for a level without one.
+ */
+export function lootChestLocationsOf(model, record) {
+    const p = model.elements?.ran ? model.elements.placed[0] : null;
+    if (p?.family !== 'chestloot') return [];
+    const { x, y } = oelAtTile(p.doorCell.x, p.doorCell.y);
+    const chest = (record.entities ?? []).find((e) => e.type === 'chest' && e.x === x && e.y === y);
+    if (!chest) return [];
+    return [Object.freeze({ kind: 'chest-loot', cell: Object.freeze({ tx: p.doorCell.x, ty: p.doorCell.y }),
+        tag: Number.parseInt(chest.attrs.tag, 10) })];
+}
+
+/**
+ * ⛓⛓⛓ **A CHEST DOOR IS CERTIFIED ONLY BY A PLAN THAT OPENS IT** (seedling
+ * gen B2). The element's geometry makes the chest a CUT of the skeleton; this
+ * is the same claim asked of EVERY solve of the room — the certification and
+ * every pass-2 keep — so a template that opened a second gap round the chest
+ * (and a walk that took it) is REFUSED rather than kept. ⛔ It reads the
+ * plan's own `chest` record by the chest's id, never the prose; a room without
+ * a chest door returns `null` on its first line, so no other room's verdict
+ * can move.
+ */
+export function chestDoorBypassRefusal(model, out) {
+    if (out?.verdict !== VERDICT.SOLVED) return null;
+    const id = chestDoorIdOf(model);
+    if (id === null) return null;
+    if ((out.records ?? []).some((r) => r.strategy === 'chest' && r.chest?.id === id)) return null;
+    return {
+        ...out,
+        verdict: VERDICT.REFUSED,
+        reasonText: `procgenSeedling: the solve reached its goals WITHOUT opening the chest door `
+            + `${id} — its plan is [${(out.records ?? []).map((r) => r.strategy).join(', ')}]. The `
+            + 'chest is the room\'s only way to the far side, so a route round it is a second gap '
+            + 'and this certificate is refused.',
+        errorName: null,
+        classifiedBy: 'the plan never opens the chest door — refused by the chest door\'s '
+            + 'certification rule, not by the solver',
+        refusalGoal: null,
+        obstacle: Object.freeze({ kind: 'chest-door-bypassed', id }),
     };
 }
 
@@ -3788,6 +4225,7 @@ function certificationGap(cert) {
     if (kind === 'pickup') return 'the-goal-approach-is-blocked';
     if (kind === 'proximity-hazard') return 'no-reachable-stance-and-no-prerequisite';
     if (kind === 'solid') return 'a-frontier-obstacle-with-no-usable-order';
+    if (kind === 'chest-door-bypassed') return 'the-chest-door-is-bypassed';
     return 'the-certification-solve-refused';
 }
 
@@ -3878,6 +4316,55 @@ function certificationGap(cert) {
  * builds a bare room, and every caller that reaches a BIOME (the CLI, the sweep,
  * the batch, the pairs dump, the page's ladder) gets the default from here.
  *
+ * ── ⛓⛓⛓ AND IT MOVED A SECOND TIME: THE OPT-IN HEADS FOLD IN (⚖ Q13) ──
+ *
+ * Seedling swim U8 (⚖ user, 2026-10-01, Q13: *the opt-in heads join the biome
+ * defaults; the shipped generated presets are re-recorded ONCE*). Every head
+ * shipped since arc 5 went in OPT-IN under ruling 8. They now join the list
+ * by the item that lets them certify, appended AFTER the four above so the
+ * list a pre-sword boot draws from is unchanged:
+ *
+ *   pre-sword    `guard;len=2|3|4+blockpocket+chamber;w=2;h=3`  (unchanged)
+ *   post-sword   … `+arena;w=2;h=3+rockgate+shortcut+roam+corridorbody`
+ *   post-shield  … `+shieldgate`
+ *   post-swim    … `+watergate+watershortcut`
+ *   post-feather … `+waterfallgate`
+ *   any boot with the fire … `+burngate` (last; post-swim and later, post-fire)
+ *
+ * ⛓ The `hasFire` row joined with `seedling-gen-post-swim-fix` (⚖ Robert
+ * 2026-11-02, "Both, one re-record"), together with post-swim's boot gaining the
+ * torch, fire and wand. It is a ROW, not an insertion: every earlier member keeps
+ * its index, and only the boots that hold the fire draw a longer list.
+ *
+ * (`BIOME_DEFAULT_FOLD` is the table; each later boot holds every earlier
+ * item, so a biome's list is every row its boot grants.)
+ *
+ * ⛓ **`arena` IS NAMED `w=2;h=3`, AS `chamber` IS**, and for the chamber's
+ * reason, measured on the arena itself (U8 W0, post-sword, F1b's 168 cells):
+ * bare it places 25 and certifies 12, while `w=2;h=3` places 47 and
+ * certifies 25. `bodies` stays drawn.
+ *
+ * ⛓ **`roam` STAYS BARE**: `roam;w=2;h=3` places 11 but certifies only 2
+ * (the combat ladder is exhausted in the smaller blob), against the bare
+ * head's 10 and 10 (U4b).
+ *
+ * ⛓ **`roam` JOINS WITH THE SWORD, NOT EARLIER, though it declares no
+ * `needs`.** A pre-sword boot can only dodge it, and putting it there would
+ * move the pre-sword list. That list is the one every shipped generated room
+ * on the gen-room default biome draws from.
+ *
+ * ⛔ **`corridorbody` JOINS THE DRAW, NEVER `require`** (⚖ Q29): its
+ * `meetsRequire: false` is untouched, and `headsNeeding` still leaves it out.
+ * `shortcut` and `watershortcut` are the same: a draw may land on them, and a
+ * directive can never be met by one.
+ *
+ * ⛓ **THE DRAW IS EQUAL, NOT WEIGHTED BY YIELD.** The list's one `rng.pick`
+ * is uniform over its members. A draw is a choice of WHAT to try, and a yield
+ * is what a try lands. Weighting by the yield would mostly stop drawing the
+ * heads that place least, and those are the ones whose yield still has to
+ * be measured. A head that cannot place in this room is a graded drop: the
+ * level ships element-less, the ordinary refusal path.
+ *
  * @param {object|null} items the biome's boot flags (`palette.items`)
  */
 export function defaultElementsFor(items) {
@@ -3901,7 +4388,49 @@ export function defaultElementsFor(items) {
     if (items?.hasSword === true) heads.push({ name: 'killgate' });
     heads.push({ name: 'blockpocket' });
     heads.push({ name: 'chamber', params: { w: 2, h: 3 } });
+    for (const row of BIOME_DEFAULT_FOLD) {
+        if (items?.[row.item] === true) heads.push(...row.heads);
+    }
     return normalizeElementSpec({ any: heads });
+}
+
+/**
+ * ⛓⛓⛓ **THE ⚖ Q13 FOLD — WHICH HEADS JOIN THE DEFAULT, BY THE ITEM THAT
+ * ADMITS THEM** (seedling swim U8). Read in order and appended after the four
+ * heads every list starts with, so ORDER IS PART OF THE RUN (the `+` list's
+ * `pick` indexes the members as written). The why is
+ * `defaultElementsFor`'s docblock.
+ *
+ * ⛔ A row may only name heads whose `needs` its item covers. Otherwise the
+ * default would spend draws on a head the seam refuses for free, and a yield
+ * table would be measuring the boot (the reason `killgate` is absent
+ * pre-sword). That is asserted at load, below, so a row that breaks it never
+ * reaches a draw.
+ */
+export const BIOME_DEFAULT_FOLD = Object.freeze([
+    Object.freeze({
+        item: 'hasSword',
+        heads: Object.freeze([
+            { name: 'arena', params: { w: 2, h: 3 } },
+            { name: 'rockgate' },
+            { name: 'shortcut' },
+            { name: 'roam' },
+            { name: 'corridorbody' },
+        ]),
+    }),
+    Object.freeze({ item: 'hasShield', heads: Object.freeze([{ name: 'shieldgate' }]) }),
+    Object.freeze({ item: 'canSwim', heads: Object.freeze([{ name: 'watergate' }, { name: 'watershortcut' }]) }),
+    Object.freeze({ item: 'hasFeather', heads: Object.freeze([{ name: 'waterfallgate' }]) }),
+    Object.freeze({ item: 'hasFire', heads: Object.freeze([{ name: 'burngate' }]) }),
+]);
+for (const row of BIOME_DEFAULT_FOLD) {
+    for (const { name } of row.heads) {
+        const needs = ELEMENT_TABLE[name]?.needs ?? [];
+        if (!ELEMENT_TABLE[name] || needs.some((k) => k !== row.item)) {
+            throw new Error(`procgenSeedling: BIOME_DEFAULT_FOLD's '${row.item}' row names '${name}', `
+                + `which needs [${needs.join(', ')}] — a default head must be one its row's item lets certify`);
+        }
+    }
 }
 
 export function seedlingSeam({
@@ -3915,6 +4444,8 @@ export function seedlingSeam({
      * not generate it.
      */
     dashMode,
+    /** ⛓ seedling-gen-new-biomes (C4) — the biome's extra flood terrains (`palette.floodWalks`; `caldera`'s melt). */
+    floodWalks = [],
 } = {}) {
     /**
      * ⛓⛓⛓ **THE DIRECTIVE IS RESOLVED FIRST, BECAUSE IT FORCES THE HEAD**
@@ -3940,7 +4471,10 @@ export function seedlingSeam({
      * every caller that spells "no element" already writes.
      */
     if (elements === undefined) elements = defaultElementsFor(items);
-    let model = seedlingModel({ seed, defaults, skeleton, elements, areas });
+    /** ⛓ seedling-gen-terrains (C3) — the boot decides which terrains the floods walk (lava only with
+     *  the dark suit). Every model this seam builds takes the same set. */
+    const floodTerrains = floodTerrainsFor(items, floodWalks);
+    let model = seedlingModel({ seed, floodTerrains, defaults, skeleton, elements, areas });
     let oracle = wrapOracle(seedlingOracle({ model, items, budget, dashMode }));
     /**
      * ⛓⛓⛓ **THE CERTIFICATION SOLVE — PROCGEN ELEMENTS arc 3, slice 3 (D4), AND
@@ -4015,7 +4549,7 @@ export function seedlingSeam({
             gap: 'the-element-needs-an-item-this-biome-does-not-grant',
             needs: Object.freeze(needed),
         });
-        model = seedlingModel({ seed, defaults, skeleton, elements, areas, dropElement: true });
+        model = seedlingModel({ seed, floodTerrains, defaults, skeleton, elements, areas, dropElement: true });
         oracle = wrapOracle(seedlingOracle({ model, items, budget, dashMode }));
     } else if (model.elements.ran) {
         const cert = oracle.solve(model.skeleton(), { templates: [] });
@@ -4039,10 +4573,20 @@ export function seedlingSeam({
             geometry: model.elements.placed,
             /** ⛓ THE OBSTACLE THE SOLVE NAMED — structured, beside the prose. */
             obstacle: cert.obstacle ?? null,
-            gap: certificationGap(cert),
+            /**
+             * ⛓⛓ F1 (D4) — **A ROAMING BODY THE SOLVER REFUSED IS THE ELEMENT'S
+             * REFUSAL, BY NAME**, and `reasonText` above carries the solver's
+             * own words (at F1 W0: *"the combat ladder is EXHAUSTED"*). ⛔ Only a
+             * REFUSED verdict is renamed: a budget exhaustion keeps its own
+             * gap, and no budget is widened. ⚖ *Refuse rather than redraw*: the
+             * level ships with the element DROPPED (below) and the next try is
+             * the caller's, exactly as for every other element.
+             */
+            gap: model.roamingBodies.length > 0 && cert.verdict === VERDICT.REFUSED
+                ? 'the-solver-cannot-cross-the-roaming-body' : certificationGap(cert),
         });
         if (!certification.certified) {
-            model = seedlingModel({ seed, defaults, skeleton, elements, areas, dropElement: true });
+            model = seedlingModel({ seed, floodTerrains, defaults, skeleton, elements, areas, dropElement: true });
             oracle = wrapOracle(seedlingOracle({ model, items, budget, dashMode }));
         }
     }
@@ -4107,7 +4651,7 @@ export function seedlingSeam({
              * own drop is the branch above's decision and is preserved
              * verbatim; this one only takes the graph away.
              */
-            model = seedlingModel({ seed, defaults, skeleton, elements,
+            model = seedlingModel({ seed, floodTerrains, defaults, skeleton, elements,
                 areas: { keys: 0 },
                 dropElement: certification !== null && !certification.certified });
             oracle = wrapOracle(seedlingOracle({ model, items, budget, dashMode }));
@@ -4344,7 +4888,12 @@ export function requireVerdict({ dir, model, certification, out, palette, seed, 
         summary: out.summary,
         seed,
         biome: palette.name,
-    }, { verdict: VERDICT.SOLVED, ticks: out.summary.finalTicks }, { budget });
+    }, { verdict: VERDICT.SOLVED, ticks: out.summary.finalTicks }, {
+        budget,
+        // ⛓ STRATEGY SWITCH r1 (D2) — a `strategy:<verb>` entry is graded by the strategy arm (absent: none asked)
+        ...(dir.asked.some((a) => strategyOfRequire(a) !== null)
+            ? { strategies: dir.asked.map(strategyOfRequire).filter((v) => v !== null) } : {}),
+    });
     const rows = dir.asked.map((flag) => report.rows.find((r) => r.flag === flag) ?? null);
     const graded = rows.map((r) => (r ? gradeOf(r) : 'NOT-MEASURED'));
     const met = graded.every((g) => REQUIRING_GRADES.includes(g));
@@ -4371,6 +4920,87 @@ export function requireVerdict({ dir, model, certification, out, palette, seed, 
         }),
     });
     return report1;
+}
+
+/**
+ * ⛓⛓⛓ **THE BODY ABLATION — THE ROAMING ENEMY'S GRADE** (concept library F1,
+ * D5). The level solved WITH its roaming bodies and with them REMOVED, at the
+ * SAME boot and the SAME budget, so the only thing that differs between the
+ * two arms is the bodies.
+ *
+ * ⛔ **WHY NOT THE REQUIREMENTS DIFFERENTIAL.** That instrument flips a BOOT
+ * FLAG and compares — and a roaming body is gated on no item: the empty
+ * census room alone solves in 218 ticks pre-sword and 123 post-sword (F1 W0),
+ * so a differential across boots measures the boot, not the body. The body's
+ * cost is the difference the BODY makes, at one boot.
+ *
+ *   `INERT`            both arms SOLVED in the same tick count — the body was
+ *                      never on the route (a sealed side room's spinner that
+ *                      stayed home is the common case).
+ *   `COSTS`            both SOLVED and the with-arm took MORE ticks — the body
+ *                      was a danger the walk had to spend time on.
+ *   `NOT-ESTABLISHED`  either arm did not SOLVE, or the with-arm was FASTER
+ *                      (a body cannot shorten a walk; a faster with-arm is a
+ *                      fact about the solver, published rather than graded).
+ *
+ * ⛓ THE WITH-ARM SPENDS NO SOLVE, `requireVerdict`'s own reasoning: the
+ * loop's last solve (`summary.finalTicks`) IS a solve of the final record.
+ * The WITHOUT arm is one solve, on the final record minus the spinner entities
+ * standing on the committed body cells, staged with the SAME pins.
+ *
+ * ⛔ **IT ADDS NO WORD TO `differentialGrade.GRADES`** — that list is pinned
+ * across both substrates. `INERT` and `NOT-ESTABLISHED` BORROW two of its
+ * words with the same meaning (equal cost; no claim); `COSTS` is the
+ * ablation's own and lives only in `BODY_ABLATION_VERDICTS`.
+ * ⛔ **THE BOOT IS `palette.items`, THE SEAM'S OWN, AND IS NOT A PARAMETER** —
+ * an arm at another boot would be the 218-vs-123 comparison this exists to
+ * avoid (F1 mutant (b) is exactly that edit, and it reds a row).
+ *
+ * @returns {null|{bodies, withBodies, withoutBodies, verdict, deltaTicks}}
+ *   `null` when the level holds no roaming body.
+ */
+export const BODY_ABLATION_VERDICTS = Object.freeze(['INERT', 'COSTS', 'NOT-ESTABLISHED']);
+
+export function bodyAblation({ model, out, palette, budget = DEFAULT_BUDGET, dashMode } = {}) {
+    const bodies = model.roamingBodies ?? [];
+    if (bodies.length === 0 || !out) return null;
+    const at = new Set(bodies.map((b) => {
+        const o = oelAtTile(b.x, b.y);
+        return `${o.x},${o.y}`;
+    }));
+    const record = out.record;
+    const without = {
+        ...record,
+        entities: (record.entities ?? []).filter((e) => !(e.type === 'spinner'
+            && at.has(`${e.x},${e.y}`))),
+    };
+    const removed = (record.entities ?? []).length - without.entities.length;
+    const templates = (out.summary.kept ?? []).map((k) => instantiateKept(palette, k));
+    const oracle = seedlingOracle({ model, items: palette.items ?? null, budget, dashMode });
+    let w = null;
+    try {
+        const r = oracle.solve(without, { templates });
+        w = { verdict: r.verdict, ticks: r.ticks ?? r.ticksSpent ?? null,
+            reasonText: r.verdict === VERDICT.SOLVED ? null : (r.reasonText ?? null) };
+    } catch (e) {
+        w = { verdict: `THREW:${e.name}`, ticks: null,
+            reasonText: String(e.message).split('\n')[0].slice(0, 300) };
+    }
+    const withArm = { verdict: VERDICT.SOLVED, ticks: out.summary.finalTicks ?? null };
+    const both = w.verdict === VERDICT.SOLVED && withArm.ticks !== null && w.ticks !== null;
+    const verdict = !both ? 'NOT-ESTABLISHED'
+        : withArm.ticks === w.ticks ? 'INERT'
+            : withArm.ticks > w.ticks ? 'COSTS' : 'NOT-ESTABLISHED';
+    return Object.freeze({
+        bodies: bodies.length,
+        /** ⛔ a count, beside the bodies, so a record whose spinner entities did
+         *  not sit on the committed cells cannot grade INERT by removing nothing. */
+        removed,
+        withBodies: Object.freeze(withArm),
+        withoutBodies: Object.freeze(w),
+        verdict,
+        deltaTicks: both ? withArm.ticks - w.ticks : null,
+    });
 }
 
 /**
@@ -4428,7 +5058,7 @@ export function generateSeedlingLevel({
     const { model, oracle, certification, areaCertification, require: dir,
         ledger: seamLedger } = seedlingSeam({
         seed, items: palette.items ?? null, budget, defaults, skeleton, elements, areas,
-        require, dashMode,
+        require, dashMode, floodWalks: palette.floodWalks,
     });
     const out = generateLevel({ rng: rngFor(seed), model, oracle, palette, bounds });
     /**
@@ -4443,6 +5073,13 @@ export function generateSeedlingLevel({
      */
     const requireReport = dir.asked.length === 0
         ? null : requireVerdict({ dir, model, certification, out, palette, seed, budget });
+    /** ⛓ F1 (D5) — `null` (and so absent from the summary) unless the level
+     *  holds a roaming body. */
+    const ablation = bodyAblation({ model, out, palette, budget, dashMode });
+    const finalRecord = shellLevel(out.record, model, fill);
+    const chestDoors = chestDoorLocationsOf(model, finalRecord);
+    const lootChests = lootChestLocationsOf(model, finalRecord);
+    const bossKeys = bossKeyLocationsOf(model, finalRecord);
     return {
         ...out,
         /**
@@ -4451,7 +5088,7 @@ export function generateSeedlingLevel({
          * OBJECT `generateLevel` returned, by identity, which is what makes the
          * knob byte-inert when nobody asks for it.
          */
-        record: shellLevel(out.record, model, fill),
+        record: finalRecord,
         model,
         certification,
         areaCertification,
@@ -4492,9 +5129,31 @@ export function generateSeedlingLevel({
              * byte-identical (arc-1 §10.2's own rule).
              */
             ...(requireReport ? { require: requireReport } : {}),
+            /**
+             * ⛓⛓ F1 (D5) — **THE ROAMING ENEMY'S BODY ABLATION**, beside the
+             * requirements differential and in its own words (`INERT` /
+             * `COSTS` / `NOT-ESTABLISHED`). ⛔ OMITTED ENTIRELY on a level with
+             * no roaming body, which keeps every committed payload unmoved.
+             */
+            ...(ablation ? { bodyAblation: ablation } : {}),
+            /**
+             * ⛓⛓ Seedling gen B2 — **THE DOOR CHEST'S AP LOCATION** (cell and
+             * tag; `chestDoorLocationName` names it). ⛔ OMITTED ENTIRELY on a
+             * level without one, which keeps every committed payload unmoved.
+             */
+            ...(chestDoors.length > 0 ? { chestDoors: Object.freeze(chestDoors) } : {}),
+            /** ⛓⛓ Seedling gen B1 — **THE LOOT CHEST'S AP LOCATION**, the same shape (`kind: 'chest-loot'`).
+             *  ⛔ OMITTED ENTIRELY on a level without one. */
+            ...(lootChests.length > 0 ? { lootChests: Object.freeze(lootChests) } : {}),
+            /** ⛓⛓ Strategy elements round 2 — **THE KEY GATE'S KEY SPOT**, its AP location (`kind: 'boss-key'`,
+             *  cell, tag, keyType). ⛔ OMITTED ENTIRELY on a level without one. */
+            ...(bossKeys.length > 0 ? { bossKeys: Object.freeze(bossKeys) } : {}),
+            /** ⛓ B3 — the goal chest's refusal, ONLY when one was asked and refused (a placed goal chest
+             *  reads off `goalClass: 'chest'`). */
+            ...(model.goalChest?.refused ? { goalChestRefused: model.goalChest.refused.reason } : {}),
             goalCell: model.goalCell,
             goalOel: model.goalOel,
-            goalClass: model.defaults.goalClass,
+            goalClass: model.goalClass ?? model.defaults.goalClass,
             startCell: model.defaults.start,
             items: palette.items ?? null,
             /**
@@ -4508,6 +5167,7 @@ export function generateSeedlingLevel({
              */
             pins: oracle.pinsFor(
                 out.summary.kept.map((k) => instantiateKept(palette, k)),
+                out.record,
             ),
         }),
     };

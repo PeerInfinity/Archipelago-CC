@@ -217,6 +217,28 @@ describe('the tick order is friction, move, THEN chase', () => {
             { x: 104, y: 100 });
         expect(s.v).toEqual({ x: 0, y: 0 });
     });
+
+    it('⛓ R1-swim D1: the contact hook runs AFTER the move and BEFORE the chase, which reads what it wrote', () => {
+        // `Enemy.update`'s `hitUpdate(); hitPlayer();` sits between
+        // `super.update()` and `Bob.update`'s chase block: a dark-suit
+        // retaliation's shove lands in `v` before `pushed` is tested.
+        const seen = [];
+        const s = chaserStep('bob', { x: 100, y: 100, v: { x: 0, y: 0 } }, { x: 140, y: 100 }, {
+            hitPlayer: (mid) => {
+                seen.push(mid);
+                return { v: { x: -1, y: 0 }, dying: false };
+            },
+        });
+        expect(seen).toEqual([{ x: 100, y: 100, v: { x: 0, y: 0 }, iframesTicked: true }]);
+        // `pushed` (|v| 1 > 0.5) keeps the shove from being re-normalised:
+        // -1 + sign(0.5 - -1) * 0.5 = -0.5.
+        expect(s.v).toEqual({ x: -0.5, y: 0 });
+        // A hook that killed the body (`startDeath` plays "die") skips the chase.
+        const k = chaserStep('bob', { x: 100, y: 100, v: { x: 0, y: 0 } }, { x: 140, y: 100 }, {
+            hitPlayer: ({ v }) => ({ v, dying: true }),
+        });
+        expect(k.v).toEqual({ x: 0, y: 0 });
+    });
 });
 
 describe('the placements come from the census, not from here', () => {
@@ -258,6 +280,29 @@ describe('the placements come from the census, not from here', () => {
 describe('R8 slice 3: `Spritemap.update` as the loop it is', () => {
     it('⛓ the LOOP and the closed form agree, for every transcribed class', () => {
         for (const [tag, c] of Object.entries(CHASERS)) {
+            // ⛓ fidelity-bulb: a DROP death is two anims ("drop" then "die") — each loop agrees with its closed form
+            // (`fidelityBulb.test.js`: 27 + 27), and `deathTicks` is their sum.
+            if (c.dropDeath) {
+                for (const a of [c.dropDeath.drop, c.dropDeath.die]) {
+                    const anim = createSpriteAnim(a.frames, a.rate);
+                    let n = 0;
+                    let fired = false;
+                    while (!fired && n < 500) { fired = stepSpriteAnim(anim); n += 1; }
+                    expect(fired).toBe(true);
+                    expect(n).toBe(animTicks(a.frames, a.rate));
+                }
+                expect(deathTicks(tag)).toBe(animTicks(c.dropDeath.drop.frames, c.dropDeath.drop.rate)
+                    + animTicks(c.dropDeath.die.frames, c.dropDeath.die.rate));
+                expect(createDieAnim(tag)).toBeNull();
+                continue;
+            }
+            // ⛓ fidelity-bobsoldier: a class with NO die animation (`Enemy.startDeath` sets `destroy` at the blow)
+            // has no loop to agree with — no anim, and zero ticks to `destroy`.
+            if (c.dieAnim === null) {
+                expect(createDieAnim(tag)).toBeNull();
+                expect(deathTicks(tag)).toBe(0);
+                continue;
+            }
             const anim = createDieAnim(tag);
             let n = 0;
             let fired = false;
@@ -304,5 +349,70 @@ describe('R8 slice 3: `Spritemap.update` as the loop it is', () => {
 
     it('⛔ createDieAnim refuses a class it does not transcribe', () => {
         expect(() => createDieAnim('sandtrap')).toThrow(/not a transcribed chaser/);
+    });
+});
+
+/**
+ * ⛓⛓⛓ U7-swim — THE PUNCHER, hand-derived from `Enemies/Puncher.as`.
+ */
+describe('chasers — the puncher (U7-swim D1/D2)', () => {
+    it('dies over 31 updates (ten frames at rate 10) and winds up over 11 (four at 12)', async () => {
+        const { animTicks, deathTicks, CHASERS } = await import('./chasers.js');
+        expect(deathTicks('puncher')).toBe(31);
+        const a = CHASERS.puncher.attack;
+        expect(animTicks(a.anim.frames, a.anim.rate)).toBe(11);
+        expect({ range: a.range, reach: a.reach, force: a.force }).toEqual({ range: 10, reach: 8, force: 5 });
+    });
+
+    it('has no freeze gate and stops against the player (`solids` carries "Player")', async () => {
+        const { CHASERS, chaserSolids } = await import('./chasers.js');
+        expect(CHASERS.puncher.freezesOnGameFreeze).toBe(false);
+        expect(chaserSolids('puncher')).toContain('Player');
+        expect(chaserSolids('bob')).not.toContain('Player');
+    });
+
+    it('decides to attack at d <= attackRange from the post-move position, and not while attacking or dying', async () => {
+        const { chaserAttackDecision } = await import('./chasers.js');
+        const p = { x: 100, y: 100 };
+        expect(chaserAttackDecision('puncher', { x: 110, y: 100, attack: null }, p)).not.toBeNull();
+        expect(chaserAttackDecision('puncher', { x: 110.001, y: 100, attack: null }, p)).toBeNull();
+        expect(chaserAttackDecision('puncher', { x: 105, y: 100, attack: { timer: 0 } }, p)).toBeNull();
+        expect(chaserAttackDecision('puncher', { x: 105, y: 100, attack: null, dying: true }, p)).toBeNull();
+        // Bob has no attack at all.
+        expect(chaserAttackDecision('bob', { x: 101, y: 100, attack: null }, p)).toBeNull();
+    });
+
+    it('the chase yields to the attack: no impulse while the wind-up runs', async () => {
+        const { chaserStep } = await import('./chasers.js');
+        const free = chaserStep('puncher', { x: 120, y: 100, v: { x: 0, y: 0 }, attack: null }, { x: 100, y: 100 });
+        const held = chaserStep('puncher', { x: 120, y: 100, v: { x: 0, y: 0 }, attack: { timer: 0 } }, { x: 100, y: 100 });
+        expect(free.v.x).toBeLessThan(0);
+        expect(held.v).toEqual({ x: 0, y: 0 });
+    });
+
+    it('re-aims the punch box at the player: r = 8 off the body edge on the facing side', async () => {
+        const { puncherPunchRect } = await import('./chasers.js');
+        const e = { x: 100, y: 100 }; // body x 94..106, y 96..108 (hitbox 12x12 origin 6,4)
+        const at = (px, py) => puncherPunchRect('puncher', e, { x: px, y: py });
+        expect(at(120, 101)).toMatchObject({ direction: 0, rect: { x: 106, y: 96, w: 8, h: 12 } });
+        expect(at(100, 80)).toMatchObject({ direction: 1, rect: { x: 94, y: 88, w: 12, h: 8 } });
+        expect(at(80, 99)).toMatchObject({ direction: 2, rect: { x: 86, y: 96, w: 8, h: 12 } });
+        expect(at(100, 120)).toMatchObject({ direction: 3, rect: { x: 94, y: 108, w: 12, h: 8 } });
+        // |dx| == |dy| is NOT a side: the vertical arm takes it (`Math.abs(dx) > Math.abs(dy)`).
+        expect(at(110, 110).direction).toBe(3);
+    });
+});
+
+describe('chasers — the puncher\'s death (U7-swim D3)', () => {
+    it('is a modelled kill arm: anim+fade, 42 ticks from the blow to the removal, no side write, no knockback', async () => {
+        const { KILL_ARM_POLICY, CORPSE_COUNTING, KILL_SIDE_WRITES, removalTicksAfterHit } = await import('./enemyDamage.js');
+        const { chaserKnocksBack, deathTicks } = await import('./chasers.js');
+        expect(KILL_ARM_POLICY.Puncher.policy).toBe('modelled');
+        expect(CORPSE_COUNTING.Puncher).toMatchObject({ shape: 'anim+fade', removesBody: true, chaserTag: 'puncher' });
+        expect(removalTicksAfterHit('Puncher', deathTicks('puncher'))).toBe(42);
+        expect(KILL_SIDE_WRITES.Puncher.writes).toBe('none');
+        expect(chaserKnocksBack('puncher')).toBe(false);
+        expect(chaserKnocksBack('bob')).toBe(true);
+        expect(() => chaserKnocksBack('sandtrap')).toThrow(/not a transcribed chaser/);
     });
 });

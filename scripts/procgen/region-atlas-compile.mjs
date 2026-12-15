@@ -30,13 +30,18 @@
 // Usage:
 //   node scripts/procgen/region-atlas-compile.mjs <atlas.json> [-o out.json]
 //        [--maze] [--game-config PATH] [--game-name NAME] [--seed N]
-//        [--check] [--quiet] [--allow-invalid]
+//        [--embed-sphere-log] [--check] [--quiet] [--allow-invalid]
+//
+// --embed-sphere-log (opt-in) embeds the forward simulator's generateSphereLog
+// walk of the compiled graph as `sphere_log` — the procgen engine's own
+// embedder, so the log is a tool's output, never hand-written. A graph an
+// inventory cannot decide is REFUSED by name (exit 1), never given a guessed log.
 //
 //   # regenerate the committed Seedling presets, then gate them
-//   node scripts/procgen/region-atlas-compile.mjs \
+//   node scripts/procgen/region-atlas-compile.mjs --embed-sphere-log \
 //       frontend/modules/flashPanel/atlases/seedling.json \
 //       -o frontend/presets/seedling_atlas/AP_1/AP_1_rules.json
-//   node scripts/procgen/region-atlas-compile.mjs --maze \
+//   node scripts/procgen/region-atlas-compile.mjs --maze --embed-sphere-log \
 //       frontend/modules/flashPanel/atlases/seedling.json \
 //       -o frontend/presets/seedling_atlas_maze/AP_1/AP_1_rules.json --check
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -48,6 +53,7 @@ import { stringifyRulesJson } from '../../frontend/modules/shared/rulesJsonBuild
 import { seedlingMazeProjectionDeps } from '../../frontend/modules/flashPanel/seedlingAtlasAnalysis.js';
 
 
+import { substrateRegistryEntry as seedlingSubstrateEntry } from '../../frontend/modules/flashPanel/flashSeedlingLibrary.js';
 import { argvHelp } from './argvHelp.js';
 
 argvHelp(import.meta.url);
@@ -57,8 +63,12 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // entry today; Phase 7 adds RWK here. An unknown game is an error rather than a
 // silently empty projection.
 const MAZE_PROJECTIONS = { seedling: seedlingMazeProjectionDeps };
+// ⛓ RETURN TO MENU — read off the declaration of the substrate that PLAYS the rooms (`restartWarp` on its registry
+// entry), the rule the pipeline engine applies to its realised substrates. The default flavour plays them in the
+// game's own substrate (Seedling's declares it); `--maze` plays them in the maze substrate, which declares none.
+const RESTART_WARPS = { seedling: seedlingSubstrateEntry.restartWarp };
 
-const USAGE = 'usage: node scripts/procgen/region-atlas-compile.mjs <atlas.json> [-o out.json] [--maze] [--game-config PATH] [--game-name NAME] [--seed N] [--check] [--quiet] [--allow-invalid]';
+const USAGE = 'usage: node scripts/procgen/region-atlas-compile.mjs <atlas.json> [-o out.json] [--maze] [--game-config PATH] [--game-name NAME] [--seed N] [--embed-sphere-log] [--check] [--quiet] [--allow-invalid]';
 
 const argv = process.argv.slice(2);
 const has = (flag) => argv.includes(flag);
@@ -127,10 +137,14 @@ try {
         allowInvalid,
         gameName: valueOf('--game-name'),
         seed: seedArg === undefined ? undefined : Number(seedArg),
+        embedSphereLog: has('--embed-sphere-log'),
+        ...(!maze && RESTART_WARPS[atlas.game] ? { returnToMenu: true } : {}),
         ...(maze ? { sidecarFlavor: 'maze', mazeProjection } : {}),
     });
 } catch (e) {
-    console.error(`ERROR: ${e.message}`);
+    // A SphereLogNotEvaluableError lands here too, named: its message lists the
+    // undecided rule kinds and endpoints, and nothing is written.
+    console.error(`ERROR: ${e.name === 'Error' ? '' : `${e.name}: `}${e.message}`);
     process.exit(1);
 }
 const { rules, report } = result;

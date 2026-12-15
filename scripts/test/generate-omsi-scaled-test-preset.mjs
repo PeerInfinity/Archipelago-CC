@@ -27,15 +27,27 @@
  * script prints the command).
  *
  *   node scripts/test/generate-omsi-scaled-test-preset.mjs
+ *   node scripts/test/generate-omsi-scaled-test-preset.mjs --out-dir /tmp/scratch
+ *
+ * `--out-dir DIR` writes under DIR/<game_id>/<seed_id>/ instead of
+ * frontend/presets/. That is how a regeneration is MEASURED — diffed against
+ * the committed preset — without performing the re-record it is being measured
+ * for. See scripts/test/presetOutDir.mjs.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { resolvePresetOutDir } from './presetOutDir.mjs';
+import { stampLoopCosts } from './presetLoopCosts.mjs';
+import { preloadScriptContent } from '../procgen/preloadContent.js';
+
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 
+const GENERATOR = 'scripts/test/generate-omsi-scaled-test-preset.mjs';
 const SEED = 1;
 const SEED_ID = 'AP_14089154938208861744';
 const GAME_ID = 'omsi_scaled_test';
@@ -66,6 +78,7 @@ async function main() {
     // Substrate libraries register on import.
     await load('frontend/modules/mazeRoom/mazeRoomLibrary.js');
     await load('frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js');
+    await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
     const { ensureUnlockTable } = await load('frontend/modules/omsiSubstrateWrapper/unlockPool.js');
 
     // The ① config seam is synchronous, so the fork's unlock table has
@@ -77,13 +90,24 @@ async function main() {
         towns: TOWNS, emitUnlockLocations: true, unlockScale: UNLOCK_SCALE,
     });
 
-    const outDir = path.join(repoRoot, 'frontend/presets', GAME_ID, SEED_ID);
+    const { outDir } = resolvePresetOutDir({ repoRoot, gameId: GAME_ID, seedId: SEED_ID });
     const outFile = path.join(outDir, `${SEED_ID}_rules.json`);
 
     const { grid, startCell } = engine.arrangeShuffledSpiral({
         regionSize: { width: 8, height: 6 },
         itemPool: {},
         obstaclePool: {},
+        // ⛔ The omsi region ends this world: its own table puts the victory on
+        // travel_onward / start_journey. Since a6139f91a8 (spiral item layer,
+        // 2026-10-11, "omsi deferred") the engine otherwise PLACES the goal on
+        // the last item-holding (maze) cell and turns omsi's victory into filler
+        // — stepped-pipeline.md § The goal: "A world has a goal when
+        // `config.goalItem` says so, or else …"; null says this world has no
+        // engine-placed goal. Without it this producer exits 1 ('pool
+        // imbalance' / 'Region Library Filler') on every run, in any order
+        // (slice omsi-test-presets-order, 2026-11-11). Pinned by
+        // frontend/modules/omsiSubstrateWrapper/omsiTestPresetProducers.slow.test.js.
+        goalItem: null,
         seed: SEED,
         growthParams: {
             substrateQuotas: { maze: 2, omsi: TOWNS },
@@ -107,9 +131,14 @@ async function main() {
         completionConditionItem: victoryName,
     });
 
-    rules.loop_costs = {
-        regions: {}, locations: {}, defaultRegionCost: 50, defaultLocationCost: 10,
-    };
+    // The loops module auto-enters loop mode when cost data is present. The
+    // omsi bridge (like jta's) ignores loop_costs — it drains the shared pool
+    // via its own per-tick budget, so write-by-class gives its region no entry
+    // at all — but the maze regions' per-tile charging DOES consult the region
+    // cost, so those get PLANNED prices off the sphere log this scaffold
+    // already carries. ⛔ Never a stated number: this is the same call
+    // procgenPipelineEngine makes for a pipeline world (presetLoopCosts.mjs).
+    stampLoopCosts(rules, { sourceFileName: GENERATOR });
 
     const playerId = Object.keys(rules.regions)[0];
     for (const sidecar of Object.values(rules.preset_sidecars?.[playerId] ?? {})) {

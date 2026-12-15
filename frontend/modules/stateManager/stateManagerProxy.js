@@ -77,6 +77,8 @@ export class StateManagerProxy {
     this.eventBus = eventBusInstance;
     this.uiCache = null; // Initialize cache to null, indicating not yet loaded
     this.staticDataCache = {}; // Initialize staticDataCache to an empty object
+    // ONE id space for every entry of pendingQueries, whichever path sends it
+    // (sendQueryToWorker, _sendCommand, pingWorker): see _allocateQueryId.
     this.nextQueryId = 1;
     this.nextCorrelationId = 1; // Separate ID for command correlation tracking
     this.pendingQueries = new Map(); // Map<queryId, { resolve, reject, timeoutId?, correlationId?, command?, state?, createdAt? }>
@@ -94,8 +96,13 @@ export class StateManagerProxy {
     this.debugMode = false; // Initialize debugMode
     this.gameNameFromWorker = null; // ADDED: To store game_name from worker confirmation
     this.currentRulesSource = null; // ADDED: To store the source name of the current rules
-    this.messageCounter = 0; // DEPRECATED or RENAMED? Let's ensure nextMessageId is primary.
-    this.nextMessageId = 0; // MODIFIED: Initialize nextMessageId
+    // Numbers each loadRules; the worker echoes it on rulesLoadedConfirmation
+    // so a confirmation a newer loadRules has overtaken can be told apart.
+    this.rulesLoadSeq = 0;
+    // The latest load's rulesLoadFailed (game, player, phase, where, message), or null.
+    // Set when the worker names a failed load; cleared by the next loadRules, which
+    // re-arms initialLoadPromise because of it.
+    this.lastLoadFailure = null;
     this.config = null; // To store initial config like playerId
 
     // Track worker initialization state
@@ -279,7 +286,8 @@ export class StateManagerProxy {
           this._storeCancelledQuery(queryId, 'worker_global_error');
 
           if (pending.timeoutId) clearTimeout(pending.timeoutId);
-          pending.reject(new Error(errorMessage));
+          // A timed-out entry (kept for its late reply) has already rejected its caller: reject is null.
+          pending.reject?.(new Error(errorMessage));
 
           // Record deletion in history
           this.queryDeletionHistory.set(queryId, {
@@ -383,12 +391,29 @@ export class StateManagerProxy {
         // Worker is up, but we still wait for rules to be loaded for the main "ready" state.
         // This event could be used for finer-grained readiness if needed in the future.
         break;
+      case 'rulesLoadFailed':
+        this._handleRulesLoadFailed(message);
+        break;
       case 'rulesLoadedConfirmation': {
         log(
           'info',
           '[StateManagerProxy] Received rulesLoadedConfirmation from worker.',
           message
         );
+        // A load a newer loadRules overtook (the worker runs them in order,
+        // so the newer one's confirmation follows). Publishing it put an
+        // obsolete world on the bus as stateManager:rulesLoaded, labelled
+        // with the NEWER load's source (currentRulesSource is set at request
+        // time): a test waiting on its own load caught the boot preset's,
+        // and the loops module spent the newer world's fresh loop_costs on
+        // it (bundled boot, tasw-record-coarse-autoswitch).
+        if (message.loadSeq !== undefined && message.loadSeq !== this.rulesLoadSeq) {
+          log(
+            'info',
+            `[StateManagerProxy] Dropping rulesLoadedConfirmation for overtaken load #${message.loadSeq} (latest #${this.rulesLoadSeq}).`
+          );
+          break;
+        }
         if (message.newStaticData) {
           const newCache = { ...message.newStaticData };
 
@@ -608,7 +633,7 @@ export class StateManagerProxy {
               context: { type: 'error', source: 'worker' }
             });
 
-            pending.reject(
+            pending.reject?.(
               new Error(
                 message.message || 'Worker reported an error for this query.'
               )
@@ -661,7 +686,7 @@ export class StateManagerProxy {
 
             log('error', `[StateManagerProxy] Clearing queryId ${message.queryId} due to worker error: ${message.errorMessage}`);
 
-            pending.reject(
+            pending.reject?.(
               new Error(
                 message.errorMessage ||
                   'Worker reported an error processing command.'
@@ -1257,6 +1282,69 @@ export class StateManagerProxy {
 
   // --- Internal Helper Methods ---
 
+  /**
+   * The next free id for a message to the worker. Every sending path takes its
+   * id here, so no two in-flight entries of pendingQueries can share one.
+   *
+   * ⛓ sdc-proxy-lost-ping: _sendCommand used to number its messages from its own
+   * counter (nextMessageId, from 0) while pingWorker and sendQueryToWorker used
+   * nextQueryId (from 1). When the two met, an expect-response command
+   * (checkLocation, syncCheckedLocationsFromServer) overwrote an in-flight ping's
+   * entry: the ping's reply then resolved the COMMAND's promise and deleted the
+   * entry as `success`, and the ping's caller waited forever.
+   * An id still in pendingQueries (a timed-out entry kept for its late reply) is skipped.
+   * @returns {number}
+   */
+  _allocateQueryId() {
+    let id = this.nextQueryId++;
+    while (this.pendingQueries.has(id)) id = this.nextQueryId++;
+    return id;
+  }
+
+  /**
+   * Register an entry in pendingQueries and return it. Its resolve/reject are
+   * wrapped to mark the entry `settled`, so its own timeout can tell whether
+   * ITS caller was answered (rather than looking an entry up by id, which a lost
+   * or replaced entry defeats). A second entry under an id in use is refused:
+   * overwriting would strand the first caller.
+   * @param {number} queryId
+   * @param {object} entry - { resolve, reject, ... }
+   * @returns {object} the stored entry
+   */
+  _registerPending(queryId, entry) {
+    if (this.pendingQueries.has(queryId)) {
+      throw new Error(`[StateManagerProxy] queryId ${queryId} is already pending (${this.pendingQueries.get(queryId).command}); refusing to overwrite it`);
+    }
+    const { resolve, reject } = entry;
+    entry.settled = false;
+    entry.resolve = (value) => { entry.settled = true; resolve(value); };
+    entry.reject = (err) => { entry.settled = true; reject(err); };
+    this.pendingQueries.set(queryId, entry);
+    return entry;
+  }
+
+  /**
+   * The timeout body shared by every path: settle THIS entry's caller with `error`
+   * unless it was already answered. When the entry is still the one in
+   * pendingQueries it is marked timed out and kept for its late reply (the
+   * existing late-response handling); when it is gone or replaced, the caller is
+   * rejected all the same.
+   * @returns {boolean} true when it rejected
+   */
+  _timeOutEntry(queryId, entry, error) {
+    if (entry.settled || entry.timedOut) return false;
+    const reject = entry.reject;
+    entry.timedOut = true;
+    entry.timedOutAt = Date.now();
+    entry.resolve = null; // Clear to avoid resolving after rejection
+    entry.reject = null;  // Clear to avoid double rejection
+    if (this.pendingQueries.get(queryId) !== entry) {
+      log('error', `[StateManagerProxy] queryId ${queryId} (${entry.command}) timed out with its entry gone or replaced; rejecting its caller`);
+    }
+    reject(error);
+    return true;
+  }
+
   sendCommandToWorker(message) {
     if (!this.worker) {
       log('error', '[stateManagerProxy] Worker not available.');
@@ -1308,31 +1396,22 @@ export class StateManagerProxy {
         );
       }
 
-      const queryId = this.nextQueryId++;
-      let timeoutId = null;
+      const queryId = this._allocateQueryId();
+      const entry = this._registerPending(queryId, { resolve, reject, command: message.command });
 
       if (timeoutMs > 0) {
-        timeoutId = setTimeout(() => {
-          const pending = this.pendingQueries.get(queryId);
-          if (pending && !pending.timedOut) {
-            // Mark as timed out but keep in pendingQueries to handle late responses gracefully
-            pending.timedOut = true;
-            pending.timedOutAt = Date.now();
-            pending.resolve = null; // Clear to avoid resolving after rejection
-            pending.reject = null;  // Clear to avoid double rejection
-
+        entry.timeoutId = setTimeout(() => {
+          // Mark as timed out but keep in pendingQueries to handle late responses gracefully
+          if (this._timeOutEntry(queryId, entry, new Error(`Query timed out: ${message.command}`))) {
             log('warn', `[StateManagerProxy] Query timed out but keeping queryId for late response handling`, {
               queryId,
               command: message.command,
               timeoutMs
             });
-
-            reject(new Error(`Query timed out: ${message.command}`));
           }
         }, timeoutMs);
       }
-
-      this.pendingQueries.set(queryId, { resolve, reject, timeoutId, command: message.command });
+      const timeoutId = entry.timeoutId;
 
       try {
         this.worker.postMessage({ ...message, queryId });
@@ -1388,8 +1467,10 @@ export class StateManagerProxy {
 
     // Ensure the initial load promise is reset if we are loading new rules after the first time.
     // This allows ensureReady to correctly wait for the new rules to be processed.
-    if (this.staticDataIsSet) {
-      // If static data was already set, this is a reload.
+    // A failed load also re-arms: it settled the promise (false), and a later good load
+    // must give ensureReady() a fresh one to wait on.
+    if (this.staticDataIsSet || this.lastLoadFailure) {
+      // If static data was already set (or the last load failed), this is a reload.
       log(
         'info',
         '[StateManagerProxy loadRules] Rules are being reloaded. Resetting initialLoadPromise.'
@@ -1400,10 +1481,13 @@ export class StateManagerProxy {
       this.uiCache = null; // Clear stale cache to prevent stale display during reload
       this.isPotentialStaleSnapshot = true; // Suppress stale snapshots until new rules confirmed
     }
+    this.lastLoadFailure = null;
 
     log('info', '[StateManagerProxy] Sending loadRules command to worker...');
     // Send the rules data and player info to the worker
+    this.rulesLoadSeq += 1;
     await this._sendCommand(StateManagerProxy.COMMANDS.LOAD_RULES, {
+      loadSeq: this.rulesLoadSeq,
       rulesData,
       playerInfo: {
         // Ensure playerInfo is structured as expected by the worker
@@ -1414,6 +1498,47 @@ export class StateManagerProxy {
     });
     log('info', '[StateManagerProxy] loadRules command sent.');
     // Note: The actual confirmation and caching happen in handleWorkerMessage when 'rulesLoadedConfirmation' is received.
+  }
+
+  /**
+   * The worker's `rulesLoadFailed`: a loadRules whose loadFromJSON (or the getSnapshot /
+   * getStaticGameData after it) threw. Settles initialLoadPromise with FALSE, never a
+   * rejection: loadRules is fire-and-forget, so a rejected promise nobody awaits would be
+   * an unhandledrejection, and ensureReady() already answers "not ready" with false.
+   * Publishes `stateManager:loadFailed`. The next loadRules re-arms the promise.
+   * @param {object} message - {loadSeq, game, player, phase, where, message, stack}
+   * @private
+   */
+  _handleRulesLoadFailed(message) {
+    if (message.loadSeq !== undefined && message.loadSeq !== this.rulesLoadSeq) {
+      log(
+        'info',
+        `[StateManagerProxy] Dropping rulesLoadFailed for overtaken load #${message.loadSeq} (latest #${this.rulesLoadSeq}).`
+      );
+      return;
+    }
+    const failure = {
+      loadSeq: message.loadSeq,
+      game: message.game ?? null,
+      player: message.player ?? null,
+      phase: message.phase ?? null,
+      where: message.where ?? null,
+      message: message.message ?? null,
+      stack: message.stack ?? null,
+      source: this.currentRulesSource,
+    };
+    log(
+      'error',
+      `[StateManagerProxy] Rules load FAILED: game ${failure.game}, player ${failure.player}, phase ${failure.phase}${failure.where ? ` (${failure.where})` : ''}: ${failure.message}`
+    );
+    this.lastLoadFailure = failure;
+    // The worker is left half-loaded: no snapshot from it is published until a good load.
+    this.isPotentialStaleSnapshot = true;
+    if (this.initialLoadResolver) {
+      this.initialLoadResolver(false);
+      this.initialLoadResolver = null;
+    }
+    this.eventBus.publish('stateManager:loadFailed', failure, 'stateManager');
   }
 
   /**
@@ -1450,6 +1575,10 @@ export class StateManagerProxy {
             '[StateManagerProxy ensureReady] initialLoadPromise resolved. Ready.'
           );
           return true;
+        }
+        if (this.lastLoadFailure) {
+          // The worker named a failed load (rulesLoadFailed): settled, not ready.
+          return false;
         }
       } catch (error) {
         log(
@@ -1614,23 +1743,22 @@ export class StateManagerProxy {
       return { assumeBidirectional: false, source: 'default', detection: null };
     }
 
-    // Check for explicit setting. AP-canonical rules.json puts
-    // assume_bidirectional_exits inside exporter[player]; procgen
-    // outputs put it at the top level (no exporter section). Honor
-    // either — if the rules.json explicitly states a value, use it.
-    // Without this top-level fallback, procgen outputs always fell
-    // through to auto-detection, which wrongly concluded that
-    // unidirectional procgen-generated exits were "intentional" and
-    // refused to bidirectionalize them — trapping the bot in regions
-    // whose only declared exit was gated behind unobtainable items
-    // (e.g. ALTTP's Sewers (Dark) needing 4 small keys to leave via
-    // Sewers Door, with the back-traversal of Throne Room invisible
-    // to PathFinder).
-    const exporterSettings = this.staticDataCache.exporter
-      ? Object.values(this.staticDataCache.exporter)[0]
-      : null;
-    const explicitSetting = exporterSettings?.assume_bidirectional_exits
-      ?? this.staticDataCache.assume_bidirectional_exits;
+    // Check for explicit setting: the LOADED slot's
+    // `exporter[playerId].assume_bidirectional_exits` — its one home (the AP
+    // exporter's handler and the procgen pipeline both write it there; ⚖ user
+    // 2026-10-03, rules F1). Absent ⇒ auto-detect, below. The slot is the
+    // loaded player's, never the first block present: a combined document's
+    // `exporter` may carry another slot's block only. Without an explicit
+    // value, procgen outputs fall through to auto-detection, which wrongly
+    // concludes that unidirectional procgen-generated exits were
+    // "intentional" and refuses to bidirectionalize them — trapping the bot
+    // in regions whose only declared exit was gated behind unobtainable items
+    // (e.g. ALTTP's Sewers (Dark) needing 4 small keys to leave via Sewers
+    // Door, with the back-traversal of Throne Room invisible to PathFinder).
+    const playerId = this.staticDataCache.playerId;
+    const explicitSetting = playerId !== undefined && playerId !== null
+      ? this.staticDataCache.exporter?.[String(playerId)]?.assume_bidirectional_exits
+      : undefined;
 
     if (explicitSetting !== undefined && explicitSetting !== null) {
       return {
@@ -1883,7 +2011,7 @@ export class StateManagerProxy {
     }
 
     return new Promise((resolve, reject) => {
-      const messageId = this.nextMessageId++;
+      const messageId = this._allocateQueryId();
       const correlationId = this._generateCorrelationId();
       const createdAt = Date.now();
 
@@ -1904,49 +2032,34 @@ export class StateManagerProxy {
       });
 
       if (expectResponse) {
-        const timeoutId = setTimeout(() => {
-          const pending = this.pendingQueries.get(messageId);
-          if (pending && !pending.timedOut) {
-            const queryError = new Error(
-              `Timeout waiting for response to command: ${command} (ID: ${messageId}, Correlation: ${correlationId})`
-            );
-
-            // Mark as timed out but keep in pendingQueries to handle late responses gracefully
-            pending.timedOut = true;
-            pending.timedOutAt = Date.now();
-            pending.resolve = null; // Clear to avoid resolving after rejection
-            pending.reject = null;  // Clear to avoid double rejection
-
-            // Update command state
-            if (pending.correlationId) {
-              this._updateCommandState(pending.correlationId, StateManagerProxy.COMMAND_STATES.TIMED_OUT, {
-                queryId: messageId,
-                command,
-                timeout
-              });
-            }
-
+        const entry = this._registerPending(messageId, {
+          resolve,
+          reject,
+          timeout,
+          command,
+          correlationId,
+          createdAt,
+          state: StateManagerProxy.COMMAND_STATES.PENDING
+        });
+        entry.timeoutId = setTimeout(() => {
+          const queryError = new Error(
+            `Timeout waiting for response to command: ${command} (ID: ${messageId}, Correlation: ${correlationId})`
+          );
+          // Mark as timed out but keep in pendingQueries to handle late responses gracefully
+          if (this._timeOutEntry(messageId, entry, queryError)) {
+            this._updateCommandState(correlationId, StateManagerProxy.COMMAND_STATES.TIMED_OUT, {
+              queryId: messageId,
+              command,
+              timeout
+            });
             log('warn', `[StateManagerProxy] Command timed out but keeping queryId for late response handling`, {
               queryId: messageId,
               command,
               timeout,
               correlationId
             });
-
-            reject(queryError);
           }
         }, timeout);
-
-        this.pendingQueries.set(messageId, {
-          resolve,
-          reject,
-          timeout,
-          timeoutId,
-          command,
-          correlationId,
-          createdAt,
-          state: StateManagerProxy.COMMAND_STATES.PENDING
-        });
       }
 
       // MODIFIED: Direct call to imported logWorkerCommunication
@@ -2318,7 +2431,7 @@ export class StateManagerProxy {
   // --- END ADDED ---
 
   async pingWorker(dataToEcho, timeoutMs = 5000) {
-    const queryId = this.nextQueryId++;
+    const queryId = this._allocateQueryId();
     const correlationId = this._generateCorrelationId();
     const command = StateManagerProxy.COMMANDS.PING;
     const createdAt = Date.now();
@@ -2334,43 +2447,30 @@ export class StateManagerProxy {
     });
 
     const promise = new Promise((resolve, reject) => {
-      const timeoutId = setTimeout(() => {
-        const pending = this.pendingQueries.get(queryId);
-        if (pending && !pending.timedOut) {
-          // Mark as timed out but keep in pendingQueries to handle late responses gracefully
-          pending.timedOut = true;
-          pending.timedOutAt = Date.now();
-          pending.resolve = null; // Clear to avoid resolving after rejection
-          pending.reject = null;  // Clear to avoid double rejection
-
-          // Update command state
-          this._updateCommandState(correlationId, StateManagerProxy.COMMAND_STATES.TIMED_OUT, {
-            queryId,
-            command,
-            timeoutMs
-          });
-
-          log('warn', `[StateManagerProxy] Ping timed out but keeping queryId for late response handling`, {
-            queryId,
-            correlationId,
-            timeoutMs
-          });
-
-          reject(
-            new Error(`Timeout waiting for ping response (queryId: ${queryId}, correlationId: ${correlationId})`)
-          );
-        }
-      }, timeoutMs);
-
-      this.pendingQueries.set(queryId, {
+      const entry = this._registerPending(queryId, {
         resolve,
         reject,
-        timeoutId,
         command,
         correlationId,
         createdAt,
         state: StateManagerProxy.COMMAND_STATES.PENDING
       });
+      entry.timeoutId = setTimeout(() => {
+        const error = new Error(`Timeout waiting for ping response (queryId: ${queryId}, correlationId: ${correlationId})`);
+        // Mark as timed out but keep in pendingQueries to handle late responses gracefully
+        if (this._timeOutEntry(queryId, entry, error)) {
+          this._updateCommandState(correlationId, StateManagerProxy.COMMAND_STATES.TIMED_OUT, {
+            queryId,
+            command,
+            timeoutMs
+          });
+          log('warn', `[StateManagerProxy] Ping timed out but keeping queryId for late response handling`, {
+            queryId,
+            correlationId,
+            timeoutMs
+          });
+        }
+      }, timeoutMs);
 
       log('debug', `[StateManagerProxy] Added ping queryId ${queryId}, correlationId ${correlationId} to pendingQueries`);
     });

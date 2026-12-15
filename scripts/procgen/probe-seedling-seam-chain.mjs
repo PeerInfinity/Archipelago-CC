@@ -4,7 +4,7 @@
  * RNG-contiguous, and if not, by exactly how much, in which field?
  *
  * Region-atlas Phase 8, rung R7, slice 2. Brief:
- * `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §3.2 (the seam probe),
+ * the R7 kickoff §3.2 (the seam probe),
  * §6.2 (the open ruling), §9.6 items 1 and 4 (what slice 2 inherits).
  *
  * ── THE EXPERIMENT ────────────────────────────────────────────────────
@@ -71,6 +71,7 @@ import { chromium } from 'playwright';
 import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
@@ -89,7 +90,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-seam-chain.mjs', kind: 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
@@ -181,13 +182,7 @@ for (const a of SELECTED) {
 // `Bot.init()`, so `botStatus` never registers and the probe times out
 // waiting for a callback that was never going to arrive.
 const browser = await chromium.launch({
-    args: [
-        '--enable-unsafe-webgpu',
-        '--ignore-gpu-blocklist',
-        '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader',
-        '--no-sandbox',
-    ],
+    args: HEADLESS_WEBGPU_ARGS,
 });
 
 const call = (page, name, arg) => page.evaluate(([n, a]) => {

@@ -18,6 +18,36 @@
 > Verification: **[V]** = read & confirmed in source for this audit; **[A]** =
 > agent-reported, line may drift.
 
+> **2026-10-21 — the vocabulary half of this checklist is now a CI gate.** Which layers must handle
+> a kind, and which kinds each layer emits or handles, is checked by the census in
+> [rule-kind-registry.md](rule-kind-registry.md), which also states the ruled unknown-kind policy. This
+> inventory remains the list of dispatch SITES. A re-audit at main 8bff230abf found the `AtLeast` work
+> done at #1, #3, #4b, #8, #11, #12 and #13 (several lines have moved). It also found silent fallbacks
+> this list lacks, recorded as the census's known gaps. In particular, the stateManager worker answers
+> `false` for a Rule Builder name the switch does not handle (`ruleEvaluator.js` `executeHelper`), and
+> world_generator's helper codegen writes `'True'`.
+
+> **2026-10-21 (R2b) — the sites that re-audit found outside this list, brought into line with the
+> unknown-kind policy:**
+> - **apworld editor rename cascades** (`apworldEditor/rulesUtils.js` `rename{Item,Region,Location}InRules`,
+>   reached from `rulesDocOps.js`) and **`regionContent.js` `referencesTo`** now find a name by its ARG
+>   (`RULE_NAME_ARGS` / `ownRuleNames`), as the validator already did for items. Keyed on six kinds,
+>   they left stale names in `HasFromListUnique`, `AST_region_check`, `AST_location_rule_ref`,
+>   `AST_placement_lookup` and typed `item_check` / `region_check` nodes. `validateRules` reads region
+>   and location names the same way.
+> - **`scripts/procgen/seedling-divergence-legs.mjs` `requiredEvents` / `goalEventsHeld`** (a decider): a
+>   kind they do not know still needs no event when it names no event item; one that does is refused by
+>   name. It used to read as "needs none". Today only `And`/`Or`/`Has`/`True_` reach them.
+> - **`procgenPipeline/regionAtlasPool.js` `requirementDnf`**: unchanged. An out-of-vocabulary rule is
+>   `null`, which `entryRequirement` declines with a reason. `sphereAtlasSorter` `envelopeFor` gives it
+>   `gate: []` but `wave: null`, and the engine never hosts a child on a null-wave door. It is not free.
+> - **Retired (⚖ D5):** `debugRuleEvaluation` and its only caller `debugCriticalRegions` (#17),
+>   `shared/ruleEngine/debug.js` (#19), and pathAnalyzer's `HasCount` / `CanReach` / `CanAccess` /
+>   `GroupCheck` cases (#13's switch; no layer, emitter or preset knows those names). commonUI had no
+>   dead case left. The Rule Converter's Quick engine STAYS.
+> - **`playbackBot/walkOrder.js` `goalItemOf`** reads a Rule Builder `Has` of one copy (apquest,
+>   toem_rule_builder). Several copies (musedash) or any other shape still name no goal row.
+
 ---
 
 ## 0. What `AtLeast` looks like
@@ -60,7 +90,7 @@ These see a native `{"rule":"AtLeast"}` and would mis-evaluate it.
 | # | File:line | Dispatches on | Style | AtLeast? | Unknown-rule behavior |
 |---|-----------|---------------|-------|----------|-----------------------|
 | 1 | `frontend/modules/shared/ruleEngine/ruleBuilderEvaluator.js:43` | `rule.rule` (→`ruleName`) | `switch` | ✗ **[V]** | **Not silent-false, but mis-evaluates:** default (≈1364) checks `_original_ast_type` then falls through to treating `ruleName` as a **helper** call → AtLeast becomes a bogus helper lookup → wrong result. This is the **primary runtime evaluator**. |
-| 2 | `frontend/modules/shared/procgen/library.js:186` (`evaluateRuleAgainstInventory`) | `rule.rule` | `switch` | ✗ **[V]** | **Silent `false`** at `:222` ("treat as unsatisfied"). AtLeast → always unreachable in obstacle/forward sim. |
+| 2 | `frontend/modules/shared/procgen/library.js:186` (`evaluateRuleAgainstInventory`) | `rule.rule` | `switch` | ✗ **[V]** | **Silent `false`** at `:222` ("treat as unsatisfied"). AtLeast → always unreachable in obstacle/forward sim. ⛓ **RETIRED as a dispatch site (2026-10-01):** it now delegates to #1 over an inventory-only context (`inventoryRuleContext`), so its vocabulary is the engine's; an undecidable rule is still `false` here, but the sphere-log walk (`forwardSimulator.js` `generateSphereLog`) reads the three-valued `evaluateRuleWithInventory` and REFUSES BY NAME (`SphereLogNotEvaluableError`) instead of embedding a too-strict log. **(2026-10-04)** `CanReachRegion` is no longer refused: the walk decides it from the regions reached so far, iterated to a fixed point within each sphere (AP's `can_reach_region`), through the engine's `isRegionReachable` context hook. `CanReachLocation` / `CanReachEntrance` and every other kind still refuse by name. **(2026-10-04, `rules-sphere-log-progressives`)** The walk applies the document's `progression_mapping` as the app does: a PROGRESSIVE level name (`Has(Symmetry)`) is resolved through `gameLogic/generic/genericLogic.js` `has`/`count` (the context's optional `progressionMapping`), and an ADDITIVE counter (`Shards`) gains each collected item's value through `shared/progressionMapping.js`, the helper the stateManager's `inventoryManager` also calls. Before this, a level name was never held: a DECIDED `false`, so the log came out silently too strict instead of refused. |
 | 3 | `frontend/modules/procgenPipeline/ruleRequirements.js:23` (`extractRec`) | `rule.rule` | `switch` | ✗ **[V]** | **Silent `{items:∅, exact:false}`** at `:74`. AtLeast → "no physical item requirement", geometry left wrongly open. |
 | 4 | `world_generator/_rule_expressions.py:40` (`_convert_rule_builder_format`) | `rb_rule` (the `rule` field) | `if`-chain | ✗ **[V]** | **Silent `return 'True_()'`** at **`:561`** — the most dangerous fallthrough. A regenerated world would make the AtLeast gate **always reachable**. |
 | 4b | `world_generator/rule_codegen.py:563` (`_convert_rule`'s `rb_to_type` map) | `rule['rule']` | dict map gate | ✗ **[V]** | **Hidden gate in front of #4:** `_convert_rule_builder_format` only runs for `rb_rule` names present in this map. A name not in the map skips the whole if-chain and hits the same `True_()` unknown fallback. AtLeast must be added **here too** (`'AtLeast': 'atleast'`), not just in #4. |
@@ -83,9 +113,9 @@ in beside them. Count read pattern at these sites: `rule.count` at root (JS) /
 **`count_true` is the AST-format semantic equivalent of AtLeast** ("at least N of
 conditions"). `world_generator/_rule_converters.py:214` (`_convert_count_true_logic`)
 already expands it (count==1→Or, count==n→And, middle band→`HasFromListUnique` for
-item lists or a `C(n,k)` Or-of-Ands expansion, with a `True_()` fallback for
->120 combos). This is the model for how AtLeast can be handled wherever only the
-AST path exists.
+item lists or a `C(n,k)` Or-of-Ands expansion up to 120 combos; above that it emits
+a native `AtLeast` — it used to fall back to `True_()`). This is the model for how
+AtLeast can be handled wherever only the AST path exists.
 
 ---
 
@@ -129,9 +159,9 @@ path doesn't forget them.
 | # | File:line | Dispatches on | Unknown behavior | Note |
 |---|-----------|---------------|------------------|------|
 | 16 | `frontend/modules/shared/ruleEngine/core.js:140` | `rule.type` | warn + `undefined` (`:148`) | AST registry; native AtLeast never enters. **[V]** |
-| 17 | `frontend/modules/stateManager/core/ruleEvaluator.js:376` (`debugRuleEvaluation`) | `rule.type` | **silent `false`** (`:645`) | Debug-only; AST format. Silent-false trap noted. **[V]** |
-| 18 | `frontend/modules/shared/gameLogic/smz3/smz3Logic.js:880` (`evaluateSimpleRule`) | `rule.type` | warn + `false` **[A]** | SMZ3-specific; doesn't use AtLeast. |
-| 19 | `frontend/modules/shared/ruleEngine/debug.js:23,268` | `rule.type` | log JSON | Debug viz only. **[V]** |
+| 17 | ~~`frontend/modules/stateManager/core/ruleEvaluator.js` (`debugRuleEvaluation`)~~ | — | — | **RETIRED (R2b, ⚖ D5):** no caller; its only caller `debugCriticalRegions` had none either, so both went. |
+| 18 | ~~`frontend/modules/shared/gameLogic/smz3/smz3Logic.js:880` (`evaluateSimpleRule`)~~ | — | — | **RETIRED (js-helpers-removal, 2026-11-29):** the SMZ3 module was deleted with the other 11 per-game JS modules. |
+| 19 | ~~`frontend/modules/shared/ruleEngine/debug.js`~~ | — | — | **RETIRED (R2b, ⚖ D5):** no consumer of `debugRule` / `extractFunctionPath` / `debugPythonAST` in this repo, its submodules or the sibling repos under `~/CC`. |
 | 20 | `world_generator/_rule_converters.py` (`_convert_count_true*`, unknown→`True_` `:515`) | `type` / `ast_type` | `True_` fallback | AST path; handles `count_true` (AtLeast twin) already. **[V]** |
 | 21 | `rule_builder/world_mixin.py:163` (`rule_from_dict`) → `rule_builder/rules.py:96` (`get_rule_cls`) | `data['rule']` | **ValueError** on unknown | AtLeast **already auto-handled** via `DEFAULT_RULES` (class is registered). Deserialization works today. **[V]** |
 | 22 | `frontend/modules/apworldEditor/rulesUtils.js:65`, `ruleConverter/ruleConverterUI.js:417`, `helpers/helperUI.js:200`, `mazeRoom/mazeRoomEngine.js:1278` | various single-type checks | n/a | Minimal/irrelevant single-type guards (Compare-only, Constant-only, True_-only). No AtLeast work. **[A]/[V]** |
@@ -175,7 +205,7 @@ audit was necessary):
 - `frontend/modules/shared/procgen/library.js:222` → **`false`** (unreachable).
 - `frontend/modules/procgenPipeline/ruleRequirements.js:74` → **empty/inexact**.
 - `frontend/modules/stateManager/core/ruleEvaluator.js:645` → **`false`** (debug).
-- `frontend/modules/shared/gameLogic/smz3/smz3Logic.js` → **`false`** (game-specific).
+- ~~`frontend/modules/shared/gameLogic/smz3/smz3Logic.js` → **`false`** (game-specific).~~ Deleted 2026-11-29 (js-helpers-removal).
 - `world_generator/_rule_converters.py:515` → **`True_`** (AST path).
 - `frontend/modules/shared/ruleEngine/ruleBuilderEvaluator.js:~1364` → **helper coercion** (not false, but wrong).
 - `frontend/modules/shared/ruleEngine/core.js:148` → **`undefined`** + warn.

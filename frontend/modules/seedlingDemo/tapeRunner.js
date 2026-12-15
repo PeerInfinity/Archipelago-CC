@@ -46,6 +46,8 @@ import { isBridgedChaser } from './chasers.js';
 import { createLevelRun } from './levelRun.js';
 import { RELAXED_ROLES, ROLES } from './levelWorld.js';
 import { groundTerrain, spawnFromBoot, step as stepV1 } from './playerPhysicsV1.js';
+import { profileStamp } from './seedlingProfile.js';
+import { entitiesStamp } from './entityRecords.js';
 
 /**
  * Run `tape` through the physics.
@@ -58,7 +60,7 @@ import { groundTerrain, spawnFromBoot, step as stepV1 } from './playerPhysicsV1.
  * @param {Function} [opts.onTick]    called as (t, state, held, run) after each
  *                                    observation is recorded — for tests and
  *                                    the bot driver, never for control flow
- * @returns {{ticks: Array, transitions: Array, final: object}}
+ * @returns {{ticks: Array, transitions: Array, final: object, profile: {id: string, md5: string}}}
  *   `ticks` is the observation stream; `final` is the full physics state in
  *   whichever level the run ended in (including velocity, the sticky
  *   terrain state and the teleporter latch, none of which the game exposes
@@ -357,7 +359,9 @@ export const rolesForStaging = (staging) => (staging.noclip ? RELAXED_ROLES : RO
  * `false`, which is what makes committed-room replay and the battery outside
  * this flag by construction rather than by convention.
  */
-export function createRunForStaging(staging, levelSource, { scratchPersistence = false } = {}) {
+export function createRunForStaging(staging, levelSource, { scratchPersistence = false, capabilities = null } = {}) {
+    // ⛓ seedling-fidelity-p4hport: `capabilities` is the BUILD the run models (`modelBuild.js`) — an argument like
+    // `scratchPersistence`, for the same reason: no tape field can switch it. Omitted, it is the default build's (p4h's since P2).
     // The v2 engine's level tracking, world swapping and transition log all
     // live in `createLevelRun`, because `botDriverV2` advances the same
     // physics through the same transitions while choosing its keys instead
@@ -408,6 +412,23 @@ export function createRunForStaging(staging, levelSource, { scratchPersistence =
         // the game builds. `parseTape` normalises a pre-v8 tape to
         // `null`, which is exactly what those tapes mean.
         seam: staging.seam ?? null,
+        // ⛓⛓⛓ SEEDLING FIDELITY SLOTS: and the game's SLOT ARRAY, an
+        // OPTIONAL field no tape carries (`stagingFromTape` does not copy it,
+        // so every replay is a fresh game's `[]`). A staging built from a live
+        // game (`botStatus.inventory_slots`) passes it, because the array is
+        // session state the items alone cannot rebuild: Fire received before
+        // the sword is `[1, 0]` there for good (`levelRun`'s `inventorySlots`).
+        inventorySlots: staging.inventory_slots ?? null,
+        // ⛓⛓⛓ SEEDLING FIDELITY STAGEDHITS: and the player's DAMAGE, another OPTIONAL field no tape carries
+        // (`stagingFromTape` does not copy it): `{hits, hits_timer, direction_face?}` off the game's `botStatus` at a
+        // staging where the game KEPT its `Player` (an in-place re-stage — `playerDamage.stagedPlayerDamage`). Absent
+        // = a fresh `Player`'s 0/0/−1, which is every replay.
+        playerDamage: staging.player_damage ?? null,
+        // ⛓⛓⛓ seedling-js-item-live-delivery: and the host deliveries a live session wrote into its run
+        // (`[{t, change}]`, `levelRun.deliver`), another OPTIONAL field no tape carries: a run rebuilt from the
+        // session's staging (the JS solver's shadow and forks) applies them at the same tick boundaries, so it is
+        // the run the page plays. Absent = none, which is every replay.
+        stagedDeliveries: staging.deliveries ?? [],
         // ⚠ The runner consults the SAME census the driver plans with,
         // and `noclip` is what decides it on both sides. A noclip tape
         // asks no collider question, so requiring a blocking
@@ -429,6 +450,7 @@ export function createRunForStaging(staging, levelSource, { scratchPersistence =
         // ⛓ PROCGEN PoC slice 4b: the one field that comes from the CALLER
         // rather than from the staging block. See the docblock.
         scratchPersistence,
+        capabilities,
     });
 }
 
@@ -464,6 +486,14 @@ export function createTapeStepper(tape, opts = {}) {
     const {
         terrainStateAt = groundTerrain, onTick, levelSource, scratchPersistence = false,
         /**
+         * ⛓⛓⛓ SEEDLING FIDELITY K2PREP D2 — the GAME's recorded camera, `fn(tick) → {x, y} | null` (the
+         * `FP.camera` its frame `tick` left; `probe-seedling-chaser-mobiles.mjs --camera`). An `opts` field like
+         * `run` below — no tape, preset or paste can spell it — and absent on every pre-existing call, so the
+         * replay is byte-identical without it. The run reads it ONLY where `Game.shake`'s band is uncertain
+         * (`levelRun.witnessCamera`); the solver never passes one (⚖ never model the cosmetic RNG).
+         */
+        cameraWitness = null,
+        /**
          * ⛓⛓⛓ R9 SLICE 2 — **THE RESUME FACE**, and it is ONE option.
          *
          * ⚖ Ruling 10 (user, 2026-08-20): the second tape continues from the
@@ -495,6 +525,11 @@ export function createTapeStepper(tape, opts = {}) {
          * refuses by name when the declared block is not the live world's.
          */
         run: resumeRun = null,
+        /**
+         * ⛓ P2 BUILD THREAD — the build the staged run models (`createRunForStaging`'s `capabilities`; null = the
+         * default build's). An `opts` field like `run`: no tape field can switch it. A resume `run` keeps its own.
+         */
+        capabilities = null,
     } = opts;
 
     if (!t.noclip && !levelSource && !resumeRun) {
@@ -512,7 +547,25 @@ export function createTapeStepper(tape, opts = {}) {
     // slice 1) so the solver's own callers reach the same one. A parsed tape
     // IS a staging block plus inputs, so it is passed straight through.
     const run = resumeRun
-        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence }) : null);
+        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence, capabilities }) : null);
+    if (cameraWitness) {
+        if (!run) throw new Error('runTape: a cameraWitness needs a run (pass a levelSource)');
+        run.witnessCamera(cameraWitness);
+    }
+    /**
+     * ⛓⛓ R9 SLICE L16 — THE ONE STATE A RESUME DOES ADOPT: a clock the run
+     * never knew. A chain from the true start boots with no `save.time`, so
+     * the resumed run's `Game.time` stayed `null` into L18 — the first campaign
+     * room whose hazard reads it (the spinner's hammer) — and every continuation
+     * consumer (the page, the ship gate's model shares, the census) refused a
+     * contact the window prices exactly on its own. `adoptWindowClock` fills
+     * ONLY an unknown clock, with the value this window's own fresh boot counts;
+     * a known clock is untouched and stays the admission's to compare. Inert in
+     * every room that reads no clock, which before L18 is all of them.
+     */
+    if (resumeRun && typeof resumeRun.adoptWindowClock === 'function') {
+        resumeRun.adoptWindowClock(t);
+    }
     if (!levelSource && !resumeRun && t.grants.length > 0) {
         throw new Error(
             'runTape: the tape declares grants but no opts.levelSource was given. The v1 '
@@ -618,6 +671,13 @@ export function createTapeStepper(tape, opts = {}) {
             // that refuses input by design.
             lockSnaps: run ? run.lockSnaps : [],
             /**
+             * ⛓ Swim U5: L32's encounter ledger (`levelRun`'s `bobBoss` kind).
+             * The third thing that refuses input by design (`BobBoss.death`'s
+             * transitions), and the record of the rock's and the Fire's
+             * persistence writes.
+             */
+            bobBoss: run ? run.bobBossEvents : [],
+            /**
              * ⛓ R9 slice 12b: one record per SWORD DASH. Model-side
              * bookkeeping like `transports`, and for a sharper version of the
              * same reason: at rest a dash's impulse is EXACTLY (0,0), so the
@@ -701,7 +761,7 @@ export function createTapeStepper(tape, opts = {}) {
              * and its own docblock says the caller has to add the other two.
              * This is the sum, so a caller that wants "how many engine frames
              * does this tape really spend" no longer has to know how many
-             * builds it has (`verify-seedling-bot-differential`'s deadline is
+             * builds it has (`check-seedling-bot-differential`'s deadline is
              * exactly that caller).
              */
             deadFramesOwed: run ? run.deadFramesOwed : 0,
@@ -857,6 +917,8 @@ export function createTapeStepper(tape, opts = {}) {
             bossShotsFired: run ? run.bossShotsFired : [],
             bossHits: run ? run.bossHits : [],
             bossKills: run ? run.bossKills : [],
+            // ⛓ F4: the static bodies the run killed; each `removed()` writes its tag.
+            staticBodyDeaths: run ? run.staticBodyDeaths : [],
             bossBlasts: run ? run.bossBlasts : [],
             /**
              * ⛓⛓⛓ R6 SLICE 5 — THE SHIELDSPIRE'S FOUR, and they are its
@@ -891,6 +953,12 @@ export function createTapeStepper(tape, opts = {}) {
              * same without it. (trap 101)
              */
             watcherSeedLive: run ? run.watcherSeedLive : [],
+            /**
+             * ⛓⛓ fidelity YETI D2 (`CONTACT_FIDELITY.yetiTalk`): the Yeti's two writes (`{58,0}` its own tag, `{58,1}`
+             * the DeadBoss portal) and its open/close/write rows. Empty OFF and in every room without a speaking Yeti.
+             */
+            yetiFlags: run ? run.yetiFlags : [],
+            yetiEvents: run ? run.yetiEvents : [],
             /**
              * ⛓⛓⛓ R6 SLICE 6c — THE FINAL DOOR's three, and the first is a
              * DEAD-FRAME claim rather than a positional one.
@@ -1018,6 +1086,20 @@ export function createTapeStepper(tape, opts = {}) {
             primary: run ? run.primary : 0,
             inventorySlots: run ? run.inventorySlots : [],
             equips: run ? run.equipsFired : [],
+            /**
+             * Engine prep A2: WHICH physics ran — `{id, md5}` of the profile
+             * registry (`seedlingProfile.profileStamp()`). On the result only:
+             * the observation stream (`runTapeToStream`) and every emitted
+             * tape keep their shape, so no committed fixture moves.
+             */
+            profile: profileStamp(),
+            /**
+             * Behaviour-parameters P1: WHICH entity records ran — `{md5,
+             * records}` (`entityRecords.entitiesStamp()`), beside `profile`
+             * and for the same reason on the result only: the stream, every
+             * emitted tape and the envelope keep their shape.
+             */
+            entities: entitiesStamp(),
         };
     }
 

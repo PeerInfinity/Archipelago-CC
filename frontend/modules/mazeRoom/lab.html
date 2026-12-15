@@ -5,8 +5,8 @@
   SOLVE with the exact BFS oracle, and (editor v3 E2c) edit a REGION LIBRARY in
   the SET arm.
 
-  CONSTRUCTIVE-MODE arc, slice 3 (NewDocs/plans/seedling-constructive-mode-
-  kickoff.md §3.5, ⚖ rulings 6/7/8/9). TOOLING ONLY: this page makes no claims
+  CONSTRUCTIVE-MODE arc, slice 3 (the constructive-mode kickoff
+  §3.5, ⚖ rulings 6/7/8/9). TOOLING ONLY: this page makes no claims
   and gates nothing. Its sibling is seedlingDemo/watch.html, whose GENERATE arm
   it mirrors; what the two SHARE is in frontend/modules/procgenCore/.
 
@@ -40,9 +40,57 @@
             it generated is never rewritten under it.
 
   SOLVE     the ORACLE on the world now on screen: the same `mazeOracle` the
-            loop uses, certified by REPLAY through the engine's own `step`. The
-            plan is drawn over the room. SOLVED / REFUSED / BUDGET_EXHAUSTED,
-            with the reason verbatim.
+            loop uses, certified by REPLAY through the engine's own `step`.
+            SOLVED / REFUSED / BUDGET_EXHAUSTED, with the reason verbatim.
+
+            ⛔ AND THE PLAN IS **STEPPED**, not merely drawn — `mazeLab.planFrames`
+            replays it through the engine's own `step` and ⏮ / ◀ STEP / STEP ▶ /
+            ▶ PLAY, a SCRUB slider and a click on the INPUT STRIP all walk the
+            frames, one per turn; the element overlay is handed the FRAME's
+            `state.blocks`, so a pushed block visibly moves. A frame HUD names
+            `frame i/n · turn · player · inventory · blocks · input`, all off
+            the ONE frame the picture was drawn from. ⛔ None of the three new
+            controls is in the URL (⚖ ruling 9) — which frame a reader is
+            looking at, and how fast the animation runs, are not part of a run
+            somebody could type.
+
+            ⛓ ONE STEPPER: `planFrames` is `framesForActions` over one
+            `moveEntry` per plan letter, and `framesForActions` boots through
+            `procgenMaze.startStateFor` (the construction the ORACLE certifies
+            from) and steps through `mazeQueueExecutor.executeMazeEntry` (the
+            panel's own headless executor). The oracle's plan and slice S2b's
+            hand walk are the same array with a different `author`.
+            (These four lines said "the plan is drawn over the room" until
+            2026-09-01: they were written 2026-08-15, one day before the
+            step-through landed in `4e0ac0690`. The route line over the room is
+            still drawn — it is the walk, and the frames are the walk MOVING.)
+
+  MANUAL    **DRIVE THE PLAYER YOURSELF**, one tile per key — the arm the
+            Seedling lab page has had since its manual mode, in the shape a
+            TURN-BASED engine allows. ← ↑ → ↓ / WASD move, SPACE waits, and
+            each press is ONE shared `actionQueue` entry (`mazeKeys.KEY_MAP`)
+            appended to a live queue and executed AT ONCE through
+            `mazeQueueExecutor.executeMazeEntry` — the panel's own executor, on
+            a page that mounts no panel. No pacer, no wall clock, no held-key
+            set: every one of Seedling's manual-arm hazards is a consequence of
+            per-tick physics, and a turn-based engine has none of it.
+
+            The frames a walk produces are THE SAME frames the SOLVE scrub
+            draws (`author: 'hand'` rather than `'oracle'`), so ⏮ / ◀ / ▶ / the
+            SCRUB / the INPUT STRIP all work over a hand walk unchanged.
+
+            ⛔ A REFUSED PRESS IS KEPT AND MARKED (`params.refused`), never
+            dropped: a refused turn still ticks the hazards, so a recording
+            missing it would shift every later phase. STOP folds the queue into
+            the loops `SavedQueue` envelope plus an additive `lab` block, and
+            REPLAYS it through the one stepper to report the round trip on the
+            page. A walk that reaches the goal is a WITNESS, not a
+            certification — `certified` stays the ORACLE's answer or nothing.
+
+            ⛔ NO UNDO in v1 (`ActionQueue.removeAt` refuses the done region by
+            design, and every entry of an append-and-execute session is done);
+            RESTART re-opens the session. Switching arms retires the lifetime:
+            a STOPPED walk survives in its box, an un-stopped one is lost.
 
   SET       a REGION LIBRARY — a positionally addressed LIST of interchangeable
             maze rooms — through `procgenCore/setEditorView.mountSetEditor`, the
@@ -72,18 +120,18 @@
 
   Shared with watch.html (procgenCore/urlParams.js — one grammar, two pages):
 
-  ?source=   generate | edit | solve | set. ⚠ Defaults to GENERATE, where
+  ?source=   generate | edit | solve | set | manual. ⚠ Defaults to GENERATE, where
              watch.html refuses to infer it: a Seedling solve costs SECONDS and
              an arm that waits for a press must not be the one a stale URL lands
-             in; a maze solve is milliseconds. ⛔ A value outside the four
-             REFUSES BY NAME, listing all of them — the fourth arm JOINED the
-             enum rather than being reached around it.
+             in; a maze solve is milliseconds. ⛔ A value outside the five
+             REFUSES BY NAME, listing all of them — the fourth and fifth arms
+             JOINED the enum rather than being reached around it.
   ?seed=N    the level's identity (⚖ kickoff §5: same seed, same level)
   ?biome=    the PALETTE — `maze-v1` today. ⚠ The same KEY watch.html uses for
              its boot inventory, because one grammar across two pages is worth
              more than a second word for "which set of templates". ⛔ The maze's
-             own biome vocabulary (the wall backends) arrives as `?skeleton=` in
-             slice 5, NOT here.
+             own biome vocabulary (the wall backends) is `?skeleton=` (slice 5)
+             and `?wallmaze=` (below), NOT here.
   ?count=N   obstacle target   ?tries=N per step   ?k=N saturation
   ?anchortries=N  how many of the model's LEGAL anchors one candidate may be
              SOLVED at before it is given up on. ⚠ Not `?anchors=`.
@@ -169,7 +217,17 @@
              against a later palette with many items, and
              `?expansions=1` is how BUDGET_EXHAUSTED is reached on purpose.
 
-  ⛔ THERE IS NO `?skeleton=` YET. Slice 5 lands it in BOTH pages together.
+  ?skeleton=<kind>[;k=v]  the room the LADDER starts from — the wall biomes as
+             `carveSkeleton` carves them (goal from the room stream, no gate, no
+             budgets). Landed in slice 5, on BOTH pages.
+  ?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]  (maze panel redesign S2)
+             THE PANEL'S WALL GENERATOR: `mazeRoomEngine.generateMaze` with the
+             panel's arguments (+ `?seed= ?width= ?height=`), byte for byte the
+             room its Generate press builds — gate, key, corner entrance/exit.
+             Opens in EDIT (implied when `?source=` is absent), UNCERTIFIED until
+             SOLVE. ⛔ No `?gen=`: no ladder built it, so the URL IS its
+             reproduction; it REFUSES beside `?gen=`/`?preset=`, and an unknown
+             biome or knob refuses by name, listing the table.
 
   ── SAVE / LOAD ─────────────────────────────────────────────────────────
 
@@ -222,7 +280,15 @@
      positioned against. ⛔ Without `relative` the overlay would be placed
      against the viewport and the rectangle would be drawn somewhere else. */
   #stage { flex: 1 1 auto; min-width: 0; position: relative; }
-  .editorViewOverlay { position: absolute; pointer-events: none; }
+  /* ⛔⛔ AND IT MUST BE TRANSPARENT, which `position: relative` above does NOT
+     give it: the blanket `canvas` rule below paints EVERY canvas opaque
+     `#101014`, the overlay included, and an overlay sized to the canvas it
+     covers then HIDES THE ROOM. Measured on `?source=edit` before this line:
+     the base canvas held 48,400 non-transparent pixels — a full grid with its
+     entrance and exit — and the stage was a flat black square. The overlay is
+     anchored right and the picture was gone anyway; anchoring and painting are
+     two separate mistakes and this page had the second one. */
+  .editorViewOverlay { position: absolute; pointer-events: none; background: transparent; }
   #panel { flex: 0 0 340px; }
   canvas { display: block; image-rendering: pixelated; background: #101014; }
   canvas.editing { cursor: crosshair; outline: 2px dashed #ffd75f; outline-offset: -2px; }
@@ -269,6 +335,19 @@
   #labDirectives .dRow { padding: 2px 6px; border-bottom: 1px solid #15151a; }
   #labDirectives .dRow b { color: #7fe0ff; font-weight: 600; }
   #labPalette { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+  /* ⛓ THE SOLVE SCRUB AND ITS STRIP (S1). `#labInputStrip` is ENUMERATED by
+     the browser row — one `.in` per turn of the walk, exactly one `.lit` — so
+     nothing that is not an input may be dropped into that box (the group-B
+     lesson `#labPalette` above carries, at the second box that has it). */
+  #labScrub { width: 240px; }
+  #labPlayRate { width: 90px; }
+  #labInputStrip { display: flex; gap: 2px; flex-wrap: wrap; margin: 4px 0; }
+  #labInputStrip .in { background: #14141a; color: #8a8a98; border: 1px solid #24242c;
+    border-radius: 3px; font: inherit; font-size: 11px; min-width: 17px; padding: 1px 3px;
+    text-align: center; cursor: pointer; }
+  #labInputStrip .in.lit { background: #ffd75f; color: #101014; border-color: #ffd75f;
+    font-weight: 600; }
+  #labInputStrip .in.refused { border-color: #6d2a2a; color: #ff9a6a; }
   #labIO { margin-top: 8px; border-top: 1px solid #24242c; padding-top: 6px; }
   #labAreaNote { margin: 4px 0; padding: 6px 8px; border-radius: 4px; font-size: 12px;
     line-height: 1.45; display: none; }
@@ -312,7 +391,7 @@
   /* ⛔ The strip is positioned so `editorView`'s overlay — which it appends to
      the TARGET'S PARENT and sizes FROM the target — lands on top of it and not
      against the viewport (§23.11 #5 cost two runs to learn on the other page). */
-  #editSetOverviewWrap { position: relative; overflow-x: auto; max-width: 100%; }
+  #editSetOverviewWrap { position: relative; overflow: auto; max-width: 100%; max-height: 640px; }
   #labSetPalette, #labSetTools { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
   #labSetRoomBox { flex-direction: column; align-items: flex-start; }
   /* ⛓ EDITOR INTEGRATION W4 — the hosted editor's frame. Sized big enough that
@@ -357,17 +436,50 @@
         `mazeLab.SOURCES`, so `?source=` refuses a typo naming all four.
       -->
       <option value="set">SET — a REGION LIBRARY: rooms, links, rules, REPORT</option>
+      <!--
+        ⛓⛓⛓ SLICE S2b — THE FIFTH ARM. The keyboard AUTHORS a recording: one
+        press is one shared `actionQueue` entry, executed at once against the
+        level on screen through the panel's own headless executor. It joins
+        `mazeLab.SOURCES` like the fourth did, so `?source=` refuses a typo
+        naming all five.
+      -->
+      <option value="manual">MANUAL — drive the player yourself, one tile per key</option>
     </select>
   </div>
   <!-- ⛓ IS THIS PAGE RUNNING THE CODE THAT IS ON DISK? See mazeLabView.stamp. -->
   <div id="sourceStamp" class="note"></div>
   <div id="identity"></div>
+  <!-- ⛓ MAZE SEEDLING LINK: a room converted from a Seedling level opens that level in the Seedling editor (new tab);
+       hidden for every other room, and a converted room that cannot link says why. See mazeSeedlingLink.js. -->
+  <div id="labSeedlingLine" hidden><a id="labSeedlingOpen" target="_blank" rel="noopener"></a>
+    <span id="labSeedlingNote" class="note"></span></div>
   <div id="status">loading…</div>
   <div id="detail"></div>
 </header>
 <main>
   <div id="stage">
+    <!-- ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q4, 2026-12-07): over an open SET room that is Seedling-derived
+         (VIEW-ONLY: the Seedling link and "Make an editable copy") or an editable copy of one (the link only); hidden
+         for every other room. See mazeDerivedCopy.derivedBannerOf. -->
+    <div id="labDerivedBanner" class="line" hidden><span id="labDerivedText"></span>
+      <a id="labDerivedLink" target="_blank" rel="noopener"></a><span id="labDerivedLinkNote" class="note"></span>
+      <button id="labDerivedCopy" type="button" hidden>Make an editable copy</button></div>
     <canvas id="canvas" width="220" height="220"></canvas>
+    <!-- ⛓⛓ MAZE LINK WIRES (step 3): the room's button → door/trap/pulser wires, drawn over the room by the editor
+         tool's overlay (EDIT, or an open SET room). Default ON, as the Seedling editor's links toggle. A highlighted X
+         marks a DANGLING member (a button wired to nothing in this room); the note names each one. Viewing only: the
+         toggle writes nothing. Not drawn: block ↔ button and key ↔ door (rules, not wires). -->
+    <div id="labLinkLine" class="line" hidden>
+      <label title="draw each token wire (presser → responder) over the room"><input id="labShowLinks" type="checkbox" checked> links</label>
+      <span id="labLinkNote" class="note"></span>
+    </div>
+    <!-- ⛓⛓ CONTENT SETS TILE-3: the TILE KIND palette entry's kind — one the packs named by `?packs=` declare (a concept
+         row with a tile `base`; a wall-based kind is not offered: a placed kind is walkable). Shown only with `?packs=`.
+         ⛔ Not in `#labPalette`/`#labSetPalette`: those boxes are ENUMERATED, one button per palette entry. -->
+    <div id="labTileKindLine" class="line" hidden>
+      <label>tile kind <select id="labTileKind"></select></label>
+      <span id="labTileKindNote" class="note"></span>
+    </div>
     <!-- ⛓⛓⛓ WHERE THE LEVEL WOULD BE. A refused area graph — or a refused
          `requires` directive — prints the module's OWN reason here, VERBATIM,
          and a refused DIRECTIVE draws no level at all: a run that did not
@@ -403,6 +515,17 @@
         <!-- ⛓⛓ ITS PARAMETERS (slice 7) — mounted from the catalogue's schema,
              re-mounted at their defaults on a kind change, read at the press. -->
         <span id="labSkeletonParams"></span>
+      </div>
+      <!-- ⛓⛓ S2 — THE WALL MAZE: the maze panel's Generator, hosted here. It uses
+           the seed / w / h above, and its biome + knobs below (mounted from
+           `mazeLab.WALL_MAZE_KNOBS` and the biome table; an empty box is the
+           generator's own default). The room opens in EDIT, UNCERTIFIED until
+           SOLVE. ⛔ It is NOT the skeleton: that one is the ladder's room. -->
+      <div class="line">
+        <label for="labWallBiome">wall maze biome</label>
+        <select id="labWallBiome"></select>
+        <span id="labWallKnobs"></span>
+        <button id="labWallMaze">WALL MAZE — the panel's generator</button>
       </div>
       <!-- ⛓⛓⛓ THE AREA GRAPH (PROCGEN ELEMENTS arc 1). `keys` is the HEAD of
            the one area spec; `requires` is the RULE-DIRECTED directive, whose
@@ -471,8 +594,12 @@
       <div class="line">
         <b>palette</b> <span class="note">— pick one, then click a tile (or DRAG: one stroke is ONE undo)</span>
         <button id="labUndo">UNDO one edit</button>
+        <button id="labRedo" title="Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y">REDO</button>
       </div>
       <div id="labPalette"></div>
+      <!-- ⛓ F3 lab-maze-exits-entry-gates — the exit and entry-gate tools (`mazeLabFeatureTools`), in their OWN box:
+           `#labPalette` is enumerated one button per PALETTE_ENTRIES row. -->
+      <div id="labFeatureTools"></div>
       <!-- ⛓⛓ EDITOR v3 SLICE A2 — the tools `procgenCore/editCore` proved in A1,
            given a control. ⛔ THEY ARE NOT IN `#labPalette`: the browser row
            ENUMERATES that box (one button per PALETTE_ENTRIES row) and a knob
@@ -480,9 +607,14 @@
            are rendered from `editorView`'s own COMMAND TABLE, so the label and
            the key here cannot drift from the key that actually fires. -->
       <div class="line">
-        <b>tool</b> <span class="note">— Escape clears it; Ctrl/Cmd+Z undoes</span>
+        <b>tool</b> <span class="note">— Escape clears it; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes</span>
       </div>
       <div id="labTools"></div>
+      <!-- ⛓ Maze editor tools (B2): CLEAR's scope — every field, or one; the options
+           are the cell descriptor's own fields, filled by `editorView`. -->
+      <div class="line">
+        <label>CLEAR <select id="labClearWhat"></select></label>
+      </div>
       <div class="line">
         <label><input id="labPasteTiles" type="checkbox"> paste tiles only</label>
         <label><input id="labPasteEntities" type="checkbox"> paste entities only</label>
@@ -494,8 +626,28 @@
     <div id="solvePanel" class="armPanel" hidden>
       <div class="line">
         <button id="labSolve">SOLVE the world on screen</button>
-        <span class="note">— the plan is drawn over the room</span>
+        <span class="note">— the route is drawn over the room, and the STEP
+          controls below walk the plan frame by frame</span>
       </div>
+      <!-- ⛓⛓ S2b — ONE DOCUMENT KIND, TWO AUTHORS. The oracle's plan is a walk
+           whose `author` is `oracle`; the manual arm's LOAD reads it back and
+           the scrub shows it exactly as it shows a hand walk. -->
+      <div class="line">
+        <button id="labSolveDownloadWalk">Download the plan as a walk</button>
+        <span class="note">— the same envelope the MANUAL arm writes,
+          <code>author: "oracle"</code></span>
+      </div>
+      <div id="solveNote"></div>
+    </div>
+
+    <!--
+      ⛓⛓⛓ SLICE S2b — **THE REPLAY CONTROLS ARE THEIR OWN PANEL**, shown in the
+      SOLVE arm and in the MANUAL arm, because they answer a question neither
+      arm owns: *which frame of this walk is on screen*. ⛔ Not duplicated into
+      the manual panel — two scrubs over one `play.index` would be two answers
+      to that question, which is the exact law `shownFrame()` exists to keep.
+    -->
+    <div id="replayPanel" class="armPanel" hidden>
       <!-- ⛓⛓⛓ THE STEP-THROUGH (⚖ design ruling 6 fn. 3: "step-through
            visualisation is non-negotiable"). The plan LINE says where the
            player walked; only the replay says that the walk PUSHED something,
@@ -509,9 +661,74 @@
         <button id="labPlayPrev">◀ STEP</button>
         <button id="labPlayNext">STEP ▶</button>
         <button id="labPlay">▶ PLAY the plan</button>
-        <span id="playNote" class="note"></span>
       </div>
-      <div id="solveNote"></div>
+      <!-- ⛓⛓ S1 — THE SCRUB. One `<input type=range>` over `play.index`, and
+           ⛔ NOT in the URL (⚖ ruling 9: the bar is a RUN somebody could type,
+           and which frame a reader is looking at is not part of that — the
+           same sentence `areaLayer` carries). Dragging it STOPS play, as ◀ and
+           ▶ do: a slider fighting an interval for the same index is a control
+           that lies about what it did. The PLAY rate beside it is a VIEW
+           setting for the same reason and by the same rule. -->
+      <div class="line">
+        <label class="note" for="labScrub">scrub</label>
+        <input id="labScrub" type="range" min="0" max="0" value="0" step="1" disabled>
+        <label class="note" for="labPlayRate">PLAY rate</label>
+        <input id="labPlayRate" type="range" min="30" max="600" step="10" value="110">
+        <span id="labPlayRateNote" class="note"></span>
+      </div>
+      <!-- ⛓⛓⛓ THE FRAME HUD. ⛔ ONE element, not a second one beside the
+           existing line: every field here is read off THE FRAME `overlayBlocks()`
+           answers with (`shownFrame()`), so the picture, this sentence and
+           `__mazeLab.play` cannot disagree about which frame is on screen.
+           `turn` is the ENGINE's counter, not the index — they part company on
+           a hand walk's `locationCheck` or refused press (slice S2b). -->
+      <div id="playNote" class="note"></div>
+      <!-- ⛓⛓ THE INPUT STRIP — the walk as the letters that produced it, the
+           one that produced the CURRENT frame lit, and clicking a letter seeks
+           to the frame it produced. Frame 0 lights nothing: the start is not an
+           input. (Seedling's held-keys HUD and the panel's queue icon row, in
+           one control — and the row a hand walk's own entries will fill.) -->
+      <div id="labInputStrip"></div>
+    </div>
+
+    <!--
+      ⛓⛓⛓ SLICE S2b — **THE MANUAL ARM.** The keyboard authors a recording:
+      arrows / WASD move, SPACE waits, and each press is ONE entry appended to a
+      live `ActionQueue` and executed at once — `mazeKeys.KEY_MAP` and
+      `mazeQueueExecutor.executeMazeEntry`, the panel's own two, on a page that
+      mounts no panel. ⛔ The keys are bound on WINDOW under the ARM's lifetime,
+      so leaving the arm drops them (`watchViewer.js:5088-5100` is the hazard
+      this inherits and does not repeat), and they only `preventDefault` while a
+      session is STARTED — typing in the walk box below must not move the player.
+
+      ⛔ NO UNDO in v1: `ActionQueue.removeAt` refuses the DONE region by design
+      and every entry of an append-and-execute session is done. RESTART re-opens
+      the session from the level on screen.
+    -->
+    <div id="manualPanel" class="armPanel" hidden>
+      <div class="line">
+        <button id="labWalkStart">START a walk</button>
+        <button id="labWalkStop">STOP &amp; fold</button>
+        <button id="labWalkRestart">RESTART</button>
+        <span class="note">— ← ↑ → ↓ / WASD move · SPACE waits · one press,
+          one turn. A refused press is KEPT and marked: it consumed a turn, and
+          a recording missing it would shift every later hazard phase.</span>
+      </div>
+      <div id="manualNote" class="note"></div>
+      <!-- ⛔ THE WALK BOX IS THE MANUAL ARM'S OWN, for the SET arm's measured
+           reason: `render()` calls `refreshSaveBox()` on every render, which
+           overwrites `#labText` with the LEVEL's payload. One intake path per
+           document KIND, and a walk and a level are two documents. -->
+      <details id="labWalkIO" open>
+        <summary data-term="walk">the walk — Download / Load from box / Upload</summary>
+        <div class="line">
+          <button id="labWalkDownload">Download</button>
+          <button id="labWalkLoad">Load from box</button>
+          <label>Upload <input id="labWalkUpload" type="file" accept=".json,application/json"></label>
+        </div>
+        <div id="walkLoadNote" class="note"></div>
+        <textarea id="labWalkText" class="box" rows="8" spellcheck="false"></textarea>
+      </details>
     </div>
 
     <!--
@@ -554,6 +771,17 @@
       <textarea id="labSetText" class="box" rows="6" spellcheck="false"
         placeholder="paste a region library, an overlay, or press a served pack above"></textarea>
       <div id="labSetLoadNote" class="note"></div>
+      <!--
+        ⛓⛓ DOCUMENT LIBRARY B4 — "RECENT SETS". The SET arm saves its library or world into the browser's
+        document library by itself (a room CLOSE, a REPORT, a download and the hand-over to the app are numbered
+        versions; an edit is the tab's rolling DRAFT). Nothing is read until this is pressed, and a fresh page
+        restores nothing. Open reads a version BY ITS FINGERPRINT and loads it through the same doors as a bundle.
+      -->
+      <div class="line">
+        <button id="labSetRecent" type="button">Recent sets…</button>
+        <span id="labSetRecentNote" class="note"></span>
+      </div>
+      <div id="labSetRecentList"></div>
 
       <!--
         ⛓⛓⛓ EDITOR v3 E2c — **THE OPEN ROOM'S OWN PALETTE.** ⛔ It is NOT
@@ -570,6 +798,10 @@
         <b>open room</b>
         <span id="labSetRoomNote" class="note"></span>
         <div id="labSetPalette"></div>
+        <div id="labSetFeatureTools"></div>
+        <!-- ⛓ F7 lab-maze-hand-rules — the Hand rule tool (`mazeHandRuleTool`), in its OWN box: F3's rows enumerate
+             `#labSetFeatureTools`. -->
+        <div id="labSetHandRuleTool" hidden></div>
         <div id="labSetTools"></div>
       </div>
       <!-- ⛓⛓⛓ EDITOR INTEGRATION W4 — THE OTHER SUBSTRATE'S EDITOR, HOSTED.
@@ -622,9 +854,30 @@
         <span id="editSetIdentity" class="note"></span>
       </div>
       <div id="editSetRooms"></div>
+      <!--
+        ⛓ MAZE WORLD MAP (step A) — the same canvas shows the STRIP (one cell per room, in index order: the adapter's
+        own grid, and what RECT/PASTE between sets addresses) or the MAP (a 2D layout DERIVED from the overlay's links
+        and each exit's side; nothing about it is stored). The strip is this page's default; `?setView=map` opens on
+        the map. A WORLD session has no map yet and says so in `#labSetMapWhy`. Pan: drag the map. Zoom: + / − (about
+        the view's centre) on the focused map or the buttons, Ctrl+wheel at the cursor; 0 / fit shows every room;
+        "centre on start" puts the start room in the middle (lab-map-camera).
+      -->
+      <div class="line">
+        <label for="editSetMapView">map view</label>
+        <input type="checkbox" id="editSetMapView">
+        <button id="editSetZoomOut">−</button>
+        <button id="editSetZoomIn">+</button>
+        <button id="editSetZoomFit">fit</button>
+        <button id="editSetCentreStart" title="put the start room at the centre of the map">centre on start</button>
+        <button id="editSetMapRelayout">RE-LAYOUT</button>
+        <button id="editSetDisconnectTool">DISCONNECT on the map (d)</button>
+        <span id="labSetMapWhy" class="note">on the map: click a room to select it, double-click to open it</span>
+      </div>
       <div class="line" id="editSetOverviewWrap">
         <canvas id="editSetOverview" tabindex="0" width="1" height="1"></canvas>
       </div>
+      <div class="line"><span id="editSetMapNote" class="note" style="display:block;min-height:1.4em"></span></div>
+      <div class="line"><span id="editSetMapUnreachable" class="note" style="display:block"></span></div>
       <div class="line">
         <button id="editSetGesture" disabled>CONNECT — click the SOURCE room, then the TARGET</button>
         <label for="editSetExitList">the selected room's exits</label>
@@ -691,6 +944,13 @@
         <button id="editSetUndo" disabled>UNDO the last LIBRARY edit</button>
         <button id="editDownloadSet" disabled>Download the LIBRARY · OVERLAY</button>
         <button id="editDownloadRules" disabled>Download rules.json</button>
+        <!-- ⛓⛓⛓ APWORLD EDITOR HUB, H4c — **THE REVERSE LINK.** Hands the
+             COMPILED document (the same one the button beside this writes to
+             disk) to the app's APWorld Editor over the lab protocol's eighth
+             name, and raises that panel. ⛔ HIDDEN, not disabled, when this
+             page is standalone: a document with no host has no app to open the
+             editor in, and the transport itself is not even fetched. -->
+        <button id="editOpenApworldEditor" hidden>Open in APWorld Editor</button>
         <!-- ⛓⛓⛓ EDITOR INTEGRATION W4 — **M2, THE PLAYABLE ONE, TODAY.**
              The button beside this one writes the world's own `rules.json`,
              whose Seedling regions carry `flash_seedling` sidecars — and a
@@ -723,6 +983,12 @@
         <span id="editSetReportNote" class="note"></span>
       </div>
       <div class="line"><span id="editSetNote" class="note"></span></div>
+      <!-- ⛓ F7 lab-maze-hand-rules — S15, after a rules download whose hand rules are looser or unverified. -->
+      <div class="line"><span id="labHandRuleDownloadNote" class="note bad"></span></div>
+      <!-- ⛓ F7 — the Hand rules list (S16): every hand rule in the set, its verdict, a Full check. -->
+      <div id="labHandRules" hidden></div>
+      <!-- ⛓ DOCUMENT LIBRARY B4: what the last library save said ("Saved: version N of …", "Draft saved", "NOT saved — …"). -->
+      <div class="line"><span id="editLibraryStatus" class="note"></span></div>
       <div id="editSetReportOut"></div>
     </div>
 
@@ -733,6 +999,15 @@
         <button id="labDownload">Download</button>
         <button id="labLoad">Load from box</button>
         <label>Upload <input id="labUpload" type="file" accept=".json,application/json"></label>
+      </div>
+      <!-- ⛓ MAZE CONVERTED LINK — the URL's own route (`?preset=` + `?region=`), typed: a committed preset's
+           maze room by name. A region of a shared level world opens the room that lists it. -->
+      <div class="line">
+        <label for="labPresetName">open a preset room: preset</label>
+        <input id="labPresetName" size="26" placeholder="preset id" spellcheck="false">
+        <label for="labPresetRegion">region</label>
+        <input id="labPresetRegion" size="18" placeholder="region name" spellcheck="false">
+        <button id="labPresetOpen">Open</button>
       </div>
       <textarea id="labText" class="box" rows="10" spellcheck="false"></textarea>
     </details>

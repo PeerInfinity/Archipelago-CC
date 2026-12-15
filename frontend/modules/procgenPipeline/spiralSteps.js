@@ -26,7 +26,7 @@
 // + buildRulesJson exactly. The rng is a single continuous stream — ① consumes
 // the shuffle and snapshots the state (env.rng = { s }), ② consumes none, ③
 // restores that snapshot and continues the per-cell procedural draws. See
-// scripts/procgen/dump-spiral-byteidentity.mjs.
+// scripts/procgen/check-spiral-byteidentity.mjs.
 //
 // ② content: the presence probe treats "no content source in this world" as a
 // COMPLETED no-op, so detectCompleted's contiguous walk doesn't stall at ② on
@@ -42,12 +42,14 @@
 import {
     arrangeSpiralPlan,
     realiseSpiralRegions,
+    spiralItemHolders,
     buildRulesJson,
     serializeGrid,
     deserializeGrid,
 } from './procgenPipelineEngine.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { isLibrarySourceId } from './procgenPipelineEngine.js';
+import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { stampLibraryIdentity } from './regionLibraryValidator.js';
 import {
     runStep as runStepGeneric,
@@ -57,7 +59,12 @@ import {
     newEnvelope as newEnvelopeGeneric,
     serializeEnvelope as serializeEnvelopeGeneric,
     deserializeEnvelope as deserializeEnvelopeGeneric,
+    FIELD_VISIBILITY,
+    envelopeSchema,
 } from './steppedPipeline.js';
+import { recordedContentOf } from './worldContent.js';
+import { makeRulesDocReach, eventItemsOf, allStateInventory } from './entranceRandomizationReach.js';
+import { itemNamesInDocument } from '../procgenCore/ruleItemNames.js';
 
 /** Step names in run order; index === the `completed` value the step yields. */
 export const SPIRAL_STEPS = Object.freeze(['arrange', 'content', 'regions', 'compile']);
@@ -156,8 +163,11 @@ function stepArrange(env) {
         cells: plan.cells,
         startCell: plan.startCell,
         gridDims: plan.gridDims,
+        // The item layer: the pool items each cell holds, the goal on the last
+        // cell that can hold one (editable like the rest of the plan).
+        items: plan.items,
     };
-    env.rng = { s: plan.rngState }; // continuous stream, post-shuffle
+    env.rng = { s: plan.rngState }; // continuous stream, post-shuffle + post-deal
     env.content = null;
     env.regions = null;
     env.compile = null;
@@ -192,8 +202,12 @@ function stepContent(env) {
 // config; procedural substrates draw rng in the exact monolithic order.
 function stepRegions(env) {
     const plan = { ...env.arrange, rngState: env.rng.s };
-    const { grid, stats, startCell } = realiseSpiralRegions(plan, env.config);
-    env.regions = { grid, stats, startCell };
+    const {
+        grid, stats, startCell, goalItem,
+    } = realiseSpiralRegions(plan, env.config);
+    env.regions = {
+        grid, stats, startCell, goalItem,
+    };
     env.compile = null;
     env.completed = 2;
     return env;
@@ -203,22 +217,82 @@ function stepRegions(env) {
 // loop-mode flags, completion item) so the runner stays self-contained for the
 // CLI — mirrors the panel's old inline _runShuffledSpiral compile tail.
 function stepCompile(env) {
-    const { grid, stats, startCell } = env.regions;
+    const {
+        grid, stats, startCell, goalItem,
+    } = env.regions;
     const c = env.compileIn ?? {};
     const rulesJson = buildRulesJson(grid, {
         startCell,
         seed: c.seed,
         enableLoopMode: !!c.enableLoopMode,
         regionXpEffect: c.regionXpEffect ?? 'cost',
-        completionConditionItem: c.completionConditionItem ?? null,
+        discoveryMode: c.discoveryMode ?? 'follow',
+        // The goal ③ realised (an envelope from before ③ reported one keeps
+        // the completion item it was given).
+        completionConditionItem: goalItem !== undefined ? goalItem : (c.completionConditionItem ?? null),
+        procgenParams: c.procgenParams ?? null,
+        ...(c.arrival ? { arrival: c.arrival } : {}),
         procgenMetadata: {
             driver: 'shuffled-spiral',
             stop_reason: stats.stopReason,
+            // ⛓ CONTENT SETS C4 — the world's own content stack (omitted when it names none), so the app
+            //   reads the stack from the document whatever driver built it.
+            ...recordedContentOf(env.config?.regionParams),
         },
     });
+    const unplaced = unplacedGoalSentence(rulesJson);
+    if (unplaced) {
+        const { holders, gaps } = spiralItemHolders();
+        throw new Error(`shuffled spiral: ${unplaced}. No region of it can hold the goal — add a region of a substrate that `
+            + `holds pool items (${holders.join(', ')}); ${gaps.join(', ')} do not hold them`);
+    }
+    const unreachable = unreachableSentence(rulesJson);
+    if (unreachable) {
+        const fromLibrary = Object.keys(env.config?.growthParams?.substrateQuotas ?? {}).some(isLibrarySourceId);
+        throw new Error(`shuffled spiral: ${unreachable}. Every item a rule gates on must be in the pool`
+            + (fromLibrary ? ' — a library entry keeps its captured items in a spiral, so its pack must carry every '
+                + 'item its rules gate on' : ''));
+    }
     env.compile = { rulesJson };
     env.completed = 3;
     return env;
+}
+
+/** How many names a refusal sentence lists before it says "and N more". */
+const REFUSAL_NAME_CAP = 8;
+const listNames = (names) => (names.length <= REFUSAL_NAME_CAP ? names.join(', ')
+    : `${names.slice(0, REFUSAL_NAME_CAP).join(', ')} and ${names.length - REFUSAL_NAME_CAP} more`);
+
+/**
+ * ⛓ BOUNCE-1 — **A SPIRAL WORLD NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ Robert 2026-12-07). The all-state
+ * reach (`makeRulesDocReach`: every pool and starting item held, events swept — Generate.py's full-accessibility
+ * check, measured equal to its `Missing` list) over the compiled document, with no shufflable exits. `null` when
+ * every location is reachable; otherwise one sentence naming the unreachable locations, the items the rules gate
+ * on that neither the pool, the starting items nor an event supplies, and any endpoint the evaluator could not
+ * decide (named, never counted as reached). The spiral keeps a library entry's CAPTURED items as its pool, so a
+ * pack that omits a gate item builds a world like this (the demo bounce pack before bn_stack); so does a room whose
+ * rules gate on an item the scenario does not put in the pool.
+ *
+ * @param {object} rulesJson  the compiled document
+ * @param {string} [playerId]
+ * @returns {string|null}
+ */
+export function unreachableSentence(rulesJson, playerId = '1') {
+    const p = String(playerId);
+    const undecided = new Map();
+    const { locations } = makeRulesDocReach(rulesJson, { shuffled: [], playerId: p, undecided })([]);
+    const missing = [];
+    for (const region of Object.values(rulesJson.regions?.[p] ?? {})) {
+        for (const loc of region.locations ?? []) if (!locations.has(loc.name)) missing.push(loc.name);
+    }
+    if (missing.length === 0) return null;
+    const supplied = new Set([...allStateInventory(rulesJson, p).keys(), ...eventItemsOf(rulesJson, p).values()]);
+    const absent = itemNamesInDocument(rulesJson, p).filter((name) => !supplied.has(name));
+    const undecidedNames = [...undecided.keys()].map(String);
+    return `${missing.length} location(s) can never be reached, even holding every item of the pool `
+        + `(${listNames(missing)})`
+        + (absent.length ? `; the rules gate on item(s) no region of the world carries: ${listNames(absent)}` : '')
+        + (undecidedNames.length ? `; the rule evaluator could not decide ${listNames(undecidedNames)}` : '');
 }
 
 const RUNNERS = {
@@ -296,14 +370,36 @@ function spiralOnContentEdit(env) {
 }
 
 // The spiral mode descriptor — the whole per-mode surface the harness needs.
+/**
+ * ⛓ EVERY TOP-LEVEL FIELD a serialized spiral envelope may carry (§5au item
+ * 9; the contract is THE FIELDS in steppedPipeline.js). `step` is the first
+ * step that writes the field; the schema under `frontend/schema/envelopes/`
+ * is generated from this table.
+ */
+export const SPIRAL_ENVELOPE_FIELDS = Object.freeze({
+    config: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'The resolved world config (seed, regionSize, quotas, pools, …).' },
+    compileIn: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: null, nullable: true, about: 'The compile inputs (seed, loop mode, completion item).' },
+    completed: { type: 'integer', visibility: FIELD_VISIBILITY.PUBLIC, step: null, required: true, about: 'Index into SPIRAL_STEPS of the last step run; -1 = none.' },
+    arrange: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'arrange', about: 'The spiral arrangement: sequence, cells, startCell, gridDims, items.' },
+    rng: { type: 'object', visibility: FIELD_VISIBILITY.INTERNAL, step: 'arrange', about: 'The rng position after the shuffle and deal.' },
+    content: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'content', about: 'The generated content dataset (jta), or null.' },
+    regions: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'regions', internalKeys: ['grid'], about: 'The built regions: stats, startCell, goalItem (public) and the tagged Grid encoding (grid, internal).' },
+    compile: { type: 'object', visibility: FIELD_VISIBILITY.PUBLIC, step: 'compile', about: 'The compiled result: rulesJson.' },
+});
+
 const SPIRAL_DESCRIPTOR = {
+    kind: 'spiral-envelope',
     steps: SPIRAL_STEPS,
     runners: RUNNERS,
     present: SPIRAL_STEP_OUTPUT_PRESENT,
     codecs: SPIRAL_CODECS,
     nextStep: nextSpiralStep,
     onContentEdit: spiralOnContentEdit,
+    fields: SPIRAL_ENVELOPE_FIELDS,
 };
+
+/** The JSON Schema of a serialized envelope of this mode (from its `fields`). */
+export const spiralEnvelopeSchema = () => envelopeSchema(SPIRAL_DESCRIPTOR);
 
 // --- public API (delegates to the shared harness) ---------------------
 

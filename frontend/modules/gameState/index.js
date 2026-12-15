@@ -133,6 +133,10 @@ export async function register(registrationApi) {
         return gameState.addCustomAction(actionName, params);
     });
 
+    registrationApi.registerPublicFunction(moduleId, 'setCustomActionGuard', (fn) => {
+        getGameStateSingleton().setCustomActionGuard(fn);
+    });
+
     registrationApi.registerPublicFunction(moduleId, 'addManualAction', (regionName) => {
         const gameState = getGameStateSingleton();
         return gameState.addManualAction(regionName);
@@ -328,7 +332,9 @@ function handleRemoteAppReady(data, propagationOptions) {
             eventBus.publish('gameState:regionChanged', {
                 newRegion: currentRegion,
                 oldRegion: null,
-                source: 'gameState-init'
+                source: 'gameState-init',
+                // Not a move: tells the newly ready remote where the player is.
+                resync: true
             });
             log('info', `[${moduleId} Module] Published initial region: ${currentRegion}`);
         }

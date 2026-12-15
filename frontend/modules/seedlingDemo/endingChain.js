@@ -4,7 +4,7 @@
  * branches and two reboots.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 6b. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §§14.5–14.9, with §15.14
+ * the R6 kickoff §§14.5–14.9, with §15.14
  * as the correction list.
  *
  * ── WHY THIS IS NOT `dialogue.js` ─────────────────────────────────────
@@ -59,6 +59,8 @@ import {
 // ⛓ From the browser-safe half: `r6Acceptance` reaches `node:fs` and the
 // live run needs this module in a browser (editor arc slice 1).
 import { animCallbackUpdate } from './r6AnimClock.js';
+import { PROFILE } from './seedlingProfile.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 export class EndingError extends Error {
     constructor(message) { super(message); this.name = 'EndingError'; }
@@ -68,7 +70,7 @@ const fail = (m) => { throw new EndingError(m); };
 // ── the placed NPC ────────────────────────────────────────────────────
 
 /** `NPCs/NPC.as:27` — the talk radius, an origin-to-origin CIRCLE. */
-export const TALK_RANGE = 24;
+export const TALK_RANGE = PROFILE.talkRange;
 
 /**
  * `NPCs/NPC.as:46` — a placed NPC's default `_lineLength`.
@@ -164,6 +166,22 @@ export function inTalkRange(npcEntity, player, range = TALK_RANGE) {
     const dx = npcEntity.x - player.x;
     const dy = npcEntity.y - player.y;
     return Math.sqrt(dx * dx + dy * dy) <= range;
+}
+
+/**
+ * ⛓ fidelity DASHSTEP — THE TALK RADIUS IS THE CLASS'S FIELD. `NPC.as:27` declares `talkRange = 24` and
+ * `NPCs/Statue.as:25` assigns 32 in its constructor; no other class assigns it. `statue1` and `statue2` are that one
+ * class (`dialogue.PLACED_NPC_TALK`). `wasmPlayback.INERT_MOBILES` reads the same 32 on the game side.
+ */
+export const STATUE_TALK_RANGE = 32;
+export const CLASS_TALK_RANGE = Object.freeze({ statue1: STATUE_TALK_RANGE, statue2: STATUE_TALK_RANGE });
+
+/**
+ * A placed talker's radius, by its `.oel` type: the class's own under `CONTACT_FIDELITY.statueTalkRange`, else the
+ * default every talker was tested at before (`TALK_RANGE`, byte-identical OFF).
+ */
+export function talkRangeOf(tag) {
+    return CONTACT_FIDELITY.statueTalkRange ? (CLASS_TALK_RANGE[tag] ?? TALK_RANGE) : TALK_RANGE;
 }
 
 /**
@@ -333,7 +351,7 @@ export const freshFinalDoor = () => ({
 // ── the seed ──────────────────────────────────────────────────────────
 
 /** `Pickups/Seed.as:21-22` — the cover fade's rate, and its accumulation. */
-export const COVER_ALPHA_RATE = 0.005;
+export const COVER_ALPHA_RATE = PROFILE.coverAlphaRate;
 
 /**
  * ⛓ HOW MANY FRAMES THE COVER FADE TAKES, by ACCUMULATION.
@@ -359,8 +377,8 @@ export function coverFadeFrames() {
  * ⚠ 138 at the clamped `FP.elapsed`, and 274 at 60 fps. The brief said
  * "≈274"; that is the 60 fps reading of a 30 fps game.
  */
-export const TREE_GROW_FRAME_RATE = 3.5;
-export const TREE_GROW_FRAMES = 16;
+export const TREE_GROW_FRAME_RATE = PROFILE.treeGrowFrameRate;
+export const TREE_GROW_FRAMES = PROFILE.treeGrowFrames;
 export function treeGrowUpdates() {
     return animCallbackUpdate(TREE_GROW_FRAME_RATE, TREE_GROW_FRAMES);
 }

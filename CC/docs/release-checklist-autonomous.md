@@ -7,8 +7,9 @@ fix-up scripts — with the human approving each outward-facing step.
 
 > **Status: work in progress.** The original [release-checklist.md](release-checklist.md)
 > remains the authoritative document. This file is being written phase by
-> phase as each is run for real. **Migrated so far: Phases 2, 3, 4, 5, 6, 7.**
-> Phases 1 and 8 below are stubs that point back at the original.
+> phase as each is run for real. **Migrated so far: Phases 2, 3, 4, 5, 6, 7,
+> and Phase 1's cadence policy (§1.0) and release check (§1.4).** Phase 1's
+> merge steps and Phase 8 are stubs that point back at the original.
 
 ---
 
@@ -72,11 +73,76 @@ watch`. Prefer watching to fixed-delay polling.
 
 ## Phase 1: Upstream Sync
 
-> **Stub — not yet migrated.** Follow Phase 1 of
+### 1.0 Release cadence: one sync per upstream release, at the tag
+
+**Policy (adopted 2026-09-22):** the fork syncs with upstream **once per
+upstream Archipelago release**, and it merges the **release tag**, not
+`upstream/main`. A release of this fork is then "Archipelago-CC on AP `X.Y.Z`":
+the fork's upstream base is exactly a shipped upstream version, and the stable
+repo (Phase 8) carries that same base.
+
+```bash
+git fetch upstream --tags
+gh release list --repo ArchipelagoMW/Archipelago --limit 5   # the newest non-prerelease is the target
+git merge <X.Y.Z>                                            # the TAG — not upstream/main
+```
+
+Rules that follow from it:
+
+- **No merges from `upstream/main` between releases.** Merging `main` puts the
+  fork *past* the release it would next sync to, and the release point can then
+  only be restored by reverting, which is not practical with fork commits on top.
+  If an upstream fix is needed sooner, **cherry-pick** it and record it in
+  `docs/json/developer/diffs/` so the next tag merge expects the duplicate.
+- **Release candidates (`-rcN`) are not sync targets.** Wait for the final tag.
+- **One upstream release, one fork release cycle.** The merge starts Phases 1–8.
+  Name the cycle after the upstream version (preset tag annotation, commit
+  messages, the stable sync message), not after `Utils.__version__` on a
+  development `main`. That value is the *next* version and has not shipped.
+- **Check first that the tag is ahead of the last merge:**
+  `git merge-base --is-ancestor <X.Y.Z> HEAD` must **fail**. If it passes, the
+  fork already contains that release, so there is nothing to sync at the tag.
+
+**Why the cadence starts at 0.6.8, not 0.6.7:** before this policy the fork
+merged `upstream/main` whenever it chose. The last such merge (`4b9ec83721`,
+2026-06-25, upstream `e6e0bc3042` of 2026-06-20) is already about 2.5 months
+past the `0.6.7` tag (`debe4cf035`, 2026-04-01), so matching 0.6.7 exactly would
+mean reverting upstream work under three months of fork commits. The stable
+repo's last sync (2026-03-27) is not at a release tag either (upstream `main`
+then was between 0.6.7-rc1 and -rc2). **The first release-aligned sync is
+`0.6.8`.**
+
+**Detection:** a new upstream release is found by checking
+`gh release list --repo ArchipelagoMW/Archipelago` (the newest entry that is
+neither a prerelease nor a draft) and comparing it with the last release this
+fork synced to. See §1.4.
+
+### 1.1–1.3 Diffs baseline, merge, diffs refresh
+
+> **Not yet migrated.** Follow Phase 1 of
 > [release-checklist.md](release-checklist.md) (diff baseline → merge upstream →
 > regenerate diffs → merge Universal Tracker → merge fuzzer → regenerate diffs).
-> This phase is largely manual/local and unchanged by the autonomous model; it
-> will be migrated here once Phase 2 settles.
+> **One change applies:** its §1.2 `git merge upstream/main` becomes
+> `git merge <X.Y.Z>` under the §1.0 policy, and the `<NEW_COMMIT>` used for the
+> post-merge diffs is the tag's commit (`git rev-parse <X.Y.Z>^{commit}`).
+
+### 1.4 Checking for a new release
+
+There is **no automated notification** (the user declined one on 2026-09-22).
+Check by hand whether upstream has published a release newer than the one the
+fork last synced to. The last-synced version is the latest upstream tag that is
+an ancestor of `main`:
+
+```bash
+git fetch upstream --tags
+git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' --exclude '*-rc*' main   # e.g. 0.6.7
+gh release list --repo ArchipelagoMW/Archipelago --exclude-pre-releases --exclude-drafts --limit 1
+```
+
+If the two differ, a new release is ready to sync. The merge itself remains a
+human-approved start of a release cycle.
+
+### 1.5 Contract with later phases
 
 Phase 1's only hard contract for the rest of this document: when it finishes,
 **all code changes are committed and pushed to `origin/main`**, and
@@ -317,15 +383,23 @@ It:
 2. restores the preset dirs listed in
    `scripts/release/preserved-dev-presets.txt` from the ref and merges their
    `preset_files.json` entries back, so the dev index = canonical + preserved.
+3. keeps the preserved presets marked `<id> public` in the list in
+   `preset_files.live.json` too (their dev entry, unchanged): dev-built presets
+   a person must find on the deployed site, e.g. `seedling_playthrough`, which
+   a tutorial tells them to load. Live = canonical + public.
 
 The preserved set is every preset dir on `main` that the workflow does not
-produce: the dev/demo/test presets (`jta_*_test`, `omsi_*_test`, `procgen_maze`,
+produce: the dev/demo/test presets (`jta_*_test`, `omsi_*_test`,
 `robotkitty_tilemap`, `seedling_atlas*`, `seedling_playthrough`) **and** the
-hand-maintained worldgen demos (`bounce_worldgen`, `runner_worldgen`,
-`runner_sphere_worldgen`), whose `worlds/<id>` package the script restores as
+hand-maintained worldgen demos (`bounce_worldgen` and the Cloudberry worlds; `runner_worldgen` /
+`runner_sphere_worldgen` until the runner substrate was deleted, 2026-11-02), whose `worlds/<id>` package the script restores as
 well (2026-08-30). *Workflow-produced* worldgen worlds and their preset dirs —
 the `worldgen_generation_whitelist` set — are **not** preserved: the workflow
-regenerates them; do not add those. Before each release, diff
+regenerates them; do not add those. Nor is `procgen_maze` since 2026-09-28: the script's
+`procgen_maze` section produces its three tiers (so it is in the canonical
+`preset_files.live.json` too), and `node scripts/procgen/check-procgen-maze-recipe.mjs`
+says whether a regeneration would move them — run it before the dispatch, and
+expect a re-record, not a restore, when it is red. Before each release, diff
 `git ls-tree -d --name-only origin/main frontend/presets/` against the
 `generated-presets` branch and add any new hand-made dir to the list.
 
@@ -342,7 +416,7 @@ python3 - <<'PY'
 import json
 live=json.load(open('frontend/presets/preset_files.live.json'))
 dev =json.load(open('frontend/presets/preset_files.json'))
-print('dev - live =', sorted(set(dev)-set(live)))   # expect the preserved ids only
+print('dev - live =', sorted(set(dev)-set(live)))   # expect the preserved ids that are NOT marked public
 print('live - dev =', sorted(set(live)-set(dev)) or '(none)')
 PY
 ```
@@ -864,9 +938,10 @@ else, then commit.
 ```bash
 source .venv/bin/activate
 python scripts/build/pack_json_tools_installer.py          # -> apworlds/json_tools_installer.apworld
-for g in metamath depgraph jta bakingadventure codingadventure; do
+for g in metamath depgraph bakingadventure codingadventure spoiler_export_hook; do
   python scripts/build/pack_apworld.py "$g"                # -> apworlds/<g>.apworld
 done
+python scripts/build/pack_upstream_rules_addon.py         # -> apworlds/upstream_rules_addon.apworld (vendors exporter/)
 ```
 
 The pack scripts are **content-deterministic but not byte-deterministic**:

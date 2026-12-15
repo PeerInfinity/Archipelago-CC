@@ -1,3 +1,4 @@
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { getModuleEventBus } from './index.js';
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
@@ -5,7 +6,13 @@ import { resolvePlayerId } from '../../utils/playerInference.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { JSZIP_SCRIPT, loadJSZipBrowser } from './loadJSZipBrowser.js';
-import { describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
+import { BUNDLE_KINDS, classifyDocument, describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
+import { putAtlases } from '../procgenCore/atlasCache.js';
+import { putLevelSets } from '../procgenCore/levelSetReference.js';
+import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
+import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
+import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -271,6 +278,18 @@ const PRESET_STYLES = `
 }
 .back-button:hover {
     background-color: #555;
+}
+.preset-open-apworld {
+    background-color: #2e7d32;
+    color: #fff;
+    border: 1px solid #555;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin: 0 0 8px;
+}
+.preset-open-apworld:hover {
+    background-color: #3a9440;
 }
 .preset-detail-header {
     display: flex;
@@ -660,6 +679,26 @@ function testPassCount(data) {
 }
 
 /**
+ * The preset card's driver label for `computeProcgenStats`' answer. `escape`
+ * is the card's HTML escaper (the source game is document text).
+ */
+export function procgenDriverLabel(stats, escape = (s) => s) {
+  if (stats.driver === 'top-down') {
+    return stats.sourceGame ? `Top-down (${escape(stats.sourceGame)})` : 'Top-down';
+  }
+  if (stats.driver === 'grid-growth') return 'Grid-growth';
+  // ⛓ APWORLD SUBSTRATE CHANGE S1 — a slot the APWorld Editor initialised in place.
+  if (stats.driver === INITIALISE_DRIVER) {
+    return stats.sourceGame
+      ? `Initialised in the APWorld Editor (${escape(stats.sourceGame)})`
+      : 'Initialised in the APWorld Editor';
+  }
+  // procgen_metadata absent (older procgen output) — preset_sidecars
+  // is present but we don't know the driver. Label honestly.
+  return 'Procgen (driver unknown)';
+}
+
+/**
  * Compute procgen-specific stats for a loaded rules.json. Pure for
  * testability. Returns null when the rules.json carries no procgen
  * data (i.e. no preset_sidecars), signalling the renderer to skip
@@ -689,7 +728,7 @@ export function computeProcgenStats(rulesData, playerId = '1') {
     const sidecars = rulesData.preset_sidecars[playerId];
     if (!sidecars || Object.keys(sidecars).length === 0) return null;
 
-    const meta = rulesData.procgen_metadata ?? {};
+    const meta = rulesData.procgen_metadata?.[String(playerId)] ?? {};
     const substrateCounts = {};
     const regions = [];
     let totalLogicGates = 0;
@@ -998,6 +1037,204 @@ export function selectIndexFile({ hostname = '', search = '' } = {}) {
     };
 }
 
+/**
+ * ⛓⛓⛓ **"OPEN IN APWORLD EDITOR" — ONE DESCRIPTOR, TWO SCREENS** (APWORLD
+ * EDITOR HUB slice H2; ⚖ user: *"in the screen in the Presets panel that
+ * displays after a preset has been opened, I want a button to open the data in
+ * the APWorld Editor"*).
+ *
+ * ⛔ **THE EVENT IS `ui:activatePanel`, NOT `apworldEditor:loadRules`**, and
+ * that is a measured choice rather than a shortcut. The hub already HOLDS this
+ * document: a preset load publishes `files:jsonLoaded`, the state manager
+ * re-emits it as `stateManager:rawJsonDataLoaded`, and the hub opens a session
+ * on that. The focus-safe `apworldEditor:loadRules` channel exists for loads
+ * that must NOT go global (the pipeline's and the marking tool's hand-offs) —
+ * a preset load already went global, so handing the document over a second
+ * time would open a SECOND session boundary and throw away whatever the person
+ * had already edited.
+ *
+ * ⛓ The markup and the wiring read the SAME `id` off this object, so a rename
+ * cannot leave a handler querying a selector nothing renders — two gates, one
+ * opener.
+ */
+export const APWORLD_EDITOR_BUTTON = Object.freeze({
+    id: 'open-in-apworld-editor',
+    label: 'Open in APWorld Editor',
+    title: 'Raise the APWorld Editor panel, which already holds this document — '
+        + 'the preset load published it app-wide.',
+    event: 'ui:activatePanel',
+    payload: Object.freeze({ panelId: 'apworldEditorPanel' }),
+});
+
+/**
+ * ⛓ A flat-layout folder button's face: its label and V badge. rules F3 (⚖ user
+ * 2026-10-10, ruling A): both are the SLOT's — `preset_files.json` holds
+ * `is_vanilla` / `label` on the folder's `games[i]`, never at folder level — so a
+ * one-slot folder shows its slot's, and a multi-slot folder shows neither (no
+ * all/any rule picks a slot).
+ */
+export function presetButtonFace(folderData) {
+    const slot = folderData?.games?.length === 1 ? folderData.games[0] : {};
+    return { label: slot.label, isVanilla: !!slot.is_vanilla };
+}
+
+/** ⛓ The control's markup, from the descriptor above and nothing else. */
+export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
+    const esc = (unsafe) => String(unsafe)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    return `<button class="preset-open-apworld" id="${esc(button.id)}" `
+        + `title="${esc(button.title)}">${esc(button.label)}</button>`;
+}
+
+/**
+ * ⛓⛓ F3 — **THE LAB SETS VERSION WHOSE RULES ARE LOADED NOW**: `{lineage_id, entry_id, rulesRef, levelSets}`, or null.
+ * Runtime only, never persisted (a reload has no Lab sets load in force). `rules` is the very object the intake
+ * handed to `files:jsonLoaded`, which `stateManager` keeps as `lastRawJsonPayload.rawJsonData` (no copy). Any other
+ * load (a preset, the original game, a bundle, a rules file, a restore) publishes ANOTHER object, so `labOriginOf`
+ * stops answering without that path having to clear anything. ⛔ A bundle with the same content is NOT "from Lab
+ * sets" (⚖ Robert 2026-12-03): it is another object.
+ * The rules are held WEAKLY (`rulesRef`, a WeakRef): after a later load the Lab sets document is not kept alive for
+ * the page's life by this record (a collected object can never be `===` the current one, so the answer is the same),
+ * and `levelSets` keeps only `{set_id, content_hash}` copies, never set documents.
+ */
+let labOrigin = null;
+
+/**
+ * ⛓⛓ **THE BUNDLE DOOR'S MEMBER INTAKE — ONE FUNCTION, TWO CALLERS** (document library B6).
+ *
+ * What a bundle's members do once read: region atlases → `putAtlases` (the Region Map's `atlasCache`), level sets
+ * → `putLevelSets` (`levelSetCache`, under the computed hash), one notification naming what was cached and what was
+ * not, then the rules member → `host.displayLoadedJsonFileDetails`. Its callers are the zip branch of
+ * `PresetUI.loadDocumentFile` (`sourceName` = the file's name) and the "Lab sets" list's Load
+ * (`labSetsSection.js`, `sourceName` = the version's name; its members are read from the library BY FINGERPRINT
+ * first). ⛔ There is no second copy: the two doors cannot drift. The zip path's bytes are pinned in
+ * `presetIntake.test.js`, written green BEFORE this was factored out of `loadDocumentFile`.
+ *
+ * @param {{eventBus: object, displayLoadedJsonFileDetails: Function}} host  the panel
+ * @param {{members: Array<{kind: string, name: string, doc: object}>, notes?: string[], sourceName: string}} intake
+ *   `members` in `BUNDLE_KINDS` order (as `readBundle` gives them), exactly one of kind `rules`
+ * @returns {{atlases: string[], levelSets: Array<{set_id: string, content_hash: string}>}} what was put
+ */
+export function intakeBundleMembers(host, { members, notes = [], sourceName }) {
+  const rules = members.find((m) => m.kind === 'rules');
+  if (!rules) throw new Error(`${sourceName} carries no rules member — nothing loaded`);
+  // ⛓ F3 — every intake starts unrecorded; only a Lab sets Load records its version, AFTER its intake
+  labOrigin = null;
+  /**
+   * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
+   * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
+   * body, so this is the one moment the host holds both (`procgenCore/atlasCache.js`; the Region Map reads it).
+   */
+  const atlases = members.filter((m) => m.kind === 'region-atlas');
+  putAtlases(atlases.map((m) => m.doc));
+  /**
+   * ⛓ S3 — **AND THE BUNDLE'S LEVEL SET GOES TO ITS HOST CACHE**, the same moment and for the same reason:
+   * the rules name it (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body. Held under its
+   * own `set_id` WITH its computed content hash (`procgenCore/levelSetReference.js`), so a reader that asks by
+   * the rules' hash is told of a mismatch rather than served the wrong set. ⛓ S4: the Flash panel's AP load delivers it.
+   */
+  const levelSets = members.filter((m) => m.kind === 'level-set');
+  const heldSets = putLevelSets(levelSets.map((m) => m.doc));
+  const isCached = (m) => m.kind === 'region-atlas' || m.kind === 'level-set';
+  const others = members.filter((m) => m.kind !== 'rules' && !isCached(m));
+  if (others.length || notes.length || atlases.length || levelSets.length) {
+    const cached = [
+      ...atlases.map((m) => `${m.kind} (\`${m.name}\`) as ${m.doc.atlas_id}`),
+      ...levelSets.map((m) => `${m.kind} (\`${m.name}\`) as ${
+        heldSets.some((r) => r.set_id === m.doc.set_id) ? m.doc.set_id : '(NOT held: no set_id)'}`),
+    ];
+    const skipped = [...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes];
+    host.eventBus.publish('ui:notification', {
+      type: 'info',
+      message: `${sourceName}: loaded the rules member`
+        + `${cached.length ? `; CACHED — ${cached.join(', ')}` : ''}`
+        + `${skipped.length ? `; NOT loaded — ${skipped.join(', ')}` : ''}`,
+    });
+  }
+  host.displayLoadedJsonFileDetails(rules.doc, `${sourceName} → ${rules.name}`,
+    { isRules: true });
+  return { atlases: atlases.map((m) => m.doc.atlas_id), levelSets: heldSets };
+}
+
+/**
+ * ⛓ **A LIBRARY VERSION THROUGH THE SAME INTAKE** (document library B6). `docs` are a version's members, each read
+ * BY FINGERPRINT from the library (`labSetsSection.js`); each is classified by its SHAPE (`classifyDocument`, the
+ * bundle reader's own rule) and ordered by `BUNDLE_KINDS`, exactly as `readBundle` hands a zip's members over, then
+ * `intakeBundleMembers` does the rest. A member named by its library role. A document of no known kind, or two of
+ * one kind, is refused by name BEFORE anything is put (`readBundle`'s two refusals).
+ *
+ * @param {object} host  the panel
+ * @param {{docs: Array<{role: string, doc: object}>, sourceName: string}} version
+ */
+export function intakeLibraryVersion(host, { docs, sourceName, origin = null }) {
+  const byKind = new Map();
+  for (const { role, doc } of docs) {
+    const kind = classifyDocument(doc);
+    if (kind === null) {
+      throw new Error(`${sourceName}: its \`${role}\` member is none of ${BUNDLE_KINDS.join(', ')} — nothing loaded`);
+    }
+    if (byKind.has(kind)) {
+      throw new Error(`${sourceName}: two \`${kind}\` members (\`${byKind.get(kind).name}\` and \`${role}\`) — nothing loaded`);
+    }
+    byKind.set(kind, { kind, name: role, doc });
+  }
+  const members = BUNDLE_KINDS.filter((k) => byKind.has(k)).map((k) => byKind.get(k));
+  const put = intakeBundleMembers(host, { members, notes: [], sourceName });
+  const rules = byKind.get('rules')?.doc ?? null;
+  if (origin?.lineage_id && origin?.entry_id && rules) {
+    labOrigin = {
+      lineage_id: origin.lineage_id, entry_id: origin.entry_id, rulesRef: new WeakRef(rules),
+      levelSets: (put?.levelSets ?? []).map((r) => ({ set_id: r?.set_id, content_hash: r?.content_hash })),
+    };
+  }
+  return put;
+}
+
+/**
+ * ⛓⛓ F3 — **WHICH LAB SETS VERSION IS THE GAME PLAYING?** (the Flash panel's Edit ▸; the `presets.labOriginOf` public
+ * function). `{origin: {lineage_id, entry_id}, why: null}` only when `rules` IS the rules object the last Lab sets
+ * Load handed over AND `{set_id, content_hash}` is a level set that Load cached; otherwise `{origin: null, why}`.
+ * Never throws.
+ * @param {{set_id?: string, content_hash?: string, rules?: object}} ask
+ */
+export function labOriginOf({ set_id: setId, content_hash: contentHash, rules } = {}) {
+  const o = labOrigin;
+  if (!o) return { origin: null, why: 'the game was not loaded from Lab sets' };
+  if (!rules || o.rulesRef?.deref() !== rules) return { origin: null, why: 'another load has replaced the Lab sets version' };
+  if (!(o.levelSets ?? []).some((r) => r?.set_id === setId && r?.content_hash === contentHash)) {
+    return { origin: null, why: `the set being played (${setId}) is not that Lab sets version's set` };
+  }
+  return { origin: { lineage_id: o.lineage_id, entry_id: o.entry_id }, why: null };
+}
+
+/** The "Lab sets" section's module, fetched raw on either boot at its first open (a boot that never opens it fetches nothing). */
+const LAB_SETS_MODULE = './modules/presets/labSetsSection.js';
+/** The section's library connection (B5's front: the `levelSetLibrarySource` seam ahead of `libraryDbNameOf`). */
+let labSetsFront = null;
+/** ⛓ B7 — the mounted Presets panel (set at construction, cleared at its destroy): the one `loadLabVersion` asks. */
+let livePresetUI = null;
+
+/** ⛓ B7 — the refusal when no Presets panel is mounted (the `compact` layout has none; a closed tab has none). */
+export const NO_PRESETS_PANEL = 'the Presets panel is not open, so the version cannot be loaded: open it from Panels ▸ Presets';
+
+/**
+ * ⛓⛓ B7 — **LOAD ONE LAB-SET VERSION, AS THE LAB SETS LIST'S LOAD DOES** (the Flash panel's "Play it" after an
+ * Edit ▸ close; the `presets.loadLabVersion` public function). The live panel's section loads exactly
+ * `{lineage_id, entry_id}` through its own `load` → `intakeLibraryVersion`: no second intake. Never throws.
+ * @param {{lineage_id: string, entry_id: string}} ref
+ * @returns {Promise<{ok: boolean, why: string|null, name: string|null}>}
+ */
+export async function loadLabVersion(ref, { ui = livePresetUI } = {}) {
+  if (!ui) return { ok: false, why: NO_PRESETS_PANEL, name: null };
+  try {
+    const r = await ui.loadLabVersion(ref);
+    return { ok: r?.ok === true, why: r?.ok ? null : (r?.refusals ?? []).join('; ') || 'nothing was loaded', name: r?.name ?? null };
+  } catch (e) {
+    return { ok: false, why: `${e?.message ?? e}`, name: null };
+  }
+}
+
 // Helper function for logging with fallback
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -1062,7 +1299,8 @@ export class PresetUI {
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     // Sphere log enrichment subscription. When the user loads a
     // preset (sphereState auto-loads its sphere log from the file
@@ -1085,12 +1323,18 @@ export class PresetUI {
     this.container.on('destroy', () => {
       this.onPanelDestroy();
     });
+    livePresetUI = this;
   }
 
   getRootElement() {
     if (!this.rootElement) {
       this.rootElement = document.createElement('div');
       this.rootElement.id = 'presets-panel';
+      // ⛓ The handle every browser verifier and in-app row reaches this panel
+      //   through — the marking tool's `.rmt-panel.__panel` precedent, and the
+      //   APWorld hub's. Without it a test can only drive the DOM, which for a
+      //   preset means clicking through a 205-entry list.
+      this.rootElement.__panel = this;
       this.rootElement.classList.add('panel-container');
       this.rootElement.style.height = '100%';
       this.rootElement.style.overflowY = 'auto';
@@ -1180,6 +1424,7 @@ export class PresetUI {
 
   onPanelDestroy() {
     log('info', '[PresetUI] Panel destroyed. Cleaning up if necessary.');
+    if (livePresetUI === this) livePresetUI = null;
     this.initialized = false;
     this.presets = null;
     if (this.presetsListContainer) {
@@ -1217,6 +1462,10 @@ export class PresetUI {
         <button id="load-json-button" class="button" style="margin-left: 10px;">Load File</button>
       </div>
       ${this._renderToolbarHtml()}
+      <details class="lab-sets-section" id="lab-sets-section">
+        <summary>Lab sets</summary>
+        <div class="lab-sets-body"></div>
+      </details>
       <div class="presets-container">
         <div class="game-row game-row-header">
           <div class="game-name-header">Game</div>
@@ -1332,7 +1581,7 @@ export class PresetUI {
         // test badges last with margin-left:auto (bottom-right)
         html += `<h4 class="game-name">${this.escapeHtml(name)}</h4>`;
         seeds.forEach(({ gameDirectory, seedName, folderData }) => {
-          const isVanilla = !!folderData.is_vanilla;
+          const { label, isVanilla } = presetButtonFace(folderData);
           const vanillaBadge = isVanilla
             ? `<span class="placement-badge placement-vanilla" title="Vanilla placement">V</span>`
             : '';
@@ -1341,9 +1590,9 @@ export class PresetUI {
                     data-game-directory="${this.escapeHtml(gameDirectory)}"
                     data-seed-name="${this.escapeHtml(seedName)}"
                     title="${this.escapeHtml(
-                      folderData.label || `Seed ${folderData.seed}${isVanilla ? ' (vanilla)' : ''}`
+                      label || `Seed ${folderData.seed}${isVanilla ? ' (vanilla)' : ''}`
                     )}">
-              ${this.escapeHtml(folderData.label || folderData.seed)}${vanillaBadge}
+              ${this.escapeHtml(label || folderData.seed)}${vanillaBadge}
             </button>
           `;
         });
@@ -1404,6 +1653,7 @@ export class PresetUI {
 
     // Toolbar event handlers
     this._attachToolbarHandlers(container);
+    this._wireLabSets(container);
 
     // Add event listeners to the preset buttons (both standard and player)
     const buttons = container.querySelectorAll(
@@ -1468,13 +1718,15 @@ export class PresetUI {
       <div class="preset-info">
         <h3>Loaded: ${this.escapeHtml(fileName)}</h3>
         <p>This file was loaded manually from your computer.</p>
+        ${apworldEditorButtonHtml()}
         <div id="preset-status"></div>
-        <pre style="max-height: 300px; overflow: auto; background: #111; padding: 10px; border-radius: 4px;">${this.escapeHtml(
-          JSON.stringify(jsonData, null, 2)
-        )}</pre>
+        ${foldedJsonViewHtml()}
       </div>
     `;
     container.innerHTML = html;
+    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ Robert 2026-11-30): the
+    // whole file, indented, in the DOM on every load made every later layout pay for it.
+    wireFoldedJsonView(container.querySelector(`details.${FOLDED_JSON_CLASS}`), jsonData);
 
     const backButton = container.querySelector('#back-to-presets');
     if (backButton) {
@@ -1482,6 +1734,7 @@ export class PresetUI {
         this.renderGamesList();
       });
     }
+    this._wireApworldEditorButton(container);
 
     // Work out which player this file is for before handing it off. A
     // combined multiworld rules.json describes every player, so we infer the
@@ -1511,6 +1764,64 @@ export class PresetUI {
         this.processManuallyLoadedRules(jsonData, fileName, playerId);
       });
     }
+  }
+
+  /**
+   * ⛓ document library B6 — **THE "LAB SETS" SECTION**: the library's saved lab sets and their versions; Load =
+   * `intakeLibraryVersion`. Its module and the library's are imported at the section's FIRST OPEN (raw, on either
+   * boot), and every open re-reads the library; nothing listens for saves (follow-live is C's).
+   */
+  _wireLabSets(container) {
+    const details = container.querySelector('#lab-sets-section');
+    if (!details) return;
+    details.addEventListener('toggle', () => {
+      if (!details.open) return;
+      this._openLabSets(details.querySelector('.lab-sets-body')).catch((err) => {
+        log('error', 'Lab sets:', err);
+        const body = details.querySelector('.lab-sets-body');
+        if (body) body.textContent = `Lab sets could not be shown — ${err.message}`;
+      });
+    });
+  }
+
+  async _openLabSets(root) {
+    await this._labSetsSection();
+    this._labSets.mount(root);
+    await this._labSets.refresh();
+  }
+
+  /** The section (created once, mounted or not). */
+  async _labSetsSection() {
+    if (!this._labSets) {
+      const mod = await import(/* @vite-ignore */ new URL(LAB_SETS_MODULE, document.baseURI).href);
+      this._labSets ??= mod.createLabSetsSection({
+        front: (labSetsFront ??= createLibraryFront()),
+        intakeVersion: (version) => intakeLibraryVersion(this, version),
+      });
+    }
+    return this._labSets;
+  }
+
+  /** ⛓ B7 — the section's Load for one `{lineage_id, entry_id}` (see the module-level `loadLabVersion`). */
+  async loadLabVersion(ref) {
+    return (await this._labSetsSection()).loadEntry(ref);
+  }
+
+  /**
+   * ⛓ Wire the "Open in APWorld Editor" control on whichever screen just
+   * rendered it. ⛔ The selector is DERIVED from the same descriptor the markup
+   * is, so the two cannot drift apart; a screen that did not render the button
+   * simply finds nothing and wires nothing.
+   */
+  _wireApworldEditorButton(container) {
+    const btn = container && container.querySelector(`#${APWORLD_EDITOR_BUTTON.id}`);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      log('info',
+        `Opening the APWorld Editor: publishing ${APWORLD_EDITOR_BUTTON.event}.`);
+      this.eventBus.publish(
+        APWORLD_EDITOR_BUTTON.event, { ...APWORLD_EDITOR_BUTTON.payload });
+    });
   }
 
   async processManuallyLoadedRules(rulesData, fileName, playerId = DEFAULT_PLAYER_ID) {
@@ -1607,21 +1918,12 @@ export class PresetUI {
       const JSZip = await this.loadJSZip();
       const { members, notes } = await readBundle(bytes, { jszip: JSZip });
       const rules = members.find((m) => m.kind === 'rules');
-      const others = members.filter((m) => m.kind !== 'rules');
       const summary = describeBundle({ members, notes });
       if (!rules) {
         throw new Error(`${file.name} carries no rules.json — ${summary}`);
       }
       log('info', `Bundle ${file.name}: ${summary}`);
-      if (others.length || notes.length) {
-        this.eventBus.publish('ui:notification', {
-          type: 'info',
-          message: `${file.name}: loaded the rules member; NOT loaded — `
-            + `${[...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes].join(', ')}`,
-        });
-      }
-      this.displayLoadedJsonFileDetails(rules.doc, `${file.name} → ${rules.name}`,
-        { isRules: true });
+      intakeBundleMembers(this, { members, notes, sourceName: file.name });
       return;
     }
     /**
@@ -1756,6 +2058,7 @@ export class PresetUI {
         <div class="preset-info">
           <h3>${headerTitle}</h3>
           <p>${this.escapeHtml(folderData.description || 'Multiworld Seed')}</p>
+          ${apworldEditorButtonHtml()}
           <div class="preset-files">
             <div class="preset-files-header">
               <h4>Files:</h4>
@@ -1801,6 +2104,8 @@ export class PresetUI {
           this.renderGamesList();
         });
       }
+
+      this._wireApworldEditorButton(container);
 
       // Wire next/previous nav buttons
       const wireNav = (id, target) => {
@@ -2345,17 +2650,7 @@ export class PresetUI {
       host.innerHTML = '';
       return;
     }
-    const driverLabel = (() => {
-      if (stats.driver === 'top-down') {
-        return stats.sourceGame
-          ? `Top-down (${this.escapeHtml(stats.sourceGame)})`
-          : 'Top-down';
-      }
-      if (stats.driver === 'grid-growth') return 'Grid-growth';
-      // procgen_metadata absent (older procgen output) — preset_sidecars
-      // is present but we don't know the driver. Label honestly.
-      return 'Procgen (driver unknown)';
-    })();
+    const driverLabel = procgenDriverLabel(stats, (s) => this.escapeHtml(s));
 
     const stopReasonClass = stats.stopReason === 'all_placed'
       ? 'preset-procgen-stop-ok'
@@ -2622,7 +2917,8 @@ export class PresetUI {
             const sphereIndex = cell.dataset.sphereIndex;
             if (!sphereIndex) return;
             this.eventBus.publish('ui:activatePanel', { panelId: 'spoilerChecklistPanel' });
-            this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex });
+            // ⛓ S1: scroll once the panel exists (it may have been created).
+            afterPanelOpen('spoilerChecklistPanel', () => this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex }));
           });
         }
       }

@@ -59,6 +59,14 @@
  *   node scripts/procgen/generate-procgen-reference.mjs            # write
  *   node scripts/procgen/generate-procgen-reference.mjs --check    # gate
  *   node scripts/procgen/generate-procgen-reference.mjs --out=/tmp/x
+ *
+ * ⛓⛓ ITS INPUT KEY IS OVER THE TEXT, NOT THE TOKENS (key-strip K0). The
+ * instruments table IS every `scripts/procgen/*.mjs` docblock, and the `scan`
+ * provenance reads source regions as text — so its identity row declares the
+ * CODE population, which digests it as bytes. A gate-less row's declaration is
+ * read from its entry script (`rowInputKey.declarationFileFor`).
+ *
+ * @key-inputs code: scripts/procgen/*.mjs
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -76,6 +84,9 @@ import {
 } from './reference/instruments.mjs';
 
 import { INDEX_DOC, buildDocsIndex, docsIndexMarkdown } from './reference/docsIndex.mjs';
+import {
+    CAPABILITIES_DOC, CAPABILITIES_TABLE, buildCapabilities, capabilitiesMarkdown,
+} from './reference/capabilities.mjs';
 /**
  * ⛓ R9 slice 12d (⚖ ruling 38 (1)): the campaign chain's table. The one
  * place the whole chain was written out for a human, kept current BY HAND
@@ -91,6 +102,7 @@ import { argvHelp } from './argvHelp.js';
 
 argvHelp(import.meta.url);
 const REGISTRY = await buildRegistry();
+const CAPABILITIES = await buildCapabilities(REGISTRY);
 const INSTRUMENTS = buildInstruments();
 const DOCS_INDEX = buildDocsIndex();
 const CAMPAIGN_CHAIN = await buildCampaignChain();
@@ -131,8 +143,7 @@ const files = [
         file: 'registry.js',
         exportName: 'REGISTRY',
         doc: '**THE SUBSTRATE-REGISTRY CAPABILITY MATRIX** — one column per entry '
-            + '`substrateRegistry.getAll()` returns (in REGISTRATION order, which is the '
-            + 'order the generator imports the libraries that self-register them) and one '
+            + '`substrateRegistry.getAll()` returns (in id order — the registry sorts) and one '
             + 'row per field an entry CARRIES, grouped by the `###` heading of '
             + '`substrate-registry.md` that documents it. `findings` is where an entry and '
             + 'that document disagree.',
@@ -158,6 +169,16 @@ const files = [
             + 'in the reading order README declares; plus one row per page under '
             + '`frontend/modules/procgenDocs/`, which are not `.md` files at all.',
         value: DOCS_INDEX,
+    },
+    {
+        file: 'capabilities.js',
+        exportName: 'CAPABILITIES',
+        doc: '**THE SUBSTRATE CAPABILITY CHART** — what a person can do with each '
+            + 'substrate: one row per statement of `procgenCore/substrateCapabilities.js` '
+            + '(grouped Play · Loop mode · Generate · Edit), one cell per registry entry in '
+            + 'id order with the fields and values it read, one card per entry (its '
+            + 'yes and degree cells), and the fields of the developer matrix no statement reads.',
+        value: CAPABILITIES,
     },
 ].map((f) => ({ ...f, text: moduleText(f) }));
 
@@ -186,6 +207,11 @@ const regions = [
         file: CAMPAIGN_DOC,
         table: 'campaign-chain',
         body: campaignChainMarkdown(CAMPAIGN_CHAIN),
+    },
+    {
+        file: CAPABILITIES_DOC,
+        table: CAPABILITIES_TABLE,
+        body: capabilitiesMarkdown(CAPABILITIES),
     },
 ].map((r) => ({ ...r, path: join(REPO, r.file) }));
 
@@ -297,6 +323,9 @@ console.log(`instruments: ${INSTRUMENTS.counts.files} files over `
 for (const f of INSTRUMENTS.findings) {
     console.log(`  FINDING [instruments] ${f.name} — ${f.severity}`);
 }
+console.log(`capabilities: ${CAPABILITIES.counts.statements} statements × `
+    + `${CAPABILITIES.counts.substrates} substrates, ${CAPABILITIES.counts.fieldsRead} fields read, `
+    + `${CAPABILITIES.counts.fieldsUnread} not yet read`);
 console.log(`docsIndex:  ${DOCS_INDEX.counts.docs} documents (`
     + `${DOCS_INDEX.counts.words.toLocaleString('en-US')} words) + `
     + `${DOCS_INDEX.counts.pages} pages`);

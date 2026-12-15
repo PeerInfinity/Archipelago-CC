@@ -114,6 +114,8 @@ const PAGE_REGIONS = [
         regions: [
             { file: 'mazeLab', fn: 'readLabParams', role: 'read' },
             { file: 'mazeLab', fn: 'writeLabParams', role: 'write' },
+            /** ⛓ Maze converted link — `readLabParams` spreads it; the keys are read here. */
+            { file: 'mazeLab', fn: 'readPresetLinkParams', role: 'read' },
         ],
     },
 ];
@@ -140,6 +142,8 @@ const PARAM_NOTES = {
     anchortries: { field: { watch: 'bounds.anchorTriesPerCandidate', lab: 'bounds.anchorTriesPerCandidate' }, codec: 'intParam', terms: ['anchor', 'anchor-search'] },
     families: { field: { watch: 'roster', lab: 'roster' }, codec: 'a comma list, validated against the palette', terms: ['family', 'roster', 'restrict'] },
     templates: { field: { watch: 'roster', lab: 'roster' }, codec: 'a comma list, validated against the palette', terms: ['template', 'roster', 'restrict'] },
+    /** ⛓ seedling-gen-terrains (C3) — the walk terrains an old biome offers opt-in (`TERRAIN_OFFERS`). */
+    terrains: { field: { watch: 'terrains', lab: null }, codec: 'a comma list, validated against the biome\'s terrain offers', terms: ['biome', 'palette'] },
     skeleton: { field: { watch: 'skeleton', lab: 'skeleton' }, codec: 'parseSkeleton', terms: ['skeleton', 'skeleton-kind', 'the-carve'] },
     elements: {
         field: { watch: 'elements', lab: 'elements' },
@@ -188,8 +192,25 @@ const PARAM_NOTES = {
      * name and says to load the bundle. ⚠ Lab-only: `watch.html`'s SET arm is
      * Seedling's own and stays what it is (⚖ Q4 put the world editor here).
      */
+    packs: { field: { watch: null, lab: 'packs' }, codec: 'a comma list of content-pack ids, in stack order (a later pack wins); the TILE KIND palette entry places the kinds they declare (content sets TILE-3). Absent: no pack is loaded', terms: ['content-pack'] },
     world: { field: { watch: null, lab: 'world' }, codec: 'a path to a WORLD BUNDLE `.zip` (a level set + a region library + the `world.json` that names them)', terms: ['content-source', 'region'] },
+    /**
+     * ⛓⛓ MAZE CONVERTED LINK (step 2 of 3) — a COMMITTED PRESET's room, by name: `?preset=` is a key of
+     * `presets/preset_files.json` and `?region=` a region of its `preset_sidecars` (a room-less region of a shared
+     * level world opens the room that lists it). Both or neither; never beside `?gen=`. A name the documents do not
+     * have is refused at boot, by name. Copied forward while that room is on screen, deleted once it is replaced.
+     */
+    preset: { field: { watch: null, lab: 'preset' }, codec: 'a preset id of `presets/preset_files.json` (`<id>`, or `<id>/<folder>` when it has several) — `mazeLabPreset.presetRulesPath`', terms: ['content-source', 'region'] },
+    region: { field: { watch: null, lab: 'region' }, codec: 'a region name of that preset\'s `preset_sidecars` — `mazeLabPreset.resolvePresetRegion`', terms: ['region'] },
+    /**
+     * ⛓ MAZE PANEL REDESIGN S2 — the maze panel's wall generator on the lab: `mazeRoomEngine.generateMaze` with the
+     * panel's arguments (+ `?seed=`/`?width=`/`?height=`). Opens in EDIT; never beside `?gen=` or `?preset=`. Written
+     * while that room is on screen, deleted once it is replaced. Its ids are the skeleton kinds' table.
+     */
+    wallmaze: { field: { watch: null, lab: 'wallMaze' }, codec: 'a wall biome id, then `;maxIterations=N` / `;stallLimit=N` (`mazeLab.parseWallMaze`, knobs `WALL_MAZE_KNOBS`)', terms: ['skeleton-kind'] },
     room: { field: { watch: 'room', lab: 'room' }, codec: 'a non-negative integer INDEX into the held document\'s rooms — `urlParams.readRoomParam`, shared by both pages', terms: ['region'] },
+    /** ⛓ Seedling editor E3 — which view the SET overview opens on. Watch-only: the maze lab has no map. */
+    setView: { field: { watch: 'setView', lab: 'setView' }, codec: 'the SET overview: the one-row STRIP or the 2D MAP derived from the exits. `watch.html`: `strip` opens on the strip, anything else (or absent) the map. `lab.html`: `map` opens on the map, anything else (or absent) the strip, and a world session is always the strip', terms: ['region'] },
     tickbudget: { field: { watch: 'budget.maxTicksPerTarget', lab: null }, codec: 'intParam', terms: ['tick-budget', 'solver'] },
     expansions: { field: { watch: null, lab: 'budget.maxExpansions' }, codec: 'intParam', terms: ['bfs-oracle', 'certification'] },
     /**
@@ -200,6 +221,8 @@ const PARAM_NOTES = {
     width: { field: { watch: 'size.width', lab: 'width' }, codec: 'intParam', terms: ['room-size', 'skeleton'] },
     height: { field: { watch: 'size.height', lab: 'height' }, codec: 'intParam', terms: ['room-size', 'skeleton'] },
     fill: { field: { watch: 'fill', lab: null }, codec: 'fillByName', terms: ['room-fill', 'level'] },
+    /** ⛓ seedling gen B3 — the GOAL CLASS: absent is the default torch, `chest` a GOAL CHEST. URL-only. */
+    goal: { field: { watch: 'goal', lab: null }, codec: 'watchGenerate.readGoalParam (absent, or the literal `chest`)', terms: ['goal'] },
     tape: { field: { watch: 'tape', lab: null }, codec: 'a path to a tape JSON', terms: ['tape'] },
     /**
      * ⛓⛓⛓ R9 SLICE 2 (⚖ ruling 10) — the SEQUENCE, beside the single tape. A
@@ -286,6 +309,8 @@ const DEFAULTS_ON_EMPTY = {
          * "open no room", never `0`).
          */
         room: null,
+        /** ⛓ Seedling editor E3 — `readParams` answers `'map'` for an absent `?setView=` (listed like `room`). */
+        setView: 'map',
     },
     lab: M.mazeLab.readLabParams(''),
 };

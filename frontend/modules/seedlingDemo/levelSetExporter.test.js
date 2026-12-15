@@ -373,6 +373,14 @@ describe('buildLevelSet({link}) — exits as data', () => {
 // `procgenLevelOel.test.js:59`'s row and is NOT repeated here; what these rows
 // own is the JOIN — WHICH record fed WHICH room — plus the manifest carry, the
 // empty `invented`, and the id that must never be mistaken for the embed set's.
+/**
+ * ⚖ MOONROCK: `vanillaRecordSet` applies the delivery's record patches by
+ * DEFAULT (`seedlingSetPatches.test.js` pins that set and its id). The rows that
+ * measure the JOIN, the id and the render bound measure them on the GAME's rooms,
+ * which is `{patches: []}` — byte-identical to the set these rows were written for.
+ */
+const NO_PATCHES = Object.freeze({ patches: [] });
+
 describe('vanillaRecordSet — the manifest and the map extract in, a record-sourced set out', () => {
     const embedSet = fixture('seedling-vanilla-set.json');
     const mapDoc = JSON.parse(readFileSync(fileURLToPath(
@@ -432,7 +440,7 @@ describe('vanillaRecordSet — the manifest and the map extract in, a record-sou
      * pinned id instead of a comment saying it is derived.
      */
     it('stamps its own id, which can never be mistaken for the embed set\'s', () => {
-        const { set } = vanillaRecordSet(embedSet, mapDoc);
+        const { set } = vanillaRecordSet(embedSet, mapDoc, NO_PATCHES);
         /**
          * ⛓⛓⛓ **EDITOR v3 E1b — THE ID MOVED, AND PLAN §23.12 ITEM 6 SAID IT
          * WOULD.** E1 pinned `seedling-vanilla-xml-02a70624`, the hash of the
@@ -455,7 +463,7 @@ describe('vanillaRecordSet — the manifest and the map extract in, a record-sou
     });
 
     it('joins by PATH: every room\'s record IS the map record whose path it embeds', () => {
-        const { set, report } = vanillaRecordSet(embedSet, mapDoc);
+        const { set, report } = vanillaRecordSet(embedSet, mapDoc, NO_PATCHES);
         set.rooms.forEach((room, i) => {
             const mapRecord = recordFor(embedSet.rooms[i].source.embed);
             // ⛓ THE CORE FOUR, and NOT `level`/`class`/`path`/
@@ -554,7 +562,10 @@ describe('vanillaRecordSet — the manifest and the map extract in, a record-sou
             menu_rooms: [1],
             named_rooms: {},
         };
-        const { set, report } = vanillaRecordSet(smallSet, smallMap);
+        // ⛔ `patches: []`: the stand-in holds levels 0 and 1 only, and the delivery's table names L37
+        // (`l37-fallrock-removed`), whose missing record the applier refuses by name. This row is about the
+        // manifest's `start`, not the patches (`seedlingSetPatches.test.js` owns those).
+        const { set, report } = vanillaRecordSet(smallSet, smallMap, { patches: [] });
         expect(set.start).toEqual({ level: 1, x: 32, y: 48 });
         expect(set.menu_rooms).toEqual([1]);
         expect(set.rooms[1].snow_gradient).toBe(true);
@@ -594,6 +605,7 @@ describe('export-seedling-level-set --vanilla', () => {
             fixture('seedling-vanilla-set.json'),
             JSON.parse(readFileSync(fileURLToPath(
                 new URL('../flashPanel/atlases/seedling-map.json', import.meta.url)), 'utf8')),
+            NO_PATCHES,
         );
         expect(a.stdout).toContain(`set_id:       ${set.set_id}`);
         expect(a.stdout).toContain(`derived_from: ${set.provenance.derived_from.set_id}`);
@@ -733,6 +745,7 @@ describe('OEL is rendered at the chunk boundary, and the bound is measured there
         fixture('seedling-vanilla-set.json'),
         JSON.parse(readFileSync(fileURLToPath(
             new URL('../flashPanel/atlases/seedling-map.json', import.meta.url)), 'utf8')),
+        NO_PATCHES,
     ).set;
 
     it('a RECORD set and its xml-rendered twin produce IDENTICAL chunk documents', () => {
@@ -860,10 +873,16 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         const fromXml = derivePlaythroughLayer(roomsOfXmlSet(set));
 
         // The counts, pinned — a comparison of two empty things is also equal.
-        expect(fromMap.atlas.regions).toHaveLength(113);
-        expect(fromMap.atlas.regions.flatMap((r) => r.exits ?? [])).toHaveLength(624);
-        expect(fromMap.atlas.vanilla_layout.connections).toHaveLength(312);
-        expect(fromMap.dropped).toHaveLength(3);
+        // ⛓ RULES game-truth-gaps: 113 -> 114 regions, 628 -> 636 exits, 314 -> 318 connections, 3 -> 2 dropped —
+        //   L57 is lifted (⚖ 2026-10-06): L56's pit, L58's two doors and the mouth, both ends.
+        // ⛓ R4b (rules-boss-locations): 114 -> 115 regions, 636 -> 640 exits, 318 -> 320 connections, 2 -> 1
+        //   dropped — L69 is lifted (⚖ 2026-10-19, "All 7 bosses"): L70's pit in, the light_boss_exit out, both ends.
+        expect(fromMap.atlas.regions).toHaveLength(115);
+        // ⛓ RULES (B): 624 -> 628 exits, 312 -> 314 connections — L71's pit into L82
+        //   and L96's door into it, both ends, now L82 is not never-enter.
+        expect(fromMap.atlas.regions.flatMap((r) => r.exits ?? [])).toHaveLength(640);
+        expect(fromMap.atlas.vanilla_layout.connections).toHaveLength(320);
+        expect(fromMap.dropped).toHaveLength(1);
 
         expect(stableStringify(derivedFacts(fromXml.atlas)))
             .toBe(stableStringify(derivedFacts(fromMap.atlas)));
@@ -880,8 +899,59 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
             new URL('../flashPanel/atlases/seedling-playthrough.json', import.meta.url)), 'utf8'));
         expect(stableStringify(derivedFacts(fromXml.atlas)))
             .toBe(stableStringify(derivedFacts(committed)));
-        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(52);
-        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(285);
+        // ⛓ RULES re-closing locks: 52 -> 54 (L16 and L39 split at their button-only locks).
+        // ⛓ rules-l39: 54 -> 52 (a Pulser is a static Solid: L38's and L107's pulser pockets are gone).
+        // ⛓ rules-l55-waterfall: 52 -> 53 (all-water L52 floored by its entry gate: three pools).
+        // ⛓ rules-l112-owl-rocklock: 53 -> 54 (L112 splits at its rock, which costs the Owl's kill).
+        // ⛓ rules-no-hit-directional: 54 -> 56 (L22 and L25 split at their directional no-hit gates).
+        // ⛓ rules-lavatrap-neck: 56 -> 57 (L77 splits at its lavatrap's gated disc, rule T).
+        // ⛓ rules-k-pursuit-resume: 57 -> 60 (rule K: L72, L74 and L75 split at their lavarunners' leash cuts).
+        // ⛓ rules-ap-chest-solid: 60 -> 62 (L11 and L38 split at their one-sided AP chest).
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 62 -> 63 (L98 splits at its jellyfish's K-b′ gate: r2c4 + r3c3).
+        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(63);
+        // ⛓ SWIM T4 D4: 285 -> 286, L12's two-way Or(Swim, Red Key) row split by the one-sided locks.
+        // ⛓ RULES (A): 286 -> 295, the nine return rows through the OPENED one-sided locks.
+        // ⛓ RULES logical-links: 295 -> 289, five model-sealed True_ rows + one Swim row between two pruned pockets.
+        // ⛓ RULES burnable-trees: 289 -> 295, the burnable trees' 2x2 footprints split L12/L37/L40/L44.
+        // ⛓ RULES re-closing locks: 295 -> 304, the crossings through the six button-only locks that split a level.
+        // ⛓ RULES footprints: 304 -> 286, L94's 20 swim rows to the pockets behind TreeLarge go, L43 and L94 gain one.
+        // ⛓ RULES rope-events: 286 -> 292, L16 split at its rope-silenced arrow lanes, L28's lock entered from r1c18.
+        // ⛓ rules-l39: 292 -> 288, the static pulsers' empty pockets go (L38 -1, L107 -1, L40 -3), L39's rope run adds one.
+        // ⛓ rules-l55-waterfall: 288 -> 294, L52's three falls (free) and three climbs (the Feather).
+        // ⛓ tile-primitives-pixelmask-l86: 294 -> 297, a building's footprint is its Pixelmask: L0's house-door pocket (r6c5,
+        //   one two-way row) and L93's door up the waterfall (r5c7: r10c7 -> r5c7 Swim x2, r5c7 -> r10c7 Swim).
+        // ⛓ rules-l112-owl-rocklock: 297 -> 298, L112's rock (one two-way row, the Owl's kill rule).
+        // ⛓ rules-sided-openers: 298 -> 301, the three ShieldLocks' two-way rows split one-way + a return each.
+        // ⛓ rules-l26-rocklock-pocket: 301 -> 304, the three encounter locks a door pocket cannot clear (L18, L26, L53)
+        //   split their two-way row into the room's weapon row and the pocket's latch return.
+        // ⛓ rules-l60-l71-killlock: 304 -> 305, L60's kill-lock pocket (reached across the lock: the Spear, or the room's
+        //   cleared lock) splits its two-way row.
+        // ⛓ tile-rules-automation-r-a5: 305 -> 308, L40's wand locks cost their presses: + r0c53 <-> r4c4 (one two-way row),
+        //   + r26c13 -> r23c29 (flag 12) and r23c29 -> r26c13 (one-way each).
+        // ⛓ rules-no-hit-directional: 308 -> 312, L22 and L25 each gain the priced crossing of their wallflyer band and
+        //   its free reverse.
+        // ⛓ tile-fire-breaks-rocks: 308 -> 312, an ordinary rock also breaks to Fire from a side with a flame stance: four
+        //   two-way rock rows split into one-way pairs (L0 x2, L100, L16).
+        // ⛓ rules-l99-sided-killlock: 316 -> 317, L99's lock@80,96 two-way row splits into the lower floor's weapon row and
+        //   the west pocket's latch return (the pocket cannot wake two of the three lavarunners: `encounterLockSides`).
+        // ⛓ rules-fire-arm-chaser-guard: 317 -> 316, L100's rock loses its Fire arm (the flyer guards it), so its one-way
+        //   pair r2c3 <-> r4c10 is one two-way swing row again (the two halves price the same).
+        // ⛓ rules-lavatrap-neck: 316 -> 355, rule T gates L77's and L78's lavatrap discs (they seal the L76 <-> L78 and
+        //   L77 <-> L79 necks): L77 splits into 3 sub-regions (+6 rows), L78 gains 6 (+33 rows).
+        // ⛓ rules-k-pursuit-resume: 355 -> 489, rule K + (b) gates the leash cuts of the lavarunners that outrun the player
+        //   (sub-regions/rows per level: L72 +9/+36, L73 +3/+6, L74 +4/+6, L75 +9/+36, L78 +4/+36, L80 +3/+8, L99 +3/+6).
+        // ⛓ rules-k-exempt-fix: 489 -> 532, rule K charges the step off an exempt cell into a leash (sub-regions/rows: L72
+        //   +2/+19, L73 +3/+8, L74 +1/+4, L75 +1/+9, L77 +1/+3).
+        // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 532 -> 523 (L78's internal exits re-cut).
+        // ⛓ rules-ap-chest-solid latch: + L25's and L38's far-side re-entry (+2). ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 523 -> 525.
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 525 -> 505 (rows per level: L61 1 -> 7,
+        //   L71 5 -> 7, L75 45 -> 17: the L63/L72 door pockets split one-way, L75's four in-arc sub-regions dissolve).
+        // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): 505 -> 501, rule T gates L80's and L108's discs
+        //   (rows: L80 18 -> 12, its r8c4 and r13c3 dissolve; L108 6 -> 8, r11c8 splits off r14c8).
+        // ⛓ tile-k-bprime-lure (K-b′, measured at the tip): 501 -> 524 — L40 7 -> 12 sub-regions, L54 + r20c6 (L54 +11 rows),
+        //   L98 r2c4 <-> r3c3: the chasers' entry gates and their free sides.
+        // ⛓ tile-door-sink (door sinks): 524 -> 522 — L73 r0c4 <-> r8c2 is gone (its only way ran over a door tile).
+        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(522);   // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
         expect(fromXml.atlas.regions.filter((r) => r.subgraph)).toHaveLength(0);
         const exitKeys = new Set(committed.regions.flatMap((r) => (r.exits ?? [])
             .flatMap((e) => Object.keys(e))));
@@ -891,7 +961,12 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
             .flatMap((e) => Object.keys(e))));
         expect([...derivedExitKeys].sort()).toEqual(
             ['entrance_tile', 'exit_id', 'exit_tiles', 'kind']);
-        expect(committed.atlas_id).toBe('seedling-ae833c1e');
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 41ff82ac -> 71fd35e4, re-recorded from the producers.
+        // ⛓ tile-t-every-trap (rule T gates every live disc: L80 and L108 too): 71fd35e4 -> b22a7784, re-recorded from the producers.
+        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
+        //   pinch rows; b22a7784 -> b5341b18, re-recorded from the producers (no row added or removed).
+        // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
+        expect(committed.atlas_id).toBe('seedling-b0493f5c');   // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): rules-ap-chest-solid (a playthrough chest is a one-sided Solid, probe S, and its latch) over main, re-recorded from the producers (9a1b10db -> 41ff82ac) over ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559): the pixel pull disc + the hybrid passes, re-recorded from the producers (176214bd -> 9a1b10db) over ⛓ rules-k-exempt-fix (re-merged onto 07787a892c, after rules-l25-wand-arm): rule K charges the step off an exempt cell into a leash, re-recorded from the producers (4586de3a -> 176214bd) over ⛓ rules-l25-wand-arm: L25 west->east's no-hit gate gains the witnessed Wand arm, re-recorded from the producers (b856f0fc -> 4586de3a) over ⛓ rules-k-pursuit-resume: rule K + (b) (a lavarunner that outruns the player gates its leash cut at its kill-lock arm) on top of the line-cut pull disc, re-recorded from the producers (ea1ef5ba -> b856f0fc) over ⛓ rules-remerge-lavatrap: rule T (rules-lavatrap-neck: L77's and L78's lavatrap discs cost Or(Dark Suit, Ghost Spear)) re-merged onto main (train 146), re-recorded from the producers (5ca88dfe -> ea1ef5ba) over ⛓ land/rules-move-fireguard re-merge onto train 140 (77a4c0ea -> 5ca88dfe): rules-fire-arm-chaser-guard (L73's and L100's rocks lose their Fire arm) over ⛓ rules-remerge-wand-nohit (2ac275e8 -> 77a4c0ea): rules-nohit-wand-crosscheck (the Wand joins L22 south-to-north's no-hit arms, one row widens) merged over rules-l99-sided-killlock (L99's west pocket latches: 88e3788c -> 2ac275e8) + merged rules-no-hit-directional + tile-fire-breaks-rocks;   // ⛓ rules-no-hit-directional (L22 and L25 split at their directional no-hit gates: south to north / west to east across the wallflyer band costs Sword | Ghost Spear | Shield) + ⛓ tile-rules-automation-r-a5 (a grouped lock whose only opener is one in-room press costs it: L40 splits, +r4c4 +r26c13) + rules-l60-l71-killlock (L60's pocket and L71's lock pay the arms that pass a Solid) + rules-l26-rocklock-pocket (L18/L26/L53's pockets latch) + tile-l89-feather-swim (L89's Feather bound to its cheapest way, r1c10 by Swim) + tile-rules-automation-r-a4 (L20's lock@32,80 costs its own press, not the Shield) + tile-rules-automation-r-a3 (the derived-rule table re-spells L34's and L98's door rules) + rules-certifier-tail (a door costs what every way onto it pays) + RULES (A)+(B) + logical-links + burnable-trees + patched-set + re-closing-locks + footprints + obstacle-events + kill-locks + game-truth-gaps (L57) + R4b boss locations (L69) + L32 rock move (Bob's location tile [4,8] -> [5,8]) + r4b pit centre + block-path (L15/L16/L41 lock entries) + rope-events (L16 lanes, L28 lock, Fire cuts) + rules-l39 (rope runs, static pulsers, L39 lock run) restamps + location-crossing (L19 Boss Key 0 charged the Sword; L113 rules_source) + l55-waterfall (L52 floored by its entry gate: three pools) + l66-door (L66's D6 door charged the off-grid Yellow-Key lock) + pixelmask-l86 (building footprints from the Pixelmask) + waterfall-door (L89's door to L91 charged the Feather) + collider-mismatch (a pixel-mask wall seals its mask, not its rect) + l112-owl-rocklock (L112's rock costs the Owl's kill: L112 splits) + sided-openers (the ShieldLocks one-sided from the west, latching)
         expect(fromXml.atlas.atlas_id).toBe('seedling');   // D1 §20.6: DELIBERATELY unstamped
     }, 60000);
 

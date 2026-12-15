@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "ProcgenMazeWorld"
-  },
   "regions": {
     "1": {
       "Menu": {
@@ -878,7 +875,11 @@
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": true
+    }
+  },
   "canonical_placements": {
     "1": {
       "region_0_0__10": "JtA Filler",
@@ -921,7 +922,6 @@
   "starting_items": {
     "1": []
   },
-  "assume_bidirectional_exits": true,
   "preset_sidecars": {
     "1": {
       "region_0_0": {
@@ -951,8 +951,6 @@
           "exits": [
             {
               "exit_id": "exit_S",
-              "x": 4,
-              "y": 5,
               "side": "S",
               "exitName": "exit_S",
               "targetRegion": "region_0_1",
@@ -961,8 +959,6 @@
             },
             {
               "exit_id": "exit_E",
-              "x": 7,
-              "y": 3,
               "side": "E",
               "exitName": "exit_E",
               "targetRegion": "region_1_0",
@@ -1001,8 +997,6 @@
           "exits": [
             {
               "exit_id": "exit_S",
-              "x": 4,
-              "y": 5,
               "side": "S",
               "exitName": "exit_S",
               "targetRegion": "region_1_1",
@@ -1011,8 +1005,6 @@
             },
             {
               "exit_id": "exit_W",
-              "x": 0,
-              "y": 3,
               "side": "W",
               "exitName": "exit_W",
               "targetRegion": "region_0_0",
@@ -1055,8 +1047,6 @@
           "exits": [
             {
               "exit_id": "exit_N",
-              "x": 4,
-              "y": 0,
               "side": "N",
               "exitName": "exit_N",
               "targetRegion": "region_1_0",
@@ -1065,8 +1055,6 @@
             },
             {
               "exit_id": "exit_W",
-              "x": 0,
-              "y": 3,
               "side": "W",
               "exitName": "exit_W",
               "targetRegion": "region_0_1",
@@ -1106,8 +1094,6 @@
           "exits": [
             {
               "exit_id": "exit_N",
-              "x": 4,
-              "y": 0,
               "side": "N",
               "exitName": "exit_N",
               "targetRegion": "region_0_0",
@@ -1116,8 +1102,6 @@
             },
             {
               "exit_id": "exit_E",
-              "x": 7,
-              "y": 3,
               "side": "E",
               "exitName": "exit_E",
               "targetRegion": "region_1_1",
@@ -1126,6 +1110,27 @@
             }
           ],
           "fogEnabled": true
+        }
+      }
+    }
+  },
+  "procgen_metadata": {
+    "1": {
+      "driver": "shuffled-spiral",
+      "stop_reason": "spiral_complete",
+      "region_count": 4,
+      "grid_dims": {
+        "width": 2,
+        "height": 2
+      },
+      "substrate_configs": {
+        "jta": {
+          "emitZoneLocations": true,
+          "goalZone": 3,
+          "freeZones": 1,
+          "startingPerks": 0,
+          "perkShuffleSeed": 1,
+          "goalVictory": true
         }
       }
     }
@@ -1323,9 +1328,11 @@
     }
   ],
   "loop_costs": {
-    "regions": {},
-    "locations": {},
-    "defaultRegionCost": 50,
-    "defaultLocationCost": 10
+    "1": {
+      "regions": {},
+      "locations": {},
+      "defaultRegionCost": 50,
+      "defaultLocationCost": 10
+    }
   }
 }

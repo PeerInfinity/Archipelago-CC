@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "ProcgenMazeWorld"
-  },
   "regions": {
     "1": {
       "Menu": {
@@ -172,7 +169,7 @@
             }
           },
           {
-            "name": "region_5_5__loc_1__1_0",
+            "name": "region_5_5__loc_1__3_4",
             "id": 1002,
             "access_rule": {
               "rule": "True_"
@@ -501,7 +498,7 @@
               "rule": "True_"
             },
             "item": {
-              "name": "victory",
+              "name": "Victory",
               "player": 1,
               "advancement": true,
               "type": "progression"
@@ -710,8 +707,8 @@
           "Everything"
         ]
       },
-      "victory": {
-        "name": "victory",
+      "Victory": {
+        "name": "Victory",
         "id": 8,
         "classification": "progression",
         "groups": [
@@ -734,7 +731,7 @@
       "Progressive Swim": 1,
       "Region Library Filler": 1,
       "key_yellow": 1,
-      "victory": 1
+      "Victory": 1
     }
   },
   "world": {
@@ -748,22 +745,26 @@
     "1": {
       "completion_condition": {
         "type": "item_check",
-        "item": "victory"
+        "item": "Victory"
       }
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": true
+    }
+  },
   "canonical_placements": {
     "1": {
       "region_4_5__loc_0__6_2": "key_red",
       "region_5_5__loc_0__2_0": "key_blue",
-      "region_5_5__loc_1__1_0": "Ghost Spear",
+      "region_5_5__loc_1__3_4": "Ghost Spear",
       "region_6_5__loc_0__3_2": "key_green",
       "region_6_5__loc_1__5_2": "Progressive Swim",
       "Starting House - Chest": "Region Library Filler",
       "region_4_7__loc_0__6_0": "key_yellow",
-      "region_6_7__loc_0__0_3": "victory"
+      "region_6_7__loc_0__0_3": "Victory"
     }
   },
   "progression_mapping": {
@@ -772,7 +773,6 @@
   "starting_items": {
     "1": []
   },
-  "assume_bidirectional_exits": true,
   "preset_sidecars": {
     "1": {
       "region_5_5": {
@@ -786,22 +786,9 @@
           "width": 8,
           "height": 6,
           "tiles": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
             1,
             1,
             0,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
             0,
             0,
             1,
@@ -811,15 +798,28 @@
             1,
             0,
             1,
-            0,
+            1,
+            1,
             1,
             1,
             0,
             0,
             0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
             0,
             1,
             0,
+            0,
+            0,
+            0,
+            1,
+            1,
             0,
             0,
             1,
@@ -894,10 +894,10 @@
               "locationName": "region_5_5__loc_0__2_0"
             },
             {
-              "x": 1,
-              "y": 0,
+              "x": 3,
+              "y": 4,
               "id": "Ghost Spear",
-              "locationName": "region_5_5__loc_1__1_0"
+              "locationName": "region_5_5__loc_1__3_4"
             }
           ],
           "obstacleLib": {
@@ -935,7 +935,7 @@
             }
           },
           "itemLib": {},
-          "longestShortestPath": 19,
+          "longestShortestPath": 15,
           "fogEnabled": true
         },
         "biome": {
@@ -1436,27 +1436,27 @@
             1,
             0,
             0,
-            1,
-            0,
-            0,
-            0,
             0,
             1,
             1,
+            0,
+            0,
             1,
             1,
             1,
             1,
             1,
             1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
             1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
             0,
             0,
             0,
@@ -1793,7 +1793,7 @@
             1,
             1,
             1,
-            1,
+            0,
             0,
             0,
             0,
@@ -1868,7 +1868,7 @@
             1,
             1,
             1,
-            1,
+            0,
             0,
             0,
             1,
@@ -1910,7 +1910,7 @@
             1
           ],
           "entrance": {
-            "x": 4,
+            "x": 2,
             "y": 1
           },
           "exits": [
@@ -1938,7 +1938,7 @@
             },
             {
               "exit_id": "overworld_start__r8c0",
-              "x": 4,
+              "x": 2,
               "y": 1,
               "side": "N",
               "exitName": "overworld_start__r8c0",
@@ -4341,7 +4341,7 @@
             {
               "x": 0,
               "y": 3,
-              "id": "victory",
+              "id": "Victory",
               "locationName": "region_6_7__loc_0__0_3"
             }
           ],
@@ -4363,7 +4363,17 @@
               "feature": "logic_gate"
             }
           },
-          "itemLib": {},
+          "itemLib": {
+            "Victory": {
+              "name": "Victory",
+              "id": "Victory",
+              "classification": "progression",
+              "color": "#f5d020",
+              "symbol": "star",
+              "feature": "victory",
+              "is_victory": true
+            }
+          },
           "longestShortestPath": 15,
           "fogEnabled": true
         },
@@ -5308,716 +5318,718 @@
     }
   },
   "procgen_metadata": {
-    "driver": "sphere-growth",
-    "stop_reason": "plan_complete",
-    "sphere_plan": {
-      "seed": 1,
-      "spheres": [
-        {
-          "sphere": 1,
-          "items": [
-            "key_blue",
-            "key_red",
-            "Ghost Spear"
-          ]
-        },
-        {
-          "sphere": 2,
-          "items": [
-            "key_green",
-            "key_yellow",
-            "Progressive Swim"
-          ]
-        },
-        {
-          "sphere": 3,
-          "items": [
-            "victory"
-          ]
-        }
-      ]
-    },
-    "sphere_tree": {
-      "nodes": [
-        {
-          "index": 0,
-          "wave": 0,
-          "parent": null,
-          "side": null,
-          "cell": {
-            "gx": 5,
-            "gy": 5
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "W",
-            "E",
-            "S"
-          ],
-          "childGates": [
-            [],
-            [
-              {
-                "item": "key_blue",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": false
-        },
-        {
-          "index": 1,
-          "wave": 0,
-          "parent": 0,
-          "side": "W",
-          "cell": {
-            "gx": 4,
-            "gy": 5
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "E",
-            "W",
-            "N"
-          ],
-          "childGates": [
-            [],
-            [
-              {
-                "item": "key_blue",
-                "count": 1
-              }
-            ],
-            []
-          ],
-          "isFiller": false
-        },
-        {
-          "index": 2,
-          "wave": 0,
-          "parent": 1,
-          "side": "S",
-          "cell": {
-            "gx": 4,
-            "gy": 6
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "key_blue"
-          ],
-          "gateCounts": {
-            "key_blue": 1
-          },
-          "usedSides": [
-            "E",
-            "N"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "key_blue",
-                "count": 1
-              }
-            ],
-            []
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 3,
-          "wave": 0,
-          "parent": 2,
-          "side": "E",
-          "cell": {
-            "gx": 5,
-            "gy": 6
-          },
-          "region_id": "overworld_start__r8c0",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "S",
-            "E",
-            "N",
-            "W"
-          ],
-          "childGates": [
-            [],
-            [],
-            [],
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 4,
-          "wave": 0,
-          "parent": 3,
-          "side": "E",
-          "cell": {
-            "gx": 6,
-            "gy": 6
-          },
-          "region_id": "starting_house",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "W",
-            "N"
-          ],
-          "childGates": [
-            [],
-            [
-              {
-                "item": "key_yellow",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 5,
-          "wave": 0,
-          "parent": 3,
-          "side": "S",
-          "cell": {
-            "gx": 5,
-            "gy": 7
-          },
-          "region_id": "owls_nest_entrance",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "S",
-            "E",
-            "W"
-          ],
-          "childGates": [
-            [],
-            [
-              {
-                "item": "key_red",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "key_red",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 6,
-          "wave": 0,
-          "parent": 1,
-          "side": "N",
-          "cell": {
-            "gx": 4,
-            "gy": 4
-          },
-          "region_id": "dungeon1_room1__r0c4",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [],
-          "gateCounts": {},
-          "usedSides": [
-            "S"
-          ],
-          "childGates": [
-            []
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 7,
-          "wave": 1,
-          "parent": 0,
-          "side": "E",
-          "cell": {
-            "gx": 6,
-            "gy": 5
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "key_blue"
-          ],
-          "gateCounts": {
-            "key_blue": 1
-          },
-          "usedSides": [
-            "W",
-            "N",
-            "E"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "key_blue",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": false
-        },
-        {
-          "index": 8,
-          "wave": 1,
-          "parent": 5,
-          "side": "W",
-          "cell": {
-            "gx": 4,
-            "gy": 7
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "key_red"
-          ],
-          "gateCounts": {
-            "key_red": 1
-          },
-          "usedSides": [
-            "W"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "key_red",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": false
-        },
-        {
-          "index": 9,
-          "wave": 1,
-          "parent": 0,
-          "side": "N",
-          "cell": {
-            "gx": 5,
-            "gy": 4
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "Ghost Spear"
-          ],
-          "gateCounts": {
-            "Ghost Spear": 1
-          },
-          "usedSides": [
-            "N"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 10,
-          "wave": 1,
-          "parent": 5,
-          "side": "S",
-          "cell": {
-            "gx": 5,
-            "gy": 8
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "key_red"
-          ],
-          "gateCounts": {
-            "key_red": 1
-          },
-          "usedSides": [
-            "E",
-            "W"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "key_red",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Progressive Swim",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 11,
-          "wave": 1,
-          "parent": 7,
-          "side": "N",
-          "cell": {
-            "gx": 6,
-            "gy": 4
-          },
-          "region_id": "overworld_start__r1c6",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Ghost Spear"
-          ],
-          "gateCounts": {
-            "Ghost Spear": 1
-          },
-          "gateRule": {
-            "rule": "Or",
-            "children": [
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Progressive Sword"
-                }
-              },
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Ghost Spear"
-                }
-              }
+    "1": {
+      "driver": "sphere-growth",
+      "stop_reason": "plan_complete",
+      "sphere_plan": {
+        "seed": 1,
+        "spheres": [
+          {
+            "sphere": 1,
+            "items": [
+              "key_blue",
+              "key_red",
+              "Ghost Spear"
             ]
           },
-          "usedSides": [
-            "S"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 12,
-          "wave": 1,
-          "parent": 3,
-          "side": "N",
-          "cell": {
-            "gx": 7,
-            "gy": 10
-          },
-          "region_id": "overworld_start__r2c13",
-          "isTeleporter": true,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Ghost Spear"
-          ],
-          "gateCounts": {
-            "Ghost Spear": 1
-          },
-          "gateRule": {
-            "rule": "Or",
-            "children": [
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Progressive Sword"
-                }
-              },
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Ghost Spear"
-                }
-              }
+          {
+            "sphere": 2,
+            "items": [
+              "key_green",
+              "key_yellow",
+              "Progressive Swim"
             ]
           },
-          "usedSides": [
-            "E",
-            "W"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
+          {
+            "sphere": 3,
+            "items": [
+              "Victory"
             ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 13,
-          "wave": 1,
-          "parent": 12,
-          "side": "N",
-          "cell": {
-            "gx": 7,
-            "gy": 9
-          },
-          "region_id": "overworld_start__r11c19",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Ghost Spear"
-          ],
-          "gateCounts": {
-            "Ghost Spear": 1
-          },
-          "gateRule": {
-            "rule": "Or",
-            "children": [
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Progressive Sword"
-                }
-              },
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Ghost Spear"
-                }
-              }
-            ]
-          },
-          "usedSides": [
-            "E"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 14,
-          "wave": 1,
-          "parent": 7,
-          "side": "E",
-          "cell": {
-            "gx": 7,
-            "gy": 5
-          },
-          "region_id": "dungeon1_room1__r8c6",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Ghost Spear"
-          ],
-          "gateCounts": {
-            "Ghost Spear": 1
-          },
-          "gateRule": {
-            "rule": "Or",
-            "children": [
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Progressive Sword"
-                }
-              },
-              {
-                "rule": "Has",
-                "args": {
-                  "item_name": "Ghost Spear"
-                }
-              }
-            ]
-          },
-          "usedSides": [
-            "W"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Ghost Spear",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 15,
-          "wave": 2,
-          "parent": 4,
-          "side": "S",
-          "cell": {
-            "gx": 6,
-            "gy": 7
-          },
-          "isTeleporter": false,
-          "substrate": "maze",
-          "gate": [
-            "key_yellow"
-          ],
-          "gateCounts": {
-            "key_yellow": 1
-          },
-          "usedSides": [
-            "S",
-            "N"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "key_yellow",
-                "count": 1
-              }
-            ],
-            [
-              {
-                "item": "Progressive Swim",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": false
-        },
-        {
-          "index": 16,
-          "wave": 2,
-          "parent": 10,
-          "side": "W",
-          "cell": {
-            "gx": 4,
-            "gy": 8
-          },
-          "region_id": "overworld_start__r4c16",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Progressive Swim"
-          ],
-          "gateCounts": {
-            "Progressive Swim": 1
-          },
-          "gateRule": {
-            "rule": "Has",
-            "args": {
-              "item_name": "Progressive Swim"
-            }
-          },
-          "usedSides": [
-            "E"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Progressive Swim",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        },
-        {
-          "index": 17,
-          "wave": 2,
-          "parent": 15,
-          "side": "E",
-          "cell": {
-            "gx": 7,
-            "gy": 7
-          },
-          "region_id": "overworld_start__r14c0",
-          "isTeleporter": false,
-          "substrate": "atlas:seedling",
-          "gate": [
-            "Progressive Swim"
-          ],
-          "gateCounts": {
-            "Progressive Swim": 1
-          },
-          "gateRule": {
-            "rule": "Has",
-            "args": {
-              "item_name": "Progressive Swim"
-            }
-          },
-          "usedSides": [
-            "S"
-          ],
-          "childGates": [
-            [
-              {
-                "item": "Progressive Swim",
-                "count": 1
-              }
-            ]
-          ],
-          "isFiller": true
-        }
-      ],
-      "substrateCounts": {
-        "maze": 8,
-        "atlas:seedling": 10
+          }
+        ]
       },
-      "quotaFallbacks": 2
-    },
-    "region_count": 18,
-    "grid_dims": {
-      "width": 8,
-      "height": 11
+      "sphere_tree": {
+        "nodes": [
+          {
+            "index": 0,
+            "wave": 0,
+            "parent": null,
+            "side": null,
+            "cell": {
+              "gx": 5,
+              "gy": 5
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "W",
+              "E",
+              "S"
+            ],
+            "childGates": [
+              [],
+              [
+                {
+                  "item": "key_blue",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": false
+          },
+          {
+            "index": 1,
+            "wave": 0,
+            "parent": 0,
+            "side": "W",
+            "cell": {
+              "gx": 4,
+              "gy": 5
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "E",
+              "W",
+              "N"
+            ],
+            "childGates": [
+              [],
+              [
+                {
+                  "item": "key_blue",
+                  "count": 1
+                }
+              ],
+              []
+            ],
+            "isFiller": false
+          },
+          {
+            "index": 2,
+            "wave": 0,
+            "parent": 1,
+            "side": "S",
+            "cell": {
+              "gx": 4,
+              "gy": 6
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "key_blue"
+            ],
+            "gateCounts": {
+              "key_blue": 1
+            },
+            "usedSides": [
+              "E",
+              "N"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "key_blue",
+                  "count": 1
+                }
+              ],
+              []
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 3,
+            "wave": 0,
+            "parent": 2,
+            "side": "E",
+            "cell": {
+              "gx": 5,
+              "gy": 6
+            },
+            "region_id": "overworld_start__r8c0",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "S",
+              "E",
+              "N",
+              "W"
+            ],
+            "childGates": [
+              [],
+              [],
+              [],
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 4,
+            "wave": 0,
+            "parent": 3,
+            "side": "E",
+            "cell": {
+              "gx": 6,
+              "gy": 6
+            },
+            "region_id": "starting_house",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "W",
+              "N"
+            ],
+            "childGates": [
+              [],
+              [
+                {
+                  "item": "key_yellow",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 5,
+            "wave": 0,
+            "parent": 3,
+            "side": "S",
+            "cell": {
+              "gx": 5,
+              "gy": 7
+            },
+            "region_id": "owls_nest_entrance",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "S",
+              "E",
+              "W"
+            ],
+            "childGates": [
+              [],
+              [
+                {
+                  "item": "key_red",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "key_red",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 6,
+            "wave": 0,
+            "parent": 1,
+            "side": "N",
+            "cell": {
+              "gx": 4,
+              "gy": 4
+            },
+            "region_id": "dungeon1_room1__r0c4",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [],
+            "gateCounts": {},
+            "usedSides": [
+              "S"
+            ],
+            "childGates": [
+              []
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 7,
+            "wave": 1,
+            "parent": 0,
+            "side": "E",
+            "cell": {
+              "gx": 6,
+              "gy": 5
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "key_blue"
+            ],
+            "gateCounts": {
+              "key_blue": 1
+            },
+            "usedSides": [
+              "W",
+              "N",
+              "E"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "key_blue",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": false
+          },
+          {
+            "index": 8,
+            "wave": 1,
+            "parent": 5,
+            "side": "W",
+            "cell": {
+              "gx": 4,
+              "gy": 7
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "key_red"
+            ],
+            "gateCounts": {
+              "key_red": 1
+            },
+            "usedSides": [
+              "W"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "key_red",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": false
+          },
+          {
+            "index": 9,
+            "wave": 1,
+            "parent": 0,
+            "side": "N",
+            "cell": {
+              "gx": 5,
+              "gy": 4
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "Ghost Spear"
+            ],
+            "gateCounts": {
+              "Ghost Spear": 1
+            },
+            "usedSides": [
+              "N"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 10,
+            "wave": 1,
+            "parent": 5,
+            "side": "S",
+            "cell": {
+              "gx": 5,
+              "gy": 8
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "key_red"
+            ],
+            "gateCounts": {
+              "key_red": 1
+            },
+            "usedSides": [
+              "E",
+              "W"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "key_red",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Progressive Swim",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 11,
+            "wave": 1,
+            "parent": 7,
+            "side": "N",
+            "cell": {
+              "gx": 6,
+              "gy": 4
+            },
+            "region_id": "overworld_start__r1c6",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Ghost Spear"
+            ],
+            "gateCounts": {
+              "Ghost Spear": 1
+            },
+            "gateRule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                }
+              ]
+            },
+            "usedSides": [
+              "S"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 12,
+            "wave": 1,
+            "parent": 3,
+            "side": "N",
+            "cell": {
+              "gx": 7,
+              "gy": 10
+            },
+            "region_id": "overworld_start__r2c13",
+            "isTeleporter": true,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Ghost Spear"
+            ],
+            "gateCounts": {
+              "Ghost Spear": 1
+            },
+            "gateRule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                }
+              ]
+            },
+            "usedSides": [
+              "E",
+              "W"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 13,
+            "wave": 1,
+            "parent": 12,
+            "side": "N",
+            "cell": {
+              "gx": 7,
+              "gy": 9
+            },
+            "region_id": "overworld_start__r11c19",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Ghost Spear"
+            ],
+            "gateCounts": {
+              "Ghost Spear": 1
+            },
+            "gateRule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                }
+              ]
+            },
+            "usedSides": [
+              "E"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 14,
+            "wave": 1,
+            "parent": 7,
+            "side": "E",
+            "cell": {
+              "gx": 7,
+              "gy": 5
+            },
+            "region_id": "dungeon1_room1__r8c6",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Ghost Spear"
+            ],
+            "gateCounts": {
+              "Ghost Spear": 1
+            },
+            "gateRule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                }
+              ]
+            },
+            "usedSides": [
+              "W"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Ghost Spear",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 15,
+            "wave": 2,
+            "parent": 4,
+            "side": "S",
+            "cell": {
+              "gx": 6,
+              "gy": 7
+            },
+            "isTeleporter": false,
+            "substrate": "maze",
+            "gate": [
+              "key_yellow"
+            ],
+            "gateCounts": {
+              "key_yellow": 1
+            },
+            "usedSides": [
+              "S",
+              "N"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "key_yellow",
+                  "count": 1
+                }
+              ],
+              [
+                {
+                  "item": "Progressive Swim",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": false
+          },
+          {
+            "index": 16,
+            "wave": 2,
+            "parent": 10,
+            "side": "W",
+            "cell": {
+              "gx": 4,
+              "gy": 8
+            },
+            "region_id": "overworld_start__r4c16",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Progressive Swim"
+            ],
+            "gateCounts": {
+              "Progressive Swim": 1
+            },
+            "gateRule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            },
+            "usedSides": [
+              "E"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Progressive Swim",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          },
+          {
+            "index": 17,
+            "wave": 2,
+            "parent": 15,
+            "side": "E",
+            "cell": {
+              "gx": 7,
+              "gy": 7
+            },
+            "region_id": "overworld_start__r14c0",
+            "isTeleporter": false,
+            "substrate": "atlas:seedling",
+            "gate": [
+              "Progressive Swim"
+            ],
+            "gateCounts": {
+              "Progressive Swim": 1
+            },
+            "gateRule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            },
+            "usedSides": [
+              "S"
+            ],
+            "childGates": [
+              [
+                {
+                  "item": "Progressive Swim",
+                  "count": 1
+                }
+              ]
+            ],
+            "isFiller": true
+          }
+        ],
+        "substrateCounts": {
+          "maze": 8,
+          "atlas:seedling": 10
+        },
+        "quotaFallbacks": 2
+      },
+      "region_count": 18,
+      "grid_dims": {
+        "width": 8,
+        "height": 11
+      }
     }
   },
   "sphere_log": [
@@ -6040,7 +6052,7 @@
           "new_accessible_locations": [
             "region_4_5__loc_0__6_2",
             "region_5_5__loc_0__2_0",
-            "region_5_5__loc_1__1_0"
+            "region_5_5__loc_1__3_4"
           ],
           "new_accessible_regions": [
             "dungeon1_room1__r0c4",
@@ -6129,7 +6141,7 @@
             "region_5_4"
           ],
           "sphere_locations": [
-            "region_5_5__loc_1__1_0"
+            "region_5_5__loc_1__3_4"
           ]
         }
       }
@@ -6211,10 +6223,10 @@
         "1": {
           "new_inventory_details": {
             "base_items": {
-              "victory": 1
+              "Victory": 1
             },
             "resolved_items": {
-              "victory": 1
+              "Victory": 1
             }
           },
           "new_accessible_locations": [],

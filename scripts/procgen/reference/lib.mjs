@@ -12,7 +12,8 @@
  * only reads source text and writes deterministic output.
  */
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,42 @@ export const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`-
 export const flag = (name) => process.argv.includes(`--${name}`);
 
 export const src = (rel) => readFileSync(join(REPO, rel), 'utf8');
+
+/**
+ * ⛓⛓ THE FILES THE REPO TRACKS directly in `dir` (repo-relative), ending in
+ * `ext`, sorted — `git ls-files`, so a session's UNTRACKED scratch file is not
+ * a row. ⛔ The directory listing it replaces made `--check` red the moment
+ * anyone left a `.mjs` beside the instruments: the generated table described
+ * the box it ran on, not the tree every other checkout has.
+ *
+ * ⛓ Tracked means IN THE INDEX: a newly `git add`ed file is a row before its
+ * commit, and a tracked file deleted from disk (but not yet `git rm`ed) is not,
+ * because there is nothing to read. Works wherever `.git` resolves — a CI
+ * checkout (shallow included) and a linked worktree alike.
+ *
+ * ⛔ WITHOUT GIT (no binary, or a tree that is not a repository — an exported
+ * tarball) it DEGRADES TO THE DIRECTORY LISTING, untracked files included, and
+ * says so on stderr: the table is then exact for a pristine tree and wrong only
+ * by the scratch files present, which is the behaviour before this helper.
+ */
+export function trackedFilesIn(dir, { ext, repo = REPO } = {}) {
+    const keep = (f) => !ext || f.endsWith(ext);
+    let listed;
+    try {
+        listed = execFileSync('git', ['-C', repo, 'ls-files', '-z', '--', dir],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
+    } catch (e) {
+        process.stderr.write(`⚠ trackedFilesIn(${dir}): git ls-files failed (${String(e.message).split('\n')[0]}) `
+            + '— DEGRADED to the directory listing, untracked files included\n');
+        return readdirSync(join(repo, dir)).filter(keep).sort();
+    }
+    const prefix = `${dir.replace(/\/+$/, '')}/`;
+    return listed.split('\0')
+        .filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
+        .map((p) => p.slice(prefix.length))
+        .filter((f) => keep(f) && existsSync(join(repo, dir, f)))
+        .sort();
+}
 
 /* ══════════════════════════════════════════════════════════════════════
  * THE SCAN — one region rule, one string-run reader
@@ -176,12 +213,23 @@ export function firstSentence(text, { limit = 320 } = {}) {
  * hand-kept paragraph BELOW the region where a regeneration cannot eat it.
  */
 
-/** The exact marker pair for one table. ⛔ Spelled ONCE: a marker written by
- *  the generator and matched by a different string is a region nothing gates. */
-export function markdownMarkers(table) {
+/**
+ * The exact marker pair for one table. ⛔ Spelled ONCE: a marker written by
+ * the generator and matched by a different string is a region nothing gates.
+ *
+ * ⛓ `by` NAMES THE WRITER, and it is a parameter because there is now more
+ * than one. `seedling-wasm-readme.mjs` splices a generated table into the
+ * seedling-wasm SUBMODULE's README — another repository, whose reader is a
+ * stranger — and a marker telling that reader to regenerate with a script
+ * that does not write this region would be a false instruction in the one
+ * sentence whose whole job is to stop a hand edit. It DEFAULTS to the four
+ * regions that were here first, so their markers are byte-identical and
+ * `generate-procgen-reference.mjs --check` is the control that says so.
+ */
+export function markdownMarkers(table, by = 'generate-procgen-reference.mjs') {
     return {
         begin: `<!-- GENERATED:${table} BEGIN — by scripts/procgen/`
-            + 'generate-procgen-reference.mjs; do not edit; regenerate -->',
+            + `${by}; do not edit; regenerate -->`,
         end: `<!-- GENERATED:${table} END -->`,
     };
 }
@@ -191,8 +239,8 @@ export function markdownMarkers(table) {
  * are each a NAMED failure — the caller prints the name, and no file is
  * written.
  */
-export function findMarkdownRegion(source, table, { what = table } = {}) {
-    const { begin, end } = markdownMarkers(table);
+export function findMarkdownRegion(source, table, { what = table, by } = {}) {
+    const { begin, end } = markdownMarkers(table, ...(by === undefined ? [] : [by]));
     const lines = source.split('\n');
     const begins = [];
     const ends = [];
@@ -220,8 +268,8 @@ export function findMarkdownRegion(source, table, { what = table } = {}) {
 
 /** The whole file with `body` standing between the markers. Everything outside
  *  them is returned byte-for-byte. */
-export function spliceMarkdownRegion(source, table, body, { what = table } = {}) {
-    const region = findMarkdownRegion(source, table, { what });
+export function spliceMarkdownRegion(source, table, body, { what = table, by } = {}) {
+    const region = findMarkdownRegion(source, table, { what, by });
     const lines = source.split('\n');
     return [
         ...lines.slice(0, region.beginLine),

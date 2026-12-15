@@ -26,15 +26,22 @@ become AP exits, and locations carry their `vanilla_item`. It is **graph only** 
 no `preset_sidecars`; play-time walking runs the real game (Phase 4).
 
 ```sh
-node scripts/procgen/region-atlas-compile.mjs atlases/seedling.json \
+node scripts/procgen/region-atlas-compile.mjs --embed-sphere-log atlases/seedling.json \
     -o frontend/presets/seedling_atlas/AP_1/AP_1_rules.json
-node scripts/procgen/region-atlas-compile.mjs atlases/seedling.json \
+node scripts/procgen/region-atlas-compile.mjs --embed-sphere-log atlases/seedling.json \
     -o frontend/presets/seedling_atlas/AP_1/AP_1_rules.json --check   # gate
 ```
 
+`--embed-sphere-log` (opt-in) embeds the forward simulator's `generateSphereLog`
+walk of the compiled graph as `sphere_log` — the procgen engine's own embedder,
+so the committed log is a tool's output, never hand-written. A graph whose rules
+an inventory cannot decide is refused by name (`SphereLogNotEvaluableError`),
+never given a guessed log. Without the flag the compile carries no log, which is
+what the marking tool's buttons and every other caller get.
+
 The output has no timestamp, so `--check` is exact. Unwired boundary exits are
 **omitted** from the graph and named in the report — the compile is not a silent
-truncation. The marking tool's *Export rules.json* and *Edit in APWorld Editor*
+truncation. The marking tool's *Export rules.json* and *Open in APWorld Editor*
 buttons run the same compiler.
 
 ## Format
@@ -73,8 +80,8 @@ atlas, the CLI loads it and resolves every `map_ref` against a real level.
   full entity layer. Regenerate and verify with:
 
   ```sh
-  node scripts/procgen/extract-seedling-map.mjs --source ~/CC/seedling
-  node scripts/procgen/extract-seedling-map.mjs --source ~/CC/seedling --check
+  node scripts/procgen/extract-seedling-map.mjs --source <seedling-checkout>
+  node scripts/procgen/extract-seedling-map.mjs --source <seedling-checkout> --check
   ```
 
   It carries no timestamp, so `--check` is exact: the same checkout produces
@@ -113,11 +120,22 @@ atlas, the CLI loads it and resolves every `map_ref` against a real level.
   ```
 
   The analyzer owns only the rows it wrote (`source: "analyzer"`). Hand-authored
-  rows survive with their endpoints remapped, and one crossing here is
-  deliberately left for hand authoring: it goes through a building, whose
-  per-pixel collision mask is not transcribed. **An internal exit with no
-  `access_rule` compiles to a FREE AP exit**, so that list is a logic
-  obligation, not a cosmetic one.
+  rows survive with their endpoints remapped. A crossing through a building,
+  whose per-pixel collision mask is not transcribed, is settled by the PHYSICS
+  MODEL ([`seedlingModelOracles.js`](../../seedlingDemo/seedlingModelOracles.js),
+  the same oracles the playthrough generator runs with): walkable becomes a
+  labelled analyzer row, sealed is no crossing. The start room's one such
+  crossing (`r1c6 <-> r8c0`, through the house) is sealed, so the starter atlas
+  has no hand-authoring row. The producer, this CLI and the marking tool's
+  **Analyze region** button all analyse with the model (the button and the CLI
+  read one registry, `regionMarkingTool/regionAnalyzers.js`), so they agree. **An internal exit with no `access_rule` compiles to a FREE
+  AP exit**, so any such row is a logic obligation, not a cosmetic one.
+
+- `seedling-playthrough.json`, `seedling-subregion-partition.json`,
+  `seedling-sphere-order.json` — the playthrough chain's products. The chain
+  runs its producers in order (`node scripts/procgen/regen-seedling.mjs
+  --check` or `--write`). See
+  [Pipeline presets § Regenerating the Seedling playthrough chain](../../../../docs/json/developer/procgen/pipeline-presets.md#regenerating-the-seedling-playthrough-chain).
 
 - `seedling-fixture.json` — the Phase-1 test anchor. Three regions using
   Seedling's real region and item names, but **invented geometry**: it exists to
@@ -126,3 +144,11 @@ atlas, the CLI loads it and resolves every `map_ref` against a real level.
   location access rules, both `rules_source` flavours, the vanilla layout), not
   to describe the real map. It is the format anchor the validator tests read off
   disk — leave it alone; author real maps in their own file.
+
+- `atlas_files.json` — the **served atlas index**: `atlas_id` → file for every
+  region atlas in this directory. A rules.json names its atlas only by id
+  (`region_atlas.atlas_id`, every payload's `atlas_ref`) — `map_document` is the
+  level map above, not an atlas — so the APWorld Editor's atlas-room source
+  resolves the id here (`mapDocumentPath.atlasPathInIndex`). It is DERIVED:
+  `flashPanel/atlasIndex.test.js` pins it to the directory, and a restamped atlas
+  reds that row, naming the index and the `atlases` array to write.

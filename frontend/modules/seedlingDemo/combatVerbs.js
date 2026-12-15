@@ -2,7 +2,7 @@
  * combatVerbs — `swing` and `kill`, transcribed from `Player.as`.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 3. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §3.3.
+ * the R5 kickoff §3.3.
  *
  * `combat.js` answers "what is standing here and what would killing it
  * cost". This module answers "what does a press actually HIT", which is a
@@ -59,6 +59,7 @@ import { assertRect, rect, rectsOverlap } from './levelWorld.js';
 import { ENEMY_CLASSES, ENEMY_IFRAMES, KILL_CADENCE_FLOOR, SLASH_TIMER_MAX } from './combat.js';
 import { DEFAULT_FRICTION } from './playerPhysicsV1.js';
 import { CHASERS, killWindowTicks } from './chasers.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class CombatVerbError extends Error {
     constructor(message) { super(message); this.name = 'CombatVerbError'; }
@@ -90,7 +91,7 @@ export { SLASH_TIMER_MAX };
 export const SWORD_DAMAGE = Object.freeze({ sword: 1, darksword: 2, ghostsword: 2 });
 
 /** `Player.swordForce` — the knockback impulse a landed hit applies. */
-export const SWORD_FORCE = 5;
+export const SWORD_FORCE = PROFILE.swordForce;
 
 /**
  * ⛓⛓⛓ R9 SLICE 12b, ⚖ ruling 31(b) — **THE GAP BETWEEN TWO PRESSES THAT BOTH
@@ -128,7 +129,7 @@ export const KILL_PRESS_CADENCE = ENEMY_IFRAMES + 1;
  * `Player.slashTimerMax`'s companion force — `set slashing`'s dash branch
  * calls `knockback(2, …)` (`Player.as:788`).
  */
-export const SLASH_DASH_FORCE = 2;
+export const SLASH_DASH_FORCE = PROFILE.slashDashForce;
 
 /** The two animations `set slashing` can play (`Player.as:786`, `:794`). */
 export const SLASH_ANIM_NORMAL = 'slash';
@@ -149,49 +150,161 @@ export const SLASH_ANIM_DASH = 'slashnarrow';
  *   `slash`        frames [0,1,2,3,4]  at `swordSpeed`     30
  *   `slashnarrow`  frames [1,2,3]      at `swordSpeedDash` 20
  *
- * ⚠⚠ THE TWO RATES ARE DIFFERENT AND THE TWO PERIODS ARE THE SAME, WHICH IS
- * A COINCIDENCE OF THE ARITHMETIC AND MUST NOT BE WRITTEN AS A CONSTANT.
- * FlashPunk accumulates `frameRate / assignedFrameRate` per update and steps
- * a frame each time the accumulator passes 1: five frames at 30/30 wrap on
- * the 5th tick, and three frames at 20/30 ALSO wrap on the 5th — the 0.667
- * accumulator lands its three steps on ticks 2, 4 and 5. Change either the
- * frame list or the rate and they part company, so this is DERIVED.
+ * ⛔⛔ SEEDLING FIDELITY DASH — **THE TWO PERIODS ARE NOT THE SAME, AND THE
+ * GAME SAID SO.** This block used to read "five frames at 30/30 wrap on the
+ * 5th tick, and three frames at 20/30 ALSO wrap on the 5th", accumulating
+ * `frameRate / 30` per update. FlashPunk accumulates `_frameRate * FP.elapsed`
+ * (`Spritemap.as:74`), and `FP.elapsed` is the `MAX_ELAPSED` clamp **0.0333**
+ * (`Engine.as:270`), NOT 1/30 — the constant every other animation clock in
+ * this tree already reads (`PROFILE.fpElapsed`: `breakableRocks`, `chasers`,
+ * `burnableTree`, `fireVerb`, `bobBoss`). Under it:
+ *   `slash`        30 × 0.0333 = 0.999 an update — the 1st update steps
+ *                  nothing, so 5 frames wrap on update **6**;
+ *   `slashnarrow`  20 × 0.0333 = 0.666 an update — steps on updates 2, 4, 5,
+ *                  so 3 frames wrap on update **5**.
  *
- * ⛓ AND THE GHOST SWORD IS NOT 5. Its lists are 7 frames at 30 and 4 at 20,
- * both of which wrap on the 7th tick. `levelRun` REFUSES a ghostsword press
- * for an unrelated reason (`genericHit`'s Spear arm), so nothing consumes
- * that number yet — it is derived here rather than assumed to be the sword's.
+ * ⛓ AND THE PRESS TICK IS UPDATE 1. `play(anim, true)` runs in `input()`
+ * (inside `super.update()`), and `sprites()` — the line below it in
+ * `Player.update` — advances the animation on that SAME tick. So the
+ * callback lands `updates − 1` ticks after the press, and `slash()` (above
+ * `super.update()`) tests the rect on each of those ticks: `T+1 …
+ * T+(updates − 1)`. The plain swing is 6 − 1 = **5**, which is why the old
+ * 1/30 arithmetic got it right (5 frames at exactly 1.0 = 5) and why R6 slice
+ * 5's measured five agreed; the dash is 5 − 1 = **4**, and the old arithmetic
+ * said 5.
+ *
+ * ⛓ MEASURED: `Bot.slashTests` (the game's own per-`slash()` counter, in
+ * `botStatus.slash.tests`) on L16's `all` plan (`5b1f924b52`) rises on four
+ * observations after each dash press (t77: obs 79–82; t83: obs 85–88) and on
+ * five after a plain one. The model's fifth dash test — fired 88 — is the one
+ * that pulled `rope@32,16`, so the model silenced the arrow traps one volley
+ * early and the game's t100 volley hit the player at t104
+ * (`seedling-fidelity-dash` report § D1).
+ *
+ * ⛓ AND THE GHOST SWORD. 7 frames at 30 wrap on update 8 (7 ticks), 4 at 20 on
+ * update 7 (6 ticks). ⛓ Seedling fidelity GHOSTSWORD consumes them
+ * (`ghostSword.GHOST_SLASH_ANIM_TICKS`), and the game's `Bot.slashTests` agrees:
+ * seven tests per ghost press (`ghostsword-l3-rock`, `probe-seedling-dash-window`).
+ *
+ * @param {number} frameCount  the animation's frame list length
+ * @param {number} frameRate   `Spritemap.add`'s `frameRate`
+ * @param {number} [elapsed]   `FP.elapsed` — the clamp, `PROFILE.fpElapsed`
+ * @returns {number} the number of `Spritemap.update()` calls, counting the
+ *   press tick's own, on which the looping animation wraps (the callback)
  */
-export function animCompleteTicks(frameCount, frameRate, assignedFrameRate = 30) {
+export function animCompleteUpdates(frameCount, frameRate, elapsed = PROFILE.fpElapsed) {
     let timer = 0;
     let index = 0;
     // The same bound `Spritemap.updateAnimation` has no need of, as a refusal
     // rather than an infinite loop: a rate of 0 never completes.
-    for (let tick = 1; tick <= 1000; tick += 1) {
-        timer += frameRate / assignedFrameRate;
+    for (let update = 1; update <= 1000; update += 1) {
+        timer += frameRate * elapsed;
         while (timer >= 1) {
             timer -= 1;
             index += 1;
-            if (index === frameCount) return tick;
+            if (index === frameCount) return update;
         }
     }
-    return fail(`animCompleteTicks: ${frameCount} frame(s) at ${frameRate}/`
-        + `${assignedFrameRate} does not wrap inside 1000 ticks`);
+    return fail(`animCompleteTicks: ${frameCount} frame(s) at ${frameRate} × ${elapsed} `
+        + 'does not wrap inside 1000 updates');
+}
+
+/**
+ * Ticks from the press to the `complete` callback — `animCompleteUpdates − 1`,
+ * because the press tick's own `sprites()` is the first update. It is also
+ * the number of `slash()` hit tests the press buys (`T+1 … T+n`).
+ */
+export function animCompleteTicks(frameCount, frameRate, elapsed = PROFILE.fpElapsed) {
+    return animCompleteUpdates(frameCount, frameRate, elapsed) - 1;
+}
+
+/**
+ * The arithmetic this block replaced, kept by name because the roster still
+ * runs on it (`DASH_WINDOW_ROSTER_WIDE`): `frameRate / 30` an update, and the
+ * wrap update itself counted as the period. It gives 5 for both swords — right
+ * for the plain swing by a coincidence of the arithmetic, one long for the dash.
+ */
+export function animCompleteTicksLegacy(frameCount, frameRate) {
+    return animCompleteUpdates(frameCount, frameRate, 1 / 30);
 }
 
 /** `Player.as:131-132` — `swordSpeed` and `swordSpeedDash`. */
-export const SWORD_ANIM_RATE = 30;
-export const SWORD_ANIM_RATE_DASH = 20;
+export const SWORD_ANIM_RATE = PROFILE.swordAnimRate;
+export const SWORD_ANIM_RATE_DASH = PROFILE.swordAnimRateDash;
 
 /**
- * How many ticks after `play(anim, true)` the `slashEnd` callback fires, per
- * animation — DERIVED from `Player.as:392-393`'s own frame lists and rates.
+ * ⛓ THE GAME'S PERIODS — derived under the `FP.elapsed` clamp: `slash` 5,
+ * `slashnarrow` **4**. Witnessed by `Bot.slashTests` (see above).
  */
-export const SLASH_ANIM_TICKS = Object.freeze({
+export const SLASH_ANIM_TICKS_GAME = Object.freeze({
     [SLASH_ANIM_NORMAL]: animCompleteTicks(5, SWORD_ANIM_RATE),
     [SLASH_ANIM_DASH]: animCompleteTicks(3, SWORD_ANIM_RATE_DASH),
 });
 
+/** The periods the roster was solved under: 5 and 5 (`animCompleteTicksLegacy`). */
+export const SLASH_ANIM_TICKS_LEGACY = Object.freeze({
+    [SLASH_ANIM_NORMAL]: animCompleteTicksLegacy(5, SWORD_ANIM_RATE),
+    [SLASH_ANIM_DASH]: animCompleteTicksLegacy(3, SWORD_ANIM_RATE_DASH),
+});
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY DASH — **THE GAME'S DASH WINDOW, AND IT IS ON.** At `true`
+ * the model runs the game's periods (`SLASH_ANIM_TICKS_GAME`): a dash's `slashEnd`
+ * lands four ticks after the press and the press buys four hit tests. Measured
+ * with it on (D2 of the DASH report):
+ *   · the model reproduces the game's stream of CANCROSS's refuted L16 plan
+ *     (`fixtures/refuted/dash-l16-sword-refuted`), hit at t104 included, and
+ *     the game's own `Bot.slashTests` at every tick of it;
+ *   · every committed tape still replays against its recording (tapeRunner
+ *     479/479), and five of the six producers' `--check`s are byte-identical.
+ * ⛓ SEEDLING FIDELITY DASHFLIP (⚖ user, 2026-10-05: *"Yes: flip + re-record"*)
+ * turned it on and re-recorded the two campaign segments the solver derives
+ * differently under it, both on the game: `r9-solve-14` (118 → 98 t) and
+ * `r9-solve-16` (625 → 688 t; its old walk leaned on the fifth dash test to
+ * pull `rope@32,16` at fired 88). `false` is the roster's pre-DASHFLIP model
+ * (5 and 5, `SLASH_ANIM_TICKS_LEGACY`), kept so the refutation stays
+ * reproducible: at `false` the L16 `all` plan is the refuted 111 t one again.
+ */
+export const DASH_WINDOW_ROSTER_WIDE = true;
+
+/**
+ * How many ticks after `play(anim, true)` the `slashEnd` callback fires, per
+ * animation — DERIVED from `Player.as:392-393`'s own frame lists and rates.
+ * It is also each swing's hit-test count (`slashHitTicksFor`). ⛓ SEEDLING
+ * FIDELITY DASH: the game's table behind `DASH_WINDOW_ROSTER_WIDE`.
+ */
+export const SLASH_ANIM_TICKS = DASH_WINDOW_ROSTER_WIDE ? SLASH_ANIM_TICKS_GAME : SLASH_ANIM_TICKS_LEGACY;
+
+/**
+ * ⛓ fidelity DARKTRAP2 D2 — the SPEAR's animation, which is what `spearing` lasts: `sprSpear.add("spear", [0, 1, 2,
+ * 3, 4, 5, 6, 7], 45, true)` (`Player.as:410`), `spearEnd` (`:1051`, `spearing = false`) on the wrap. 8 frames at
+ * 45 × 0.0333 wrap on update 6, so a press at T keeps `spearing` up through the `input()` of T + **5** — and every
+ * `set slashing` / `set spearing` in that span is gated (`contactFidelity.spearingWindow`). Witnessed on the game:
+ * L65 step 148, thrust t131, sword presses at t134 and t136 both do nothing.
+ */
+export const SPEAR_ANIM_FRAMES = 8;
+export const SPEAR_ANIM_RATE = 45;
+export const SPEAR_ANIM_TICKS = animCompleteTicks(SPEAR_ANIM_FRAMES, SPEAR_ANIM_RATE);
+
+/**
+ * ⛓ SEEDLING FIDELITY DASH — **THE HIT TESTS A SWING BUYS, PER ANIMATION.**
+ * `slash()` tests the rect on every tick `slashing` is up, and `slashEnd` drops
+ * the flag in `sprites()` BELOW that tick's test — so a press at T tests on
+ * `T+1 … T+SLASH_ANIM_TICKS[anim]`: five for the plain swing (R6 slice 5's
+ * measured `SLASH_HIT_TICKS`, which `presses.js` ASSERTS rather than re-states)
+ * and, in the game, FOUR for a dash. `presses.swordWindowStep` reads it off the
+ * thrust's `anim`. A thrust with no `anim` (a caller that predates it) is the
+ * plain swing.
+ */
+export function slashHitTicksFor(anim) {
+    if (anim === undefined || anim === null) return SLASH_ANIM_TICKS[SLASH_ANIM_NORMAL];
+    const n = SLASH_ANIM_TICKS[anim];
+    if (!Number.isInteger(n)) {
+        fail(`slashHitTicksFor: unknown slash animation ${JSON.stringify(anim)}; know `
+            + `${Object.keys(SLASH_ANIM_TICKS).join(', ')}`);
+    }
+    return n;
+}
 
 /**
  * `Player`'s four slash fields at construction (`Player.as:119-121`, and
@@ -434,7 +547,11 @@ export function slashPressForecast(slash, {
             + 'gate}. A forecast built from a gap alone cannot tell a dash from a swing, '
             + 'and the two swing different rects.');
     }
-    const { gate } = slash;
+    // ⛓ fidelity DARKTRAP2 D2: with `spearingWindow` on, `slashInfo` carries the spear animation's last tick
+    // (`spearingUntil`); a later tick's gate reads it (the read tick's own `gate.spearing` also covers a pending
+    // thrust). Absent — the switch off — the gate is the read tick's, every tick, as before.
+    const gateFor = (t) => (slash.spearingUntil === undefined || t === tick ? slash.gate
+        : { ...slash.gate, spearing: t <= slash.spearingUntil });
     let st = slash.state;
     let endsAt = slash.endsAt;
     for (let k = 0; k < ticksAhead; k += 1) {
@@ -443,13 +560,13 @@ export function slashPressForecast(slash, {
         // ⛓ `slashEnd` fires BELOW the press, so on a tick with no press of
         // ours it is the tick's last act — and it is what RE-ARMS the dash.
         if (endsAt !== null && t >= endsAt) {
-            st = slashSet(st, { pressed: false, ...gate }).state;
+            st = slashSet(st, { pressed: false, ...gateFor(t) }).state;
             endsAt = null;
         }
     }
     const at = tick + ticksAhead;
     st = slashTimerTick(st);
-    const r = slashSet(st, { pressed: true, ...gate, direction });
+    const r = slashSet(st, { pressed: true, ...gateFor(at), direction });
     return { ...r, at, scale: slashScaleFor(r.state.anim) };
 }
 
@@ -517,7 +634,7 @@ export const DASH_DISPLACEMENT = (() => {
  *
  * ⇒ A PRESS IS REFUSED BY WHAT IT WOULD DO, NOT BY A FLOOR (⚖ ruling 31(b)).
  */
-export const DASH_CHAIN = (() => {
+export function deriveDashChain(animTicks = SLASH_ANIM_TICKS) {
     /**
      * ⛔⛔ DERIVED BY RUNNING THE TRANSCRIPTION UNDER THE RULES A CONTROLLER
      * ACTUALLY HAS, NOT BY DIVIDING. Two corrections, each worth one dash:
@@ -546,7 +663,7 @@ export const DASH_CHAIN = (() => {
     const swallowed = [];
     const opening = slashSet(st, { pressed: true, hasSword: true, direction: 0 });
     st = opening.state;
-    endsAt = SLASH_ANIM_TICKS[opening.state.anim];
+    endsAt = animTicks[opening.state.anim];
     keyHeld = true;
     for (let k = 1; k <= SLASH_TIMER_MAX; k += 1) {
         st = slashTimerTick(st);
@@ -556,7 +673,7 @@ export const DASH_CHAIN = (() => {
         if (press) {
             const r = slashSet(st, { pressed: true, hasSword: true, direction: 0 });
             st = r.state;
-            if (r.outcome === 'dash') { at.push(k); endsAt = k + SLASH_ANIM_TICKS[st.anim]; }
+            if (r.outcome === 'dash') { at.push(k); endsAt = k + animTicks[st.anim]; }
             if (r.outcome === 'swallowed') swallowed.push(k);
         }
         if (endsAt !== null && k >= endsAt) {
@@ -565,7 +682,14 @@ export const DASH_CHAIN = (() => {
         }
     }
     return Object.freeze({ max: at.length, at: Object.freeze(at), swallowed: Object.freeze(swallowed) });
-})();
+}
+
+/**
+ * The plain sword's chain — `deriveDashChain` over `SLASH_ANIM_TICKS`. ⛓ Seedling fidelity GHOSTMOTION made the
+ * derivation a function of the animation table, because the GHOST sword plays its own (7 / 6 ticks, not 5 / 4) and
+ * so re-arms its dash later: `ghostSword.GHOST_DASH_CHAIN` is the same loop over `GHOST_SLASH_ANIM_TICKS`.
+ */
+export const DASH_CHAIN = deriveDashChain(SLASH_ANIM_TICKS);
 
 /** The most dashes one `slashTimer` window admits — see `DASH_CHAIN`. */
 export const DASH_CHAIN_MAX = DASH_CHAIN.max;

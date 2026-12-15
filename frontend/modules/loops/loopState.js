@@ -19,6 +19,12 @@ import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import {
+  customActionRowOf, customActionBaseCost, customActionDefaultCost, customActionLabel, customActionXpDiscounts,
+} from '../shared/procgen/loopCustomActions.js';
+import {
+  botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
+} from '../procgenCore/substratePredicates.js';
 import { blockKeyOf, resolveQueueBlocks, assignRecordingTags } from './blockIdentity.js';
 import {
   getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
@@ -26,7 +32,25 @@ import {
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { isLoopModePlanningSource } from './loopModeExemptions.js';
-import { DEFAULT_TIME_DRAIN_PER_SECOND } from './costDataManager.js';
+import {
+  DEFAULT_TIME_DRAIN_PER_SECOND,
+  DEFAULT_REGION_COST,
+  DEFAULT_LOCATION_COST,
+} from './costDataManager.js';
+// The explore multiplier and the start-region rule's zero are the generic
+// model's, not the store's: they are stated once beside the rest of the block
+// vocabulary, and imported from the generator the way every runtime reader does.
+import {
+  DEFAULT_EXPLORE_MULTIPLIER,
+  START_REGION_MOVE_COST,
+} from '../shared/procgen/loopCostGenerator.js';
+// ⛓ APWORLD SUBSTRATE CHANGE S3 — the loop reset lands where the LOAD put the
+// player, by the ONE start-hop rule (`skipsStart`: the *Skip the menu* setting
+// AND exactly one exit). A pure module (it imports only `rulesGraph`), so this
+// is not a dependency on the menu panel's wiring.
+import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
+import { strictQueueRefusal } from './strictQueueActions.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 /**
  * Tick period of the SUMMARY substrates' live-play time drain (M5). One
@@ -34,6 +58,15 @@ import { DEFAULT_TIME_DRAIN_PER_SECOND } from './costDataManager.js';
  * Record park IS the visit's recorded duration.
  */
 const TIME_DRAIN_INTERVAL_MS = 1000;
+// Percent-of-progress slack for "the pool pays exactly this action" (LOOPS-I1).
+const PROGRESS_EPSILON = 1e-9;
+
+/** A play-clock `stats` object reduced to its finite-number fields (N4): it is stored in a recording. */
+function plainNumbers(stats) {
+  const out = {};
+  for (const [k, v] of Object.entries(stats ?? {})) if (Number.isFinite(v)) out[k] = v;
+  return out;
+}
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -53,6 +86,49 @@ function log(level, message, ...data) {
  * their legacy behavior (e.g. clickToQueue interception) instead of
  * treating it as either live play or a block.
  */
+/**
+ * The COARSE meaning of one recorded entry, or null when it has none.
+ *
+ * Two vocabularies reach `_applyCoarseReplacement` and this is the seam
+ * between them:
+ *   - the shared actionQueue entry (`actionType` / `actionId`) a FINE
+ *     substrate's recording carries — jta, omsi and, since slice Q-b, the
+ *     maze; and
+ *   - loops' OWN path vocabulary (`type` / `locationName`), which is what
+ *     `_liveCaptureBuffer` holds for a coarse or summary substrate and what
+ *     `gameState`'s path entries speak.
+ *
+ * ⛔ Reading both is deliberate and TEMPORARY: the user has ruled that
+ * gameState and actionQueue converge later, in the cross-substrate viewer's
+ * own arc (plan §26). That arc deletes the second branch; nothing else here
+ * has to move for it. Converting the buffer now is explicitly NOT this slice.
+ *
+ * @param {object} entry
+ * @returns {{kind:'locationCheck', name:string}|{kind:'explore'}|null}
+ */
+export function coarseOf(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  // (i) the shared actionQueue vocabulary
+  if (typeof entry.actionType === 'string') {
+    if (entry.actionType === 'locationCheck' && entry.actionId) {
+      return { kind: 'locationCheck', name: entry.actionId };
+    }
+    if (entry.actionType === 'explore') return { kind: 'explore' };
+    return null;
+  }
+  // (ii) loops' own path vocabulary
+  if (entry.type === 'locationCheck' && entry.locationName) {
+    return { kind: 'locationCheck', name: entry.locationName };
+  }
+  if (entry.type === 'explore') return { kind: 'explore' };
+  return null;
+}
+
+/** A queue action that explores its region (the queue speaks it as an explore `customAction`). */
+function isExploreAction(action) {
+  return action?.type === 'customAction' && action.actionName === 'explore';
+}
+
 export function gateReasonOutOfScope(reason) {
   return reason === 'loopModeOff' || reason === 'noRegion'
     || reason === 'apNative' || reason === 'substrateNotGated';
@@ -69,6 +145,10 @@ export class LoopState {
 
     // Action queue manager (will be initialized after gameState is set)
     this.actionQueueManager = null;
+    // ⚖ LOOPS-I2: the price each in-flight action was given when it started
+    // (pathIndex → mana), read while its progress is above 0. See
+    // _startedActionPrice.
+    this._startedActionPrices = new Map();
 
     // Resources (mana, manaPerItem) and region XP live in gameState now —
     // accessed below via delegating getters/setters for backward compat.
@@ -207,6 +287,25 @@ export class LoopState {
     // duration (slice 3), which excludes pauses for free.
     this._drainIntervalId = null;
     this._summaryDrainSeconds = 0;
+    // N3b: the last PLAY-CLOCK report ({region, running}) from a substrate
+    // that declares `loopSupport.playClock` — its page says whether its own
+    // clock is advancing (a game waiting for a key, or paused, is not). A
+    // stopped clock suspends the drain for that region; no report, or a
+    // report for another region, leaves the drain as it always was. Set by
+    // the `substrate:playClock` event, dropped when the region changes.
+    this._playClock = null;
+    // N4: a GAME-TIME play clock (a report that carries `stats.gameSeconds`)
+    // is charged per whole game second the page played, not per wall second:
+    // this counts the game seconds already charged for {region} on the
+    // current visit. `_lastPlayStats` is the last stats object any play-clock
+    // report carried ({region, stats}); a summary recording keeps it as
+    // `playStats`. Neither is dropped by a region change before the capture
+    // reads it (the departure's own wake persists the summary).
+    this._gameClockCharged = null;
+    // A play-clock visit tail is being settled (_settlePlayClockTail): its own
+    // report and charge must not settle it again.
+    this._settlingPlayClock = false;
+    this._lastPlayStats = null;
     // M5: the performed actions of a summary visit that carried an EXPLICIT
     // loop_costs price. Stored with the recording so Playback can re-price
     // them at the current XP level (the duration covers everything else,
@@ -231,11 +330,16 @@ export class LoopState {
     // the queue. Cleared by _resetLoop. Set when manual mode detects
     // the player exited to an unexpected region.
     this._queuePausedUntilReset = false;
+    // The last start-gate refusal (ActionNodes design §3): which entry, which
+    // region, and why. Cleared by a loop reset and a rules load.
+    this.lastActionRefusal = null;
     // Cached raw rules data — populated by the
     // stateManager:rawJsonDataLoaded subscriber in _setupEventListeners.
     // Used by the customQueue action's saved-queue lookup (needs the
     // rules-hash to key savedQueueStore buckets).
     this._cachedRulesData = null;
+    // The slot those rules were loaded for (the same event) — S3's start rule.
+    this._cachedPlayerId = null;
 
     // REMOVED: Discovery tracking
     // this.discoveredRegions = new Set(['Menu']); // Start with Menu discovered
@@ -264,6 +368,30 @@ export class LoopState {
       return this._gameStateInstance;
     }
     return null;
+  }
+
+  /**
+   * Is this a START region? The ONE predicate behind the free-by-rule
+   * start-region move (⚖ 2026-09-06, model (A)) — `_calculateActionCost` below,
+   * `shared/queueAnalysis.getBaseCost`, `loopUI._estimateActionCost` and
+   * `loopBlockBuilder`'s per-exit cost label all ask this and answer
+   * `START_REGION_MOVE_COST`, so there is one implementation of "is it free",
+   * not four.
+   *
+   * The injected gameState API already carries `isStartRegion`
+   * (`loops/index.js`'s `gameStateAPI`); the GameState instance is the fallback
+   * for callers that set only `_gameStateInstance`. Anything else answers
+   * false, which prices the move exactly as before the rule existed.
+   *
+   * @param {string} regionName
+   * @returns {boolean}
+   */
+  isStartRegion(regionName) {
+    if (typeof regionName !== 'string' || regionName === '') return false;
+    if (typeof this.gameState?.isStartRegion === 'function') {
+      return this.gameState.isStartRegion(regionName) === true;
+    }
+    return this._gs()?.isStartRegion?.(regionName) === true;
   }
 
   /**
@@ -355,6 +483,19 @@ export class LoopState {
       this._handleManualWake_mana();
     });
     this.eventBus.subscribe('gameState:regionChanged', (data) => {
+      // A `resync` is a newly connected iframe/window being told where the
+      // player already is (iframeAdapter, windowAdapter, gameState's
+      // appReady handler), not a move. Read as one, it hard-paused a parked
+      // queue whose next region differs — the bundled boot connects the
+      // substrate iframes during the first rows (tasw-record-coarse-autoswitch).
+      if (data?.resync) return;
+      // ⛓ PLAY CLOCK TAIL — a LIVE park on a play-clock region ends here: its last seconds are charged BEFORE the
+      // wake finalises a Record capture (its duration) and before the clear below drops the report. A Bot park
+      // settles in its own completion/stop (_completeBotExecutedAction, _stopBotExecutedAction).
+      const live = this.livePlayRegion();
+      if (live && live !== data?.newRegion && this._regionDrainsTime(live)) {
+        this._settlePlayClockTail(live, { live: true });
+      }
       this._handleManualWake_regionMove({
         targetRegion: data?.newRegion,
         oldRegion: data?.oldRegion,
@@ -373,6 +514,7 @@ export class LoopState {
     // each consumer that needs the raw JSON caches its own copy.
     this.eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
       this._cachedRulesData = data?.rawJsonData ?? null;
+      this._cachedPlayerId = data?.selectedPlayerInfo?.playerId ?? null;
     });
 
     // M4 slice 4: cross-substrate consumable arrivals are the one item
@@ -393,6 +535,17 @@ export class LoopState {
     this.eventBus.subscribe('gameState:loopModeChanged', (data) => {
       if (data?.active) this.startTimeDrain();
       else this.stopTimeDrain();
+    });
+    // N3b: a play-clock substrate's page reports whether its clock runs
+    // (flashSubstrate/bridge.js relays `__swfBridge.setPlayClock`). A region
+    // change drops a report for any other region, so a revisit starts from
+    // "no report" (charged) until the page speaks again.
+    this.eventBus.subscribe('substrate:playClock', (data) => {
+      this.notePlayClock(data?.region, data?.running, data?.stats);
+    });
+    this.eventBus.subscribe('gameState:regionChanged', (data) => {
+      if (this._playClock && this._playClock.region !== data?.newRegion) this._playClock = null;
+      if (this._gameClockCharged && this._gameClockCharged.region !== data?.newRegion) this._gameClockCharged = null;
     });
     // Loop mode may already be on when dependencies land (a preset with
     // loop_costs auto-enables it before loops finishes wiring).
@@ -431,23 +584,33 @@ export class LoopState {
   _timeDrainTick() {
     const liveRegion = this.livePlayRegion();
     if (liveRegion) {
-      if (this._captureShapeForRegion(liveRegion) !== 'summary') return;
+      if (!this._regionDrainsTime(liveRegion)) return;
+      // N3b: the game says its clock is not running (not started, paused,
+      // cleared) — the second costs nothing and is not recorded. N4: a
+      // game-time clock is charged the whole game seconds it played since
+      // the last charge instead (none, while it is stopped).
+      const seconds = this._takeDueDrainSeconds(liveRegion);
+      if (seconds <= 0) return;
       // Duration is TIME PARKED, independent of what that time cost — a
       // zero-rate region still accrues seconds. Counted BEFORE the charge,
       // because charging can end the park: deductMana fires
       // gameState:manaChanged synchronously, whose wake runs the depletion
       // reset (refilling the pool and discarding any in-progress capture).
       // Nothing may be touched after the charge on this path.
-      this._summaryDrainSeconds += 1;
-      this._chargeLiveAction({ type: 'timeDrain', sourceRegion: liveRegion });
+      this._summaryDrainSeconds += seconds;
+      this._chargeLiveAction({ type: 'timeDrain', sourceRegion: liveRegion }, seconds);
       return;
     }
     const botRegion = this._botDrainRegion();
     if (!botRegion) return;
+    // The same clock gates a bot: a bot-driven page reports its clock the
+    // same way, so a bot waiting between goals costs what a waiting player does.
+    const seconds = this._takeDueDrainSeconds(botRegion);
+    if (seconds <= 0) return;
     // No _summaryDrainSeconds increment: that counter is Record-CAPTURE
     // state (it becomes the saved visit's duration), and a Bot block
     // records nothing. It stays owned by the live-play branch above.
-    this._chargeLiveAction({ type: 'timeDrain', sourceRegion: botRegion });
+    this._chargeLiveAction({ type: 'timeDrain', sourceRegion: botRegion }, seconds);
     // The one thing that may follow the charge here — and it must. A solver
     // park runs no frames, so the generic timer's _maybeResetForOOM never
     // gets a turn, and _handleManualWake_mana ignores a non-manual park:
@@ -457,6 +620,126 @@ export class LoopState {
     // depletion-retry loop the queue has always had, reached from the only
     // spend that happens while no frame is running.
     this._maybeResetForOOM();
+  }
+
+  /**
+   * Record a PLAY-CLOCK report (N3b): the substrate page playing `region`
+   * says whether its own clock is advancing. Kept only for a region whose
+   * substrate declares `loopSupport.playClock`; anything else is ignored,
+   * so a substrate that never opted in can never make its time free.
+   * The last report wins; `_timeDrainTick` consults it per region.
+   */
+  notePlayClock(region, running, stats = null) {
+    if (typeof region !== 'string' || !region || typeof running !== 'boolean') return;
+    if (!this._regionReportsPlayClock(region)) return;
+    const prev = this._playClock;
+    const gameSeconds = Number.isFinite(stats?.gameSeconds) && stats.gameSeconds >= 0 ? stats.gameSeconds : null;
+    if (gameSeconds === null) {
+      this._playClock = { region, running };
+      return;
+    }
+    this._playClock = { region, running, gameSeconds };
+    this._lastPlayStats = { region, stats: plainNumbers(stats) };
+    // N4: the charged count belongs to one visit — a new region, or a page
+    // counter that went back (the page was configured again), starts it over.
+    const prevSeconds = prev?.region === region && typeof prev.gameSeconds === 'number' ? prev.gameSeconds : 0;
+    if (this._gameClockCharged?.region !== region || gameSeconds < prevSeconds) {
+      this._gameClockCharged = { region, seconds: 0 };
+    }
+    // A clock that stops settles at once: the seconds it played up to the
+    // stop are charged now, before the clear or the exit that usually
+    // follows can end the park (so a visit is charged floor(its game
+    // seconds), whatever the speed and wherever the wall ticks fell).
+    if (!running && this._drainIntervalId !== null) this._timeDrainTick();
+  }
+
+  /**
+   * The seconds a drain tick charges `region` now, marked charged (N4). A
+   * GAME-TIME clock (its last report carried `gameSeconds`): the whole game
+   * seconds played since the last charge, whether it runs or not — a page
+   * playing at 2× is charged 2 a wall second, and the same total for the
+   * same play. Otherwise (N3b): 1, or 0 while the clock is reported stopped.
+   */
+  _takeDueDrainSeconds(region) {
+    const clock = this._playClock;
+    if (clock?.region === region && typeof clock.gameSeconds === 'number') {
+      const charged = this._gameClockCharged?.region === region ? this._gameClockCharged : null;
+      const due = Math.floor(clock.gameSeconds) - (charged?.seconds ?? 0);
+      if (due <= 0) return 0;
+      // marked BEFORE the charge: charging can run the depletion reset
+      this._gameClockCharged = { region, seconds: (charged?.seconds ?? 0) + due };
+      return due;
+    }
+    return this._playClockStopped(region) ? 0 : 1;
+  }
+
+  /**
+   * ⛓ PLAY CLOCK TAIL (loops-play-clock-tail-charge) — charge what a play-clock visit played since its last charge,
+   * at the moment its park ENDS. The drain ticks once a wall second and the page reports once a wall second, so when a
+   * visit ends up to a wall second of reported play is not charged yet, and up to a wall second more is not reported
+   * yet; at 4× that is up to 8 game seconds (measured on the generated-room Bot walk: 2 short at 1×, 1 at 2×, 0–4 at
+   * 4× depending on where the ticks fell). The region change then drops the report, so neither was ever charged.
+   *
+   * Here: the substrate's `settlePlayClock(region)` reads its clock for the visit still open (Seedling:
+   * `seedlingPlayClock.settleSeedlingPlayClock`), and the whole game seconds due are charged once, on the same
+   * counter as the ticks (`_takeDueDrainSeconds`), so a tick that already took them leaves nothing here and nothing is
+   * charged twice. Only for a substrate that offers `settlePlayClock` — one whose clock Loops polls instead of one
+   * that reports every game second and a stop (Noiz2sa: its stop report settles at once in `notePlayClock`).
+   *
+   * `live`: the park is hand-play, whose seconds are also the Record capture's duration (`_summaryDrainSeconds`).
+   * The charge does not run the depletion reset: the caller is mid-transition, and the next frame's
+   * `_maybeResetForOOM` takes a pool this emptied (as for a Bot completion's own charge).
+   */
+  _settlePlayClockTail(region, { live = false } = {}) {
+    if (this._settlingPlayClock || this._drainIntervalId === null) return;
+    const clock = this._playClock;
+    if (!region || clock?.region !== region || typeof clock.gameSeconds !== 'number') return;
+    const settle = this._playClockSettler(region);
+    if (!settle) return;
+    this._settlingPlayClock = true;
+    try {
+      try { settle(region); } catch { /* the last report stands */ }
+      if (this._playClock?.region !== region || typeof this._playClock.gameSeconds !== 'number') return;
+      const seconds = this._takeDueDrainSeconds(region);
+      if (seconds <= 0) return;
+      if (live) this._summaryDrainSeconds += seconds;
+      this._chargeLiveAction({ type: 'timeDrain', sourceRegion: region }, seconds);
+    } finally {
+      this._settlingPlayClock = false;
+    }
+  }
+
+  /** The region's substrate's `settlePlayClock(region)`, or null (it reports on its own; see above). */
+  _playClockSettler(region) {
+    const substrateId = this._lookupSubstrateId(region);
+    if (!substrateId) return null;
+    try {
+      const fn = substrateRegistry?.get?.(substrateId)?.settlePlayClock;
+      return typeof fn === 'function' ? fn : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Whether a region's substrate opted into play-clock reports (N3b). */
+  _regionReportsPlayClock(region) {
+    const substrateId = this._lookupSubstrateId(region);
+    if (!substrateId) return false;
+    try {
+      return substrateRegistry?.get?.(substrateId)?.loopSupport?.playClock === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * True only when the region's play clock was REPORTED stopped (N3b). No
+   * report, a report for another region, or a running clock → false, so the
+   * drain fails safe to charging.
+   */
+  _playClockStopped(region) {
+    const clock = this._playClock;
+    return !!clock && clock.region === region && clock.running === false;
   }
 
   /**
@@ -488,8 +771,22 @@ export class LoopState {
   _botDrainRegion() {
     const region = this.botSolverRegion();
     if (!region) return null;
-    if (this._captureShapeForRegion(region) !== 'summary') return null;
+    if (!this._regionDrainsTime(region)) return null;
     return region;
+  }
+
+  /**
+   * Whether time played in `region` costs mana: a SUMMARY substrate's
+   * (time is its economy, M5), or a COARSE one that declares
+   * `loopSupport.playClock` and so reports its own game clock (⚖ user
+   * 2026-10-12, Seedling: "Drain play time too"). A fine-grained substrate
+   * charges natively per tile and never drains time; a coarse one without a
+   * play clock is charged per queued action only.
+   */
+  _regionDrainsTime(region) {
+    const shape = this._captureShapeForRegion(region);
+    if (shape === 'summary') return true;
+    return shape === 'coarse' && this._regionReportsPlayClock(region);
   }
 
   /**
@@ -531,7 +828,13 @@ export class LoopState {
    */
   addRegionXP(regionName, amount) {
     const gs = this._gs();
-    if (gs) gs.addRegionXP(regionName, amount);
+    if (!gs) return;
+    // ⛓ design §8: `xpGainScale` (per region in loop_costs, default 1) scales
+    // the XP a region earns. Every loops award — the generic timer's tick and
+    // `_spendMana` — comes through here. At the default the amount is passed
+    // unchanged (× 1), so no world without the field earns differently.
+    const scale = this.costDataManager?.getRegionXpGainScale?.(regionName) ?? 1;
+    gs.addRegionXP(regionName, scale === 1 ? amount : amount * scale);
   }
 
 
@@ -563,10 +866,10 @@ export class LoopState {
     if (action.type === 'customAction') {
       if (targetRegion && targetInstance) {
         // Insert at specific location
-        this.gameState.insertCustomActionAt(action.actionName, targetRegion, targetInstance, {});
+        this.gameState.insertCustomActionAt(action.actionName, targetRegion, targetInstance, action.params ?? {});
       } else {
         // Add to current location
-        this.gameState.addCustomAction(action.actionName, {});
+        this.gameState.addCustomAction(action.actionName, action.params ?? {});
       }
     } else if (action.type === 'locationCheck') {
       if (targetRegion && targetInstance) {
@@ -710,10 +1013,9 @@ export class LoopState {
       this.gameState.trimPath?.();
     }
 
-    // Teleport the player to the resolved loop start. For procgen,
-    // resolvedStart is the first warehoused region after Menu (Menu
-    // itself is a synthetic wrapper with no playable payload); for
-    // non-procgen flows, fall back to gameState.startRegions[0].
+    // Teleport the player to the loop start: where the load put them
+    // (_resolveLoopStartRegion — procgen's first warehoused region only
+    // when the declared start is skipped, else the declared start).
     const loopStartRegion = this._resolveLoopStartRegion();
     if (
       loopStartRegion
@@ -737,24 +1039,54 @@ export class LoopState {
 
   /**
    * Resolve the loop start region — where the player teleports on
-   * clearQueue / loop reset. Prefers procgenPlayer.getResolvedStartRegion
-   * (skips synthetic Menu) when available; falls back to
-   * gameState.startRegions[0] otherwise. The fallback reads through
-   * _gs() (the raw GameState instance) because the public gameStateAPI
-   * doesn't expose startRegions as a property.
+   * clearQueue / loop reset: WHERE THE LOAD PUT THE PLAYER.
+   *
+   * ⛓⛓ APWORLD SUBSTRATE CHANGE S3 (plan §27.6 #1): procgenPlayer's resolved
+   * start (the first WAREHOUSED region, past a synthetic Menu) is where the
+   * load hops to only when the declared start IS skipped — the ONE rule,
+   * `menuPanelEngine.skipsStart` (the setting AND exactly one exit), read with
+   * the setting through the same `menuPanel.isSkipMenuEnabled` public function
+   * procgenPlayer reads (trap 1438: no second channel). Otherwise — a start
+   * with several exits (mm3's 13), or skip off — the player begins at the
+   * DECLARED start, the menu, and a loop reset returns there too (M2 made
+   * Restart do the same). Until S3 this always preferred the resolved start,
+   * so a multi-exit world's loop reset landed on the first placed region.
+   *
+   * No resolved start (a plain world): the declared start, as before. The
+   * declared start reads through _gs() (the raw GameState instance) because
+   * the public gameStateAPI doesn't expose startRegions as a property.
    */
   _resolveLoopStartRegion() {
+    const declared = this._gs?.()?.startRegions?.[0] ?? null;
+    let resolved = null;
     try {
       const fn = centralRegistry?.getPublicFunction?.(
         'procgenPlayer', 'getResolvedStartRegion',
       );
-      const resolved = fn?.();
-      if (resolved) return resolved;
+      resolved = fn?.() ?? null;
     } catch {
       // procgenPlayer not loaded; fall through.
     }
-    const gs = this._gs?.();
-    return gs?.startRegions?.[0] ?? null;
+    if (!resolved) return declared;
+    // A warehoused START is its own resolved start: nothing is left, nothing to decide.
+    if (!declared || resolved === declared || !this._cachedRulesData) return resolved;
+    const skipped = skipsStart(
+      this._cachedRulesData, this._cachedPlayerId ?? undefined, declared, this._isSkipMenuEnabled(),
+    );
+    return skipped ? resolved : declared;
+  }
+
+  /**
+   * The *Skip the menu* setting, through the menu panel's public function —
+   * the channel procgenPlayer reads; absent menuPanel, the schema default.
+   */
+  _isSkipMenuEnabled() {
+    try {
+      const fn = centralRegistry?.getPublicFunction?.('menuPanel', 'isSkipMenuEnabled');
+      return typeof fn === 'function' ? fn() === true : SKIP_MENU_DEFAULT;
+    } catch {
+      return SKIP_MENU_DEFAULT;
+    }
   }
 
   /**
@@ -1278,6 +1610,19 @@ export class LoopState {
       // is reachable only through the Bot branch above. What remains here
       // is the generic timer, which runs coarse Playback interiors and
       // AP-native blocks.)
+      // The START GATE (ActionNodes design §3): before an entry starts, its
+      // region's substrate may refuse it (`loopSupport.actionGate`). A
+      // refusal STOPS the queue and names the action and the reason; it never
+      // skips the entry, because a skipped requirement would silently change
+      // the plan. Mana is not part of any gate: an entry started short of
+      // mana drains what is left, as every Loops action does.
+      if ((this.actionQueueManager.getProgress(this.currentAction.pathIndex) || 0) === 0) {
+        const refusal = this._startGateRefusal(this.currentAction);
+        if (refusal) {
+          this._refuseCurrentAction(refusal);
+          return;
+        }
+      }
       this._advanceActionProgress(deltaTime);
       this._maybeCompleteCurrentAction();
       // Queue ran to the end — no current action to reset, terminal events
@@ -1397,7 +1742,7 @@ export class LoopState {
 
     const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
     if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
 
     this.stopProcessing();
@@ -1708,6 +2053,11 @@ export class LoopState {
         .map((a) => a.locationName),
       costedActions: this._summaryCostedActions.slice(),
     };
+    // N4: the last play-clock stats of this region (e.g. Noiz2sa's
+    // {gameSeconds, score}), kept opaque — loops reads none of it; a
+    // substrate that earns from a visit earns the same from its Playback
+    // (`loops:summaryApplied`).
+    if (this._lastPlayStats?.region === region) summary.playStats = { ...this._lastPlayStats.stats };
     saveQueue(rulesHash, {
       regionName: region,
       substrate,
@@ -1739,9 +2089,10 @@ export class LoopState {
     if (!gs || typeof gs.clearActionsAt !== 'function') return;
     gs.clearActionsAt(region, instance);
     for (const a of rec?.actions ?? []) {
-      if (a?.type === 'locationCheck' && a.locationName) {
-        gs.insertLocationCheckAt?.(a.locationName, region, instance, region);
-      } else if (a?.type === 'explore') {
+      const coarse = coarseOf(a);
+      if (coarse?.kind === 'locationCheck') {
+        gs.insertLocationCheckAt?.(coarse.name, region, instance, region);
+      } else if (coarse?.kind === 'explore') {
         gs.insertCustomActionAt?.('explore', region, instance, {});
       }
       // Fine-grained substrate actions (maze 'move', etc.) are NOT coarse
@@ -1782,7 +2133,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 
@@ -1800,6 +2151,12 @@ export class LoopState {
           // Instant (M3): drain the whole replay in one frame instead of
           // animating one action per clock tick.
           instant,
+          // The whole ENVELOPE, beside its actions (maze slice R-b): a
+          // substrate that stamps preconditions on a recording
+          // (`worldDigest` / `requires`) can then refuse a replay BEFORE
+          // step 0 and name what is missing. Substrates that stamp none
+          // ignore the field, and so does everything in this file.
+          recording: saved,
         });
       } catch (err) {
         log('warn', '[LoopState] playback replayActions threw:', err);
@@ -1859,7 +2216,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 
@@ -1876,6 +2233,16 @@ export class LoopState {
 
     this._spendMana(region, this._priceSummaryReplay(region, saved?.summary));
     if (!this._manualActionEntered) return; // depletion reset fired — abort
+
+    // N4: the visit was paid for — a substrate that earns from play (Noiz2sa's
+    // training) earns the recorded visit again ("Instant playback should
+    // still accumulate resources"). Before the checks and the departure,
+    // which end the park.
+    this.eventBus?.publish?.('loops:summaryApplied', {
+      region,
+      substrate: this._lookupSubstrateId(region),
+      summary: saved?.summary ?? null,
+    });
 
     // Refire the recorded checks. Same dispatch as the generic executor:
     // host state is name-keyed and idempotent, and fromLoop marks these as
@@ -2056,18 +2423,26 @@ export class LoopState {
    * AP-native (null) and NO_LOOP_SUPPORT (empty) regions get no row.
    */
   _regionOffersPlayback(region) {
-    const ls = this._loopSupportFor(region);
-    return !!ls && (ls.manual || (ls.queueActions?.length > 0) || !!ls.executeVia);
+    return offersPlayback(this._entryFor(region));
   }
 
   /** loopSupport for a region's substrate, or null (AP-native / lookup unavailable). */
   _loopSupportFor(region) {
+    return this._entryFor(region)?.loopSupport ?? null;
+  }
+
+  /**
+   * The registry ENTRY of a region's substrate, or null (AP-native / lookup
+   * unavailable). The capability predicates (procgenCore/substratePredicates.js)
+   * take the entry, so the chart and these controls ask one function.
+   */
+  _entryFor(region) {
     if (!region) return null;
     try {
       const fn = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
       const sub = fn?.(region)?.substrate;
       if (!sub) return null;
-      return substrateRegistry.get(sub)?.loopSupport ?? null;
+      return substrateRegistry.get(sub) ?? null;
     } catch {
       return null;
     }
@@ -2111,16 +2486,36 @@ export class LoopState {
    */
   _captureShapeFor(substrateId) {
     if (!substrateId) return 'coarse';
-    if (this._substrateHasRecorder(substrateId)) return 'fine';
+    let entry = null;
     try {
-      if (substrateRegistry?.get?.(substrateId)?.loopSupport?.summaryRecording) return 'summary';
-    } catch { /* fall through to coarse */ }
-    return 'coarse';
+      entry = substrateRegistry?.get?.(substrateId) ?? null;
+    } catch { /* no entry → coarse */ }
+    return captureShapeOf(entry);
   }
 
   /** The capture shape of a REGION's substrate (see _captureShapeFor). */
   _captureShapeForRegion(region) {
     return this._captureShapeFor(this._lookupSubstrateId(region));
+  }
+
+  /**
+   * ⛓⛓ L3 — **PUBLIC FORM OF `_captureShapeFor`, KEYED BY SUBSTRATE ID.**
+   * `getRegionCaptureShape` answers for a region of the APPLIED world, which
+   * is the wrong question for a panel inspecting a WORKING COPY: the app's
+   * `_lookupSubstrateId` knows nothing about a document it never loaded and
+   * would answer 'coarse' for every region of it.
+   *
+   * ⛔ It exists so the cost-debugger panel does not re-derive the rule. The
+   * panel resolves a region's substrate from the PLAN's own topology (right
+   * for applied state and for a working copy alike) and asks here what that
+   * substrate's shape is — one resolver, one answer, exactly as
+   * `_captureShapeFor`'s own docblock demands of every shape-dependent branch.
+   *
+   * @param {string|null} substrateId
+   * @returns {'fine'|'summary'|'coarse'}
+   */
+  getSubstrateCaptureShape(substrateId) {
+    return this._captureShapeFor(substrateId);
   }
 
   /**
@@ -2157,9 +2552,11 @@ export class LoopState {
    */
   regionSolver(region) {
     if (!region) return null;
-    if (this._loopSupportFor(region)?.executeVia === 'solver') return 'walkTo';
-    if (this._regionSupportsDelegation(region)) return 'delegation';
-    return null;
+    const kind = solverKindOf(this._entryFor(region));
+    if (kind === SOLVER_KINDS.DELEGATION) {
+      return this._regionSupportsDelegation(region) ? kind : null;
+    }
+    return kind;
   }
 
   /**
@@ -2206,9 +2603,7 @@ export class LoopState {
    *     scope for this arc.
    */
   regionBotHonorsInstant(region) {
-    if (!this._regionSupportsInstant(region)) return false;
-    if (this.regionSolver(region) !== 'walkTo') return false;
-    return this._captureShapeForRegion(region) === 'fine';
+    return botHonorsInstant(this._entryFor(region));
   }
 
   /**
@@ -2396,8 +2791,8 @@ export class LoopState {
    * mana wake (gameState:manaChanged → _handleManualWake_mana →
    * _resetLoop), which fires synchronously from deductMana.
    */
-  _chargeLiveAction(actionShape) {
-    this._spendMana(actionShape.sourceRegion, this._calculateActionCost(actionShape));
+  _chargeLiveAction(actionShape, times = 1) {
+    this._spendMana(actionShape.sourceRegion, this._calculateActionCost(actionShape) * times);
   }
 
   /**
@@ -2417,6 +2812,15 @@ export class LoopState {
     gs.deductMana(cost);
     this._passManaSpent += cost;
     if (region) {
+      // bulletml N5: every spend, by region and substrate — a substrate whose
+      // resources come from the mana spent in its regions (Noiz2sa's training)
+      // earns from this one feed, whether live play, a Bot block or a Playback
+      // spent it. After the deduct, so it reports mana actually spent.
+      this.eventBus?.publish?.('loops:manaSpent', {
+        region,
+        substrate: this._lookupSubstrateId(region),
+        mana: cost,
+      });
       this.addRegionXP(region, cost);
       this._annotationTracker?.noteXp(cost);
       this.eventBus?.publish('gameState:xpChanged', {
@@ -2465,7 +2869,7 @@ export class LoopState {
 
     const componentType = this._lookupSubstrateComponentType(regionName);
     if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
 
     this.stopProcessing();
@@ -2610,7 +3014,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 
@@ -2629,6 +3033,9 @@ export class LoopState {
           controller.replayActions(saved.actions, {
             onComplete: () => { /* reserved for future UI */ },
             instant,
+            // See `_handlePlaybackReplayEntry` — the envelope rides along so a
+            // substrate can refuse a stale recording before step 0.
+            recording: saved,
           });
         } catch (err) {
           log('warn', '[LoopState] customQueue replayActions threw:', err);
@@ -2664,14 +3071,19 @@ export class LoopState {
   _shouldBotExecuteCurrentAction() {
     const action = this.currentAction;
     if (!action) return false;
-    if (action.type !== 'regionMove' && action.type !== 'locationCheck') return false;
+    const explore = isExploreAction(action);
+    if (!explore && action.type !== 'regionMove' && action.type !== 'locationCheck') return false;
     const substrate = this._lookupSubstrateId(action.sourceRegion);
     if (!substrate) return false;
     const entry = substrateRegistry?.get?.(substrate);
     const loopSupport = entry?.loopSupport;
     if (loopSupport?.executeVia !== 'solver') return false;
-    if (!loopSupport.queueActions?.includes(action.type)) return false;
-    return typeof entry.getPlaybackController?.()?.walkTo === 'function';
+    if (!loopSupport.queueActions?.includes(explore ? 'explore' : action.type)) return false;
+    const controller = entry.getPlaybackController?.();
+    // An explore has no place to walk to: only a controller that PERFORMS
+    // takes it (the text adventure's — its engine shows the explore).
+    if (explore) return typeof controller?.perform === 'function';
+    return typeof controller?.walkTo === 'function';
   }
 
   /**
@@ -2696,9 +3108,11 @@ export class LoopState {
     const controller = substrate
       ? substrateRegistry?.get?.(substrate)?.getPlaybackController?.()
       : null;
-    const target = action.type === 'locationCheck'
-      ? { kind: 'location', name: action.locationName }
-      : { kind: 'exit', name: action.exitUsed };
+    const explore = isExploreAction(action);
+    const target = explore ? { kind: 'explore', region: action.sourceRegion }
+      : action.type === 'locationCheck'
+        ? { kind: 'location', name: action.locationName }
+        : { kind: 'exit', name: action.exitUsed };
     try {
       // Instant (M6 ruling 4): collapse the walk where the solver really
       // honors it. Set BEFORE walkTo — it is a MODE the substrate reads as
@@ -2718,11 +3132,39 @@ export class LoopState {
       if (this.regionBotHonorsInstant(action.sourceRegion)) {
         controller?.instant?.(this._currentBlockIsInstant());
       }
-      controller?.walkTo?.(target);
-      log('info', `[LoopState] Bot walking to ${target.kind} '${target.name}' in ${action.sourceRegion}`);
+      // `perform` where the controller has one (the text adventure's): it acts
+      // NOW, where its `walkTo` only queues the target for a clock this path
+      // never starts.
+      // A synchronous `false` is a REFUSAL (the PlaybackController contract):
+      // the walk will never happen, so the park would never wake. Stop by
+      // name instead, with the controller's own reason when it has one.
+      const go = typeof controller?.perform === 'function'
+        ? controller.perform(target) : controller?.walkTo?.(target);
+      if (go === false) {
+        const why = typeof controller.lastRefusal === 'string' && controller.lastRefusal
+          ? controller.lastRefusal
+          : `the ${substrate} controller refused ${target.kind} '${target.name}'`;
+        this._failBotExecutedAction(why);
+        return;
+      }
+      // A solver that ACCEPTED the walk and only later finds it cannot be
+      // walked says so on playback:walkFailed. Listened to ONLY while this
+      // walk is parked (dropped in _stopBotExecutedAction): an always-on
+      // subscription measurably perturbed an unrelated cross-substrate grant
+      // row (omsi-award-schedule, 6/13 red vs 0/9 without it, mechanism not
+      // identified), and outside a park the event is never ours anyway.
+      if (!this._botWalkFailedListener && this.eventBus?.subscribe) {
+        this._botWalkFailedListener = (data) => this._handleBotWalkFailed(data);
+        this.eventBus.subscribe(PLAYBACK_WALK_FAILED_EVENT, this._botWalkFailedListener);
+      }
+      log('info', `[LoopState] Bot walking to ${target.kind} '${target.name ?? target.region}' in ${action.sourceRegion}`);
     } catch (err) {
       log('warn', '[LoopState] Bot walkTo threw:', err);
     }
+    // An explore has no event of its own to wake on: the engine has shown it,
+    // and completing it here publishes the loop:exploreCompleted (fromLoop)
+    // that reveals — once.
+    if (explore && this._botExecutedAction === action) this._completeBotExecutedAction();
   }
 
   /**
@@ -2730,7 +3172,65 @@ export class LoopState {
    * action. Called on pause/stop, loop reset, and unexpected-region
    * detection.
    */
+  /**
+   * A late refusal (`playback:walkFailed`) for the parked Bot walk. Matched
+   * on the parked action's substrate and, when the event names one, its
+   * target — a failure from another controller (the standalone Playback Bot
+   * driving a different region) is not ours.
+   */
+  _handleBotWalkFailed(data) {
+    const action = this._botExecutedAction;
+    if (!action) return;
+    const substrate = this._lookupSubstrateId(action.sourceRegion);
+    if (data?.substrate && substrate && data.substrate !== substrate) return;
+    const want = action.type === 'locationCheck' ? action.locationName : action.exitUsed;
+    if (data?.target?.name && want && data.target.name !== want) return;
+    this._failBotExecutedAction(
+      typeof data?.reason === 'string' && data.reason ? data.reason : `the ${substrate} walk failed`);
+  }
+
+  /**
+   * The NAMED STOP of a Bot block whose walk cannot happen: drop the park,
+   * pause the queue, and publish `loopState:botWalkFailed` with the reason
+   * (never a silent wait). The user — or the Playback Bot's loop runner —
+   * decides what next.
+   */
+  _failBotExecutedAction(reason) {
+    const action = this._botExecutedAction;
+    this._stopBotExecutedAction();
+    log('warn', `[LoopState] Bot block in '${action?.sourceRegion}' stopped: ${reason}`);
+    this.stopProcessing();
+    this.isPaused = true;
+    this.eventBus?.publish?.('loopState:botWalkFailed', {
+      region: action?.sourceRegion ?? null,
+      action,
+      reason,
+    });
+    this.eventBus?.publish?.('loopState:pauseStateChanged', {
+      isPaused: this.isPaused,
+      processingState: this.getProcessingState(),
+    });
+  }
+
+  _dropBotWalkFailedListener() {
+    if (!this._botWalkFailedListener) return;
+    this.eventBus?.unsubscribe?.(PLAYBACK_WALK_FAILED_EVENT, this._botWalkFailedListener);
+    this._botWalkFailedListener = null;
+  }
+
+  /**
+   * ⛓ PLAY CLOCK TAIL — the Bot park is about to end (completed, stopped, failed, a reset teleport): charge its region
+   * the play it has not been charged yet (`_settlePlayClockTail`). Read off the park itself, not `botSolverRegion()`:
+   * a pause sets `isPaused` before it stops the walk, and the seconds the bot played before the pause are still owed.
+   */
+  _settleBotPlayClockTail() {
+    const region = this._botExecutedAction?.sourceRegion;
+    if (region && this._regionDrainsTime(region)) this._settlePlayClockTail(region);
+  }
+
   _stopBotExecutedAction() {
+    this._dropBotWalkFailedListener();
+    this._settleBotPlayClockTail();
     const action = this._botExecutedAction;
     if (!action) return;
     this._botExecutedAction = null;
@@ -2857,6 +3357,8 @@ export class LoopState {
    * way, because the depletion wake ignores a non-manual park.
    */
   _completeBotExecutedAction({ viaRegionMove = false } = {}) {
+    this._dropBotWalkFailedListener();
+    this._settleBotPlayClockTail();
     const action = this._botExecutedAction;
     this._botExecutedAction = null;
     if (!action || this.currentAction !== action) return;
@@ -3027,19 +3529,51 @@ export class LoopState {
    *   - gs.addRegionXP + gameState:xpChanged event for fine-grained UI updates
    *
    * Zero-cost actions, the global instantMode debug flag, and a per-block
-   * Instant toggle (M3) all complete the action in a single frame.
+   * Instant toggle (M3) all complete an AFFORDABLE action in a single frame.
+   * No path spends more than the pool holds (LOOPS-I1): an unaffordable
+   * action drains it and stays incomplete, so Instant ends where normal
+   * speed does, only sooner. Every speed charges the price the action had
+   * when it started (_startedActionPrice, LOOPS-I2).
    */
   _advanceActionProgress(deltaTime) {
-    const actionCost = this._calculateActionCost(this.currentAction);
     const currentProgress =
       this.actionQueueManager.getProgress(this.currentAction.pathIndex) || 0;
+    const actionCost = this._startedActionPrice(this.currentAction, currentProgress);
 
     let progressIncrement;
     if (actionCost === 0 || this.instantMode || this._currentBlockIsInstant()) {
       progressIncrement = 100 - currentProgress;
     } else {
       // Slow down the action for better visibility — 20 instead of 100.
-      progressIncrement = (deltaTime / 1000) * (20 / actionCost);
+      // Capped at what is left of the action (AN-MYST-6): the frame that
+      // completes it charges only the rest of its start price, as Instant does
+      // (LOOPS-I1/I2). Uncapped, that frame charged its whole length: at the
+      // Playback Bot's gameSpeed 100 a frame is ~1.67 s of game time, so an
+      // action could be charged up to 0.33 mana over its price.
+      progressIncrement = Math.min(
+        (deltaTime / 1000) * (20 / actionCost),
+        100 - currentProgress
+      );
+    }
+
+    // ⚖ LOOPS-I1 (2026-11-21): a frame spends AT MOST what the pool holds.
+    // An action whose remaining cost exceeds the pool drains it, banks the
+    // drained mana as XP, does NOT complete, and the OOM reset follows. One
+    // rule for every path: Instant and a per-block Instant used to complete
+    // any action in one frame whatever the mana (deductMana clamps to 0 and
+    // completion runs before the OOM check), and a normal-speed frame could
+    // do the same on its last frame. With the debt flag on the pool runs
+    // negative instead, so nothing is capped.
+    const gs = this._gs();
+    let drainsPool = false;
+    if (gs && actionCost > 0 && !gs.noManaDepletionReset) {
+      const affordable = (Math.max(0, gs.currentMana) / actionCost) * 100;
+      // The tolerance keeps an action that costs EXACTLY the pool (up to
+      // float noise) affordable: it completes, then the OOM reset fires.
+      if (progressIncrement - affordable > PROGRESS_EPSILON) {
+        progressIncrement = affordable;
+        drainsPool = true;
+      }
     }
 
     const newProgress = currentProgress + progressIncrement;
@@ -3049,15 +3583,20 @@ export class LoopState {
     );
     this.currentAction.progress = newProgress;
 
-    const manaCost = (progressIncrement / 100) * actionCost;
-    const gs = this._gs();
+    // A capped frame spends the pool EXACTLY: recomputing it as
+    // (mana / cost × 100) / 100 × cost leaves a ~1e-14 residue about one
+    // time in ten, and a pool above 0 never fires the OOM reset — the queue
+    // would drain slivers forever.
+    const manaCost = drainsPool
+      ? Math.max(0, gs.currentMana)
+      : (progressIncrement / 100) * actionCost;
     if (gs) {
       gs.deductMana(manaCost);
       if (manaCost > 0) this._passManaSpent += manaCost;
     }
 
     if (this.currentAction.sourceRegion) {
-      const xpGain = (progressIncrement / 100) * actionCost;
+      const xpGain = manaCost; // XP = mana spent, 1:1
       this.addRegionXP(this.currentAction.sourceRegion, xpGain);
       const xpData = this.getRegionXP(this.currentAction.sourceRegion);
       this.eventBus.publish('gameState:xpChanged', {
@@ -3065,6 +3604,31 @@ export class LoopState {
         xpData,
       });
     }
+  }
+
+  /**
+   * The price of `action` for this frame: the price it had when it STARTED.
+   *
+   * ⚖ Ruling A (Robert, 2026-11-21, LOOPS-I2): an action is priced ONCE, at
+   * the region level it has when it starts, at every speed. Normal speed
+   * used to re-price every frame, so the XP an action banked could level the
+   * region up and make the rest of it cheaper. Live play, Record, Instant and
+   * the Loop Stats predictions all charge an action once at its start price
+   * (blockModes.test.js "ONE ECONOMY"), so normal speed was the odd one out.
+   *
+   * The price is taken whenever the action's progress is 0 (a new action, or
+   * one a reset or a cancel sent back to 0), so a fresh start re-prices and
+   * nothing has to remember to clear it. An action found mid-way with no
+   * price stored (progress restored from a save) is priced now.
+   */
+  _startedActionPrice(action, progress) {
+    const key = action.pathIndex;
+    if (progress > 0 && this._startedActionPrices.has(key)) {
+      return this._startedActionPrices.get(key);
+    }
+    const price = this._calculateActionCost(action);
+    this._startedActionPrices.set(key, price);
+    return price;
   }
 
   /**
@@ -3170,6 +3734,7 @@ export class LoopState {
         (action, index) =>
           index > this.currentActionIndex &&
           action.type === 'customAction' &&
+          action.actionName === 'explore' &&
           action.sourceRegion === regionName
       );
 
@@ -3373,6 +3938,80 @@ export class LoopState {
   }
 
   /**
+   * Ask the action's region's substrate whether this entry may START
+   * (`loopSupport.actionGate(action) → {ok, reason, code?}`). Null when it may
+   * (no substrate, no gate, or `ok` not false); else the refusal. A gate that
+   * throws refuses, naming the throw: a broken gate must not wave an entry
+   * through.
+   * @returns {null | {reason: string, code: string|null, substrate: string}}
+   */
+  /**
+   * The QUEUE-TIME half of a substrate's strict verb list (AN-1b): gameState's
+   * custom-action guard, installed by the loops module. Null unless the
+   * region's substrate declares `loopSupport.strictQueueActions` and its
+   * `queueActions` does not hold `actionName` (strictQueueActions.js).
+   */
+  customActionRefusal(actionName, regionName) {
+    const substrate = this._lookupSubstrateId(regionName);
+    if (!substrate) return null;
+    let entry = null;
+    try { entry = substrateRegistry.get(substrate) ?? null; } catch { entry = null; }
+    return strictQueueRefusal(entry?.loopSupport ?? null, actionName, { substrateLabel: entry?.label ?? substrate, region: regionName });
+  }
+
+  _startGateRefusal(action) {
+    if (!action?.sourceRegion) return null;
+    const substrate = this._lookupSubstrateId(action.sourceRegion);
+    if (!substrate) return null;
+    let gate = null;
+    try {
+      gate = substrateRegistry.get(substrate)?.loopSupport?.actionGate ?? null;
+    } catch { gate = null; }
+    if (typeof gate !== 'function') return null;
+    let verdict;
+    try {
+      verdict = gate(action);
+    } catch (e) {
+      verdict = { ok: false, reason: `the gate threw: ${e?.message ?? e}`, code: 'gate-threw' };
+    }
+    if (!verdict || verdict.ok !== false) return null;
+    return { reason: String(verdict.reason ?? 'refused'), code: verdict.code ?? null, substrate };
+  }
+
+  /** How a refusal names an entry: the queue row's own words. */
+  _describeQueueEntry(action) {
+    switch (action?.type) {
+      case 'customAction': return customActionLabel(action);
+      case 'regionMove': return `Move to ${action.destinationRegion}`;
+      case 'locationCheck': return `Check ${action.locationName}`;
+      default: return String(action?.type ?? 'action');
+    }
+  }
+
+  /**
+   * Stop the queue on a start-gate refusal: record it (`lastActionRefusal`),
+   * stop processing, and publish `loops:actionRefused` so the panel says
+   * which action and why. The entry stays where it is.
+   */
+  _refuseCurrentAction(refusal) {
+    const action = this.currentAction;
+    this.lastActionRefusal = {
+      index: this.currentActionIndex,
+      pathIndex: action?.pathIndex ?? null,
+      actionType: action?.type ?? null,
+      actionName: action?.actionName ?? null,
+      region: action?.sourceRegion ?? null,
+      label: this._describeQueueEntry(action),
+      reason: refusal.reason,
+      code: refusal.code,
+      substrate: refusal.substrate,
+    };
+    log('warn', `[LoopState] ${this.lastActionRefusal.label} in ${this.lastActionRefusal.region} refused: ${refusal.reason} — the queue stops here.`);
+    this.stopProcessing();
+    this.eventBus?.publish?.('loops:actionRefused', { ...this.lastActionRefusal });
+  }
+
+  /**
    * Apply the effects of completing an action
    * @param {Object} action - The completed action
    */
@@ -3386,17 +4025,33 @@ export class LoopState {
     }
 
     switch (action.type) {
-      case 'customAction':
-        // Publish event for discovery module via dispatcher. fromLoop
+      case 'customAction': {
+        // The named-action table says where a completion goes. `explore`
+        // (and any unknown name, the old behaviour) publishes
+        // loop:exploreCompleted through the dispatcher for discovery; fromLoop
         // marks it as queue execution: loops itself receives this event
         // first (M3b explore gate/observation receiver, initialTarget
         // 'bottom' → highest load priority first) and must pass its own
         // dispatches through without gating or re-charging them.
+        // `act` (ActionNodes) publishes loop:actionCompleted on the event bus
+        // SYNCHRONOUSLY, so the substrate's runtime has applied the results
+        // before the next entry's start gate asks about them.
+        const row = customActionRowOf(action);
+        if (row?.completionChannel === 'eventBus') {
+          this.eventBus?.publish?.(row.completionEvent, {
+            actionName: action.actionName,
+            regionName: action.sourceRegion,
+            params: action.params ?? {},
+            fromLoop: true,
+          });
+          break;
+        }
         this.dispatcher.publish('loop:exploreCompleted', {
           regionName: action.sourceRegion,
           fromLoop: true,
         });
         break;
+      }
       case 'locationCheck':
         // Propagate user:locationCheck through the normal dispatcher chain
         // (discovery → gameState → stateManager), the same way it flows
@@ -3467,7 +4122,7 @@ export class LoopState {
         // Explore is 2× the move cost where one exists (matching the
         // generic model); neither runner nor bounce declares the action.
         const move = cdm?.getExplicitRegionCost?.(region);
-        return typeof move === 'number' ? move * 2 : 0;
+        return typeof move === 'number' ? move * DEFAULT_EXPLORE_MULTIPLIER : 0;
       }
       default:
         return 0;
@@ -3489,7 +4144,12 @@ export class LoopState {
     // EXPLICITLY (user ruling 2026-07-23) — the 50/100 fallbacks below,
     // and the sidecar-level defaults behind them, must never reach a
     // summary action, or every visit would be charged twice.
-    if (action?.sourceRegion && this._captureShapeForRegion(action.sourceRegion) === 'summary') {
+    // A COARSE region whose substrate declares a play clock (Seedling) is
+    // ALSO time-drained (⚖ user 2026-10-12, "Drain play time too"): its
+    // timeDrain is priced like a summary region's; its queue actions keep
+    // their own prices below.
+    if (action?.sourceRegion && (this._captureShapeForRegion(action.sourceRegion) === 'summary'
+        || (action.type === 'timeDrain' && this._regionDrainsTime(action.sourceRegion)))) {
       baseCost = this._summaryBaseCost(action);
       return applyRegionXpCostEffect(
         baseCost,
@@ -3498,7 +4158,17 @@ export class LoopState {
       );
     }
 
-    if (this.costDataManager?.isLoaded()) {
+    // ⚖ 2026-09-06, model (A) — **A `regionMove` OUT OF A START REGION IS FREE
+    // BY RULE.** Tested before BOTH branches below because it holds in both: it
+    // overrides what a loaded block says for the start region (the twelve
+    // hand-written EMPTY blocks bill `defaultRegionCost` 50 for the Menu hop,
+    // which is what this retires — with no preset change), and it overrides the
+    // no-block fallback. Before the XP discount, which leaves 0 at 0.
+    // ⛔ regionMove ONLY: an explore or a location check in a start region is
+    // priced as ever, and the SUMMARY branch above never reaches here.
+    if (action?.type === 'regionMove' && this.isStartRegion(action.sourceRegion)) {
+      baseCost = START_REGION_MOVE_COST;
+    } else if (this.costDataManager?.isLoaded()) {
       // Use per-region/per-location costs from cost data
       switch (action.type) {
         case 'regionMove':
@@ -3510,8 +4180,9 @@ export class LoopState {
           baseCost = this.costDataManager.getLocationCost(action.locationName);
           break;
         case 'customAction':
-          // Explore cost = 2x region's moveCost
-          baseCost = this.costDataManager.getRegionCost(action.sourceRegion) * 2;
+          // The named-action table: explore = DEFAULT_EXPLORE_MULTIPLIER x
+          // region's moveCost; act = the region's authored `actions.act`.
+          baseCost = customActionBaseCost(action, this.costDataManager);
           break;
         case 'manual':
         case 'customQueue':
@@ -3523,23 +4194,30 @@ export class LoopState {
           break;
         case 'timeDrain':
           // Only the summary branch above produces these; a stray one on
-          // any other substrate is free, never the 50 default.
+          // any other substrate is free, never the region default.
           baseCost = 0;
           break;
         default:
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
       }
     } else {
-      // Fallback to hardcoded defaults when no cost data is loaded
+      // No cost data loaded: the exported defaults, which are the same
+      // numbers a generated block writes at its root (⚖ 2026-09-06 — one
+      // exported constant, never a typed number).
+      // ⚠ `customAction` is DEFAULT_REGION_COST here, NOT
+      // DEFAULT_REGION_COST × DEFAULT_EXPLORE_MULTIPLIER: the no-data
+      // fallback has always priced an explore at a plain region move, and
+      // this rung moves the location default only. Named, not changed.
       switch (action.type) {
         case 'customAction':
-          baseCost = 50;
+          // A row that states its own cost (a wait) keeps it with no cost data.
+          baseCost = customActionDefaultCost(action);
           break;
         case 'locationCheck':
-          baseCost = 100;
+          baseCost = DEFAULT_LOCATION_COST;
           break;
         case 'regionMove':
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
           break;
         case 'manual':
         case 'customQueue':
@@ -3547,13 +4225,14 @@ export class LoopState {
           baseCost = 0;
           break;
         default:
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
       }
     }
 
     // Apply region XP reduction if applicable, gated by the per-region
-    // xpEffect from the loop_costs sidecar (defaults to 'cost').
-    if (action.sourceRegion) {
+    // xpEffect from the loop_costs sidecar (defaults to 'cost'). A custom
+    // action whose row says `xpDiscount: false` (a wait) is never discounted.
+    if (action.sourceRegion && customActionXpDiscounts(action)) {
       const xpData = this.getRegionXP(action.sourceRegion);
       const effect = this.costDataManager?.getRegionXpEffect?.(action.sourceRegion);
       return applyRegionXpCostEffect(baseCost, xpData.level, effect);
@@ -3570,6 +4249,7 @@ export class LoopState {
     if (!this.actionQueueManager) return;
     // Clear all progress tracking
     this.actionQueueManager.resetProgress();
+    this._startedActionPrices.clear();
     // Reset current action index so startProcessing() starts from the beginning
     this.currentActionIndex = 0;
     this.currentAction = null;
@@ -3713,6 +4393,7 @@ export class LoopState {
     this._queuePausedUntilReset = false;
     // Any in-progress Record capture belongs to the old world.
     this._discardActiveRecording();
+    this.lastActionRefusal = null;
 
     // Reset action progress
     this._resetActionsProgress();
@@ -3767,6 +4448,7 @@ export class LoopState {
     // A Record in progress at reset (mana-out mid-record) is discarded.
     this._discardActiveRecording();
     this._boundReplayCheckedIndex = -1;
+    this.lastActionRefusal = null;
 
     // Notify loop reset
     this.eventBus.publish('loopState:loopReset', {

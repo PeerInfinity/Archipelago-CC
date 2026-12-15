@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "ProcgenMazeWorld"
-  },
   "regions": {
     "1": {
       "Menu": {
@@ -134,7 +131,11 @@
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": true
+    }
+  },
   "canonical_placements": {
     "1": {
       "region_1_1__start_journey": "Victory"
@@ -146,7 +147,6 @@
   "starting_items": {
     "1": []
   },
-  "assume_bidirectional_exits": true,
   "preset_sidecars": {
     "1": {
       "region_0_0": {
@@ -297,7 +297,7 @@
             1,
             0,
             1,
-            1,
+            0,
             0,
             1,
             1,
@@ -375,8 +375,6 @@
           "exits": [
             {
               "exit_id": "exit_N",
-              "x": 4,
-              "y": 0,
               "side": "N",
               "exitName": "exit_N",
               "targetRegion": "region_1_0",
@@ -471,9 +469,27 @@
     }
   ],
   "loop_costs": {
-    "regions": {},
-    "locations": {},
-    "defaultRegionCost": 50,
-    "defaultLocationCost": 10
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "scripts/test/generate-omsi-substrate-test-preset.mjs",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "cost"
+        },
+        "region_0_0": {
+          "moveCost": 16,
+          "xpEffect": "cost"
+        },
+        "region_1_0": {
+          "moveCost": 21,
+          "xpEffect": "cost"
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 50,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "cost"
+    }
   }
 }

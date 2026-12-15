@@ -2,6 +2,8 @@
 
 The Dungeons panel shows all the major dungeon areas in the game, letting you track boss requirements and see which dungeons you can access with your current items.
 
+The panel is for worlds whose rules list dungeons, such as *A Link to the Past*. On the default layout its tab opens by itself when you load such a world (without taking focus) and closes when you load a world without dungeons; Quick Launch can still open it. If you close it, it stays closed while you go on loading worlds with dungeons; it opens again after a world without them.
+
 ## Controls
 
 - **Search** — Filter dungeons by name using the search box at the top.

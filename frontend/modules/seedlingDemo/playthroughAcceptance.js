@@ -2,7 +2,7 @@
  * seedlingDemo/playthroughAcceptance — ENDS-MEET v2: the chain, checked.
  * R7 slice 2.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §3.1/§3.2, §7 G1.
+ * Brief: the R7 kickoff §3.1/§3.2, §7 G1.
  * Data: `playthroughWalk.js`. Signature and per-field derivation:
  * `r7Acceptance.js`.
  *
@@ -54,6 +54,7 @@ import {
 import {
     PLAYTHROUGH_CHAINS, TRUE_INITIAL_BOOT, chainKind, chainPolicy, chainTapeNames,
 } from './playthroughWalk.js';
+import { isTerminalSegment } from './campaignChain.js';
 
 /**
  * Two LATCHES compared field by field — the ending-state claim, and the
@@ -782,9 +783,15 @@ export function chainFindings(chain, tapes, replayed) {
         // committed fixture ends at an arrival, and a segment claims one by
         // construction. The six invariants are already written and already
         // mutation-tested — consumed here, not restated.
-        const calm = seamLatchFindings(here.seam ?? null, { requireCalm: true });
+        // ⛓ R9 slice L18b: a TERMINAL segment claims no arrival (nothing boots
+        // from its latch) — its latch must still fire WHOLE, and the calm
+        // invariants are REPORTED rather than required (`isTerminalSegment`).
+        const terminal = isTerminalSegment(name);
+        const calm = seamLatchFindings(here.seam ?? null, { requireCalm: !terminal });
         const notCalm = calm.filter((r) => !r.ok);
-        add(`chain ${chain.id}: ${name} ends at a CALM ARRIVAL`,
+        add(terminal
+            ? `chain ${chain.id}: ${name} is TERMINAL — its latch fires whole (calm REPORTED, not required: no successor boots from it)`
+            : `chain ${chain.id}: ${name} ends at a CALM ARRIVAL`,
             notCalm.length === 0,
             notCalm.length === 0
                 ? `${calm.length - 1} signature rows latched at tick `

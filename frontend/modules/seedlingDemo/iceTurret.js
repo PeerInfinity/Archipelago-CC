@@ -7,7 +7,7 @@
  * crusher moves because it can SEE the player, a corpse moves because it
  * was SHOVED, and then keeps moving for 32 ticks on its own.
  *
- * Brief: `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §33.5 and §33.8
+ * Brief: the R5 kickoff §33.5 and §33.8
  * item 1 — "the build needs the two-cycle reproduced exactly, and
  * `fire.bumps` needs to be able to say WHICH TICK it fires on". Source:
  * `Enemies/IceTurret.as`, `Enemies/Enemy.as`, `Mobile.as`, `Player.as`'s
@@ -60,7 +60,7 @@
  * 32-tick glide is a 32-tick commitment to keeping the body on screen.
  */
 
-import { rect } from './levelWorld.js';
+import { rect, TILE_SIZE } from './levelWorld.js';
 // ⛓⛓⛓ R5 SLICE 21: THE DAMAGE ARM. `enemyDamage.js` owns `Enemy.hit`'s
 // five gates, the i-frame timer, the death staging and `Mobile.death()`'s
 // eleven-tick fade for EVERY class; this file owns what is specific to
@@ -77,6 +77,10 @@ import { spawnVolley } from './iceTurretBlast.js';
 // `_timer += _anim._frameRate * FP.elapsed`, with `FP.elapsed` pinned at
 // `Engine.MAX_ELAPSED`. One transcription of that constant for the package.
 import { FP_ELAPSED } from './chasers.js';
+import { defineRecord } from './entityRecords.js';
+import { TILE_TYPE_IDS } from '../flashPanel/seedlingSemantics.js';
+// ⛓ fidelity TURRETCIRCLE D3: the corpse's `play("dead")` (`CONTACT_FIDELITY.iceTurretDeathAnim`).
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 export class IceTurretError extends Error {
     constructor(message) { super(message); this.name = 'IceTurretError'; }
@@ -86,7 +90,7 @@ const fail = (m) => { throw new IceTurretError(m); };
 /** `FP.sign` — `value < 0 ? -1 : (value > 0 ? 1 : 0)` (`FP.as:142-145`). */
 const fpSign = (n) => (n < 0 ? -1 : (n > 0 ? 1 : 0));
 
-const TILE = 16;
+const TILE = TILE_SIZE;
 
 /**
  * The constructor's numbers, verbatim. Every one is `private const` or a
@@ -94,7 +98,7 @@ const TILE = 16;
  * there is no `tset`, no `tag` and no attribute of any kind on the
  * placement (`Game.as:2137` passes `o.@x, o.@y` and nothing else).
  */
-export const ICE_TURRET = Object.freeze({
+export const ICE_TURRET = defineRecord('iceTurret', {
     /**
      * ⛔ `super(_x + Tile.w, _y + Tile.h)` — a WHOLE tile, not the half every
      * other family's ctor adds. ⛔⛔ SO THE PLACEMENT'S OWN SUB-TILE OFFSET
@@ -159,11 +163,11 @@ export const ICE_TURRET = Object.freeze({
      */
     activeOffScreen: false,
     /** Tile `t` values `input()` and `Enemy.update` both treat as fatal. */
-    fatalTiles: Object.freeze({ water: 1, pit: 6, lava: 17 }),
+    fatalTiles: Object.freeze({ water: TILE_TYPE_IDS.water, pit: TILE_TYPE_IDS.pit, lava: TILE_TYPE_IDS.lava }),
     src: 'Enemies/IceTurret.as:30-51 (ctor), :53-95 (update), :135-150 (death), '
         + ':169-201 (bump), :203-240 (input); Enemies/Enemy.as:61-113,141-181; '
         + 'Mobile.as:17,31-45,84-115',
-});
+}, { doc: ['src', 'knockback'], src: 'iceTurret.js' });
 
 /**
  * ⛓⛓⛓ THE STATE, AND WHY `tile` IS NOT DERIVED.
@@ -247,6 +251,18 @@ export function createIceTurret(x, y) {
         spawned: null,
     };
 }
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY PROXIMITY — the live body's contact, `Enemy.hitPlayer`
+ * (`Enemies/Enemy.as:211-221`): `p.hit(this, 3, new Point(x, y), damage)` with
+ * `Enemy.damage = 1` (`:20`), which `IceTurret` does not override. Billed by
+ * `levelRun.stepIceTurretsNow` (`combat.CONTACT_STEPPED_PRICED_BY.iceturret`).
+ */
+export const ICE_TURRET_CONTACT = Object.freeze({
+    force: 3,
+    damage: 1,
+    src: 'Enemies/Enemy.as:20,211-221 + Enemies/IceTurret.as:127-133',
+});
 
 /** The box the body occupies right now — 32x32 alive, 16x16 dead. */
 export function iceTurretRect(state) {
@@ -388,6 +404,18 @@ function interceptIceTurretDeath(state) {
     if (state.dead) return false;
     state.dead = true;
     state.destroy = false;
+    /**
+     * ⛓ fidelity TURRETCIRCLE D3 (`iceTurretDeathAnim`): AND `play("dead")` — `Spritemap.play` resets `_index` and
+     * `_timer`, and "dead" runs at rate 0, so a `startshot` in progress NEVER wraps and its `endAnim` never fires the
+     * volley. `death()` runs inside `e.update()`, before `World.update` calls `graphic.update()` that tick, so a death on
+     * the very tick the startshot would wrap fires nothing either. Measured on the game (`turretcircle-l40-t2-holder-
+     * sword`, t70: the killing landing two ticks into a startshot; the game spawns no blast, the model OFF three).
+     */
+    if (CONTACT_FIDELITY.iceTurretDeathAnim) {
+        state.anim = 'dead';
+        state.animIndex = 0;
+        state.animTimer = 0;
+    }
     return true;
 }
 
@@ -474,6 +502,50 @@ function moveAxis(state, axis, rel, blockedAt) {
         state[axis] += step;
     }
     return false;
+}
+
+/**
+ * ⛓⛓ fidelity TURRETSNAP D1 — **THE BOXES A LIVE TURRET'S CONTACT IS TESTED ON**, which are not its ctor box.
+ *
+ * `Enemy.update`'s tail tests `hitPlayer` AFTER `Mobile.mobileUpdate`, whose `input()` snaps a stationary axis onto
+ * `floor(v/16)*16 + 8` (`stepIceTurret`'s order). So the first update that runs at all (the turret on screen) snaps
+ * BEFORE the contact, and the unsnapped ctor box is never tested against the player: off screen nothing below
+ * `Enemy.update`'s first line runs, contact included. After that first `input()` a live turret sits in its rest
+ * two-cycle for the visit (it is undisplaceable: `bump` is gated on "dead", `knockback` is empty), so the contact's
+ * whole set is those two boxes.
+ *
+ * Derived here from the ctor point by `input()` itself (no terrain, no solid: a half-pixel cycle meets neither in a
+ * placed room), three ticks, and the third must equal the first (the cycle) or this refuses by name.
+ * Measured on the game (p4g): L40's `iceturret@472,400` reads (488,416) at t0, (487.5,424) at t1, (488,423.5) at t2
+ * (`turretcircle-l40-shield-stand`), the cycle this returns.
+ *
+ * @param {number} ex the ctor's entity x (`createIceTurret`'s `x`, the census `cx`)
+ * @param {number} ey likewise y
+ * @returns {{points: {x:number,y:number}[], rects: object[], hull: object}} the cycle's two entity points, their 32x32
+ *   boxes, and the hull of both (the box a clockless reader prices)
+ */
+export function iceTurretLiveContactCycle(ex, ey) {
+    const s = { x: ex, y: ey, v: { x: 0, y: 0 }, tile: { x: Math.floor(ex / TILE), y: Math.floor(ey / TILE) } };
+    s.cTile = { ...s.tile };
+    s.lTile = { ...s.tile };
+    const at = [];
+    for (let i = 0; i < 3; i += 1) {
+        iceTurretInput(s, null);
+        moveAxis(s, 'x', s.v.x, null);
+        moveAxis(s, 'y', s.v.y, null);
+        at.push({ x: s.x, y: s.y });
+    }
+    if (at[2].x !== at[0].x || at[2].y !== at[0].y) {
+        fail(`iceTurretLiveContactCycle: from (${ex},${ey}) the body is not in a two-cycle after one input() `
+            + `(${at.map((p) => `${p.x},${p.y}`).join(' → ')})`);
+    }
+    const points = [at[0], at[1]];
+    const rects = points.map((p) => iceTurretRect({ dead: false, x: p.x, y: p.y }));
+    const x = Math.min(rects[0].x, rects[1].x);
+    const y = Math.min(rects[0].y, rects[1].y);
+    const right = Math.max(rects[0].right, rects[1].right);
+    const bottom = Math.max(rects[0].bottom, rects[1].bottom);
+    return { points, rects, hull: { x, y, w: right - x, h: bottom - y, right, bottom } };
 }
 
 /**
@@ -665,6 +737,7 @@ export function stepIceTurret(state, ctx = {}) {
     const {
         frozen = false, onScreen = true,
         blockedAt = null, terrainAt = null, playerOverlaps = null, player = null,
+        hitPlayer = null,
     } = ctx;
     if (state.removed) return state;
     state.ticks += 1;
@@ -723,7 +796,27 @@ export function stepIceTurret(state, ctx = {}) {
             // `Enemy.update`'s own tail — and it reads `destroy` AFTER
             // `death()` may have cleared it, which is why a turret's FIRST
             // dead tick still runs `hitUpdate`.
-            if (!state.destroy) enemyHitUpdate(state, { onScreen });
+            if (!state.destroy) {
+                enemyHitUpdate(state, { onScreen });
+                /**
+                 * ⛓⛓⛓ SEEDLING FIDELITY PROXIMITY — **THE LIVE BODY'S CONTACT.**
+                 * `Enemy.update`'s tail is `if (!destroy) { hitUpdate();
+                 * hitPlayer(); }`, and `IceTurret.hitPlayer` forwards to
+                 * `Enemy.hitPlayer` only while `currentAnim != "dead"`
+                 * (`IceTurret.as:127-133`), which collides the player against the
+                 * body where it IS and calls `p.hit(this, 3, new Point(x, y),
+                 * damage)` behind `hitsTimer <= 0` (`Enemy.as:211-221`). Not
+                 * frozen-gated here: `Player.hit` carries `!Game.freezeObjects`
+                 * itself. A corpse never bills (its `type` is "Solid" from the
+                 * latch, and the forward is off). The caller's callback is the
+                 * one `applyPlayerHit` funnel; absent (every pre-proximity
+                 * caller, and every `noDamage` tape) nothing is billed.
+                 */
+                if (hitPlayer && !state.dead && state.hitsTimer <= 0 && playerOverlaps
+                    && playerOverlaps(iceTurretRect(state))) {
+                    hitPlayer(state);
+                }
+            }
         }
     }
 

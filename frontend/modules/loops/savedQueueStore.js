@@ -50,6 +50,8 @@
  *   }
  */
 
+import { validateEntry } from '../shared/actionQueue/actionTypes.js';
+
 const STORAGE_KEY = 'loops:savedQueues:v1';
 
 export const SAVED_QUEUE_PER_REGION_LIMIT = 10;
@@ -71,8 +73,24 @@ function loadCache() {
         if (!raw) return _cache;
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
+            let dropped = 0;
             for (const [k, v] of Object.entries(parsed)) {
-                if (Array.isArray(v)) _cache.set(k, v);
+                if (!Array.isArray(v)) continue;
+                const kept = v.filter((entry) => {
+                    if (!isLegacyMazeRecording(entry)) return true;
+                    dropped++;
+                    return false;
+                });
+                _cache.set(k, kept);
+            }
+            if (dropped > 0) {
+                try {
+                    console.warn(
+                        `[savedQueueStore] dropped ${dropped} maze recording`
+                        + `${dropped === 1 ? '' : 's'} in the pre-actionQueue`
+                        + " shape (actions carry 'type', not 'actionType')",
+                    );
+                } catch { /* no console in some hosts */ }
             }
         }
     } catch (err) {
@@ -81,6 +99,30 @@ function loadCache() {
         _cache = new Map();
     }
     return _cache;
+}
+
+/**
+ * A maze recording written BEFORE slice Q-b, in the retired maze-private
+ * vocabulary (`{type:'move', dir}` rather than `{actionType:'move', actionId}`).
+ *
+ * The user ruled there is no backward compatibility to maintain for saved maze
+ * queues, so such an entry is DISCARDED on read rather than upgraded — no
+ * upgrade code, no version dance, and the store key stays `v1`. Keyed on the
+ * PRESENCE of the old `type` field, never on a version the entry does not have.
+ * jta and omsi entries are already actionQueue-shaped and are not the maze's to
+ * drop, so the substrate stamp gates the whole test.
+ *
+ * @param {object} entry - a stored SavedQueue
+ * @returns {boolean}
+ */
+function isLegacyMazeRecording(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    if (entry.substrate !== 'maze') return false;
+    if (!Array.isArray(entry.actions) || entry.actions.length === 0) return false;
+    const first = entry.actions[0];
+    return !!first && typeof first === 'object'
+        && typeof first.type === 'string'
+        && typeof first.actionType !== 'string';
 }
 
 function persistCache() {
@@ -100,6 +142,32 @@ function actionsEqual(a, b) {
     if (a === b) return true;
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Refuse a malformed actionQueue-vocabulary recording, by field name.
+ *
+ * A recording whose FIRST action carries a string `actionType` is in the
+ * shared actionQueue vocabulary (jta, omsi, and — after the maze migration —
+ * the maze); every one of its actions must then be a legal entry. Without this
+ * a recording with no `actionType` or a fractional `loops` is stored happily
+ * and replays as garbage (plan §23.1 Q6). A recording in some OTHER vocabulary
+ * is not this function's business and passes through untouched.
+ * @param {object[]} actions
+ * @returns {string|null} the problem, or null when there is none
+ */
+function actionQueueProblem(actions) {
+    const first = actions[0];
+    if (!first || typeof first !== 'object' || typeof first.actionType !== 'string') return null;
+    for (let i = 0; i < actions.length; i++) {
+        const problem = validateEntry(actions[i]);
+        if (problem) {
+            const message = `savedQueueStore.saveQueue: action ${i} — ${problem}`;
+            try { console.warn(message); } catch { /* no console in some hosts */ }
+            return message;
+        }
+    }
+    return null;
 }
 
 /** Same persistent recording tag: (arrivalExitId, ordinal). Region is
@@ -207,6 +275,7 @@ export function saveQueue(rulesHash, queue) {
     if (!rulesHash || !queue || !queue.regionName || !queue.substrate || !Array.isArray(queue.actions)) {
         return 'invalid';
     }
+    if (actionQueueProblem(queue.actions)) return 'invalid';
     const cache = loadCache();
     const key = bucketKey(rulesHash, queue.regionName, queue.substrate);
     const bucket = cache.get(key) ?? [];
@@ -249,10 +318,40 @@ export function clearForRegion(rulesHash, regionName, substrate) {
 }
 
 // Test-only — drop all stored queues and the in-memory cache.
+/**
+ * Test-only — drop the in-memory cache WITHOUT touching storage, so the next
+ * read goes through `loadCache`'s parse path (where the legacy-maze filter
+ * lives). `_testOnly_clearAll` cannot serve: it clears storage too.
+ */
+export function _testOnly_resetCache() {
+    _cache = null;
+}
+
 export function _testOnly_clearAll() {
     _cache = new Map();
     persistCache();
     if (typeof localStorage !== 'undefined') {
         try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
     }
+}
+
+/**
+ * Test-only — the stored map exactly as it is in storage (the raw string, or
+ * null when the key is absent). With `_testOnly_restoreRaw` it lets an in-app
+ * row that records queues put the person's saved queues back as it found them
+ * (modules/tests/savedQueueIsolation.js; plan §37.7.4).
+ */
+export function _testOnly_snapshotRaw() {
+    if (typeof localStorage === 'undefined') return null;
+    try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+}
+
+/** Test-only — put the raw string back (null removes the key) and drop the in-memory cache. */
+export function _testOnly_restoreRaw(raw) {
+    _cache = null;
+    if (typeof localStorage === 'undefined') return;
+    try {
+        if (raw === null) localStorage.removeItem(STORAGE_KEY);
+        else localStorage.setItem(STORAGE_KEY, raw);
+    } catch { /* ignore */ }
 }

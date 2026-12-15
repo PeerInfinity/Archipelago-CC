@@ -32,38 +32,22 @@
 <head>
 <meta charset="utf-8">
 <title>Procgen demonstrations — a catalogue</title>
+<link rel="stylesheet" href="./procgenDocs.css">
 <style>
-  :root { color-scheme: dark; }
-  body {
-    margin: 0; background: #0b0b0e; color: #d8d8e0;
-    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  header { padding: 10px 14px; border-bottom: 1px solid #24242c; }
-  h1 { font-size: 14px; margin: 0 0 3px; font-weight: 600; }
-  h1 span { color: #7fe0ff; font-weight: 400; }
-  #count { font-size: 11px; color: #8a8a98; }
-  #where { font-size: 11px; color: #6a6a78; margin-top: 2px; }
-  main { padding: 10px 14px 40px; max-width: 96ch; }
-  a { color: #7fe0ff; }
-  code { color: #ffd75f; }
-  pre { background: #101014; border: 1px solid #1e1e26; padding: 6px 8px;
-    overflow-x: auto; margin: 6px 0; }
-  pre code { color: #d8d8e0; }
-  p { margin: 6px 0; }
-  .note { color: #8a8a98; font-size: 11px; }
+  /* ⛓ THE SHARED SHEET IS `./procgenDocs.css`, LINKED ABOVE — the typography,
+     the shell and rail, the entry box and teaser, the compact links and the
+     filter all live there because all four doc pages want the same ones. What
+     stays here is what is ONLY true of the catalogue. */
+  #count { font-size: 12px; color: #9a9aa8; }
+  #where, #also { font-size: 12px; color: #7a7a88; margin-top: 2px; }
+  .k { color: #7fd88f; font-family: var(--mono); font-size: 12px; }
   details.sec { margin: 8px 0; border-left: 2px solid #2a2a36; padding-left: 8px; }
   details.sec > summary { font-weight: 600; color: #c8c8d4; cursor: pointer; }
-  details.entry { margin: 10px 0; border: 1px solid #1e1e26; background: #0e0e12;
-    padding: 6px 10px; }
-  details.entry > summary { cursor: pointer; color: #ffd75f; font-weight: 600; }
-  details.entry > summary b { color: #8a8a98; font-weight: 400; margin-right: 6px; }
+  details.entry > summary b { color: #8a8a98; font-weight: 400; margin-right: 6px;
+    font-family: var(--mono); }
   details.entry.prose > summary { color: #8a8a98; }
-  .body { padding: 4px 0 6px 14px; }
-  .lbl { color: #8a8a98; text-transform: uppercase; letter-spacing: .06em;
-    font-size: 10px; display: block; margin: 8px 0 1px; }
-  .open { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
-  .open .k { color: #7fd88f; }
-  .open a { word-break: break-all; }
+  /* ⛓ THE ENTRY'S OWN VOCABULARY — the four labelled bands a catalogue entry
+     has and no other page does. */
   .drive { color: #d8d8e0; }
   .drive b { color: #7fe0ff; font-weight: 600; }
   .claim { color: #a8e6c4; }
@@ -71,8 +55,6 @@
   .terms { color: #8a8a98; }
   .terms a { color: #9fff9f; }
   .dead { color: #ff9f5f; }
-  footer { padding: 10px 14px; border-top: 1px solid #24242c; color: #6a6a78;
-    font-size: 11px; }
 </style>
 </head>
 <body>
@@ -83,12 +65,34 @@
   <div id="also" class="note"></div>
 </header>
 
+<!--
+  ⛓⛓ THE SHELL. `#index` is a NAV and holds no `details.entry`: the row's
+  readout counts `details.entry` off the DOM and asserts the module's ids IN
+  ORDER, so anything that wore that class here would be counted as a
+  twenty-fourth entry. The rail's links are plain `<a href="#id">`.
+-->
+<div id="shell" class="pageShell">
+<nav id="index" class="pageRail" aria-label="the catalogue">
+  <h2>the catalogue</h2>
+  <div class="ixctl">
+    <button id="expandAll" type="button">expand all</button>
+    <button id="collapseAll" type="button">collapse all</button>
+  </div>
+  <a class="ix" href="#how-to-run"><b>?</b><span class="t">How to run any of these</span></a>
+  <a class="ix" href="#how-to-read"><b>?</b><span class="t">How to read an entry</span></a>
+  <h2>entries</h2>
+  <div id="ixlist"></div>
+</nav>
+
 <main>
-  <details class="sec" open>
+  <!-- ⛓ IDs so the rail can link here, and CLOSED by default: between them
+       these two sections were ~1,000px of preamble standing in front of the
+       first entry. They are reference, read once. -->
+  <details class="sec" id="how-to-run">
     <summary>How to run any of these</summary>
-    <p>Every entry carries two links. <span class="k">HERE</span> is the entry
-      on the host this page is being served from — a dev server rooted at the
-      repo, or the deployed site. <span class="k">PAGES</span> is always the
+    <p>Every entry carries two links. <b>open it here</b> is the entry on the
+      host this page is being served from — a dev server rooted at the
+      repo, or the deployed site. <b>on Pages</b> is always the
       same run on
       <a href="https://peerinfinity.github.io/Archipelago-CC/">GitHub Pages</a>,
       deployed from <code>main</code> by
@@ -106,7 +110,10 @@
       <code>mazeLab.writeLabParams</code>), so pasting one back into the bar is
       a fixed point — the page reloads exactly the run the link names. ⛔ None
       of them was typed by hand, and neither link is: both are computed from
-      the entry by the two helpers in <code>demos.js</code>.</p>
+      the entry by the two helpers in <code>demos.js</code>. Because that is a
+      claim about a STRING, every entry keeps both of them readable and
+      copyable: press <b>copy</b> for the one you would paste, or open
+      <b>the URLs, in full</b> to read them character by character.</p>
     <p>Two controls appear in nearly every entry and are worth learning once:</p>
     <p>— <b>the PHASE ladder</b> (<code>◀ PHASE</code> / the slider /
       <code>PHASE ▶</code> / <code>the FINISHED level</code>) walks the
@@ -125,7 +132,7 @@
       never regenerate. A link names a RUN.</p>
   </details>
 
-  <details class="sec" open>
+  <details class="sec" id="how-to-read">
     <summary>How to read an entry</summary>
     <p>⛓ <b>This page is a RENDERER, not the catalogue.</b> The catalogue is
       <code>frontend/modules/procgenDocs/demos.js</code> — a frozen array of
@@ -149,6 +156,7 @@ node scripts/procgen/check-procgen-demos.mjs --pages=https://peerinfinity.github
 
   <div id="entries"></div>
 </main>
+</div>
 
 <footer id="foot"></footer>
 
@@ -184,16 +192,35 @@ const hereHref = (entry, url = entry.url) => `${repoUrl(entry.page)}?${url}`;
 const onPages = repoUrl(DEMOS.find((e) => !e.prose).page).startsWith(PAGES_BASE);
 const label = (h) => `<span class="lbl">${h}</span>`;
 
+/**
+ * ⛓⛓ **BOTH ANCHORS ARE ALWAYS RENDERED, INCLUDING WHEN THEY ARE THE SAME
+ * STRING.** `check-procgen-demos.mjs --pages=…` asserts that every entry's
+ * Pages href appears under `.open a` — and on Pages the two hrefs are equal,
+ * so a "they're identical, print one" shortcut would red the row in exactly
+ * the world it is meant to check. The note says they coincide; the anchor
+ * stays.
+ *
+ * ⛔ THE LINK TEXT IS NOT THE URL ANY MORE (see the stylesheet's own note).
+ * The href is untouched, which is what the row reads.
+ */
 function pairOfLinks(entry, url) {
     const here = hereHref(entry, url);
     const live = pagesHref(entry, { url });
     const same = here === live
         ? ' <span class="note">(this page IS on Pages — the two are one link)</span>'
         : '';
-    return `<div class="open"><span class="k">HERE</span>`
-        + `<a href="${esc(here)}">${esc(here)}</a></div>`
-        + `<div class="open"><span class="k">PAGES</span>`
-        + `<a href="${esc(live)}">${esc(live)}</a>${same}</div>`;
+    return `<div class="open">`
+        + `<a class="go" href="${esc(here)}">▸ open it here</a>`
+        + `<a class="go alt" href="${esc(live)}">▸ on Pages</a>`
+        + `<button class="copy" type="button" data-copy="${esc(here)}">copy</button>`
+        + `${same}</div>`
+        /* ⛓ THE STRINGS THEMSELVES, one disclosure away. This page's own prose
+           claims a URL here is a FIXED POINT — the spelling the target page's
+           writer produces — and that is a claim about characters, so the
+           characters have to remain readable. */
+        + `<details class="rawurl"><summary>the URLs, in full</summary>`
+        + `<code><b>here</b> ${esc(here)}</code>`
+        + `<code><b>pages</b> ${esc(live)}</code></details>`;
 }
 
 function openLinks(entry) {
@@ -203,6 +230,36 @@ function openLinks(entry) {
             + pairOfLinks(entry, entry.also);
     }
     return out;
+}
+
+/**
+ * ⛓⛓ **THE TEASER — the first sentence of `demonstrates`, and nothing typed.**
+ * With every entry closed by default the summary is all a reader has to choose
+ * by, and 23 bare titles is an index rather than a catalogue. A hand-written
+ * one-liner per entry would be a SECOND summary that drifts from the first.
+ *
+ * ⛔ Code spans are masked before the sentence is cut, or `procgenCore/sites.js`
+ * inside one would read as a sentence end — the same NUL-placeholder trick
+ * `markdownLite.inline` uses, and for the same reason. A truncation that lands
+ * inside a placeholder drops the fragment rather than leaking a control
+ * character into the page.
+ */
+function teaser(text, max = 165) {
+    const flat = String(text).replace(/\s+/g, ' ').trim();
+    const spans = [];
+    const held = flat.replace(/`([^`]+)`/g, (_, c) => {
+        spans.push(c);
+        return `\u0001${spans.length - 1}\u0001`;
+    });
+    /* ⛔ A COLON IS NOT A SENTENCE END HERE. It was in the first cut and it
+       truncated most teasers to their preamble (*"The SITE vocabulary
+       (`procgenCore/sites.js`, arc 3 slice 1):"*) — in this corpus a colon
+       INTRODUCES the substance rather than closing a thought. */
+    const end = held.match(/^.*?[.!?](?=\s|$)/);
+    let cut = end ? end[0] : held;
+    if (cut.length > max) cut = `${cut.slice(0, max).replace(/\s+\S*$/, '')}…`;
+    cut = cut.replace(/\u0001\d*$/, '');
+    return inline(cut.replace(/\u0001(\d+)\u0001/g, (_, i) => `\`${spans[Number(i)]}\``));
 }
 
 function driveLine(entry) {
@@ -247,8 +304,14 @@ function renderEntry(entry) {
     d.className = `entry${entry.prose ? ' prose' : ''}`;
     d.id = entry.id;
     d.dataset.demoId = entry.id;
-    d.open = true;
-    const parts = [`<summary><b>${entry.n}.</b>${inline(entry.title)}</summary>`,
+    /* ⛔ CLOSED. Every entry was `open` and the page measured 22,883px — 22.9
+       screens of a 1000px window, with no navigation of any kind. The DOM is
+       identical either way, which is why the row is indifferent to it: it reads
+       `details.entry`, `.open a` and `.terms a` with `querySelectorAll`, none
+       of which cares whether a `<details>` is expanded. */
+    d.open = false;
+    const parts = [`<summary><b>${entry.n}.</b>${inline(entry.title)}`
+        + `<span class="teaser">${teaser(entry.demonstrates)}</span></summary>`,
         '<div class="body">'];
     parts.push(label('WHAT IT DEMONSTRATES'), prose(entry.demonstrates));
     if (entry.prose) {
@@ -292,6 +355,111 @@ function renderEntry(entry) {
 const host = document.getElementById('entries');
 for (const entry of DEMOS) host.appendChild(renderEntry(entry));
 
+/* ══════════ THE INDEX ═══════════════════════════════════════════════
+ * ⛓⛓ **IN MODULE ORDER, WHICH IS THE PAGE'S ORDER.** Grouping the rail by
+ * which page an entry drives was the first cut and it was wrong: `#entries`
+ * must render in module order (the row asserts the ids IN ORDER off the DOM),
+ * so a grouped rail would have scrolled the reader up and down a list whose
+ * own sequence disagreed with the page's. The target is a TAG on the row
+ * instead — the three maze entries and the one prose entry are the minority
+ * and saying so costs one word each.
+ *
+ * ⛔ The rail shows the title's HEAD — the part before the em dash — because
+ * the tail is the teaser's job and a 250px column full of wrapped full titles
+ * is not scannable. The full title is the `title` attribute.
+ * ══════════════════════════════════════════════════════════════════════ */
+const MAZE_PAGE = '/frontend/modules/mazeRoom/lab.html';
+const ixlist = document.getElementById('ixlist');
+for (const entry of DEMOS) {
+    const a = document.createElement('a');
+    a.className = 'ix';
+    a.href = `#${entry.id}`;
+    a.dataset.for = entry.id;
+    a.title = entry.title;
+    const head = entry.title.split(/\s+—\s+/)[0];
+    const tag = entry.prose ? 'prose' : (entry.page === MAZE_PAGE ? 'maze' : '');
+    a.innerHTML = `<b>${entry.n}</b><span class="t">${inline(head)}`
+        + `${tag ? ` <span class="tag">${tag}</span>` : ''}</span>`;
+    ixlist.appendChild(a);
+}
+
+/**
+ * ⛓ ONE OPENER FOR EVERY WAY IN — a rail click, a pasted `#id`, a Back press.
+ * A `<details>` is NOT auto-opened by being the fragment target (`:target`
+ * styles it; it does not expand it), so a closed catalogue would answer a deep
+ * link with a scroll to a shut box.
+ */
+function openTarget() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    const el = document.getElementById(id);
+    if (!el || el.tagName !== 'DETAILS') return;
+    el.open = true;
+    el.scrollIntoView({ block: 'start' });
+    markHere(id);
+}
+window.addEventListener('hashchange', openTarget);
+
+/** The rail's `here` row. ⛔ One writer, so two of them can never both be lit. */
+let lit = null;
+function markHere(id) {
+    if (id === lit) return;
+    for (const a of ixlist.querySelectorAll('a.ix.here')) a.classList.remove('here');
+    const a = ixlist.querySelector(`a.ix[data-for="${CSS.escape(id)}"]`);
+    if (a) a.classList.add('here');
+    lit = id;
+}
+
+/**
+ * ⛓ WHERE YOU ARE = the last entry whose top has passed the reading line.
+ * ⛔ Not `IntersectionObserver`: with the entries closed a dozen of them are
+ * on screen at once, so "is it visible" does not name ONE row, and the answer
+ * a reader wants is the one they last scrolled past.
+ */
+const marks = [...host.querySelectorAll('details.entry')];
+let ticking = false;
+function syncHere() {
+    ticking = false;
+    let cur = null;
+    for (const el of marks) {
+        if (el.getBoundingClientRect().top <= 90) cur = el.id;
+        else break;
+    }
+    if (cur) markHere(cur);
+}
+window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(syncHere);
+}, { passive: true });
+
+document.getElementById('expandAll')
+    .addEventListener('click', () => { for (const el of marks) el.open = true; });
+document.getElementById('collapseAll')
+    .addEventListener('click', () => { for (const el of marks) el.open = false; });
+
+/**
+ * ⛓ THE COPY BUTTON, delegated — 23 entries carry one or two each and a
+ * listener per button is a listener per entry for nothing.
+ * ⛔ EVERY FAILURE PATH IS CAUGHT. The row asserts ZERO console errors on this
+ * page, so a rejected `writeText` (no permission, no clipboard on the origin)
+ * has to become a word on the button rather than an unhandled rejection.
+ */
+host.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button.copy');
+    if (!b) return;
+    const say = (word, ok) => {
+        b.textContent = word;
+        b.classList.toggle('done', ok);
+        setTimeout(() => { b.textContent = 'copy'; b.classList.remove('done'); }, 1600);
+    };
+    try {
+        const p = navigator.clipboard?.writeText(b.dataset.copy);
+        if (p) p.then(() => say('copied', true), () => say('press ⌘/Ctrl+C', false));
+        else say('press ⌘/Ctrl+C', false);
+    } catch { say('press ⌘/Ctrl+C', false); }
+});
+
 const real = DEMOS.filter((e) => !e.prose).length;
 document.getElementById('count').textContent =
     `${DEMOS.length} entries — ${real} with a link and a claim, ${DEMOS.length - real} prose. `
@@ -301,7 +469,7 @@ document.getElementById('where').innerHTML =
     + ` · the data is <a href="${esc(docHref('frontend/modules/procgenDocs/demos.js'))}">`
     + 'frontend/modules/procgenDocs/demos.js</a>, and this page only renders it';
 document.getElementById('also').innerHTML =
-    'the seventeen narrative documents are <a href="docs.html">rendered here</a>'
+    'the narrative documents are <a href="docs.html">rendered here</a>'
     + ' · the words below are defined in <a href="glossary.html">the procgen glossary</a>'
     + ' — every entry\'s <b>TERMS</b> line links straight into it'
     + ' · every URL parameter, template and refusal name they use is in '
@@ -324,6 +492,12 @@ window.__procgenDemosPage = Object.freeze({
     links: Object.freeze(rendered.flatMap((el) => [...el.querySelectorAll('.open a')].map((a) => a.href))),
     ready: true,
 });
+
+/* ⛓ LAST, so a deep link's open-and-scroll happens on a page that is fully
+   rendered — and AFTER the readout, which is about what was RENDERED and must
+   not depend on which entry a fragment happened to expand. */
+openTarget();
+syncHere();
 </script>
 </body>
 </html>

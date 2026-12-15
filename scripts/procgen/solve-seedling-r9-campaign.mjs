@@ -5,6 +5,8 @@
  * currently ends at, driven by the live solver, each segment booting its
  * predecessor's MEASURED LATCH. ⚖ Ruling 11 (user, 2026-08-20), R9 slice 6.
  *
+ * @ci-box the user moved the `solve-seedling-*` chain `--check`s off push (⚖ 2026-10-21): the box answers this row (`node scripts/procgen/standing-values.mjs --write --key=<its key>`), and CI runs no arm for it.
+ *
  * ── WHAT THIS IS ─────────────────────────────────────────────────────────
  *
  * ⚖ *"As we work our way through Seedling, I'll want to construct a sequence
@@ -87,7 +89,7 @@
  *
  * Then record (the game is the only oracle) — ⛔ ALWAYS `--only=`, and ⛔ NOT
  * `r8-solve-1..4`, which this chain promoted and did not re-author:
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r8-solve-5,r8-solve-6,r8-solve-7,r8-solve-8,r8-solve-9,\
  * r8-solve-10,r9-solve-11,r9-solve-3,r9-solve-2,r9-solve-0,r9-solve-13,\
  * r9-solve-14
@@ -95,8 +97,7 @@
 
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { committedTick0, tick0ParseFields, despawnField, tick0Field }
     from './tick0Carry.js';
@@ -137,6 +138,8 @@ if (DASH_NOTE) console.error(DASH_NOTE);
 import { CAMPAIGN_SEGMENTS, CAMPAIGN_RNG_SPLIT } from
     '../../frontend/modules/seedlingDemo/campaignChain.js';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { driverChannel } from './seedlingDriver.js';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
@@ -204,21 +207,38 @@ const {
 /** ⛓ ONE spelling of "what does this tape hold at tick k" — the format's own. */
 const heldAt = (tape, k) => heldKeysAt(tape, k);
 const { createLevelRun } = await import(join(MODULE, 'levelRun.js'));
+const { CONTACT_FIDELITY } = await import(join(MODULE, 'contactFidelity.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
 const { solveSegment } = await import(join(MODULE, 'solverBot.js'));
 const { buildTape } = await import(join(MODULE, 'botDriverV1.js'));
-const { ROLES } = await import(join(MODULE, 'levelWorld.js'));
+const { ROLES, buildLevelWorld } = await import(join(MODULE, 'levelWorld.js'));
 const { segmentBootFromLatch, seamLatchFindings } =
     await import(join(MODULE, 'r7Acceptance.js'));
 const { twoPassSolve } = await import(join(MODULE, 'twoPassSolve.js'));
 const { declaredSeamTimeAfter } = await import(join(MODULE, 'gameClock.js'));
 
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+/**
+ * ⛓ R9 SLICE L16 — the page is the one `SEEDLING_PORT` serves (the
+ * differential's own spelling), so a worktree's growth drives ITS tree and not
+ * whatever answers on :8000 (`--grow`'s own law: a browser stage entered from a
+ * second tree reports about the wrong subject).
+ */
+const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
+const PAGE_URL = `http://localhost:${PAGE_PORT}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const WIN_SCRATCH_WSL = '/mnt/c/playwright';
-const WIN_SCRATCH_DOS = 'C:\\playwright';
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
+/**
+ * ⛓⛓ R9 SLICE L16 (kickoff §59.4 D5) — THE LATCH IS DRIVEN HEADLESS BY DEFAULT.
+ * The 2026-09-12 ruling made headless logic-only the default channel and H2
+ * gave every `seedling-*-win.py` driver one switch for it (`seedlingDriver
+ * .driverChannel`); this producer still spelled the Windows launcher inline.
+ * `--win` keeps the real-GPU arm. ⛔ THE CACHE IS UNCHANGED — keyed on the bytes
+ * the game is handed and machine-global — because a latch is a pure function
+ * of those bytes, not of the channel that measured it.
+ */
+const WIN = process.argv.includes('--win');
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -250,31 +270,33 @@ function latchOf(label, tapeObj) {
             + 'unchanged, and a latch is a pure function of them)');
         return JSON.parse(readFileSync(cached, 'utf8'));
     }
-    writeFileSync(join(WIN_SCRATCH_WSL, 'seedling-bot-replay-win.py'),
-        readFileSync(WIN_DRIVER));
-    const outWsl = join(WIN_SCRATCH_WSL, `stream-${label}.json`);
-    writeFileSync(join(WIN_SCRATCH_WSL, `tape-${label}.json`),
-        JSON.stringify(gameVisibleTape(parseTape(tapeObj))));
-    try { unlinkSync(outWsl); } catch { /* first run */ }
+    const channel = driverChannel({ win: WIN, winPy: WIN_PY, driver: WIN_DRIVER,
+        chromiumArgs: HEADLESS_LOGIC_ONLY_ARGS });
+    channel.write(`tape-${label}.json`, JSON.stringify(gameVisibleTape(parseTape(tapeObj))));
+    channel.clear(`stream-${label}.json`);
     const t0 = Date.now();
     let out;
     try {
-        out = execFileSync(WIN_PY, [
-            '-3.12', `${WIN_SCRATCH_DOS}\\seedling-bot-replay-win.py`,
+        out = channel.run([
             '--url', PAGE_URL,
-            '--tape', `${WIN_SCRATCH_DOS}\\tape-${label}.json`,
-            '--out', `${WIN_SCRATCH_DOS}\\stream-${label}.json`,
+            '--tape', channel.path(`tape-${label}.json`),
+            '--out', channel.path(`stream-${label}.json`),
             '--deadline-sec', String(Math.ceil(tapeObj.tick_count * 1.5) + 180),
-        ], { cwd: WIN_SCRATCH_WSL, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        ], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
         const said = [e.stdout, e.stderr].filter(Boolean).join('\n').trim();
+        channel.close({ keep: true });
         throw new Error(`${e.message}${said ? `\n${said}` : ''}`);
     }
     out.replace(/\r/g, '').split('\n')
         .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
         .forEach((l) => console.log(`    ${l}`));
-    if (!existsSync(outWsl)) throw new Error(`windows driver wrote no stream for ${label}`);
-    const got = JSON.parse(readFileSync(outWsl, 'utf8'));
+    if (!existsSync(channel.local(`stream-${label}.json`))) {
+        channel.close({ keep: true });
+        throw new Error(`the ${channel.name} driver wrote no stream for ${label}`);
+    }
+    const got = JSON.parse(channel.read(`stream-${label}.json`));
+    channel.close();
     // ⛔ THE DURATION IS A WALL CLOCK, SO IT IS NOT PRINTED UNDER `--check`.
     // ⚖ Ruling 8 publishes a producer's `--check` stdout md5 as a byte-inertia
     // fingerprint, and R9 slice 9 caught this line moving one of them with
@@ -344,6 +366,79 @@ const collect = (level, type) => ({ kind: 'collect-placement', placement: placem
 const reach = (level, to) => ({ kind: 'reach-exit', exit: exitTo(level, to) });
 
 /**
+ * ⛓⛓ SWIM U13 — **THE PIT TO A NAMED LEVEL, FROM THE MODEL.** A pit is floor,
+ * not an entity with a `to`: where it lands is the level's `control` block
+ * (`world.fallthrough`, the run's own `fallDestination` input). So the goal is
+ * the room's pit tile when that block names `to`, and a room with more than one
+ * pit tile REFUSES as ambiguous rather than having one picked for it — the same
+ * law as `exitTo`. (The route survey's `pitEdgeFor` reaches the same tile by
+ * the AP export's `out_pit_*` exit; L12 has one pit tile, (36,43).)
+ */
+const pitTo = (level, to) => {
+    const world = buildLevelWorld(levelSource(level));
+    if (world.fallthrough?.level !== to) {
+        throw new Error(`L${level}'s control block falls to `
+            + `${world.fallthrough ? `L${world.fallthrough.level}` : 'nothing'}, not L${to}; `
+            + 'a reach-pit toward L' + `${to} has no pit to aim at`);
+    }
+    const pits = world.pitTiles ?? [];
+    if (pits.length !== 1) {
+        throw new Error(`L${level} has ${pits.length} pit tiles falling to L${to}; the goal `
+            + 'would be ambiguous');
+    }
+    const [p] = pits;
+    return { tx: p.tx, ty: p.ty, x: p.rect.x, y: p.rect.y };
+};
+const reachPit = (level, to) => ({ kind: 'reach-pit', pit: pitTo(level, to) });
+
+/**
+ * ⛓⛓ SWIM U13 — **AN ENCOUNTER THAT DROPS `item`, FROM THE ATLASES.** The
+ * location is the sphere order's row for that item IN THIS LEVEL, and `at` is
+ * that location's tile in the playthrough atlas (the route survey's
+ * `encounterCoords`). `then` is the control block's: a level with a
+ * fallthrough is left by its pit after the drop. The solver owns HOW the
+ * encounter is fought (`ENCOUNTER_EXECUTORS`); this names WHICH.
+ */
+const ATLASES = join(REPO, 'frontend', 'modules', 'flashPanel', 'atlases');
+const encounter = (level, item) => {
+    const spheres = JSON.parse(readFileSync(join(ATLASES, 'seedling-sphere-order.json'), 'utf8'));
+    const rows = spheres.order.filter((o) => o.item === item && o.level === level);
+    if (rows.length !== 1) {
+        throw new Error(`the sphere order has ${rows.length} rows dropping '${item}' in `
+            + `L${level}; the encounter would be ambiguous`);
+    }
+    const pt = JSON.parse(readFileSync(join(ATLASES, 'seedling-playthrough.json'), 'utf8'));
+    const loc = (pt.regions.find((r) => r.map_ref === level)?.locations ?? [])
+        .find((l) => l.name === rows[0].location);
+    if (!loc) throw new Error(`L${level}: the playthrough atlas has no location '${rows[0].location}'`);
+    const world = buildLevelWorld(levelSource(level));
+    /**
+     * ⛓ fidelity APFLIP D6 (`CONTACT_FIDELITY.apReportBosses`, ON at the R7 merge): R4's drop REPORTS its location and
+     * grants nothing (`Fire.as:49-55` @ccdf189776; the slot's item is an ordinary AP item, received from the server). So an encounter
+     * whose drop IS the Fire cannot burn the arena's exit with it: the segment ends in the room after the collect.
+     */
+    const burnsWithItsOwnDrop = CONTACT_FIDELITY.apReportBosses === true && item === 'Fire';
+    return {
+        kind: 'encounter',
+        at: { x: loc.tile[0] * pt.tile_space.tile_size, y: loc.tile[1] * pt.tile_space.tile_size },
+        drop: { item },
+        then: world.fallthrough && !burnsWithItsOwnDrop ? 'reach-pit' : null,
+    };
+};
+/**
+ * ⛓ SWIM U13 — the room a TERMINAL segment's walk ends in. It crosses nothing,
+ * unless its goal is an encounter whose `then` falls the arena's pit: that one
+ * crossing is the encounter's own, into the level the control block names.
+ */
+const terminalEndLevel = (seg) => {
+    const g = seg.goals[seg.goals.length - 1];
+    if (g?.kind === 'encounter' && g.then === 'reach-pit') {
+        return buildLevelWorld(levelSource(seg.level)).fallthrough.level;
+    }
+    return seg.level;
+};
+
+/**
  * ⛔⛔ THE SEGMENT LIST IS NOT DECLARED HERE ANY MORE — ⚖ ruling 38 item (1),
  * R9 slice 12d. It lives in `frontend/modules/seedlingDemo/campaignChain.js`,
  * the ONE declaration every consumer derives from, and this file's `SEGMENTS`
@@ -362,11 +457,21 @@ const reach = (level, to) => ({ kind: 'reach-exit', exit: exitTo(level, to) });
  * from the sphere order independently, and its rows are compared against
  * these below.
  */
+/**
+ * ⛓ R9 SLICE L18b — A TERMINAL SEGMENT (`to: null`, the route's last step)
+ * gets NO `reach-exit`: the route ends in that room (`route.steps[].crossesTo`
+ * is null at the shield), so its goals are its `collects` alone.
+ */
+/**
+ * ⛓ SWIM U13 — `encounter` is the room's goal after its `collects` (L32's Bob
+ * Boss), and `exit: 'pit'` turns the crossing toward `to` into `reach-pit`.
+ */
 const SEGMENTS = CAMPAIGN_SEGMENTS.map((s) => Object.freeze({
     ...s,
     goals: [
         ...(s.collects ?? []).map((type) => collect(s.level, type)),
-        reach(s.level, s.to),
+        ...(s.encounter ? [encounter(s.level, s.encounter)] : []),
+        ...(s.to === null ? [] : [s.exit === 'pit' ? reachPit(s.level, s.to) : reach(s.level, s.to)]),
     ],
 }));
 
@@ -436,11 +541,36 @@ const runFrom = (boot, state) => createLevelRun({
 });
 
 /** The per-segment claims every walk on this chain owes. */
-function claimArrival(name, run, to) {
+function claimArrival(name, run, to, seg = null) {
     const hits = run.playerHits.length;
     const deaths = run.playerDeaths.length;
     check(`${name}: ZERO hits and ZERO deaths`, hits === 0 && deaths === 0,
         `hits ${hits}, deaths ${deaths}`);
+    /**
+     * ⛓ R9 SLICE L18b — THE TERMINAL SEGMENT CLAIMS NO ARRIVAL. It ends the
+     * route inside its own room: it must cross NOTHING (a transition would be
+     * a walk past the route's end) and must END holding what it collects —
+     * the goal list is the collects alone, and `solveSegment` refuses a goal
+     * it did not meet, so the row below restates that as the chain's claim.
+     */
+    if (to === null) {
+        /**
+         * ⛓ SWIM U13 — unless its encounter falls the arena's pit, which is
+         * then its ONE crossing, into the control block's level.
+         */
+        const end = terminalEndLevel(seg);
+        check(end === seg?.level
+            ? `${name}: a TERMINAL segment crosses NOTHING — it ends the route in L${seg?.level}`
+            : `${name}: a TERMINAL segment crosses only its encounter's pit — it ends the `
+                + `route in L${seg?.level} and falls to L${end}`,
+        end === seg?.level
+            ? run.transitions.length === 0 && run.level === seg?.level
+            : run.transitions.length === 1 && run.transitions[0].to_level === end
+                && run.level === end,
+        JSON.stringify(run.transitions.map((x) => `${x.t}:L${x.to_level}`))
+                + ` · ends in L${run.level}`);
+        return null;
+    }
     const t = run.transitions[run.transitions.length - 1];
     check(`${name}: ends at the L${to} ARRIVAL (§3.5)`, Boolean(t) && t.to_level === to,
         JSON.stringify(run.transitions.map((x) => `${x.t}:L${x.to_level}`)));
@@ -473,6 +603,12 @@ function claimArrival(name, run, to) {
  * (`solve-seedling-r8-tail.mjs --game`), never a guess. ⛔ It is not a model
  * substitution: the number is the GAME's, and the guard is the statement that
  * it is still the same measurement.
+ *
+ * ⛓ fidelity F5: L8 no longer asks it. F4 taught the model `SandTrap`'s arrow
+ * death (`STATIC_ARROW_DEATH`, game-witnessed by `f4-l8-sandtraps`), so the
+ * re-solve of `r8-solve-8` raises no pending declaration for `{8,0}`/`{8,1}`
+ * and the run's own `removed()` writes both tags (t248/t648, the game's).
+ * The oracle stays for any game-sourced row a future window owns.
  */
 function makeRebasedOracle(owners) {
     return async ({ perTick, pending, name }) => {
@@ -601,7 +737,14 @@ for (let i = 0; i < SEGMENTS.length; i += 1) {
     if (CHECK) {
         const committed = parseTape(JSON.parse(
             readFileSync(join(TAPES, `${seg.name}.json`), 'utf8')));
-        carried = { boot: committed.boot, state: stateOf(committed) };
+        /**
+         * ⛓ SWIM U15 — a committed tape's `equips` are ITS OWN slot selections
+         * (`out.equips`, re-derived by this very solve and appended below):
+         * the latch carries no `equips` block (`segmentBootFromLatch`), so the
+         * boot's are empty. Carrying the committed ones in would declare r9-
+         * solve-32's t840 equip twice.
+         */
+        carried = { boot: committed.boot, state: { ...stateOf(committed), equips: [] } };
     }
     const { boot, state } = carried;
     let run = runFrom(boot, state);
@@ -613,8 +756,19 @@ for (let i = 0; i < SEGMENTS.length; i += 1) {
      * row at all and `solveSegment` is the whole answer.
      */
     const committedPath = join(TAPES, `${seg.name}.json`);
-    const needsTwoPass = existsSync(committedPath)
-        && (parseTape(JSON.parse(readFileSync(committedPath, 'utf8'))).persistence ?? [])
+    /**
+     * ⛓ R9 SLICE L16 — AND A SEGMENT WITH NO TAPE YET GOES THROUGH THE LOOP TOO.
+     * "Does this room owe a timed clear" was read off the COMMITTED tape, so a
+     * GROWN segment — which has none — was always solved single-pass, and a
+     * kill-lock room could never be grown: `r9-solve-18` (L18, a spinner
+     * kill lock) died on `undeclaredKillLock` where the survey, which drives
+     * the two-pass loop, had solved it. For a new room that question is exactly
+     * what the loop's discovery pass answers; a room owing nothing solves in
+     * its first pass. Committed segments keep the committed tape's answer, so
+     * `--check` is untouched.
+     */
+    const needsTwoPass = !existsSync(committedPath)
+        || (parseTape(JSON.parse(readFileSync(committedPath, 'utf8'))).persistence ?? [])
             .some((c) => c.at !== undefined);
     let out;
     let solvedPersistence = state.persistence;
@@ -639,20 +793,34 @@ for (let i = 0; i < SEGMENTS.length; i += 1) {
          * the very kill lock the loop just declared — `undeclaredKillLock`,
          * measured on the first launch of this path.
          */
-        run = runFrom(boot, { ...state, persistence: solvedPersistence });
+        /**
+         * ⛓⛓ SWIM U15 — **AND WITH THE SOLVER'S OWN SLOT SELECTIONS.** An
+         * encounter that collects an item equips its slot one tick after the
+         * flag (`out.equips`, U5's L32 Fire at t840), and the run applies a
+         * tape's `equips` at their ticks, as `Bot.as` does. The replay and the
+         * emitted tape dropped them, so step 30's replay never fired, never
+         * burned the tree and never fell (measured: "ends in L32", where the
+         * solving run fell to L30 at t976). The survey has carried them since
+         * U5 (`survey-seedling-route.mjs`); every committed segment's
+         * `out.equips` is empty, so its tape is byte-identical.
+         */
+        run = runFrom(boot, { ...state, persistence: solvedPersistence,
+            equips: [...(state.equips ?? []), ...(out.equips ?? [])] });
         for (const held of out.perTick) run.advance(held);
     } else {
         out = solveSegment({ run, goals: seg.goals, name: seg.name, boot,
             dashMode: DASH_MODE });
     }
-    claimArrival(seg.name, run, seg.to);
-    results.push({ seg, run, out, boot, state: { ...state, persistence: solvedPersistence },
+    claimArrival(seg.name, run, seg.to, seg);
+    const solvedEquips = [...(state.equips ?? []), ...(out.equips ?? [])];
+    results.push({ seg, run, out, boot,
+        state: { ...state, persistence: solvedPersistence, equips: solvedEquips },
         before, to: seg.to });
     if (!CHECK && !last) {
         const provisional = {
             game: 'seedling', name: seg.name, boot,
             noclip: false, noDamage: false, noHazards: [], grants: [],
-            persistence: solvedPersistence, equips: state.equips, pins: state.pins,
+            persistence: solvedPersistence, equips: solvedEquips, pins: state.pins,
             save: state.save, rng: state.rng, seam: state.seam,
             tick_count: out.perTick.length,
             inputs: buildTape(out.perTick, boot, seg.name,
@@ -726,7 +894,7 @@ check('⛓ every RECORDED segment\'s solved length is its committed tape\'s own'
 
 console.log(`\n## the chain: ${segSum} ticks over ${SEGMENTS.length} rooms`);
 SEGMENTS.forEach((s, i) => console.log(`   ${String(i + 1).padStart(2)} ${s.name.padEnd(13)} `
-    + `L${String(s.level).padEnd(3)} -> L${String(s.to).padEnd(3)} ${String(segTicks[i]).padStart(5)} t`));
+    + `L${String(s.level).padEnd(3)} -> ${(s.to === null ? 'END' : `L${s.to}`).padEnd(4)} ${String(segTicks[i]).padStart(5)} t`));
 const cuts = segTicks.slice(0, -1).map(((run) => (n) => { run += n; return run; })(0));
 console.log(`## PLAYTHROUGH_CHAINS.r9-campaign: cuts [${cuts.join(', ')}], `
     + `endsAt ${segSum}`);
@@ -761,15 +929,26 @@ console.log(`## PLAYTHROUGH_CHAINS.r9-campaign: cuts [${cuts.join(', ')}], `
             const t = parseTape(here.promotedRaw);
             for (let k = 0; k < t.tick_count; k += 1) run.advance(heldAt(t, k));
         }
+        /**
+         * ⛓ SWIM U14 — THE SUCCESSOR'S CLOCK IS READ AT THE ARRIVAL'S
+         * `Game.begin()`, NOT AT THE TAPE'S LAST TICK. The two are the same
+         * tick for a door (the walk ends on its arrival), and they part for a
+         * PIT: `r9-solve-12` crosses at t2339 and walks on 80 ticks to a calm
+         * landing, while its latch's `beginEntry` (`begin.tick` 2339, `save.time`
+         * 15371) is what `segmentBootFromLatch` boots `r9-solve-21` from. So the
+         * oracle adds the arrival tick — the last transition's `t` — which is
+         * `tick_count` on every door seam the chain held before.
+         */
+        const arrivalTick = run.transitions.at(-1)?.t ?? here.out.perTick.length;
         const predicted = declaredSeamTimeAfter({
             declaredTime: declared,
             deadFramesOwed: run.deadFramesOwed,
-            tickCount: here.out.perTick.length,
+            tickCount: arrivalTick,
         });
         check(`⛓ the free oracle: ${next.seg.name} declares seam.time ${wants}`,
             predicted === wants,
             `${declared} + ${run.deadFramesOwed} − LOAD_FADE_FRAMES + `
-            + `${here.out.perTick.length} = ${predicted}`);
+            + `${arrivalTick} = ${predicted}`);
         rows.push(`${next.seg.name}=${wants}`);
     }
     console.log(`## the clock column: ${rows.join(' ')}`);

@@ -22,6 +22,9 @@
  *
  *   1. `moveTypes = ["Spear"]` is never consulted on the player's path.
  *      A SWORD slash pushes a `PushableBlockSpear` too.
+ *      ⛔ HALF WRONG, GAME-MEASURED (seedling fidelity PUSHBLOCK): the arm IS
+ *      reached, but its vector is `spearDirection`, which a sword slash leaves
+ *      at -1 — so the block does not move. See `PUSH_SPEAR_DIRECTION`.
  *   2. The block moves ONE TILE IN THE PLAYER'S FACING DIRECTION, not
  *      "away from the hit point": `tile = getPos() - p * 16` with
  *      `p = (int(d%2==0)*(d-1), int(d%2==1)*(2-d))`, so the step is `-p`
@@ -80,6 +83,8 @@
  * the model's silence as a claim.
  */
 
+import { PROFILE } from './seedlingProfile.js';
+
 export class PushableError extends Error {
     constructor(message) {
         super(message);
@@ -87,14 +92,22 @@ export class PushableError extends Error {
     }
 }
 
-/** `Scenery/Tile.w` / `Tile.h`. */
-export const TILE = 16;
+/**
+ * `Scenery/Tile.w` / `Tile.h` — the pitch every OEL coordinate is in.
+ *
+ * ⛓ NOT imported from `levelWorld.TILE_SIZE` (maze-lab arms F-a / plan §17.1 F9),
+ * and the reason is measured, not stylistic: this module has NO imports at all (1 file, 34,444 B), and
+ * a `levelWorld` import would make its static closure 10 files / 787,419 B
+ * (measured at `8a1eb6b1a`) to share one integer. The three files that kept the
+ * literal are the three where it is not free; the other eleven import it.
+ */
+export const TILE = PROFILE.tile;
 
 /** `PushableBlockFire.moveSpeed` — px per tick, per axis. */
-export const PUSHABLE_SPEED = 0.5;
+export const PUSHABLE_SPEED = PROFILE.pushableSpeed;
 
 /** `Mobile.DEFAULT_FRICTION`, which `input()` overwrites — see `friction`. */
-export const PUSHABLE_FRICTION = 0.25;
+export const PUSHABLE_FRICTION = PROFILE.pushableFriction;
 
 /**
  * Ticks a block takes to cross one tile: 16 px at 0.5 px/tick.
@@ -114,13 +127,13 @@ export const TICKS_PER_TILE = TILE / PUSHABLE_SPEED;
 export const DESTROYING_TILE_TYPES = Object.freeze({ 1: 'water', 17: 'lava', 6: 'pit' });
 
 /** `Mobile.death()` — `(graphic as Image).alpha -= 0.1` per frame. */
-export const ALPHA_FADE = 0.1;
+export const ALPHA_FADE = PROFILE.alphaFade;
 
 /** Facing directions, as `Player.direction` numbers them. */
-const RIGHT = 0;
-const UP = 1;
-const LEFT = 2;
-const DOWN = 3;
+const RIGHT = PROFILE.right;
+const UP = PROFILE.up;
+const LEFT = PROFILE.left;
+const DOWN = PROFILE.down;
 
 /**
  * `spearDirection` -> the tile step the block takes.
@@ -263,6 +276,83 @@ export function hitPushable(block, direction) {
 }
 
 /**
+ * ⛓⛓⛓ SEEDLING FIDELITY PUSHBLOCK (wave 11) — **THE SPEAR ARM READS
+ * `spearDirection`, AND A SWORD SLASH LEAVES IT AT -1.**
+ *
+ * R4 §8.10 (and this file's header, item 1) read "a SWORD slash pushes a
+ * `PushableBlockSpear` too" off `genericHit`'s ORDER. The order is right; the
+ * vector is not the facing. `Player.as:1123` builds `p` from `spearDirection`,
+ * and `set spearing` writes `spearDirection = -1` FIRST on every call
+ * (`Player.as:814`), setting it to `direction` only on a thrust that starts
+ * (`:820`); the one other writer is a GHOST-sword slash (`:921`). So during a
+ * plain sword slash `spearDirection` is -1, `-1 % 2` is -1 in AS3, both
+ * components of `p` are 0, and the relative arm sets `tile` to the block's OWN
+ * centre: the hit lands and the block stays.
+ *
+ * ⛔ GAME-MEASURED, not read: `probe-seedling-pushblock-weapon.mjs` — L65's
+ * block, one press facing W from R4's own stance: SPEAR Δx 15.95 on the game
+ * and the model (0.000 px apart); SWORD Δx **0.00 on the game, 15.95 on the
+ * old model**. Every R4 recording pressed with the spear, which is why the
+ * sword half of the claim was never seen.
+ *
+ * The switch is the model change (ON = the game's reading). The node
+ * measuring hook: `SEEDLING_PUSH_SPEAR_DIRECTION=0` turns it OFF for a process.
+ */
+export const PUSH_SPEAR_DIRECTION = { enabled: true };
+export const PUSH_SPEAR_DIRECTION_DEFAULT = true;
+
+const pushSpearEnv = globalThis.process?.env?.SEEDLING_PUSH_SPEAR_DIRECTION;
+if (pushSpearEnv !== undefined && pushSpearEnv !== '') {
+    PUSH_SPEAR_DIRECTION.enabled = pushSpearEnv === '1' || pushSpearEnv === 'on'
+        || pushSpearEnv === 'true';
+}
+
+/** Run `fn` with the switch set to `on`, restoring it after. */
+export function withPushSpearDirection(on, fn) {
+    const was = PUSH_SPEAR_DIRECTION.enabled;
+    PUSH_SPEAR_DIRECTION.enabled = on;
+    try {
+        return fn();
+    } finally {
+        PUSH_SPEAR_DIRECTION.enabled = was;
+    }
+}
+
+/**
+ * `Player.spearDirection` at the moment a press's hit test reaches a block:
+ * the facing for a SPEAR thrust (`set spearing`) and for a GHOST-sword slash
+ * (`slash()`'s `if (hasGhostSword) spearDirection = direction`), and -1 for a
+ * plain sword slash. With the switch OFF, the pre-slice reading (the facing).
+ */
+export function spearDirectionFor(weapon, direction) {
+    assertDirection(direction, 'spearDirectionFor');
+    if (!PUSH_SPEAR_DIRECTION.enabled) return direction;
+    return weapon === 'spear' || weapon === 'ghostsword' ? direction : -1;
+}
+
+/**
+ * `genericHit`'s Spear arm for the weapon that pressed: `hitPushable` along
+ * `spearDirectionFor(weapon, direction)`, and for `spearDirection == -1` the
+ * relative arm with `p = (0, 0)` — `tile` is re-set to the block's own centre
+ * (the block was at rest, so it already pointed there) and nothing moves.
+ */
+export function hitPushableByWeapon(block, weapon, direction) {
+    const sd = spearDirectionFor(weapon, direction);
+    if (sd >= 0) return hitPushable(block, sd);
+    if (block.removed) return { block, moved: false, why: 'the block has been removed' };
+    if (block.vx !== 0 || block.vy !== 0) {
+        return { block, moved: false, why: 'the block is already moving (`v.length > 0`)' };
+    }
+    const here = getPos(block.x, block.y);
+    return {
+        block: { ...block, target: { x: here.x, y: here.y } },
+        moved: false,
+        why: `a ${weapon} slash leaves \`spearDirection\` at -1, so \`p\` is (0, 0) and the `
+            + 'relative arm targets the block\'s own centre (`Player.as:814`, `:1123`)',
+    };
+}
+
+/**
  * `moveTypes` per AS3 CLASS — the list `hit()`'s ABSOLUTE arm tests `t`
  * against.
  *
@@ -286,7 +376,7 @@ export const MOVE_TYPES_BY_CLASS = Object.freeze({
 });
 
 /** `PushableBlockFire.hit`'s `const bothRange` — the diagonal band's width. */
-export const BOTH_RANGE = 0.1;
+export const BOTH_RANGE = PROFILE.bothRange;
 
 /**
  * ⛓ `genericHit`'s ABSOLUTE arm — the one a FIRE attack takes, and the one

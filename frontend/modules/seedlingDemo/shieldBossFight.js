@@ -3,7 +3,7 @@
  * OWN KEY, AND A WINDOW YOU OPEN BY STANDING STILL.
  *
  * Region-atlas Phase 8, subtractive ladder rung R6, slice 5. Brief:
- * `NewDocs/plans/seedling-bot-r6-opus-kickoff.md` §4.5, with §2.4 amended by
+ * the R6 kickoff §4.5, with §2.4 amended by
  * §8.14 (the measured rects and the ungated band counter) and §8.2 (the anim
  * table, derived at the clamped `FP.elapsed = 0.0333`). Source:
  * `Enemies/ShieldBoss.as`, `Enemies/Enemy.as`, `Mobile.as`, `Player.as`,
@@ -96,6 +96,7 @@ import { rect } from './levelWorld.js';
 import {
     MOBILE_DEATH_FADE, createEnemyDamage, enemyHit, mobileDeath,
 } from './enemyDamage.js';
+import { PROFILE } from './seedlingProfile.js';
 
 export class ShieldBossError extends Error {
     constructor(message) { super(message); this.name = 'ShieldBossError'; }
@@ -103,7 +104,7 @@ export class ShieldBossError extends Error {
 const fail = (m) => { throw new ShieldBossError(m); };
 
 /** `Engine.as:270` — `MAX_ELAPSED`, the decimal literal, not `1/30`. */
-export const FP_ELAPSED_CLAMPED = 0.0333;
+export const FP_ELAPSED_CLAMPED = PROFILE.fpElapsedClamped;
 
 /**
  * `Spritemap.update`, simulated at double precision.

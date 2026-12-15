@@ -13,9 +13,9 @@
  * `combat.assertDamageFamilyCovered` requires this list and those tables to
  * agree, and every disagreement is a missing row or a declared exclusion.
  *
- * Regenerate + verify:
- *   node scripts/procgen/extract-seedling-damage-sites.mjs --source ~/CC/seedling
- *   node scripts/procgen/extract-seedling-damage-sites.mjs --source ~/CC/seedling --check
+ * Regenerate + verify (from the vendor/seedling submodule):
+ *   node scripts/procgen/extract-seedling-damage-sites.mjs
+ *   node scripts/procgen/extract-seedling-damage-sites.mjs --check
  *
  * `net/flashpunk` (the runtime's own move sweep) and `Player.as` (the
  * player's own body — lava, drowning, the fall) are declared exclusions, not
@@ -47,7 +47,7 @@ export const DAMAGE_SITES = Object.freeze({
     ],
     BossTotem: [
         { kind: 'move', file: 'Enemies/BossTotem.as', line: 284 },
-        { kind: 'hit', file: 'Enemies/BossTotem.as', line: 486 },
+        { kind: 'hit', file: 'Enemies/BossTotem.as', line: 490 },
     ],
     BossTotemShot: [
         { kind: 'hit', file: 'Projectiles/BossTotemShot.as', line: 56 },
@@ -65,14 +65,14 @@ export const DAMAGE_SITES = Object.freeze({
         { kind: 'move', file: 'Scenery/FallRock.as', line: 59 },
     ],
     FallRockLarge: [
-        { kind: 'move', file: 'Scenery/FallRockLarge.as', line: 67 },
+        { kind: 'move', file: 'Scenery/FallRockLarge.as', line: 68 },
     ],
     Flyer: [
         { kind: 'hit', file: 'Enemies/Flyer.as', line: 68 },
     ],
     Game: [
-        { kind: 'move', file: 'Game.as', line: 2025 },
-        { kind: 'move', file: 'Game.as', line: 2026 },
+        { kind: 'move', file: 'Game.as', line: 2235 },
+        { kind: 'move', file: 'Game.as', line: 2236 },
     ],
     Grenade: [
         { kind: 'hit', file: 'Enemies/Grenade.as', line: 133 },
@@ -109,7 +109,7 @@ export const DAMAGE_SITES = Object.freeze({
         { kind: 'hit', file: 'Scenery/RockFall.as', line: 73 },
     ],
     ShieldBoss: [
-        { kind: 'hit', file: 'Enemies/ShieldBoss.as', line: 110 },
+        { kind: 'hit', file: 'Enemies/ShieldBoss.as', line: 112 },
     ],
     ShieldLock: [
         { kind: 'move', file: 'Puzzlements/ShieldLock.as', line: 35 },

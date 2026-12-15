@@ -3,7 +3,7 @@
  * arithmetic of a kill-lock.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 0. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §2.3/§2.4/§2.5.
+ * the R5 kickoff §2.3/§2.4/§2.5.
  *
  * R5 retires `noDamage`, and that un-guards more than "the enemies". Every
  * table here answers one of the three questions the rung actually asks:
@@ -52,11 +52,14 @@
  * - **An enemy in its i-frames cannot contact-damage.** `Enemy.hitPlayer`
  *   gates on `hitsTimer <= 0`, so a hit buys 30 ticks of contact safety
  *   from THAT enemy as well as blocking the next hit.
- * - **`hitByDarkStuff` retires an enemy's i-frames permanently.**
- *   `Enemy.hit`'s gate is `(hitsTimer <= 0 || hitByDarkStuff)`, and
- *   `hitByDarkStuff` is set by a `"Shield"` or `"Suit"` hit — the darksuit
- *   retaliation inside `Player.hit`. An enemy that has touched a
- *   suit-wearing player takes every subsequent press.
+ * - **`hitByDarkStuff` lets the NEXT damaging hit through a live i-frame.**
+ *   `Enemy.hit`'s gate is `(hitsTimer <= 0 || hitByDarkStuff)`, and every
+ *   damaging hit REASSIGNS the latch — `hitByDarkStuff = (t == "Shield" ||
+ *   t == "Suit")` (`enemyDamage.js`) — so a `"Shield"`/`"Suit"` hit (the
+ *   dark shield's bump, the dark suit's retaliation inside `Player.hit`)
+ *   sets it and the next sword or spear hit clears it. ⛔ NOT permanent:
+ *   this header once said so; swim R1 measured the game reading it false
+ *   after a sword hit (`r1-dark-shield-spinner` t6, U11's bob at t20).
  *
  * ── THE SECOND DAMAGE FAMILY ──────────────────────────────────────────
  *
@@ -95,6 +98,11 @@
  * DAMAGE, which is all the envelope needs, but "frozen" is the wrong word
  * for it and the i-frame timer does not run down out there either.
  */
+
+import { PROFILE } from './seedlingProfile.js';
+import { defineRecord } from './entityRecords.js';
+import { TILE_TYPE_IDS } from '../flashPanel/seedlingSemantics.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 /**
  * The `Game.totalEnemies()` sum, VERBATIM and in source order
@@ -156,7 +164,21 @@ export const TOTAL_ENEMIES_OMISSIONS = Object.freeze({
  * `sideWrite`— the persistence flag its `removed()` writes, if any. A kill
  *              that writes a flag is a LEDGER entry (§3.5).
  */
-export const ENEMY_CLASSES = Object.freeze({
+/**
+ * ⛓ U7-swim: `Puncher.as:22` — `runRange`, the distance under which the
+ * puncher chases. `ENEMY_CLASSES.puncher.aggro.range` reads it, and so does
+ * `chasers.chaseImpulse` through that row — one spelling.
+ */
+export const PUNCHER_RUN_RANGE = PROFILE.puncherRunRange;
+
+/**
+ * ⛓ U7-swim: `Puncher.as:23` — `attackRange`, the distance at which it
+ * DECIDES to punch (`:111`). Not the punch's reach: that is the `r = 8` box
+ * off the body edge (`chasers.PUNCHER_PUNCH_REACH`).
+ */
+export const PUNCHER_ATTACK_RANGE = PROFILE.puncherAttackRange;
+
+export const ENEMY_CLASSES = defineRecord('enemyClasses', {
     bob: {
         ctor: { dx: 8, dy: 8, src: 'Bob.as:33 `super(_x + Tile.w/2, _y + Tile.h/2)`' },
         as3: 'Bob', kill: { hits: 3 }, aggro: { kind: 'chase', range: 80 },
@@ -194,7 +216,7 @@ export const ENEMY_CLASSES = Object.freeze({
         // `collidePoint("Tile", x, y).t = 17` — the tile under its CENTRE
         // becomes LAVA for the rest of the visit — before playing "die",
         // whose own `endAnim` arm removes it.
-        navMeshEdit: { becomes: 17, where: 'the tile under its centre', src: 'Enemies/Bulb.as:71-79' },
+        navMeshEdit: { becomes: TILE_TYPE_IDS.lava, where: 'the tile under its centre', src: 'Enemies/Bulb.as:71-79' },
     },
     lavarunner: {
         ctor: { dx: 8, dy: 8, src: 'LavaRunner.as `super(_x, _y)` → Bob adds Tile/2' },
@@ -225,13 +247,13 @@ export const ENEMY_CLASSES = Object.freeze({
     },
     puncher: {
         ctor: { dx: 8, dy: 8, src: 'Puncher.as `super(_x + Tile.w/2, _y + Tile.h/2)`' },
-        as3: 'Puncher', kill: { hits: 3 }, aggro: { kind: 'chase', range: 80 },
+        as3: 'Puncher', kill: { hits: 3 }, aggro: { kind: 'chase', range: PUNCHER_RUN_RANGE },
         hitbox: { w: 12, h: 12, ox: 6, oy: 4 }, damage: 1, speed: 1,
         threatPad: 8, envelopeProof: true,
         threat: 'the punch box is `r = 8` deep off the body edge (Puncher.as:201); the 10 is its attackRange, the distance at which it decides to punch',
         terrain: { water: 'dies', lava: 'dies', pit: 'falls' },
         offScreen: false, sideWrite: null,
-        reach: { kind: 'punch', px: 10 },
+        reach: { kind: 'punch', px: PUNCHER_ATTACK_RANGE },
         src: 'Enemies/Puncher.as:22-24,46,50',
     },
     drill: {
@@ -525,7 +547,7 @@ export const ENEMY_CLASSES = Object.freeze({
         boss: 'R6 — an `Entity`, not an enemy; it SPAWNS LightBoss, which is counted',
         src: 'Enemies/LightBossController.as:106',
     },
-});
+}, { doc: ['src', 'why', 'threat', 'boss', 'where'], src: 'combat.js' });
 
 /**
  * The second damage family: `Puzzlements` that reach `Player.hit`, plus the
@@ -544,7 +566,7 @@ export const ENEMY_CLASSES = Object.freeze({
  *                  The value exists so the absence of a countdown is
  *                  DECLARED rather than implied by filing it `self`.
  */
-export const PUZZLEMENT_HAZARDS = Object.freeze({
+export const PUZZLEMENT_HAZARDS = defineRecord('puzzlementHazards', {
     spinningaxe: {
         ctor: { dx: 8, dy: 8, src: 'SpinningAxe.as:36 `super(_x + Tile.w/2, _y + Tile.h/2)`' },
         as3: 'SpinningAxe', timing: 'self', damage: 1,
@@ -646,14 +668,16 @@ export const PUZZLEMENT_HAZARDS = Object.freeze({
     pull: {
         ctor: { dx: 0, dy: 0, src: 'Pull `super(_x, _y)`' },
         as3: 'Pull', timing: 'self', damage: 0, displaces: true,
-        src: 'levelWorld ENTITY_CLASSES (priced as a proximity hazard since R1)',
-        why: 'adds force every tick to anything overlapping. Routed around '
-            + 'since R1; unchanged at R5.',
+        src: 'levelWorld ENTITY_CLASSES (a proximity hazard) + pull.js / levelRun.stepPullsNow (U12-swim)',
+        why: 'adds force every tick to anything overlapping — a direct x/y write ahead '
+            + 'of the player. STEPPED since U12-swim (witnessed by `u12-pull-carry` and '
+            + '`u12-pull-cross`): a reach-pit leg rides the currents that drain into its '
+            + 'pit, and every other leg still routes around them as avoid volumes.',
     },
-});
+}, { doc: ['src', 'why'], src: 'combat.js' });
 
 /** `Enemy.hitsTimerMax` — the i-frame window a hit buys (`Enemy.as:24`). */
-export const ENEMY_IFRAMES = 30;
+export const ENEMY_IFRAMES = PROFILE.enemyIframes;
 
 /**
  * ⛓ `Player.slashTimerMax` (`Player.as:119`) — the window inside which a
@@ -665,7 +689,7 @@ export const ENEMY_IFRAMES = 30;
  * other cross-cutting press constant (`ENEMY_IFRAMES`), so it is the one place
  * the number can be edited once.
  */
-export const SLASH_TIMER_MAX = 20;
+export const SLASH_TIMER_MAX = PROFILE.slashTimerMax;
 
 /**
  * ⛔⛔ R9 SLICE 12b, ⚖ ruling 36 — **THIS IS NO LONGER A FLOOR, AND IT NEVER
@@ -835,7 +859,7 @@ export const LOOKS_LIKE_COMBAT = new Set([
 ]);
 
 /** `Lock`'s kill-lock discriminator: `tSet == -1` (`Lock.as:109-115`). */
-export const KILL_LOCK_TSET = -1;
+export const KILL_LOCK_TSET = PROFILE.killLockTset;
 
 /**
  * The classes that inherit `Lock.update`'s kill arm.
@@ -1273,7 +1297,7 @@ export function plannerContactFree(body, onScreenVerdict) {
  * null for them), which is what keeps the totem out of this arm until
  * slice 4 wires its own.
  */
-export const CONTACT_STEPPED_FAMILIES = Object.freeze(['spinner', 'iceturret', 'bob']);
+export const CONTACT_STEPPED_FAMILIES = Object.freeze(['spinner', 'iceturret', 'bob', 'puncher', 'wallflyer', 'grenade', 'bobsoldier']);
 
 /**
  * ⛓⛓⛓ R8 SLICE 1 — WHICH `stepped` FAMILIES PRICE THEIR OWN CONTACT, AND
@@ -1322,8 +1346,23 @@ export const CONTACT_STEPPED_PRICED_BY = Object.freeze({
      * zero.
      */
     spinner: 'stepSpinnerContactsNow',
-    iceturret: null,
+    /**
+     * ⛓⛓⛓ SEEDLING FIDELITY PROXIMITY — the live body's `Enemy.hitPlayer` is
+     * billed at the stepped turret (`iceTurret.ICE_TURRET_CONTACT`, the
+     * `hitPlayer` arm of `stepIceTurret`). A turret does not move while alive and
+     * a corpse never bills, so the stepped box IS the census rect until it dies —
+     * the skip is for the corpse, which glides and is "Solid", not "Enemy".
+     */
+    iceturret: 'stepIceTurretsNow',
     bob: 'stepChasersNow',
+    // ⛓ U7-swim: the second bridged chaser, billed by the same stepper.
+    puncher: 'stepChasersNow',
+    // ⛓ R2-swim D1: `wallFlyer.js`, stepped and billed at its live position.
+    wallflyer: 'stepWallFlyersNow',
+    // ⛓ SEEDLING FIDELITY LADDER2: `placedGrenade.js` — no contact, one blast.
+    grenade: 'stepPlacedGrenadesNow',
+    // ⛓ fidelity-bobsoldier: the third bridged chaser — its body contact AND its sword, both in `stepChasersNow`.
+    bobsoldier: 'stepChasersNow',
 });
 
 /**
@@ -1339,14 +1378,35 @@ export const CONTACT_STEPPED_WHY = Object.freeze({
         + 'the clock cannot run (no `pins: ["dead_frames"]`, or a `cutscene[0]` boot) the '
         + 'slice-6 REFUSAL stands in: the union over all 45 phases, the 13 px disc. The '
         + 'census scan skips the placement, which is a cell the body leaves on tick one.',
-    iceturret: 'IceTurret is stepped (and its corpse glides), and nothing prices its '
-        + 'contact either — its threat on this rung is the BLAST, which has its own arm.',
+    iceturret: '⛓ SEEDLING FIDELITY PROXIMITY: IceTurret is stepped (its corpse glides) and '
+        + '`stepIceTurretsNow` bills the LIVE body\'s `Enemy.hitPlayer` — the 32x32 box, force 3, '
+        + 'damage 1, behind `hitsTimer <= 0` and `currentAnim != "dead"` (`IceTurret.as:127-133`). '
+        + 'The census scan skips it so the contact is not billed twice; the BLAST keeps its own arm.',
     bob: '⛓ R8 SLICE 1: `chasers.chaserStep` walks the body every tick and '
         + '`stepChasersNow` calls `applyPlayerHit` from `Enemy.update`\'s own tail, at the '
         + 'position THIS tick left. The census rect is the `.oel` placement and a chaser '
         + 'leaves it on the first tick the player is inside `runRange` 80 — so the census '
         + 'scan must skip the body, exactly as it skips a boss, or the same contact is '
         + 'billed twice from two different places.',
+    puncher: '⛓ U7-swim: bridged beside `bob` and billed by the same `stepChasersNow` at '
+        + 'the position this tick left. ⚠ Its own sweep carries `"Player"` '
+        + '(`Puncher.as:48`), so it stops against the player rather than walking into '
+        + 'them: the contact arm is reached when the PLAYER walks into the body.',
+    wallflyer: '⛓ R2-swim D1: `wallFlyer.stepWallFlyer` rests it on its wall, launches it at '
+        + '4 px/tick when the player crosses its `FP.screen.width` ray, and '
+        + '`stepWallFlyersNow` bills `Enemy.hitPlayer` at the position this tick left '
+        + '(force 3, `e = this`, so the dark suit retaliates — `knockback` is `v = -v`). '
+        + 'The census rect is the `.oel` cell, which a launched body has left.',
+    grenade: '⛓ SEEDLING FIDELITY LADDER2: `Grenade.update` never calls `super.update()`, so '
+        + '`Enemy.hitPlayer` never runs — a placed grenade has NO contact, and the census scan\'s '
+        + 'old `mover` verdict threw on a box the game never tests. `stepPlacedGrenadesNow` steps it '
+        + '(`placedGrenade.js`: dormant → armed inside 32 px → the fall → 60 → `"explode"`) and bills '
+        + 'its one arm, the 20 px blast at `(x, endY)`, force 2 — 154 updates after the arming '
+        + 'update, measured on the game (`probe-seedling-ladder2-phase.mjs`).',
+    bobsoldier: '⛓ fidelity-bobsoldier: bridged beside `bob` and walked by the same `stepChasersNow` at the position '
+        + 'this tick left. Two arms are billed there: `Enemy.hitPlayer`\'s 8x8 body (force 3, behind the body\'s own '
+        + '`hitsTimer` and `!destroy`) and `swordHitting`\'s `collideLine("Player", …)` from 8 to 16 px off the body '
+        + '(force `3 * damage`, NO enemy i-frame gate and NO `destroy` gate — a corpse swings through its fade).',
 });
 
 /**
@@ -1439,6 +1499,12 @@ export const CONTACT_BOSS_WHY = Object.freeze({
         + 'question for him at all: the one boss the shake band cannot make inactive.',
 });
 
+/**
+ * ⛓ fidelity-bobsoldier: the `stepped` families that are stepped only while a `contactFidelity` switch is on (their
+ * stepper is gated on the same switch — `chasers.CHASERS[tag].liveSwitch`).
+ */
+export const CONTACT_STEPPED_SWITCH = Object.freeze({ bobsoldier: 'bobSoldierLive' });
+
 export function contactPricing(tag) {
     const row = ENEMY_CLASSES[tag];
     if (!row) return { kind: 'unknown', why: `"${tag}" has no combat row` };
@@ -1449,7 +1515,9 @@ export function contactPricing(tag) {
                 + `override in its own step. ${CONTACT_BOSS_WHY[tag]}`,
         };
     }
-    if (CONTACT_STEPPED_FAMILIES.includes(tag)) {
+    // ⛓ fidelity-bobsoldier: a family stepped only under a `contactFidelity` switch is a `mover` while it is off.
+    if (CONTACT_STEPPED_FAMILIES.includes(tag)
+        && !(CONTACT_STEPPED_SWITCH[tag] && CONTACT_FIDELITY[CONTACT_STEPPED_SWITCH[tag]] !== true)) {
         return {
             kind: 'stepped',
             // ⛔ `pricedBy` IS THE LOAD-BEARING FIELD, not `kind`: a `stepped`

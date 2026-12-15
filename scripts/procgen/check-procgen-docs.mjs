@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * check-procgen-docs — **THE SEVENTEEN TRACKED DOCUMENTS RENDER ON THE PAGE,
+ * check-procgen-docs — **THE TRACKED DOCUMENTS RENDER ON THE PAGE,
  * WITH THE ANCHORS THEIR OWN LINKS POINT AT** (PROCGEN DOCS · P4, D4).
  *
  * ⛔⛔ **WHY THIS IS ITS OWN ROW.** `check-procgen-reference.mjs`'s subject is
  * a GENERATED table and its first act is to run a code generator;
  * `check-procgen-demos.mjs`'s subject is the two AUTHORED catalogues. This
- * row's subject is a FETCH: eighteen files that are not in `frontend/` at all,
+ * row's subject is a FETCH: the index's files that are not in `frontend/` at all,
  * reached over HTTP from a site-root-relative path that only resolves because
  * something copied them there. Nothing the other two do would notice if that
  * copy stopped happening. ⛓ They share the server helper, the `--pages=`
@@ -26,7 +26,7 @@
  *     the page has to answer them.
  *  4. Every `<a href>` the render produced is an href `resolveDocLink` would
  *     produce — read off the DOM as a SET, not clicked one at a time.
- *  5. The nav lists all eighteen, and marks the current one.
+ *  5. The nav lists every one, and marks the current one.
  *  6. `?doc=` refuses a path outside the index BY NAME, and the page SAYS so —
  *     a refused article and an empty one must not read the same (trap 403).
  *  7. `docs.html`'s own header links resolve on this host, and the three
@@ -38,6 +38,8 @@
  *
  * Run: node scripts/procgen/check-procgen-docs.mjs
  *      node scripts/procgen/check-procgen-docs.mjs --host=http://localhost:8000
+ *      node scripts/procgen/check-procgen-docs.mjs --host=localhost:8000
+ *        (a scheme-less host is normalised to `http://` — both forms work)
  *      node scripts/procgen/check-procgen-docs.mjs --pages=https://peerinfinity.github.io/Archipelago-CC
  */
 
@@ -65,6 +67,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-procgen-docs.mjs', kind: 'browser' });
@@ -77,9 +80,6 @@ const SIBLING_PAGES = [
     '/frontend/modules/procgenDocs/demos.html',
     '/frontend/modules/procgenDocs/reference.html',
 ];
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 let failed = 0;
 const check = (ok, what, detail) => {
@@ -124,7 +124,36 @@ const onDisk = readdirSync(join(REPO, DOC_DIR)).filter((f) => f.endsWith('.md'))
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
-const host = arg('host', '');
+/**
+ * ⛓⛓⛓ **R1 — A SCHEME-LESS `--host=` IS NORMALISED HERE, not left to the
+ * runner.** ⛔ **AND THE DEFECT THIS WAS FILED FOR DOES NOT REPRODUCE.** The
+ * report was that `--host=localhost:8000` dies with Playwright's *"Cannot
+ * navigate to invalid URL"*. MEASURED at Playwright **1.56.0**: it does not —
+ * `page.goto('localhost:8000/frontend/…')` returns **200** with `page.url()`
+ * `http://localhost:8000/…`, and the whole gate ran **128 PASS / exit 0** on
+ * the unmodified script. The belief is about `new URL`, which parses that
+ * string with protocol `localhost:` and pathname `8000/frontend/…`; Chromium's
+ * own navigation is more forgiving than `new URL` is.
+ *
+ * ⛓ So what this buys is not a fix for a crash: it is that `origin` stops
+ * depending on the runner's URL tolerance, and starts being the same string the
+ * loaded pages report as their own origin (without it, `origin` is
+ * `localhost:8000` while every href read out of those pages is
+ * `http://localhost:8000/…`).
+ *
+ * ⛓ `arg('host')` is imported from `./reference/lib.mjs` and read exactly
+ * ONCE — here — so this is the whole parser: `rg -a -- "--host"` over this file finds the usage
+ * lines, this read, and the `origin` it feeds. There is no wrapper and no
+ * spawned second script.
+ *
+ * ⛓ The test is for a SCHEME (`x://`), not for "starts with http": a caller
+ * passing `https://…` or a `file://` origin keeps what they typed, and only a
+ * bare `host[:port]` gains the default `http://`.
+ */
+const rawHost = arg('host', '');
+const host = rawHost && !/^[a-z][a-z0-9+.-]*:\/\//i.test(rawHost)
+    ? `http://${rawHost}`
+    : rawHost;
 const pages = arg('pages', '');
 const pagesBase = (pages || PAGES_BASE).replace(/\/$/, '');
 const pagePath = (path) => (pages ? path.replace(/^\/frontend(?=\/)/, '') : path);
@@ -215,7 +244,7 @@ try {
             `…and its ${want.headings} headings are IN THE DOM`,
             `DOM ${dom.headings} / source ${want.headings}`);
 
-        check(dom.ids.join(' ') === want.slugs.join(' '),
+        check(dom.ids.join('\0') === want.slugs.join('\0'),
             '…each with the id GitHub would give it, in order',
             dom.ids.length === want.slugs.length
                 ? (dom.ids.find((id, i) => id !== want.slugs[i]) ?? 'identical')

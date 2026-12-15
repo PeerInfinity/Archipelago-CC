@@ -20,8 +20,12 @@
 // file — cheap for an artifact nobody can otherwise check.
 //
 // Usage:
-//   node scripts/procgen/extract-seedling-masks.mjs --source ~/CC/seedling
-//   node scripts/procgen/extract-seedling-masks.mjs --source <path> --check
+//   node scripts/procgen/extract-seedling-masks.mjs
+//   node scripts/procgen/extract-seedling-masks.mjs --check
+//   node scripts/procgen/extract-seedling-masks.mjs --source <seedling-checkout> [--check]
+//
+// The source is the `vendor/seedling` submodule unless `--source` names another
+// checkout; an uninitialised submodule is a refusal by name (`seedlingSource.js`).
 //
 // --check re-extracts and compares against the committed module WITHOUT
 // writing, exiting 1 on any difference — the same gate every other committed
@@ -34,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { seedlingSourceOrExit } from './seedlingSource.js';
 
 argvHelp(import.meta.url);
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -180,9 +185,9 @@ export function buildModule(sourceDir) {
         + `        rows: [\n${m.rows.map((r) => `            '${r}',`).join('\n')}\n        ],\n`
         + '    },').join('\n');
     return `/**
- * GENERATED — do not edit. Regenerate with:
- *   node scripts/procgen/extract-seedling-masks.mjs --source ~/CC/seedling
- * and verify with the same command plus --check (which is what CI runs).
+ * GENERATED — do not edit. Regenerate from the vendor/seedling submodule with:
+ *   node scripts/procgen/extract-seedling-masks.mjs
+ * and verify with the same command plus --check.
  *
  * The FlashPunk \`Pixelmask\` bitmaps for every Seedling class whose collider
  * is a mask rather than a hitbox. One \`#\`/\`.\` string per row, x increasing
@@ -213,7 +218,7 @@ function main() {
         const i = argv.indexOf(name);
         return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
     };
-    const source = resolve(arg('--source', join(process.env.HOME ?? '', 'CC/seedling')));
+    const source = seedlingSourceOrExit(arg('--source'), { tool: 'extract-seedling-masks.mjs' });
     const out = resolve(arg('--out', DEFAULT_OUT));
     const check = argv.includes('--check');
     const text = buildModule(source);

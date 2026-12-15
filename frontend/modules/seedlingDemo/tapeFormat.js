@@ -86,13 +86,20 @@
  * readable and diffable in git instead of being conjured on both sides of
  * every comparison. The cost is that adding the field to an existing
  * expectation needs a re-record; that was paid once, for the two v2
- * fixtures. `verify-seedling-bot-differential.mjs` applies it to the live
+ * fixtures. `check-seedling-bot-differential.mjs` applies it to the live
  * stream on BOTH paths (record and compare) and checks that the game's own
  * field is still empty, so an AS3 build that starts reporting transitions
  * is a named failure rather than something the derivation quietly masks.
  */
 
 import { TAGS_PER_LEVEL } from './breakableRocks.js';
+import { validateProfile } from './tapeEnvelope.js';
+// The physics profile registry (engine prep A2) owns this module's rule scalars
+// (`PIN_FRAME_RATE`, `COERCED_TERRAIN_STATE`, `LEVEL_COUNT`). Importing it keeps
+// the charter: the profile is itself dependency-free and browser-safe (it
+// imports only `md5.js`), so this module takes on no physics.
+import { PROFILE } from './seedlingProfile.js';
+import { BUILD_SPAWN } from './seedlingBootSpawn.js';
 
 /**
  * ── Version 2: the subtractive ladder's relaxations ───────────────────
@@ -127,12 +134,85 @@ import { TAGS_PER_LEVEL } from './breakableRocks.js';
  * The emitted version is decided by WHICH FIELDS THE CALLER DECLARES, so
  * bumping this constant cannot silently re-version the committed fixtures.
  * It is documentation plus one test's anchor.
+ *
+ * ⛔ AND IT STAYS 12 PAST VERSION 13, deliberately (engine prep B1 D3). v13's
+ * one feature, `profile`, is opt-in and model-only, and six probes, planners
+ * and tests stamp THIS constant onto the tapes they build — bumping it would
+ * re-version every one of those tapes to 13 for a feature none of them uses,
+ * which is the rewrite-for-no-meaning `requiredTapeVersion` exists to prevent.
+ * A tape reaches 13 by DECLARING a profile, never by being built.
  */
-export const TAPE_VERSION = 11;
+export const TAPE_VERSION = 12;
 
 /** Every version this parser accepts. v1 tapes are frozen, not deprecated. */
 export const SUPPORTED_TAPE_VERSIONS = Object.freeze(
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+
+/**
+ * ── Version 13: the PHYSICS PROFILE (engine prep B1 D3) ─────────────────
+ *
+ * `profile: {id, md5}` names the physics profile a tape was recorded
+ * against: `id` a non-empty name, `md5` 32 lowercase hex over the profile's
+ * own dump. It is the envelope's `profile`
+ * (`docs/json/developer/procgen/tape-envelope.md`), and its SHAPE is
+ * validated by `tapeEnvelope.validateProfile`, so the two readers cannot
+ * disagree about what a profile is.
+ *
+ * ⛓ MODEL-ONLY. Seedling has one build physics, so there is nothing for the
+ * game to do with the field: `GAME_VISIBLE_DROPS` carries it and
+ * `gameVisibleTape` projects it away, and the projection's version rule is
+ * unchanged (`hold ? 12 : min(version, 8)`).
+ *
+ * ⛔ PRESENCE-SCOPED, ON `name`'s PRECEDENT, NOT NORMALISED: a parsed tape
+ * carries the key ONLY when the tape declared it. A normalised `profile:
+ * null` would add a key to every parsed tape — and to every projection a
+ * caller builds by spreading one — for no change in meaning. Below 13 the
+ * only legal value is absent/null, like every field before it.
+ */
+export const PROFILE_TAPE_VERSION = 13;
+
+/**
+ * ── Version 13 on the GAME: `secondaries` (the p4h build, `secondaries` capability) ──
+ *
+ * `secondaries: [{t, slot}]` writes `Main.secondary` at observation tick `t`, right after that tick's `equips` — the
+ * `equips` shape for the C slot. ⛓ GAME-VISIBLE: it is an instruction, so `gameVisibleTape` CARRIES it, and a
+ * projection carrying it is the game's tape_version 13 (the fork accepts 1..8, 12 and 13; `Bot.as`'s gate). The
+ * model's own v13 also carries the model-only `profile`; the two features share the number and never a field.
+ *
+ * ⛓ THE VALIDATION MIRRORS `Bot.as` (p4h-as3 2498270355): each entry an object with integer `t >= 0` and
+ * `slot >= 0`, no duplicate tick; the slot's UPPER bound is the game's late check (`drainEquipChecks`, against the
+ * live `Inventory.itemCount`), so it is not checked here, exactly as for `equips`. A secondary equal to
+ * `Main.primary` is allowed (the menu produces it: `Inventory.as:213-217`).
+ *
+ * ⛔ VALUE-SCOPED below 13, as `Bot.as` is: a tape below 13 carrying a NON-EMPTY `secondaries` is refused
+ * ("means secondaries: [] BY DEFINITION"); an empty one is accepted and dropped. ⛔ PRESENCE-SCOPED at 13, on
+ * `profile`'s precedent: a parsed tape carries the key ONLY when it declared a non-empty list, so no committed tape,
+ * projection or latch-cache key moves at this bump. Only a build declaring `secondaries` reads it; on any other
+ * build the director must not ship one (`watchManual`'s fold refuses by name there).
+ */
+export const SECONDARIES_TAPE_VERSION = 13;
+
+/**
+ * ── Version 12: HOLD-AFTER-LATCH (R9 slice P4E, ⚖ 72 (a′)) ──────────────
+ *
+ * `hold: true` asks the GAME to freeze the room at this tape's seam latch —
+ * no body steps, `Game.time` does not advance, the mixer does not move —
+ * until the next `botStart`. It is what closes the continuation gap (kickoff
+ * §61): without it the finish frame's own `super.update()` and every
+ * wall-clock frame the page spends between windows (36–38 measured) step the
+ * live room, so a continuation's tick 0 is NOT the fresh boot's.
+ *
+ * ⛓ GAME-VISIBLE, the first field above 8 that is: it is an INSTRUCTION to
+ * the game, not a statement about what the game did, so `gameVisibleTape`
+ * CARRIES it (as the game's version 12 — the fork accepts 1..8 and 12, never
+ * the model-only 9..11). It needs a build declaring the `hold` capability
+ * (`builds.json`), and the director stamps it only then, and only on a
+ * window that HAS a successor (`holdingWindowTape`).
+ *
+ * ⛔ VALUE-SCOPED like every field before it: below 12 the only legal value
+ * is absent/null/false, and no committed tape declares it.
+ */
+export const HOLD_TAPE_VERSION = 12;
 
 /**
  * ── Version 7: the RNG STATE ──────────────────────────────────────────
@@ -256,27 +336,15 @@ export const PIN_NAMES = Object.freeze(['sound', 'dead_frames']);
  * the compile flag's number instead would halve every pinned position and
  * turn six boosted swim ticks into three.
  */
-export const PIN_FRAME_RATE = 60;
+export const PIN_FRAME_RATE = PROFILE.pinFrameRate;
 
 /**
- * ⚠ THE SPAWN IS BAKED INTO THE BUILD, so a tape's `boot` block is a CLAIM
- * about the build rather than an instruction to it.
- *
- * `Main.as:51` is `FP.world = new Game(0, 80, 128)`, and `Bot.as` assigns
- * `bootLevel = int(t.boot.level)` and then never reads it — `boot.x`/`boot.y`
- * it does not look at at all. So a tape declaring anything else is silently
- * HONOURED by the JS engine and silently IGNORED by the game, and the
- * differential blames the physics for a disagreement that is entirely
- * bookkeeping. That is exactly the asymmetric interpretation this format
- * exists to make impossible, so it is a named error like every other
- * ambiguity here (found in v2 slice 0; the check is slice 4's).
- *
- * When the build gains a parameterised boot — an AS3 edit, and therefore
- * something to batch — this constant is the ONE place that changes, and
- * `parseTape` becomes a check that the tape names a boot the build can
- * actually take rather than the single one it always takes.
+ * ⚠ THE SPAWN IS BAKED INTO THE BUILD (`Main.as:51`), so a tape's `boot` block
+ * is a CLAIM about the build rather than an instruction to it. The constant and
+ * the reason live in `seedlingBootSpawn.js` (dependency-free, so the flash
+ * panel's region binding can read the game's boot position without this file).
  */
-export const BUILD_SPAWN = Object.freeze({ level: 0, x: 80, y: 128 });
+export { BUILD_SPAWN };
 
 /**
  * The ONE canonical key-name → AS3 keycode table, asserted by both
@@ -344,7 +412,7 @@ export const HAZARD_STATES = Object.freeze({
 });
 
 /** The state a coerced hazard becomes: Ground, `Player.as:297`'s own initial. */
-export const COERCED_TERRAIN_STATE = 0;
+export const COERCED_TERRAIN_STATE = PROFILE.coercedTerrainState;
 
 export const HAZARD_NAMES = Object.freeze(Object.keys(HAZARD_STATES));
 
@@ -443,12 +511,15 @@ export const SEAM_BOOT_SPEC = Object.freeze([
             + 'its level, by which time the pickup it should have despawned is standing',
     })),
     Object.freeze({
-        key: 'beam', field: 'save.beam', type: 'boolean', modelled: false,
-        why: 'gates L0\'s 280-draw moonrock flare; `Shield.removed()` sets it',
+        key: 'beam', field: 'save.beam', type: 'boolean', modelled: true,
+        why: '⚠ GAMEPLAY: `Shield.removed()` sets it, and L0\'s moonrock consumes it — a '
+            + '300-frame beam, the fall and a 90-frame hold under `Game.freezeObjects`, 451 '
+            + 'dead frames (`moonrock.js`, swim U14; witnessed by `u14-moonrock-beam`)',
     }),
     Object.freeze({
-        key: 'rock_set', field: 'save.rockSet', type: 'boolean', modelled: false,
-        why: '⚠ GAMEPLAY: `Moonrock`\'s ctor drops the rock and makes it a 48x48 Solid',
+        key: 'rock_set', field: 'save.rockSet', type: 'boolean', modelled: true,
+        why: '⚠ GAMEPLAY: `Moonrock`\'s ctor drops the rock and makes it a 48x48 Solid '
+            + '(`moonrock.js`, swim U14; witnessed by `u14-moonrock-set`)',
     }),
     Object.freeze({
         key: 'hits_max', field: 'save.hitsMax', type: 'int', min: 1, max: 99,
@@ -642,7 +713,7 @@ export { TAGS_PER_LEVEL };
 // change guarding that space — "not one to make in passing". A set-aware bound
 // is the natural fix and the mounted set is now able to supply it, but it is
 // its own decision, not a side effect of Phase 2.
-export const LEVEL_COUNT = 116;     // Game.levels.length
+export const LEVEL_COUNT = PROFILE.levelCount;     // Game.levels.length
 
 function parsePersistence(raw, version, tickCount) {
     if (!Array.isArray(raw.persistence)) {
@@ -839,32 +910,118 @@ export const INVENTORY_ITEM_IDS = Object.freeze({
 });
 
 /**
- * The slot array for a set of held items, exactly as `addItemsFromSave`
- * builds it.
+ * The slot array for a set of held items on a FRESH game (an empty
+ * `Inventory.items`), exactly as `addItemsFromSave` builds it.
+ *
+ * ⛓⛓⛓ SEEDLING FIDELITY SLOTS — this is ONE case of the game's rule, not the
+ * rule. `Inventory.items` is STATIC and only `Main.clearSave` /
+ * `freshSaveForLevelSet` empty it (`Inventory.clearItems`); `Bot.botStart`
+ * never does. `addItemsFromSave` runs every frame and only ADDS what the
+ * flags imply and the array lacks, so the order is the order items ARRIVED:
+ * Fire granted before the sword is `[1, 0]` for the rest of the session.
+ * A run carries the array as state (`levelRun`'s `slotOrder`, staged by
+ * `inventory_slots`) and grows it through `appendInventorySlots`; this is
+ * that function from `[]`, which is what the game holds after a page load.
  *
  * @param {object} items  an inventory mirror: `{hasSword, hasFire, ...}`
  * @returns {number[]}    the item ids, in slot order
  */
 export function inventorySlotsFor(items) {
-    const slots = [];
-    // `addItemsFromSave`'s three blocks, in its own order. Each fusion arm
-    // is an ELSE of its base arm, which is why a ghostsword suppresses the
-    // sword AND the spear rather than adding beside them.
+    return appendInventorySlots([], items).slots;
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY SLOTS — `Inventory.addItemsFromSave`
+ * (`Inventory.as:291-332`) over the array the game HOLDS NOW, with
+ * `removeItem`'s `Main.primary %= items.length` (`:109-120`).
+ *
+ * The three blocks in the game's own order. Each base arm only appends an id
+ * the array does not hold yet (`hasItem`). Each FUSION arm is an else of its
+ * base arm and fires once (`!hasItem(4)` / `!hasItem(5)`): it removes its
+ * two parts and SPLICES its id at a fixed index (`addItem(4, 0)`,
+ * `addItem(5, 1)`). A flag that went false removes nothing: only the fusions
+ * ever remove.
+ *
+ * ⚠ `removeItem` is transcribed as is: its loop splices without stepping
+ * back (an id held twice would survive once, unreachable through
+ * `addItem`'s own guard), and the modulo runs after the loop, so an emptied
+ * array makes it `% 0`. AS3's `NaN` lands in `set primary(_t:int)`, which
+ * coerces it to 0; the same here.
+ *
+ * @param {number[]} slots  the game's array now (not mutated)
+ * @param {object} items    the item flags now
+ * @param {{primary?: number, secondary?: number}} [selected]  `Main.primary` (and `Main.secondary`) now
+ * @returns {{slots: number[], primary: number, secondary?: number}}
+ */
+export function appendInventorySlots(slots, items, { primary = 0, secondary } = {}) {
+    const s = [...(slots ?? [])];
+    let p = primary;
+    // `Main.secondary` takes the same modulo (`Inventory.as:119`); returned beside `primary` only to a caller that
+    // passes it (seedling-js-inventory-menu), so every older caller's result is unchanged.
+    let q = secondary ?? 0;
+    const ids = INVENTORY_ITEM_IDS;
+    const has = (id) => s.includes(id);
+    const add = (id, pos = -1) => {
+        if (pos >= 0) s.splice(pos, 0, id);
+        else s.push(id);
+    };
+    const remove = (id) => {
+        for (let i = 0; i < s.length; i += 1) if (s[i] === id) s.splice(i, 1);
+        p = s.length > 0 ? p % s.length : 0;
+        q = s.length > 0 ? q % s.length : 0;
+    };
     if (!items.hasGhostSword) {
-        if (items.hasSword) slots.push(INVENTORY_ITEM_IDS.sword);
-    } else {
-        slots.splice(0, 0, INVENTORY_ITEM_IDS.ghostsword);
+        if (items.hasSword && !has(ids.sword)) add(ids.sword);
+    } else if (!has(ids.ghostsword)) {
+        remove(ids.sword);
+        remove(ids.spear);
+        add(ids.ghostsword, 0);
     }
     if (!items.hasFireWand) {
-        if (items.hasFire) slots.push(INVENTORY_ITEM_IDS.fire);
-        if (items.hasWand) slots.push(INVENTORY_ITEM_IDS.wand);
-    } else {
-        slots.splice(1, 0, INVENTORY_ITEM_IDS.firewand);
+        if (items.hasFire && !has(ids.fire)) add(ids.fire);
+        if (items.hasWand && !has(ids.wand)) add(ids.wand);
+    } else if (!has(ids.firewand)) {
+        remove(ids.fire);
+        remove(ids.wand);
+        add(ids.firewand, 1);
     }
     if (!items.hasGhostSword) {
-        if (items.hasSpear) slots.push(INVENTORY_ITEM_IDS.spear);
+        if (items.hasSpear && !has(ids.spear)) add(ids.spear);
     }
-    return slots;
+    return secondary === undefined ? { slots: s, primary: p } : { slots: s, primary: p, secondary: q };
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING FIDELITY SLOTS — a STAGED slot array (`inventory_slots`, the
+ * game's `botStatus.inventory_slots`), checked: null when it is one the game
+ * can hold beside `items`, else why not, by name. Every id is an item id
+ * (0..5) held once, and every id's item is held: `addItemsFromSave` never
+ * removes a slot whose flag went false, so such an array is reachable (a
+ * seam that clears a flag), but `useItem` then routes a press through a slot
+ * whose setter is gated on the missing flag, which no model here carries.
+ */
+export function inventorySlotsRefusal(slots, items) {
+    if (!Array.isArray(slots)) return `inventory_slots must be an array of item ids, got ${JSON.stringify(slots)}`;
+    const flag = {
+        [INVENTORY_ITEM_IDS.sword]: 'hasSword', [INVENTORY_ITEM_IDS.fire]: 'hasFire',
+        [INVENTORY_ITEM_IDS.wand]: 'hasWand', [INVENTORY_ITEM_IDS.spear]: 'hasSpear',
+        [INVENTORY_ITEM_IDS.ghostsword]: 'hasGhostSword', [INVENTORY_ITEM_IDS.firewand]: 'hasFireWand',
+    };
+    const seen = new Set();
+    for (const id of slots) {
+        if (!Object.prototype.hasOwnProperty.call(flag, id)) {
+            return `inventory_slots ${JSON.stringify(slots)} names ${JSON.stringify(id)}, which is not an item id `
+                + '(0 sword, 1 fire, 2 wand, 3 spear, 4 ghostsword, 5 firewand)';
+        }
+        if (seen.has(id)) return `inventory_slots ${JSON.stringify(slots)} holds item ${id} twice — \`addItem\` is guarded by \`hasItem\``;
+        seen.add(id);
+        if (items?.[flag[id]] !== true) {
+            return `inventory_slots ${JSON.stringify(slots)} holds item ${id} and the staged items do not hold ${flag[id]}: `
+                + 'the game keeps such a slot (`addItemsFromSave` never removes on a false flag), and a press through it is '
+                + 'gated on the missing flag, which this model does not carry';
+        }
+    }
+    return null;
 }
 
 /**
@@ -883,6 +1040,38 @@ export function inventorySlotsFor(items) {
  * scanned `inventory_slots` readout by the differential — two sides, and
  * neither of them the tape repeating itself.
  */
+/**
+ * ⛓ v13 `secondaries` — `Bot.as`'s validation (p4h-as3 2498270355), message for message where it can be.
+ * @returns {Array<{t:number, slot:number}>} sorted by `t`; `[]` when undeclared or empty
+ */
+function parseSecondaries(raw, version) {
+    const v = raw.secondaries;
+    if (version < SECONDARIES_TAPE_VERSION) {
+        if (v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0)) {
+            fail(`tape_version ${version} means secondaries: [] BY DEFINITION, got ${JSON.stringify(v)} — the build `
+                + 'that reads it is the one declaring the `secondaries` capability. Bump tape_version to '
+                + `${SECONDARIES_TAPE_VERSION} to declare one.`);
+        }
+        return [];
+    }
+    if (v === undefined || v === null) return [];
+    if (!Array.isArray(v)) fail(`secondaries must be an array on a tape_version ${version} tape, got ${JSON.stringify(v)}`);
+    const seen = new Set();
+    const out = v.map((e, i) => {
+        const where = `secondaries[${i}]`;
+        if (e === null || typeof e !== 'object' || Array.isArray(e)) fail(`${where} must be {t, slot}`);
+        requireInt(e.t, `${where}.t`);
+        requireInt(e.slot, `${where}.slot`);
+        if (e.t < 0) fail(`${where}.t must be >= 0, got ${e.t}`);
+        if (e.slot < 0) fail(`${where}.slot must be >= 0, got ${e.slot}`);
+        if (seen.has(e.t)) fail(`${where} duplicates tick ${e.t}`);
+        seen.add(e.t);
+        return { t: e.t, slot: e.slot };
+    });
+    out.sort((a, b) => a.t - b.t);
+    return out;
+}
+
 function parseEquips(raw) {
     if (!Array.isArray(raw.equips)) {
         fail('equips must be an array of {t, slot} on a tape_version 4 tape '
@@ -1753,6 +1942,31 @@ export function parseTape(input) {
     }
     const tick0 = version >= 11 && raw.tick0 !== undefined && raw.tick0 !== null
         ? parseTick0(raw) : null;
+    // ⛓ v12 `hold` — VALUE-scoped (a parsed tape carries `hold: false`, and a
+    // re-parse must accept it at any version).
+    if (raw.hold !== undefined && raw.hold !== null && typeof raw.hold !== 'boolean') {
+        fail(`hold must be a boolean, got ${JSON.stringify(raw.hold)}`);
+    }
+    if (version < HOLD_TAPE_VERSION && raw.hold === true) {
+        fail(`tape_version ${version} declares hold: true, but versions below `
+            + `${HOLD_TAPE_VERSION} mean hold: false BY DEFINITION — the build that `
+            + 'reads it is the one declaring the `hold` capability. Bump tape_version '
+            + `to ${HOLD_TAPE_VERSION} to declare it.`);
+    }
+    const hold = version >= HOLD_TAPE_VERSION && raw.hold === true;
+    // ⛓ v13 `profile` — refused below 13, shape-checked by the envelope's
+    // own validator at 13, and carried only when declared.
+    const declaresProfile = raw.profile !== undefined && raw.profile !== null;
+    if (declaresProfile && version < PROFILE_TAPE_VERSION) {
+        fail(`tape_version ${version} declares profile: ${JSON.stringify(raw.profile)}, `
+            + `but versions below ${PROFILE_TAPE_VERSION} have no profile BY DEFINITION — `
+            + 'a reader of that version would replay the tape against whatever physics '
+            + `it has while the tape names another. Bump tape_version to ${PROFILE_TAPE_VERSION} `
+            + 'to declare one.');
+    }
+    const profile = declaresProfile ? validateProfile(raw.profile, fail) : null;
+    // ⛓ v13 `secondaries` (the game's p4h field) — see SECONDARIES_TAPE_VERSION.
+    const secondaries = parseSecondaries(raw, version);
 
     const boot = raw.boot;
     if (boot === null || typeof boot !== 'object' || Array.isArray(boot)) {
@@ -1882,6 +2096,14 @@ export function parseTape(input) {
             rng: Object.freeze({ ...tick0.rng }),
             seam: Object.freeze({ ...tick0.seam }),
         }),
+        // ⛓ v12: `false` unless declared (normalised, like `despawn`).
+        hold,
+        // ⛓ v13: present ONLY when declared (see PROFILE_TAPE_VERSION).
+        ...(profile ? { profile } : {}),
+        // ⛓ v13 (game): present ONLY when declared non-empty (see SECONDARIES_TAPE_VERSION).
+        ...(secondaries.length ? {
+            secondaries: Object.freeze(secondaries.map((e) => Object.freeze({ t: e.t, slot: e.slot }))),
+        } : {}),
         tick_count: tickCount,
         inputs: Object.freeze(inputs.map((s) => Object.freeze(s))),
         ...(raw.name ? { name: String(raw.name) } : {}),
@@ -1971,7 +2193,31 @@ export function keyEdgesAt(tape, t) {
  * asked whether it had.
  */
 export const GAME_VISIBLE_DROPS = Object.freeze(
-    ['persistence[] with at', 'despawn', 'tick0']);
+    ['persistence[] with at', 'despawn', 'tick0', 'profile']);
+
+/**
+ * ⛓ R9 slice P4E — the fields a version above 8 added that DO cross to the
+ * game. `hold: true` is carried (and re-versions the projection to 12);
+ * `hold: false` — every committed tape — is dropped, so a non-holding
+ * tape's projected bytes (and `solve-seedling-r9-campaign`'s latch-cache key
+ * on them) do not move at this bump.
+ */
+export const GAME_VISIBLE_KEEPS = Object.freeze(['hold', 'secondaries']);
+
+/**
+ * The window tape a CONTINUATION director hands on when the build can hold:
+ * the same tape, re-versioned to 12 and declaring `hold: true`. ⛔ Only for a
+ * window that HAS a successor, and only on a build whose manifest entry
+ * declares `hold` — the caller decides both from data; this only writes.
+ * @param {object} tape a parsed (or raw) tape
+ * @returns {object} a parsed tape declaring `hold`
+ */
+export function holdingWindowTape(tape) {
+    // `parseTape` is idempotent, so a raw tape and a parsed one both normalise.
+    const t = parseTape(tape);
+    return parseTape({ ...t,
+        tape_version: Math.max(t.tape_version, HOLD_TAPE_VERSION), hold: true });
+}
 
 export function gameVisibleTape(tape) {
     const t = tape.tape_version === undefined ? parseTape(tape) : tape;
@@ -1998,9 +2244,22 @@ export function gameVisibleTape(tape) {
     // whole claim. The fork has no tick-0 concept — the page APPLIES the block
     // through `botStart`'s existing `rng`/`seam.time` writes and the game only
     // ever sees the ordinary declaration it has always seen.
-    const { despawn, tick0, ...rest } = t;
+    // ⛓ engine prep B1 D3: `profile` (v13) leaves too — model-only.
+    const { despawn, tick0, hold, profile, secondaries, ...rest } = t;
+    // ⛓ p4h: a projection carrying `secondaries` is the game's tape_version 13 (it keeps `hold` when declared).
+    const secs = (secondaries ?? []).length > 0;
     return {
         ...rest,
+        ...(secs ? { despawn: [], secondaries: secondaries.map((e) => ({ t: e.t, slot: e.slot })) } : {}),
+        /**
+         * ⛓ P4E: a HOLDING projection is a real JS v12 tape too — the same
+         * version number means the same thing on both sides. v10+ requires
+         * `despawn`, so it rides EMPTY (contentless: the model-only rows are
+         * still withheld), and `tick0` is absent, which v11+ reads as null.
+         * A non-holding projection carries neither key, byte-identical to
+         * before this bump.
+         */
+        ...(hold ? { despawn: [], hold: true } : {}),
         // ⚠ 8 for everything at or above 9, and still not `tape_version - 1`:
         // everything versions 9, 10 and 11 added is dropped here, so what is
         // left is precisely a version 8 tape. A decrement would be arithmetic
@@ -2012,7 +2271,9 @@ export function gameVisibleTape(tape) {
         // rather than a constant: re-stamping the 121 committed fixtures at 8
         // would be this function claiming something about them it did not
         // measure.
-        tape_version: Math.min(t.tape_version, 8),
+        // ⛓ P4E: a HOLDING tape is the game's version 12 — v8's features plus
+        // `hold`, which is exactly what is left after the drops above.
+        tape_version: secs ? SECONDARIES_TAPE_VERSION : hold ? HOLD_TAPE_VERSION : Math.min(t.tape_version, 8),
         /**
          * ⛔⛔⛔ ⚖ RULING 23 (user, 2026-08-21): *"a level run separately must
          * play identically to the same level reached from the start"* — so a
@@ -2062,6 +2323,11 @@ export function requiredTapeVersion(tape, floor = 8) {
     // ⛔ HIGHEST FIRST, and the tick-0 latch is the highest: a segment that
     // carries a measured tick-0 state AND a despawn is a v11 tape, not a v10
     // one that quietly drops the field the continuation page reads.
+    // ⛓ v13 `profile` outranks `hold` in the MODEL's version; the game's
+    // projection is untouched by it (`gameVisibleTape`).
+    if (tape.profile !== null && tape.profile !== undefined) return PROFILE_TAPE_VERSION;
+    if ((tape.secondaries ?? []).length > 0) return SECONDARIES_TAPE_VERSION;
+    if (tape.hold === true) return HOLD_TAPE_VERSION;
     if (tape.tick0 !== null && tape.tick0 !== undefined) return 11;
     if ((tape.despawn ?? []).length > 0) return 10;
     const usesAt = (tape.persistence ?? []).some((c) => c.at !== undefined);
@@ -2151,6 +2417,14 @@ export function serializeTape(tape) {
                 seam: { time: t.tick0.seam.time },
             },
         } : {}),
+        // Written ONLY for a v12 tape that declares it (the round-trip rule).
+        ...(t.tape_version >= HOLD_TAPE_VERSION && t.hold ? { hold: true } : {}),
+        // Written ONLY for a v13 tape that declares it (the round-trip rule).
+        ...(t.tape_version >= PROFILE_TAPE_VERSION && t.profile
+            ? { profile: { id: t.profile.id, md5: t.profile.md5 } } : {}),
+        // Written ONLY for a v13 tape that declares a non-empty list (the round-trip rule).
+        ...(t.tape_version >= SECONDARIES_TAPE_VERSION && (t.secondaries ?? []).length
+            ? { secondaries: t.secondaries.map((e) => ({ t: e.t, slot: e.slot })) } : {}),
         tick_count: t.tick_count,
         inputs: t.inputs.map((s) => ({ key: s.key, from: s.from, to: s.to })),
     };
@@ -2256,7 +2530,7 @@ export function deriveTransitions(ticks) {
  * one derivation; what was NOT in one place was the three-line WRAP around it —
  * "take the drained ticks, derive the transitions, and make a NAMED failure of
  * a build that starts reporting the field for real". That wrap was spelled in
- * `verify-seedling-bot-differential.mjs` (`withDerivedTransitions`) and again in
+ * `check-seedling-bot-differential.mjs` (`withDerivedTransitions`) and again in
  * `run-seedling-director.mjs` (`streamDiff`), and the per-tick verdict on
  * `watch.html` would have been the third — in a page whose whole claim is that
  * the browser and the node differential feed the SAME comparator the SAME

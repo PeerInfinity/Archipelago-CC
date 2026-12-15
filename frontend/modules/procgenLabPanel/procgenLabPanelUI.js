@@ -3,8 +3,8 @@
  * that mounts ONE substrate's lab page in an iframe and speaks
  * `procgenCore/labProtocol.js` to it.
  *
- * CONSTRUCTIVE-MODE arc, slice 4 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.5, ⚖ rulings 6 + 7). ⛔ The WRAPPER-PANEL pattern
+ * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
+ * §3.5, ⚖ rulings 6 + 7). ⛔ The WRAPPER-PANEL pattern
  * (`textAdventureSubstrateWrapperPanel.js` / `jtaSubstrateWrapperPanel.js`) and
  * NOT the generic `iframePanel` URL loader: that panel's job is "load any URL a
  * reader types", and this one's is "this page, this substrate, this
@@ -43,8 +43,13 @@
 
 import eventBus from '../../app/core/eventBus.js';
 import {
-    LAB_EVENTS, SUBSTRATES, addressedTo, assertLoad, assertNavigate, assertRequestState,
+    LAB_EVENTS, SUBSTRATES, addressedTo, assertLoad, assertNavigate,
+    assertOpenInApworldEditor, assertRequestState, labAtlasRefusal, labLevelSetVerdicts, summarizeValue,
 } from '../procgenCore/labProtocol.js';
+import { putAtlases } from '../procgenCore/atlasCache.js';
+import { levelSetCache } from '../procgenCore/levelSetCache.js';
+import { fileLevelSets, levelSetContentHash } from '../procgenCore/levelSetReference.js';
+import { classifyDocument } from '../presets/documentBundle.js';
 import {
     registerAppEventBus, registerLabPanelInstance, unregisterLabPanelInstance,
 } from './labRoomEditor.js';
@@ -62,6 +67,17 @@ import {
 registerAppEventBus(eventBus);
 
 const MODULE_ID = 'procgenLabPanel';
+
+/**
+ * ⛓ THE TWO NAMES THE REVERSE LINK PUBLISHES UNDER (H4c), spelled here rather
+ * than imported: `apworldEditor/index.js` is a MODULE with a panel class, an
+ * `initialize` and the app `eventBus` in its graph, and this panel importing it
+ * for two strings would put the hub's whole module behind every lab panel. The
+ * strings are what `procgenPipeline/index.js` and `regionMarkingTool/index.js`
+ * already register by hand, for the same reason.
+ */
+const APWORLD_EDITOR_LOAD_RULES = 'apworldEditor:loadRules';
+const APWORLD_EDITOR_PANEL_ID = 'apworldEditorPanel';
 
 /**
  * ⛓ THE TWO PAGES, AND THEIR BOOT QUERY.
@@ -137,6 +153,13 @@ export class ProcgenLabPanelUI {
         this.connected = false;
         this.lastState = null;
         this.lastLevel = null;
+        /** ⛓ lab-apworld-door-map — the last door-A hand-over's atlases: `{put: [atlas_id], refused: [{atlas_id, why}]}`. */
+        this.lastAtlasHandover = { put: [], refused: [] };
+        /**
+         * ⛓ lab-apworld-door-play — the last door-A hand-over's level sets: `{put: [{set_id, content_hash}],
+         * refused: [{set_id, why}], uncarried: [{player, set_id, content_hash}], evicted: [{set_id, content_hash}]}`.
+         */
+        this.lastLevelSetHandover = { put: [], refused: [], uncarried: [], evicted: [] };
         /** ⚠ ONE-DEEP, LAST WINS — see the docblock. */
         this.pendingLoad = null;
         this.pendingNavigate = null;
@@ -157,6 +180,14 @@ export class ProcgenLabPanelUI {
          * entry would hand a caller an iframe that is already `about:blank`.
          */
         registerLabPanelInstance(this);
+        /**
+         * ⛔ MEASURED 2026-10-19 (region-editor-launch): closing the tab did NOT
+         * call `destroy()` — the panel manager's wrapper calls `onUnmount` only,
+         * and this class had none — so a closed lab stayed REGISTERED and
+         * `findLabPanel` handed Edit ▸ a panel no longer on screen. Golden
+         * Layout's own `destroy` event is what the app's other panels hang it on.
+         */
+        container?.on?.('destroy', () => this.destroy());
         this._render();
     }
 
@@ -335,6 +366,122 @@ export class ProcgenLabPanelUI {
             this.lastTile = { tx: data.tx, ty: data.ty };
             this._render();
         });
+        /**
+         * ⛓⛓⛓ **THE REVERSE LINK, FORWARDED** (APWorld editor hub, H4c). The
+         * page compiled its own rules.json and asked the app to open it; this
+         * panel is the only thing on the host side of that iframe boundary, so
+         * it is the one that can put the document on the app's bus.
+         *
+         * ⛔ **IT FORWARDS, IT DOES NOT INTERPRET** — the panel's own law one
+         * docblock up. Nothing here reads a region, counts a location or
+         * decides whether the document is worth opening: `data.rules` goes
+         * across verbatim and `data.source` with it, because the PAGE is the
+         * authority on both what it compiled and where that came from.
+         * ⛓ lab-apworld-door-map — ONE stated interpretation, and it is the
+         * bundle door's: each handed atlas is checked (the bundle's region-atlas
+         * shape test, and an id the rules name) before it is cached
+         * (`_fileAtlases`). The rules are still forwarded verbatim either way.
+         *
+         * ⛓ TWO EVENTS, IN THIS ORDER, and it is the pipeline's own pair
+         * (`procgenPipelineUI.js`): the focus-safe `apworldEditor:loadRules`
+         * hands the document over WITHOUT a global `files:jsonLoaded` (which
+         * would wake every substrate panel and steal focus), and
+         * `ui:activatePanel` then raises the editor. Reversed, the hub would be
+         * raised showing whatever it held a moment ago.
+         */
+        this._on(LAB_EVENTS.openInApworldEditor, (data) => {
+            if (!addressedTo(data, this.iframeId)) return;
+            /**
+             * ⛔⛔ THE REFUSAL IS CAUGHT AND PRINTED, and that is not defensive
+             * decoration: `eventBus.publish` wraps every subscriber in a
+             * try/catch and LOGS the error (`eventBus.js:151`), so a validator
+             * throwing out of this handler would leave the reader pressing a
+             * button that does nothing, with the only evidence in a console
+             * they are not looking at. ⛓ The panel's own rule for every other
+             * refused message (`_note(e.message, true)` on a bad SEND).
+             */
+            try {
+                assertOpenInApworldEditor(data);
+            } catch (e) {
+                this._note(e.message, true);
+                this._render();
+                return;
+            }
+            const atlasNote = this._fileAtlases(data);
+            const setNote = this._fileLevelSets(data);
+            eventBus.publish(APWORLD_EDITOR_LOAD_RULES,
+                { jsonData: data.rules, source: data.source }, MODULE_ID);
+            eventBus.publish('ui:activatePanel',
+                { panelId: APWORLD_EDITOR_PANEL_ID }, MODULE_ID);
+            this._note(`opened in the APWorld editor — ${data.source}${atlasNote}${setNote}`,
+                this.lastAtlasHandover.refused.length > 0 || this.lastLevelSetHandover.refused.length > 0);
+            this._render();
+        });
+    }
+
+    /**
+     * ⛓ lab-apworld-door-map — **THE HOST-SIDE WRITER FOR DOOR A.** The rules name their atlas by
+     * `region_atlas[p].atlas_id` and carry no body; the page hands the atlas beside them, and this is the one moment
+     * the host holds both — exactly the bundle door's moment (`presetUI.loadDocumentFile`). Each atlas goes into the
+     * SAME shared `atlasCache` through the SAME `putAtlases`, BEFORE `apworldEditor:loadRules` is published, so the
+     * editor's Apply (`files:jsonLoaded` → the Region Map's `hookCtxFor`) finds it.
+     *
+     * ⛔ **VALIDATED BEFORE THE PUT, AND A REFUSED ATLAS IS NEVER PUT** (put overwrites, so a bad atlas under a good
+     * id would shadow the good one). Two checks, both game-neutral: the bundle door's own shape test for a
+     * `region-atlas` member (`classifyDocument`), and `labAtlasRefusal` — some player of THESE rules must name that
+     * id. A refusal is NAMED in the note and the rules still go over, as they did before atlases travelled.
+     *
+     * @returns {string} the note's tail
+     */
+    _fileAtlases(data) {
+        const offered = data.atlases ?? [];
+        const ok = [];
+        const refused = [];
+        for (const atlas of offered) {
+            const why = classifyDocument(atlas) === 'region-atlas'
+                ? labAtlasRefusal(atlas, data.rules)
+                : `not a region atlas (the bundle door's test: atlas_id + regions[].region_id): `
+                    + `${summarizeValue(atlas)}`;
+            if (why) refused.push({ atlas_id: atlas?.atlas_id ?? null, why });
+            else ok.push(atlas);
+        }
+        const put = putAtlases(ok);
+        this.lastAtlasHandover = { put, refused };
+        return [
+            put.length ? ` · region atlas ${put.join(', ')} filed for the Region Map` : '',
+            ...refused.map((r) => ` · ⛔ region atlas REFUSED (not cached) — ${r.why}`),
+        ].join('');
+    }
+
+    /**
+     * ⛓⛓ lab-apworld-door-play — **THE HOST-SIDE WRITER FOR DOOR A'S LEVEL SETS.** The rules name the set their rooms
+     * came from per player (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body; the player
+     * delivers those rooms only when the host HOLDS that set under that hash (`levelSetReference.heldLevelSetOf`). The
+     * page hands the set beside the rules, and each good one goes into the SAME shared `levelSetCache` through the
+     * SAME `putLevelSets` the bundle door uses, BEFORE `apworldEditor:loadRules` is published, so the Flash panel's
+     * load after Apply finds it.
+     *
+     * ⛔ **VALIDATED BEFORE THE PUT, AND A REFUSED SET IS NEVER PUT** (put overwrites by `set_id`, so a bad body under a
+     * good id would shadow the good one). `labLevelSetVerdicts` with the host's OWN hash (`levelSetContentHash`): the
+     * set's COMPUTED content hash and its `set_id` must be the ones some player of THESE rules names — never a hash the
+     * document declares about itself. Each player is checked on its own. A refusal is NAMED in the note and the rules
+     * still go over (the player then refuses the set by name, slice G).
+     * ⛓ `evicted` is what the front's bound pushed out for this put, as versions `{set_id, content_hash}` (B5: the front
+     * is keyed by the pair and bounds only UNHELD entries, so a set a running game holds is never among them).
+     *
+     * @returns {string} the note's tail
+     */
+    _fileLevelSets(data) {
+        const v = labLevelSetVerdicts(data.levelSets ?? [], data.rules, { contentHashOf: levelSetContentHash });
+        const { put, evicted } = fileLevelSets(v.ok, levelSetCache);
+        const uncarried = v.players.filter((p) => !p.carried)
+            .map(({ player, set_id, content_hash }) => ({ player, set_id, content_hash }));
+        this.lastLevelSetHandover = { put, refused: v.refused, uncarried, evicted };
+        return [
+            put.length ? ` · level set ${put.map((r) => r.set_id).join(', ')} held for the player` : '',
+            evicted.length ? ` · (the host's set cache let go of ${evicted.map((r) => `${r.set_id} at ${r.content_hash}`).join(', ')})` : '',
+            ...v.refused.map((r) => ` · ⛔ level set REFUSED (not held) — ${r.why}`),
+        ].join('');
     }
 
     _publish(event, payload, assert) {
@@ -349,8 +496,12 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     /** Load a level payload into the frame. Queued while it is not connected. */
-    load(payload) {
-        const message = { ...this._address(), payload };
+    load(payload, { library = null, original = null } = {}) {
+        // ⛓ F3 — `library` (`{lineageId, parent}`) is labProtocol's optional field, sent only when given
+        // ⛓ F2 — `original` (a view-only room's ORIGINAL, beside the document) likewise: absent unless given
+        const message = {
+            ...this._address(), payload, ...(library ? { library } : {}), ...(original ? { original } : {}),
+        };
         assertLoad(message);
         if (!this.connected) {
             this.pendingLoad = message;
@@ -480,6 +631,8 @@ export class ProcgenLabPanelUI {
     }
 
     destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
         // ⛔ FIRST, and before the iframe goes to `about:blank`: a room editor
         // that resolved this instance a line later would address a dead frame.
         unregisterLabPanelInstance(this);

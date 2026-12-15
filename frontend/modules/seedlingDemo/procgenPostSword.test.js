@@ -360,11 +360,13 @@ describe('⛔⛔ THE RE-PROBE — every excluded family, driven in the door geom
         });
         expect(out.verdict).not.toBe('SOLVED');
         expect(out.verbs.has('chest')).toBe(true);
-        expect(out.reasonText).toMatch(/applied 4 strategies for one goal/);
-        expect(out.reasonText).toMatch(/the corridor still does not plan/);
+        // ⛓ Seedling fidelity STANCE: the 4-strategy loop is a named re-entry now — the
+        // chest's stance is below it, on the side the player is trying to reach.
+        expect(out.reasonText).toMatch(/STANCE_REENTRY — the walk to chest@64,80's `chest` stance \(72,98\)/);
+        expect(out.reasonText).not.toMatch(/applied 4 strategies/);
         // The row's own text is this measurement, not a paraphrase of it.
         expect(excludedNamed('chest-in-the-gap').refusalText)
-            .toMatch(/applied 4 strategies for one goal/);
+            .toMatch(/STANCE_REENTRY — the walk to chest@64,80's `chest` stance \(72,98\)/);
     });
 
     /**
@@ -380,15 +382,21 @@ describe('⛔⛔ THE RE-PROBE — every excluded family, driven in the door geom
         expect(unkeyed.threw).toBe('SolverBotError');
         expect(unkeyed.reasonText).toMatch(/needs a key this run does not hold/);
         expect(unkeyed.reasonText).toMatch(/[Tt]he key is a SUB-ORDER/);
+        // ⛓ SEEDLING SWIM U2, D2 — the refusal NAMES the lock (U1's survey
+        // printed `keylock: undefined needs a key …`).
+        expect(unkeyed.reasonText).toMatch(/keylock: bosslock@64,80 needs a key this run does not hold/);
+        expect(unkeyed.reasonText).not.toMatch(/undefined needs a key/);
 
         const keyed = attempt('keylock-keyed', spec, POST_SWORD_ITEMS, { keys: [0] });
         expect(keyed.verdict).not.toBe('SOLVED');
-        expect(keyed.verbs.has('keylock')).toBe(true);
-        expect(keyed.reasonText).toMatch(/the corridor still does not plan/);
-        // ⚠ The row must NOT read as understood.
-        expect(excludedNamed('key-keylock-pair').cause).toMatch(/UNDIAGNOSED/);
-        expect(excludedNamed('key-keylock-pair').measured)
-            .toMatch(/THE DECIDING CAUSE IS NOT NAMED/);
+        // ⛓ Seedling fidelity STANCE — THE CAUSE IS NAMED: the key line is the row UNDER the
+        // lock, the crossing runs north→south, and the lock is no longer its own
+        // prerequisite, so the derivation refuses before any `keylock` is applied.
+        expect(keyed.verbs.has('keylock')).toBe(false);
+        expect(keyed.reasonText).toMatch(/SEALED BEHIND ITSELF: the key line is the row y=97 under bosslock@64,80/);
+        expect(keyed.reasonText).toMatch(/The save still holds its flag \{900,1\}/);
+        expect(excludedNamed('key-keylock-pair').cause).toMatch(/^DIAGNOSED/);
+        expect(excludedNamed('key-keylock-pair').refusalText).toMatch(/SEALED BEHIND ITSELF/);
     });
 
     /**
@@ -421,7 +429,9 @@ describe('⛔⛔ THE RE-PROBE — every excluded family, driven in the door geom
                 // ⛓ R9 SLICE 11 RE-POINTED THE SPINNER (6,2) -> (4,2). See the
                 //   CONTROL below: the repair of `facingToward` made (6,2)
                 //   solvable in BOTH arms, which cost the pair its argument.
-                { type: 'spinner', tx: 4, ty: 2, attrs: { tag: '-1' } },
+                // ⛓ R9 SLICE L18b RE-POINTED IT AGAIN, (4,2) -> (3,2), for the
+                //   same reason and by the same method (see the CONTROL).
+                { type: 'spinner', tx: 3, ty: 2, attrs: { tag: '-1' } },
             ],
         });
         expect(out.threw).toBeUndefined();
@@ -456,13 +466,25 @@ describe('⛔⛔ THE RE-PROBE — every excluded family, driven in the door geom
      * about that cell; it is about the two readings of `clearOfHammersAt`, and
      * it is as true after the repair as before — on a smaller set of rooms,
      * which is exactly what a widened search is supposed to do.
+     *
+     * ⛓⛓ **R9 SLICE L18b — (4,2) -> (3,2), THE SAME METHOD.** `solverBot`'s
+     * press train is now PREVIEWED as walked (the aim tick moves the player, and
+     * the train's safety is asked where it lands — `d87621b063`), and at (4,2)
+     * that solves the no-clock arm too (CI red at `8b4a511391`). The 32 cells
+     * swept again under both arms, at the base and at the fix: 13 still
+     * SEPARATE — (2,1) (3,1) (6,1) (8,1) (1,2) **(3,2)** (3,3) (7,3) (8,3) (3,4)
+     * (5,4) (7,4) (8,4). (3,2) separated at the base too, and it is (4,2)'s
+     * neighbour. ⚠ The fix moves 10 of 32 verdicts, BOTH ways — and three cells
+     * ((6,2) (2,3) (6,4)) SOLVED with the clock at the base and REFUSE with it
+     * now: a coverage loss in the better-informed arm, recorded as residue
+     * (kickoff §63), not repaired here.
      */
     it('…and with the clock UNDECLARED the same room throws, as it always did', () => {
         const out = attempt('spinner-killlock-no-clock', {
             goal: { tx: 7, ty: 8 },
             entities: [
                 { type: 'lock', tx: 4, ty: 5, attrs: { tset: '-1', tag: '1' } },
-                { type: 'spinner', tx: 4, ty: 2, attrs: { tag: '-1' } },
+                { type: 'spinner', tx: 3, ty: 2, attrs: { tag: '-1' } },
             ],
             time: null,
         });
@@ -496,7 +518,8 @@ describe('⛔⛔ THE RE-PROBE — every excluded family, driven in the door geom
         const blocked = attempt('shieldboss-door-ty5', boss(5));
         expect(blocked.verdict).not.toBe('SOLVED');
         expect(blocked.verbs.has('fight')).toBe(true);
-        expect(blocked.reasonText).toMatch(/the corridor still does not plan/);
+        // ⛓ Seedling fidelity STANCE: the loop after the fight is a named re-entry now.
+        expect(blocked.reasonText).toMatch(/STANCE_REENTRY — the walk to shieldboss@64,80's `fight` stance/);
         // (ii) ⛔ THE DECIDING CLASS, and it is not about the fight: v1's ONLY
         // goal is collecting a `torchpickup`, and a live ShieldBoss refuses
         // that ceremony BY NAME — so the family is incompatible with the goal
@@ -641,10 +664,19 @@ describe('⛓ THE DEMONSTRATION — a certified post-sword level with a DISCHARG
      * `cause: 'sword'`). **ZERO of the forty abort**, where one did before.
      * ⚠ The one-member-class warning from the third re-pin STANDS: this is a
      * class of one, and the residue below is unchanged.
+     *
+     * ⛓⛓⛓ **RE-PINNED A SIXTH TIME AT SEEDLING SWIM U8 (⚖ Q13): the opt-in heads
+     * folded into the post-sword default**, so the list's one `pick` is over
+     * NINE heads and seed 38 now draws another. RE-SCANNED, same rule, same
+     * bounds, post-sword seeds 1..40 through the SHIPPED DEFAULT: **6 of 40
+     * draw `killgate`, THREE certify (13, 25, 33), and all three keep 6 over 3
+     * families** (SOLVED, one `kill` record, one scratch clear, `cause:
+     * 'sword'`). The class is three members now, not one; seed 13 is the
+     * lowest.
      */
-    it('seed 38: >= 5 kept obstacles over >= 3 families, and the KILL GATE is DISCHARGED', () => {
+    it('seed 13: >= 5 kept obstacles over >= 3 families, and the KILL GATE is DISCHARGED', () => {
         const gen = generateSeedlingLevel({
-            seed: 38, palette: POST_SWORD_PALETTE, bounds: { obstacleTarget: 6 },
+            seed: 13, palette: POST_SWORD_PALETTE, bounds: { obstacleTarget: 6 },
         });
         expect(gen.summary.stop).toBe('TARGET_REACHED');
         expect(gen.summary.keptCount).toBeGreaterThanOrEqual(5);
@@ -662,7 +694,7 @@ describe('⛓ THE DEMONSTRATION — a certified post-sword level with a DISCHARG
         expect(gen.summary.kept.filter((k) => k.family === 'kill')).toEqual([]);
 
         // ⛔ THE SEAM's model, not a bare one: the element is in the skeleton.
-        const { model } = seedlingSeam({ seed: 38, items: POST_SWORD_PALETTE.items });
+        const { model } = seedlingSeam({ seed: 13, items: POST_SWORD_PALETTE.items });
         const out = seedlingOracle({ model, items: POST_SWORD_PALETTE.items }).solve(gen.record, {
             templates: gen.summary.kept.map((k) => instantiateKept(POST_SWORD_PALETTE, k)),
         });

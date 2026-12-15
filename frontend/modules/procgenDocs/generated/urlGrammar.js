@@ -80,6 +80,7 @@ export const URL_GRAMMAR = frz({
                 },
                 "fill": "dense",
                 "gen": null,
+                "goal": null,
                 "goals": null,
                 "isGenerate": false,
                 "layers": null,
@@ -91,6 +92,7 @@ export const URL_GRAMMAR = frz({
                 "roster": null,
                 "run": false,
                 "seed": 1,
+                "setView": "map",
                 "shot": false,
                 "side": "js",
                 "size": {
@@ -105,6 +107,7 @@ export const URL_GRAMMAR = frz({
                 "speed": 1,
                 "tape": null,
                 "tapes": null,
+                "terrains": "",
                 "tick": null,
                 "tickWhy": null
             },
@@ -441,6 +444,27 @@ export const URL_GRAMMAR = frz({
                 },
                 {
                     "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "watchGenerate.readGoalParam (absent, or the literal `chest`)",
+                    "defaultField": "goal",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "goal",
+                    "retired": false,
+                    "terms": [
+                        "goal"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/seedlingDemo/watchGenerate.js",
+                            "fn": "writeGenerateParams",
+                            "how": "delete+set",
+                            "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
                     "atDefault": "not written by this page",
                     "codec": "a goal list",
                     "defaultField": "goals",
@@ -711,6 +735,27 @@ export const URL_GRAMMAR = frz({
                 {
                     "absentMeans": null,
                     "atDefault": "not written by this page",
+                    "codec": "the SET overview: the one-row STRIP or the 2D MAP derived from the exits. `watch.html`: `strip` opens on the strip, anything else (or absent) the map. `lab.html`: `map` opens on the map, anything else (or absent) the strip, and a world session is always the strip",
+                    "defaultField": "setView",
+                    "defaultIsUndefined": false,
+                    "defaultValue": "map",
+                    "name": "setView",
+                    "retired": false,
+                    "terms": [
+                        "region"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/seedlingDemo/watchViewer.js",
+                            "fn": "readParams",
+                            "how": "get",
+                            "role": "read"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
+                    "atDefault": "not written by this page",
                     "codec": "the literal `1`",
                     "defaultField": "shot",
                     "defaultIsUndefined": false,
@@ -932,6 +977,34 @@ export const URL_GRAMMAR = frz({
                 },
                 {
                     "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "a comma list, validated against the biome's terrain offers",
+                    "defaultField": "terrains",
+                    "defaultIsUndefined": false,
+                    "defaultValue": "",
+                    "name": "terrains",
+                    "retired": false,
+                    "terms": [
+                        "biome",
+                        "palette"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/seedlingDemo/watchGenerate.js",
+                            "fn": "readGenerateParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/seedlingDemo/watchGenerate.js",
+                            "fn": "writeGenerateParams",
+                            "how": "delete+set",
+                            "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
                     "atDefault": "not written by this page",
                     "codec": "readViewParams (a whole tick index)",
                     "defaultField": "tick",
@@ -1028,25 +1101,25 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/seedlingDemo/watchGenerate.js",
                     "fn": "readGenerateParams",
-                    "line": 227,
+                    "line": 290,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/seedlingDemo/watchViewer.js",
                     "fn": "readParams",
-                    "line": 658,
+                    "line": 637,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/seedlingDemo/watchSolve.js",
                     "fn": "readSolveParams",
-                    "line": 481,
+                    "line": 555,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/seedlingDemo/watchManual.js",
                     "fn": "readViewParams",
-                    "line": 499,
+                    "line": 628,
                     "role": "read"
                 }
             ],
@@ -1055,7 +1128,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/seedlingDemo/watchGenerate.js",
                     "fn": "writeGenerateParams",
-                    "line": 479,
+                    "line": 548,
                     "role": "write"
                 }
             ],
@@ -1083,15 +1156,20 @@ export const URL_GRAMMAR = frz({
                 "gen": null,
                 "height": 11,
                 "library": null,
+                "packs": null,
+                "preset": null,
+                "region": null,
                 "require": null,
                 "room": null,
                 "roster": null,
                 "run": false,
                 "seed": 1,
+                "setView": "strip",
                 "skeleton": {
                     "kind": "empty"
                 },
                 "source": "generate",
+                "wallMaze": null,
                 "width": 11,
                 "world": null
             },
@@ -1350,6 +1428,12 @@ export const URL_GRAMMAR = frz({
                         },
                         {
                             "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readPresetLinkParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
                             "fn": "writeLabParams",
                             "how": "delete",
                             "role": "write"
@@ -1430,6 +1514,82 @@ export const URL_GRAMMAR = frz({
                             "fn": "readLabParams",
                             "how": "get",
                             "role": "read"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
+                    "atDefault": "not written by this page",
+                    "codec": "a comma list of content-pack ids, in stack order (a later pack wins); the TILE KIND palette entry places the kinds they declare (content sets TILE-3). Absent: no pack is loaded",
+                    "defaultField": "packs",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "packs",
+                    "retired": false,
+                    "terms": [
+                        "content-pack"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readLabParams",
+                            "how": "get",
+                            "role": "read"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "a preset id of `presets/preset_files.json` (`<id>`, or `<id>/<folder>` when it has several) — `mazeLabPreset.presetRulesPath`",
+                    "defaultField": "preset",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "preset",
+                    "retired": false,
+                    "terms": [
+                        "content-source",
+                        "region"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readPresetLinkParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "writeLabParams",
+                            "how": "delete+set",
+                            "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "a region name of that preset's `preset_sidecars` — `mazeLabPreset.resolvePresetRegion`",
+                    "defaultField": "region",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "region",
+                    "retired": false,
+                    "terms": [
+                        "region"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readPresetLinkParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "writeLabParams",
+                            "how": "delete+set",
+                            "role": "write"
                         }
                     ]
                 },
@@ -1535,6 +1695,27 @@ export const URL_GRAMMAR = frz({
                             "fn": "writeLabParams",
                             "how": "writeInt",
                             "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
+                    "atDefault": "not written by this page",
+                    "codec": "the SET overview: the one-row STRIP or the 2D MAP derived from the exits. `watch.html`: `strip` opens on the strip, anything else (or absent) the map. `lab.html`: `map` opens on the map, anything else (or absent) the strip, and a world session is always the strip",
+                    "defaultField": "setView",
+                    "defaultIsUndefined": false,
+                    "defaultValue": "strip",
+                    "name": "setView",
+                    "retired": false,
+                    "terms": [
+                        "region"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readLabParams",
+                            "how": "get",
+                            "role": "read"
                         }
                     ]
                 },
@@ -1654,6 +1835,33 @@ export const URL_GRAMMAR = frz({
                 },
                 {
                     "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "a wall biome id, then `;maxIterations=N` / `;stallLimit=N` (`mazeLab.parseWallMaze`, knobs `WALL_MAZE_KNOBS`)",
+                    "defaultField": "wallMaze",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "wallmaze",
+                    "retired": false,
+                    "terms": [
+                        "skeleton-kind"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readLabParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "writeLabParams",
+                            "how": "delete+set",
+                            "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
                     "atDefault": "written at the default",
                     "codec": "intParam",
                     "defaultField": "width",
@@ -1707,7 +1915,13 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readLabParams",
-                    "line": 276,
+                    "line": 502,
+                    "role": "read"
+                },
+                {
+                    "file": "frontend/modules/mazeRoom/mazeLab.js",
+                    "fn": "readPresetLinkParams",
+                    "line": 474,
                     "role": "read"
                 }
             ],
@@ -1716,7 +1930,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "writeLabParams",
-                    "line": 384,
+                    "line": 649,
                     "role": "write"
                 }
             ],
@@ -1769,13 +1983,13 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "directiveSeed",
-            "line": 1007,
+            "line": 1009,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "dropDirectedParam",
-            "line": 1305,
+            "line": 1308,
             "params": [
                 "directed"
             ]
@@ -1783,31 +1997,31 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "formatDirectives",
-            "line": 1162,
+            "line": 1165,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "intParam",
-            "line": 214,
+            "line": 215,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "parseDirective",
-            "line": 1036,
+            "line": 1038,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "parseDirectives",
-            "line": 1144,
+            "line": 1147,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readAreas",
-            "line": 633,
+            "line": 634,
             "params": [
                 "areas"
             ]
@@ -1815,7 +2029,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readBounds",
-            "line": 228,
+            "line": 229,
             "params": [
                 "anchortries",
                 "count",
@@ -1826,7 +2040,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readElements",
-            "line": 728,
+            "line": 729,
             "params": [
                 "elements"
             ]
@@ -1834,7 +2048,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readElementsTyped",
-            "line": 752,
+            "line": 754,
             "params": [
                 "elements"
             ]
@@ -1842,7 +2056,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readFill",
-            "line": 422,
+            "line": 423,
             "params": [
                 "fill"
             ]
@@ -1850,7 +2064,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readRequire",
-            "line": 679,
+            "line": 680,
             "params": [
                 "require"
             ]
@@ -1858,13 +2072,13 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readRoomParam",
-            "line": 200,
+            "line": 201,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readRosterSpec",
-            "line": 834,
+            "line": 836,
             "params": [
                 "families",
                 "templates"
@@ -1873,7 +2087,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readSize",
-            "line": 352,
+            "line": 353,
             "params": [
                 "height",
                 "width"
@@ -1882,7 +2096,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readSkeleton",
-            "line": 502,
+            "line": 503,
             "params": [
                 "skeleton"
             ]
@@ -1890,7 +2104,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "readSkeletonTyped",
-            "line": 531,
+            "line": 532,
             "params": [
                 "skeleton"
             ]
@@ -1898,7 +2112,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "refuseDirectedParam",
-            "line": 1284,
+            "line": 1287,
             "params": [
                 "directed"
             ]
@@ -1906,19 +2120,19 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "refuseDuplicateParams",
-            "line": 1265,
+            "line": 1268,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "stepFromParams",
-            "line": 900,
+            "line": 902,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeAreasParam",
-            "line": 651,
+            "line": 652,
             "params": [
                 "areas"
             ]
@@ -1926,7 +2140,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeBounds",
-            "line": 292,
+            "line": 293,
             "params": [
                 "anchortries",
                 "count",
@@ -1937,7 +2151,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeElementsParam",
-            "line": 770,
+            "line": 772,
             "params": [
                 "elements"
             ]
@@ -1945,7 +2159,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeFillParam",
-            "line": 435,
+            "line": 436,
             "params": [
                 "fill"
             ]
@@ -1953,13 +2167,13 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeInt",
-            "line": 249,
+            "line": 250,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeRequireParam",
-            "line": 804,
+            "line": 806,
             "params": [
                 "require"
             ]
@@ -1967,7 +2181,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeRosterParam",
-            "line": 874,
+            "line": 876,
             "params": [
                 "families",
                 "templates"
@@ -1976,7 +2190,7 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeRunFlag",
-            "line": 905,
+            "line": 907,
             "params": [
                 "run"
             ]
@@ -1984,13 +2198,13 @@ export const URL_GRAMMAR = frz({
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeSizeParams",
-            "line": 380,
+            "line": 381,
             "params": []
         },
         {
             "file": "frontend/modules/procgenCore/urlParams.js",
             "fn": "writeSkeletonParam",
-            "line": 555,
+            "line": 556,
             "params": [
                 "skeleton"
             ]

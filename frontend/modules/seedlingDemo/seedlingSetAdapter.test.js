@@ -32,7 +32,7 @@ import { reachableRegions } from '../procgenCore/rulesGraph.js';
 import { reportOver, roomRowsOf, ruleTargetsOver } from '../procgenCore/setEditorCore.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { indexMapDocument, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
-import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
+import { tileTypeForPlacement, SEEDLING_TILE_SIZE } from '../flashPanel/seedlingSemantics.js';
 import { buildLevelSet, reachabilityOf } from './levelSetExporter.js';
 import { removeExitFromRoomXml, signForTransition } from './levelSetExits.js';
 import {
@@ -52,7 +52,7 @@ import {
     validateForDownload, whatLinksHere,
 } from './seedlingSetAdapter.js';
 
-const TILE = 16;
+const TILE = SEEDLING_TILE_SIZE;
 const ROOMS = 6;
 const ATLAS_SCHEMA = loadAtlasSchema();
 const RULES_SCHEMA = loadRulesSchema();
@@ -1369,6 +1369,14 @@ describe('⛓⛓⛓ the ROOM session inside the SET session — C2\'s batching r
         const roomSession = createEditSession(roomAdapter, roomAdapter.bases['set-room'](tag), { base: tag });
         return { record, s, roomSession, roomAdapter, tag };
     };
+
+    /** ⛓ E2 — MUTANT: the close forgets the check, and a set takes a room the game's loader dies on. */
+    it('a room holding a rope with no <node> is not closed into the set', () => {
+        const { s, roomSession } = open();
+        expect(roomSession.apply({ op: 'place', tx: 2, ty: 2, type: 'rope', attrs: {} }).ok).toBe(true);
+        expect(() => closeRoomSession(s, roomSession, 2)).toThrow(/has no <node>/);
+        expect(s.ops()).toHaveLength(0);
+    });
 
     it('N room edits become ONE set op, and the set_id does not move', () => {
         const { record, s, roomSession } = open();

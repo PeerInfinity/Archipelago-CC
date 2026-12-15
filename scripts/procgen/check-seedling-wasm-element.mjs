@@ -18,7 +18,9 @@
  * already sitting at. ⛓ Slice 1 proved the reach: a SHORT generated tape is
  * inside a headless swiftshader budget (154 ticks in 719 s, with a 224-cell
  * census competing for the machine), which is the whole reason the subject
- * below is chosen for its TICK COUNT and not for its prettiness.
+ * below is chosen for its TICK COUNT and not for its prettiness. (⛓ H1,
+ * 2026-09-11: that budget was a LOST WebGPU device, not rasterising; with
+ * `HEADLESS_WEBGPU_ARGS` this whole gate — a 259-tick ship — runs in 22.5 s.)
  *
  * ⛔ **WHAT THIS ARM CAN SEE.** `?source=generate` ships the room the page
  * generated as a one-room level SET plus the certification tape that proved it
@@ -29,11 +31,19 @@
  *
  * ⛔ **AND WHAT IT CANNOT.** It is blind to any defect the two runtimes SHARE
  * (trap 389) — the instrument that compares the game against RECORDED oracles
- * is `verify-seedling-bot-differential.mjs`. And swiftshader emits a few
+ * is `check-seedling-bot-differential.mjs`. And swiftshader emitted a few
  * hundred `A valid external Instance reference no longer exists` page errors
  * during any headless ship; slice 1 measured a DENSE control emitting the same
  * number, so they are the renderer's and this row does not assert zero of
- * them (the Windows row does, and passes).
+ * them (the Windows row does, and passes). ⛔ Corrected at H1 (2026-09-11):
+ * that text IS the WebGPU device-lost message — one unhandled work-done
+ * rejection per frame — and with `HEADLESS_WEBGPU_ARGS` the count is 0. The
+ * row still prints rather than asserts it (never key a check on the loss's
+ * message text, which differs across Chromium versions).
+ * ⛓ H2 (2026-09-12, ⚖ ruling A): the gate now runs on `HEADLESS_LOGIC_ONLY_ARGS`
+ * — it reads no pixels and asserts no pageerror list — and PROVES that channel
+ * by the runtime's readout (`seedlingChannel.js`), so the count printed below is
+ * the channel's own device-lost signature, not a defect.
  *
  * ── ⛓⛓ THE SUBJECT IS MEASURED, NOT CHOSEN ───────────────────────────
  *
@@ -43,7 +53,9 @@
  * and 1 flag** (30 candidates; the runner-up is 273). So the level that ships
  * has the element in it AND a lock-and-key graph over the area it declared,
  * which is the whole of what slice 3 built — and it is short enough that
- * swiftshader's ~4.7 s/tick is twenty minutes rather than an afternoon. ⛔ The two preconditions are CLAIMS below and
+ * swiftshader's ~4.7 s/tick is twenty minutes rather than an afternoon
+ * (⛓ H1: ~4.7 s/tick was the lost-device park; the whole 259-tick gate now
+ * runs in 22.5 s). ⛔ The two preconditions are CLAIMS below and
  * not assumptions: a row that shipped a room whose element REFUSED would pass
  * while witnessing nothing (vacuity at the SUBJECT, slice 1 §9.6's lesson).
  *
@@ -54,11 +66,29 @@
  *   node scripts/procgen/check-seedling-wasm-element.mjs \
  *       --elements='chamber;w=2;h=3' --seed=5 --skeleton=branchy \
  *       --width=10 --height=10 --areas=1
+ *   # ⛓ S1's three door elements (subjects: the shortest certified tape per head)
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=rockgate --seed=8 \
+ *       --skeleton=empty --biome=post-sword --areas=0
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=shortcut --seed=4 \
+ *       --skeleton=loopy --biome=post-sword --areas=0
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=shieldgate --seed=8 \
+ *       --skeleton=empty --biome=post-shield --areas=0
+ *   # ⛓ concept library F1b's THROUGH-ROOM roam (three certified subjects, two
+ *   #   kinds, both boots; the two post-sword ones are levels whose bodies COST
+ *   #   the walk). F1's three were dead-end rooms and no longer place a roam.
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=roam --seed=10 \
+ *       --skeleton=rooms --biome=post-sword --areas=0
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=roam --seed=1 \
+ *       --skeleton=bushy --width=14 --height=14 --biome=post-sword --areas=0
+ *   node scripts/procgen/check-seedling-wasm-element.mjs --elements=roam --seed=10 \
+ *       --skeleton=rooms --width=14 --height=14 --biome=pre-sword --areas=0
  *
  * ⚠ QUOTE THE SPEC: `;` is a shell statement separator.
  */
 
 import { chromium } from 'playwright';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
+import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
 /**
@@ -70,12 +100,10 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-wasm-element.mjs', kind: 'browser' });
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 const ELEMENTS = arg('elements', 'chamber;w=2;h=3');
@@ -86,9 +114,22 @@ const WIDTH = arg('width', '10');
 const HEIGHT = arg('height', '10');
 const AREAS = arg('areas', '1');
 const COUNT = Number(arg('count', '1'));
-/** ⛓ NAMED, AND THE REFUSAL SAYS IT: a headless swiftshader ship is ~0.5
- *  ticks/s, so this is a wall-clock bound on the whole run and not a guess. */
-const SHIP_SEC = Number(arg('shipsec', '2400'));
+/** ⛓ NAMED, AND THE REFUSAL SAYS IT: a wall-clock bound on the ship, and not a
+ *  guess.
+ *
+ *  ⛓⛓ H1 (2026-09-11) — RE-DERIVED. `2400` was sized for "~0.5 ticks/s", which
+ *  was the pinned runtime parking every other frame after SwiftShader LOST its
+ *  WebGPU device (`headlessChromium.js`). With the Vulkan pair this whole gate —
+ *  generate, boot, mount, the 259-tick ship, the drain — ran in **22.5 s** on
+ *  the box (0 page errors, 11/0), so 22.5 s is an UPPER bound on the ship alone.
+ *  ⇒ `300` ≈ 13 × that bound. ⚖ The multiplier, written down: the runner's
+ *  SwiftShader-on-Vulkan rate is UNMEASURED until CI runs this at H1's head,
+ *  and the only CPU-bound comparison on record says the runner is NOT slower
+ *  than the box (`seedling-editor-generate` 44.3 s in CI vs 134.9 s here,
+ *  `-arm` 44.5 vs 58.8) — so an order of magnitude keeps a live-device runner
+ *  far inside the cap, while a runner that still LOSES the device (the
+ *  pre-H1 897 s) times out BY NAME instead of passing slowly. */
+const SHIP_SEC = Number(arg('shipsec', '300'));
 
 const WATCH = `${HOST}/frontend/modules/seedlingDemo/watch.html`
     + `?source=generate&seed=${SEED}&biome=${BIOME}&skeleton=${SKELETON}`
@@ -102,7 +143,42 @@ const check = (ok, what, detail) => {
 };
 const say = (l = '') => console.log(l);
 
-const alive = await fetch(WATCH).then((r) => r.ok).catch(() => false);
+/**
+ * ⛓⛓⛓ **THE BODY IS DRAINED, AND THAT IS NOT TIDINESS — IT IS THE FIX FOR A
+ * CRASH THIS GATE TOOK IN CI** (standing-values CI arc, S3; ⚖ 72).
+ *
+ * ⛔⛔ `await fetch(WATCH).then((r) => r.ok)` leaves the response body UNREAD.
+ * Under Node 22's bundled undici the socket then ends while the parser is
+ * paused and the process dies on an internal `assert(!this.paused)` — an
+ * ERR_ASSERTION thrown from a socket callback, which NO `try`/`catch` around
+ * the fetch can see. The first two CI runs of S3 both printed
+ * `gate: seedling-wasm-element | 0/0 | exit=1 | (no total)` at 0.4 s with the
+ * gate's own stdout lost to the abrupt exit.
+ *
+ * ⛓ MEASURED, not reasoned: node **v22.23.2** (the runner's), 40 runs each,
+ * against this repo's own `python3 -m http.server` —
+ *
+ *     the old form (GET, body unread)      **5 / 40 crashed**
+ *     GET + `await r.arrayBuffer()`         0 / 40
+ *     `{ method: 'HEAD' }`                  0 / 40
+ *
+ * …and 0 / 25 on node 18 (the box's) and node 23.11, which is why this never
+ * fired on the box and why it is a LATENT trap there rather than an absent
+ * one: the day the box moves to Node 22 it fires here too.
+ *
+ * ⛓ THE DRAIN, NOT HEAD, because the probe's QUESTION must not move — a GET
+ * that reads the body asks exactly what this line always asked.
+ * ⚠ NINE SIBLING GATES CARRY THE UNDRAINED FORM and are green in the same CI
+ * run, so this is not swept blind — and the reason is MEASURED, not assumed:
+ * their probe is a 26 KB `index.json` and it is **0 / 40** on the same node
+ * 22.23.2, against this line's 85 KB `watch.html` at 5 / 40. The trigger is
+ * the body's size against the socket's close, so the fix goes where the crash
+ * is; a sweep of the other nine would move nine standing keys for a defect
+ * none of them has yet. ⛔ It is a LATENT trap for every one of them: the day
+ * a probe target grows, that gate joins this one.
+ */
+const alive = await fetch(WATCH)
+    .then(async (r) => { await r.arrayBuffer(); return r.ok; }).catch(() => false);
 if (!alive) {
     say(`SKIP: no dev server serving ${HOST} — start one at the REPO ROOT with `
         + '`python3 -m http.server 8000` (or pass --host=)');
@@ -113,13 +189,14 @@ say(`# a GENERATED level containing \`${ELEMENTS}\`, shipped to the real game, H
 say(`  ${WATCH}`);
 say('');
 
-/** ⛔ The WebGPU flags are `verify-seedling-wasm-bridge.mjs`' own and are not
+/** ⛔ The WebGPU flags are `check-seedling-wasm-bridge.mjs`' own and are not
  *  optional: without them the page reaches `runtime ready`, the ▶ click
  *  invokes `runSWF`, the renderer cannot initialise and `botStatus` never
  *  appears — a failure that looks like a tape problem and is not. */
 const browser = await chromium.launch({
-    args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader', '--no-sandbox'],
+    /** ⛓ H2 (⚖ ruling A): logic-only — this gate reads no pixels and asserts
+     *  no pageerror list, so the device loss costs it nothing but wall clock. */
+    args: HEADLESS_LOGIC_ONLY_ARGS,
 });
 const page = await browser.newPage();
 const pageErrors = [];
@@ -176,7 +253,9 @@ check(gen.step === COUNT, '⛔ the room that shipped is the LADDER\'S LAST step'
 check(gen.elements?.ran === true,
     '⛓⛓⛓ the shipped room really CONTAINS the element — it was PLACED, not refused',
     gen.elements?.ran ? `${gen.elements.placed?.[0]?.instance} at `
-        + `(${gen.elements.placed?.[0]?.site?.x},${gen.elements.placed?.[0]?.site?.y})`
+        // ⛓ S1: a door element has a DOOR CELL, not a site
+        + `(${gen.elements.placed?.[0]?.site?.x ?? gen.elements.placed?.[0]?.doorCell?.x},`
+        + `${gen.elements.placed?.[0]?.site?.y ?? gen.elements.placed?.[0]?.doorCell?.y})`
         : `REFUSED: ${gen.elements?.refused?.reason}`);
 /**
  * ⛓⛓⛓ **THE SECOND PRECONDITION IS WHAT THE ELEMENT DECLARED** (arc 5, slice 4)
@@ -192,13 +271,73 @@ check(gen.elements?.ran === true,
  * ordinary room and read `agrees per tick` off it.
  */
 const placed = gen.elements?.placed?.[0] ?? null;
-if ((placed?.bodies?.length ?? 0) > 0) {
+if (placed?.element === 'corridor-body') {
+    /**
+     * ⛓⛓ SEEDLING SWIM U3 (D3) — THE CORRIDOR BODY: a lock-less spinner ON the
+     * door cell of a main-path cut. What the shipped room must carry is that
+     * body where the element put it — its `corridorbody_door` obstacle on its
+     * door cell, realised as a spinner (no lock) — and a CERTIFIED solve, which
+     * (as for `roam`) is only possible against the TEXTLESS goal. ⛔ Not the
+     * roam branch below: a corridor body is no blob and no through-room.
+     */
+    const door = (placed.entities ?? []).find((e) => e.role === 'obstacle'
+        && e.id === 'corridorbody_door'
+        && e.x === placed.doorCell?.x && e.y === placed.doorCell?.y);
+    check(gen.certified === true && Boolean(door) && (placed.killLockCell ?? null) === null,
+        '⛓⛓ …and the room really carries THIS element\'s payload — ONE lock-less body on its '
+        + 'door cell, certified against the textless goal',
+        door ? `${door.id} at (${door.x},${door.y}), killLockCell `
+            + `${JSON.stringify(placed.killLockCell ?? null)}, certified ${gen.certified}`
+            : `no corridorbody_door on the door cell ${JSON.stringify(placed.doorCell)}`);
+} else if ((placed?.bodies?.length ?? 0) > 0 && (placed.killLockCell ?? null) === null) {
+    /**
+     * ⛓⛓ CONCEPT LIBRARY F1 (D6) — THE ROAMING ENEMY: bodies and NO lock. What
+     * the shipped room must carry is the bodies themselves, live all the way to
+     * the goal (nothing kills them for a reason), and a CERTIFIED solve — which
+     * on this element is only possible against the TEXTLESS goal the binding
+     * swaps in (the torch's ceremony throws `levelRun`'s live-spinner guard).
+     * ⛔ Asserting a kill lock here would demand the one thing the element
+     * exists not to have.
+     */
+    check(gen.certified === true && placed.element === 'roam',
+        '⛓⛓ …and the room really carries THIS element\'s payload — ROAMING bodies, NO kill '
+        + 'lock, certified against the textless goal',
+        `${placed.bodies.length} roaming body/bodies at `
+        + `${placed.bodies.map((b) => `(${b.x},${b.y})`).join(' ')}, killLockCell `
+        + `${JSON.stringify(placed.killLockCell ?? null)}, certified ${gen.certified}`);
+    /**
+     * ⛓ CONCEPT LIBRARY F1b (D4) — **AND IT IS A THROUGH-ROOM**: the record
+     * carries `through` and its second mouth, so a witness of a roam room is a
+     * witness of a room whose route CROSSES the bodies (the binding refused it
+     * otherwise, `the-through-room-is-not-on-the-route`).
+     */
+    check(placed.through === true && Boolean(placed.exitMouth),
+        '⛓ …and the blob is a THROUGH-ROOM — both mouths opened and joined',
+        `through ${JSON.stringify(placed.through ?? null)}, entry mouth `
+        + `(${placed.entryMouth?.x},${placed.entryMouth?.y}), exit mouth `
+        + `(${placed.exitMouth?.x},${placed.exitMouth?.y}), exit tunnel ${placed.exitTunnel ?? '—'}`);
+} else if ((placed?.bodies?.length ?? 0) > 0) {
     check(Boolean(placed.killLockCell),
         '⛓⛓ …and the room really carries THIS element\'s payload — its bodies and the '
         + 'KILL LOCK their death opens',
         `${placed.bodies.length} body/bodies at `
         + `${placed.bodies.map((b) => `(${b.x},${b.y})`).join(' ')}, kill lock at `
         + `(${placed.killLockCell?.x},${placed.killLockCell?.y})`);
+} else if (placed?.phase === 'on-connector') {
+    /**
+     * ⛓⛓ SEEDLING SUBSTRATE S1 — A DOOR ELEMENT, NOT A SPACE ONE. The rock gate,
+     * the rock shortcut and the shield gate declare no area and no bodies: what
+     * the shipped room must carry is the DOOR — one obstacle standing on the
+     * element's own door cell. ⛔ Asserting an area graph here would demand a
+     * `--areas=` the element never asked for; ship these with `--areas=0`.
+     */
+    const door = (placed.entities ?? []).find((e) => e.role === 'obstacle'
+        && e.x === placed.doorCell?.x && e.y === placed.doorCell?.y);
+    check(Boolean(door),
+        '⛓⛓ …and the room really carries THIS element\'s DOOR — its obstacle on its door cell',
+        door ? `${door.id} at (${door.x},${door.y}), opened from `
+            + `${(placed.clearer ?? []).map((c) => `(${c.x},${c.y})`).join(' ')}`
+            : `no obstacle on the door cell ${JSON.stringify(placed.doorCell)}`);
 } else {
     check((gen.areas?.locks?.length ?? 0) > 0,
         '⛓⛓ …and a lock-and-key GRAPH was adjudicated over the room the element made',
@@ -217,6 +356,7 @@ const frame = page.frames().find((f) => /\/game\.html/.test(f.url()));
 check(Boolean(frame), 'the game frame is mounted', frame?.url() ?? 'no /game.html frame');
 if (!frame) { await browser.close(); say(`\n${failed} FAILURE(S)`); process.exit(1); }
 await frame.click('#btn-start');
+await assertLogicOnlyChannel(frame, { say });
 
 await until("window.__watch?.wasm?.reached?.includes('levels') || window.__watch?.wasm?.refusal",
     600, '⛓ the ONE-ROOM level set MOUNTED and was read back out of the artifact');
@@ -267,8 +407,11 @@ if (wasm) {
         'the game ran the SAME number of ticks the certification produced',
         `game ${wasm.status?.tick} vs certification ${gen.ticks}`);
 }
-/** ⛓ NOT a claim — swiftshader's own noise (slice 1 measured a dense control
- *  emitting the same count). Printed so a reader is not surprised by it. */
+/** ⛓ NOT a claim — printed so a reader is not surprised by it. ⛔ H1: this
+ *  was read as swiftshader's own noise (slice 1 measured a dense control
+ *  emitting the same count); it is the device-lost message, and 0 under
+ *  `HEADLESS_WEBGPU_ARGS`. ⛓ H2: this gate runs logic-only, where the loss is
+ *  ASKED FOR and proved by `__swfGpu.lost` — so a non-zero count is expected. */
 say(`\n  [headless] ${pageErrors.length} page error(s) `
     + `— e.g. ${JSON.stringify(pageErrors[0] ?? 'none')}`);
 

@@ -15,13 +15,18 @@ import { describe, it, expect } from 'vitest';
 
 import { substrateRegistryEntry } from './textAdventureSubstrateWrapperLibrary.js';
 import {
-    spatialCore,
-    itemBasedPlacer,
-    ruleGatePlacer,
-    tileGridPathExtractor,
-    tileGridSerializer,
-    tileGridDeserializer,
-} from '../shared/procgen/adapterPrimitives.js';
+    generateTextAdventureRoom,
+    placeTextAdventureItems,
+    placeTextAdventureRules,
+    extractTextAdventureRules,
+    serializeTextAdventureRoom,
+    deserializeTextAdventureRoom,
+} from './textAdventureRoom.js';
+import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
+import { CONCEPTS, assertRealisations, conceptsRealisedBy } from '../procgenCore/concepts.js';
+import { TEXT_ADVENTURE_CONCEPT_REALISATIONS } from './textAdventureConceptRealisations.js';
+import { presentedProse } from './textAdventureRoom.js';
+import { defaultContentSetOf } from '../procgenPipeline/worldContent.js';
 
 describe('textAdventureSubstrateWrapperLibrary substrateRegistryEntry', () => {
     it('claims the text-adventure identity and load event, with the WRAPPER panel', () => {
@@ -78,16 +83,20 @@ describe('textAdventureSubstrateWrapperLibrary substrateRegistryEntry', () => {
         expect(substrateRegistryEntry.sharing?.mana).toBeDefined();
     });
 
-    it('exposes the build-time adapter slots, bound to shared primitives', () => {
-        expect(substrateRegistryEntry.generateRegionCore).toBe(spatialCore);
-        expect(substrateRegistryEntry.placeFromItems).toBe(itemBasedPlacer);
-        expect(substrateRegistryEntry.placeFromRules).toBe(ruleGatePlacer);
-        expect(substrateRegistryEntry.extractPathsAndObstacles).toBe(tileGridPathExtractor);
-        expect(substrateRegistryEntry.serializeWorld).toBe(tileGridSerializer);
+    // ⛓ G2a — the build-time slots are the text adventure's OWN room hooks
+    // (`textAdventureRoom.js`, whose rows drive them), and its regions stand
+    // on their sides. Until G2a these were the maze's tile-grid primitives.
+    it('exposes the build-time adapter slots, bound to its own room hooks, on SIDES geometry', () => {
+        expect(substrateRegistryEntry.generateRegionCore).toBe(generateTextAdventureRoom);
+        expect(substrateRegistryEntry.placeFromItems).toBe(placeTextAdventureItems);
+        expect(substrateRegistryEntry.placeFromRules).toBe(placeTextAdventureRules);
+        expect(substrateRegistryEntry.extractPathsAndObstacles).toBe(extractTextAdventureRules);
+        expect(substrateRegistryEntry.serializeWorld).toBe(serializeTextAdventureRoom);
+        expect(geometryOf(substrateRegistryEntry)).toBe(REGION_GEOMETRY.SIDES);
     });
 
-    it('exposes deserializeWorld bound to the shared tile-grid deserializer', () => {
-        expect(substrateRegistryEntry.deserializeWorld).toBe(tileGridDeserializer);
+    it('exposes deserializeWorld bound to its own room deserializer', () => {
+        expect(substrateRegistryEntry.deserializeWorld).toBe(deserializeTextAdventureRoom);
     });
 
     it('exposes getPlaybackController for the bot to dispatch into', () => {
@@ -96,5 +105,27 @@ describe('textAdventureSubstrateWrapperLibrary substrateRegistryEntry', () => {
         // in playbackProxy.test.js.
         expect(typeof substrateRegistryEntry.getPlaybackController).toBe('function');
         expect(substrateRegistryEntry.getPlaybackController()).toBeNull();
+    });
+
+    // ⛓ CONCEPT LIBRARY T2, D3 — the entry's half of the contract holds it.
+    it('declares its concept realisations — sword, swim, guardian.gate, water.gate — and they hold the contract', () => {
+        expect(substrateRegistryEntry.conceptRealisations).toBe(TEXT_ADVENTURE_CONCEPT_REALISATIONS);
+        expect(() => assertRealisations(substrateRegistryEntry, CONCEPTS)).not.toThrow();
+        expect(conceptsRealisedBy(substrateRegistryEntry, CONCEPTS)).toEqual([
+            { concept: 'sword', kind: 'item', tier: 'mechanic', placements: [] },
+            { concept: 'swim', kind: 'item', tier: 'mechanic', placements: [] },
+            { concept: 'guardian', kind: 'enemy', tier: 'mechanic', placements: [{ key: 'gate', effect: 'requires' }] },
+            { concept: 'water', kind: 'obstacle', tier: 'mechanic', placements: [{ key: 'gate', effect: 'requires' }] },
+        ]);
+        // ⛓ CONTENT SETS R1 — the words are the default pack's, read through the entry's roles.
+        const set = defaultContentSetOf([substrateRegistryEntry.defaultContentPack]);
+        for (const cid of ['guardian', 'water']) {
+            const { blocked, passedWith } = presentedProse(set, 'gate', cid);
+            expect(blocked, cid).toMatch(/\{destinationRegion\}/);
+            expect(passedWith, cid).toMatch(/\{destinationRegion\}/);
+        }
+        // passedWith names the weakness / the crossing
+        expect(presentedProse(set, 'gate', 'guardian').passedWith).toMatch(/sword/);
+        expect(presentedProse(set, 'gate', 'water').passedWith).toMatch(/[Ss]wim/);
     });
 });

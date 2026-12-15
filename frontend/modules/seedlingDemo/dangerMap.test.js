@@ -10,9 +10,12 @@ import {
     crusherDanger, crusherVolumesAt, dangerAt, dangerDuringTransit, dangerVolumes,
     dangerWhileWaiting, forbiddenByDanger, hazardDanger, predictArrows,
     staticEnemyDanger, spinnerDanger, DANGER_MODES, HAZARDS_PRICED_LIVE,
-    TRANSIT_INGREDIENTS,
+    TRANSIT_INGREDIENTS, lightsDanger,
 } from './dangerMap.js';
+import { LIGHT_BOSS, createLightBossFlier, createLightsFight, lightsFightView } from './lightBoss.js';
+import { createSpriteAnim } from './chasers.js';
 import { SPINNER } from './spinner.js';
+import { withCrusherBait } from './crusherBait.js';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +49,18 @@ const runIn = (level, boot, keys, ticks) => {
     return run;
 };
 
+
+/**
+ * ⛓ ENGINE-PREP C3: the danger map reads live entity state through
+ * `run.entities(family)`, so a run with a family OVERRIDDEN has to answer the
+ * query with the override. `base` null is a bare stub that holds only
+ * `families`.
+ */
+const withFamilies = (base, families) => ({
+    ...base,
+    ...families,
+    entities: (f) => (Object.hasOwn(families, f) ? families[f] : base.entities(f)),
+});
 describe('dangerAt — the four ingredients, each measured in a real room', () => {
     /**
      * ⛓ INGREDIENT (c): L6 is the room the bridge really steps — two bobs,
@@ -87,19 +102,19 @@ describe('dangerAt — the four ingredients, each measured in a real room', () =
          * own arithmetic, and this asserts the model kept it.
          */
         it('does NOT grow a body outside its leash', () => {
-            const far = { ...run, chasers: [{ id: 'x', tag: 'bob', x: 1000, y: 1000 }] };
+            const far = withFamilies(run, { chasers: [{ id: 'x', tag: 'bob', x: 1000, y: 1000 }] });
             // Far away: no source at all, at any horizon.
             expect(chaserDanger(far, box(), 100)).toEqual([]);
             // Right on top of it, out of leash by construction? Impossible —
             // so the leash test is made directly: a body 200 px away with a
             // 400-tick horizon would be grown 200 px if the leash were
             // ignored, and is not.
-            const outOfLeash = { ...run, chasers: [{ id: 'y', tag: 'bob', x: run.state.x + 200, y: run.state.y }] };
+            const outOfLeash = withFamilies(run, { chasers: [{ id: 'y', tag: 'bob', x: run.state.x + 200, y: run.state.y }] });
             expect(chaserDanger(outOfLeash, box(), 400)).toEqual([]);
         });
 
         it('⛔ refuses a class with no step bound rather than calling the arena clear', () => {
-            const boss = { ...run, chasers: [{ id: 'b', tag: 'bosstotem', x: run.state.x, y: run.state.y }] };
+            const boss = withFamilies(run, { chasers: [{ id: 'b', tag: 'bosstotem', x: run.state.x, y: run.state.y }] });
             expect(() => chaserDanger(boss, box(), 1)).toThrow(DangerMapError);
             expect(() => chaserDanger(boss, box(), 1)).toThrow(/ENCOUNTER SCRIPT/);
         });
@@ -269,16 +284,18 @@ describe('dangerAt — the four ingredients, each measured in a real room', () =
          * centres must disagree — otherwise "live centre" is a word in a
          * docblock and the map is reading the `.oel` after all.
          */
-        it('moving the crusher moves the danger', () => {
-            const run = { crushers: new Map([['c', { id: 'c', x: 100, y: 100 }]]) };
+        // ⛓ CRUSHER_BAIT (ON since the wave-9 harvest) prices a crusher by its SIGHT, which needs a real room; this stub
+        // pins the lane-rect reading, so it runs with the flag off (the sight reading: `fidelityCrusher.test.js`).
+        it('moving the crusher moves the danger', () => withCrusherBait(false, () => {
+            const run = withFamilies(null, { crushers: new Map([['c', { id: 'c', x: 100, y: 100 }]]) });
             const box = playerBoxAt(160, 100);
             expect(crusherDanger(run, box).length).toBeGreaterThan(0);
-            const moved = { crushers: new Map([['c', { id: 'c', x: 400, y: 400 }]]) };
+            const moved = withFamilies(null, { crushers: new Map([['c', { id: 'c', x: 400, y: 400 }]]) });
             expect(crusherDanger(moved, box)).toEqual([]);
-        });
+        }));
 
         it('a null roster (noclip) is not an empty one — it asks nothing', () => {
-            expect(crusherDanger({ crushers: null }, playerBoxAt(0, 0))).toEqual([]);
+            expect(crusherDanger(withFamilies(null, { crushers: null }), playerBoxAt(0, 0))).toEqual([]);
         });
     });
 });
@@ -885,7 +902,7 @@ describe('⚖ §13.10a — the ETA-aware transit probe, against its two oracles'
     it('⛓ every ingredient of the union is classified by coupling', () => {
         const keys = Object.keys(TRANSIT_INGREDIENTS).sort();
         expect(keys).toEqual(['armedLanes', 'arrows', 'chasers', 'crushers',
-            'hazards', 'spinners', 'staticEnemies']);
+            'hazards', 'lights', 'spinners', 'spits', 'staticEnemies']);
         /**
          * ⛔ EVERY `atEta: true` ROW IS AUTONOMOUS, AND THE TWO SETS ARE
          * ASSERTED EQUAL rather than a count being asserted.
@@ -929,9 +946,16 @@ describe('⚖ §13.10a — the ETA-aware transit probe, against its two oracles'
          */
         const atEta = keys.filter((k) => TRANSIT_INGREDIENTS[k].atEta);
         const autonomous = keys.filter((k) => TRANSIT_INGREDIENTS[k].coupling === 'autonomous');
-        expect(atEta).toEqual(['arrows', 'chasers', 'spinners']);
-        expect(autonomous).toEqual(['arrows', 'spinners']);
-        expect(atEta.filter((k) => !autonomous.includes(k))).toEqual(['chasers']);
+        /**
+         * ⛓ U15-swim D2 — THE SECOND PLAYER-COUPLED ROW, AND THE DESIGN CHANGE IS
+         * THIS ONE: a turret AIMS at the player and re-arms its clock out of
+         * range, so its spits are forecast against the candidate path exactly
+         * as a bob is (`run.spitForecast()`, stepped by `previewWalk`).
+         */
+        // ⛓ hammer LD: the L69 Lights fight is the third autonomous row (`lightsDanger`, stepped on a copy).
+        expect(atEta).toEqual(['arrows', 'chasers', 'lights', 'spinners', 'spits']);
+        expect(autonomous).toEqual(['arrows', 'lights', 'spinners']);
+        expect(atEta.filter((k) => !autonomous.includes(k))).toEqual(['chasers', 'spits']);
         // …and every autonomous arm is still carried to the ETA: the widening
         // added a case, it did not drop one.
         expect(autonomous.every((k) => TRANSIT_INGREDIENTS[k].atEta)).toBe(true);
@@ -1177,5 +1201,96 @@ describe('the BOB FORECAST — chasers stepped against the CANDIDATE PATH', () =
         expect(row.atEta).toBe(true);
         expect(row.why).not.toContain('next-cell check');
         expect(row.why).toContain('CANDIDATE PATH');
+    });
+});
+
+/**
+ * ⛓⛓⛓ hammer-phase LD — THE L69 LIGHTS FIGHT, PRICED (`lightsDanger`). The fight is a constructed one (the module's
+ * own `createLightsFight`, shown through `lightsFightView` as `run.entities('lightsFight')` shows it); the victim it
+ * was written for is `fidelityLights.test.js`'s step-159 row.
+ */
+describe('hammer LD — the Lights fight\'s shots and fliers (`lightsDanger`)', () => {
+    /** A fight past its intro and its spawn, holding the given shots and fliers, at `Game.time` `time`. */
+    const fightWith = ({ shots = [], fliers = [], time = 1000 } = {}) => {
+        const f = createLightsFight({ x: 72, y: 72, flierNum: 6, tag: 0 });
+        f.introUp = false;
+        f.madeFliers = true;
+        f.intro = { talking: false, talked: true, d: null, removedPending: false };
+        f.time = time;
+        f.shots = shots.map((s, i) => ({ id: `shot#${i}`, removed: false, removedBy: null, ...s }));
+        f.fliers = fliers;
+        f.bodies = [...fliers];
+        return f;
+    };
+    const runOf = (fight, ticksCompleted = 500) => ({
+        ticksCompleted,
+        entities: (fam) => {
+            if (fam !== 'lightsFight') throw new Error(`unexpected family ${fam}`);
+            return fight ? [lightsFightView(fight)] : null;
+        },
+    });
+    // a player box whose 8x8-ish rect sits at (x, y)
+    const boxAt = (x, y) => playerBoxAt(x, y);
+
+    it('a shot in flight is priced where `stepLightBossShot` puts it — TRANSIT at the box\'s own frame', () => {
+        // 1 px/t to the right from (40,40): at frame k the 4x4 box is x 38+k … 42+k
+        const run = runOf(fightWith({ shots: [{ x: 40, y: 40, vx: 1, vy: 0 }] }));
+        const at = (h) => lightsDanger(run, boxAt(40 + 20, 40), h, 'transit');
+        // far from the box at horizons 0..8, met around horizon 20
+        expect(at(0)).toEqual([]);
+        const hit = at(19);
+        expect(hit.map((s) => [s.kind, s.id, s.lights])).toEqual([['spit', 'shot#0', true]]);
+        expect(hit[0].why).toMatch(/LightBossShot/);
+        // ⛔ THE FRAME: update `T + 1` moves the shot and THEN tests the box left at `T`, so the box at horizon h
+        // meets frame h + 1. Frame 17 is the first whose 4x4 box touches this one; horizon 16 sees it only that way.
+        expect(at(15)).toEqual([]);
+        expect(at(16).map((s) => s.id)).toEqual(['shot#0']);
+        // ⛔ TRANSIT is the box's own frames (h, h+1) only: long after it has passed, nothing
+        expect(at(60)).toEqual([]);
+        // WAIT is the union 0 … h + 1: standing there for 60 ticks meets it
+        expect(lightsDanger(run, boxAt(60, 40), 60, 'wait').map((s) => s.id)).toEqual(['shot#0']);
+    });
+
+    it('⛔ the margin-0 cull is honoured: a shot whose box leaves the 160x160 screen is gone', () => {
+        // x 158 moving right: its box is past x 160 from x 163 on (`onScreen()` margin 0), so it never reaches 170
+        const run = runOf(fightWith({ shots: [{ x: 158, y: 40, vx: 1, vy: 0 }] }));
+        const beyond = { x: 165, y: 36, w: 10, h: 8, right: 175, bottom: 44 };
+        for (let h = 0; h <= 20; h += 1) expect(lightsDanger(run, beyond, h, 'transit')).toEqual([]);
+        // CONTROL: the same box nearer the edge is met while the shot is still on screen
+        const edge = { x: 159, y: 36, w: 4, h: 8, right: 163, bottom: 44 };
+        expect(lightsDanger(run, edge, 1, 'transit').map((s) => s.id)).toEqual(['shot#0']);
+    });
+
+    it('a flier is priced at its contact gate: not while dying, not inside its `hitsTimer`', () => {
+        const live = createLightBossFlier(100, 100, 0);
+        const run = runOf(fightWith({ fliers: [live] }));
+        // the flier steers to the controller's `goto`, so the box ON it is met at horizon 0 (frames 0 and 1)
+        const on = boxAt(100, 100);
+        expect(lightsDanger(run, on, 0, 'transit').map((s) => [s.kind, s.id])).toEqual([['lightBoss', live.id]]);
+        const dying = { ...createLightBossFlier(100, 100, 0), dieAnim: createSpriteAnim(LIGHT_BOSS.flier.die.frames,
+            LIGHT_BOSS.flier.die.rate) };
+        expect(lightsDanger(runOf(fightWith({ fliers: [dying] })), on, 0, 'transit')).toEqual([]);
+        const struck = { ...createLightBossFlier(100, 100, 0), hitsTimer: 30 };
+        expect(lightsDanger(runOf(fightWith({ fliers: [struck] })), on, 0, 'transit')).toEqual([]);
+    });
+
+    it('OFF, and in every room without a fight, the arm is empty — and the union is unchanged', () => {
+        expect(lightsDanger(runOf(null), boxAt(40, 40), 30, 'wait')).toEqual([]);
+        // a real room (L6): `entities('lightsFight')` is null while the switch is OFF
+        const run = runIn(6, { level: 6, x: 80, y: 48 }, [], 2);
+        expect(run.entities('lightsFight')).toBe(null);
+        expect(lightsDanger(run, playerBoxAt(run.state.x, run.state.y), 30, 'transit')).toEqual([]);
+        // and through the union: a fight handed in is a source of `dangerAt`
+        const withShot = withFamilies(run, { lightsFight: [lightsFightView(fightWith({
+            shots: [{ x: run.state.x, y: run.state.y, vx: 0.5, vy: 0 }] }))] });
+        const d = dangerAt(withShot, run.ticksCompleted, playerBoxAt(run.state.x, run.state.y), { mode: 'transit' });
+        expect(d.sources.filter((s) => s.lights).map((s) => s.id)).toEqual(['shot#0']);
+    });
+
+    it('the forecast is the copy\'s: asking does not move the run\'s own fight', () => {
+        const fight = fightWith({ shots: [{ x: 40, y: 40, vx: 1, vy: 0 }], fliers: [createLightBossFlier(100, 100, 0)] });
+        const before = JSON.stringify(fight);
+        lightsDanger(runOf(fight), boxAt(60, 40), 90, 'wait');
+        expect(JSON.stringify(fight)).toBe(before);
     });
 });

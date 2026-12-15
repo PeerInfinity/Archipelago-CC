@@ -35,7 +35,7 @@
  * same defect as a hand-kept value: right until somebody makes a gate slower.
  */
 
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -94,8 +94,8 @@ export function cheapFor(ms, previousCheap) {
 /**
  * ── ⛓⛓⛓ THE COMPOSITE CHECKPOINT ROW (R9 slice CAT, ⚖ 69 (c) / ⚖ 70 (c)) ──
  *
- * `roster: --win --tier=full` is the one row no headless session can ever
- * re-run: 150 tapes driven through the real game on a Windows GPU. ⚖ 69 (a)
+ * `roster: --tier=full` (named `roster: --win --tier=full` until H2) was the
+ * one row no headless session could ever re-run: 150 tapes driven through the real game on a Windows GPU. ⚖ 69 (a)
  * made it a COMPOSITE for the first time — part measured at L15's head, the
  * 120-tape complement quoted from an earlier same-build run — and stated that
  * composition in PROSE, in the row's own `why`. ⚖ 17 forbids reading prose as
@@ -123,10 +123,65 @@ export function cheapFor(ms, previousCheap) {
  */
 
 /** The one key the checkpoint row lives under, spelled once. */
-export const ROSTER_ROW_KEY = 'roster: --win --tier=full';
+export const ROSTER_ROW_KEY = 'roster: --tier=full';
+
+/**
+ * ⛓⛓ H2 (2026-09-12, ⚖ ruling B) — **THE KEY LOST ITS `--win`.** R1 made every
+ * part `channel: headless`, so the old key named a channel the row no longer
+ * came from; the channel is DATA on each part now, not a word in the key. The
+ * old spelling is REFUSED BY NAME by both writers, so a stale command pasted
+ * from a record cannot re-create a second row beside this one.
+ */
+export const RETIRED_ROSTER_ROW_KEYS = Object.freeze(['roster: --win --tier=full']);
+
+/** The refusal for a retired key, or `null`. */
+export const retiredKeyProblem = (key) => (RETIRED_ROSTER_ROW_KEYS.includes(key)
+    ? `FAIL: --key=${JSON.stringify(key)} is RETIRED (H2, ⚖ ruling B) — the row is `
+      + `${JSON.stringify(ROSTER_ROW_KEY)}; the channel lives on each part, not in the key.`
+    : null);
 
 /** `P/F/S` (skips optional), the form every differential value is quoted in. */
 const COUNTS_RE = /^(\d+)\/(\d+)(?:\/(\d+))?$/;
+
+/**
+ * ⛓⛓ R1 (2026-09-12) — **WHICH BROWSER PRODUCED THIS PART, AS DATA.**
+ *
+ * ⛔ THE KEY SAYS `--win` AND A PART MAY NOT HAVE BEEN DRIVEN THAT WAY. Until
+ * H1 that was unthinkable: headless replayed at ~0.5 ticks/s, so `roster: --win
+ * --tier=full` could only ever mean real-GPU Windows Chrome and the key WAS the
+ * channel. H1 cured the rate (a lost WebGPU device, not software rasterising)
+ * and measured that a headless tier reproduces the Windows tier tape for tape;
+ * R1 rebuilds the game and drives it headless. From here on "which channel" is
+ * a REAL question about a part, and a question a reader must not have to answer
+ * from the key — the key is now a misnomer (renaming it is a ⚖ for the user;
+ * `rosterCategories.test.js` reads the row through `ROSTER_ROW_KEY` and is
+ * invisible to a grep for the literal, so a rename has SEVEN consumers, not six).
+ *
+ * ⛔ AND IT MUST NOT BE PROSE. `coveredBy` would have carried it, and ⚖ 17 is
+ * exactly the ruling that says a field a gate has to read cannot be a sentence
+ * a human keeps true. So: an optional `channel` on the part, rendered into the
+ * derived `why`, absent on every part nobody has re-measured. ⛓ Absent means
+ * "not recorded", never "win": the four parts written before this field existed
+ * were `--win`, and saying so would be back-filling a fact from a default.
+ */
+export const CHANNELS = Object.freeze(['win', 'headless']);
+
+const channelSuffix = (p) => (p.channel ? ` [channel: ${p.channel}]` : '');
+
+/**
+ * ⛓⛓ H2 (2026-09-12) — **A PLAIN GATE ROW CARRIES `channel` TOO, AND IT
+ * REPLACES `windows: true`.** Until H2 four gate rows said `windows: true`
+ * because the gate could only run on Windows Chrome; H2 gave those gates a
+ * headless default (`dual`, `gateRoster.js`), so the bare command a row runs is
+ * the HEADLESS one and the field that says so is the channel, in the same
+ * vocabulary the composite row's parts use. A Windows-only gate's row says
+ * `win`; a dual gate's says `headless`; a gate with no Windows arm at all
+ * carries none (it has only ever had one channel, and naming it adds nothing).
+ * ⛔ ONE MIGRATION, in the writer: a row is rewritten whole by `--write`, which
+ * emits `channel` and never `windows`, and `standingValues.test.js` refuses a
+ * banked row that still carries `windows`.
+ */
+export const gateChannel = (gate) => (gate.windows ? 'win' : (gate.dual ? 'headless' : null));
 
 /**
  * The parts of a composite row, in the categories' own order.
@@ -189,7 +244,9 @@ export function compositeWhy(row, categories) {
     if (!parts.length) return row?.why ?? null;
     const lines = parts.map((p) => (COUNTS_RE.test(p.value ?? '')
         ? `${p.category} ${p.tapes} tape(s) ${p.value} MEASURED @${p.measuredAt}`
-        : `${p.category} ${p.tapes} tape(s) @${p.measuredAt}, not separately banked`));
+            + channelSuffix(p)
+        : `${p.category} ${p.tapes} tape(s) @${p.measuredAt}, not separately banked`
+            + channelSuffix(p)));
     const covers = [...new Set(parts.map((p) => p.coveredBy).filter(Boolean))];
     return `DERIVED from the parts (⚖ 70 (c)) — ${lines.join(' · ')}. Each part carries its `
         + 'OWN head: a category is owed a drive when the tree moved under IT, not when the '
@@ -204,7 +261,7 @@ export function compositeWhy(row, categories) {
  * is the ONLY way either of them can change and neither can disagree with the
  * parts.
  */
-export function withCategoryQuote(row, { category, tapes, value, measuredAt, coveredBy },
+export function withCategoryQuote(row, { category, tapes, value, measuredAt, coveredBy, channel },
     { categories, isAncestor } = {}) {
     if (!category) throw new Error('withCategoryQuote: --category= is required');
     const next = {
@@ -216,6 +273,10 @@ export function withCategoryQuote(row, { category, tapes, value, measuredAt, cov
                 value: value ?? null,
                 measuredAt,
                 ...(coveredBy ? { coveredBy } : {}),
+                // ⛓ R1 — omitted, not defaulted: see `channelSuffix`. A part
+                // written before the field existed stays silent about its
+                // channel rather than claiming one it was never asked.
+                ...(channel ? { channel } : {}),
             },
         },
     };
@@ -274,65 +335,19 @@ export function producerScripts({ repo = REPO } = {}) {
 }
 
 /**
- * ⛓⛓⛓ R9 P3b (g), ⚖ 54 (7)'s sibling ruling ⚖ 54 (6) — **WHEN A ROW'S ANSWER
- * SHOULD COME FROM CI INSTEAD OF THE BOX.**
+ * ⛓⛓⛓ **`ciSourced` LIVES IN `ciGatePlan.js` NOW** (S4, ⚖ 72) — with the
+ * ruling, P4b (D)'s composition trap and S4's shallow-clone clause, beside
+ * `ciRunnable`, which is one of its inputs.
  *
- * ⛔⛔ THE RULING'S PREMISE, MEASURED. ⚖ 54 (6) reads *"more standing rows
- * quoted from CI by SHA (every headless gate; only Windows/GPU rows stay
- * local)"*, and the economy it reaches for is ⚖ 52's: stop spending the box on
- * something CI already ran. Measured against `gateRoster` at this tree the
- * headless population is **FOUR of thirty-one** (23 browser, 4 windows), and
- * their local cost is 0.4 s, 2 s, 7 s and 15 s — all far under the band. So
- * quoting them from CI would buy PROVENANCE, not economy, and would cost a
- * network call plus a red on every unpushed head.
- *
- * ⇒ THE RULE IS DERIVED FROM THE SAME TWO FACTS THE FILE ALREADY CARRIES:
- * **a gate row is CI-sourced exactly when it is HEADLESS and NOT `cheap`** —
- * i.e. when it is both answerable by CI and expensive enough that the box
- * should stop paying for it. That is ⚖ 52's own criterion (the unfiltered
- * suite is CI's because it costs ~8 minutes), generalised rather than narrowed.
- *
- * ⛓ AT THIS HEAD IT SELECTS ZERO ROWS, AND `--write` SAYS SO OUT LOUD —
- * "CI-sourced: 0 row(s)" is a STATED zero, not a silence. The mechanism is
- * armed for the day a headless gate crosses the band, which is the day the
- * ruling's economy becomes real.
- *
- * ⛔ NOT a hand list of "these ones come from CI" — that is the same defect as
- * a hand-kept value (⚖ 17), and this file exists to refuse it.
- *
- * ── ⛔⛔⛔ R9 P4b (D) — **A GATE THAT DECLARES A `@ci-face` IS MEASURED
- *    LOCALLY, BECAUSE ITS CI FACE ANSWERS A DIFFERENT QUESTION** ────────
- *
- * ⚖ 54 (6) and P3b (g) are both right and they do not compose. Measured at
- * `a61feaaec`, on the first row ever to select the CI path:
- *
- *   `gate: procgen-help` is HEADLESS and `cheap: false` (573 s), so this rule
- *   selects it. Its command then becomes `ci-summary --gate="gate:
- *   procgen-help"` — and `ci-summary` REFUSES BY NAME, because the gate
- *   declares `@ci-face gate-help-ci` and CI publishes `gate-help-ci:
- *   procgen-help` instead. The read returns `null`, `--write` KEEPS, and the
- *   row is frozen at whatever it last measured **forever**: the CI path can
- *   never answer it and the local path is never chosen again.
- *
- * ⛔ THE FACE IS NOT THE ROW. `@ci-face` exists precisely to say *"the number
- * CI can produce for me is a DIFFERENT CLAIM"* — `--doors=ci` is a bounded
- * subset of `--doors=all` — and it gives that claim its own key so the two can
- * never be read as one. A rule that then routes the STANDING key down the CI
- * path is asking for the value under the key its own declaration excluded.
- *
- * ⇒ **a gate with a declared ci-face is NEVER CI-sourced.** Its full pass is
- * the standing value, measured on the box; the ci-face is CI's own bounded
- * witness under its own key, and the row's `command` says which by naming the
- * gate rather than `ci-summary`. Nothing is hand-listed: the gate declares the
- * face, `gateRoster` reads it, and this rule consumes it.
- *
- * @param {{headless: boolean, cheap: boolean|undefined,
- *          ciFace: {prefix: string}|null|undefined}} o
+ * ⛔ IT MOVED FOR A REASON A COMMENT SHOULD OUTLIVE: the rule reads THREE
+ * facts a gate declares (`windows`, `@ci-face`, `@ci-shallow`) and one the
+ * bank measures (`cheap`), and while it lived here it was called with those
+ * facts SPREAD BY HAND at each call site — `standing-values.mjs` recomputed
+ * "headless" from its own file set and passed `ciFace` separately, and a test
+ * that had not learned the second argument asserted a question production had
+ * stopped asking (`boxLock.test.js`'s own note says so). It now takes the
+ * ROSTER ROW, so a clause added to the rule reaches every caller.
  */
-export function ciSourced({ headless, cheap, ciFace = null }) {
-    if (ciFace) return false;
-    return Boolean(headless) && cheap === false;
-}
 
 /** ⛓ The command that reads one gate's answer out of CI, one spelling. */
 export const ciGateCommand = (key) =>
@@ -362,7 +377,8 @@ export function gateStandingRows(gate, argv) {
     const name = gate.file.replace(/^check-/, '').replace(/\.mjs$/, '');
     const commandOf = (a) => `node ${gate.path}${a.length ? ` ${a.join(' ')}` : ''}`;
     const of = (key, a) => ({
-        key, kind: 'gate', command: commandOf(a), browser: gate.browser, windows: gate.windows,
+        key, kind: 'gate', command: commandOf(a), browser: gate.browser,
+        ...(gateChannel(gate) ? { channel: gateChannel(gate) } : {}),
     });
     const base = of(`gate: ${name}`, argv);
     const rows = [base];
@@ -377,6 +393,163 @@ export function gateStandingRows(gate, argv) {
         rows.push(of(`gate: ${name} (${v.label})`, v.argv));
     }
     return rows;
+}
+
+/**
+ * ⛓⛓⛓ F1 task 0 / 0b (planner rulings, 2026-09-13) — **HOW `--write` MAY
+ * CREATE THIS ROW: run it, probe it under a deadline, or refuse it.**
+ *
+ * ⛔⛔ THE HAZARD, MEASURED. An unselected `standing-values --write` runs every
+ * derived row the bank does not carry yet, and a NEW row has never been run,
+ * so nothing about it is known: its `cheap` is a measurement it does not have.
+ * The sidecars planner's write (2026-09-13) spawned the Seedling full tier
+ * (the differential's default arm) and nine more NEW gate rows that went red
+ * for reasons no bank should record — `jta-balance-pass` EXIT 2 in 0.1 s (it
+ * takes a positional rules.json), `maze-consumable-tiles` / `maze-loop-mana`
+ * EXIT 1 (their fixtures are the untracked preset dirs, outside the frozen
+ * tree), and five `*-roundtrip` gates EXIT 1 after 8–60 PASS lines with NO
+ * total line (reproduced: a worktree with no `.venv` falls back to a system
+ * `python3` and `Generate.py` dies on `pathspec`; the `N/0` was the PASS
+ * tally, never a total).
+ *
+ * ⛓ THE RULE. A NEW `gate:` row is created only when its default arm is
+ * (i) argument-free, (ii) bounded and (iii) reads only tracked inputs.
+ *   `run`    — CI has PRICED that exact key under `ci-arm-costs.json`'s own
+ *              `budgetMs`: a runner ran the roster argv from a checkout of
+ *              tracked bytes in bounded time. ⚠ A price is not a PASS (an arm
+ *              can be priced red — wasm-ship was, at H2); its red is the red
+ *              every push already shows.
+ *   `probe`  — 0b: an UNPRICED `@ci-box` gate, which CI excludes by definition
+ *              and so can never price (task 0 refused 47 of them, ~40 of which
+ *              had run green — a guard refusing real data). The writer runs it
+ *              under a KILL DEADLINE (the CI shard budget, passed in by the
+ *              caller) and banks it only if `newRowAdmission` admits the run.
+ *   `refuse` — anything else unpriced (a CI-runnable gate nobody has priced
+ *              yet, a Windows-only one): refused by name, and the write goes on.
+ *
+ * ⛓ `exact` — the row was named with `--key=` / `--force-row=`. That is a
+ * person asking for this one measurement (how the box-only rows ap-placement,
+ * vanilla-manifest and save-stamp got their first rows in H2), not a battery
+ * enrolling it: `run`. ⛓ Identity / producer / suite rows are not gate arms
+ * and are not judged here: their commands are digests and CI reads.
+ *
+ * @param {object} o
+ * @param {object} o.row     a `standingRows()` row
+ * @param {object} [o.prev]  its banked row, if any
+ * @param {object} [o.gate]  its roster gate (for the declared reason)
+ * @param {object} [o.costs] `ci-arm-costs.json`, parsed
+ * @param {boolean} [o.exact]
+ * @returns {{ class: 'run' | 'probe' | 'refuse', why?: string }}
+ */
+export function newRowClass({ row, prev, gate = null, costs = null, exact = false }) {
+    if (prev || exact || row.kind !== 'gate') return { class: 'run' };
+    const price = costs?.arms?.[row.key] ?? null;
+    const budgetMs = costs?.budgetMs ?? null;
+    if (price && budgetMs !== null && price.ms <= budgetMs) return { class: 'run' };
+    /**
+     * ⛔ F2 task 7 — a gate that DECLARES tracked writes is never probed: the
+     * deadline's SIGKILL skips its restore, and the next row's
+     * `assertTreeUnmoved` ends the whole write (measured, `gateRoster`'s
+     * `@tree-writes` docblock). `--key=` still runs it, unbounded.
+     */
+    if (!price && gate?.ciBox && gate.treeWrites) {
+        return { class: 'refuse',
+            why: `unpriced @ci-box gate that writes tracked ${gate.treeWrites.paths.join(', ')} while it `
+                + 'runs — a probe killed at the deadline would leave them and abort the write '
+                + '(assertTreeUnmoved); name it with --key= to measure it' };
+    }
+    if (!price && gate?.ciBox) {
+        return { class: 'probe',
+            why: `unpriced @ci-box gate (${gate.ciBox.reason}) — run under the kill deadline, `
+                + 'banked only on exit 0 with a TOTAL line' };
+    }
+    const why = price
+        ? `priced ${(price.ms / 1000).toFixed(1)} s by CI, over the ${(budgetMs / 1000).toFixed(0)} s budget`
+        : `unpriced — ci-arm-costs.json has no price under ${JSON.stringify(row.key)}`
+            + `${gate?.ciFace ? ` (its @ci-face ${gate.ciFace.prefix} prices a DIFFERENT command)` : ''}`
+            + `${gate?.windows ? ' (Windows-only: no runner can price it)' : ''}`;
+    return { class: 'refuse',
+        why: `${why} — declare its standing row (@standing-row), price it `
+            + '(ci-gates.mjs --write-costs), or name it with --key=' };
+}
+
+/**
+ * ⛓⛓ F1 task 0b — **A PROBED NEW ROW IS BANKED ONLY ON A VERDICT A READER
+ * CAN PARSE**, or `null` when the run is admitted. Each refusal names which
+ * of the three it was:
+ *   · killed at the deadline — unbounded by measurement, elapsed printed;
+ *   · a non-zero exit — and, when it printed PASS lines but no total, that it
+ *     was "green" only by the PASS tally (the writer-display gap the roundtrip
+ *     gates showed: `8/0` at EXIT 1);
+ *   · exit 0 with NO total line — a PASS tally is never banked without a total.
+ */
+export function newRowAdmission(result, { deadlineMs }) {
+    const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+    if (result.killed) {
+        return `KILLED at the ${secs(deadlineMs)} deadline after ${secs(result.ms)} (pid `
+            + `${result.pid}) — unbounded by measurement`;
+    }
+    const tally = result.value && /^\d+\/\d+/.test(result.value) ? ` (PASS tally ${result.value})` : '';
+    if (result.exit !== 0) {
+        return `exited ${result.exit} after ${secs(result.ms)}`
+            + (result.total ? ` — total ${JSON.stringify(result.total)}`
+                : `${tally ? ` — green by PASS tally only${tally}, NO total line` : ', no total line'}`);
+    }
+    if (!result.total) {
+        return `exited 0 after ${secs(result.ms)} with NO total line${tally} — a PASS tally is `
+            + 'never banked without a total';
+    }
+    return null;
+}
+
+/**
+ * ⛔⛔ F2 task 2 — **AN EXISTING ROW IS NOT OVERWRITTEN BY A VERDICT A READER
+ * CANNOT PARSE**, or `null` when the re-measure may be banked. F1's admission
+ * (`newRowAdmission`) guarded NEW rows only, and the write after it BANKED
+ * two existing rows' reds: from a venv-less worktree `gate: seedling-save-stamp`
+ * read `3/0` and `gate: seedling-vanilla-manifest` `0/0`, each EXIT 1 in 0.1 s
+ * with no total line, over banked 21/0 and 24/0 (restored by hand, verbatim).
+ *
+ * ⛓ THE SAME THREE REFUSALS, applied to a BOX-MEASURED `gate:` row that already
+ * has a banked value: killed, a non-zero exit, or no TOTAL line. The caller
+ * KEEPS the banked row byte for byte (its old `inputKey` included, so `--keys`
+ * goes on reading it MOVED — the row says itself that it was not re-measured)
+ * and prints the refusal by name.
+ *
+ * ⛓ NOT JUDGED HERE, and why: a CI-sourced row (`fromCI`) is a READ of a line
+ * CI already printed — its null answer is `KEEP`'s ruling-52 clause; a NEW row
+ * is `newRowAdmission`'s; identity / producer / suite rows print no TOTAL
+ * vocabulary at all, so "no total" cannot be asked of them.
+ */
+export function movedRowRefusal({ row, prev, result, fromCI = false }) {
+    if (!prev || fromCI || row.kind !== 'gate') return null;
+    const refusal = newRowAdmission(result, { deadlineMs: null });
+    return refusal ? `${refusal} — the banked ${JSON.stringify(prev.value)} `
+        + `@${String(prev.measuredAt ?? '?').slice(0, 10)} is KEPT` : null;
+}
+
+/**
+ * ⛓ THE WRITER'S ROSTER — the selected rows split, in derivation order, into
+ * the ones `--write` may run (`probed` names the subset it runs under the
+ * deadline) and the NEW rows it refuses before running anything. ⛓ A function
+ * rather than a clause inside the 700-line writer so a test can hand it a
+ * fixture gate and a FAKE runner and assert what would have been spawned.
+ *
+ * @returns {{ runnable: object[], probed: Set<string>, refused: { row: object, why: string }[] }}
+ */
+export function writerRoster({ rows, bank = {}, gates = [], costs = null, exactKeys = [] }) {
+    const gateOf = (command) => gates.find((g) => command.includes(g.path)) ?? null;
+    const runnable = [];
+    const probed = new Set();
+    const refused = [];
+    for (const row of rows) {
+        const c = newRowClass({ row, prev: bank[row.key], gate: gateOf(row.command), costs,
+            exact: exactKeys.includes(row.key) });
+        if (c.class === 'refuse') { refused.push({ row, why: c.why }); continue; }
+        if (c.class === 'probe') probed.add(row.key);
+        runnable.push(row);
+    }
+    return { runnable, probed, refused };
 }
 
 /**
@@ -411,6 +584,13 @@ export function standingRows({ repo = REPO, host = LOCAL_HOST, pages = PAGES_ORI
     }
 
     for (const g of gateRoster({ repo })) {
+        /**
+         * ⛔ F1 task 0 — a gate that DECLARES its standing value is another
+         * row (`@standing-row`) gets no `gate:` row: deriving one would put
+         * its default arm — for the differential, the 150-tape full tier — in
+         * the writer's roster. The row it names is written by its own recipe.
+         */
+        if (g.standingRow) continue;
         const argv = argvFor(g, 'local', { host, pages });
         if (argv === null) continue;
         for (const row of gateStandingRows(g, argv)) push(row);
@@ -460,8 +640,14 @@ const plain = (s) => s.replace(/\[[0-9;]*m/g, '');
  *             which is the form every standing value is already quoted in
  *             ("ship 254/0", "demos 204/0", "export 27/2").
  *   suite     `files/tests` off vitest's own summary block.
+ *
+ * ⛔ `ci-gate` / `ci-suite` read `stdout` ALONE when the caller passes it: the
+ * reader's JSON is on stdout, and its stderr carries diagnostics (`⛓ rule 1:
+ * passed over run …`, a `gh` line). Measured 2026-10-17: one stray `gh: HTTP
+ * 404` on stderr made `JSON.parse(stdout + stderr)` throw, and every CI-sourced
+ * row KEPT its old value under an "exited 0" reading.
  */
-export function headlineOf(kind, out) {
+export function headlineOf(kind, out, { stdout = null } = {}) {
     const lines = plain(out).split('\n').map((l) => l.replace(/\r$/, ''));
     if (kind === 'gate') {
         const body = lines.join('\n');
@@ -484,7 +670,7 @@ export function headlineOf(kind, out) {
      */
     if (kind === 'ci-gate') {
         try {
-            const j = JSON.parse(plain(out));
+            const j = JSON.parse(plain(stdout ?? out));
             return { value: j.value ?? null, total: j.total ?? null };
         } catch { return { value: null, total: null }; }
     }
@@ -500,7 +686,7 @@ export function headlineOf(kind, out) {
          * pushed yet.
          */
         try {
-            const j = JSON.parse(plain(out));
+            const j = JSON.parse(plain(stdout ?? out));
             return { value: j.standingRow ?? null, total: j.conclusion ?? null };
         } catch { return { value: null, total: null }; }
     }
@@ -519,23 +705,65 @@ export function headlineOf(kind, out) {
  * ⛓ `${PIPESTATUS[0]}`, never `$?`: every identity row is a PIPELINE, so `$?`
  * is `md5sum`'s exit and would report success for a producer that threw.
  */
-export async function runRow(row, { repo = REPO } = {}) {
+export async function runRow(row, { repo = REPO, deadlineMs = null } = {}) {
     const t0 = process.hrtime.bigint();
     let out = '';
+    let stdout = '';
     let code = 0;
     const script = row.shell
         ? `${identityShellHelpers({ repo })}\n${row.command}\nexit "\${PIPESTATUS[0]}"`
         : row.command;
+    if (deadlineMs !== null) return runUnderDeadline(row, script, { repo, deadlineMs, t0 });
     try {
         const r = await run('bash', ['-c', script], { cwd: repo, maxBuffer: 1 << 27 });
         out = `${r.stdout}${r.stderr}`;
+        stdout = r.stdout;
     } catch (e) {
         code = typeof e.code === 'number' ? e.code : 1;
         out = `${e.stdout ?? ''}${e.stderr ?? ''}` || String(e.message ?? e);
+        stdout = e.stdout ?? '';
     }
     const ms = Number((process.hrtime.bigint() - t0) / 1000000n);
-    const { value, total } = headlineOf(row.kind, out);
-    return { value, total, exit: code, ms };
+    const { value, total } = headlineOf(row.kind, out, { stdout });
+    /**
+     * ⛓ S4c — **`out` IS RETURNED BESIDE THE HEADLINE, and the caller that
+     * needed it is `ci-gates.mjs`.** A red arm whose line carries no evidence
+     * is *"a red nobody can act on"* (that file's own docblock, twice over);
+     * the gate path echoes the failing lines out of the gate's stdout, and an
+     * identity arm had no stdout to echo. ⛔ Every existing caller builds its
+     * bank row field by field, so the extra field reaches no artifact.
+     */
+    return { value, total, exit: code, ms, out };
+}
+
+/**
+ * ⛓⛓ F1 task 0b — **THE KILL DEADLINE.** The row runs in its OWN process
+ * group (`detached`), and the deadline kills the GROUP (`-pid`): `bash -c`
+ * is a wrapper, and killing a wrapper leaves its `node` (and that node's
+ * browser) running. The pid is returned so a caller — and the test row — can
+ * confirm the kill landed. ⛔ Only a probed NEW row takes this path; every
+ * other row keeps `runRow`'s unbounded `execFile`, byte for byte.
+ */
+function runUnderDeadline(row, script, { repo, deadlineMs, t0 }) {
+    return new Promise((resolve) => {
+        const child = spawn('bash', ['-c', script], { cwd: repo, detached: true,
+            stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        let stdout = '';
+        let killed = false;
+        child.stdout.on('data', (d) => { out += d; stdout += d; });
+        child.stderr.on('data', (d) => { out += d; });
+        const timer = setTimeout(() => {
+            killed = true;
+            try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+        }, deadlineMs);
+        child.on('close', (code, signal) => {
+            clearTimeout(timer);
+            const ms = Number((process.hrtime.bigint() - t0) / 1000000n);
+            const { value, total } = headlineOf(row.kind, out, { stdout });
+            resolve({ value, total, exit: code ?? (signal ? 137 : 1), ms, out, pid: child.pid, killed });
+        });
+    });
 }
 
 /** The script a command names, so `--check` can refuse a RETIRED instrument. */

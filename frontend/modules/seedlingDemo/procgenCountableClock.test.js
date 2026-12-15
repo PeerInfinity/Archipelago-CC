@@ -46,7 +46,7 @@ import { createRunForStaging, solveStaging } from './tapeRunner.js';
 import { POST_SWORD_ITEMS } from './procgenPalette.js';
 import { SPINNER } from './spinner.js';
 // ⛓ SLICE 2c: the classifier's KEY, read from where it is stamped.
-import { HAMMER_SAFETY, SolverBotError } from './solverBot.js';
+import { HAMMER_SAFETY, SolverBotError, withHammerEscape, withStrikeEtaFloor } from './solverBot.js';
 import { buildStagedTape } from './botDriverV1.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { parseTape } from './tapeFormat.js';
@@ -211,12 +211,16 @@ describe('procgen — the countable clock (slice 4e)', () => {
      * asserts the population rather than a count (trap 202): with a clock the
      * only arms `spinnerDanger` can emit are `body` and `hammer`, and the phase
      * it names is the run's own clock modulo the hammer period.
+     *
+     * ⛓ U6 D2 — horizon 2 reads forecast row 1, which swings at
+     * `gameTimeAt(1)` (`spinnerClockPairing.test.js`); this row asked
+     * `gameTimeAt(2)`, the clock the transit arm used to be one phase ahead on.
      */
     it('names the phase it priced, from the run\'s own clock', () => {
         const record = spinnerRoom();
         const run = runFor(record);
         const body = (run.spinnerBodies ?? [])[0];
-        const at = run.gameTimeAt(2);
+        const at = run.gameTimeAt(1);
         const hits = [];
         for (let a = 0; a < 360; a += 5) {
             const r = SPINNER.hammerLength - 2;
@@ -292,12 +296,34 @@ describe('procgen — the hammer-safety refusal is classifiable (slice 4e)', () 
      * cells refuse as a plain `SolverRefusal` instead ((2,2), (5,4)); those are
      * NOT this row's subject and picking one would have made the row green
      * while testing a different class.
+     *
+     * ⛓⛓ SEEDLING SWIM U4b RE-POINTED IT AGAIN, (4,1) -> (1,3), BY THE SAME
+     * SWEEP. With the press arm's hammer test paired at the clock its own tick
+     * bills (`spinnerClockPairing.test.js`) and the kill admission continuing
+     * past the bounded strike pass, the class shrank from TWELVE cells to ONE:
+     * (1,3), whose refusal is *"There is no step out."* (the step-out wall U4b
+     * measured and did not ship). Ten of the twelve had read *"nowhere to be"*.
+     * (6,3) and (5,4) refuse as a plain `SolverRefusal`, not this class.
+     *
+     * ⛓⛓ SEEDLING SWIM U6 RE-POINTED IT ONCE MORE, (1,3) -> (7,2), BY THE SAME
+     * 31-CELL SWEEP. With the dwell priced, the transit clock paired and
+     * `stepToward` scoring the diagonals, (1,3) SOLVES and 30 of the 31 cells
+     * solve; the one left is (7,2), *"There is no step out."* at
+     * (108.53,39.58) — the post-landing rebound wall U6 measured and did not
+     * remove.
+     *
+     * ⛓⛓ HAMMER-PHASE A2 — `HAMMER_ESCAPE` ON by default (⚖ user 2026-10-07): a press is taken only with a
+     * certified way out of its landing, and (7,2) SOLVES (measured). The row's subject is the CLASSIFICATION of a
+     * hammer-safety refusal, so it asks the room with the escape OFF by the switch, where (7,2) still produces it.
+     *
+     * ⛓⛓ HAMMER-PHASE SFF — `STRIKE_ETA_FLOOR` ON by default (⚖ user 2026-10-23): (7,2) SOLVES with the escape OFF
+     * too (CI, the flip's first run). For the same reason the row asks it with the floor OFF by the switch as well.
      */
     it('a hammer-safety `SolverBotError` becomes REFUSED, text carried VERBATIM', () => {
-        const out = solveRoom(room([
+        const out = withStrikeEtaFloor(false, () => withHammerEscape(false, () => solveRoom(room([
             { type: 'lock', ...oelAtTile(5, 5), attrs: { tset: '-1', tag: '1' } },
-            { type: 'spinner', ...oelAtTile(4, 1), attrs: { tag: '-1' } },
-        ]));
+            { type: 'spinner', ...oelAtTile(7, 2), attrs: { tag: '-1' } },
+        ]))));
         expect(out.verdict).toBe(VERDICT.REFUSED);
         expect(out.errorName).toBe('SolverBotError');
         /**

@@ -3,7 +3,7 @@
  * vocabulary.
  *
  * Seedling PROCGEN PoC arc, slice 1 (kickoff §3.2's "level model" injection,
- * `NewDocs/plans/seedling-procgen-poc-kickoff.md`). A generated level is an
+ * the PoC kickoff). A generated level is an
  * **atlas level RECORD** — the same plain JSON `levelSourceFromAtlas` already
  * hands `buildLevelWorld` — and nothing else. ⚖ Kickoff §2: a second spelling
  * (an `.oel`, a "simpler" grid format) would be a second level language for
@@ -288,6 +288,28 @@ export const TERRAIN = Object.freeze({
     wall: Object.freeze({ name: 'wall', column: 3, type: 2 }),
     water: Object.freeze({ name: 'water', column: 2, type: 1 }),
     pit: Object.freeze({ name: 'pit', column: 7, type: 6 }),
+    /**
+     * ⛓ Swim T2 (D3) — the WATERFALL, for the `waterfallgate` element. Column 32
+     * is what level 0's own waterfall at (13,7) is painted with
+     * (`seedling-map.json`, measured at T2's D3; L0 holds two such tiles, both
+     * column 32). Columns 27..32 all build type 25 and differ only in
+     * `TILE_COLUMN_VARIANTS`' cosmetic pit/continuous/spray flags.
+     */
+    waterfall: Object.freeze({ name: 'waterfall', column: 32, type: 25 }),
+    /**
+     * ⛓ seedling-gen-terrains (C3) — the original game's WALK-CHANGING tiles, one
+     * column each (the gen-content design's §3.2, measured there in a 10x10 band):
+     * Ice 22 (sliding), Lava 17 (lethal without the dark suit), Igneous-to-Lava 31
+     * (turns to lava ~36 frames after the player comes near: `Tile.as` case 31),
+     * Cliff Stairs 10 and Ghost Tile Step 30 (speed 0.4). Only a terrain template
+     * paints them, and the five old biomes take those templates OPT-IN, so no
+     * committed room holds one.
+     */
+    ice: Object.freeze({ name: 'ice', column: 24, type: 22 }),
+    lava: Object.freeze({ name: 'lava', column: 19, type: 17 }),
+    melt: Object.freeze({ name: 'melt', column: 38, type: 31 }),
+    stairs: Object.freeze({ name: 'stairs', column: 12, type: 10 }),
+    ghoststep: Object.freeze({ name: 'ghoststep', column: 37, type: 30 }),
 });
 
 export const TERRAIN_NAMES = Object.freeze(Object.keys(TERRAIN));
@@ -561,6 +583,69 @@ export function terrainAt(record, tx, ty) {
     const entry = tilesLayer(record).tiles.find(([x, y]) => x === tx && y === ty);
     if (!entry) return null;
     return columnTerrainName(Math.floor(entry[2] / TILE_SIZE));
+}
+
+/**
+ * ⛓ **DOES THIS RECORD HOLD A WATER CELL ANYWHERE** (seedling swim S1, D2) —
+ * the fact `stepV2`'s wet-tick refusal is about. A record that holds one owes
+ * the staging `'sound'` (`procgenSeedling.pinsForRecord`), whoever wrote it: a
+ * template, the water gate's realiser, or a hand repaint.
+ *
+ * ⛓ Swim T2 (D3) — AND A WATERFALL CELL. `hazardFlagsFor` sets `inWater` for
+ * type 25 as well as type 1 (`eff == 1 || eff == 25`), so a waterfall tick
+ * runs the swim term too, and `stepV2` refuses it without the pin just as it
+ * refuses a water tick.
+ */
+export function recordHoldsWater(record) {
+    const wet = new Set([TERRAIN.water.name, TERRAIN.waterfall.name]);
+    return tilesLayer(record).tiles.some((t) => wet.has(columnTerrainName(
+        Math.floor(t[2] / TILE_SIZE))));
+}
+
+/**
+ * ⛓ seedling-gen-terrains (C3) — **THE TERRAINS WHOSE TICK OWES THE `sound` PIN**:
+ * water and waterfall (above), and LAVA and IGNEOUS-TO-LAVA. `hazardFlagsFor` runs
+ * the swim term on a lava tick too, and an igneous cell becomes lava under the
+ * walk. Measured: a dark-suit walk across a lava band without the pin THREW
+ * `PhysicsV2Error`; with it, it SOLVED (the design's §3.2 probe).
+ */
+export const SOUND_PIN_TERRAINS = Object.freeze([
+    TERRAIN.water.name, TERRAIN.waterfall.name, TERRAIN.lava.name, TERRAIN.melt.name]);
+
+/** Does this record hold a cell whose tick owes the `sound` pin (`SOUND_PIN_TERRAINS`)? */
+export function recordOwesSoundPin(record) {
+    const owes = new Set(SOUND_PIN_TERRAINS);
+    return tilesLayer(record).tiles.some((t) => owes.has(columnTerrainName(
+        Math.floor(t[2] / TILE_SIZE))));
+}
+
+/**
+ * ⛓ seedling-gen-terrains (C3) — **WHICH TERRAINS THE GENERATOR'S FLOODS WALK**
+ * (the seal pre-check, the door law, the carve law), for a boot.
+ *
+ * `ground` and the three that only change HOW the walk moves (ice, stairs, ghost
+ * step) are walkable at every boot. Lava and igneous-to-lava are walkable only
+ * with the dark suit; without it they block, so a pre-dark-suit room never gets a
+ * lava cell that CUTS anything. Water and waterfall stay blocking at every boot,
+ * as they always were (the swim gates are elements, not floods).
+ *
+ * ⛔ The set is a function of the items alone, and on a record that holds none of
+ * the new terrains every boot's flood is the old `ground`-only flood.
+ *
+ * ⛓ seedling-gen-new-biomes (C4) — `walks`: terrains a BIOME declares walkable on
+ * top of its boot's (`palette.floodWalks`). Only `caldera` names one today (`melt`:
+ * the igneous crust is crossed before the dark suit, as long as the walk does not
+ * linger, which the oracle's no-lava-death rule holds). Absent or empty, the set is
+ * the items' own, so every other biome's flood is unchanged.
+ */
+export function floodTerrainsFor(items, walks = []) {
+    const names = [TERRAIN.ground.name, TERRAIN.ice.name, TERRAIN.stairs.name, TERRAIN.ghoststep.name];
+    if (items?.hasDarkSuit === true) names.push(TERRAIN.lava.name, TERRAIN.melt.name);
+    for (const w of walks ?? []) {
+        if (!TERRAIN[w]) fail(`procgenLevel: floodTerrainsFor: "${w}" is not a TERRAIN name.`);
+        if (!names.includes(w)) names.push(w);
+    }
+    return Object.freeze(names);
 }
 
 /**

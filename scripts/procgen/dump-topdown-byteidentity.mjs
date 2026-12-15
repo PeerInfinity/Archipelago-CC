@@ -17,6 +17,9 @@ import {
 // harness): region object minus the runtime Map (exits), rendered as an array.
 
 import { argvHelp } from './argvHelp.js';
+import { preloadScriptContent } from './preloadContent.js';
+
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 
 argvHelp(import.meta.url);
 function dumpGrid(grid) {
@@ -44,7 +47,7 @@ function dumpGrid(grid) {
 function mazeSource() {
     return {
         start_regions: { '1': { default: ['Menu'] } },
-        assume_bidirectional_exits: true,
+        exporter: { '1': { assume_bidirectional_exits: true } },
         game_name: 'MazeByteIdentity',
         regions: {
             '1': {
@@ -108,7 +111,7 @@ function mazeSource() {
 function mixedSource() {
     return {
         start_regions: { '1': { default: ['Menu'] } },
-        assume_bidirectional_exits: true,
+        exporter: { '1': { assume_bidirectional_exits: true } },
         game_name: 'MixedByteIdentity',
         regions: {
             '1': {
@@ -148,7 +151,8 @@ function run(source, opts) {
         const res = topDownFromRulesJson(source, opts);
         const rulesJson = buildRulesJson(res.grid, {
             startCell: res.startCell, seed: opts.seed ?? 1, embedSphereLog: false,
-            assumeBidirectional: source.assume_bidirectional_exits !== false,
+            menuRegion: res.menuRegion ?? null,
+            assumeBidirectional: source.exporter?.['1']?.assume_bidirectional_exits !== false,
         });
         return {
             grid: dumpGrid(res.grid),

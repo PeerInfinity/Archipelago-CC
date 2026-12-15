@@ -38,11 +38,13 @@
  *   SEEDLING_PAGE=seedling_bot_ap_3b node scripts/procgen/…   # PHASE 3b, which
  *       has no save stamp at all and must fail every arm
  */
-import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
+import { proveDriverChannel, withLogicOnlySteps } from './seedlingChannel.js';
+import { closeChannelOnExit, driverChannel } from './seedlingDriver.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7) — **THE BOX LOCK.** This gate drives the machine (windows),
@@ -53,18 +55,28 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
-takeBoxLockOrExit({ name: 'check-seedling-save-stamp.mjs', kind: 'windows' });
+/**
+ * ⛓⛓ H2 (2026-09-12) — **TWO CHANNELS, ONE DRIVER.** Headless by default: the
+ * same `seedling-level-set-win.py` runs on this machine's Chromium through the
+ * repo venv, on `HEADLESS_LOGIC_ONLY_ARGS` (`seedlingDriver.js`). `--win` is
+ * the real-GPU Windows Chrome run this gate always was. The box-lock kind
+ * follows the channel.
+ */
+const WIN = process.argv.includes('--win');
+takeBoxLockOrExit({ name: 'check-seedling-save-stamp.mjs', kind: WIN ? 'windows' : 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
-const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+/** ⛓ R9 slice DEF: `SEEDLING_PORT` aims this gate at a worktree's own server;
+ *  the default stays :8000 (the PRIMARY tree — trap 1003), so no caller moves. */
+const PAGE_URL = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '')
+    + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
-const WIN_WSL = '/mnt/c/playwright';
-const WIN_DOS = 'C:\\playwright';
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const DRIVER = join(HERE, 'seedling-level-set-win.py');
 
@@ -200,12 +212,13 @@ const arms = [
     },
 ];
 
-mkdirSync(WIN_WSL, { recursive: true });
-writeFileSync(join(WIN_WSL, 'seedling-level-set-win.py'), readFileSync(DRIVER));
-const planWsl = join(WIN_WSL, 'savestamp-plan.json');
-const outWsl = join(WIN_WSL, 'savestamp-results.json');
-writeFileSync(planWsl, JSON.stringify({ url: PAGE_URL, arms }));
-try { unlinkSync(outWsl); } catch { /* first run */ }
+const channel = driverChannel({
+    win: WIN, winPy: WIN_PY, driver: DRIVER, chromiumArgs: HEADLESS_LOGIC_ONLY_ARGS });
+// ⛓ C3: a green exit removes the headless stage dir; a red one keeps it and prints where.
+closeChannelOnExit(channel);
+channel.write('savestamp-plan.json', JSON.stringify({ url: PAGE_URL,
+    arms: WIN ? arms : withLogicOnlySteps(arms) }));
+channel.clear('savestamp-results.json');
 
 console.log(`\n# the save stamp and the persistence table, in ${PAGE_NAME}`);
 console.log(`  vanilla ${VANILLA.set_id} (${VANILLA.rooms.length} rooms)`);
@@ -213,11 +226,10 @@ console.log(`  A ${SET_A.set_id} (5)   B ${SET_B.set_id} (7)   BIG ${SET_BIG.set
 
 let driverOut;
 try {
-    driverOut = execFileSync(WIN_PY, [
-        '-3.12', `${WIN_DOS}\\seedling-level-set-win.py`,
-        '--plan', `${WIN_DOS}\\savestamp-plan.json`,
-        '--out', `${WIN_DOS}\\savestamp-results.json`,
-    ], { cwd: WIN_WSL, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+    driverOut = channel.run([
+        '--plan', channel.path('savestamp-plan.json'),
+        '--out', channel.path('savestamp-results.json'),
+    ], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 } catch (e) {
     const said = [e.stdout, e.stderr].filter(Boolean).join('\n').trim();
     console.log(`DRIVER FAILED: ${e.message}\n${said}`);
@@ -227,7 +239,9 @@ driverOut.replace(/\r/g, '').split('\n')
     .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
     .forEach((l) => console.log(`  ${l}`));
 
-const results = JSON.parse(readFileSync(outWsl, 'utf8'));
+const results = JSON.parse(channel.read('savestamp-results.json'));
+// ⛓ H2 — the logic-only channel is PROVED by each arm's readout, or refused.
+if (!WIN && !proveDriverChannel(results.arms)) process.exit(1);
 const byName = new Map(results.arms.map((a) => [a.name, a]));
 /** The Nth (0-based) botLevelSet readout of an arm, parsed. */
 const readout = (armName, nth = -1) => {

@@ -2,7 +2,7 @@
  * ⛓⛓⛓ R9 SLICE 12c — **THE DASH RECT'S ENEMY-SIDE WITNESS**, because the
  * differential cannot be one.
  *
- * ⛔⛔ THE HOLE THIS PLUGS, STATED AS A HOLE. `verify-seedling-bot-
+ * ⛔⛔ THE HOLE THIS PLUGS, STATED AS A HOLE. `check-seedling-bot-
  * differential --win --record` checks an expectation built from the PLAYER's
  * observations. `r9-l6-sword-dash-hit`'s claim is not about the player: it is
  * that a press `set slashing` took the DASH arm swings a **24 x 20.8** rect
@@ -58,7 +58,7 @@ takeBoxLockOrExit({ name: 'probe-seedling-r9-dash-rect-mobiles.mjs', kind: 'wind
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4c';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 

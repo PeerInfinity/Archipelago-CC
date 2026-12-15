@@ -22,269 +22,483 @@ const frz = (v) => {
 
 export const DOCS_INDEX = frz({
     "counts": {
-        "docs": 17,
-        "headings": 780,
+        "docs": 32,
+        "headings": 1388,
         "indexHeadings": 2,
-        "lines": 20563,
+        "lines": 37787,
         "pages": 4,
-        "words": 248978
+        "words": 608562
     },
-    "descriptionRule": "the document's OWN first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence. ⛔ Never a hand-written summary — if an entry reads thin, the fix is a better opening paragraph in the document.",
+    "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
     "docs": [
         {
-            "description": "This is the orientation document for the procedural-generation (\"procgen\") system: the pipeline, the four layout drivers, **level generation's two passes** (elements and the certified area graph, then the site-typed keep-or-revert loop), the substrates, what a world compiles to, and how it is played back. Read this first; the rest of this section goes deeper on individual pieces.",
+            "description": "The orientation document for the procedural-generation (\"procgen\") system: how a world is generated and compiled to `rules.json`, how a single region's level is built, what the substrates are, and how a generated world is played back and round-tripped through Python. Read this first; the other procgen documents go deeper on individual pieces.",
             "file": "architecture.md",
             "h1": "Procedural Generation Architecture",
-            "headings": 24,
-            "lines": 863,
+            "headings": 18,
+            "lines": 271,
             "links": [
+                "cloudberry.md",
                 "demos.md",
+                "editing-core.md",
+                "flash.md",
+                "loop-recording.md",
+                "maze.md",
+                "playback-and-debugging.md",
+                "seedling-bot.md",
+                "seedling-editor.md",
+                "sphere-growth.md",
+                "stepped-pipeline.md",
+                "substrate-registry.md"
+            ],
+            "path": "docs/json/developer/procgen/architecture.md",
+            "words": 4763
+        },
+        {
+            "description": "`frontend/modules/shared/procgen/substrateRegistry.js` connects the pipeline, the runtime player and the substrates: each substrate registers an **entry**, and consumers look entries up by `id` instead of importing substrate modules. This page documents the entry fields, the generated capability matrix, and how to add a substrate.",
+            "file": "substrate-registry.md",
+            "h1": "Substrate Registry Reference",
+            "headings": 26,
+            "lines": 370,
+            "links": [
+                "action-nodes.md",
+                "architecture.md",
+                "cloudberry.md",
+                "concepts.md",
+                "flash.md",
                 "gotchas.md",
+                "jta.md",
+                "loop-recording.md",
+                "maze.md",
+                "mystery.md",
+                "sphere-growth.md",
+                "stepped-pipeline.md"
+            ],
+            "path": "docs/json/developer/procgen/substrate-registry.md",
+            "words": 9912
+        },
+        {
+            "description": "A catalogue of every demonstrable feature of the two procgen lab pages: the link that shows it, the command that reproduces it in node, which control to press, and what you are looking at. The catalogue itself is data in `demos.js`; this page says where it lives and how to add to it.",
+            "file": "demos.md",
+            "h1": "Procgen demonstrations — a catalogue",
+            "headings": 3,
+            "lines": 37,
+            "links": [],
+            "path": "docs/json/developer/procgen/demos.md",
+            "words": 372
+        },
+        {
+            "description": "Short entries for the things most likely to mislead someone working in the procgen code: each names the misreading, states the fact, and points at the file or doc that owns it.",
+            "file": "gotchas.md",
+            "h1": "Procgen Gotchas and Disambiguations",
+            "headings": 46,
+            "lines": 261,
+            "links": [
+                "architecture.md",
+                "jta.md",
+                "loop-recording.md",
                 "maze.md",
                 "seedling-bot.md",
                 "stepped-pipeline.md",
                 "substrate-registry.md"
             ],
-            "path": "docs/json/developer/procgen/architecture.md",
-            "words": 21231
+            "path": "docs/json/developer/procgen/gotchas.md",
+            "words": 4677
         },
         {
-            "description": "`frontend/modules/shared/procgen/substrateRegistry.js` is the dispatch hub between the pipeline, the runtime player and the substrates: each registers an **entry**, and consumers look entries up by `id` instead of importing substrate modules. This is the reference for that entry contract — field by field, a capability matrix GENERATED from the eight entries, and a checklist for adding one.",
-            "file": "substrate-registry.md",
-            "h1": "Substrate Registry Reference",
-            "headings": 17,
-            "lines": 193,
+            "description": "The substrate-free editing machinery in `frontend/modules/procgenCore/`: the edit core and editor view that every level editor is built on, the adapter contract a substrate implements, the shared toolkit for `rules.json` and region-atlas documents, and the set editor that edits a whole collection of rooms.",
+            "file": "editing-core.md",
+            "h1": "Procgen Editing Core",
+            "headings": 25,
+            "lines": 268,
             "links": [
                 "architecture.md",
-                "flash.md",
-                "gotchas.md",
-                "loop-recording.md",
-                "stepped-pipeline.md"
-            ],
-            "path": "docs/json/developer/procgen/substrate-registry.md",
-            "words": 4523
-        },
-        {
-            "description": "Every demonstrable feature of the two procgen lab pages, one entry each, with the link that shows it, the CLI command that reproduces it in node, which control to press, and what you are looking at.",
-            "file": "demos.md",
-            "h1": "Procgen demonstrations — a catalogue",
-            "headings": 3,
-            "lines": 96,
-            "links": [],
-            "path": "docs/json/developer/procgen/demos.md",
-            "words": 859
-        },
-        {
-            "description": "Short entries for the things most likely to mislead someone orienting in the procgen code. Each is a present-state fact with file pointers, not a bug report.",
-            "file": "gotchas.md",
-            "h1": "Procgen Gotchas and Disambiguations",
-            "headings": 62,
-            "lines": 1039,
-            "links": [
-                "architecture.md",
-                "jta.md",
-                "loop-recording.md",
-                "seedling-bot.md",
+                "maze-lab.md",
+                "maze.md",
+                "seedling-editor.md",
+                "stepped-pipeline.md",
                 "substrate-registry.md"
             ],
-            "path": "docs/json/developer/procgen/gotchas.md",
-            "words": 12248
+            "path": "docs/json/developer/procgen/editing-core.md",
+            "words": 7037
         },
         {
-            "description": "Bounce (\"Bounce Demo\", substrate id `bounce`) is a Doodle-Jump-style vertical platformer substrate in `frontend/modules/bounceDemo/`.",
+            "description": "How Seedling rooms and level sets are edited: the room op vocabulary and its adapter, the set session that edits a whole level set with its overlay, the world session that joins several set documents, and the EDIT arm of `seedlingDemo/watch.html` that puts them on a page.",
+            "file": "seedling-editor.md",
+            "h1": "The Seedling Editor",
+            "headings": 19,
+            "lines": 351,
+            "links": [
+                "architecture.md",
+                "editing-core.md",
+                "flash.md",
+                "seedling-bot.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-editor.md",
+            "words": 10904
+        },
+        {
+            "description": "The Region Map's shared layout gives every world's display regions an integer cell in one unbounded, signed frame, with the start region at exactly (0, 0).",
+            "file": "region-layout.md",
+            "h1": "Region Layout",
+            "headings": 6,
+            "lines": 70,
+            "links": [],
+            "path": "docs/json/developer/procgen/region-layout.md",
+            "words": 1403
+        },
+        {
+            "description": "Bounce (substrate id `bounce`, in `frontend/modules/bounceDemo/`) is a Doodle-Jump-style vertical platformer. Each region is one level, a climb from the entrance to pickups and exit portals, and its access rules are derived from the physics rather than authored.",
             "file": "bounce.md",
             "h1": "Bounce Substrate",
-            "headings": 11,
-            "lines": 117,
+            "headings": 13,
+            "lines": 159,
             "links": [
                 "architecture.md",
                 "gotchas.md",
-                "jta.md",
                 "loop-recording.md",
+                "paths-and-obstacles.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/bounce.md",
-            "words": 2365
+            "words": 2102
         },
         {
-            "description": "Runner (\"Runner Demo\", substrate id `runner`) is an auto-runner platformer substrate in `frontend/modules/runnerDemo/`.",
-            "file": "runner.md",
-            "h1": "Runner Substrate",
-            "headings": 12,
-            "lines": 112,
+            "description": "Cloudberry (substrate id `cloudberry`, in `frontend/modules/cloudberryDemo/`) plays each region as a Cloudberry Kingdom level.",
+            "file": "cloudberry.md",
+            "h1": "Cloudberry Substrate",
+            "headings": 24,
+            "lines": 457,
             "links": [
-                "architecture.md",
                 "bounce.md",
-                "jta.md",
+                "flash.md",
                 "loop-recording.md",
                 "paths-and-obstacles.md",
-                "sphere-growth.md",
                 "substrate-registry.md"
             ],
-            "path": "docs/json/developer/procgen/runner.md",
-            "words": 4318
+            "path": "docs/json/developer/procgen/cloudberry.md",
+            "words": 11219
         },
         {
-            "description": "The procgen stack ships a family of tools for *watching a world play itself*: a playback bot that walks recorded playthroughs, a substrate-neutral controller contract with iframe proxies, shared timing/UI primitives, a forward simulator that generates sphere logs, and per-substrate visualizers.",
+            "description": "Tools for watching a generated world play itself: a playback bot that walks recorded playthroughs, the controller contract and iframe proxies it drives, shared timing and UI widgets, a forward simulator that writes sphere logs, and per-substrate visualizers.",
             "file": "playback-and-debugging.md",
             "h1": "Playback and Debugging Tools",
             "headings": 9,
-            "lines": 63,
+            "lines": 138,
             "links": [
+                "action-nodes.md",
                 "architecture.md",
                 "bounce.md",
+                "flash.md",
+                "stepped-pipeline.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/playback-and-debugging.md",
-            "words": 937
+            "words": 5337
         },
         {
-            "description": "How loop mode captures what a player does in a region and plays it back: the per-block **mode system** (Manual / Record / Playback / Bot), the per-block **Instant** toggle, the **saved-recording store**, the **capture contract** that decides whether the loops module or the substrate owns recording, the **queue annotations** describing what a recorded visit cost, and the **loop-mode interaction …",
+            "description": "How loop mode records what a player does in a region and plays it back: per-block modes (Manual, Record, Playback, Bot) and the Instant toggle, the saved-recording store, the capture contract that decides who records, queue annotations, summary substrates, reset handling and multi-run replay, and the strict action gate.",
             "file": "loop-recording.md",
             "h1": "Loop Recording and Block Modes",
-            "headings": 16,
-            "lines": 270,
+            "headings": 26,
+            "lines": 289,
             "links": [
+                "action-nodes.md",
                 "bounce.md",
+                "cloudberry.md",
                 "gotchas.md",
                 "jta.md",
                 "maze.md",
                 "omsi.md",
                 "playback-and-debugging.md",
-                "runner.md",
                 "substrate-registry.md",
                 "text-adventure.md"
             ],
             "path": "docs/json/developer/procgen/loop-recording.md",
-            "words": 7866
+            "words": 5166
         },
         {
-            "description": "The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders regions as grid-of-tiles maze rooms: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles on the perimeter.",
+            "description": "The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles. It is the only substrate with saved custom queues, and it doubles as the second binding of the procgen level generator.",
             "file": "maze.md",
             "h1": "Maze Substrate",
             "headings": 33,
-            "lines": 941,
+            "lines": 593,
             "links": [
                 "architecture.md",
+                "concepts.md",
+                "flash.md",
                 "loop-recording.md",
+                "maze-lab.md",
+                "paths-and-obstacles.md",
                 "playback-and-debugging.md",
-                "seedling-bot.md",
+                "seedling-derived-rules.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/maze.md",
-            "words": 10548
+            "words": 30614
+        },
+        {
+            "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
+            "file": "maze-lab.md",
+            "h1": "The Maze Lab Page",
+            "headings": 23,
+            "lines": 369,
+            "links": [
+                "architecture.md",
+                "editing-core.md",
+                "flash.md",
+                "gotchas.md",
+                "loop-recording.md",
+                "maze.md",
+                "seedling-editor.md"
+            ],
+            "path": "docs/json/developer/procgen/maze-lab.md",
+            "words": 9685
         },
         {
             "description": "Sphere growth is the primary procgen driver: instead of growing a world and then discovering its progression structure, it **plans the progression first** — which items belong to which sphere — and then grows a world guaranteed to realise that plan. The plan doubles as a verification oracle, so every generated world ships with a proof that its progression matches the intent.",
             "file": "sphere-growth.md",
             "h1": "Sphere-Driven Growth",
-            "headings": 11,
-            "lines": 86,
+            "headings": 13,
+            "lines": 122,
             "links": [
                 "architecture.md",
                 "bounce.md",
+                "cloudberry.md",
+                "flash.md",
+                "stepped-pipeline.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/sphere-growth.md",
-            "words": 1456
+            "words": 2503
         },
         {
-            "description": "Paths-and-obstacles is the intermediate representation procgen uses for access rules.",
+            "description": "Paths-and-obstacles is the intermediate representation procgen uses for access rules. Substrates reason spatially — \"to reach this goal you cross these obstacles\" — while Archipelago reasons in Boolean item logic. This representation is the bridge: rules are *authored* as paths of obstacles during generation, verified against the geometry, and *compiled* to Rule Builder JSON only at the end.",
             "file": "paths-and-obstacles.md",
             "h1": "Paths and Obstacles",
             "headings": 6,
-            "lines": 63,
+            "lines": 70,
             "links": [
                 "architecture.md",
                 "bounce.md",
-                "maze.md",
-                "seedling-bot.md"
+                "flash.md",
+                "maze.md"
             ],
             "path": "docs/json/developer/procgen/paths-and-obstacles.md",
-            "words": 914
+            "words": 1099
         },
         {
-            "description": "Sphere growth, top-down, and shuffled-spiral can run as monolithic calls or as a sequence of discrete, inspectable, editable steps.",
+            "description": "A concept is a thing a world can be about — a sword, a guardian, water, a coloured door — declared once, in no substrate's words, so that the planner can ask every substrate the same question: *can you show this, and what does it do to reachability?* The concept library is how a substrate declares what it can enforce, how a planned rule selects one of those declarations, and what the substrate'…",
+            "file": "concepts.md",
+            "h1": "Concepts",
+            "headings": 28,
+            "lines": 380,
+            "links": [
+                "action-nodes.md",
+                "gotchas.md",
+                "maze.md",
+                "paths-and-obstacles.md",
+                "seedling-solver-surface.md",
+                "substrate-registry.md",
+                "text-adventure.md"
+            ],
+            "path": "docs/json/developer/procgen/concepts.md",
+            "words": 8939
+        },
+        {
+            "description": "Sphere growth, top-down, and shuffled-spiral can run as one monolithic call or as a sequence of discrete steps that you can inspect, edit, and re-run. The stepped form is what the Procgen Pipeline panel's step buttons and the per-step CLIs drive, and it reproduces the monolithic output byte for byte.",
             "file": "stepped-pipeline.md",
             "h1": "The Stepped Pipeline",
-            "headings": 12,
-            "lines": 89,
+            "headings": 16,
+            "lines": 194,
             "links": [
                 "architecture.md",
                 "bounce.md",
+                "pipeline-presets.md",
                 "sphere-growth.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/stepped-pipeline.md",
-            "words": 2254
+            "words": 2980
         },
         {
-            "description": "The text-adventure substrate (id `text_adventure`) renders a procgen region as prose: a textual description with compass-labelled clickable exits and clickable locations. Under the hood it is a *tile-grid world wearing a text skin* — its build-time hooks reuse the shared tile-grid adapter primitives verbatim, so its sidecar shape is identical to the maze's; only the panel differs.",
+            "description": "The Procgen Pipeline panel's **Preset** drop-down applies a shipped configuration (mode, seed, substrates, knobs and item pool) so that Generate builds a world demonstrating one feature. CI generates every preset that names no heavy substrate headless, twice, and requires the two runs to be byte-identical.",
+            "file": "pipeline-presets.md",
+            "h1": "Pipeline Presets",
+            "headings": 14,
+            "lines": 162,
+            "links": [
+                "concepts.md",
+                "flash.md",
+                "seedling-derived-rules.md"
+            ],
+            "path": "docs/json/developer/procgen/pipeline-presets.md",
+            "words": 3043
+        },
+        {
+            "description": "The text-adventure substrate (id `text_adventure`) shows a region as prose: a description with clickable compass exits and clickable locations. At build time a region is a room, not a tile grid: exits sit on compass sides, and gates are the document's own rules.",
             "file": "text-adventure.md",
             "h1": "Text Adventure Substrate",
-            "headings": 6,
-            "lines": 41,
+            "headings": 12,
+            "lines": 132,
             "links": [
                 "architecture.md",
+                "concepts.md",
                 "loop-recording.md",
                 "maze.md",
                 "playback-and-debugging.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/text-adventure.md",
-            "words": 687
+            "words": 2626
         },
         {
-            "description": "How we drive the **real recompiled Seedling** with a scripted input tape and check a JavaScript model of its physics against what the game actually did — movement, collision, room transitions and A\\* pathing. This file is also the tracked record of the procgen arcs built on `watch.html`, § *The procgen ELEMENTS design* being the current one.",
-            "file": "seedling-bot.md",
-            "h1": "The Seedling Real-Game Bot, and the tracked record of the procgen arcs on `watch.html`",
-            "headings": 508,
-            "lines": 16050,
-            "links": [
-                "architecture.md",
-                "demos.md",
-                "maze.md"
-            ],
-            "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 162428
-        },
-        {
-            "description": "The flash substrate (`frontend/modules/flashSubstrate/`, id `flash`) hosts recompiled Flash games — SWF → C → WASM via SWFRecomp-CC — in a same-origin iframe as procgen regions. The module ships a placeholder game page, so it is testable independently of any real recompiled game; its real significance is as the **shared iframe-substrate machinery** other substrates build on.",
-            "file": "flash.md",
-            "h1": "Flash Substrate",
-            "headings": 10,
-            "lines": 133,
-            "links": [
-                "architecture.md",
-                "bounce.md",
-                "maze.md",
-                "substrate-registry.md"
-            ],
-            "path": "docs/json/developer/procgen/flash.md",
-            "words": 4313
-        },
-        {
-            "description": "The JtA substrate (`frontend/modules/jtaSubstrateWrapper/`, id `jta`) hosts the Journey to Ascension fork — an incremental/idle game in the `frontend/modules/journey-to-ascension/` submodule — in a same-origin iframe as a loop-mode substrate. It is the **reference zone-based substrate** (one AP region = one JtA zone, instantiated by ordinal), with host-side shared-mana brokering.",
-            "file": "jta.md",
-            "h1": "JtA Substrate",
-            "headings": 13,
-            "lines": 128,
+            "description": "The ActionNodes substrate (id `action_nodes`) is a puzzle played in loops: one region is one node, and a node is one action with a mana cost, stat and resource minimums, results and a limit per loop.",
+            "file": "action-nodes.md",
+            "h1": "ActionNodes Substrate",
+            "headings": 21,
+            "lines": 310,
             "links": [
                 "architecture.md",
                 "gotchas.md",
                 "loop-recording.md",
+                "mystery.md",
+                "playback-and-debugging.md",
+                "substrate-registry.md"
+            ],
+            "path": "docs/json/developer/procgen/action-nodes.md",
+            "words": 15060
+        },
+        {
+            "description": "How the repo drives the real recompiled Seedling with a scripted input tape and checks a JavaScript transcription of its physics against what the game actually did, tick by tick. The chronological build history (the R1–R9 rungs and the `watch.html` arcs) is in [seedling-bot-log.md](./seedling-bot-log.md).",
+            "file": "seedling-bot.md",
+            "h1": "The Seedling Real-Game Bot",
+            "headings": 40,
+            "lines": 966,
+            "links": [
+                "architecture.md",
+                "flash.md",
+                "maze.md",
+                "seedling-bot-log.md",
+                "seedling-editor.md",
+                "seedling-solve-progress.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-bot.md",
+            "words": 59164
+        },
+        {
+            "description": "The Seedling solver reaches the simulation through a single run object and a set of imported helpers.",
+            "file": "seedling-solver-surface.md",
+            "h1": "The Seedling Solver's Surface",
+            "headings": 15,
+            "lines": 308,
+            "links": [
+                "concepts.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-solver-surface.md",
+            "words": 4620
+        },
+        {
+            "description": "What the Seedling solver reports while it solves: one hook, called at fixed points in the search, and a snapshot that holds a tree of the solver's goals and rungs, a tile map of the states it previewed, and its work counts.",
+            "file": "seedling-solve-progress.md",
+            "h1": "The Seedling Solver's Progress Stream",
+            "headings": 23,
+            "lines": 469,
+            "links": [],
+            "path": "docs/json/developer/procgen/seedling-solve-progress.md",
+            "words": 14339
+        },
+        {
+            "description": "This is the chronological build log of the Seedling real-game bot (rungs R1–R9) and of the procgen arcs built on `watch.html` — each slice as it was built, with its findings, decisions and handed-on debts.",
+            "file": "seedling-bot-log.md",
+            "h1": "Seedling Bot and Procgen Arcs: the Build Log",
+            "headings": 791,
+            "lines": 28426,
+            "links": [
+                "architecture.md",
+                "demos.md",
+                "maze.md",
+                "seedling-bot.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-bot-log.md",
+            "words": 318466
+        },
+        {
+            "description": "Every numeric literal in Seedling's JS simulation — the static import closure of `frontend/modules/seedlingDemo/levelRun.js` — is one row of a generated census, `scripts/procgen/seedling-constants-census.csv`, and every row carries a REVIEWED class (`physics`, `rule`, `cosmetic`, `structural`) joined from `scripts/procgen/seedling-constants-fields.csv`.",
+            "file": "seedling-constants.md",
+            "h1": "Seedling Constants Census",
+            "headings": 16,
+            "lines": 735,
+            "links": [],
+            "path": "docs/json/developer/procgen/seedling-constants.md",
+            "words": 10917
+        },
+        {
+            "description": "The derived-rule table (`frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json`) holds the access rules that the maze worlds derive from Seedling's tiles, for the elements where that derivation is exact.",
+            "file": "seedling-derived-rules.md",
+            "h1": "The Seedling Derived-Rule Table",
+            "headings": 8,
+            "lines": 107,
+            "links": [
+                "maze.md",
+                "pipeline-presets.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-derived-rules.md",
+            "words": 1632
+        },
+        {
+            "description": "The contract two bots share: what every input tape says whatever game it drives (the envelope), how Seedling's tape and Robot Wants Kitty's two tape forms map onto it, the core every observation stream reports, and why the gates compare exactly. `frontend/modules/seedlingDemo/tapeEnvelope.js` reads the envelope and `observationTolerance.js` is the diagnostic comparator; neither is a gate.",
+            "file": "tape-envelope.md",
+            "h1": "The Tape Envelope and the Observation Core",
+            "headings": 8,
+            "lines": 127,
+            "links": [],
+            "path": "docs/json/developer/procgen/tape-envelope.md",
+            "words": 2075
+        },
+        {
+            "description": "The flash substrates host recompiled Flash games (SWF → C → WASM via SWFRecomp-CC) as procgen regions. This page covers the shared iframe machinery (`flashSubstrate/`) and the two Seedling entries that play rooms of the real game in the flash panel: `flash_seedling` (a real room from the region atlas) and `flash_seedling_gen` (a generated room).",
+            "file": "flash.md",
+            "h1": "Flash Substrate",
+            "headings": 38,
+            "lines": 925,
+            "links": [
+                "architecture.md",
+                "bounce.md",
+                "cloudberry.md",
+                "loop-recording.md",
+                "maze.md",
+                "pipeline-presets.md",
+                "seedling-bot.md",
+                "sphere-growth.md",
+                "substrate-registry.md"
+            ],
+            "path": "docs/json/developer/procgen/flash.md",
+            "words": 39026
+        },
+        {
+            "description": "The JtA substrate (`frontend/modules/jtaSubstrateWrapper/`, id `jta`) runs the Journey to Ascension fork, an incremental game in the `frontend/modules/journey-to-ascension/` submodule, in a same-origin iframe as a loop-mode substrate. One AP region is one JtA zone, and the game's energy is mirrored into the host's shared mana pool.",
+            "file": "jta.md",
+            "h1": "JtA Substrate",
+            "headings": 14,
+            "lines": 163,
+            "links": [
+                "architecture.md",
+                "gotchas.md",
+                "loop-recording.md",
+                "omsi.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/jta.md",
-            "words": 4814
+            "words": 3807
         },
         {
-            "description": "The omsi substrate (`frontend/modules/omsiSubstrateWrapper/`, id `omsi`) hosts the **`PeerInfinity/omsi-loops` fork of dmchurch's Idle Loops** — included as the `frontend/modules/omsi-loops/` git submodule, pinned at `2bda39b` — in a same-origin iframe as a loop-mode substrate.",
+            "description": "The omsi substrate (`frontend/modules/omsiSubstrateWrapper/`, id `omsi`) runs the `PeerInfinity/omsi-loops` fork of Idle Loops, from the `frontend/modules/omsi-loops/` submodule, in a same-origin iframe as a loop-mode substrate. The host owns the game clock, and the game's per-loop mana budget is the shared mana pool.",
             "file": "omsi.md",
             "h1": "Omsi Substrate (Idle Loops)",
-            "headings": 25,
-            "lines": 279,
+            "headings": 26,
+            "lines": 249,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -293,11 +507,39 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/omsi.md",
-            "words": 7217
+            "words": 4362
+        },
+        {
+            "description": "The Noiz2sa substrate (`frontend/modules/noiz2saSubstrate/`, id `noiz2sa`) plays Kenta Cho's BulletML shoot-'em-up from the `frontend/modules/bulletml-dodge/` submodule (`PeerInfinity/bulletml-dodge`, `branch = substrate`) in a same-origin iframe, as a summary loop-mode substrate.",
+            "file": "noiz2sa.md",
+            "h1": "Noiz2sa Substrate",
+            "headings": 13,
+            "lines": 178,
+            "links": [
+                "bounce.md",
+                "flash.md",
+                "loop-recording.md",
+                "substrate-registry.md"
+            ],
+            "path": "docs/json/developer/procgen/noiz2sa.md",
+            "words": 8034
+        },
+        {
+            "description": "The mystery substrate (`frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js`, id `mystery`) makes one case of the mystery clue game a procgen region: the office. The game is the git submodule `frontend/modules/mystery-clue-game/`, framed as a page by the Mystery Game panel.",
+            "file": "mystery.md",
+            "h1": "Mystery Substrate",
+            "headings": 13,
+            "lines": 131,
+            "links": [
+                "action-nodes.md",
+                "architecture.md"
+            ],
+            "path": "docs/json/developer/procgen/mystery.md",
+            "words": 2679
         }
     ],
     "indexIn": "docs/json/developer/procgen/README.md",
-    "orderRule": "`README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — today's reading order, declared. A file in the directory that is not in that list is a HARD ERROR, so a new document cannot arrive unindexed.",
+    "orderRule": "`README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — the reading order. A document missing from that list fails the generator, so every document is indexed.",
     "pageDir": "frontend/modules/procgenDocs",
     "pages": [
         {
@@ -309,7 +551,7 @@ export const DOCS_INDEX = frz({
             "url": "https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/demos.html"
         },
         {
-            "description": "procgenDocs/docs.html — **THE PROCGEN NARRATIVE DOCUMENTS, ON PAGES.** One viewer for the seventeen tracked `.md` files under `docs/json/developer/procgen/` plus the README that indexes them: GitHub's heading anchors, a nav in README's declared reading order, a table of contents off the render, and every relative li…",
+            "description": "procgenDocs/docs.html — **THE PROCGEN NARRATIVE DOCUMENTS, ON PAGES.** One viewer for the tracked `.md` files under `docs/json/developer/procgen/` plus the README that indexes them: GitHub's heading anchors, a nav in README's declared reading order, a table of contents off the render, and every relative link resolvi…",
             "file": "docs.html",
             "h1": "Procgen documents — the tracked records, rendered",
             "path": "frontend/modules/procgenDocs/docs.html",

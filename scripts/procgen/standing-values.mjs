@@ -23,6 +23,16 @@
  *   node scripts/procgen/standing-values.mjs --quote        print the block a
  *                                                           handshake used to
  *                                                           re-type
+ *   node scripts/procgen/standing-values.mjs --keys         every keyed row's
+ *                                                           INPUT KEY and its
+ *                                                           four populations,
+ *                                                           against the bank,
+ *                                                           each with the
+ *                                                           hasher it used
+ *                                                           (box-free)
+ *   node scripts/procgen/standing-values.mjs --write --rekey
+ *   node scripts/procgen/standing-values.mjs --write --force-row='gate: x'
+ *   node scripts/procgen/standing-values.mjs --write --redrive-unchanged
  *
  *   --host=<origin>   the repo-root dev server the gate rows are pointed at
  *   --only=<substr>   restrict to matching keys
@@ -49,16 +59,50 @@
  * out of the `JavaScript Unit Tests` job log for a pushed head, and the row is
  * `alwaysQuoted` so `--check` prints it rather than re-reading it. A local
  * vitest run is now BOUNDED to the files a slice touched.
+ *
+ * ⚖ **R9 RULING 71 (a) (user, 2026-08-30): A GATE ROW RE-RUNS AT `--write`
+ * ONLY WHEN ITS INPUT BYTES MOVED.** Four rows are 68 % of a 56.8-minute
+ * battery and a `--write` paid all four every time, whether or not anything
+ * they measure had changed. Each keyed row now carries an `inputKey` over its
+ * four enumerated input populations (`rowInputKey.js` — CODE / DATA / SPAWN /
+ * BUILD); a `--write` re-runs the row iff that key moved since the banked one,
+ * and an unchanged key CARRIES THE BANKED VALUE FORWARD SAYING SO — its own
+ * `measuredAt` kept, `quotedAtKey` naming the head at which the key was
+ * confirmed unmoved. This is ⚖ 70's pattern ("re-drive what the reach names,
+ * quote the rest, saying so") moved from tape categories to gate rows.
+ *
+ * ⛔⛔ **`cheap` AND THE KEY ARE NOT COUPLED, AND MUST NOT BE.** `cheap`
+ * governs `--check`: a cheap row re-runs on every check regardless of its key,
+ * because a check is how a slice notices its own tree moved under it. The KEY
+ * governs `--write`. They answer different questions ("can a slice afford to
+ * re-run this?" vs "is the banked answer still an answer about these bytes?")
+ * and one field doing both would silently drop the cheaper of the two duties.
+ *
+ * ⛔ **THE STALE-GREEN RISK IS REAL AND HAS THREE MITIGATIONS**, all built:
+ * the populations are PRINTED per row (counts + digests, so "what did this key
+ * cover" is answerable from the log); `--redrive-unchanged` re-runs at an
+ * unchanged key and a moved verdict is a NAMED nondeterminism finding that
+ * exits non-zero rather than a silent re-bank (trap 866); `--rekey` and
+ * `--force-row=` re-measure on the user's word. `rowInputKey.js`'s docblock
+ * carries the same three sentences beside the derivation they are about.
  */
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assertTreeUnmoved, releaseBoxLock, takeBoxLock } from './boxLock.js';
+import { CI_SHARD_BUDGET_MS, ciSourced, lastRunShardAudit, readCiArmCosts } from './ciGatePlan.js';
+import { recentRuns, runShardCosts } from './ciSummary.js';
 import { LOCAL_HOST, REPO, gateRoster } from './gateRoster.js';
 import {
-    CHEAP_MS, FILE, ciGateCommand, ciSourced, cheapFor, compositeValue, compositeWhy, head,
-    missingScript, readStandingValues, runRow, standingRows,
+    bankedPopulations, declarationFileFor, keyContext, keyInputsIn, keyReportLines,
+    nondeterminismFinding, rowInputKey, rowRunDecision, unkeyableReason,
+} from './rowInputKey.js';
+import {
+    CHEAP_MS, FILE, ciGateCommand, cheapFor, compositeValue, compositeWhy, head,
+    missingScript, movedRowRefusal, newRowAdmission, readStandingValues, retiredKeyProblem, runRow,
+    scriptIn,
+    standingRows, writerRoster,
 } from './standingValues.js';
 
 
@@ -73,6 +117,11 @@ const arg = (name, fallback) => (argv.find((a) => a.startsWith(`--${name}=`))
 const HOST = arg('host', LOCAL_HOST);
 const ONLY = arg('only', '');
 const KEY = arg('key', '');
+/** ⛓ H2 — a retired key is refused BY NAME before anything is derived. */
+if (retiredKeyProblem(KEY)) {
+    console.log(retiredKeyProblem(KEY));
+    process.exit(1);
+}
 const JSON_OUT = flag('json');
 /**
  * ⛓⛓⛓ R9 P3b, ⚖ 54 (7) — **THIS FILE IS A BOX ROW, AND NOW IT SAYS SO.**
@@ -82,6 +131,21 @@ const JSON_OUT = flag('json');
  * queues instead of refusing.
  */
 const WAIT_FOR_BOX = Number(arg('wait-for-box', '0')) || 0;
+
+/**
+ * ⚖ 71 (a) — the three ways a keyed row is re-measured anyway.
+ *
+ * `--rekey`             every selected row re-runs and re-banks its key.
+ * `--force-row=<key>`   ONE row does, matched exactly, like `--key=`.
+ * `--redrive-unchanged` THE DETECTOR ARM: re-run rows whose key is UNCHANGED
+ *                       on purpose, so that a moved verdict at unmoved bytes
+ *                       becomes a NAMED finding (trap 866). It is spelled as
+ *                       its own flag because the finding is the POINT of the
+ *                       run, not a side effect of one.
+ */
+const REKEY = flag('rekey');
+const REDRIVE_UNCHANGED = flag('redrive-unchanged');
+const FORCE_ROW = arg('force-row', '');
 
 /** ⛓ The ONE selection rule, so `--check`'s row-list half cannot drift from
  *  the row list it is checking. `--key=` is exact; `--only=` is a substring. */
@@ -114,6 +178,93 @@ if (flag('list')) {
     process.exit(0);
 }
 
+const GATES = gateRoster({ repo: REPO });
+/**
+ * ⛓ R9 P4b (D) — the gate a row's command names, so `ciSourced` can read
+ * that gate's `@ci-face` and `@ci-shallow` declarations. ⛔ Derived from the
+ * roster, never a list here: the declarations live in the gate's own docblock
+ * and this is only the lookup.
+ *
+ * ⛓ S4 dropped the `headlessFiles` set that used to sit beside this: the rule
+ * no longer asks "is this row headless" but "can CI answer this row", and
+ * that question is `ciGatePlan.ciSourced` reading the WHOLE roster row.
+ */
+const gateOf = (command) => GATES.find((g) => command.includes(g.path)) ?? null;
+
+/**
+ * ⛔⛔ THE GATE A ROW'S ANSWER WOULD COME FROM — `null` UNLESS THE ROW *IS*
+ * THAT GATE'S STANDING ROW (S4). `identity: generated set` runs
+ * `check-seedling-generated-set.mjs` too — one entry, two rows under two
+ * kinds (S2 measured three such groups) — and a command match alone would
+ * make an IDENTITY row inherit a GATE's declarations, which are answers about
+ * a different claim.
+ *
+ * ⛓⛓ S4c — **AND `null` IS NO LONGER THE END OF THE SENTENCE.** CI publishes
+ * `## CI-GATE |` lines for the identity rows now, so `ciSourced` takes the
+ * ROW as well and decides a gate-less row by whether an arm publishes under
+ * its key. This lookup keeps doing exactly what it did — it says which GATE's
+ * declarations apply — and the row it hands over is what carries the rest.
+ */
+const ciGateFor = (row) => (row.kind === 'gate' ? gateOf(row.command) : null);
+
+/**
+ * ⛓⛓ **WHAT A CI READ'S EXIT MEANS, IN THE WORDS A KEPT ROW OWES A READER**
+ * (S4). The KEEP branch used to write *"(no CI run for this SHA, or it has not
+ * concluded)"* for EVERY non-zero exit, and S4's own first `--write` produced
+ * the counter-example: `gate: seedling-editor-generate (own server)` KEPT on
+ * exit **5**, a REFUSAL BY NAME, under a sentence saying the head was probably
+ * just unpushed. ⛔ A row frozen by a refusal and a row waiting for a push are
+ * different facts, and only one of them is nobody's business to chase.
+ * ⛓ Same ladder for the suite row's helper, which is why it is not indexed on
+ * anything gate-specific: 2 no run · 3 not concluded · 4 no such answer ·
+ * 5 refused.
+ */
+const CI_READ_REASON = {
+    2: 'no CI run for this SHA — not pushed, or the path filter did not trigger one',
+    3: 'the run for this SHA has not concluded',
+    4: 'the run carries no answer under this key',
+    5: '⛔ REFUSED BY NAME — CI cannot answer this key at all, and the helper\'s stderr '
+        + 'says why. A row that KEEPs on a 5 is FROZEN, not merely unpushed',
+    6: 'the run for this SHA skipped its browser shards (a docs-only push, ci-skip-rules '
+        + 'rule 2) — write at the last code head',
+};
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⚖ 71 (a) — THE INPUT KEY
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓ WHY A ROW MAY NOT BE KEYED — `rowInputKey.unkeyableReason`, imported so
+ * the clause set is a pure function a unit test can interrogate rather than
+ * a rule that lives inside a 68-minute writer. R9 slice S2 moved it there and
+ * dropped its `kind !== 'gate'` clause; that docblock carries the measurement.
+ */
+
+/** ⛓ The graph, the tracked set and every digest cache — built ONCE for a
+ *  whole battery. Per row it is ~0.15 s; building it per row would pay the
+ *  2 s graph thirty-three times. */
+let KEY_CTX = null;
+const keyCtx = () => (KEY_CTX ??= keyContext({ repo: REPO }));
+
+/**
+ * One row's key report, or an unkeyable one carrying the reason.
+ *
+ * ⛓ The gate's `@key-inputs` declaration is read HERE and passed down, so
+ * `rowInputKey` stays a pure function of (entry, declaration, context) and a
+ * unit test can hand it a declaration no file on disk carries.
+ */
+function keyReportFor(row, { fromCI = false } = {}) {
+    /** ⛓ K0 — the gate's docblock, or the ENTRY's when no gate matches. */
+    const declFile = declarationFileFor(row.command, GATES);
+    let declared = null;
+    if (declFile) {
+        declared = keyInputsIn(readFileSync(join(REPO, declFile), 'utf8'), { file: declFile });
+    }
+    const why = unkeyableReason(row, { declared, fromCI });
+    if (why) return { key: null, unkeyable: why, populations: [], entry: scriptIn(row.command) };
+    return rowInputKey({ entry: scriptIn(row.command), declared, ctx: keyCtx() });
+}
+
 const existing = readStandingValues();
 
 if (flag('quote')) {
@@ -124,6 +275,53 @@ if (flag('quote')) {
             + `${row.measuredAt !== existing.measuredAt ? `   @${row.measuredAt}` : ''}`
             + `${row.quoted ? '   ⛓ QUOTED' : ''}`);
     }
+    process.exit(0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * --keys — the INPUT KEY of every selected row, against the bank
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓⛓⛓ **MITIGATION 1, AS A COMMAND.** The three risks of a byte key are all
+ * "the key missed an input", and the only defence a reader can act on is being
+ * able to ASK what a key covered. This is that question, it takes NO BOX and
+ * it moves no file — which is also what makes it the instrument every ⚖ 71 (a)
+ * mutant is scored on: touch one member of one population, run this, and the
+ * key either moved or the population did not contain what you thought.
+ */
+if (flag('keys')) {
+    const report = [];
+    let unkeyable = 0;
+    for (const row of ROWS) {
+        const prev = existing?.rows?.[row.key];
+        const fromCI = ciSourced({ gate: ciGateFor(row), row, cheap: prev?.cheap });
+        const r = keyReportFor(row, { fromCI });
+        if (r.unkeyable) {
+            unkeyable += 1;
+            console.log(`UNKEYED  ${row.key.padEnd(46)} — ${r.unkeyable}`);
+            report.push({ key: row.key, inputKey: null, unkeyable: r.unkeyable });
+            continue;
+        }
+        const banked = prev?.inputKey ?? null;
+        const verdict = banked === null ? 'NO BANKED KEY' : (banked === r.key ? 'unmoved' : 'MOVED');
+        const label = { unmoved: 'same ', MOVED: 'MOVED', 'NO BANKED KEY': 'NEW  ' }[verdict];
+        console.log(`${label}    ${row.key.padEnd(46)} `
+            + `${r.key}${banked && banked !== r.key ? `   was ${banked}` : ''}`
+            + `${banked === null ? '   (nothing banked)' : ''}`);
+        console.log(keyReportLines(r).join('\n'));
+        report.push({ key: row.key,
+            inputKey: r.key,
+            banked,
+            verdict,
+            populations: bankedPopulations(r) });
+    }
+    const moved = report.filter((r) => r.verdict === 'MOVED').length;
+    const fresh = report.filter((r) => r.verdict === 'NO BANKED KEY').length;
+    console.log(`\n${ROWS.length} row(s) at ${HEAD ?? '(no head)'} — ${moved} MOVED, `
+        + `${report.length - moved - fresh - unkeyable} unmoved, ${fresh} with nothing banked, `
+        + `${unkeyable} unkeyable`);
+    if (JSON_OUT) console.log(JSON.stringify({ head: HEAD, rows: report }, null, 2));
     process.exit(0);
 }
 
@@ -150,23 +348,32 @@ if (flag('write')) {
     out.measuredAt = HEAD;
     out.rows = out.rows ?? {};
     console.log(`# standing-values --write — ${ROWS.length} row(s) at ${HEAD}\n`);
+    /**
+     * ⛔⛔ F1 task 0 — **A NEW ROW IS CREATED ONLY FOR A BOUNDED, ARGUMENT-FREE,
+     * TRACKED-INPUT ARM** (`standingValues.newRowClass` carries the rule and
+     * the measured hazard: this write once started the Seedling full tier).
+     * Every refusal is printed by name with its reason, and the write goes on.
+     * ⛓ 0b — an unpriced `@ci-box` NEW row is PROBED: run under a kill deadline
+     * of `CI_SHARD_BUDGET_MS` (the CI plan's own budget) and banked only if
+     * `newRowAdmission` admits the run.
+     */
+    const { runnable: WRITE_ROWS, probed: PROBED, refused: REFUSED } = writerRoster({
+        rows: ROWS, bank: out.rows, gates: GATES, costs: readCiArmCosts({ repo: REPO }),
+        exactKeys: [KEY, FORCE_ROW].filter(Boolean),
+    });
+    for (const { row, why } of REFUSED) console.log(`NEW row REFUSED: ${row.key} — ${why}`);
+    if (REFUSED.length) console.log('');
     const held = [];
     const ciRows = [];
-    /**
-     * ⛓ R9 P3b (g) — which gate FILES are headless, derived once. A standing
-     * row is matched to its gate by the command naming the file, which is the
-     * same join `missingScript` makes.
-     */
-    const GATES = gateRoster({ repo: REPO });
-    const headlessFiles = new Set(GATES.filter((g) => !g.browser && !g.windows).map((g) => g.path));
-    /**
-     * ⛓ R9 P4b (D) — the gate a row's command names, so `ciSourced` can read
-     * that gate's `@ci-face` declaration. ⛔ Derived from the roster, never a
-     * list here: the declaration lives in the gate's own docblock and this is
-     * only the lookup.
-     */
-    const gateOf = (command) => GATES.find((g) => command.includes(g.path)) ?? null;
-    for (const row of ROWS) {
+    /** ⚖ 71 (a) — the three tallies the summary owes a reader. */
+    const carried = [];
+    const unkeyed = [];
+    const findings = [];
+    /** ⛓ 0b — the probed NEW rows the deadline and the verdict admitted. */
+    const probedIn = [];
+    /** ⛓ F2 task 2 — the existing rows whose red re-measure was refused. */
+    const movedRefused = [];
+    for (const row of WRITE_ROWS) {
         /**
          * ⛔ AT EVERY ROW, NOT ONCE AT THE TOP. R9 slice P3's tracked-doc edit
          * landed while its own write was measuring and the generated-regions
@@ -182,21 +389,146 @@ if (flag('write')) {
         }
         const prev = out.rows[row.key];
         /**
-         * ⛓⛓⛓ ⚖ 54 (6) — **A HEADLESS ROW THE BOX SHOULD STOP PAYING FOR IS
-         * READ FROM CI INSTEAD.** The rule is `ciSourced` and it is derived
-         * from what the file already knows: headless (from `gateRoster`) and
-         * not `cheap` (from the last measurement). At this head it selects
-         * ZERO rows and the summary line says so — a stated zero.
+         * ⛓⛓⛓ ⚖ 54 (6), WIDENED BY S4 (⚖ 72) — **A ROW CI CAN ANSWER AND THE
+         * BOX SHOULD STOP PAYING FOR IS READ FROM CI INSTEAD.** The rule is
+         * `ciGatePlan.ciSourced` and every clause of it is derived: what the
+         * gate DECLARES (`windows`, `@ci-face`, `@ci-shallow`) and what the
+         * bank MEASURED (`cheap`). ⛔ The rows it selects are PRINTED by name
+         * in the summary, every run — the count is never typed anywhere.
          */
-        const headless = row.kind === 'gate'
-            && [...headlessFiles].some((f) => row.command.includes(f));
-        const fromCI = ciSourced({
-            headless, cheap: prev?.cheap, ciFace: gateOf(row.command)?.ciFace ?? null,
-        });
+        const fromCI = ciSourced({ gate: ciGateFor(row), row, cheap: prev?.cheap });
+        /**
+         * ⛓⛓⛓ ⚖ 71 (a) — **THE INPUT KEY DECIDES WHETHER THIS ROW RUNS AT
+         * ALL**, and it is computed BEFORE the run for the obvious reason: a
+         * key taken after the fact would be a key over a tree the measurement
+         * itself may have moved.
+         *
+         * ⛔ THE FOUR WAYS A KEYED ROW STILL RUNS are each named in the log —
+         * a row that was skipped for a reason nobody can read is the stale
+         * green this mechanism was built to refuse.
+         */
+        const keyRep = keyReportFor(row, { fromCI });
+        const banked = prev?.inputKey ?? null;
+        const decision = rowRunDecision({ keyRep, banked,
+            forced: REKEY || FORCE_ROW === row.key, redriveUnchanged: REDRIVE_UNCHANGED });
+        const { unmoved } = decision;
+        if (keyRep.unkeyable) unkeyed.push(`${row.key} — ${keyRep.unkeyable}`);
+        if (keyRep.key) {
+            console.log(`key   ${row.key.padEnd(46)} ${keyRep.key}  ${decision.reason}`);
+            console.log(keyReportLines(keyRep).join('\n'));
+        }
+        /**
+         * ⛔ THE CARRY-FORWARD SAYS SO, IN THE ROW. The banked `value`, its own
+         * `measuredAt` and its own `ms` are kept verbatim — nothing is
+         * invented — and `quotedAtKey` names the head at which the key was
+         * confirmed unmoved, so a reader of the artifact can always tell a
+         * quote from a measurement WITHOUT reading this file (⚖ 70's shape).
+         */
+        if (!decision.run) {
+            out.rows[row.key] = {
+                ...prev,
+                keyPopulations: bankedPopulations(keyRep),
+                quotedAtKey: HEAD,
+                why: `NOT re-run at ${HEAD}: the input key \`${keyRep.key}\` is unmoved since `
+                    + `${prev.keyAt ?? prev.measuredAt} — ⚖ 71 (a). The banked value is an `
+                    + 'answer about these same bytes. `--rekey`, `--force-row=` or '
+                    + '`--redrive-unchanged` re-measure it.',
+            };
+            delete out.rows[row.key].nondeterminism;
+            carried.push({ key: row.key, at: prev.measuredAt });
+            console.log(`QUOTE ${row.key.padEnd(46)} ${String(prev.value).padEnd(46)} `
+                + `@${prev.measuredAt} (key unmoved)`);
+            continue;
+        }
+        /** ⛓ ONE SPELLING of the command this row is actually about — it is
+         *  what runs, what the KEEP reason names and what the bank publishes
+         *  (⚖ 8 reads a published command as identity). */
+        const ranCommand = fromCI ? ciGateCommand(row.key) : row.command;
+        /**
+         * ⛓⛓ S4c — **THE CI ROW IS BUILT FROM AN ALLOW-LIST, NOT SPREAD — AND
+         * IT IS INERT TODAY, WHICH IS SAID HERE RATHER THAN IMPLIED.**
+         *
+         * `{ ...row }` carried `shell: true`, and until S4c no CI-sourced row
+         * had it: the six S4 flipped were all GATE rows. An identity row IS a
+         * shell row, so the `ci-summary` network read was being run as
+         * `<identity-block.sh's helper definitions>\n<the command>\nexit
+         * "${PIPESTATUS[0]}"` — digest helpers wrapped around a read that is
+         * not a pipeline and has no digest.
+         *
+         * ⛔ AND IT CHANGES NOTHING, MEASURED, WHICH IS WHY THIS IS A TIDY-UP
+         * AND NOT A DEFECT REPAIR. The obvious mutant — a helper that PRINTS —
+         * was built and did not discriminate: `identityShellHelpers`' extractor
+         * matches only whole FUNCTION DEFINITIONS (`^name () { … }$`), so the
+         * prepended text can never emit a byte, and `PIPESTATUS[0]` of a simple
+         * command is that command's own exit. Both shapes returned the same
+         * value and the same exit. ⛓ Saying so is the point: an "obvious
+         * hardening" whose output is byte-identical is exactly the claim trap
+         * 1067 was about, and the honest version names what would have to
+         * change for it to matter (a helper that is not a function definition).
+         *
+         * ⛓ THE ALLOW-LIST IS STILL THE RIGHT SHAPE, for the reason that does
+         * not depend on today: `shell: false` would delete the one field that
+         * leaks and leave the next one to leak in its turn, while naming the
+         * three fields a CI read needs cannot regress that way. ⛔ `command` is
+         * `ranCommand` either way, so ⚖ 8's published string is unmoved: this
+         * changes what RUNS, and nothing that is written.
+         */
+        const probe = PROBED.has(row.key) && !fromCI;
         const r = fromCI
-            ? await runRow({ ...row, kind: 'ci-gate', command: ciGateCommand(row.key) })
-            : await runRow(row);
+            ? await runRow({ key: row.key, kind: 'ci-gate', command: ranCommand })
+            : await runRow(row, probe ? { deadlineMs: CI_SHARD_BUDGET_MS } : {});
         if (fromCI) ciRows.push(row.key);
+        if (probe) {
+            const refusal = newRowAdmission(r, { deadlineMs: CI_SHARD_BUDGET_MS });
+            if (refusal) {
+                REFUSED.push({ row, why: refusal });
+                console.log(`NEW row REFUSED: ${row.key} — ${refusal}`);
+                continue;
+            }
+            probedIn.push(row.key);
+        }
+        /**
+         * ⛔⛔ F2 task 2 — **A RED RE-MEASURE OF AN EXISTING ROW IS REFUSED AND
+         * THE BANKED ROW STAYS**, byte for byte (`standingValues.movedRowRefusal`
+         * carries the measured case: two rows banked as EXIT 1 in 0.1 s).
+         * ⛔ BEFORE THE DETECTOR, measured: forced at an unmoved key, the same
+         * EXIT-1-no-total run was first reported as a NONDETERMINISM finding
+         * and written into the row. A run no reader can parse says nothing
+         * about whether the gate is a function of its inputs.
+         */
+        const movedRefusal = movedRowRefusal({ row, prev, result: r, fromCI });
+        if (movedRefusal) {
+            movedRefused.push({ key: row.key, why: movedRefusal });
+            console.log(`MOVED row REFUSED: ${row.key} — ${movedRefusal}`);
+            continue;
+        }
+        /**
+         * ⛓⛓⛓ **THE DETECTOR** (trap 866: a byte-keyed cache is a
+         * nondeterminism detector you already own). A re-run at an UNCHANGED
+         * key whose verdict moved says one of two things and both are
+         * findings: either the key missed an input, or the gate is not a
+         * function of its inputs. ⛔ It is NEVER a silent re-bank — the banked
+         * value stays, the finding is written into the row's own `why`, and
+         * the run exits non-zero so that nobody has to notice a log line.
+         */
+        const finding = nondeterminismFinding({ unmoved, prev, result: r, at: HEAD });
+        if (finding) {
+            out.rows[row.key] = {
+                ...prev,
+                keyPopulations: bankedPopulations(keyRep),
+                quotedAtKey: HEAD,
+                nondeterminism: finding,
+                why: `⛔ NONDETERMINISM at an UNCHANGED input key \`${keyRep.key}\`: a re-drive `
+                    + `at ${HEAD} read ${JSON.stringify(r.value)} where the bank says `
+                    + `${JSON.stringify(prev.value)} (measured @${prev.measuredAt}). Either the `
+                    + 'key MISSES an input or this gate is not a function of its inputs — ⚖ 71 '
+                    + '(a), trap 866. The banked value is KEPT; nothing was re-banked.',
+            };
+            findings.push({ key: row.key, was: prev.value, now: r.value });
+            console.log(`⛔ NONDETERMINISM  ${row.key.padEnd(46)} WAS ${prev.value} — `
+                + `NOW ${r.value} at an unmoved key`);
+            continue;
+        }
         /**
          * ⚖ R9 RULING 52. A row whose value can only come from a PUSHED head
          * (the CI-read suite row) answers `null` on an unpushed one — the
@@ -210,8 +542,8 @@ if (flag('write')) {
             out.rows[row.key] = {
                 ...prev,
                 cheap: false,
-                why: `not re-read at ${HEAD}: \`${row.command}\` exited ${r.exit} `
-                    + '(no CI run for this SHA, or it has not concluded) — ⚖ ruling 52',
+                why: `not re-read at ${HEAD}: \`${ranCommand}\` exited ${r.exit} `
+                    + `(${CI_READ_REASON[r.exit] ?? 'see the helper\'s stderr'}) — ⚖ ruling 52`,
             };
             console.log(`KEEP  ${row.key.padEnd(46)} ${String(prev.value).padEnd(46)} `
                 + `@${prev.measuredAt} (helper exit ${r.exit})`);
@@ -222,7 +554,7 @@ if (flag('write')) {
         if (band.held && !row.alwaysQuoted) held.push({ key: row.key, ms: r.ms, ...band });
         out.rows[row.key] = {
             value: r.value,
-            command: fromCI ? ciGateCommand(row.key) : row.command,
+            command: ranCommand,
             kind: row.kind,
             exit: r.exit,
             ms: r.ms,
@@ -233,8 +565,13 @@ if (flag('write')) {
             cheap: (row.alwaysQuoted || fromCI) ? false : band.cheap,
             ...(fromCI ? { ciSourced: true } : {}),
             measuredAt: HEAD,
+            /** ⚖ 71 (a) — the key this value is an answer about, and the four
+             *  populations it was taken over, so the artifact carries its own
+             *  audit trail rather than only a hash. */
+            ...(keyRep.key ? { inputKey: keyRep.key, keyAt: HEAD,
+                keyPopulations: bankedPopulations(keyRep) } : {}),
             ...(row.browser ? { browser: true } : {}),
-            ...(row.windows ? { windows: true } : {}),
+            ...(row.channel ? { channel: row.channel } : {}),
             ...(r.total ? { total: r.total } : {}),
         };
         console.log(`${(r.exit === 0 ? 'ok  ' : `EXIT${r.exit}`)}  ${row.key.padEnd(46)} `
@@ -259,9 +596,27 @@ if (flag('write')) {
      * discharge is the RULE plus the number it selects, printed either way, so
      * "none today" is a measurement rather than a silence.
      */
+    /**
+     * ⛔ EVERY CARRIED ROW IS NAMED, and so is every UNKEYED one. A row that
+     * did not run is the whole economy of ⚖ 71 (a) and also its whole risk;
+     * a summary that reported only the rows that DID run would be a log about
+     * the cheap half of the decision.
+     */
+    console.log(`\nnew-row-refused: ${REFUSED.length} row(s)`
+        + `${REFUSED.length ? ` — ${REFUSED.map((r) => r.row.key).join(', ')}` : ''}`);
+    console.log(`moved-row-refused: ${movedRefused.length} row(s) kept at their banked value`
+        + `${movedRefused.length ? `\n  ${movedRefused.map((m) => `${m.key} — ${m.why}`).join('\n  ')}` : ''}`);
+    console.log(`new-row-probed: ${PROBED.size} row(s) under the ${CI_SHARD_BUDGET_MS / 1000} s `
+        + `deadline, ${probedIn.length} admitted${probedIn.length ? ` — ${probedIn.join(', ')}` : ''}`);
+    console.log(`key-carried: ${carried.length} row(s)`
+        + `${carried.length ? ` — ${carried.map((c) => `${c.key} @${c.at}`).join(', ')}` : ''}`);
+    console.log(`unkeyed: ${unkeyed.length} row(s)`
+        + `${unkeyed.length ? `\n  ${unkeyed.join('\n  ')}` : ' (every selected row is keyed)'}`);
     console.log(`CI-sourced: ${ciRows.length} row(s)`
-        + `${ciRows.length ? ` — ${ciRows.join(', ')}` : ' (headless AND not cheap; at this '
-            + 'head every headless gate is cheap, so the box still answers them)'}`);
+        + `${ciRows.length ? ` — ${ciRows.join(', ')}` : ' (a GATE row: CI-runnable AND not '
+            + 'cheap AND no declared @ci-face or @ci-shallow; an IDENTITY row: not cheap AND '
+            + 'an arm publishes a line under its key. At this head nothing qualifies, so the '
+            + 'box answers them all)'}`);
     for (const h of held) {
         console.log(`HELD by hysteresis: ${h.key.padEnd(46)} ${(h.ms / 1000).toFixed(1)}s is `
             + `inside the ±${Math.round(0.1 * 100)} % band around ${CHEAP_MS / 1000}s, so it `
@@ -273,8 +628,45 @@ if (flag('write')) {
     console.log(`\nwrote ${FILE} — ${Object.keys(out.rows).length} row(s), `
         + `${cheap} cheap (re-run by --check), ${Object.keys(out.rows).length - cheap} quoted`
         + `${held.length ? `, ${held.length} HELD by hysteresis` : ', 0 HELD by hysteresis'}`);
+    /* ══ THE LAST CI RUN'S PARTITION ═════════════════════════════════
+     * ⛓ See `lastRunShardAudit`'s docblock for why this lives here and not in
+     * a CI job, and why it never touches the exit code below. */
+    const shardAudit = lastRunShardAudit({ recentRuns, runShardCosts });
+    if (!shardAudit.available) {
+        console.log(`\n# the last CI run's shard partition was NOT audited — ${shardAudit.why}`);
+    } else {
+        const { run, audit } = shardAudit;
+        const head = `run ${run.databaseId} @${String(run.headSha).slice(0, 9)}`;
+        if (audit.ok) {
+            console.log(`\n# the last CI run's shard partition HELD — ${head}, `
+                + `${audit.rows.length} job(s) that ran arms`
+                + `${audit.loose ? `; ⚠ LOOSE: ${audit.loose.jobs.length} multi-arm shard(s) `
+                    + `total ${(audit.loose.ms / 1000).toFixed(1)}s and would have fitted in ONE `
+                    + '— over-splitting costs a RUNNER, not wall clock, and is never red' : ''}`);
+        } else {
+            console.log(`\n⛔ THE LAST CI RUN'S SHARD PARTITION DID NOT HOLD — ${head}. `
+                + 'A multi-arm job exceeded the budget in the RUNNER\'s own seconds, which means '
+                + `the arms were UNDERPRICED (trap 1068). Re-price with \`node `
+                + `scripts/procgen/ci-gates.mjs --write-costs\`:`);
+            for (const r of audit.over) {
+                console.log(`   ${r.name}: ${r.arms} arm(s), ${(r.ms / 1000).toFixed(1)}s measured `
+                    + `> the ${(CI_SHARD_BUDGET_MS / 1000).toFixed(0)}s budget`
+                    + `${r.heaviest ? ` · heaviest ${r.heaviest.key} `
+                        + `${(r.heaviest.ms / 1000).toFixed(1)}s` : ''}`);
+            }
+            console.log('   ⛔ this does NOT fail the write — the write\'s verdict is about the '
+                + 'BANK, and a bank commit must not be hostage to a runner (⚖ 72).');
+        }
+    }
+
+    if (findings.length) {
+        console.log(`\n⛔ ${findings.length} NONDETERMINISM FINDING(S) — a verdict moved at an `
+            + 'UNCHANGED input key. Either the key misses an input or the gate is not a '
+            + 'function of its inputs (⚖ 71 (a), trap 866). Nothing was re-banked:');
+        for (const f of findings) console.log(`   ${f.key}: WAS ${f.was} — NOW ${f.now}`);
+    }
     releaseBoxLock();
-    process.exit(0);
+    process.exit(findings.length ? 1 : 0);
 }
 
 /* ══════════════════════════════════════════════════════════════════════

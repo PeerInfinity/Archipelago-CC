@@ -1,10 +1,10 @@
 /**
  * procgenCore/labBridge — **THE IN-PAGE HALF OF THE HOSTING CONTRACT, ONCE.**
  * Connect to the host over the existing iframe adapter, route the three
- * host→page events by `iframeId`, publish the four page→host ones.
+ * host→page events by `iframeId`, publish the page→host ones.
  *
- * CONSTRUCTIVE-MODE arc, slice 4 (`NewDocs/plans/seedling-constructive-mode-
- * kickoff.md` §3.5). The vocabulary is `labProtocol.js`; this is the transport
+ * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
+ * §3.5). The vocabulary is `labProtocol.js`; this is the transport
  * and the routing, and it is a THIRD file because the two bridges'
  * connect/route/publish bodies were byte-identical apart from four function
  * references. ⚖ §5's ONE OF EVERYTHING: two copies of "which events do I
@@ -51,8 +51,9 @@
  */
 
 import {
-    LAB_EVENTS, addressedTo, assertLevelChanged, assertLoad, assertNavigate, assertReady,
-    assertRequestState, assertSelectTile, assertStateChanged,
+    LAB_EVENTS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
+    assertOpenInApworldEditor, assertReady, assertRequestState, assertSelectTile,
+    assertStateChanged,
 } from './labProtocol.js';
 
 /**
@@ -103,7 +104,17 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         return false;
     });
     if (connected === false) {
+        /**
+         * ⛓⛓ THE STANDALONE HANDLE ANSWERS EVERY VERB, AND `openInApworldEditor`
+         * ANSWERS `false` (H4c). A page with no host has no app to open the hub
+         * in — so the button that would call it is HIDDEN, not disabled, and
+         * `connected` is what the page reads to decide that. The method exists
+         * anyway because a handle that dropped a verb would make every caller
+         * write `bridge.x?.()` and turn "there is no host" into "this build is
+         * older than that verb".
+         */
         return { iframeId, substrate, connected: false, announce() {}, selectTile() {},
+            openInApworldEditor() { return false; },
             dispose() { disposed = true; } };
     }
 
@@ -112,7 +123,22 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
     client.subscribeEventBus(LAB_EVENTS.load, async (data) => {
         if (!mine(data)) return;
         assertLoad(data);
-        await page.load(data.payload);
+        // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
+        //   no second argument, the maze lab's, gets the same one-argument call as before)
+        // ⛓ F2 — and the optional `original` the same way, ONLY when sent
+        const beside = {
+            ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
+        };
+        await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
+        /**
+         * ⚠ FORCED, for `requestState`'s reason (MEASURED 2026-10-19,
+         * region-editor-launch): a host that loads the SAME document again — a
+         * second Edit ▸ on a room saved unedited — changed no level, so the
+         * page's own announce stayed silent and `labRoomEditor`'s door waited
+         * forever for the "holding, no room open" it navigates on. A load is a
+         * request, and it is answered.
+         */
+        announce({ force: true });
     });
 
     client.subscribeEventBus(LAB_EVENTS.navigate, async (data) => {
@@ -169,6 +195,29 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         return publish(LAB_EVENTS.selectTile, { ...address(), tx, ty }, assertSelectTile);
     }
 
+    /**
+     * ⛓⛓⛓ **THE REVERSE LINK** (APWorld editor hub, H4c). The page compiled its
+     * own document and wants the app to open it in the APWorld editor.
+     *
+     * ⛔ THE PAGE COMPILES, THIS FILE ONLY CARRIES. `rules` is whatever the
+     * page's own `rulesJsonOf` returned — the same value its `Download
+     * rules.json` writes — because a bridge that re-derived a document would be
+     * a second answer to *"what does this page hold"* on the far side of a
+     * postMessage boundary, where the two answers could never be compared.
+     *
+     * ⛓ lab-apworld-door-map — `atlases` (default `[]`): the region atlas(es) the page compiled `rules` from, carried
+     * the same way, so the host can file them in its `atlasCache` under the id the rules name.
+     * ⛓ lab-apworld-door-play — `levelSets` (default `[]`): the level-set document(s) the rules name
+     * (`region_atlas[p].level_set`), carried the same way, so the host can hold them for the player as the bundle
+     * door does. The HOST checks each one's content hash against the rules before it holds it.
+     *
+     * @returns {boolean} whether the message went out (`false` = disposed).
+     */
+    function openInApworldEditor(rules, source, atlases = [], levelSets = []) {
+        return Boolean(publish(LAB_EVENTS.openInApworldEditor,
+            { ...address(), rules, source, atlases, levelSets }, assertOpenInApworldEditor));
+    }
+
     /* ── 3 + 4. READY ─────────────────────────────────────────────────── */
 
     client.notifyAppReady();
@@ -187,6 +236,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         connected: true,
         announce,
         selectTile,
+        openInApworldEditor,
         dispose() { disposed = true; },
     };
 }

@@ -35,14 +35,14 @@
  * half that. DEFAULT_TOLERANCE is 1.0px, comfortably above 0.85.
  */
 
-import { requiredTapeVersion, serializeTape } from './tapeFormat.js';
 import {
+    requiredTapeVersion, serializeTape,
     applyFriction,
     DEFAULT_FRICTION,
     groundTerrain,
     spawnFromBoot,
     step,
-} from './playerPhysicsV1.js';
+} from './solverView.js';
 
 /** See the precision note above: 1.70px quantum → 0.85 worst case. */
 export const DEFAULT_TOLERANCE = 1.0;
@@ -416,7 +416,7 @@ export function buildTape(perTick, boot = { level: 0, x: 80, y: 128 }, name,
  * Widening the persistence bound is a tape-format change guarding the real
  * game's level space, and it is nobody's to make in passing.
  */
-export function buildStagedTape({ staging, perTick, name }) {
+export function buildStagedTape({ staging, perTick, name, stampProfile = null }) {
     if ((staging.despawn ?? []).length > 0) {
         throw new Error('buildStagedTape: this staging block declares '
             + `${staging.despawn.length} despawn(s) `
@@ -460,6 +460,19 @@ export function buildStagedTape({ staging, perTick, name }) {
         tick_count: perTick.length,
         inputs: folded.inputs,
     };
+    // ⛓ Engine prep A2: `stampProfile` is OPT-IN and takes the stamp itself
+    // (`seedlingProfile.profileStamp()`, `{id, md5}`), never `true` — the
+    // caller names which physics it solved against. A stamped tape is v13
+    // (`requiredTapeVersion` asks the field), and v13 is v10 plus the rest,
+    // so it also spells `despawn: []` — the only despawn list this assembly
+    // admits (refused above otherwise). Unstamped, nothing below moves: every
+    // committed solve's bytes are what they were.
+    if (stampProfile) Object.assign(tape, { despawn: [], profile: stampProfile });
+    // ⛓ seedling-p4h-beside: a staging carrying `secondaries` (the inventory menu's C writes, folded only for a build
+    // declaring `secondaries`) is a v13 tape too — and v13 spells `despawn: []`, for the reason above.
+    if ((staging.secondaries ?? []).length > 0) {
+        Object.assign(tape, { despawn: [], secondaries: staging.secondaries.map((e) => ({ t: e.t, slot: e.slot })) });
+    }
     // ⛔ ASKED, never re-derived — `requiredTapeVersion` owns the rule and
     // this is the whole of slice 5's half of it. The floor is 8: the
     // vocabulary this assembly writes, so a v8 boot's bytes do not move.

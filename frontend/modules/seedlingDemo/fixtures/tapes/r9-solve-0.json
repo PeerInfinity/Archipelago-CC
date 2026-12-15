@@ -54,11 +54,11 @@
         "totem_parts": [],
         "keys": [],
         "seal_parts": [
-            0
+            8
         ]
     },
     "rng": {
-        "seed": 2074525764,
+        "seed": 726245500,
         "split": true,
         "cosmetic": 1650598732,
         "fp": 2069965047
@@ -84,7 +84,7 @@
         "hits_max": 3,
         "first_use": false,
         "extended": false,
-        "time": 8572,
+        "time": 8417,
         "primary": 0,
         "secondary": 0,
         "grass_cut": 0,
@@ -102,13 +102,13 @@
     },
     "tick0": {
         "rng": {
-            "seed": 105042932,
+            "seed": 1688770696,
             "split": true,
             "cosmetic": 222249170,
             "fp": 667463529
         },
         "seam": {
-            "time": 8593
+            "time": 8438
         }
     },
     "tick_count": 145,

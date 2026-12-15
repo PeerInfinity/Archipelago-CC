@@ -27,16 +27,20 @@ import {
     AP_ASSET_PATHS,
     AP_MODULE_PATHS,
     LEDGER_FLASH_NAME_REMAINDER,
+    NEW_GAME_INTRO,
     buildLocationResolver,
     flashNameForLedgerRow,
     RESET_MODES,
     loadSeedlingRandomizer,
+    pushedSwapPending,
     readWorld,
     resetTargetFor,
     resolveMapPath,
     runSeedlingRandomizerLoad,
     selfPlayerOf,
 } from './seedlingRandomizerWiring.js';
+import { JS_TRANSPORT } from './seedlingRandomizerEligibility.js';
+import { withContactFidelity } from '../seedlingDemo/contactFidelity.js';
 
 const abs = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const readJson = (rel) => JSON.parse(readFileSync(abs(rel), 'utf8'));
@@ -137,9 +141,12 @@ describe('the ledger row → flash_name derivation', () => {
         expect(Object.keys(LEDGER_FLASH_NAME_REMAINDER)).toEqual([]);
     });
 
+    // ⛓ R4b (rules-boss-locations): the seven boss rows derive upstream's own flash names (`owl`, `times`, …).
     it('exactly ONE derived name is absent from ap_locations: the Seed', () => {
         const missing = R7_GOAL_LEDGER.filter((r) => !AP_NAMES.has(nameOf(r))).map((r) => r.id);
         expect(missing).toEqual(['seed@L115']);
+        expect(R7_GOAL_LEDGER.filter((r) => r.kind === 'boss').map(nameOf).sort())
+            .toEqual(['kingoffire', 'lights', 'owl', 'shieldspire', 'tentacledbeast', 'times', 'totem']);
     });
 });
 
@@ -147,22 +154,25 @@ describe('the per-preset census — direct, via the AP id, unjoined', () => {
     it(`seedling_playthrough: all ${R7_GOAL_LEDGER.length} DIRECT, nothing joined by id, \
         nothing dropped`, () => {
         const { census, ledgerUsed } = resolverFor('seedling_playthrough');
-        expect(census).toMatchObject({ direct: 41, viaApId: 0, total: 41 });
+        expect(census).toMatchObject({ direct: 48, viaApId: 0, total: 48 });   // ⛓ R4b: 41 + the seven bosses
         expect(census.unjoined).toEqual([]);
         expect(ledgerUsed).toHaveLength(R7_GOAL_LEDGER.length);
     });
 
-    it('seedling (stage 1): 0 direct, 40 VIA THE AP ID, and only the Seed dropped', () => {
+    // ⛓ R4b: the upstream preset is generated with `boss_locations` OFF, so the seven boss rows join nothing there.
+    it('seedling (stage 1): 0 direct, 40 VIA THE AP ID, and only the Seed and the seven boss kills dropped', () => {
         const { census, ledgerUsed } = resolverFor('seedling');
-        expect(census).toMatchObject({ direct: 0, viaApId: 40, total: 41 });
-        expect(census.unjoined).toEqual(['seed@L115 (seed)']);
+        expect(census).toMatchObject({ direct: 0, viaApId: 40, total: 48 });
+        expect(census.unjoined).toEqual(['seed@L115 (seed)', 'owl@L112 (owl)', 'shieldspire@L19 (shieldspire)',
+            'times@L32 (times)', 'tentacledbeast@L57 (tentacledbeast)', 'totem@L43 (totem)', 'lights@L69 (lights)',
+            'kingoffire@L82 (kingoffire)']);
         expect(ledgerUsed).toHaveLength(40);
     });
 
     it('seedling_atlas: one location, nothing joins ⇒ the (iii) refusal', () => {
         const { census } = resolverFor('seedling_atlas');
         expect(census.direct + census.viaApId).toBe(0);
-        expect(census.unjoined).toHaveLength(41);
+        expect(census.unjoined).toHaveLength(R7_GOAL_LEDGER.length);
     });
 
     /**
@@ -207,18 +217,18 @@ describe('`selfPlayer` — the M1-b trap', () => {
 
 describe('the map document is NAMED by the preset when the preset names one', () => {
     it('takes region_atlas.map_document, and says where the answer came from', () => {
-        expect(resolveMapPath(RULES.seedling_playthrough))
+        expect(resolveMapPath(RULES.seedling_playthrough, '1'))
             .toEqual({ path: `${AP_ASSET_PATHS.atlasDir}seedling-map.json`,
                 source: 'region_atlas.map_document' });
     });
 
     it('falls back to the atlases default for a preset with no region_atlas', () => {
-        expect(resolveMapPath(RULES.seedling).source).toBe('the atlases default');
-        expect(resolveMapPath(RULES.seedling).path).toBe(AP_ASSET_PATHS.defaultMap);
+        expect(resolveMapPath(RULES.seedling, '1').source).toBe('the atlases default');
+        expect(resolveMapPath(RULES.seedling, '1').path).toBe(AP_ASSET_PATHS.defaultMap);
     });
 
     it('both answers name the SAME document for every shipped seedling preset', () => {
-        const paths = new Set(Object.values(RULES).map((r) => resolveMapPath(r).path));
+        const paths = new Set(Object.values(RULES).map((r) => resolveMapPath(r, '1').path));
         expect([...paths]).toEqual([AP_ASSET_PATHS.defaultMap]);
     });
 });
@@ -254,7 +264,7 @@ describe('the REAL stateManager builder, driven in node', () => {
         const sd = await staticDataFor('seedling');
         expect(sd.locations).toBeInstanceOf(Map);
         expect(typeof sd.playerId).toBe('string');
-        expect(sd.flash_panel).toEqual(RULES.seedling.flash_panel);
+        expect(sd.flash_panel).toEqual(RULES.seedling.flash_panel['1']);
         const rec = sd.locations.get("Penguin's Feather");
         expect(rec.id).toBe(20000000);
         expect(rec.item).toMatchObject({ name: expect.any(String), player: 1 });
@@ -263,8 +273,10 @@ describe('the REAL stateManager builder, driven in node', () => {
     it('and the whole load runs off it, for all three presets, with the census intact', async () => {
         const want = {
             seedling: { verdict: 'eligible', direct: 0, viaApId: 40 },
-            seedling_playthrough: { verdict: 'eligible', direct: 41, viaApId: 0 },
-            seedling_atlas: { verdict: 'ineligible', direct: 0, viaApId: 0 },
+            seedling_playthrough: { verdict: 'eligible', direct: 48, viaApId: 0 },
+            // ⛓ G7: `seedling_atlas` was refused here by (iii) — the defect of
+            // plan §12.4. Its one location is now bound on the ATLAS arm.
+            seedling_atlas: { verdict: 'eligible', arm: 'atlas' },
         };
         for (const [preset, expected] of Object.entries(want)) {
             const sd = await staticDataFor(preset);
@@ -280,7 +292,10 @@ describe('the REAL stateManager builder, driven in node', () => {
                 importModule: (u) => import(/* @vite-ignore */ u),
             });
             expect(r.verdict, `${preset}: ${r.why}`).toBe(expected.verdict);
-            if (expected.verdict === 'eligible') {
+            if (expected.arm) {
+                expect(r.arm, preset).toBe(expected.arm);
+                expect([...r.table.keys()], preset).toEqual(['86|0']);
+            } else if (expected.verdict === 'eligible') {
                 expect(r.census, preset).toMatchObject(
                     { direct: expected.direct, viaApId: expected.viaApId });
             }
@@ -294,7 +309,7 @@ describe('the whole construction, driven in node', () => {
     const importModule = (u) => import(/* @vite-ignore */ u);
 
     const load = (preset, over = {}) => loadSeedlingRandomizer({
-        flashPanel: RULES[preset].flash_panel,
+        flashPanel: RULES[preset].flash_panel['1'],
         manifest,
         rawRules: RULES[preset],
         locations: locationsMapOf(RULES[preset]),
@@ -307,8 +322,55 @@ describe('the whole construction, driven in node', () => {
     });
 
     /**
+     * ⛓⛓ R4b part 2 — THE `bossreport` GUARD. Only p4g declares it; p4d (rebuilt from its own SWF bytes) grants
+     * Fire and the dark sword itself and clears none of the nine report addresses, so the load must REFUSE BY NAME
+     * rather than play a seed whose checks never fire (and never fall back to the old encounter flags).
+     */
+    it('⛔ a build WITHOUT `bossreport` (p4d) refuses the load, naming all 9 report rows; p4g binds them', async () => {
+        const caps = (n) => manifest.builds.find((b) => b.name === n)?.capabilities ?? null;
+        expect(caps('seedling_bot_ap_p4d')).not.toContain('bossreport');
+        expect(caps('seedling_bot_ap_p4g')).toContain('bossreport');
+        const p4d = await load('seedling_playthrough', { flashPanel: { ...RULES.seedling_playthrough.flash_panel['1'],
+            wasm: 'seedling_bot_ap_p4d/game.html' } });
+        expect(p4d.verdict).toBe('ineligible');
+        expect(p4d.eligibility.failed).toBe('capability');
+        expect(p4d.checkBinding).toBeNull();
+        expect(p4d.delivery).toBeNull();
+        const names = ['Level 012 - Witch', 'Level 019 - Shieldspire', 'Level 032 - Bob Boss', 'Level 032 - Times',
+            'Level 043 - Totem of Lacste', 'Level 057 - Tentacled Beast', 'Level 069 - Lights', 'Level 082 - King of Fire',
+            'Level 112 - Owl'];
+        expect(p4d.refused.map((r) => r.location).sort()).toEqual(names);
+        for (const n of names) expect(p4d.why).toContain(`"${n}"`);
+        expect(p4d.why).toMatch(/"seedling_bot_ap_p4d" does not declare `bossreport`/);
+        const p4g = await load('seedling_playthrough');
+        expect(p4g.verdict, p4g.why).toBe('eligible');
+        expect(p4g.fixed.map((e) => e.location).sort()).toEqual(names);
+        for (const e of p4g.fixed) expect(p4g.checkBinding.table.get(`${e.level}|${e.tag}`)).toBe(e);
+    });
+
+    /**
+     * ⛓ R7 combine — the SAME guard on the JS runtime, whose capabilities are read LIVE at load
+     * (`jsRuntimeCapabilities()`, not the frozen `JS_RUNTIME_CAPABILITIES`): with `apReportBosses` ON the nine
+     * report rows are not refused; OFF they are refused by name, with the JS transport named as the build.
+     */
+    it('⛓ the JS runtime: apReportBosses ON binds the 9 report rows; OFF refuses them by name', async () => {
+        const names = ['Level 012 - Witch', 'Level 019 - Shieldspire', 'Level 032 - Bob Boss', 'Level 032 - Times',
+            'Level 043 - Totem of Lacste', 'Level 057 - Tentacled Beast', 'Level 069 - Lights', 'Level 082 - King of Fire',
+            'Level 112 - Owl'];
+        const off = await withContactFidelity({ apReportBosses: false },
+            () => load('seedling_playthrough', { transport: JS_TRANSPORT }));
+        expect(off.eligibility.failed).toBe('capability');
+        expect(off.refused.map((r) => r.location).sort()).toEqual(names);
+        expect(off.why).toMatch(new RegExp(`"${JS_TRANSPORT}" does not declare \`bossreport\``));
+        const on = await withContactFidelity({ apReportBosses: true },
+            () => load('seedling_playthrough', { transport: JS_TRANSPORT }));
+        expect((on.refused ?? []).map((r) => r.location).filter((n) => names.includes(n))).toEqual([]);
+        expect(on.why ?? '').not.toMatch(/does not declare `bossreport`/);
+    });
+
+    /**
      * ⛔⛔ THE EQUALITY ROW. The table built through the REAL resolver over the
-     * REAL rules must be the table `verify-seedling-ap-placement.mjs` builds
+     * REAL rules must be the table `check-seedling-ap-placement.mjs` builds
      * from the same three documents — same addresses, same items, same looks.
      * Nothing here is compared against a literal.
      */
@@ -328,6 +390,7 @@ describe('the whole construction, driven in node', () => {
             ledger: R7_GOAL_LEDGER,
             rooms: MAP.levels,
             selfPlayer: Number(slot),
+            bossReport: true,
         });
         expect([...r.table.keys()].sort()).toEqual([...want.keys()].sort());
         for (const [k, v] of want) expect(r.table.get(k)).toEqual(v);
@@ -364,11 +427,19 @@ describe('the whole construction, driven in node', () => {
         expect([...pt.checkBinding.hostOwnedLocations()].some((n) => /The Seed/.test(n))).toBe(true);
     });
 
-    it('seedling_atlas refuses at PLACEMENT, and the refusal carries the count', async () => {
-        const r = await load('seedling_atlas');
+    /**
+     * ⛓ G7: `seedling_atlas` itself now DIVERTS to the atlas arm (its real
+     * rooms carry the one location the ledger cannot name). The placement
+     * refusal is unchanged for rules with NO real rooms — shown here on the
+     * same rules with their sidecars removed.
+     */
+    it(`0 of ${R7_GOAL_LEDGER.length} and no real rooms refuses at PLACEMENT, and the refusal carries the count`, async () => {
+        const noRooms = structuredClone(RULES.seedling_atlas);
+        delete noRooms.preset_sidecars;
+        const r = await load('seedling_atlas', { rawRules: noRooms });
         expect(r.verdict).toBe('ineligible');
         expect(r.eligibility.failed).toBe('placement');
-        expect(r.why).toMatch(/0 of 41/);
+        expect(r.why).toMatch(new RegExp(`0 of ${R7_GOAL_LEDGER.length}`));
         expect(r.delivery).toBeNull();
         expect(r.checkBinding).toBeNull();
     });
@@ -443,18 +514,48 @@ describe('the reset target is chosen by the SET, not by preference', () => {
      * player landed at pixel (0, 0) — and **level 0 has `tree@0,0`**. The
      * fallback is the position the GAME booted at, read live.
      */
-    it('a start with only a LEVEL takes the new-game arm with the GAME\'s own position', () => {
+    /**
+     * ⚖ THE USER, 2026-10-03: *"For now, let's just always skip the cutscene.
+     * We might want to add an option to enable it later."* So the DEFAULT for
+     * a level-only start is the EXPLICIT start into the set's start level, at
+     * the position the game booted at: no `level < 0`, so no wind cutscene, no
+     * `Help(2)` freeze. The choice lives in ONE constant; these rows pin it.
+     */
+    it('the intro is SKIPPED by default — one constant, false', () => {
+        expect(NEW_GAME_INTRO).toBe(false);
+    });
+
+    it('a start with only a LEVEL takes the EXPLICIT start with the GAME\'s own position (intro skipped)', () => {
         const t = resetTargetFor({ start: { level: 0 } }, { x: 80, y: 128 });
+        expect(t).toMatchObject({ mode: RESET_MODES.EXPLICIT_START, level: 0, expectLevel: 0,
+            x: 80, y: 128, intro: false, position: 'boot' });
+        expect(t.level).not.toBe(-1);
+        expect(t.why).toMatch(/the position the GAME itself booted at/);
+        expect(t.why).toMatch(/intro is skipped/);
+    });
+
+    it('…and with the intro asked for, the game\'s own new-game arm (the later option\'s one line)', () => {
+        const t = resetTargetFor({ start: { level: 0 } }, { x: 80, y: 128 }, { intro: true });
         expect(t).toMatchObject({ mode: RESET_MODES.NEW_GAME_ARM, level: -1, expectLevel: 0,
-            x: 80, y: 128 });
+            x: 80, y: 128, intro: true });
         expect(t.why).toMatch(/the position the GAME itself booted at/);
     });
 
-    it('…and with NO boot position it carries null rather than zero', () => {
-        const t = resetTargetFor({ start: { level: 0 } }, null);
-        expect(t).toMatchObject({ mode: RESET_MODES.NEW_GAME_ARM, level: -1 });
-        expect(t.x).toBeNull();
-        expect(t.y).toBeNull();
+    it('…and with NO boot position it carries null rather than zero, either way', () => {
+        for (const intro of [false, true]) {
+            const t = resetTargetFor({ start: { level: 0 } }, null, { intro });
+            expect(t.level).toBe(intro ? -1 : 0);
+            expect(t.x).toBeNull();
+            expect(t.y).toBeNull();
+        }
+    });
+
+    it('a set that names its OWN start is unaffected by the intro choice (no intro either way)', () => {
+        for (const intro of [false, true]) {
+            const t = resetTargetFor({ start: { level: 7, x: 32, y: 64 } }, { x: 80, y: 128 }, { intro });
+            expect(t).toMatchObject({ mode: RESET_MODES.EXPLICIT_START, level: 7, x: 32, y: 64,
+                position: 'set' });
+        }
     });
 
     /**
@@ -473,6 +574,9 @@ describe('the reset target is chosen by the SET, not by preference', () => {
     it('a level-only start in a DIFFERENT room refuses rather than borrowing the spawn', () => {
         const t = resetTargetFor({ start: { level: 47 } }, { x: 80, y: 128, level: 0 });
         expect(t.refused).toBe(true);
+        // ⛓ refused in the skip mode too: the explicit start would have sent the borrowed tile
+        expect(resetTargetFor({ start: { level: 47 } }, { x: 80, y: 128, level: 0 }, { intro: true }).refused)
+            .toBe(true);
         expect(t.x).toBeNull();
         expect(t.y).toBeNull();
         expect(t.why).toMatch(/says nothing about this one/);
@@ -575,11 +679,28 @@ describe('the load sequence — overlay on, deliver, reset, overlay off', () => 
                 'bind', 'overlay-off']);
         expect(glue.order).toEqual(['setDelivery', 'deliver', 'setCheckBinding']);
         // ⛓ the args are the GAME's boot position recovered from the roster
-        // (88,136) minus the map's own half-tile (16/2) — never zeros.
-        expect(teleports).toEqual([{ level: -1, x: 80, y: 128 }]);
+        // (88,136) minus the map's own half-tile (16/2) — never zeros. ⚖ The
+        // intro is skipped (2026-10-03): level 0, the set's start, never −1.
+        expect(teleports).toEqual([{ level: 0, x: 80, y: 128 }]);
+        expect(r.reset).toMatchObject({ mode: RESET_MODES.EXPLICIT_START, intro: false, landed: true });
         expect(overlay.shown).toBe(false);
         expect(overlay.calls[0]).toBe('show');
         expect(overlay.calls.at(-1)).toBe('hide');
+    });
+
+    it('⛓ §5.19 — the glue\'s POSITION WATCH is held across the whole mount + reset window (the teleport included) and released after, landed or refused', async () => {
+        for (const result of [{ ok: true, chunks: 9, why: null }, { ok: false, chunks: 0, why: 'refused' }]) {
+            const order = [];
+            const glue = fakeGlue(order);
+            glue.holdPositionWatch = (why) => order.push(`hold:${why}`);
+            glue.releasePositionWatch = () => order.push('release');
+            // eslint-disable-next-line no-await-in-loop
+            await run({ order, glue, loaded: loadedFor(result, undefined, order), teleport: () => order.push('teleport') });
+            expect(order[0]).toMatch(/^hold:/);
+            expect(order.at(-1)).toBe('release');
+            expect(order.filter((o) => o === 'release')).toHaveLength(1);
+            if (result.ok) expect(order.indexOf('teleport')).toBeLessThan(order.indexOf('release'));
+        }
     });
 
     /**
@@ -662,7 +783,7 @@ describe('the load sequence — overlay on, deliver, reset, overlay off', () => 
         const { teleports, r } = await run({
             binding: { lastSpawn: { x: 64, y: 96 }, lastLevel: 0 },
         });
-        expect(teleports).toEqual([{ level: -1, x: 64, y: 96 }]);
+        expect(teleports).toEqual([{ level: 0, x: 64, y: 96 }]);
         const began = r.steps.find((s) => s.name === 'reset-begin');
         expect(began.detail.bootPosition).toMatchObject({ x: 64, y: 96, level: 0 });
         expect(began.detail.bootPosition.source).toMatch(/declared playerPosition/);
@@ -682,7 +803,7 @@ describe('the load sequence — overlay on, deliver, reset, overlay off', () => 
 
     it('falls back to the roster when the binding has seen nothing', async () => {
         const { teleports, r } = await run({ binding: { lastSpawn: { x: null, y: null } } });
-        expect(teleports).toEqual([{ level: -1, x: 80, y: 128 }]);
+        expect(teleports).toEqual([{ level: 0, x: 80, y: 128 }]);
         expect(r.steps.find((s) => s.name === 'reset-begin').detail.bootPosition.source)
             .toMatch(/half-tile/);
     });
@@ -716,5 +837,67 @@ describe('the load sequence — overlay on, deliver, reset, overlay off', () => 
         // the poll asks the world; the delivery was handed the same callable
         expect(seen).toContain('botStatus');
         expect(seen).toContain('botMobiles');
+    });
+
+    /**
+     * ⛓⛓ WIND CUTSCENE — the set is NOT sent while a pushed teleport's world has not begun. `Game.level` reads
+     * the SAVE, so a mount between that world's constructor and its `begin()` makes the begin read −1 and play
+     * the wind scene (measured on CI, 1 of 14 cold starts of `tutorial-walk-procgen-seedling`). The glue's
+     * stamp (`pushedOn`, the begin record live when the teleport went) still being the LIVE record is the tell.
+     */
+    const B0 = { 'begin.level': 0, 'begin.tick': 0, 'rng.gameplay': 11 };
+    const B1 = { 'begin.level': 0, 'begin.tick': 0, 'rng.gameplay': 12 };
+    const inFlight = ({ landsAfterSleeps = 2 } = {}) => {
+        const order = [];
+        let live = B0;
+        let sleeps = 0;
+        const glue = fakeGlue(order);
+        glue.swapState = () => ({ marks: [], queued: 0, pushedOn: B0, pushes: 1 });
+        const loaded = loadedFor({ ok: true, chunks: 9, why: null }, undefined, order);
+        const send = loaded.delivery.deliver;
+        loaded.delivery.deliver = () => { order.push(`live:${live['rng.gameplay']}`); return send(); };
+        const bot = (n) => (n === 'botSeam' ? JSON.stringify({ beginEntry: live })
+            : n === 'botStatus' ? '{"level":0}' : '{"mobiles":[{"cls":"Player","x":88,"y":136}]}');
+        const logs = [];
+        return { order, glue, loaded, bot, logs,
+            sleep: async () => { sleeps += 1; if (sleeps >= landsAfterSleeps) live = B1; } };
+    };
+
+    it('⛓ WIND CUTSCENE — `pushedSwapPending`: only a stamp that IS the live record blocks', () => {
+        expect(pushedSwapPending({ pushedOn: B0, pushes: 3 }, B0)).toMatch(/teleport #3 .* has not begun/);
+        expect(pushedSwapPending({ pushedOn: B0 }, B1)).toBeNull();
+        expect(pushedSwapPending({ pushedOn: null }, B0)).toBeNull();
+        expect(pushedSwapPending({ pushedOn: B0 }, null)).toBeNull();
+        expect(pushedSwapPending(null, B0)).toBeNull();
+    });
+
+    it('⛓ WIND CUTSCENE — a teleport pushed and not yet begun: the delivery WAITS for its world, then sends', async () => {
+        const f = inFlight();
+        const { r } = await run({ order: f.order, glue: f.glue, loaded: f.loaded, bot: f.bot,
+            opts: { sleep: f.sleep, log: (m, c) => f.logs.push([c, m]) } });
+        expect(r.ok).toBe(true);
+        // The set went on the record the pushed world began with — never on the stamped one.
+        expect(f.order).toEqual(['setDelivery', 'live:12', 'deliver', 'setCheckBinding']);
+        const settle = r.steps.find((s) => s.name === 'swap-settle');
+        expect(settle?.detail).toMatchObject({ waited: true, landed: true, why: null });
+        expect(r.steps.map((s) => s.name).indexOf('swap-settle')).toBeLessThan(r.steps.map((s) => s.name).indexOf('deliver-end'));
+        expect(f.logs.filter(([c]) => c === 'warn')).toEqual([]);
+    });
+
+    it('⛓ WIND CUTSCENE — a world that never begins: bounded, then delivered anyway BY NAME', async () => {
+        const f = inFlight({ landsAfterSleeps: Infinity });
+        const { r } = await run({ order: f.order, glue: f.glue, loaded: f.loaded, bot: f.bot,
+            opts: { sleep: f.sleep, log: (m, c) => f.logs.push([c, m]), swapTimeoutMs: 50 } });
+        expect(f.order).toContain('deliver');
+        expect(r.steps.find((s) => s.name === 'swap-settle')?.detail).toMatchObject({ waited: true, landed: false, why: expect.stringMatching(/has not begun/) });
+        expect(f.logs.some(([c, m]) => c === 'warn' && /did not begin within 50 ms/.test(m))).toBe(true);
+    });
+
+    it('⛓ WIND CUTSCENE — nothing in flight: no wait, no step (the happy path\'s steps unchanged)', async () => {
+        const f = inFlight();
+        f.glue.swapState = () => ({ marks: [], queued: 0, pushedOn: B1, pushes: 1 });
+        const { r } = await run({ order: f.order, glue: f.glue, loaded: f.loaded, bot: f.bot, opts: { sleep: f.sleep } });
+        expect(f.order).toEqual(['setDelivery', 'live:11', 'deliver', 'setCheckBinding']);
+        expect(r.steps.map((s) => s.name)).not.toContain('swap-settle');
     });
 });

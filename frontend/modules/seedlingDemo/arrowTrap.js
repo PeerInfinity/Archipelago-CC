@@ -6,7 +6,7 @@
  * `iceTurretBlast.js`), and the first projectile in this model that damages
  * an **ENEMY** rather than the player.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §15.7 — *"⚠ WHAT
+ * Brief: the R7 kickoff §15.7 — *"⚠ WHAT
  * SPHERE 0 STILL NEEDS — the Arrow×Enemy family"*, ruled in by the design
  * session mid-slice-6 and spec'd there with its lane table, its damage
  * arithmetic and a driven three-arm witness already on disk
@@ -117,12 +117,14 @@
  */
 
 import { rect, rectsOverlap } from './levelWorld.js';
-// ⛓ THE CTOR OFFSET IS IMPORTED, NEVER RE-TRANSCRIBED. `combat.js` is the
-// census that owns every constructor offset in the game and is deliberately
-// dependency-free; `chasers.js` set this precedent for `ENEMY_CLASSES` after
-// R5 slice 2's headline defect was a SECOND transcription that disagreed with
-// the first by eight pixels on every enemy on the map.
-import { PUZZLEMENT_HAZARDS } from './combat.js';
+// ⛓ THE CTOR OFFSET. `combat.js`'s `PUZZLEMENT_HAZARDS.arrowtrap.ctor` is the
+// census row; R5 slice 2's headline defect was a SECOND transcription that
+// disagreed with the first by eight pixels. This record was the SAME OBJECT
+// until 2026-09-30; ⚖ Q13 (behaviour-parameters F-b) made `defineRecord`
+// refuse a node two records share, so `ARROW_TRAP.ctor` is its own
+// value-identical literal and `entityRecords.agreement.test.js` +
+// `arrowTrap.test.js` hold the two values together.
+import { defineRecord } from './entityRecords.js';
 
 export class ArrowTrapError extends Error {
     constructor(message) { super(message); this.name = 'ArrowTrapError'; }
@@ -139,7 +141,7 @@ const toInt = (n) => Math.trunc(n);
  * `ArrowTrap`'s constants, verbatim. Every one is a literal, a
  * `private const`, or a signature in `Puzzlements/ArrowTrap.as`.
  */
-export const ARROW_TRAP = Object.freeze({
+export const ARROW_TRAP = defineRecord('arrowTrap', {
     as3: 'ArrowTrap',
     tag: 'arrowtrap',
     /** The embedded `Spritemap(imgArrowTrap, 16, 5)`. */
@@ -151,8 +153,14 @@ export const ARROW_TRAP = Object.freeze({
      * reads as `(+8, +2.5)`, and `Activators(_x:int, _y:int, …)` truncates
      * the second one. So the entity point is `(oel.x + 8, oel.y + 2)` and
      * NOT the half pixel `combat.js` carried until this slice.
+     *
+     * ⛓ Its OWN literal, value-identical to `PUZZLEMENT_HAZARDS.arrowtrap.ctor`
+     * (see the note above the imports).
      */
-    ctor: PUZZLEMENT_HAZARDS.arrowtrap.ctor,
+    ctor: {
+        dx: 8, dy: 2,
+        src: 'ArrowTrap.as:24 `super(_x + Tile.w/2, _y + sprArrowTrap.height/2, …)` through `Activators(_x:int, _y:int, …)` — the int params truncate the 2.5 to 2',
+    },
     ctorSrc: 'ArrowTrap.as:24 `super(_x + Tile.w/2, _y + sprArrowTrap.height/2, …)` '
         + 'through `Activators(_x:int, _y:int, …)` — the int params TRUNCATE 2.5 to 2',
     /** `private const shootTimerMax:int = 10`. */
@@ -189,12 +197,12 @@ export const ARROW_TRAP = Object.freeze({
      */
     freezeGated: false,
     src: 'Puzzlements/ArrowTrap.as:16-63 + Puzzlements/Activators.as:9-40',
-});
+}, { doc: ['src', 'ctorSrc'], src: 'arrowTrap.js' });
 
 /**
  * `Arrow`'s constants, verbatim from `Projectiles/Arrow.as`.
  */
-export const ARROW = Object.freeze({
+export const ARROW = defineRecord('arrow', {
     as3: 'Arrow',
     type: 'Arrow',
     /** `setHitbox(4, 4, 2, 2)` — a 4x4 box CENTRED on the entity point. */
@@ -229,7 +237,7 @@ export const ARROW = Object.freeze({
      */
     bound: 'the level rect, strict: x > w, x < 0, y < 0, y > h',
     src: 'Projectiles/Arrow.as:13-74 + Mobile.as:14-45,60-118',
-});
+}, { doc: ['src', 'bound'], src: 'arrowTrap.js' });
 
 /**
  * ⛔ `Arrow.as:52` — `(hits[i] as Enemy).hit(v.length, new Point(x, y))`.
@@ -247,7 +255,7 @@ export const ARROW = Object.freeze({
  * The first two commits of slice 6 shipped the 5 and the measurement had
  * disagreed with them all along.
  */
-export const ARROW_ENEMY_HIT = Object.freeze({
+export const ARROW_ENEMY_HIT = defineRecord('arrowEnemyHit', {
     force: 5,
     damage: 1,
     type: '',
@@ -278,7 +286,7 @@ export const ARROW_ENEMY_HIT = Object.freeze({
         'canHit', 'onlyHitBy == "" || onlyHitBy == t', 'hitByFire || t != "Fire"',
         'hits < hitsMax']),
     src: 'Projectiles/Arrow.as:51-53 + Enemies/Enemy.as:141-181,247-255',
-});
+}, { doc: ['src', 'knockbackFrom'], src: 'arrowTrap.js' });
 
 /**
  * ⛓⛓⛓ R8 SLICE 3 — WHAT EACH OF THE FIVE HITABLES DOES TO AN ARROW, AND WHAT
@@ -777,7 +785,7 @@ export function shadowOf(box, lanes, cover = []) {
  * choreography was four measured cuts and the numbers should not have to
  * be rediscovered.
  */
-export const ARROW_KILL_PLAN = Object.freeze({
+export const ARROW_KILL_PLAN = defineRecord('arrowKillPlan', {
     /**
      * ⛔ THE PRESSER IS SAFE ONLY WHERE NO TRAP IS. `Button`'s cell is a
      * cell like any other; L5's happens to sit in the one column with no
@@ -835,7 +843,7 @@ export const ARROW_KILL_PLAN = Object.freeze({
         src: 'probe-seedling-r7-l5-arrows.mjs — the `bait` arm, four cuts',
     }),
     src: 'kickoff §15.3, §15.7 + Enemies/Bob.as:49-82 + Puzzlements/Lock.as',
-});
+}, { doc: ['src', 'presserSafety', 'baitRule'], src: 'arrowTrap.js' });
 
 /**
  * ⛔ THE CENSUS, RE-ASSERTED — and it is the half that can rot QUIETLY.

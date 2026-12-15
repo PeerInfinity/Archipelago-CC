@@ -40,25 +40,25 @@
 import rawEventBus from '../../app/core/eventBus.js';
 import { renderLevel } from './levelRenderer.js';
 import {
-    generateZoneForSpecs, BOUNCE_LIBRARY_ITEMS,
+    generateZoneForSpecs, BOUNCE_LIBRARY_ITEMS, deriveBounceLevelRules,
 } from '../bounceDemo/bounceDemoLibrary.js';
 import { validateLevel, braidBlueInvariantErrors } from '../bounceDemo/level.js';
-import {
-    deriveAccessRules, deriveBraidAccessRules, formatRule,
-} from '../bounceDemo/deriveRules.js';
+import { formatRule } from '../bounceDemo/deriveRules.js';
 import { resolvePhysicsStamp } from '../bounceDemo/physics.js';
+import { portalSide } from '../bounceDemo/sideExits.js';
 import { bounceStack } from '../bounceDemo/fixtures/bounceStack.js';
 import { easyTower } from '../bounceDemo/fixtures/easyTower.js';
 import { springGap } from '../bounceDemo/fixtures/springGap.js';
 import { fork } from '../bounceDemo/fixtures/fork.js';
 import { fillerClimb } from '../bounceDemo/fixtures/fillerClimb.js';
 import {
-    getModuleApis, setPanelInstance, consumePendingSession, LOAD_EVENT,
+    getModuleApis, getPanelInstance, setPanelInstance, consumePendingSession, LOAD_EVENT,
+    openRegionInApworldEditor,
 } from './index.js';
 import { createEditSession, describeOps, group } from '../procgenCore/editCore.js';
 import { bounceEditAdapter } from './bounceEditAdapter.js';
 import { deletePlatformOps, ENTITY_KINDS } from './bounceLevelOps.js';
-import { buildEditedRegion } from './buildEditedRegion.js';
+import { buildEditedRegion, deriveSettingsOf } from './buildEditedRegion.js';
 
 const FIXTURES = {
     bounceStack, easyTower, springGap, fork, fillerClimb,
@@ -131,6 +131,10 @@ export class BounceRegionEditorUI {
         };
         rawEventBus.subscribe(LOAD_EVENT, onLoad, 'bounceRegionEditor');
         this._unsub = () => rawEventBus.unsubscribe(LOAD_EVENT, onLoad, 'bounceRegionEditor');
+        // ⛔ MEASURED 2026-10-19 (region-editor-launch): nothing called `destroy()`
+        //   when the tab closed, so the dead mount kept its LOAD_EVENT listener
+        //   and could take the next Edit ▸'s session. Golden Layout's own event.
+        container?.on?.('destroy', () => this.destroy());
         this.render();
     }
 
@@ -141,7 +145,8 @@ export class BounceRegionEditorUI {
     onPanelResize() {}
     destroy() {
         if (this._unsub) { this._unsub(); this._unsub = null; }
-        setPanelInstance(null);
+        // ⛓ Only if it is still US: a newer mount may already have taken the slot.
+        if (getPanelInstance() === this) setPanelInstance(null);
     }
 
     // ── Session loading ─────────────────────────────────────────────────
@@ -337,14 +342,12 @@ export class BounceRegionEditorUI {
         ];
         let ruleLines = [];
         try {
-            // Derive under the editor's effective settings (seeded from the
-            // contract, so initial display matches the generator).
-            const s = this._session?.settings ?? {};
-            const freeArrow = s.freeArrow ?? contract.freeArrow;
-            const braid = (s.mode === 'braid') || !!(contract?.mode === 'braid') || !!freeArrow;
-            const derived = braid
-                ? deriveBraidAccessRules(level, { freeArrow })
-                : deriveAccessRules(level);
+            // ⛓ THE SAVE'S OWN DERIVE, under the SAVE'S settings
+            //   (deriveSettingsOf) — the readout used to derive under the
+            //   experimental DEFAULTS whatever the zone's physics profile, and
+            //   flagged a dj zone's reachable exit IMPOSSIBLE (2026-10-18).
+            const derived = deriveBounceLevelRules(
+                level, deriveSettingsOf(contract, this._session?.settings));
             for (const [id, a] of Object.entries(derived.exits ?? {})) {
                 ruleLines.push(`exit ${id}: ${formatRule(a.minimalSets)}`);
             }
@@ -434,7 +437,54 @@ export class BounceRegionEditorUI {
             ? 'Write the edited region back into the pipeline (3)'
             : 'Export the level JSON (standalone)';
         bar.appendChild(save);
+
+        /**
+         * ⛓⛓⛓ APWORLD EDITOR HUB, H4c — **THE REVERSE LINK** (plan §3 idea 6).
+         *
+         * ⛔ **ONLY WHEN THIS SESSION IS ON A REAL REGION.** A FIXTURE has a
+         * label (`bounceStack`) and no `region_id`, and no document anywhere
+         * holds a region by that name — a button offered there would raise the
+         * hub and hand it a name it can only refuse. `sess.region?.region_id`
+         * is the one test, and it is the same field the write-back keys on.
+         *
+         * ⛓ IT CARRIES NO DOCUMENT AND NO LEVEL. The hub already holds a
+         * rules.json; this says *"look at this region of it"*. A link that
+         * pushed a document would replace whatever the reader was editing —
+         * and the level in front of this panel is a WORKING COPY that has not
+         * been saved back yet, so pushing it would also publish edits nobody
+         * committed.
+         */
+        const regionId = sess.region?.region_id ?? null;
+        if (regionId) {
+            const open = this._btn('Open in APWorld Editor', () => this._openInApworldEditor());
+            open.title = `Raise the APWorld Editor and select region "${regionId}" in it. `
+                + 'The hub keeps its own document — nothing from this panel is sent.';
+            bar.appendChild(open);
+        }
         return bar;
+    }
+
+    /**
+     * ⛓ TWO EVENTS, the app's own pair: name the region, then raise the panel.
+     * ⛔ In that order — reversed, the hub would come forward showing whatever
+     * it was showing before and jump a frame later.
+     *
+     * ⚠ NO `player`. This editor is opened on ONE region and does not carry the
+     * slot it came from; `null` means *"whichever slot the hub is showing"*,
+     * which is a smaller claim than a guess would be.
+     */
+    _openInApworldEditor() {
+        const regionId = this._session?.region?.region_id ?? null;
+        if (!regionId) {
+            this._message = 'No region to open — this is a fixture, not a document\'s region.';
+            this.render();
+            return;
+        }
+        this._message = openRegionInApworldEditor(regionId)
+            ? `Opened ${regionId} in the APWorld Editor.`
+            : `Could not open ${regionId} — this module has not been initialized, so it has `
+              + 'no bus to publish on.';
+        this.render();
     }
 
     _renderCanvas(sess) {
@@ -585,7 +635,7 @@ export class BounceRegionEditorUI {
     /**
      * ⛓⛓⛓ **THE SAVE MERGE IS AN IMPORT** (EDITOR INTEGRATION B-b). The body
      * moved to `buildEditedRegion.js` because
-     * `scripts/procgen/verify-region-step-editing.mjs` held a COPY of it, and
+     * `scripts/procgen/check-region-step-editing.mjs` held a COPY of it, and
      * that verifier's byte-shaped Phases were pinning the copy rather than
      * this file. Both callers import the one body now.
      *
@@ -624,6 +674,7 @@ export class BounceRegionEditorUI {
         row.appendChild(span);
         const inp = document.createElement('input');
         inp.type = 'number';
+        inp.dataset.field = label;
         inp.value = String(value);
         inp.step = String(step);
         inp.min = String(min);
@@ -632,6 +683,41 @@ export class BounceRegionEditorUI {
             if (Number.isFinite(v)) onChange(v);
         });
         row.appendChild(inp);
+        return row;
+    }
+
+    /**
+     * A drop-down of the level's platforms — the same selection a click on the
+     * canvas makes (⚖ the user, 2026-10-10: the editor gets one, so a platform
+     * can be picked without aiming at a 14-px bar, and a tutorial step can
+     * pick one). Lists them bottom to top, as the level is climbed.
+     */
+    _renderPlatformPick(level) {
+        const row = document.createElement('label');
+        row.className = 'bre-field';
+        const span = document.createElement('span');
+        span.textContent = 'pick';
+        row.appendChild(span);
+        const sel = document.createElement('select');
+        sel.className = 'bre-platform-pick';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = '— a platform —';
+        sel.appendChild(none);
+        const platforms = [...(level.platforms ?? [])].sort((a, b) => b.y - a.y);
+        for (const p of platforms) {
+            const o = document.createElement('option');
+            o.value = String(p.id);
+            o.textContent = `${p.id} (${Math.round(p.x)}, ${Math.round(p.y)})`;
+            sel.appendChild(o);
+        }
+        sel.value = this._selectedId == null ? '' : String(this._selectedId);
+        sel.addEventListener('change', () => {
+            const picked = platforms.find((p) => String(p.id) === sel.value);
+            this._selectedId = picked ? picked.id : null;
+            this.render();
+        });
+        row.appendChild(sel);
         return row;
     }
 
@@ -757,18 +843,18 @@ export class BounceRegionEditorUI {
     }
 
     // Derive exit specs from a level's portals for free-mode regenerate: the
-    // side comes from a `side_exit_<side>` id, else from the portal direction,
-    // else the first free side. Deduped to the 4 grid sides.
+    // side is `sideExits.portalSide`'s — ⛓ H6b made that ONE function, shared
+    // with `assembleBounceRegionFromLevel`, which asks the same question from
+    // the other end (side → portal id). This file used to carry its own copy of
+    // the id regex + arrow table; two answers to one question is how the
+    // assembler and the editor came to disagree about `exit_up`.
+    // A portal naming no side at all still takes the first free side.
     _specsFromLevelPortals(level) {
-        const DIR_TO_SIDE = { up: 'N', down: 'S', right: 'E', left: 'W' };
         const ALL = ['N', 'S', 'E', 'W'];
         const used = new Set();
         const specs = [];
         for (const p of level.portals ?? []) {
-            let side = null;
-            const m = /^side_exit_([NSEW])$/.exec(p.id || '');
-            if (m) side = m[1];
-            else if (p.direction && DIR_TO_SIDE[p.direction]) side = DIR_TO_SIDE[p.direction];
+            let side = portalSide(p);
             if (!side || used.has(side)) side = ALL.find((x) => !used.has(x)) ?? null;
             if (!side) continue;
             used.add(side);
@@ -800,6 +886,7 @@ export class BounceRegionEditorUI {
         h.className = 'bre-subhead';
         h.textContent = 'Platform';
         block.appendChild(h);
+        block.appendChild(this._renderPlatformPick(level));
 
         const p = (level.platforms ?? []).find((x) => x.id === this._selectedId);
         if (!p) {

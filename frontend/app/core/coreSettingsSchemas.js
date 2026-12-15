@@ -24,6 +24,10 @@ import { centralRegistry } from './centralRegistry.js';
 // standalone lab page reads the same default without any of app/core. This file
 // stays what it is: the REGISTRAR for top-level scopes.
 import { RULES_JSON_SETTINGS_SCHEMA } from '../../modules/presets/documentBundle.js';
+// ⛓ settings-persistence S2 — the mode-persistence defaults are shared with
+// the two boot readers that run before settingsManager (modeManager /
+// modeDataLoader), so the schema and the boot cannot disagree again.
+import { AUTO_LOAD_MODE_DEFAULT, AUTO_SAVE_MODE_DEFAULT } from '../mode/modePersistenceDefaults.js';
 
 export const CORE_SETTINGS_SCHEMAS = {
   generalSettings: {
@@ -38,15 +42,15 @@ export const CORE_SETTINGS_SCHEMAS = {
       },
       autoSaveMode: {
         type: 'boolean',
-        default: false,
+        default: AUTO_SAVE_MODE_DEFAULT,
         label: 'Auto-save Mode',
-        description: 'Automatically save mode state on changes',
+        description: 'Remember the mode each startup opens as the last active mode, so the next plain-URL startup (with Auto-load Mode on) reopens it. Your settings are saved whenever you change them, whatever this says.',
       },
       autoLoadMode: {
         type: 'boolean',
-        default: false,
+        default: AUTO_LOAD_MODE_DEFAULT,
         label: 'Auto-load Mode',
-        description: 'Automatically load saved mode state on startup',
+        description: 'On (the default): a plain URL (no ?mode=) reopens your last active mode with its saved settings, and those saved settings are used in place of the shipped settings.json. Off: a plain URL starts from settings.json; your saved settings are kept and come back when you turn this on again (or open ?mode=default). To turn it off: open the app with a plain URL and choose No here.',
       },
       useSubstitutedNames: {
         type: 'boolean',
@@ -59,6 +63,12 @@ export const CORE_SETTINGS_SCHEMAS = {
         default: false,
         label: 'Restore Last World',
         description: 'Save the most recently loaded world and automatically restore it after a page reload (off by default)',
+      },
+      showWelcome: {
+        type: 'boolean',
+        default: true,
+        label: 'Show Welcome Card',
+        description: "Show the welcome card (six ways to start) when the app opens with a plain address. Never shown for test modes, tutorial links or addresses that name a game. The card's \"Don't show this again\" turns this off; Quick Launch's Welcome button shows the card at any time.",
       },
     },
   },

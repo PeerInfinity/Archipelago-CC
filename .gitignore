@@ -299,16 +299,11 @@ test1/
 test2/
 test3/
 test4/
-frontend/modules/mazeGame-iframe/
 .git.disabled/
 worlds/apworld_manager/
 worlds_disabled/
 custom_worlds_disabled/
-iframe_games/journey-to-ascension-backup/
-iframe_games/journey-to-ascension-modified/
 iframe_games/omsi-loops/
-iframe_games/journey-to-ascension/build/
-iframe_games/journey-to-ascension/node_modules/
 fuzz_output/
 test_dumps/
 grid-growth-dump.json
@@ -327,7 +322,7 @@ frontend/modules/bounceDemo/djReal/*.swf
 frontend/modules/bounceDemo/djReal/runtime/Doodle_Jump_loader.*
 
 
-# Transient workspace of scripts/procgen/verify-jta-locations-roundtrip.mjs.
+# Transient workspace of scripts/procgen/check-jta-locations-roundtrip.mjs.
 # Under JTA_RT_KEEP=1 (how CC/scripts/jta-stats/sweep-ap-seeds.mjs drives it)
 # the generated world + preset survive the run on purpose, so they must never
 # be picked up by a `git add -A` that lands mid-sweep.
@@ -349,3 +344,22 @@ frontend/presets/jta_loctest_roundtrip_worldgen/
 # site-root-relative path, and only `frontend/` is published). ⛔ Build output,
 # never a source: the documents live in docs/json/developer/procgen/.
 frontend/docs/
+
+# ⛓ world_generator staged into the Pages artifact by the same workflow (the
+# apworld editor's `⭳ .apworld` fetches it from the site root). ⛔ Build output;
+# the source is world_generator/ at the repo root.
+frontend/world_generator/
+
+# ⛓ the exporter's helper-script subset, staged into the Pages artifact by the
+# same workflow (`node scripts/build/helper-script-files.mjs --stage`; the rule
+# converter's Exact mode fetches it from the site root). ⛔ Build output; the
+# source is exporter/ at the repo root.
+frontend/exporter/
+
+# probe-seedling-whole-game-certify.mjs: the old arm's scratch certifier (a killed run can strand it)
+*.oldframing.tmp.js
+
+# ⛓ The Cloudberry Kingdom site, fetched (or linked) by scripts/setup/fetch-cloudberry-site.mjs so the
+# `cloudberry` substrate's panel iframes it from the frontend's own origin (⚖ R18). ⛔ The game's compiled
+# code and data are never committed to this repository.
+frontend/external/

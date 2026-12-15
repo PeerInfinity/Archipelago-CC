@@ -13,6 +13,13 @@ vocabulary. Nothing here knows what a level looks like.
 - `procgenRng.js` — `ProcgenRng`: `pick`/`shuffle`/`nextInt`/`next`/`draws`/
   `state` over an **injected source**. There is no default source; a default
   would make this directory import from a substrate.
+- `entranceRandomizer.js` — the entrance-randomization SHUFFLE CORE (ER arc,
+  E3): a port of `entrance_rando.py` (`randomizeEntrances`, `EntranceLookup`,
+  `ERPlacementState`, `bakeTargetGroupLookup`, the pure
+  `disconnectForRandomization`) with the reachability callback and the rng
+  INJECTED; coupled and uncoupled; refuses by name
+  (`EntranceRandomizationError`). `makePlainGraphReach` is its one (test)
+  evaluator. The Python→JS name map is in the file header.
 
 ⛔ **THE URL DIET (slice 12):** `urlParams.js` REFUSES `?directed=` by name and
 never writes it — a URL names the launch parameters a person types, and a
@@ -29,5 +36,5 @@ each also supplies its own rng source (`seedlingDemo/procgenRng.js`,
 Intent: promoted to `frontend/modules/shared/` when it settles (⚖ CONSTRUCTIVE
 -MODE kickoff ruling 4 — *"we can leave the loop core in the outer repo until
 we decide to move it into shared"*). Design record:
-`NewDocs/plans/seedling-constructive-mode-kickoff.md` §3.2 and §9.
+the constructive-mode kickoff §3.2 and §9.
 Tracked docs: `docs/json/developer/procgen/seedling-bot.md`, `maze.md`.

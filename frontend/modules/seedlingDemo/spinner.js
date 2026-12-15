@@ -95,7 +95,7 @@
  * the 13 px hammer on the freeze's FIRST frame and it is clear for all 150.
  */
 
-import { rectsOverlap, SOLIDS_BY_MOVER } from './levelWorld.js';
+import { rectsOverlap, SOLIDS_BY_MOVER, TILE_SIZE } from './levelWorld.js';
 /**
  * ⛓⛓ `World.collideLine`, THE ONE TRANSCRIPTION — imported from the module
  * whose caller happened to need it first.
@@ -110,13 +110,18 @@ import { rectsOverlap, SOLIDS_BY_MOVER } from './levelWorld.js';
  * of them was edited.
  */
 import { collideLineSolid } from './crusher.js';
+import { defineRecord } from './entityRecords.js';
+import { TILE_TYPE_IDS } from '../flashPanel/seedlingSemantics.js';
+// ⛓ fidelity L39SHAFT D2c — `Spinner.friction()` in the runtime's `Point` spelling (behind `spinnerPointExact`, OFF).
+import { CONTACT_FIDELITY } from './contactFidelity.js';
+import { spinnerFrictionExact } from './spinnerPoint.js';
 
 export class SpinnerError extends Error {
     constructor(message) { super(message); this.name = 'SpinnerError'; }
 }
 const fail = (m) => { throw new SpinnerError(m); };
 
-const TILE = 16;
+const TILE = TILE_SIZE;
 
 /** `FP.sign` — 0 maps to 0, which `Math.sign` also does. */
 const sign = (n) => Math.sign(n);
@@ -127,7 +132,7 @@ const sign = (n) => Math.sign(n);
  * Every number here is a literal from the source, not a derived one — the
  * two that look derived carry their arithmetic.
  */
-export const SPINNER = Object.freeze({
+export const SPINNER = defineRecord('spinner', {
     /** `super(_x + Tile.w/2, _y + Tile.h/2, …)` — the entity is the CELL CENTRE. */
     dx: TILE / 2,
     dy: TILE / 2,
@@ -184,9 +189,9 @@ export const SPINNER = Object.freeze({
     /** ⛓ `Mobile.solids`, VERBATIM — no `push` anywhere in the chain. */
     solids: SOLIDS_BY_MOVER.enemy,
     /** `Enemy.getState()`'s switch, by `Tile.t`. */
-    terrain: Object.freeze({ 1: 'water', 6: 'pit', 17: 'lava' }),
+    terrain: Object.freeze({ [TILE_TYPE_IDS.water]: 'water', [TILE_TYPE_IDS.pit]: 'pit', [TILE_TYPE_IDS.lava]: 'lava' }),
     src: 'Enemies/Spinner.as:22-45,124-171 + Enemies/Enemy.as:62-118 + Mobile.as:26-118',
-});
+}, { doc: ['src'], src: 'spinner.js' });
 
 /**
  * ⛔⛔ THE CTOR'S RNG DRAWS — THREE OF THEM, ON TWO DIFFERENT STREAMS.
@@ -214,14 +219,14 @@ export const SPINNER = Object.freeze({
  * — the day something modelled draws from either, three draws per spinner
  * construction is a phase error nobody would look for.
  */
-export const SPINNER_CTOR_RNG = Object.freeze({
+export const SPINNER_CTOR_RNG = defineRecord('spinnerCtorRng', {
     mathRandomDraws: 2,
     fpLfsrDraws: 1,
     observable: false,
     why: '`dropCoins()` is commented out of `removed()`; `fallSpinSpeed` reaches only '
         + '`(graphic as Image).angle` on a pit fall. Both draws are pure advances.',
     src: 'Enemies/Enemy.as:30,35 + Enemies/Spinner.as:24 + net/flashpunk/FP.as:404-422',
-});
+}, { doc: ['src', 'why'], src: 'spinner.js' });
 
 /**
  * ⛔⛔ THE FLAG A SPINNER WRITES WITHOUT BEING FOUGHT.
@@ -235,7 +240,7 @@ export const SPINNER_CTOR_RNG = Object.freeze({
  * despawned the spinner for a cleared flag on entry — i.e. exactly when the
  * flag is clear already. So "unconditional" is right in every live case.
  */
-export const SPINNER_TERRAIN_WRITE = Object.freeze({
+export const SPINNER_TERRAIN_WRITE = defineRecord('spinnerTerrainWrite', {
     writes: 'Game.setPersistence(tag, false)',
     gate: 'doActions — false only after `check()` despawned it for an already-clear flag',
     causes: Object.freeze(['sword kill', 'crusher (damage 1000)', 'water', 'lava', 'pit']),
@@ -243,7 +248,7 @@ export const SPINNER_TERRAIN_WRITE = Object.freeze({
     why: 'a billiard that bounces into water banks the same flag a kill does, on a tick '
         + 'no route picked. A ledger assertion that only counted kills would pass a room '
         + 'that had quietly earned an extra clear.',
-});
+}, { doc: ['src', 'why', 'gate'], src: 'spinner.js' });
 
 /** The 7x7 body — its collider, and what `hitPlayer` touches you with. */
 export function spinnerRect(s) {
@@ -269,6 +274,8 @@ export function spinnerRect(s) {
  * rather than being left with a 0.04 px/tick drift.
  */
 export function spinnerFriction(vx, vy) {
+    // ⛓ fidelity L39SHAFT D2c (`spinnerPointExact`, OFF): `Point.length` / `normalize` as the runtime spells them.
+    if (CONTACT_FIDELITY.spinnerPointExact) return spinnerFrictionExact(vx, vy, SPINNER);
     const len = Math.hypot(vx, vy);
     let nx = vx;
     let ny = vy;
@@ -473,24 +480,35 @@ export function stepSpinner(s, ctx = {}) {
  * ⛓ THE GATES, IN SOURCE ORDER: `hitsTimer <= 0 || hitByDarkStuff`, then
  * `!Game.freezeObjects`, then `canHit`, then `onlyHitBy`, then the fire
  * exemption. A `Spinner` overrides none of them — `maxForce` is -1,
- * `onlyHitBy` is "", `hitByFire` is false — so the only live ones are the
- * timer and the freeze.
+ * `onlyHitBy` is "", `hitByFire` is false — so the live ones are the timer
+ * (with its latch) and the freeze.
+ *
+ * ⛓⛓⛓ R1-swim D3 — THE LATCH. `hitByDarkStuff = (t == "Shield" || t ==
+ * "Suit")` on every DAMAGING hit, and it sits in the gate as an OR against
+ * the i-frame: after a dark-shield or dark-suit hit the NEXT damaging hit
+ * lands through the i-frame that one opened, and clears the latch unless it
+ * is dark too. A fire knockback (no damage) leaves it alone. The field is
+ * written only once it has been true, so a spinner the dark stuff never
+ * touched keeps its exact shape.
  *
  * @param {object} s
  * @param {object} opts  `{force, from: {x, y}, damage, t, frozen}`
  */
 export function hitSpinner(s, { force = 0, from = null, damage = 1, t = '', frozen = false } = {}) {
     if (s.removed || s.destroy) return s;
-    // `hitsTimer <= 0 || hitByDarkStuff` — a Spinner is never hit by dark
-    // stuff on this arc (no Shield, no Suit), so the timer is the gate.
-    if (s.hitsTimer > 0) return s;
+    // `hitsTimer <= 0 || hitByDarkStuff`.
+    if (s.hitsTimer > 0 && s.hitByDarkStuff !== true) return s;
     if (frozen) return s;
     // `hitByFire` is false on `Enemy` and the Spinner does not override it,
     // so a FIRE press knocks it back and does NOT damage it.
     if (t === 'Fire') return knockbackSpinner(s, force, from);
     if (s.hits >= SPINNER.hitsMax) return s;
     const hits = s.hits + damage;
-    const next = { ...s, hits, hitsTimer: SPINNER.hitsTimerMax };
+    const dark = t === 'Shield' || t === 'Suit';
+    const next = {
+        ...s, hits, hitsTimer: SPINNER.hitsTimerMax,
+        ...(dark || s.hitByDarkStuff !== undefined ? { hitByDarkStuff: dark } : {}),
+    };
     if (hits >= SPINNER.hitsMax) {
         // `startDeath` -> `destroy = true`. `death()` then fades it out over
         // `SPINNER.deathTicks` and `removed()` writes the tag.
@@ -592,7 +610,7 @@ export function hammerReach(s) {
  * line and forgot the body would have opened a hole exactly the size of the
  * thing the disc used to cover.
  */
-export const HAMMER_BILLING = Object.freeze({
+export const HAMMER_BILLING = defineRecord('hammerBilling', {
     routes: 'applyPlayerHit',
     force: SPINNER.hitForce,
     /** `Player.hit`'s `d:Number=1` — the call passes three arguments. */
@@ -615,7 +633,7 @@ export const HAMMER_BILLING = Object.freeze({
      * lifetimes, four lines apart in the source.
      */
     dyingStillSwings: true,
-});
+}, { doc: ['src', 'from', 'gate'], src: 'spinner.js' });
 
 /**
  * ⛔⛔⛔ THE HAMMER, AS A CONTACT: does the line at `gameTime` reach this box?
@@ -806,6 +824,72 @@ export const MODELLED_ENEMY_CLASSES = Object.freeze({
          */
         wedgeVisible: false,
     }),
+    /**
+     * ⛓⛓⛓ U7-swim — THE THIRD ROW: the puncher, bridged through `chasers.js`
+     * beside the Bob, because L12's pit is reachable only through two locks the
+     * puncher's leash covers (U4-swim § D1) and a body the model holds still
+     * there is a route the game refutes.
+     */
+    Puncher: Object.freeze({
+        module: 'chasers.js',
+        why: '`Puncher.update`\'s chase block is Bob\'s eleven lines with no target offset '
+            + '— `chaseImpulse` is reused — plus an attack state the chase yields to',
+        stepped: 'levelRun.advance, in the chaser slot beside the Bobs',
+        // ⛔ FALSE for Bob's reason: `pushableCtx().collides` sees spinners only.
+        wedgeVisible: false,
+    }),
+    /**
+     * ⛓⛓⛓ R2-swim D1 — THE FOURTH ROW: the wallflyer (`wallFlyer.js`), whose
+     * motion is a rest, a ray trigger on the player, and a 4 px/tick flight
+     * that stops at the first solid.
+     */
+    WallFlyer: Object.freeze({
+        module: 'wallFlyer.js',
+        why: 'a rest against its wall, a `collideLine` trigger on the player and a straight '
+            + '4 px/tick flight that stops at the first solid — every term a function of the '
+            + 'level geometry and the player box the run already holds',
+        stepped: 'levelRun.advance, directly below the spinners (`Game.as:2392` vs `:2393`)',
+        // ⛔ FALSE: `pushableCtx().collides` sees spinners only.
+        wedgeVisible: false,
+    }),
+    /**
+     * ⛓⛓⛓ seedling-fidelity-bobsoldier D1 — THE FIFTH ROW: the BobSoldier, bridged through `chasers.js` beside the
+     * Bob and the puncher, its sword stepped by `bobSoldier.js` from the same chaser loop. TERRAIN's held contact
+     * compare measured the game's sword knocking the player (L30 legs 308/309, t66/t67) where the model had no body.
+     */
+    BobSoldier: Object.freeze({
+        module: 'chasers.js',
+        why: '`playerActions`\' chase block is Bob\'s eleven lines with no target offset — `chaseImpulse` is '
+            + 'reused — plus a sword whose spin is a deterministic state machine (`bobSoldier.js`): π/10 a tick, '
+            + 'begun inside 32 px behind a 60-update reset, stopped pointing at the player',
+        stepped: 'levelRun.advance, in the chaser slot beside the Bobs',
+        // ⛔ FALSE for Bob's reason: `pushableCtx().collides` sees spinners only.
+        wedgeVisible: false,
+    }),
+    /**
+     * ⛓⛓⛓ seedling-fidelity-bulb D2 — THE SIXTH ROW: the Bulb, bridged through `chasers.js` (gated by
+     * `contactFidelity.bulbLive` via `CHASERS.bulb.liveSwitch`). Survey step 160 (L74) refused on it as a static body.
+     */
+    Bulb: Object.freeze({
+        module: 'chasers.js',
+        why: 'alive it runs `Bob.update` (`chaseImpulse`, moveSpeed 0.65); its death is a slide to its tile\'s centre '
+            + 'and a lava write under it (`bulb.js`) — every term a function of the level geometry and the body',
+        stepped: 'levelRun.advance, in the chaser slot beside the Bobs',
+        // ⛔ FALSE for Bob's reason: `pushableCtx().collides` sees spinners only.
+        wedgeVisible: false,
+    }),
+    /**
+     * ⛓⛓ seedling-fidelity-lapsecost D2 — THE SEVENTH ROW: the Flyer, bridged through `chasers.js` (gated by
+     * `contactFidelity.flyerLive` via `CHASERS.flyer.liveSwitch`). Sweep leg 773 (L105) diverged on its drop.
+     */
+    Flyer: Object.freeze({
+        module: 'chasers.js',
+        why: 'Bob\'s chase to the player + (0,-10) through no solids, and a "fall" whose frame 10 drops on a player still '
+            + 'under it — every term a function of the body, its Spritemap and the player box the run already holds',
+        stepped: 'levelRun.advance, in the chaser slot beside the Bobs',
+        // ⛔ FALSE for Bob's reason: `pushableCtx().collides` sees spinners only.
+        wedgeVisible: false,
+    }),
 });
 
 /**
@@ -824,11 +908,13 @@ export const MODELLED_ENEMY_CLASSES = Object.freeze({
  * one meaning to ask the other. `MODELLED_ENEMY_CLASSES` is still the roster;
  * this is one field of it.
  */
-export function enemiesUnseenByBlockSweep(enemies = []) {
+export function enemiesUnseenByBlockSweep(enemies = [], { seenIds = null } = {}) {
     const names = new Set();
     for (const e of enemies) {
         if (e.removed) continue;
         const as3 = e.as3 ?? e.tag;
+        // ⛓ fidelity CORPSEBUMP D1: a body the run's sweep consults by id (`run.blockSweepBodyIds`, key ON) is seen.
+        if (seenIds && seenIds.has(`${e.tag}@${e.x},${e.y}`)) continue;
         if (MODELLED_ENEMY_CLASSES[as3]?.wedgeVisible !== true) names.add(as3);
     }
     return [...names];

@@ -28,7 +28,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    BIOME_NAMES, DEFAULT_SKELETON, DIRECTED_ANCHOR_TRIES, ELEMENTS_CONTROL_DEFAULT,
+    BIOME_NAMES, DEFAULT_CENSUS_BIOMES, DEFAULT_SKELETON, DIRECTED_ANCHOR_TRIES, ELEMENTS_CONTROL_DEFAULT,
     ELEMENTS_CONTROL_LIST, GENERATE_BIOMES, agreementWithPayload,
     agreementWithTrace, applyDirective, describeKeptKind, describeState, directedCost,
     displaySolve, displayStaging, elementsAskSpelling, elementsControlValue, elementsFromControl,
@@ -56,10 +56,33 @@ import { DIRECTIVE_KEEP_POLICY } from '../procgenCore/urlParams.js';
 const json = (v) => JSON.stringify(v);
 
 describe('the biome map — ONE map, two readers', () => {
-    it('holds exactly the two biomes the arc ships, by identity', () => {
-        expect(BIOME_NAMES).toEqual(['pre-sword', 'post-sword']);
+    it('holds exactly the biomes the arc ships, by identity — S1 added `post-shield`, swim S1 `post-swim`, swim T2 `post-feather`', () => {
+        expect(BIOME_NAMES).toEqual(['pre-sword', 'post-sword', 'post-shield', 'post-swim',
+            'post-feather', 'post-fire', 'post-spear', 'post-dark-suit', 'endgame',
+            'caldera', 'frozen-forge', 'flooded-ruins']);
         expect(paletteFor('pre-sword')).toBe(PRE_SWORD_PALETTE);
         expect(paletteFor('post-sword')).toBe(POST_SWORD_PALETTE);
+        expect(paletteFor('post-shield').items).toEqual({ hasSword: true, hasShield: true });
+        // ⛓ its roster IS post-sword's, by reference — no second list to keep in step
+        expect(paletteFor('post-shield').templates).toBe(POST_SWORD_PALETTE.templates);
+        // ⛓ seedling-gen-post-swim-fix: + torch, fire, wand (the census's boot before D5).
+        expect(paletteFor('post-swim').items).toEqual({
+            hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true,
+        });
+        expect(paletteFor('post-swim').templates).toBe(POST_SWORD_PALETTE.templates);
+        expect(paletteFor('post-feather').items).toEqual({
+            hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true, hasFeather: true,
+        });
+        expect(paletteFor('post-feather').templates).toBe(POST_SWORD_PALETTE.templates);
+    });
+
+    /** ⛔ S1 — a census/batch that runs "every biome" by default would move its
+     *  committed identity the day a biome is added; they read this instead.
+     *  ⛓ U8 (⚖ Q13) named all five, BY NAME: it is still a list, not `BIOME_NAMES`. */
+    it('the CENSUS default is the five biomes named by ⚖ Q13, a list and not every biome', () => {
+        expect(DEFAULT_CENSUS_BIOMES).toEqual(['pre-sword', 'post-sword', 'post-shield', 'post-swim',
+            'post-feather']);
+        expect(DEFAULT_CENSUS_BIOMES).not.toBe(BIOME_NAMES);
     });
 
     /**
@@ -68,7 +91,8 @@ describe('the biome map — ONE map, two readers', () => {
      * of that level would be about a run nobody asked for.
      */
     it('refuses an unknown biome BY NAME rather than falling through', () => {
-        expect(() => paletteFor('post-shield')).toThrow(/not one of \[pre-sword, post-sword\]/);
+        expect(() => paletteFor('post-dark-shield'))
+            .toThrow(/not one of \[pre-sword, post-sword, post-shield, post-swim, post-feather, post-fire, post-spear, post-dark-suit, endgame, caldera, frozen-forge, flooded-ruins\]/);
         expect(() => paletteFor(undefined)).toThrow(/watchGenerate: biome/);
     });
 
@@ -2324,7 +2348,9 @@ describe('watchGenerate — the three parameters (arc 3, slice 5a)', () => {
         });
         expect(st.require.asked).toEqual(['hasSword']);
         expect(st.require.forced).toBe(true);
-        expect(st.elements.spec).toEqual({ any: [{ name: 'killgate' }, { name: 'arena' }] });
+        // ⛓ S1: `rockgate` is the third sword-gated head, by decision (plan §2.1 G-a).
+        expect(st.elements.spec).toEqual({ any: [{ name: 'killgate' }, { name: 'arena' },
+            { name: 'rockgate' }] });
         /** ⛔ AND A BIOME THAT CANNOT GRANT IT REFUSES **BY NAME**, with the
          *  level still built (arc-1's law, and the CLI's exit 6). */
         const pre = generateStep({ seed: 1, biome: 'pre-sword', step: 0, require: ['hasSword'] });

@@ -193,6 +193,21 @@ describe('entity gating', () => {
         const e = { type: 'rope', x: 32, y: 16, attrs: { xend: '80' } };
         expect(entityFootprint(e, ENTITY_SEMANTICS.rope)).toEqual({ x: 2, y: 1, w: 4, h: 1 });
     });
+
+    // ⛓ rules-l39 F1 — the extract carries the far end in `nodes[]`; the game builds the rope with the LAST node's
+    // x (`Game.as:2419-2427`) and a hitbox `_xend - _x + 16` wide (`RopeStart.as:26`).
+    it('reads the far end off the LAST node when no attribute names it (the extract\'s own spelling)', () => {
+        const l39 = { type: 'rope', x: 96, y: 384, attrs: { tset: '6', tag: '9' }, nodes: [{ x: 192, y: 384 }] };
+        expect(entityPixelRect(l39, ENTITY_SEMANTICS.rope)).toEqual({ x: 96, y: 384, w: 112, h: 16 });
+        expect(entityFootprint(l39, ENTITY_SEMANTICS.rope)).toEqual({ x: 6, y: 24, w: 7, h: 1 });
+        const two = { ...l39, nodes: [{ x: 128, y: 384 }, { x: 160, y: 384 }] };
+        expect(entityPixelRect(two, ENTITY_SEMANTICS.rope).w).toBe(80);
+        // no node and no attribute: the pulley alone, as before; an attribute still wins over a node
+        expect(entityPixelRect({ ...l39, nodes: [] }, ENTITY_SEMANTICS.rope).w).toBe(16);
+        expect(entityPixelRect({ ...l39, attrs: { xend: '112' } }, ENTITY_SEMANTICS.rope).w).toBe(32);
+        // a row without `spanNode` never reads nodes
+        expect(entityPixelRect(l39, { ...ENTITY_SEMANTICS.rope, spanNode: false }).w).toBe(16);
+    });
 });
 
 describe('flag -> AP item rules', () => {
@@ -270,6 +285,97 @@ describe('flag -> AP item rules', () => {
 });
 
 describe('grid construction over real levels', () => {
+    // ⛓ SWIM T4 — `bosslock`'s `probe: 'S'` becomes `enter` gates ONLY under `directionalLocks`.
+    it('a bosslock is one-sided under `directionalLocks` (entered only moving north), and untouched without it', () => {
+        const level = levelById(30);
+        const bounds = { x: 0, y: 0, w: level.width, h: level.height };
+        const lockCell = (g) => g.cells[2 * g.width + 4]; // bosslock@64,32 = tile (4,2)
+        const off = buildSeedlingRegionGrid(bounds, level);
+        expect(ENTITY_SEMANTICS.bosslock.probe).toBe('S');
+        expect(lockCell(off).kind).toBe('gated');
+        expect(lockCell(off).enter).toBeUndefined();
+        expect(off.cells.some((c) => c.enter)).toBe(false);
+        const on = buildSeedlingRegionGrid(bounds, level, { directionalLocks: true });
+        expect(lockCell(on).enter).toEqual({ E: null, S: null, W: null });
+        expect(on.cells.filter((c) => c.enter)).toHaveLength(2); // L30's two locks
+    });
+
+    // ⛓ RULES sided-openers — a ShieldLock opens only from its WEST face (ShieldLock.as:32 `collide("Player", x - 1, y)`)
+    // and stays open (tSet -2, Lock.as:42/96), so under `directionalLocks` it is entered only moving east, latched.
+    it('a shieldlock / shieldlocknorm is one-sided from the WEST and latching under `directionalLocks`', () => {
+        expect(ENTITY_SEMANTICS.shieldlock).toMatchObject({ probe: 'W', persistAttr: 'tag' });
+        expect(ENTITY_SEMANTICS.shieldlocknorm).toMatchObject({ probe: 'W', persistAttr: 'tag' });
+        const level = levelById(20);
+        const bounds = { x: 0, y: 0, w: level.width, h: level.height };
+        const lockCell = (g) => g.cells[1 * g.width + 11]; // shieldlocknorm@176,16 {tag 0} = tile (11,1)
+        const lock = level.entities.find((e) => e.type === 'shieldlocknorm' && e.x === 176 && e.y === 16);
+        expect(entitySemantics(lock)).toMatchObject({ kind: 'gated', persists: true });
+        expect(entitySemantics({ ...lock, attrs: { ...lock.attrs, tag: '-1' } }).persists).toBe(false);
+        expect(lockCell(buildSeedlingRegionGrid(bounds, level)).enter).toBeUndefined();
+        const on = lockCell(buildSeedlingRegionGrid(bounds, level, { directionalLocks: true }));
+        expect(on.enter).toEqual({ N: null, S: null, W: null });
+        expect(on.latch).toBe(true);
+    });
+
+    // ⛓ rules-ap-chest-solid — the AP chest (the playthrough overlay's `chest` row: `probe: 'S'`, `pocketReentry`, no condition,
+    // not `persists`) walls every entry but the step north from the cell below; a walled entry whose side holds no landing is
+    // re-opened (whoever stands there came through the opened chest), and a side WITH a landing stays walled.
+    // ⛓ rules-ap-chest-solid, the LATCH (⚖ Robert "Make it exact"): the transcription's `persistAttr: 'tag'` (an opened chest stays
+    // open, `APChest.as:66-68,92`) LATCHES a walled side that holds a landing, and only such a side.
+    it('an AP chest is one-sided from the SOUTH; a walled side with no landing is let back in, one with a landing is latched', () => {
+        expect(ENTITY_SEMANTICS.chest).toMatchObject({ kind: 'manual', persistAttr: 'tag' });
+        const chestRow = { kind: 'directional', probe: 'S', pocketReentry: true };
+        const entityOverride = (e, base) => (e.type === 'chest' ? { ...base, ...chestRow } : base);
+        const gridOf = (n, options) => {
+            const level = levelById(n);
+            return buildSeedlingRegionGrid({ x: 0, y: 0, w: level.width, h: level.height }, level, { entityOverride, ...options });
+        };
+        const cellAt = (g, x, y) => g.cells[y * g.width + x];
+        // L11: chest@32,48 = tile (2,3); L3's landing (2,1) is above it, L10's (2,4) below. The far side has a landing: walled.
+        expect(cellAt(gridOf(11, {}), 2, 3).enter).toBeUndefined();
+        const l11 = cellAt(gridOf(11, { directionalLocks: true, arrivalTiles: [[2, 1], [2, 4]] }), 2, 3);
+        expect(l11.kind).toBe('directional');
+        expect(l11.enter).toEqual({ E: null, S: null, W: null });
+        expect(l11.latch).toBe(true);
+        // a chest whose tag is < 0 does not persist, so it is walled but never latched
+        const noTag = (n) => ({ ...levelById(n), entities: levelById(n).entities.map((e) => (e.type === 'chest' ? { ...e, attrs: { ...e.attrs, tag: '-1' } } : e)) });
+        const g11 = buildSeedlingRegionGrid({ x: 0, y: 0, w: noTag(11).width, h: noTag(11).height }, noTag(11), { entityOverride, directionalLocks: true, arrivalTiles: [[2, 1], [2, 4]] });
+        expect(cellAt(g11, 2, 3).latch).toBeUndefined();
+        expect(cellAt(g11, 2, 3).enter).toEqual({ E: null, S: null, W: null });
+        // L40: chest@880,816 = tile (55,51), under the fire-gated alcove (54..56, 48..50) that no landing enters: the step back
+        // down into the chest (moving S) is free; with a landing placed IN the alcove, or no `arrivalTiles` at all, it is walled.
+        const below = [[0, 53]];
+        expect(cellAt(gridOf(40, { directionalLocks: true, arrivalTiles: below }), 55, 51).enter).toEqual({ E: null, W: null });
+        expect(cellAt(gridOf(40, { directionalLocks: true, arrivalTiles: below }), 55, 51).latch).toBeUndefined();   // no landing side: nothing to latch
+        expect(cellAt(gridOf(40, { directionalLocks: true, arrivalTiles: [...below, [55, 48]] }), 55, 51).latch).toBe(true);
+        expect(cellAt(gridOf(40, { directionalLocks: true, arrivalTiles: [...below, [55, 48]] }), 55, 51).enter).toEqual({ E: null, S: null, W: null });
+        expect(cellAt(gridOf(40, { directionalLocks: true }), 55, 51).enter).toEqual({ E: null, S: null, W: null });
+        // a BossLock's probe never takes this path (it latches instead): the rule reads `pocketReentry` only
+        const boss = levelById(30);
+        const g = buildSeedlingRegionGrid({ x: 0, y: 0, w: boss.width, h: boss.height }, boss, { directionalLocks: true, arrivalTiles: [] });
+        expect(g.cells[2 * g.width + 4].enter).toEqual({ E: null, S: null, W: null });
+    });
+
+    // ⛓ RULES (A) — a bosslock whose `tag` is >= 0 stays open once opened
+    // (BossLock.as:43,81), so its cell is `latch`ed — and only under `directionalLocks`.
+    it('a persistent bosslock latches its `enter` gates under `directionalLocks`, and a tag < 0 one does not', () => {
+        const level = levelById(30);
+        const bounds = { x: 0, y: 0, w: level.width, h: level.height };
+        const lockCell = (g) => g.cells[2 * g.width + 4]; // bosslock@64,32 {tag 0}
+        expect(lockCell(buildSeedlingRegionGrid(bounds, level)).latch).toBeUndefined();
+        expect(lockCell(buildSeedlingRegionGrid(bounds, level, { directionalLocks: true })).latch).toBe(true);
+        const lock = level.entities.find((e) => e.type === 'bosslock' && e.x === 64 && e.y === 32);
+        expect(entitySemantics(lock).persists).toBe(true);
+        expect(entitySemantics({ ...lock, attrs: { ...lock.attrs, tag: '-1' } }).persists).toBe(false);
+        const unpersisted = {
+            ...level,
+            entities: level.entities.map((e) => (e === lock ? { ...e, attrs: { ...e.attrs, tag: '-1' } } : e)),
+        };
+        const off = lockCell(buildSeedlingRegionGrid(bounds, unpersisted, { directionalLocks: true }));
+        expect(off.enter).toEqual({ E: null, S: null, W: null });
+        expect(off.latch).toBeUndefined();
+    });
+
     it('builds a fully classified grid for the starting house', () => {
         const level = levelById(86);
         const grid = buildSeedlingRegionGrid({ x: 0, y: 0, w: level.width, h: level.height }, level);
@@ -403,5 +509,64 @@ describe('grid construction over real levels', () => {
         };
         const grid = buildSeedlingRegionGrid({ x: 0, y: 0, w: 1, h: 1 }, level);
         expect(grid.unclassified).toEqual([{ tile: [0, 0], what: 'entity "martian"' }]);
+    });
+});
+
+// ── Behaviour-parameters P1 (⚖ Q11): the tile types BY NAME ─────────────────
+//
+// `TILE_TYPE_IDS` is the one name ↔ int table. These rows hold it to the
+// source's own numbering, hold the profile's `*State` keys to their names (one
+// value, two places — the profile keys stay, the witness names them), and hold
+// every tile-keyed table in the model to a named id.
+const { TILE_TYPE_IDS } = await import('./seedlingSemantics.js');
+const { PROFILE } = await import('../seedlingDemo/seedlingProfile.js');
+const { MODELLED_TILE_TYPES } = await import('../seedlingDemo/levelWorld.js');
+const { HAZARD_STATES } = await import('../seedlingDemo/tapeFormat.js');
+const { DESTROYING_TILE_TYPES } = await import('../seedlingDemo/pushables.js');
+const { ENEMY_TERRAIN_DESTROYS } = await import('../seedlingDemo/chasers.js');
+const { ICE_TURRET } = await import('../seedlingDemo/iceTurret.js');
+const { SPINNER } = await import('../seedlingDemo/spinner.js');
+const { FINAL_BOSS } = await import('../seedlingDemo/finalBossFight.js');
+const { ENEMY_CLASSES } = await import('../seedlingDemo/combat.js');
+const NAME_OF = new Map(Object.entries(TILE_TYPE_IDS).map(([n, id]) => [id, n]));
+const camel = (s) => s.replace(/[()]/g, '').split(/[\s-]+/).map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join('');
+
+describe('TILE_TYPE_IDS — the tile types by name', () => {
+
+    it('ids unique, names unique, and each id is its name\'s index in TILE_TYPE_NAMES (Tile.as:32-69)', () => {
+        const ids = Object.values(TILE_TYPE_IDS);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(Object.isFrozen(TILE_TYPE_IDS)).toBe(true);
+        expect(ids).toEqual(TILE_TYPE_NAMES.map((_, i) => i));
+        expect(Object.keys(TILE_TYPE_IDS)).toEqual(TILE_TYPE_NAMES.map(camel));
+    });
+
+    it('every id TILE_COLUMN_TO_TYPE builds and every id MODELLED_TILE_TYPES lists has a name', () => {
+        for (const t of new Set([...TILE_COLUMN_TO_TYPE, ...MODELLED_TILE_TYPES])) expect(NAME_OF.has(t), String(t)).toBe(true);
+    });
+
+    it('the profile\'s *State keys ARE the named ids (one value, two places)', () => {
+        expect(PROFILE.lavaState).toBe(TILE_TYPE_IDS.lava);
+        expect(PROFILE.waterState).toBe(TILE_TYPE_IDS.water);
+        expect(PROFILE.bridgeState).toBe(TILE_TYPE_IDS.bridge);
+        expect(PROFILE.waterfallState).toBe(TILE_TYPE_IDS.waterfall);
+        expect(PROFILE.iceState).toBe(TILE_TYPE_IDS.ice);
+        expect(PROFILE.pitState).toBe(TILE_TYPE_IDS.pit);
+        expect(PROFILE.enemyPitTile).toBe(TILE_TYPE_IDS.pit);
+        expect(PROFILE.initialTerrainState).toBe(TILE_TYPE_IDS.ground);
+        expect(PROFILE.coercedTerrainState).toBe(TILE_TYPE_IDS.ground);
+        expect([PROFILE.noBounceStates0, PROFILE.noBounceStates1, PROFILE.noBounceStates2])
+            .toEqual([TILE_TYPE_IDS.pit, TILE_TYPE_IDS.water, TILE_TYPE_IDS.lava]);
+    });
+
+    it('every tile-keyed table in the model names its ids by the table\'s own name', () => {
+        for (const t of Object.keys(TILE_TYPE_SEMANTICS).map(Number)) expect(NAME_OF.has(t), String(t)).toBe(true);
+        for (const [name, t] of Object.entries(HAZARD_STATES)) expect(TILE_TYPE_IDS[name], `HAZARD_STATES.${name}`).toBe(t);
+        for (const [t, name] of Object.entries(DESTROYING_TILE_TYPES)) expect(TILE_TYPE_IDS[name], `DESTROYING_TILE_TYPES[${t}]`).toBe(Number(t));
+        for (const [name, t] of Object.entries(ENEMY_TERRAIN_DESTROYS)) expect(TILE_TYPE_IDS[name], `ENEMY_TERRAIN_DESTROYS.${name}`).toBe(t);
+        for (const [name, t] of Object.entries(ICE_TURRET.fatalTiles)) expect(TILE_TYPE_IDS[name], `ICE_TURRET.fatalTiles.${name}`).toBe(t);
+        for (const [t, name] of Object.entries(SPINNER.terrain)) expect(TILE_TYPE_IDS[name], `SPINNER.terrain[${t}]`).toBe(Number(t));
+        expect(FINAL_BOSS.lavaT).toBe(TILE_TYPE_IDS.lava);
+        expect(ENEMY_CLASSES.bulb.navMeshEdit.becomes).toBe(TILE_TYPE_IDS.lava);
     });
 });

@@ -7,8 +7,8 @@ into the game, and the game config's teleport block powers the
 region/location teleport UI.
 
 This is the direct client layer (Seedling Stage 1) — distinct from
-`flashSubstrate`, the procgen-substrate lineage. Both stay; see
-`NewDocs/plans/seedling-swfrecomp-task-split.md`.
+`flashSubstrate`, the procgen-substrate lineage. Both stay (the
+SWFRecomp task-split plan's decision).
 
 ## Two transports
 
@@ -28,13 +28,17 @@ inverted plumbing).
 
 ## Wiring
 
-A world's preset `rules.json` carries a `flash_panel` section:
+A world's preset `rules.json` carries a `flash_panel` section, keyed by player
+slot (rules F2: the wiring is the slot's, and the panel reads the LOADED slot's
+block; a document-level block is refused by the loader):
 
 ```json
 "flash_panel": {
-  "config": "seedling.json",
-  "swf": "seedling_injected.swf",
-  "wasm": "seedling_bot_ap_p4d/game.html"
+  "1": {
+    "config": "seedling.json",
+    "swf": "seedling_injected.swf",
+    "wasm": "seedling_bot_ap_p4g/game.html"
+  }
 }
 ```
 
@@ -43,13 +47,46 @@ Either transport key may be omitted. `componentState` overrides
 (`configPath`/`swfPath`/`wasmPath`) win over rules.json.
 
 Transport choice: `moduleSettings.flashPanel.runtime` — `auto` (default:
-wasm when a `wasm` page is wired, real Flash otherwise), `flash`, `wasm`.
+wasm when a `wasm` page is wired, real Flash otherwise), `flash`, `wasm`, or
+`js` (Seedling only: the JavaScript model's page, `seedlingDemo/jsRuntime.html`,
+generated rooms only — see `docs/json/developer/procgen/flash.md` § The JS
+runtime). Changing it re-initializes the panel.
 
-Note: preset rules.json files are generated artifacts — the `flash_panel`
-section is a hand-added block (on the seed-1 seedling preset and
-robotkitty_tilemap) that a regeneration would drop; re-add it after
-regenerating. The `seedling_atlas` preset is the exception: its block is
-**compiled** by `regionAtlasCompiler`, so regenerating it preserves the wiring.
+Playback Bot solver mode: `moduleSettings.flashPanel.seedlingSolverWalk`
+(default off) — on the `js` runtime, the bot's walk in a real Seedling room
+asks the real solver for the room's plan first (the solve pauses the page while
+it plans). See `docs/json/developer/procgen/flash.md` § The solver mode.
+
+Note: preset rules.json files are generated artifacts. Every Seedling
+`flash_panel` block is now PRODUCED; only `robotkitty_tilemap`'s is still typed
+by hand. No Robot Wants Kitty world exists in this repo (nor in flash-ap-api), so
+nothing regenerates that preset and its block cannot be produced. Keep it as is.
+
+✅ **THE SEED-1 `seedling` PRESET'S BLOCK IS PRODUCED (2026-10-15,
+rules-produced-blocks).** It used to be PROVISIONAL (⚖ user, 2026-08-30: "the
+PRODUCING side declares this block"), because `Generate.py` dropped it. Now a
+fork-owned exporter handler (`exporter/games/unofficial/seedling.py`) writes it
+for the unmodified upstream world `worlds/seedling`, and a plain regeneration
+reproduces the preset. The block sits after `starting_items`, the exporter's
+key slot, not where it was once typed.
+
+✅ **`seedling_playthrough` HAS A PRODUCER (2026-10-14, rules-playthrough-blocks).**
+Its seed-1 export is no longer hand-kept. `make-seedling-playthrough-rules` compiles
+`AP_1` with the block, `world_generator` carries the slot's `flash_panel` and
+`region_atlas` into the package (`worlds/seedling_playthrough/_worldgen_flash_panel.json`,
+`_worldgen_region_atlas.json`), and the export handler re-injects them. So every
+`Generate.py` seed of that world carries the wiring, and a regeneration keeps it.
+`seedlingPlaythroughExportLoad.test.js` fails if the export loses a block. Its
+package copy is checked like every other copy (below).
+
+⛓ **ONE SOURCE: `procgenPipeline/flashPanelWiring.json`.** Two producers read it:
+`regionAtlasCompiler.js` (`FLASH_PANEL_WIRING`, every JS-compiled Seedling preset)
+and the exporter's Seedling handler (the seed-1 `seedling` preset).
+`world_generator` only CARRIES a source's block through the Python round trip. A
+build bump edits the JSON file and regenerates through the producers.
+`scripts/procgen/check-worldgen-package-sidecars.mjs` fails, naming each copy, on
+any committed copy that was not moved: a preset block or a package's
+`_worldgen_flash_panel.json` whose `config` is `seedling.json`.
 
 The module is enabled in the default module config (as of the region-atlas
 Phase-4 work) as well as in `modules-flash.json`. It stays idle — status "no
@@ -76,6 +113,28 @@ position/level reports this consumer needs).
 
 Architecture, traps and the ruling history: `docs/json/developer/procgen/flash.md`
 and `CC/docs/plans/region-atlas-plan.md`.
+
+### The reset's boot position — and why its `source` row exists
+
+`seedlingRandomizerWiring`'s reset prefers **`SeedlingRegionBinding.lastSpawn` /
+`lastLevel`**: `Main.playerPositionX/Y` and `level`, the constructor's OWN
+arguments, which the binding already consumes off every declared report
+(`seedlingRegionBinding.js:333-334`). Preferring them takes the half-tile
+correction off the happy path entirely, and `lastLevel` is what ARMS the
+wrong-room guard. ⛔ **Read, never written** — this wiring does not touch the
+binding's state, so the dependency is one-directional and a parked binding
+cannot be corrupted by a reset.
+
+⚠ **THE FALLBACK IS SILENT, WHICH IS WHY THE `source` ROW IS NOT DECORATION.**
+When the binding has seen nothing — it drops every report while PARKED, and a
+preset with no sidecars may never have gone active — the position is derived
+from the ROSTER instead, less the map document's own `tile_size / 2`. That is
+correct arithmetic on an entity position rather than the argument that produced
+it, and downstream the two answers are indistinguishable: same shape, same
+fields, no error. So the reset reports **which one answered** —
+*"the binding's last declared playerPosition"* or *"the roster, less the map's
+half-tile (N)"* — and that row is the only thing standing between a guard armed
+off a declared level and a guard armed off a computation nobody checked.
 
 ## Wasm artifacts — the `seedling-wasm` submodule
 
@@ -107,7 +166,7 @@ never existed in this repo).
 ⛔ **A build's payload filename is not always its directory name.**
 `seedling_bot_ap_phase3/` carries `seedling_bot_ap.{js,wasm}` — the directory
 was renamed, the build was not. The submodule's `builds.json` `js`/`wasm`
-fields are the authority. (`verify-seedling-bot-differential.mjs` already knew
+fields are the authority. (`check-seedling-bot-differential.mjs` already knew
 this; it keeps a separate `PAGE_BASE` for exactly that reason.)
 
 ### Build capabilities — the BUILD-SIDE half of feature detection
@@ -138,57 +197,88 @@ declares a `capabilities` array.
 `apitem` is the only capability so far: the build carries `Pickups/APItem.as`
 and the `<apitem>` line in `Game.as`'s XML loop, so a delivered level set's AP
 placement becomes a real pickup instead of an element the XML loop ignores.
-`seedlingRandomizerEligibility.js` is the whole predicate — four facts, and it
-names the first one that is false (plan §17.1, §17.5).
+`seedlingRandomizerEligibility.js` is the whole predicate — six checks, and it
+names the first one that is false (plan §17.1, §17.5). Two of them DIVERT rather
+than gate: `generated` (seedling generated G2 — a world of generated rooms, on the
+`generated` arm) and `atlas` (G7 — real rooms the goal ledger cannot name, bound
+where they stand on the `atlas` arm, `loadSeedlingAtlas`; decided by the ledger's
+resolved count, so the vanilla worlds keep the vanilla arm).
+
+⛓ **R9 slice P4E (2026-09-27, ⚖ 72 (a′)) adds two, on `seedling_bot_ap_p4e`**
+— built as the CANDIDATE beside p4d, and **THE DEFAULT since R9 slice DEF**
+(⚖ user, 2026-09-27; licence: the CI full tier on p4e, run 36350758799, 154
+tapes 3745/0/46). Both consumers below therefore run in PRODUCTION now: the
+director HOLDS every window with a successor, and the atlas arm ALLOCATES tags.
+p4d, which declares neither, stays pinned as their CONTROL (the table below):
+
+- **`hold`** — hold-after-latch. A tape_version 12 `hold: true` freezes the
+  room at the tape's seam latch — no `super.update()`, no `Music.update()`, so
+  no body steps and `Game.time` stands — until the next `botStart` (or
+  `botReset`/`botLoadLevels`; never `botLoadTape`). `botStatus.held` reports
+  it. The consumer is `seedlingDemo/watchWasm.shipToWasm`: a sequence reads
+  the build's entry (`holdCapabilityOf`) and stamps `hold` on every window
+  that HAS a successor (`tapeFormat.holdingWindowTape`), so a continuation's
+  tick 0 is the latch frame plus zero room updates however long the page
+  takes between windows. `?wasm=<build>` picks the build a ship drives
+  (`wasmPageFor`); a build without `hold` refuses tape_version 12 by name.
+- **`tag`** — `bosskey`, `totempart` and `seed` take an OPTIONAL `@tag`
+  (`Game.optionalTag`: absent is -1, never `int("") = 0`) and collection writes
+  `Game.setPersistence(tag, false)` — the `pendingCheck` choke point. The
+  consumer is the atlas arm (`seedlingRandomizerWiring.loadSeedlingAtlas`): on
+  a `tag` build the check table ALLOCATES a tag for such a location
+  (`procgenSeedling.placementTagId`, the one allocator) instead of refusing it,
+  and the arm delivers the vanilla set with those tags written
+  (`apPlacementRewriter.retagRecordSet`) — no retag, no delivery, as before.
 
 ### The pin policy
 
 > **A build is in the submodule iff a TRACKED file of this repo names it.**
 
-**ONE qualifies today**, and the number is the gate's, not this table's — run
+The number that qualify is the gate's, not this table's — run
 `node scripts/procgen/check-seedling-wasm-pins.mjs` and it prints the count off
 four independent views.
 
 | build | named by |
 |---|---|
-| `seedling_bot_ap_p4c` | **every remaining default**: `seedlingDemo/watchWasm.js` (`WASM_PAGE`) and `watchEditor.js`, `procgenPipeline/regionAtlasCompiler.js`, `check-seedling-wasm-pages.mjs`'s `BUILD` literal, the `SEEDLING_PAGE` **default** of `verify-seedling-bot-differential.mjs`, of `check-seedling-{generated-set,save-stamp,vanilla-manifest}.mjs`, of `probe-seedling-level-set-transport.mjs` and of ~35 more `scripts/procgen/{probe,plan,solve,run,derive,rerecord}-seedling-*.mjs`, three verify rows, and the two TESTS that assert the name (`watchWasm.test.js`, `regionAtlasCompiler.test.js`). ⛓ **NOT the three seedling presets any more** — slice P1 moved their `flash_panel.wasm` to p4d. **54 tracked files, 75 lines** (59 / 85 counting `.md`) — RE-MEASURED 2026-08-29 with `git grep -ln <name> -- ':!*.md'` and `git grep -n`, never typed. ⚠ The row said *53 / 69* for two slices and neither number was reproducible by the command beside them: at `f5d7b43fc`, before P1 moved anything, it was **57 / 78**. Say which POPULATION a count is over — `.md` included or not is a 2-file, 7-line difference here |
-| `seedling_bot_ap_p4d` | **the three seedling presets' `flash_panel.wasm`** (moved here by slice P1, because the panel's randomizer wiring detects eligibility from a build's own `capabilities` and p4c declares none), and `verify-seedling-ap-placement.mjs`'s M1 rows. **6 tracked files, 6 lines** (`:!*.md`), 2026-08-29. ⛓ The ONLY build declaring `apitem` |
-| `seedling_bot_ap_p4b` | ⛔ **nothing names it as a DEFAULT any more, and this table cell is the only thing holding its pin: `wasm/seedling_bot_ap_p4b/game.html`.** That path is written here DELIBERATELY, and saying so is the point — see below. ⛓ **R9 slice 12h: it is no longer a mere placeholder — p4b is the ONLY tracked build WITHOUT the `arm` capability, and two live corrections key on its absence** |
+| `seedling_bot_ap_p4h` | **EVERY DEFAULT, since P2** (⚖ user-approved: "I approve moving the pointer and making it the default"; the p4g → p4h default move, 2026-11-29). p4g's AS3 plus the deterministic L57/L112 boss draws, AP chests (`Pickups/APChest`, Solid, open from below), tape v13 `secondaries`, `botActivators` and the checkpoint readout (PeerInfinity/Seedling `p4h-as3` @ `169247c`), on SWFRecomp-CC `746c394` (the SharedObject host hook, `sosave`). First pinned as a `candidate` by slice seedling-p4h-beside (2026-11-22). |
+| `seedling_bot_ap_p4g` | **THE CONTROL for the six p4h words, since P2** (`role: control`; ⛔ a default move is not a retirement) — and the build the JS runtime models (jsRuntimeCore pins `P4G_CAPABILITIES`). **Every default from the wasm rebuild R2** (⚖ user-approved, 2026-10-19 — "Runtime + all queued items"; the p4f → p4g default move) until P2. p4f's AS3 plus the R4 boss reports (PeerInfinity/Seedling `r4-boss-report` @ `ccdf189`: all seven bosses report locations; the Witch's dark sword and the Bob Boss's Fire are REPORTED and the host grants them; the Totem of Lacste waits for all five totem parts), on SWFRecomp-CC `344c85a16` (the frame-leak fix, the AudioWorklet output, master's graphical and AVM2 changes). Capabilities `[arm, apitem, hold, tag, freeze, sincebegin, bossreport]`. Named by every `SEEDLING_PAGE` default, `watchWasm.WASM_PAGE`, `flashPanelWiring.json` (the seedling wiring) and every Seedling preset's `flash_panel.wasm`. ⛓ `seedling_bot_ap_p4f`, the default from the seedling-wasm-leak L4 rebuild (2026-10-03/04) until this move, is RETIRED (the D2 precedent): nothing drives a granting-boss build, and p4d already covers the absent-capability arms. |
+| `seedling_bot_ap_p4d` | **THE CONTROL for `hold` and `tag`, since R9 slice DEF** (2026-09-27 — `role: control`; every default from EDITOR INTEGRATION slice P2, 2026-08-30, until then). ⛔ **A DEFAULT MOVE IS NOT A RETIREMENT.** p4d is the only tracked bot build declaring NEITHER capability p4e added (`capabilities: ["arm","apitem"]`), so it is the negative arm for both absent-capability branches: the director NOT holding (`watchWasm.holdCapabilityOf` → no stamp; tape_version 12 refused by name) and the atlas arm's untagged refusal / a tagged set firing no check. **What holds its pin — ONE line of code:** `check-seedling-ap-placement.mjs`'s `CONTROL_PAGE_NAME`, the C4 `c4-p4d` arm (the TAGGED vanilla set on a build without `tag`: no `pendingCheck`), declared in `check-seedling-wasm-pins.mjs`'s `CAPABILITY_CONTROLS` and gated by **pins row (j)**, which is keyed on the CAPABILITY, not the name (P2's §17.6.3 finding): it reds if that literal names the default, a build declaring `tag`, or an unpinned build — and row (i) holds `role: control` true as a strict capability subset of the default's. The `hold` control is reached by OVERRIDE (`SEEDLING_PAGE=seedling_bot_ap_p4d` on the ship gate or `probe-seedling-hold.mjs`, `watch.html?wasm=seedling_bot_ap_p4d`), which is not a pin. The rest are INCIDENTAL: unit-test fixtures that describe p4d as it is (`[arm, apitem]`, and `buildNameFromWasmPath`'s parse cases) and as-built prose. ⛔ **Whoever retires p4d MOVES the control** to another pinned build declaring no `tag` (and the override to one declaring no `hold`) — row (j) allows that and nothing less. **17 tracked files, 30 lines** (`:!*.md`); 20 / 36 counting `.md`, measured on the same tree — of which ONE line is load-bearing (the control), and ZERO are defaults. It was 71 / 99 (74 / 105) at `709046d049`, before the move. |
 
-⛔⛔ **p4b's PIN IS HELD BY ONE LINE OF PROSE, ON PURPOSE, AND IT IS THE ONLY
-MANUFACTURED REFERENCE IN THIS REPOSITORY.** When slice 12g′ flipped the
-defaults it expected p4b to stay pinned "for free" through the two lines of
-`docs/json/developer/procgen/seedling-bot.md` that record which build §43's
-and §45's measurements ran against. **Measured: the gate does not see them.**
-Its reference scan reads five SPELLINGS — a `wasm/<name>/` path, a quoted
-`PAGE_NAME`, a `SEEDLING_PAGE` default, a preset's `flash_panel.wasm`, and
-split literals — and backticked prose is none of them. So the choice was to
-retire p4b immediately or to write a path the gate can see. The path above is
-that second choice, taken with its cost named: **~34 MB of tracked artifact
-held by one table cell.**
+⛓⛓⛓ **p4b AND p4c RETIRED ON 2026-09-12 (SEEDLING HEADLESS WEBGPU slice R2),
+AND THE CONTROLS WENT WITH THEM — ⚖ ruled by the user.** Until that day two
+builds were pinned as NEGATIVE CONTROLS rather than by use: `p4b` (no `arm`)
+for the two dead-frame corrections `check-seedling-wasm-ship.mjs` CLAIM 6 and
+`r5Acceptance.js`'s `preSwapCorrection`, held by a deliberate path in this
+table and gated by pins row (g); and `p4c` (no `apitem`) for
+`check-seedling-ap-placement.mjs`'s H7 ABSENT/PRESENT pair and P1-e's
+`panel-control-p4c` arm, held by that file's `SEEDLING_PAGE` default and gated
+by row (f). The ruling: *"I'm not aware of any reason to care whether the code
+behaves correctly with the old wasm builds. I think it just needs to behave
+correctly with the new build."* → *"Yes, let's add the retirement slice to the
+plan. And let's still keep seedling_original."*
 
-⛔⛔⛔ **THE SCHEDULED RETIREMENT IS CANCELLED, AND THE REASON IS MEASURED.**
-This cell used to read *"RETIRE IT AT SLICE 12h's CLOSE"*. Slice 12h looked and
-found that **p4b is the ONLY tracked build without the `arm` capability** — the
-whitelist admits exactly two directories, `p4b` and `p4c`, so on a fresh
-checkout there is no third build to stand in for it. Two live corrections are
-keyed on that capability's ABSENCE and are therefore proved only by p4b:
+⇒ the host supports ONE bot build — the manifest's `default`, p4d — plus the
+`demo`, `seedling_original`, which is not a test control. Each absent-capability
+branch was proved DEAD on the shipped build by a mutant before it was deleted,
+the two corrections were folded to p4d's value (the dead-frame constants
+re-measured on p4d), rows (f) and (g) and the (h2) exemption left the pins gate,
+and `check-seedling-ap-placement.mjs` now asks its question of the build that
+ships: the rewritten AP tile holds an `APItem`. ⛔ **The cost, stated once:** a
+host regression in an absent-capability branch is undetectable from here on —
+by design, because no shipped build reaches one. The as-built is
+the headless arc's plan §10.
 
-- `check-seedling-wasm-ship.mjs`'s CLAIM 6 — `armsAfterSwap ? 0 :
-  BOOT_PRESWAP_FRAMES` (R9 12g′, `12934b870`);
-- `r5Acceptance.js`'s `preSwapCorrection` — the six R5 dead-frame rows the
-  first `--tier=full` run since the flip caught (R9 12h).
+⛓⛓ **ONE BUILD LATER, A CONTROL AGAIN (R9 slice DEF, 2026-09-27).** When p4e
+became the default, p4d was NOT retired: it is the negative arm for `hold` and
+`tag`, which the host now reads in production. So the paragraph above holds for
+p4b and p4c and no longer for the host as a whole — it supports the default
+(p4e), ONE control (p4d, `role: control`, pinned by the one line pins row (j)
+gates) and the demo. The absent-capability branches for `hold`/`tag` stay LIVE
+and are driven on p4d; retiring p4d is a separate ruling, and it moves the
+control rather than deleting it.
 
-A capability-keyed correction is proved only by the arm that LACKS the
-capability. Retiring p4b would delete the negative control for both of them on
-the same day the second one was written, and would also make 12g′'s own
-discriminator — *"p4b refused at arm frame 31 and p4c passed at arm frame 31"* —
-unreproducible. **So p4b stays pinned, and its ~34 MB is no longer the price of
-a placeholder: it is the price of a control.**
-
-⇒ The pin retires when the LAST consumer of `arm == null` does, not on a date.
-⚠ Do not "tidy" the path out of this cell: the gate will red on the next commit,
-correctly, saying p4b is tracked and unnamed.
+The history below is kept as history: every "p4b" and "p4c" in it is a reading
+taken ON those builds while they were pinned.
 
 ⛓ **p4b → p4c ON 2026-08-26 (R9 slice 12g′, ⚖ ruling 58's (F)).** One
 behavioural difference and it is an ARM TIME, not a game rule: `botStart` used
@@ -215,7 +305,7 @@ paths named. `seedling_bot_ap_p4b`'s bridge surface is a strict superset of
 its verbs (`botForgeSaveStamp`, `botLevelSet`, `botLoadLevels` on top of the
 eight), so the question was only whether it is the same GAME — and the gate
 that pinned the old build answered it: the R8 tape sweep
-(`verify-seedling-bot-differential.mjs --win --only=<the 20 r8-* tapes>`,
+(`check-seedling-bot-differential.mjs --win --only=<the 20 r8-* tapes>`,
 comparing against `seedling_bot_ap`'s **own** oracle recordings) read
 **534 PASS / 0 FAIL / 67 SKIP, ALL CHECKS PASSED** on both builds, run back
 to back with nothing edited in between. All 602 check lines agree in order and
@@ -253,7 +343,7 @@ manifest entry, once nothing tracked here names it. Either way
 Builds come from SWFRecomp-CC (`docs2/examples/avm2/<name>/`); the regeneration
 steps (inject → build → deploy) live in the SWFRecomp avm2 suite's
 `CURRENT_STATUS.md`, and the concrete one-shot recipe for the bot build is in
-`NewDocs/plans/seedling-bot-r9-kickoff.md` §19.11.
+the R9 kickoff §19.11.
 
 ⛔ **A REBUILD ON A CHANGED TOOLCHAIN NEEDS A CONTROL BUILD FIRST** (R9 slice 9b,
 2026-08-22). `build_wasm_avm2.sh`'s `.o` cache keys on MTIME, mxmlc is not
@@ -270,7 +360,7 @@ stale cache links fine and kills the renderer on boot.)
 Headless note: the wasm page needs WebGPU, which comes up headless on
 `--enable-unsafe-webgpu --ignore-gpu-blocklist --enable-unsafe-swiftshader
 --use-angle=swiftshader` at software-rendering speed —
-`scripts/procgen/verify-seedling-wasm-bridge.mjs` uses exactly those flags. It
+`scripts/procgen/check-seedling-wasm-bridge.mjs` uses exactly those flags. It
 now SKIPs only when the submodule is not checked out. Under WSLg, Chrome floods
 `Invalid Texture "bitmap_tex"` WebGPU errors (adapter texture-array cap vs
 Seedling's 284 bitmaps) — cosmetic, absent on real GPUs. There is no

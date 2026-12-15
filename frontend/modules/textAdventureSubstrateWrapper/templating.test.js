@@ -24,6 +24,9 @@ import {
     customLocationAlreadyCheckedMessage,
     customExitMoveMessage,
     customExitInaccessibleMessage,
+    composeProse,
+    exitLabel,
+    thingLines,
 } from './templating.js';
 
 describe('processMessageTemplate', () => {
@@ -182,5 +185,78 @@ describe('custom*Message lookup helpers', () => {
             expect(customLocationCheckMessage(d, 'X', {})).toBeNull();
             expect(customExitMoveMessage(d, 'X', {})).toBeNull();
         }
+    });
+});
+
+/**
+ * ⛓ CONCEPT LIBRARY T2, D2 — **THE RESOLUTION ORDER**: the region's payload
+ * `prose` → the per-game file → null (the bridge's generic line), per message,
+ * for an exit's `inaccessibleMessage` and a location's `checkMessage`.
+ */
+describe('composeProse — payload prose, then the per-game file, then the generic line', () => {
+    const FILE = Object.freeze({
+        regions: { Hall: { enterMessage: 'FILE enter {regionName}' } },
+        exits: { North: { inaccessibleMessage: 'FILE blocked {destinationRegion}', moveMessage: 'FILE move' } },
+        locations: { 'Hall Chest': { checkMessage: 'FILE check {item}' } },
+    });
+    const PROSE = Object.freeze({
+        exits: { North: { inaccessibleMessage: 'PAYLOAD blocked {destinationRegion}' } },
+        locations: { 'Hall Chest': { checkMessage: 'PAYLOAD check {item}' } },
+    });
+
+    it('payload prose WINS over the file prose', () => {
+        const doc = composeProse(FILE, 'Hall', PROSE);
+        expect(customExitInaccessibleMessage(doc, 'North', { destinationRegion: 'Tower' }))
+            .toBe('PAYLOAD blocked Tower');
+        expect(customLocationCheckMessage(doc, 'Hall Chest', { item: 'Sword' })).toBe('PAYLOAD check Sword');
+    });
+
+    it('a message the payload does not say FALLS THROUGH to the file (per message, not per record)', () => {
+        const doc = composeProse(FILE, 'Hall', { exits: { North: { moveMessage: 'PAYLOAD move' } }, locations: {} });
+        expect(customExitInaccessibleMessage(doc, 'North', { destinationRegion: 'Tower' })).toBe('FILE blocked Tower');
+        expect(customExitMoveMessage(doc, 'North')).toBe('PAYLOAD move');
+        expect(customLocationCheckMessage(doc, 'Hall Chest', { item: 'Sword' })).toBe('FILE check Sword');
+        expect(customRegionEnterMessage(doc, 'Hall')).toBe('FILE enter Hall');
+        expect(composeProse(FILE, 'Hall', undefined)).toBe(FILE);
+    });
+
+    it('absent BOTH, every helper returns null — the bridge prints its generic line', () => {
+        for (const doc of [composeProse(null, 'Hall', null), composeProse({}, 'Hall', { exits: {}, locations: {} })]) {
+            expect(customExitInaccessibleMessage(doc, 'North', { destinationRegion: 'Tower' })).toBeNull();
+            expect(customLocationCheckMessage(doc, 'Hall Chest', { item: 'Sword' })).toBeNull();
+        }
+        // payload prose with no file at all still resolves
+        expect(customExitInaccessibleMessage(composeProse(null, 'Hall', PROSE), 'North', { destinationRegion: 'T' }))
+            .toBe('PAYLOAD blocked T');
+    });
+
+    it("keys the payload's exits by the engine's exit name, carries `enterMessage`, and mutates neither input", () => {
+        const file = structuredClone(FILE);
+        const prose = { enterMessage: 'PAYLOAD enter {regionName}', exits: { exit_0: { moveMessage: 'P move' } } };
+        const doc = composeProse(file, 'Hall', prose, (id) => (id === 'exit_0' ? 'North' : id));
+        expect(customExitMoveMessage(doc, 'North')).toBe('P move');
+        expect(customExitInaccessibleMessage(doc, 'North', { destinationRegion: 'X' })).toBe('FILE blocked X');
+        expect(customRegionEnterMessage(doc, 'Hall')).toBe('PAYLOAD enter Hall');
+        expect(file).toEqual(FILE);
+        expect(prose.exits).toEqual({ exit_0: { moveMessage: 'P move' } });
+    });
+});
+
+// ⛓ CONTENT SETS S1
+describe('S1 exitLabel / thingLines', () => {
+    it('an exit is labelled by the target it is handed (a place name, else the region id)', () => {
+        expect(exitLabel('exit', 'The Stopover')).toBe('exit (to The Stopover)');
+        expect(exitLabel('exit', 'region_2_3')).toBe('exit (to region_2_3)');
+    });
+    it('a character: description, its line, its information', () => {
+        expect(thingLines({
+            kind: 'character', name: 'A <b>', description: 'Desc.', says: 'Hi.',
+            info: { concept: 'p:info/x', name: 'Note & co', body: 'Body.' },
+        })).toEqual(['Desc.', 'A &lt;b&gt; says: Hi.', 'Note &amp; co: Body.']);
+    });
+    it('an object says nothing of its own; information alone shows only itself; an empty thing is named', () => {
+        expect(thingLines({ kind: 'object', name: 'Ledger', description: 'A ledger.' })).toEqual(['A ledger.']);
+        expect(thingLines({ kind: 'info', name: 'Rule', description: 'ignored', info: { name: 'Rule', body: 'B.' } })).toEqual(['Rule: B.']);
+        expect(thingLines({ kind: 'object', name: 'Ledger' })).toEqual(['You see Ledger.']);
     });
 });

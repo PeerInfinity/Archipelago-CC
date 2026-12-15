@@ -1,9 +1,9 @@
 /**
  * seedlingDemo/playthroughWalk — THE CHAIN, as data. R7 slice 2.
  *
- * Brief: `NewDocs/plans/seedling-bot-r7-opus-kickoff.md` §3.1 (the segment,
+ * Brief: the R7 kickoff §3.1 (the segment,
  * defined), §3.2 (the seam), §4 slice 2. Precedent: `r1Walk.js`'s six
- * ENDS-MEET segments (`docs/json/developer/procgen/seedling-bot.md`, "The
+ * ENDS-MEET segments (`docs/json/developer/procgen/seedling-bot-log.md`, "The
  * six segments, and why ENDS-MEET is the load-bearing part").
  *
  * ── WHAT R1 PROVED, AND WHAT THIS UPGRADES ────────────────────────────
@@ -199,7 +199,7 @@ export const L5_ARROW_BAIT = Object.freeze({
         arm: 'bait',
         controls: Object.freeze(['off — HOLDS: nothing pressed, nothing armed',
             'stand — HOLDS: the third bob parks in the one column no trap covers']),
-        record: 'NewDocs/plans/seedling-bot-r7-opus-kickoff.md §15.3',
+        record: 'docs/json/developer/procgen/seedling-bot-log.md § "R7: the honest playthrough, as built" (the R7 kickoff §15.3)',
     }),
     /** ⚠ BOOT-FORM (the `Game` ctor adds a half-tile), asserted against the
      *  preceding legs' own final arrival. */
@@ -340,7 +340,7 @@ export const L6_BOB_DROWN = Object.freeze({
             'south — HOLDS: one row down, the same bob\'s line crosses row 2 WEST of '
                 + 'the water and it lives',
         ]),
-        record: 'NewDocs/plans/seedling-bot-r7-opus-kickoff.md §19',
+        record: 'docs/json/developer/procgen/seedling-bot-log.md § "R7: the honest playthrough, as built" (the R7 kickoff §19)',
     }),
     /** BOOT-FORM: `teleporter@48,112` in L5 declares `playerx 32, playery 16`. */
     startsAt: Object.freeze({ level: 6, x: 32, y: 16 }),
@@ -442,7 +442,7 @@ export const L8_ARROWS_SANDTRAP_1 = Object.freeze({
             'block-onto-button — ⛔ REFUTES §18.6\'s first move: the planner\'s settle '
                 + 'wait stands the player in the lane and the GAME charges `hits 1`',
         ]),
-        record: 'NewDocs/plans/seedling-bot-r7-opus-kickoff.md §20',
+        record: 'docs/json/developer/procgen/seedling-bot-log.md § "R7: the honest playthrough, as built" (the R7 kickoff §20)',
     }),
     /**
      * ⛔ BOOT-FORM, AND IT IS A FLOAT BECAUSE IT IS A MEASUREMENT. The two
@@ -522,7 +522,7 @@ export const L8_ARROWS_SANDTRAP_2 = Object.freeze({
                 + 'and leave {8,1} SET, which is what makes the sink load-bearing',
             'kill1-short — HOLDS: a 40-tick hold clears nothing at all',
         ]),
-        record: 'NewDocs/plans/seedling-bot-r7-opus-kickoff.md §20',
+        record: 'docs/json/developer/procgen/seedling-bot-log.md § "R7: the honest playthrough, as built" (the R7 kickoff §20)',
     }),
     /** BOOT-FORM, where the sink leg leaves the player — a float, for the
      *  reason `L8_ARROWS_SANDTRAP_1.startsAt` gives. Tile (7,7). */
@@ -909,7 +909,7 @@ const CHAIN_DECLARATIONS = Object.freeze([
      * fought the row-1 sandtrap and died twice, and the census-on model
      * reproduced that whole disaster digit for digit. The withdrawn pair is
      * still banked as a free oracle in
-     * `NewDocs/plans/r8-slice2-l6-blind-probe/`.
+     * R8's untracked planning record.
      *
      * ⛔ THE ROW THAT REPLACES IT IS A DIFFERENT WALK, not a re-record. It
      * is authored by a census-ON solver whose ladder REFUSES the blind
@@ -937,13 +937,18 @@ const CHAIN_DECLARATIONS = Object.freeze([
      * refused when absent — and the match is TWO-SIDED, so a provenance no
      * tape carries reds exactly as loudly as a clear no provenance names.
      *
-     *   `{5,0}`@427  MODEL-sourced. `chaserKillLockOpens` computes the
-     *                removal at 326 and `activators.opensOnTick` is 101; the
-     *                finding re-adds them rather than trusting the sum.
+     *   `{5,0}`@301  MODEL-sourced. `chaserKillLockOpens` computes the
+     *                removal (the last body leaves the world) at 201 and
+     *                `activators.opensOnTick` is 101, which a declared v9 row
+     *                spells 100; the finding re-adds them rather than trusting
+     *                the sum. ⛓ Fidelity F1/F1b witnessed the tick on the game
+     *                (`f1-l5-lock-removal`), and F1c re-recorded the window.
      *   `{8,0}`@246  GAME-sourced, and a BOUNDARY MEASURED ON BOTH SIDES: a
      *   `{8,1}`@645  246-tick truncation of this walk carries the tag and a
      *                245-tick one does not (645/644 likewise). A one-sided
      *                reading measures "cleared by now", which is a band.
+     *                ⛓ RETIRED at fidelity F5: the model computes the death
+     *                (F4), and the re-solve declares neither row.
      *
      * ⛔ AND `r8-battery-5` IS THE ROW SLICE 4 COULD NOT ADD. Its first walk
      * was REFUTED by the game (§13.1) and banked rather than committed; this
@@ -961,40 +966,27 @@ const CHAIN_DECLARATIONS = Object.freeze([
             clears: Object.freeze([Object.freeze({
                 level: 5, tag: 0, source: 'model',
                 evidence: Object.freeze({
-                    removedAt: 326,
-                    fade: 101,
-                    why: '`chaserKillLockOpens`\'s removal (the third bob dies to the '
-                        + 'ceiling and `Game.totalEnemies()` reaches zero) plus '
-                        + '`activators.opensOnTick(RESPONDERS.lock.fade)`',
+                    removedAt: 201,
+                    fade: 100,
+                    why: '`chaserKillLockOpens`\'s removal (the last bob leaves the world '
+                        + 'and `Game.totalEnemies()` reaches zero) plus '
+                        + '`activators.opensOnTick(RESPONDERS.lock.fade)` in the v9 `at` '
+                        + 'spelling (`opensOnTick − 1`)',
                 }),
             })]),
         }),
         Object.freeze({ seg: 6, earns: [] }),
-        Object.freeze({
-            seg: 8,
-            earns: [],
-            clears: Object.freeze([
-                Object.freeze({
-                    level: 8, tag: 0, source: 'game',
-                    evidence: Object.freeze({
-                        carriesAt: 246,
-                        absentAt: 245,
-                        why: 'the GAME\'s own `persistence_cleared`, by truncation — '
-                            + '§11.4 REFUSES to compute a static `"Enemy"` body\'s arrow '
-                            + 'death, so the model may not substitute here',
-                    }),
-                }),
-                Object.freeze({
-                    level: 8, tag: 1, source: 'game',
-                    evidence: Object.freeze({
-                        carriesAt: 645,
-                        absentAt: 644,
-                        why: 'the second `SandTrap`, the same instrument — a boundary '
-                            + 'measured on both sides rather than a poll',
-                    }),
-                }),
-            ]),
-        }),
+        /**
+         * ⛓ fidelity F5: `r8-solve-8` declares NO sandtrap clear any more. F4
+         * taught the model `SandTrap`'s arrow death (`STATIC_ARROW_DEATH`,
+         * game-witnessed by `f4-l8-sandtraps`: removed and `{8,0}`/`{8,1}`
+         * written on t248/t648), so the run's own `removed()` write carries
+         * both tags, and the re-solve has no `at` row for a provenance to name.
+         * The rows that stood here (`carriesAt` 246/645, by truncation) were
+         * the §11.4 era's game-sourced substitute; the game's own removal is
+         * two/three ticks later (F4 D1).
+         */
+        Object.freeze({ seg: 8, earns: [] }),
         Object.freeze({ seg: 7, earns: [] }),
         Object.freeze({ seg: 9, earns: [] }),
         Object.freeze({ seg: 10, earns: ['sword@L10'] }),
@@ -1153,11 +1145,19 @@ const CHAIN_DECLARATIONS = Object.freeze([
         clears: Object.freeze([Object.freeze({
             level: 18, tag: 0, source: 'model',
             evidence: Object.freeze({
-                removedAt: 292,
-                fade: 101,
+                // ⛓ fidelity F5: the spinner ledger stamps the alpha-zero step (320,
+                // was 321) and the fade is spelled v9 (100, was 101) — F1c D2's fix,
+                // game-witnessed by `f1c-l18-lock-removal`; 420 (was 422).
+                // ⛓ hammer-phase A2 (`HAMMER_ESCAPE` on, ⚖ user 2026-10-07): `r8-solve-18` re-recorded
+                // 520 → 363 t; the second Spinner is removed at 205, so 305 (was 420).
+                // ⛓ hammer-phase SFF (`STRIKE_ETA_FLOOR` ON, ⚖ user 2026-10-23): `r8-solve-18` re-recorded 363 → 467 t;
+                // the second Spinner is removed at 319, so 419 (was 305).
+                removedAt: 319,
+                fade: 100,
                 why: '`spinnerKillLockOpens`\'s removal (the second Spinner body leaves '
                     + 'and `Game.totalEnemies()` reaches zero) plus '
-                    + '`activators.opensOnTick(0.01)`, the `Lock`\'s own fade — the same '
+                    + '`activators.opensOnTick(0.01)`, the `Lock`\'s own fade in the v9 '
+                    + '`at` spelling (one less) — the same '
                     + 'number `solve-seedling-r8-l18.mjs` computed for the standalone '
                     + 'tape and the re-derived headline computes again',
             }),
@@ -1223,8 +1223,28 @@ const CHAIN_DECLARATIONS = Object.freeze([
          * {0,2,3,4,5,6,7,8,9,10,11,13}; `chainGoalFindings` MEASURES both by
          * asking whether the flag went NOT-HELD to HELD between a segment's own
          * boot and its own latch, which a declaration cannot fake.
+         *
+         * ⛓ R9 slice L18b — the THIRD: `r9-solve-19` takes boss key 0 in L19
+         * (the ShieldBoss's room), the chain's first `save.keys` write, and the
+         * solver-roster differential measured it EARNED before it was declared.
+         *
+         * ⛓ SWIM U15 — the FIFTH: `r9-solve-32`'s encounter earns the Fire in L32
+         * (`fire@L32`, an encounter row: no placement witness owed).
+         *
+         * ⛓ SWIM R5, D4 — the SIXTH: the Green Key `r9-solve-29` collects in L29
+         * (`bosskey1@L29`, the game's `hasKey[1]` 0 → 1). U15 left it uncredited
+         * because a `key` row asked for a clear in its level and the vanilla
+         * `bosskey@112,64` carries no tag; a key's flip is now its own placement
+         * witness (`GOAL_PLACEMENT_WITNESS`, the reason beside it).
+         *
+         * ⛓ R7 (the combined landing: p4g + R4b's boss rows) — the SEVENTH and EIGHTH: the boss kills are
+         * locations now (`kind: 'boss'`, held once the report address is cleared), and the chain already
+         * kills two of them. `r9-solve-19`'s ShieldBoss clears {19,0} (`shieldspire@L19`) and `r9-solve-32`'s
+         * third BobBoss clears {32,3} (`times@L32`). The full tier at de1c1f49c1 MEASURED both EARNED before
+         * they were declared ("EARNED but not declared").
          */
-        earns: Object.freeze(['sword@L10', 'chest@L11']),
+        earns: Object.freeze(['sword@L10', 'chest@L11', 'bosskey0@L19', 'shieldspire@L19', 'shield@L20',
+            'bosskey1@L29', 'fire@L32', 'times@L32']),
         /**
          * ⛓⛓ THE TIMED CLEARS, WITH THE INSTRUMENT THAT MEASURED EACH — THREE
          * ROWS FOR THREE CLEARS, one per `{level,tag}@at` a SEGMENT declares.
@@ -1245,30 +1265,51 @@ const CHAIN_DECLARATIONS = Object.freeze([
             Object.freeze({
                 level: 5, tag: 0, source: 'model',
                 evidence: Object.freeze({
-                    removedAt: 326,
-                    fade: 101,
-                    why: '`chaserKillLockOpens`\'s removal (the third bob dies to the '
-                        + 'ceiling and `Game.totalEnemies()` reaches zero) plus '
-                        + '`activators.opensOnTick(RESPONDERS.lock.fade)`',
+                    removedAt: 201,
+                    fade: 100,
+                    why: '`chaserKillLockOpens`\'s removal (the last bob leaves the world '
+                        + 'and `Game.totalEnemies()` reaches zero) plus '
+                        + '`activators.opensOnTick(RESPONDERS.lock.fade)` in the v9 `at` '
+                        + 'spelling (`opensOnTick − 1`)',
                 }),
             }),
+            // ⛓ fidelity F5: L8's two `game` rows (`carriesAt` 246/645) left with
+            // `r8-solve-8`'s declarations — the run computes the sandtraps' death
+            // and writes both tags itself (F4); see `r8-battery-8` above.
+            /**
+             * ⛓ R9 SLICE L16 — L18's kill lock, the first timed clear a GROWN
+             * segment declares (`r9-solve-18`, authored through the two-pass
+             * loop). The model computes it — `r8-solve-18`'s own law, one chain
+             * over — and the recording agreed per tick (395 observations).
+             * ⛓ swim U6b re-recorded the segment headless (455 t): the second
+             * spinner now dies at 317, so the clear is at 418 — the tape's own
+             * `persistence` note, which this row must equal (half 1 and half 2
+             * of `stagedClearFindings` both red on 342 at the first full tier).
+             * ⛓ fidelity F1c re-recorded it at hammer residue 42 with the
+             * HAMMER-PHASE rung (512 t): the second spinner is removed at 351,
+             * so the clear is at 452. ⚠ F1c D2 measured that the game opens L18's
+             * lock TWO ticks before this spelling (the spinner ledger stamps one
+             * step late, and `+ 101` is the pending spelling); the walk waits out
+             * the fade at its loiter cell, so the replay does not see it.
+             * ⛓ fidelity F5 landed that fix (the ledger stamps the alpha-zero
+             * step; the arm declares the v9 spelling): removal 350 + 100 = 450,
+             * and the window re-solved to 510 t.
+             * ⛓ hammer-phase A2 (`HAMMER_ESCAPE` on, ⚖ user 2026-10-07): the window re-recorded 519 → 518 t;
+             * the second spinner is removed at 367, so the clear is at 467 (was 450).
+             * ⛓ fidelity FLIP14 (`strikeIframeLapse` ON, ⚖ user 2026-10-12): the window re-solved from `r9-solve-16`'s
+             * new latch, 518 → 440 t; the second spinner is removed at 306, so the clear is at 406 (was 467).
+             * ⛓ hammer-phase SFF (`STRIKE_ETA_FLOOR` ON, ⚖ user 2026-10-23): the window re-solved 440 → 390 t; the
+             * second spinner is removed at 255, so the clear is at 355 (was 406).
+             */
             Object.freeze({
-                level: 8, tag: 0, source: 'game',
+                level: 18, tag: 0, source: 'model',
                 evidence: Object.freeze({
-                    carriesAt: 246,
-                    absentAt: 245,
-                    why: 'the GAME\'s own `persistence_cleared`, by truncation — §11.4 '
-                        + 'REFUSES to compute a static `"Enemy"` body\'s arrow death, so '
-                        + 'the model may not substitute here',
-                }),
-            }),
-            Object.freeze({
-                level: 8, tag: 1, source: 'game',
-                evidence: Object.freeze({
-                    carriesAt: 645,
-                    absentAt: 644,
-                    why: 'the second `SandTrap`, the same instrument — a boundary '
-                        + 'measured on both sides rather than a poll',
+                    removedAt: 255,
+                    fade: 100,
+                    why: '`spinnerKillLockOpens`\'s removal (the second spinner dies to '
+                        + 'the player\'s presses and `Game.totalEnemies()` reaches zero) '
+                        + 'plus `activators.opensOnTick(0.01)` in the v9 `at` spelling '
+                        + '(`opensOnTick − 1`)',
                 }),
             }),
         ]),
@@ -1466,7 +1507,7 @@ export function playthroughTapeNames() {
  * be true HERE and false for the roster.
  *
  * The 118 committed fixtures do not end at arrivals — that convention
- * arrives with the segments — so `verify-seedling-bot-differential.mjs`
+ * arrives with the segments — so `check-seedling-bot-differential.mjs`
  * runs `seamLatchFindings(..., {requireCalm: false})` on all of them and
  * reports the invariants without requiring them. A SEGMENT claims an
  * arrival by construction, so it is required, and this is the only thing

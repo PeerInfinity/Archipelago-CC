@@ -1,7 +1,7 @@
 /**
  * procgenCore/setEditorView — **THE SET EDITOR'S DOM HALF, PINNED AND BOUND TWICE.**
  *
- * EDITOR v3 arc, slice E2b (`NewDocs/plans/seedling-editor-v3.md` §27, §28).
+ * EDITOR v3 arc, slice E2b (the EDITOR v3 plan §27, §28).
  * `mountWatchSetEditor` moved out of `seedlingDemo/watchSetEditor.js` and into
  * `setEditorView.js` as `mountSetEditor(opts)`; what stayed behind is a BINDING
  * that hands Seedling's readers, ops and sentences in. Two things are proved
@@ -38,7 +38,9 @@ import { describe, expect, it } from 'vitest';
 
 import { loadAtlasSchema, loadRulesSchema } from './jsonSchemaFiles.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
-import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { labSetIdentity } from '../seedlingDemo/watchSetIdentity.js';
+import { levelSetContentHash } from './levelSetReference.js';
 import { createLifetime } from './pageLifetime.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
@@ -50,9 +52,12 @@ import {
     createSeedlingSetAdapter, createSetSession, setRecord,
 } from '../seedlingDemo/seedlingSetAdapter.js';
 import { mountWatchSetEditor } from '../seedlingDemo/watchSetEditor.js';
-import { SET_CHANGE_WHY, mountSetEditor } from './setEditorView.js';
+import {
+    SET_CHANGE_WHY, STALE_DOOR_TITLE, STALE_REPORT_NOTE, mountSetEditor,
+} from './setEditorView.js';
 import { exitArrowShapes } from './setEditorCore.js';
-import { BUNDLE_KINDS } from '../presets/documentBundle.js';
+import { exitRuleKey } from './setOverlay.js';
+import { BUNDLE_KINDS, readBundle } from '../presets/documentBundle.js';
 import { loadJSZipNode } from '../../../scripts/procgen/loadJSZipNode.mjs';
 import {
     createMazeSetAdapter, createSetSession as createMazeSetSession,
@@ -191,6 +196,8 @@ const PANEL_IDS = Object.freeze([
     'editSetAddRoom', 'editSetDisconnect', 'editSetRuleCommit', 'editSetMarkLocation',
     'editSetReport', 'editSetGesture', 'editSetUndo', 'editRoomClose',
     'editDownloadSet', 'editDownloadRules', 'editDownloadBundle',
+    // ⛓ H4c — the reverse link, `hidden` in the HTML of both pages.
+    'editOpenApworldEditor',
 ]);
 
 /** ⛓ The ids that are `<select>` in both documents this mount is bound in. */
@@ -267,7 +274,16 @@ const generatedSet = (n = ROOMS, setId = 'set-editor-view-test') => buildLevelSe
     Array.from({ length: n }, (_, level) => emptyLevel({ level })), { setId, link: true },
 ).set;
 
-const seedlingHarness = ({ rooms = ROOMS, onSetChange = null, embeds = [] } = {}) => {
+const seedlingHarness = ({
+    rooms = ROOMS, onSetChange = null, embeds = [], apworldEditor = null, overviewMapOn = false,
+    loadZip = null, labIdentity = false,
+} = {}) => {
+    /**
+     * ⛓ lab-apworld-door-play — `labIdentity: true` mounts with the WATCH PAGE's own compile hooks
+     * (`labSetIdentity`: the stamped atlas + `region_atlas[p].level_set`), so the rules name a level set the way the
+     * real page's do. ⛔ `false` by default: every older row drives the plain compile it always did.
+     */
+    const lab = labIdentity ? labSetIdentity({ compileRegionAtlas, stampAtlasIdentity }) : null;
     const adapter = createSeedlingSetAdapter(DEPS);
     /**
      * ⛓ A ROOM SESSION STUB — the mount reads `{room, ops}` and
@@ -318,7 +334,8 @@ const seedlingHarness = ({ rooms = ROOMS, onSetChange = null, embeds = [] } = {}
         session,
         adapter,
         deps: DEPS,
-        compileRegionAtlas,
+        compileRegionAtlas: lab ? lab.compileRegionAtlas : compileRegionAtlas,
+        ...(lab ? { atlasAtDoor: lab.atlasAtDoor } : {}),
         validateRegionAtlas,
         atlasSchema: ATLAS_SCHEMA,
         drawRoomStill: (canvas, roomRecord) => {
@@ -331,6 +348,8 @@ const seedlingHarness = ({ rooms = ROOMS, onSetChange = null, embeds = [] } = {}
         say: (text, bad) => said.push({ text, bad: Boolean(bad) }),
         roomSession: () => open,
         openRoomAt: (index) => { open = openStub(index); return true; },
+        // ⛓ Seedling editor E3 — `false` unless a row asks, so every older row drives the strip it always did.
+        overviewMapOn,
         discardRoom: () => { open = null; },
         download: (name, text) => downloads.push({ name, bytes: String(text).length }),
         /**
@@ -340,12 +359,38 @@ const seedlingHarness = ({ rooms = ROOMS, onSetChange = null, embeds = [] } = {}
          * PIN is untouched by the existence of this option.
          */
         onSetChange,
+        /**
+         * ⛓ H4c — the REVERSE LINK seam. ⛔ `null` by default, which is the
+         * STANDALONE answer and `mountSetEditor`'s own default, so every row
+         * that predates this slice drives the same mount it always did.
+         */
+        apworldEditor,
+        // ⛓ lab-stale-handover — `null` by default, the mount's own default, so older rows drive the same mount.
+        loadZip,
         doc,
     });
     return {
         adapter, session, doc, said, downloads, stillCalls, ui,
         openRoom: (i) => { open = openStub(i); },
     };
+};
+
+/**
+ * ⛓ A HOST LINK STUB — the `{available, open}` seam plus what it was handed.
+ * ⛔ `state.here` is MUTABLE and `available()` reads it at call time: the claim
+ * under test is that the mount asks on every paint (a lab page installs its
+ * bridge asynchronously), and a fixed `true`/`false` could not show that.
+ */
+const hostLink = ({ here = true, accepts = true } = {}) => {
+    const state = { here, seen: [], atlases: [], levelSets: [], asked: 0 };
+    state.link = {
+        available: () => { state.asked += 1; return state.here; },
+        open: (rules, atlases, levelSets) => {
+            state.seen.push(rules); state.atlases.push(atlases); state.levelSets.push(levelSets);
+            return accepts;
+        },
+    };
+    return state;
 };
 
 
@@ -722,9 +767,16 @@ const PIN = Object.freeze({
                 "[reach] region \"level_3\" is UNREACHABLE from the start — no chain of exits gets there at all, under any rule set",
                 "[locations] 1 location(s) in the OVERLAY, 1 compiled"
             ],
-            "reportNote": "⛔ REFUSED BEFORE EXPORT — 2 region(s) (level_1, level_3) cannot be reached from the start; a rules.json whose graph does not close is a world nobody can finish, and the seed that found out would be the report",
+            /**
+             * ⛔⛔ (lab-stale-handover, ON PURPOSE) the script's last REPORT is followed by a MOVE UP — a set change —
+             * so the note it ends on is the STALE sentence, and the rules button is open (a press re-runs REPORT on
+             * the current set). Captured before: the old verdict, `⛔ REFUSED BEFORE EXPORT — 2 region(s) (level_1,
+             * level_3) cannot be reached from the start; …`, and `rulesDisabled: true` — the pin had recorded the
+             * defect's visible face. Every other field is the pre-lift capture, unmoved.
+             */
+            "reportNote": STALE_REPORT_NOTE,
             "closeDisabled": true,
-            "rulesDisabled": true
+            "rulesDisabled": false
         },
         "ruleErrors": "⛓ the rule validates against `rules.schema.json`",
         "stills": [
@@ -795,6 +847,7 @@ const PIN = Object.freeze({
             "armedExit",
             "badges",
             "destroy",
+            "map",
             "render",
             "report",
             "rows",
@@ -1055,8 +1108,9 @@ describe('⛔⛔ EDITOR v3 E2b — the lift is BYTE-INERT on Seedling, and it is
         })).toThrow(/`document` is required/);
         expect(runScript(seedlingHarness()).surface).toEqual(PIN.surface);
         /**
-         * ⛔⛔ **AND THE PIN'S SURFACE HAS MOVED TWICE, BOTH ON PURPOSE**
-         * (EDITOR v3 E6b's `badges`; EDITOR INTEGRATION W4's `substrates`).
+         * ⛔⛔ **AND THE PIN'S SURFACE HAS MOVED THREE TIMES, ALL ON PURPOSE**
+         * (EDITOR v3 E6b's `badges`; EDITOR INTEGRATION W4's `substrates`;
+         * Seedling editor E3's `map`, the MAP's readout — `null` on the strip).
          * Both are ADDITIONS — every accessor the pre-lift capture had is still
          * here, in the same spelling — so what the pin still catches is a
          * REMOVAL or a RENAME, which is what it was captured to catch. ⛓ Said
@@ -1064,7 +1118,7 @@ describe('⛔⛔ EDITOR v3 E2b — the lift is BYTE-INERT on Seedling, and it is
          * sentence is a pin that stopped being a control.
          */
         expect(PIN.surface).toEqual([
-            'applySet', 'armedExit', 'badges', 'destroy', 'render', 'report', 'rows',
+            'applySet', 'armedExit', 'badges', 'destroy', 'map', 'render', 'report', 'rows',
             'runReport', 'selectRoom', 'selected', 'substrates', 'view',
         ]);
     });
@@ -1281,9 +1335,10 @@ describe('⛓⛓⛓ EDITOR v3 E3a — the mount renders FIRST, then tells the pa
      * the roster SHRINKS (a value is dropped from `SET_CHANGE_WHY`, or a call
      * site stops passing one) — the second expectation names exactly which.
      */
-    it('`SET_CHANGE_WHY` is the SIX reasons, and every call site passes one of them', () => {
+    it(`\`SET_CHANGE_WHY\` is the ${SET_CHANGE_WHY.length} reasons, and every call site `
+        + 'passes one of them', () => {
         expect(SET_CHANGE_WHY)
-            .toEqual(['op', 'report', 'close', 'select', 'room', 'download']);
+            .toEqual(['op', 'report', 'close', 'select', 'room', 'download', 'handoff']);
         const h = recordingHarness();
         runScript(h);
         click(h, 'editSetReport');
@@ -1398,6 +1453,108 @@ describe('⛓⛓⛓ EDITOR v3 E3a — the mount renders FIRST, then tells the pa
      * SET press already did and the rules press did not — one family, two
      * behaviours, which is the asymmetry item 1 exists to end.
      */
+    /* ══════════════════════════════════════════════════════════════
+     * ⛓⛓⛓ H4c — THE REVERSE LINK: "Open in APWorld Editor"
+     * ══════════════════════════════════════════════════════════════ */
+
+    /**
+     * ⛔⛔ **HIDDEN, NOT DISABLED, WITH NO HOST.** A standalone lab page has no
+     * app to open the hub in — the bridge module is not even FETCHED — so a
+     * disabled button would advertise a door that does not exist rather than
+     * one that is shut.
+     *
+     * ⛑ **THE FIRST SHAPE OF THIS ROW COULD NOT SEE ITS OWN MUTANT.** With
+     * only *"no link ⇒ `hidden` is true"* it stayed GREEN under
+     * `btn.disabled = !here` — because the mount's WIRING already sets
+     * `hidden = true` once, before any paint, and the row was reading that
+     * initial value rather than anything the painter did. ⇒ the claim is the
+     * TRANSITION, in both directions: a link that arrives SHOWS the button and
+     * a link that goes away (a bridge disposed, a frame gone) HIDES it again.
+     * Under the mutant the second half reds, because `hidden` never returns to
+     * true. Same family as H4b's mutants 15/16: a fixture on which two
+     * implementations agree cannot say which one shipped.
+     */
+    it('⛔ the APWorld button is HIDDEN with no host link, and hidden AGAIN when one goes '
+        + 'away', () => {
+        const bare = seedlingHarness();
+        expect($(bare, 'editOpenApworldEditor').hidden).toBe(true);
+        click(bare, 'editSetReport');
+        expect($(bare, 'editOpenApworldEditor').hidden).toBe(true);
+
+        const host = hostLink();
+        const h = seedlingHarness({ apworldEditor: host.link });
+        click(h, 'editSetReport');
+        expect($(h, 'editOpenApworldEditor').hidden).toBe(false);
+        host.here = false;
+        click(h, 'editSetReport');
+        expect($(h, 'editOpenApworldEditor').hidden).toBe(true);
+    });
+
+    /**
+     * ⛓⛓ **AND `available()` IS ASKED ON EVERY PAINT.** The maze and Seedling
+     * pages install their bridge ASYNCHRONOUSLY and after the first draw, so a
+     * value captured at mount would say "standalone" for every hosted session.
+     * ⛔ MUTANT: read `apworldEditor.available()` once into a `const` at mount
+     * — the button never appears and this row reds on the second expectation.
+     */
+    it('⛓ the button appears when the host link ARRIVES after the mount', () => {
+        const host = hostLink({ here: false });
+        const h = seedlingHarness({ apworldEditor: host.link });
+        expect($(h, 'editOpenApworldEditor').hidden).toBe(true);
+        host.here = true;
+        click(h, 'editSetReport');
+        expect($(h, 'editOpenApworldEditor').hidden).toBe(false);
+    });
+
+    /**
+     * ⛓⛓⛓ **IT HANDS OVER THE REPORT'S OWN `rules`** — the same document the
+     * `Download rules.json` button beside it writes, and not a second compile.
+     * ⛔ MUTANT: call `adapterFns.rulesJsonOf` again in the handler — this row
+     * still passes on VALUE, so the claim is asserted by IDENTITY.
+     */
+    it('⛓⛓ hands the host link the REPORT\'s document, by identity, and notifies '
+        + '`why: \'handoff\'`', () => {
+        const host = hostLink();
+        const seen = [];
+        const h = seedlingHarness({
+            apworldEditor: host.link, onSetChange: (c) => seen.push(c.why),
+        });
+        click(h, 'editSetReport');
+        const btn = $(h, 'editOpenApworldEditor');
+        expect(btn.hidden).toBe(false);
+        expect(btn.disabled).toBe(false);
+        seen.length = 0;
+        click(h, 'editOpenApworldEditor');
+        expect(host.seen).toHaveLength(1);
+        /**
+         * ⛔ IDENTITY AGAINST THE **REPORT**, not against the global this same
+         * handler writes — that comparison is a fixed point and would hold for
+         * any document the press invented. `ui.report()` is the accessor over
+         * `lastReport`, so this is the object `runReport` compiled.
+         */
+        expect(host.seen[0]).toBe(h.ui.report().rules);
+        expect(globalThis.__editorSetApworldOut).toBe(host.seen[0]);
+        expect(seen).toEqual(['handoff']);
+        expect(textOf(h, 'editSetNote')).toMatch(/OPENED in the APWorld Editor/);
+        // ⛔ AND NOTHING WAS WRITTEN TO DISK. This is a hand-off, not a download.
+        expect(h.downloads).toEqual([]);
+    });
+
+    /**
+     * ⛓ AND A LINK THAT REFUSES THE HAND-OFF SAYS SO. `open` returns whether
+     * the message went out; a bridge disposed between the paint and the press
+     * answers `false`, and a button that reported success anyway would be the
+     * one failure mode a reader cannot tell from a working door.
+     */
+    it('⛓ says NOT OPENED when the host link refuses the hand-off', () => {
+        const host = hostLink({ accepts: false });
+        const h = seedlingHarness({ apworldEditor: host.link });
+        click(h, 'editSetReport');
+        click(h, 'editOpenApworldEditor');
+        expect(host.seen).toHaveLength(1);
+        expect(textOf(h, 'editSetNote')).toMatch(/NOT OPENED — the host link refused/);
+    });
+
     it('the SET download and the rules download BOTH notify with `why: \'download\'`', () => {
         const h = recordingHarness();
         click(h, 'editSetReport');
@@ -1438,6 +1595,7 @@ const mazeBindings = (rulesSchema, blankSize = null) => mazeSetBindings({ rulesS
 
 const mazeHarness = ({
     overlay = emptyMazeOverlay(), loadZip = null, extraMember = null, blankSize = null,
+    apworldEditor = null, atlasAtDoor = undefined,
 } = {}) => {
     for (const k of [...READOUT_NAMES, ...PRESS_COUNTERS]) delete globalThis[k];
     const adapter = createMazeSetAdapter({ rulesSchema: DEPS.rulesSchema });
@@ -1456,6 +1614,8 @@ const mazeHarness = ({
         compileRegionAtlas,
         validateRegionAtlas,
         atlasSchema: ATLAS_SCHEMA,
+        apworldEditor,
+        ...(atlasAtDoor ? { atlasAtDoor } : {}),
         ...(() => {
             const b = mazeBindings(DEPS.rulesSchema, blankSize);
             if (!extraMember) return b;
@@ -1715,6 +1875,46 @@ describe('⛓⛓⛓ EDITOR v3 E2b — the SAME mount, bound to `mazeSetAdapter`,
     });
 
     /**
+     * ⛓⛓⛓ H4c — **THE APWORLD BUTTON'S REFUSAL IS `reportOver`'S, NOT ITS
+     * OWN.** A graph that does not close has no compiled document to hand
+     * anybody, and the sentence the button prints is the core's — a second
+     * condition in the view would be a second answer to *"may this be
+     * exported"*, which is exactly what `setEditorCore`'s docblock forbids.
+     *
+     * ⛓ THE TWO-LINK LIBRARY IS THE ONE DETERMINISTIC REFUSAL IN THIS FILE
+     * (the row above owns it), which is why this claim lives on the MAZE
+     * binding and not beside the other four.
+     */
+    it('⛓ H4c — a refused rules download refuses the APWorld hand-off, in the same words',
+        () => {
+            const host = hostLink();
+            const two = mazeHarness({ apworldEditor: host.link });
+            connectAll(two, RING.slice(0, 2));
+            const rep = two.ui.runReport();
+            expect(rep.download.rules.allowed).toBe(false);
+            const btn = $(two, 'editOpenApworldEditor');
+            expect(btn.hidden).toBe(false);
+            expect(btn.disabled).toBe(true);
+            expect(btn.title).toBe(rep.download.rules.why);
+            // ⛔ AND THE HANDLER REFUSES TOO, not only the disabled attribute:
+            // a `<button disabled>` is a hint to a person, and the press path
+            // is what a driver (or a keyboard) actually reaches.
+            click(two, 'editOpenApworldEditor');
+            expect(host.seen).toEqual([]);
+            expect(textOf(two, 'editSetNote')).toBe(rep.download.rules.why);
+
+            // …and the closed ring hands it over.
+            const four = mazeHarness({ apworldEditor: host.link });
+            connectAll(four, RING);
+            const r4 = four.ui.runReport();
+            expect(r4.download.rules.allowed).toBe(true);
+            expect($(four, 'editOpenApworldEditor').disabled).toBe(false);
+            click(four, 'editOpenApworldEditor');
+            expect(host.seen).toHaveLength(1);
+            expect(host.seen[0]).toBe(r4.rules);
+        });
+
+    /**
      * ⛓ MUTANT: the identity line reads `record().set.set_id` — `undefined` on
      * a library, printed as `(unstamped)` over a document that IS stamped.
      */
@@ -1897,5 +2097,458 @@ describe('⛓⛓⛓ EDITOR v3 E2b — the SAME mount, bound to `mazeSetAdapter`,
         expect(h.session.ops()).toEqual([{
             op: 'mark-location', room: 0, item: 1, name: 'the hub chest', vanilla_item: 'Coin',
         }]);
+    });
+
+    /**
+     * ⛓⛓ lab-set-seedling-identity — **`atlasAtDoor`: THE BUNDLE'S ATLAS MEMBER IS THE
+     * HOOK'S ANSWER, ASKED WITH THE REPORT'S ATLAS AND RULES.** The Seedling watch page
+     * passes its stamped copy here (`seedlingDemo/watchSetIdentity.js`); a mount that
+     * passes nothing keeps the identity (the row above, unchanged, is that half).
+     */
+    it('`atlasAtDoor` is asked with the REPORT\'s atlas and rules, and its answer is the member', async () => {
+        const calls = [];
+        const h = mazeHarness({
+            loadZip: async () => loadJSZipNode(),
+            atlasAtDoor: (atlas, rules) => {
+                calls.push({ atlas, rules });
+                return { ...structuredClone(atlas), description: 'the door\'s copy' };
+            },
+        });
+        connectAll(h, RING);
+        const rep = h.ui.runReport();
+        await pressDownload(h, 'editDownloadBundle',
+            '__editorSetBundlePresses', '__editorSetBundleKinds');
+        expect(calls).toHaveLength(1);
+        expect(calls[0].atlas).toBe(rep.atlas);
+        expect(calls[0].rules).toBe(rep.rules);
+        expect(globalThis.__editorSetBundleKinds)
+            .toEqual(['region-library', 'overlay', 'rules', 'region-atlas']);
+        const back = await readBundle(globalThis.__editorSetBundleOut, { jszip: loadJSZipNode() });
+        expect(back.members.find((m) => m.kind === 'region-atlas').doc.description).toBe('the door\'s copy');
+        expect(rep.atlas.description).not.toBe('the door\'s copy');
+    });
+    it('…and a hook that THROWS refuses the bundle by name, writing nothing', async () => {
+        const h = mazeHarness({
+            loadZip: async () => loadJSZipNode(),
+            atlasAtDoor: () => { throw new Error('no compile on this page made that atlas'); },
+        });
+        connectAll(h, RING);
+        h.ui.runReport();
+        const before = h.downloads.length;
+        await pressDownload(h, 'editDownloadBundle', '__editorSetBundlePresses', null);
+        expect(textOf(h, 'editSetNote')).toBe('⛔ NOT BUNDLED — no compile on this page made that atlas');
+        expect(h.downloads.length).toBe(before);
+    });
+});
+
+describe('⛓⛓ Seedling editor E3 — the MAP on the same overview canvas (the shared mount\'s additive `overviewMap`)', () => {
+    const centre = (cell) => ({ clientX: cell[0] + cell[2] / 2, clientY: cell[1] + cell[3] / 2 });
+
+    /** MUTANT: show the map to a caller that did not ask for it (the strip's byte-inert pin would move too). */
+    it('without the opt-in the overview is the STRIP and `map()` is null', () => {
+        expect(seedlingHarness().ui.map()).toBe(null);
+    });
+
+    /**
+     * MUTANT: answer a map click with the STRIP's `x / width × rooms` formula — the CONNECT lands on the wrong rooms.
+     */
+    it('a CONNECT made with two clicks on the MAP is the same ONE `connect` the strip makes, and moves no room', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const m0 = h.ui.map();
+        expect(m0).not.toBe(null);
+        expect(m0.cells.length).toBe(ROOMS);
+        const c = $(h, 'editSetOverview');
+        click(h, 'editSetGesture');
+        setValue(h, 'editSetExitList', '0');
+        setValue(h, 'editSetTargetExit', '0');
+        c.dispatch('mousedown', centre(m0.cells[0]));
+        c.dispatch('click', centre(m0.cells[0]));
+        setValue(h, 'editSetExitList', '0');
+        c.dispatch('mousedown', centre(m0.cells[3]));
+        c.dispatch('click', centre(m0.cells[3]));
+        const ops = h.session.ops();
+        expect(ops.length).toBe(1);
+        expect(ops[0]).toEqual({ op: 'connect', from: [0, 0], to: [3, 0], one_way: false });
+        const m1 = h.ui.map();
+        expect(m1.positions).toEqual(m0.positions);
+        expect(m1.moved).toBe(0);
+    });
+
+    /**
+     * MUTANT: let the idle click fall through without selecting; or answer a map click with the strip's formula
+     * (this set lays out as ONE ROW in index order, so only a click in the GAP between two rooms can tell them apart).
+     */
+    it('an idle click on the MAP selects the room under it, and a click between rooms selects none', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const cells = h.ui.map().cells;
+        const c = $(h, 'editSetOverview');
+        c.dispatch('mousedown', centre(cells[4]));
+        c.dispatch('click', centre(cells[4]));
+        expect(h.ui.selected).toBe(4);
+        const gap = { clientX: (cells[1][0] + cells[1][2] + cells[2][0]) / 2, clientY: centre(cells[1]).clientY };
+        c.dispatch('mousedown', gap);
+        c.dispatch('click', gap);
+        expect(h.ui.selected).toBe(4);
+        expect(h.session.ops().length).toBe(0);
+    });
+
+    /**
+     * ⛓⛓ lab-map-camera — the opening view is HOME: the canvas is the provider's frame, the cells are its cells, and
+     * the paint does not transform at all. MUTANT: transform even at home (a `setTransform` lands in the paint).
+     */
+    it('the opening MAP is HOME — the frame\'s own canvas and cells, and no transform', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const m = h.ui.map();
+        const c = $(h, 'editSetOverview');
+        expect(m.camera).toMatchObject({ zoom: 1, engaged: false });
+        expect(m.viewport).toEqual({ w: m.frame.width, h: m.frame.height });
+        expect([c.width, c.height]).toEqual([m.frame.width, m.frame.height]);
+        expect(m.start).toBe(0);
+        expect(c.calls.some((k) => k.startsWith('setTransform('))).toBe(false);
+    });
+
+    /**
+     * ⛓⛓ lab-map-camera — after `+` the map is drawn through the camera, and a click on a room AS DRAWN selects that
+     * room. MUTANT: the picker reads the canvas point as a frame point — it lands on another room or none.
+     */
+    it('after a zoom, a click on a room as DRAWN selects THAT room (the picker reads through the camera)', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const home = h.ui.map().cells;
+        const c = $(h, 'editSetOverview');
+        const key = (k) => c.dispatch('keydown', { key: k, stopPropagation() {}, preventDefault() {} });
+        key('+');
+        key('+');
+        const m = h.ui.map();
+        expect(m.camera).toMatchObject({ zoom: 1.5625, engaged: true });
+        expect(c.calls.some((k) => k.startsWith('setTransform('))).toBe(true);
+        const under = (cells, p) => cells.findIndex(([x, y, w, hh]) => p.clientX >= x && p.clientX < x + w
+            && p.clientY >= y && p.clientY < y + hh);
+        const target = m.cells.findIndex((cell, i) => i !== 0 && cell[0] > 0 && cell[0] + cell[2] < m.viewport.w
+            && under(home, centre(cell)) !== i);
+        expect(target).toBeGreaterThan(0);
+        c.dispatch('mousedown', { ...centre(m.cells[target]), button: 0 });
+        c.dispatch('click', centre(m.cells[target]));
+        expect(h.ui.selected).toBe(target);
+        expect(h.session.ops().length).toBe(0);
+    });
+
+    /** ⛓ lab-map-camera — a press that moves past the threshold pans the camera by exactly the drag. */
+    it('a DRAG pans the camera by the drag; a move under the threshold does not', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const c = $(h, 'editSetOverview');
+        const panel = c.parentNode;
+        const m0 = h.ui.map();
+        const ev = (x, y) => ({ clientX: x, clientY: y, button: 0, stopPropagation() {}, preventDefault() {} });
+        c.dispatch('mousedown', ev(50, 40));
+        panel.dispatch('mousemove', ev(52, 41));
+        expect(h.ui.map().camera).toEqual(m0.camera);
+        panel.dispatch('mousemove', ev(80, 30));
+        const m1 = h.ui.map();
+        expect(m1.camera.engaged).toBe(true);
+        // ⛓ (lab-map-small-set-view) the drag engages keeping every pixel: the canvas's top-left stays frame (0, 0)
+        expect(m1.camera.x).toBe(m1.viewport.w / 2 - 30);
+        expect(m1.camera.y).toBe(m1.viewport.h / 2 + 10);
+        expect(m1.cells[1]).toEqual([m0.cells[1][0] + 30, m0.cells[1][1] - 10, m0.cells[1][2], m0.cells[1][3]]);
+    });
+
+    /**
+     * ⛓⛓ lab-map-small-set-view — on a frame SMALLER than its panel, the first gesture gives the map the panel's
+     * room: the panel's width, and its CSS `max-height` (read through `getComputedStyle`). `+` engages CENTRED (the
+     * window's centre at the view's centre, then the zoom about it); FIT then zooms IN to fill the tight axis.
+     * MUTANT: the old `min(panel, frame)` window → the viewport stays the frame's and FIT stays ≤ the home zoom.
+     */
+    it('a SMALL set\'s map takes the panel\'s room once engaged (width + CSS max-height); `+` is centred; FIT zooms in',
+        () => {
+            const h = seedlingHarness({ overviewMapOn: true });
+            const c = $(h, 'editSetOverview');
+            const panel = c.parentNode;
+            panel.nodeType = 1;
+            h.doc.defaultView = { getComputedStyle: (el) => ({ maxHeight: el === panel ? '640px' : 'none' }) };
+            const m0 = h.ui.map();
+            expect(m0.frame.width).toBeLessThan(panel.clientWidth);
+            expect(m0.frame.height).toBeLessThan(640);
+            const key = (k) => c.dispatch('keydown', { key: k, stopPropagation() {}, preventDefault() {} });
+            key('+');
+            const m1 = h.ui.map();
+            expect(m1.viewport).toEqual({ w: panel.clientWidth, h: 640 });
+            expect([c.width, c.height]).toEqual([panel.clientWidth, 640]);
+            // the frame point at the home window's centre is the new view's centre (zoomAtCentre keeps it there)
+            expect(m1.camera).toMatchObject({ x: m0.frame.width / 2, y: m0.frame.height / 2, zoom: 1.25 });
+            key('0');
+            const m2 = h.ui.map();
+            expect(m2.camera.zoom).toBeGreaterThan(1);
+            const xs = m2.cells.flatMap(([x, , w]) => [x, x + w]);
+            const ys = m2.cells.flatMap(([, y, , hh]) => [y, y + hh]);
+            const slack = Math.min(m2.viewport.w - (Math.max(...xs) - Math.min(...xs)),
+                m2.viewport.h - (Math.max(...ys) - Math.min(...ys)));
+            expect(slack).toBeLessThan(17);
+            expect(Math.min(...xs)).toBeGreaterThanOrEqual(-1e-6);
+            expect(Math.min(...ys)).toBeGreaterThanOrEqual(-1e-6);
+        });
+
+    /**
+     * ⛓ seedling-map-unreachable — the map marks the rooms the LAST REPORT finds unreachable, and only while the set
+     * is the one that REPORT ran over. MUTANTS: the provider's `unreachableOf` removed (nothing marked); the stale
+     * rule dropped (the marks survive the undo); the marks painted before REPORT runs (the `none` assertion).
+     */
+    it('REPORT → the unreachable rooms are marked; any change clears them until REPORT runs again', () => {
+        const h = seedlingHarness({ overviewMapOn: true });
+        const c = $(h, 'editSetOverview');
+        const red = (from) => c.calls.slice(from).filter((k) => k === 'strokeStyle=#ff5a5a').length;
+        expect(h.ui.map()).toMatchObject({ unreachable: [], unreachableReport: 'none' });
+        // ⛓ room 4's exit #1 is its only door to 5 (the linked chain), so 5 is cut off
+        h.ui.applySet({ op: 'disconnect', room: 4, exitIndex: 1 });
+        expect(h.ui.map()).toMatchObject({ unreachable: [], unreachableReport: 'none' });
+        let at = c.calls.length;
+        click(h, 'editSetReport');
+        const m = h.ui.map();
+        expect(m.unreachableReport).toBe('current');
+        expect(m.unreachable).toEqual([5]);
+        expect(m.unreachableMarks).toEqual([{ room: 5, partial: false, regions: ['level_5'], cell: m.cells[5] }]);
+        expect(red(at)).toBeGreaterThan(0);
+        at = c.calls.length;
+        click(h, 'editSetUndo');
+        expect(h.session.ops().length).toBe(0);
+        expect(h.ui.map()).toMatchObject({ unreachable: [], unreachableReport: 'stale' });
+        expect(red(at)).toBe(0);
+        click(h, 'editSetReport');
+        expect(h.ui.map()).toMatchObject({ unreachable: [], unreachableReport: 'current' });
+    });
+});
+
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ lab-stale-handover — A DOOR HANDS OVER THE SET AS IT IS NOW
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓⛓⛓ **REPORT → ONE EDIT → EVERY DOOR CARRIES THE CURRENT SET** (⚖ Robert 2026-11-20, "Fix stale hand-over").
+ * Before this slice the three doors read `lastReport ?? runReport()` and nothing invalidated `lastReport`, so after
+ * an edit each door handed over the rules (and the atlas) of the set as it was at the last REPORT.
+ * ⛔ MUTANT: the doors read the never-invalidated `lastReport` again — every row in the first half reds, because the
+ * door's document equals the PRE-edit report's and not a fresh one's.
+ */
+const LAB_EDITS = Object.freeze({
+    maze: {
+        harness: (o) => mazeHarness(o),
+        before: (h) => connectAll(h, RING),
+        /** ⛓ one exit of the closed ring gains a rule — the graph still closes, so every door stays open. */
+        edit: (h) => h.ui.applySet({
+            op: 'set-access-rule', room: 0, target: exitRuleKey('exit_1'),
+            rule: { rule: 'Has', args: { item_name: 'key_red' } },
+        }),
+        primaryKind: 'region-library',
+    },
+    seedling: {
+        harness: (o) => seedlingHarness(o),
+        before: () => {},
+        /** ⛓ room 0's exit gains a rule (the fixed script's own rule) — the graph still closes, every door stays open. */
+        edit: (h) => h.ui.applySet({
+            op: 'set-access-rule', room: 0, target: exitRuleKey('out_teleporter_128_128'),
+            rule: { rule: 'Reachable', region: 'level_0' },
+        }),
+        primaryKind: 'level-set',
+    },
+});
+const json = (d) => JSON.stringify(d);
+
+describe('⛓⛓⛓ lab-stale-handover — after an edit, every door carries the CURRENT set (both labs)', () => {
+    for (const lab of ['maze', 'seedling']) {
+        const L = LAB_EDITS[lab];
+        const setup = (extra = {}) => {
+            const host = hostLink();
+            const h = L.harness({ loadZip: async () => loadJSZipNode(), apworldEditor: host.link, ...extra });
+            L.before(h);
+            click(h, 'editSetReport');
+            const old = h.ui.report();
+            expect(old.download.rules.allowed).toBe(true);
+            return { h, host, old };
+        };
+        /** ⛔ NOT VACUOUS: the edit really changes the compiled rules, so "equals a fresh REPORT" can tell. */
+        it(`${lab}: the edit changes what a fresh REPORT compiles`, () => {
+            const { h, old } = setup();
+            expect(L.edit(h).ok).toBe(true);
+            expect(json(h.ui.runReport().rules)).not.toBe(json(old.rules));
+        });
+        it(`${lab}: the rules.json download writes the edited set's rules, not the last REPORT's`, () => {
+            const { h, old } = setup();
+            const res = L.edit(h);
+            expect(res.ok).toBe(true);
+            click(h, 'editDownloadRules');
+            const out = globalThis.__editorSetRulesOut;
+            expect(json(out)).not.toBe(json(old.rules));
+            expect(json(out)).toBe(json(h.ui.runReport().rules));
+        });
+        it(`${lab}: Open in APWorld Editor hands over the edited set's rules`, () => {
+            const { h, host, old } = setup();
+            expect(L.edit(h).ok).toBe(true);
+            click(h, 'editOpenApworldEditor');
+            expect(host.seen).toHaveLength(1);
+            expect(json(host.seen[0])).not.toBe(json(old.rules));
+            expect(json(host.seen[0])).toBe(json(h.ui.runReport().rules));
+        });
+        /**
+         * ⛔⛔ THE HOLD — with NO change after REPORT every door hands over the REPORT's own documents, by identity,
+         * and REPORT is not run again (the report object is the same one). MUTANT: invalidate on every render (or
+         * on a non-set event) — `report()` becomes a new object and the identity reds.
+         */
+        it(`${lab}: with NO edit after REPORT, every door hands over the REPORT's own documents`, async () => {
+            const { h, host, old } = setup();
+            click(h, 'editDownloadRules');
+            expect(globalThis.__editorSetRulesOut).toBe(old.rules);
+            click(h, 'editOpenApworldEditor');
+            expect(host.seen[0]).toBe(old.rules);
+            await pressDownload(h, 'editDownloadBundle', '__editorSetBundlePresses', '__editorSetBundleKinds');
+            const back = await readBundle(globalThis.__editorSetBundleOut, { jszip: loadJSZipNode() });
+            expect(json(back.members.find((m) => m.kind === 'rules').doc)).toBe(json(old.rules));
+            expect(h.ui.report()).toBe(old);
+        });
+        /**
+         * ⛓⛓ THE REPORT PANEL SAYS IT IS OUT OF DATE. After an edit the rows stay (they are what the reader saw), the
+         * note says they describe the EARLIER set, and the rules button is open with the sentence that a press runs
+         * REPORT again; a door press re-runs it, and the panel is the fresh verdict again. MUTANT: drop the
+         * `paintReportState()` call from `render()` — the note keeps the old verdict and the first expectation reds.
+         */
+        it(`${lab}: the REPORT panel says it is out of date after an edit, and is current again after a door`, () => {
+            const { h, old } = setup();
+            const verdict = textOf(h, 'editSetReportNote');
+            const rows = rowsOf(h, 'editSetReportOut');
+            expect(verdict).not.toBe(STALE_REPORT_NOTE);
+            expect(L.edit(h).ok).toBe(true);
+            expect(textOf(h, 'editSetReportNote')).toBe(STALE_REPORT_NOTE);
+            expect(rowsOf(h, 'editSetReportOut')).toEqual(rows);
+            expect($(h, 'editDownloadRules').disabled).toBe(false);
+            expect($(h, 'editDownloadRules').title).toBe(STALE_DOOR_TITLE);
+            expect($(h, 'editOpenApworldEditor').title).toBe(STALE_DOOR_TITLE);
+            click(h, 'editDownloadRules');
+            expect(h.ui.report()).not.toBe(old);
+            expect(textOf(h, 'editSetReportNote')).toBe(verdict);
+            expect($(h, 'editDownloadRules').title).not.toBe(STALE_DOOR_TITLE);
+        });
+        it(`${lab}: the bundle's rules and region-atlas members are the edited set's`, async () => {
+            const { h, old } = setup();
+            expect(L.edit(h).ok).toBe(true);
+            await pressDownload(h, 'editDownloadBundle', '__editorSetBundlePresses', '__editorSetBundleKinds');
+            const back = await readBundle(globalThis.__editorSetBundleOut, { jszip: loadJSZipNode() });
+            const member = (k) => back.members.find((m) => m.kind === k)?.doc;
+            const fresh = h.ui.runReport();
+            expect(json(member('rules'))).not.toBe(json(old.rules));
+            expect(json(member('rules'))).toBe(json(fresh.rules));
+            expect(json(member('region-atlas'))).toBe(json(fresh.atlas));
+        });
+        /**
+         * ⛓⛓ lab-apworld-door-map — **DOOR A CARRIES THE ATLAS THE RULES IT HANDS OVER NAME**, before and after an
+         * edit post-REPORT: one atlas, its id = `rules.region_atlas['1'].atlas_id`, and it is the bundle door's member
+         * for the same press state. MUTANT: `apworldEditor.open(rep.rules)` (no atlases) — `atlases` is undefined and
+         * every expectation below reds.
+         */
+        it(`${lab}: Open in APWorld Editor carries the atlas the handed-over rules name, after an edit too`, () => {
+            const { h, host, old } = setup();
+            click(h, 'editOpenApworldEditor');
+            expect(host.atlases[0]).toHaveLength(1);
+            expect(host.atlases[0][0]).toBe(old.atlas);
+            expect(host.atlases[0][0].atlas_id).toBe(host.seen[0].region_atlas['1'].atlas_id);
+            expect(globalThis.__editorSetApworldAtlasIds).toEqual([old.atlas.atlas_id]);
+            expect(L.edit(h).ok).toBe(true);
+            click(h, 'editOpenApworldEditor');
+            const fresh = h.ui.report();
+            expect(fresh).not.toBe(old);
+            expect(host.atlases[1]).toHaveLength(1);
+            expect(host.atlases[1][0]).toBe(fresh.atlas);
+            expect(host.atlases[1][0].atlas_id).toBe(host.seen[1].region_atlas['1'].atlas_id);
+            expect(json(host.atlases[1][0])).toBe(json(h.ui.runReport().atlas));
+        });
+    }
+});
+
+describe('⛓⛓ lab-apworld-door-map — door A hands over `atlasAtDoor`\'s atlas, and a refusal there sends the rules anyway', () => {
+    /** ⛓ A STAMPING page (the Seedling watch page's shape): the door's copy, under the id the rules name. */
+    it('the atlas handed over is `atlasAtDoor`\'s answer for the report\'s atlas and rules', () => {
+        const host = hostLink();
+        const calls = [];
+        const h = mazeHarness({
+            apworldEditor: host.link,
+            atlasAtDoor: (atlas, rules) => {
+                calls.push({ atlas, rules });
+                return { ...structuredClone(atlas), description: 'the door\'s copy' };
+            },
+        });
+        connectAll(h, RING);
+        const rep = h.ui.runReport();
+        click(h, 'editOpenApworldEditor');
+        expect(calls).toHaveLength(1);
+        expect(calls[0].atlas).toBe(rep.atlas);
+        expect(calls[0].rules).toBe(host.seen[0]);
+        expect(host.atlases[0].map((a) => a.description)).toEqual(['the door\'s copy']);
+        expect(textOf(h, 'editSetNote')).toMatch(new RegExp(`with its region atlas ${rep.atlas.atlas_id}$`));
+    });
+    it('…and when `atlasAtDoor` throws, the RULES still go over, with no atlas, and the note names why', () => {
+        const host = hostLink();
+        const h = mazeHarness({
+            apworldEditor: host.link,
+            atlasAtDoor: () => { throw new Error('no compile on this page made that atlas'); },
+        });
+        connectAll(h, RING);
+        const rep = h.ui.runReport();
+        click(h, 'editOpenApworldEditor');
+        expect(host.seen).toEqual([rep.rules]);
+        expect(host.atlases).toEqual([[]]);
+        expect(globalThis.__editorSetApworldAtlasIds).toEqual([]);
+        expect(textOf(h, 'editSetNote')).toMatch(/no region atlas \(no compile on this page made that atlas\)$/);
+    });
+});
+
+
+describe('⛓⛓ lab-apworld-door-play — door A carries the level set the handed rules name, after an edit too', () => {
+    const refOf = (rules) => rules.region_atlas['1'].level_set;
+    /**
+     * ⛓⛓ THE SET'S COMPUTED HASH IS THE HANDED RULES' `content_hash`, before and after an edit post-REPORT, and it is
+     * the bundle's `level-set` member for the same press state. MUTANT: `apworldEditor.open(rep.rules, atlases)` (no
+     * sets) — `levelSets` is undefined and every expectation below reds.
+     */
+    it('seedling (watch-page compile): one set, its hash = the rules\' content_hash, its id = the rules\' set_id', async () => {
+        const host = hostLink();
+        const h = seedlingHarness({ apworldEditor: host.link, labIdentity: true, loadZip: async () => loadJSZipNode() });
+        click(h, 'editSetReport');
+        const old = h.ui.report();
+        click(h, 'editOpenApworldEditor');
+        expect(host.levelSets[0]).toHaveLength(1);
+        const [set0] = host.levelSets[0];
+        expect(set0.set_id).toBe(refOf(host.seen[0]).set_id);
+        expect(levelSetContentHash(set0)).toBe(refOf(host.seen[0]).content_hash);
+        expect(globalThis.__editorSetApworldLevelSetIds).toEqual([set0.set_id]);
+        expect(textOf(h, 'editSetNote')).toMatch(new RegExp(`with its level set ${set0.set_id}$`));
+        expect(host.seen[0]).toBe(old.rules);
+        await pressDownload(h, 'editDownloadBundle', '__editorSetBundlePresses', '__editorSetBundleKinds');
+        const back = await readBundle(globalThis.__editorSetBundleOut, { jszip: loadJSZipNode() });
+        expect(json(back.members.find((m) => m.kind === 'level-set').doc)).toBe(json(set0));
+
+        // ⛓ an edit to the SET'S BODY after REPORT (a room opened, edited and CLOSED into the set — one `replace-room`)
+        h.openRoom(1);
+        h.ui.render();
+        click(h, 'editRoomClose');
+        click(h, 'editOpenApworldEditor');
+        expect(h.ui.report()).not.toBe(old);
+        const [set1] = host.levelSets[1];
+        const ref1 = refOf(host.seen[1]);
+        expect(ref1.content_hash).not.toBe(refOf(host.seen[0]).content_hash);
+        expect(set1.set_id).toBe(ref1.set_id);
+        expect(levelSetContentHash(set1)).toBe(ref1.content_hash);
+        expect(json(host.seen[1])).toBe(json(h.ui.runReport().rules));
+    });
+    /** ⛔ Rules that name no set (the plain compile; the maze lab) send `[]`, and the note says nothing new. */
+    it('rules that name no level set: `[]`, exactly as before (seedling plain compile, maze)', () => {
+        for (const make of [(o) => seedlingHarness(o), (o) => mazeHarness(o)]) {
+            const host = hostLink();
+            const h = make({ apworldEditor: host.link });
+            if (make.toString().includes('maze')) connectAll(h, RING);
+            const rep = h.ui.runReport();
+            click(h, 'editOpenApworldEditor');
+            expect(Object.values(host.seen[0].region_atlas ?? {}).some((r) => r.level_set)).toBe(false);
+            expect(host.levelSets).toEqual([[]]);
+            expect(globalThis.__editorSetApworldLevelSetIds).toEqual([]);
+            expect(textOf(h, 'editSetNote')).not.toMatch(/level set/);
+            expect(rep.download.rules.allowed).toBe(true);
+        }
     });
 });

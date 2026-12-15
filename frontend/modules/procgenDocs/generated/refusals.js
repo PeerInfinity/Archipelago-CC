@@ -377,7 +377,7 @@ export const REFUSALS = frz({
             "file": "frontend/modules/procgenCore/urlParams.js",
             "inTheConstant": true,
             "kind": "constant",
-            "meaning": "urlParams: the directive for \"…\" gives \"…\" the value …, which is outside its declared domain […].",
+            "meaning": "urlParams: the directive for \"…\" gives \"…\" the value …, which is outside its declared domain ….",
             "name": "cannot-write-a-value-outside-the-domain",
             "named": true,
             "scanFound": true,
@@ -507,7 +507,14 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [
-                "block-pocket"
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "KILL_GATE_REFUSALS",
@@ -524,7 +531,14 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [
-                "kill-gate"
+                "kill-gate",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "BLOCK_POCKET_REFUSALS",
@@ -538,6 +552,174 @@ export const REFUSALS = frz({
             "source": "block-pocket",
             "sourceTitle": "The BLOCK POCKET element",
             "where": "frontend/modules/procgenCore/elements/blockPocket.js — `BLOCK_POCKET_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "rope-gate",
+            "sourceTitle": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-door",
+            "sourceTitle": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "strategy-gate",
+                "key-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BURN_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/burnGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "burn-gate",
+            "sourceTitle": "The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire",
+            "where": "frontend/modules/procgenCore/elements/burnGate.js — `BURN_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "key-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "STRATEGY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/strategyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "strategy-gate",
+            "sourceTitle": "The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path",
+            "where": "frontend/modules/procgenCore/elements/strategyGate.js — `STRATEGY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "rope-gate",
+                "chest-door",
+                "burn-gate",
+                "strategy-gate",
+                "key-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BAIT_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/baitGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "goal-too-close",
+            "named": true,
+            "scanFound": true,
+            "source": "bait-gate",
+            "sourceTitle": "The BAIT GATE — a chaser on a cut and a water lure on its start side",
+            "where": "frontend/modules/procgenCore/elements/baitGate.js — `BAIT_GATE_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -664,8 +846,27 @@ export const REFUSALS = frz({
             "where": "procgenMaze.js (the whole module)"
         },
         {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can hold a CHEST DOOR: the deepest stage any cell reached was \"…\". ⛓ A chest opens from the one-pixel line BELOW it, so the cell under the chest must be on the start side (or a pocket of at most … carved cell(s) away from it), and the chest with its wall must be a cut.",
+            "name": "no-chest-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-door",
+            "sourceTitle": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
             "alsoFiresIn": [
-                "block-pocket"
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "KILL_GATE_REFUSALS",
@@ -682,7 +883,11 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [
-                "kill-gate"
+                "kill-gate",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "BLOCK_POCKET_REFUSALS",
@@ -696,6 +901,90 @@ export const REFUSALS = frz({
             "source": "block-pocket",
             "sourceTitle": "The BLOCK POCKET element",
             "where": "frontend/modules/procgenCore/elements/blockPocket.js — `BLOCK_POCKET_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "no-cut-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "strategy-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BURN_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/burnGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a BURN GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ A burnable tree is 2x2 tiles (`Tree`'s 32 px hitbox), so the door is the path cell, the cell beyond it and one side's two — all FLOOR inside the room, neither endpoint under it, and the four together a CUT.",
+            "name": "no-cut-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "burn-gate",
+            "sourceTitle": "The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire",
+            "where": "frontend/modules/procgenCore/elements/burnGate.js — `BURN_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "STRATEGY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/strategyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a … GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ The presser stands on the start side, off the main path, at least … from the door and within … step(s) of it….",
+            "name": "no-cut-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "strategy-gate",
+            "sourceTitle": "The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path",
+            "where": "frontend/modules/procgenCore/elements/strategyGate.js — `STRATEGY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BAIT_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/baitGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a BAIT GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ The body stands on the cut; the lure is one water cell on the start side beside the door's approach, off the main path, blocking no route and bridging nothing for a swimmer.",
+            "name": "no-cut-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "bait-gate",
+            "sourceTitle": "The BAIT GATE — a chaser on a cut and a water lure on its start side",
+            "where": "frontend/modules/procgenCore/elements/baitGate.js — `BAIT_GATE_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -743,6 +1032,21 @@ export const REFUSALS = frz({
             "where": "elementSpec.resolveRequireDirective"
         },
         {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "… lock cell(s) passed the chest door's rules, and none has a START-SIDE floor cell for its key (not the start, the goal, the stance or a pocket cell). ⛓ A key behind its own lock is a room nobody can solve.",
+            "name": "no-key-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
+        },
+        {
             "alsoFiresIn": [
                 "maze-area-binding"
             ],
@@ -778,6 +1082,21 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no column the …-cell main path crosses can carry a ROPE GATE: … column(s) tried, the deepest stage any reached was \"…\". ⛓ A lane is a column's BOTTOM-MOST floor run, because the danger map prices a lane to the level's floor through walls (`arrowLaneRect`); its rope hangs within … step(s) of the gate on the start side.",
+            "name": "no-lane-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "rope-gate",
+            "sourceTitle": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `lab.html`",
             "constant": "MAZE_REFUSALS",
             "file": "frontend/modules/mazeRoom/procgenMaze.js",
@@ -790,6 +1109,66 @@ export const REFUSALS = frz({
             "source": "maze-area-binding",
             "sourceTitle": "The MAZE area + element binding",
             "where": "procgenMaze.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "no-lock-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_LOOT_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestLoot.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no floor cell off the …-cell main path can hold a LOOT CHEST: the deepest stage any cell reached was \"…\". ⛓ A chest opens from the one-pixel line BELOW it, so the cell under the chest must be floor the start reaches with the chest standing; a loot chest never stands on the main path and never carves.",
+            "name": "no-loot-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-loot",
+            "sourceTitle": "The LOOT CHEST — a chest off the main path, opened from the cell below it",
+            "where": "frontend/modules/procgenCore/elements/chestLoot.js — `CHEST_LOOT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BAIT_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/baitGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a BAIT GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ The body stands on the cut; the lure is one water cell on the start side beside the door's approach, off the main path, blocking no route and bridging nothing for a swimmer.",
+            "name": "no-lure-site",
+            "named": true,
+            "scanFound": true,
+            "source": "bait-gate",
+            "sourceTitle": "The BAIT GATE — a chaser on a cut and a water lure on its start side",
+            "where": "frontend/modules/procgenCore/elements/baitGate.js — `BAIT_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the room probe offered no `shortcutLaw()`, and a shortcut is adjudicated by the INVERSE of the door law — a binding that cannot ask it cannot host one (the kill-lock shortcut's rule, `shortcut.js`).",
+            "name": "no-path-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
         },
         {
             "alsoFiresIn": [
@@ -842,6 +1221,36 @@ export const REFUSALS = frz({
             "source": "block-pocket",
             "sourceTitle": "The BLOCK POCKET element",
             "where": "frontend/modules/procgenCore/elements/blockPocket.js — `BLOCK_POCKET_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "STRATEGY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/strategyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a … GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ The presser stands on the start side, off the main path, at least … from the door and within … step(s) of it….",
+            "name": "no-presser-site",
+            "named": true,
+            "scanFound": true,
+            "source": "strategy-gate",
+            "sourceTitle": "The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path",
+            "where": "frontend/modules/procgenCore/elements/strategyGate.js — `STRATEGY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no column the …-cell main path crosses can carry a ROPE GATE: … column(s) tried, the deepest stage any reached was \"…\". ⛓ A lane is a column's BOTTOM-MOST floor run, because the danger map prices a lane to the level's floor through walls (`arrowLaneRect`); its rope hangs within … step(s) of the gate on the start side.",
+            "name": "no-rope-cell",
+            "named": true,
+            "scanFound": true,
+            "source": "rope-gate",
+            "sourceTitle": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -924,6 +1333,40 @@ export const REFUSALS = frz({
             "source": "seedling-area-binding",
             "sourceTitle": "The SEEDLING area binding",
             "where": "procgenSeedling.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [
+                "key-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can hold a CHEST DOOR: the deepest stage any cell reached was \"…\". ⛓ A chest opens from the one-pixel line BELOW it, so the cell under the chest must be on the start side (or a pocket of at most … carved cell(s) away from it), and the chest with its wall must be a cut.",
+            "name": "no-stance-pocket",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-door",
+            "sourceTitle": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "chest-door"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "no-stance-pocket",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -1051,6 +1494,21 @@ export const REFUSALS = frz({
             "source": "url-params",
             "sourceTitle": "The URL grammar itself",
             "where": "urlParams.readRequire"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROAM_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/roam.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "… bod(y|ies) and a …x… blob has … cell(s). ⛔ They are drawn WITHOUT replacement (the arena's `drawBlobBodies`), so a blob with fewer cells than bodies is refused rather than stacked.",
+            "name": "roam-has-no-room-for-its-bodies",
+            "named": true,
+            "scanFound": true,
+            "source": "roam",
+            "sourceTitle": "The ROAMING ENEMY element",
+            "where": "frontend/modules/procgenCore/elements/roam.js — `ROAM_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -1319,6 +1777,36 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-chest-is-not-a-cut",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-door",
+            "sourceTitle": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_LOOT_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestLoot.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-chest-walls-off-its-stance",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-loot",
+            "sourceTitle": "The LOOT CHEST — a chest off the main path, opened from the cell below it",
+            "where": "frontend/modules/procgenCore/elements/chestLoot.js — `CHEST_LOOT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`summary.require.refused` on `watch.html`; the CLI exits 6",
             "constant": "REQUIRE_DIRECTIVE_REFUSALS",
             "file": "frontend/modules/procgenCore/elementSpec.js",
@@ -1383,6 +1871,51 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-door-has-no-south-approach",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-door-has-no-west-approach",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `lab.html`",
+            "constant": "MAZE_REFUSALS",
+            "file": "frontend/modules/mazeRoom/procgenMaze.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "\"…\" is a declared element, but the maze binds only […]; the other heads are Seedling's. Use --elements=… (or none) here, or build the level on the Seedling substrate.",
+            "name": "the-element-is-not-a-maze-element",
+            "named": true,
+            "scanFound": true,
+            "source": "maze-area-binding",
+            "sourceTitle": "The MAZE area + element binding",
+            "where": "procgenMaze.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
             "constant": "SEEDLING_ELEMENT_REFUSALS",
             "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
@@ -1439,6 +1972,36 @@ export const REFUSALS = frz({
             "kind": "constant",
             "meaning": "",
             "name": "the-elements-door-is-not-a-cut",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "",
+            "name": "the-elements-open-cell-walls-off-the-room",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the element declares `law: \"none\"` at the on-connector phase and the binding offered no `openLaw`. ⛔ The door law would refuse every such placement (it is not a cut by definition), so the run refuses BY NAME.",
+            "name": "the-elements-open-law-is-not-offered",
             "named": true,
             "scanFound": true,
             "source": "seedling-element-binding",
@@ -1556,6 +2119,36 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the gadget is a THROUGH-ROOM, so each pair opens its entry AND its exit mouth, and on every pair whose entry mouth the room can open the EXIT mouth is a cell of the room's BORDER RING — …………………. Opening it would open the room. ⛓ Refused rather than redrawn, and never sealed instead: a sealed roam is the dead-end room F1 measured the route never enters.",
+            "name": "the-exit-mouth-is-the-rooms-border-ring",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the through-room's exit mouth (…,…) has no route to any ground the GOAL reaches that stays outside the reserved rectangle and off the border ring.",
+            "name": "the-exit-port-cannot-be-joined",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `watch.html`",
             "constant": "SEEDLING_AREA_REFUSALS",
             "file": "frontend/modules/seedlingDemo/procgenSeedling.js",
@@ -1563,6 +2156,36 @@ export const REFUSALS = frz({
             "kind": "constant",
             "meaning": "… belongs in area …, whose … cell(s) are all boundary cells (where its own locks go), the START or the GOAL. A flag under its own lock is a flag nobody can reach.",
             "name": "the-flag-area-has-no-cell-that-can-hold-it",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-area-binding",
+            "sourceTitle": "The SEEDLING area binding",
+            "where": "procgenSeedling.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `watch.html`",
+            "constant": "SEEDLING_AREA_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedling.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the goal chest at (…,…) opens from (…,…), which the start does not reach without crossing the chest, and no pocket of at most 3 carved wall cells joins it to the start side. The level keeps the default goal class `…`.",
+            "name": "the-goal-chest-has-no-stance-pocket",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-area-binding",
+            "sourceTitle": "The SEEDLING area binding",
+            "where": "procgenSeedling.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `watch.html`",
+            "constant": "SEEDLING_AREA_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedling.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "",
+            "name": "the-goal-chest-pocket-is-not-legal",
             "named": true,
             "scanFound": true,
             "source": "seedling-area-binding",
@@ -1619,6 +2242,36 @@ export const REFUSALS = frz({
             "where": "procgenMaze.js (the whole module)"
         },
         {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-lane-holds-the-start-or-the-goal",
+            "named": true,
+            "scanFound": true,
+            "source": "rope-gate",
+            "sourceTitle": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-lane-is-not-a-cut",
+            "named": true,
+            "scanFound": true,
+            "source": "rope-gate",
+            "sourceTitle": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
+        },
+        {
             "alsoFiresIn": [
                 "maze-area-binding"
             ],
@@ -1651,6 +2304,21 @@ export const REFUSALS = frz({
             "source": "maze-area-binding",
             "sourceTitle": "The MAZE area + element binding",
             "where": "procgenMaze.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-lock-is-not-a-cut",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -1846,6 +2514,36 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-shortcut-does-not-shorten",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-shortcut-is-a-cut",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `lab.html`",
             "constant": "MAZE_REFUSALS",
             "file": "frontend/modules/mazeRoom/procgenMaze.js",
@@ -1893,6 +2591,21 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [],
+            "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `watch.html`",
+            "constant": "SEEDLING_AREA_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedling.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-solver-cannot-cross-the-roaming-body",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-area-binding",
+            "sourceTitle": "The SEEDLING area binding",
+            "where": "procgenSeedling.js (the whole module)"
+        },
+        {
+            "alsoFiresIn": [],
             "channel": "`buildAreaGraph(...).refused.reason` → `summary.areaGraph.refused` on both pages",
             "constant": "REASONS",
             "file": "frontend/modules/procgenCore/areaGraph.js",
@@ -1905,6 +2618,51 @@ export const REFUSALS = frz({
             "source": "area-graph",
             "sourceTitle": "The AREA GRAPH itself",
             "where": "areaGraph.REASONS"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-stance-is-beyond-the-chest",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-door",
+            "sourceTitle": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-stance-is-beyond-the-lock",
+            "named": true,
+            "scanFound": true,
+            "source": "key-gate",
+            "sourceTitle": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_LOOT_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/chestLoot.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-stance-is-not-floor",
+            "named": true,
+            "scanFound": true,
+            "source": "chest-loot",
+            "sourceTitle": "The LOOT CHEST — a chest off the main path, opened from the cell below it",
+            "where": "frontend/modules/procgenCore/elements/chestLoot.js — `CHEST_LOOT_REFUSALS`"
         },
         {
             "alsoFiresIn": [],
@@ -1943,6 +2701,51 @@ export const REFUSALS = frz({
             "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
             "inTheConstant": true,
             "kind": "constant",
+            "meaning": "with the …x… blob at (…,…) walled, the START (…,…) already reaches the GOAL (…,…) round the outside of the reserved rectangle, before either tunnel is carved. ⛔ A through-room the route can walk round is the dead-end room F1 measured with a second door: the bodies would stand where the walk need not go. Refused, never certified as a through-room.",
+            "name": "the-through-room-is-not-on-the-route",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "the through-room would shorten the start->goal path from … steps to …: the route now crosses the blob by its two tunnels, and slice 2's carve rule's NO-SHORTCUT clause applies to the whole composite — pass 1 committed to the skeleton's distances.",
+            "name": "the-through-room-shortens-the-way",
+            "named": true,
+            "scanFound": true,
+            "source": "seedling-element-binding",
+            "sourceTitle": "The SEEDLING element binding",
+            "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BURN_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/burnGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "the-tree-does-not-fit",
+            "named": true,
+            "scanFound": true,
+            "source": "burn-gate",
+            "sourceTitle": "The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire",
+            "where": "frontend/modules/procgenCore/elements/burnGate.js — `BURN_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [],
+            "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
+            "constant": "SEEDLING_ELEMENT_REFUSALS",
+            "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
+            "inTheConstant": true,
+            "kind": "constant",
             "meaning": "the composite would shorten the start->goal path from … steps to …. The connector tunnel is a CORRIDOR the binding carves to reach the element's mouth, and slice 2's carve rule's NO-SHORTCUT clause applies to it: pass 1 committed to the skeleton's distances.",
             "name": "the-tunnel-shortens-the-way-to-the-goal",
             "named": true,
@@ -1958,7 +2761,7 @@ export const REFUSALS = frz({
             "file": "frontend/modules/procgenCore/urlParams.js",
             "inTheConstant": true,
             "kind": "constant",
-            "meaning": "urlParams: template \"…\" parameter \"…\" was given …, which is not in its declared domain […]. Every value in a domain is one a sweep measured; a value outside it is one nobody has adjudicated.",
+            "meaning": "urlParams: template \"…\" parameter \"…\" was given …, which is not in its declared domain …. Every value in a domain is one a sweep measured; a value outside it is one nobody has adjudicated.",
             "name": "the-value-is-outside-the-declared-domain",
             "named": true,
             "scanFound": true,
@@ -1968,7 +2771,11 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [
-                "block-pocket"
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "KILL_GATE_REFUSALS",
@@ -1985,7 +2792,11 @@ export const REFUSALS = frz({
         },
         {
             "alsoFiresIn": [
-                "kill-gate"
+                "kill-gate",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
             ],
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "BLOCK_POCKET_REFUSALS",
@@ -1999,6 +2810,90 @@ export const REFUSALS = frz({
             "source": "block-pocket",
             "sourceTitle": "The BLOCK POCKET element",
             "where": "frontend/modules/procgenCore/elements/blockPocket.js — `BLOCK_POCKET_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "burn-gate",
+                "strategy-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "wall-does-not-seal",
+            "named": true,
+            "scanFound": true,
+            "source": "solo-door",
+            "sourceTitle": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "strategy-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BURN_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/burnGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": "no cell of the …-cell main path can carry a BURN GATE: … interior path cell(s) tried, the deepest stage any reached was \"…\". ⛓ A burnable tree is 2x2 tiles (`Tree`'s 32 px hitbox), so the door is the path cell, the cell beyond it and one side's two — all FLOOR inside the room, neither endpoint under it, and the four together a CUT.",
+            "name": "wall-does-not-seal",
+            "named": true,
+            "scanFound": true,
+            "source": "burn-gate",
+            "sourceTitle": "The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire",
+            "where": "frontend/modules/procgenCore/elements/burnGate.js — `BURN_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "bait-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "STRATEGY_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/strategyGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "wall-does-not-seal",
+            "named": true,
+            "scanFound": true,
+            "source": "strategy-gate",
+            "sourceTitle": "The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path",
+            "where": "frontend/modules/procgenCore/elements/strategyGate.js — `STRATEGY_GATE_REFUSALS`"
+        },
+        {
+            "alsoFiresIn": [
+                "kill-gate",
+                "block-pocket",
+                "solo-door",
+                "burn-gate",
+                "strategy-gate"
+            ],
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BAIT_GATE_REFUSALS",
+            "file": "frontend/modules/procgenCore/elements/baitGate.js",
+            "inTheConstant": true,
+            "kind": "constant",
+            "meaning": null,
+            "name": "wall-does-not-seal",
+            "named": true,
+            "scanFound": true,
+            "source": "bait-gate",
+            "sourceTitle": "The BAIT GATE — a chaser on a cut and a water lure on its start side",
+            "where": "frontend/modules/procgenCore/elements/baitGate.js — `BAIT_GATE_REFUSALS`"
         }
     ],
     "sources": [
@@ -2019,6 +2914,21 @@ export const REFUSALS = frz({
         },
         {
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BAIT_GATE_REFUSALS",
+            "declaredCount": 4,
+            "file": "frontend/modules/procgenCore/elements/baitGate.js",
+            "id": "bait-gate",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 4,
+            "spansModules": false,
+            "title": "The BAIT GATE — a chaser on a cut and a water lure on its start side",
+            "where": "frontend/modules/procgenCore/elements/baitGate.js — `BAIT_GATE_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
             "constant": "BLOCK_POCKET_REFUSALS",
             "declaredCount": 8,
             "file": "frontend/modules/procgenCore/elements/blockPocket.js",
@@ -2031,6 +2941,66 @@ export const REFUSALS = frz({
             "spansModules": false,
             "title": "The BLOCK POCKET element",
             "where": "frontend/modules/procgenCore/elements/blockPocket.js — `BLOCK_POCKET_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "BURN_GATE_REFUSALS",
+            "declaredCount": 4,
+            "file": "frontend/modules/procgenCore/elements/burnGate.js",
+            "id": "burn-gate",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 4,
+            "spansModules": false,
+            "title": "The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire",
+            "where": "frontend/modules/procgenCore/elements/burnGate.js — `BURN_GATE_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_DOOR_REFUSALS",
+            "declaredCount": 5,
+            "file": "frontend/modules/procgenCore/elements/chestDoor.js",
+            "id": "chest-door",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 5,
+            "spansModules": false,
+            "title": "The CHEST DOOR — a chest in the only gap of a wall, opened from the south",
+            "where": "frontend/modules/procgenCore/elements/chestDoor.js — `CHEST_DOOR_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "CHEST_LOOT_REFUSALS",
+            "declaredCount": 3,
+            "file": "frontend/modules/procgenCore/elements/chestLoot.js",
+            "id": "chest-loot",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 3,
+            "spansModules": false,
+            "title": "The LOOT CHEST — a chest off the main path, opened from the cell below it",
+            "where": "frontend/modules/procgenCore/elements/chestLoot.js — `CHEST_LOOT_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "KEY_GATE_REFUSALS",
+            "declaredCount": 6,
+            "file": "frontend/modules/procgenCore/elements/keyGate.js",
+            "id": "key-gate",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 6,
+            "spansModules": false,
+            "title": "The KEY GATE — a lock in a wall's only gap, its key on the start side",
+            "where": "frontend/modules/procgenCore/elements/keyGate.js — `KEY_GATE_REFUSALS`"
         },
         {
             "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
@@ -2050,14 +3020,14 @@ export const REFUSALS = frz({
         {
             "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `lab.html`",
             "constant": "MAZE_REFUSALS",
-            "declaredCount": 18,
+            "declaredCount": 19,
             "file": "frontend/modules/mazeRoom/procgenMaze.js",
             "id": "maze-area-binding",
             "kind": "constant",
             "patterns": [
                 "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
             ],
-            "scannedCount": 18,
+            "scannedCount": 19,
             "spansModules": false,
             "title": "The MAZE area + element binding",
             "where": "procgenMaze.js (the whole module)"
@@ -2124,6 +3094,21 @@ export const REFUSALS = frz({
             "where": "elementSpec.resolveRequireDirective"
         },
         {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROAM_REFUSALS",
+            "declaredCount": 1,
+            "file": "frontend/modules/procgenCore/elements/roam.js",
+            "id": "roam",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 1,
+            "spansModules": false,
+            "title": "The ROAMING ENEMY element",
+            "where": "frontend/modules/procgenCore/elements/roam.js — `ROAM_REFUSALS`"
+        },
+        {
             "channel": "returned to the ELEMENT that asked, which files it under its own census key",
             "constant": "ROOM_DOOR_REFUSALS",
             "declaredCount": 2,
@@ -2139,16 +3124,31 @@ export const REFUSALS = frz({
             "where": "frontend/modules/procgenCore/elements/roomDoor.js — `ROOM_DOOR_REFUSALS`"
         },
         {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "ROPE_GATE_REFUSALS",
+            "declaredCount": 5,
+            "file": "frontend/modules/procgenCore/elements/ropeGate.js",
+            "id": "rope-gate",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 5,
+            "spansModules": false,
+            "title": "The ROPE GATE — an armed arrow trap on a cut and the rope that silences it",
+            "where": "frontend/modules/procgenCore/elements/ropeGate.js — `ROPE_GATE_REFUSALS`"
+        },
+        {
             "channel": "`summary.areas.refused` / `summary.elementInfo.refused` on `watch.html`",
             "constant": "SEEDLING_AREA_REFUSALS",
-            "declaredCount": 19,
+            "declaredCount": 22,
             "file": "frontend/modules/seedlingDemo/procgenSeedling.js",
             "id": "seedling-area-binding",
             "kind": "constant",
             "patterns": [
                 "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
             ],
-            "scannedCount": 19,
+            "scannedCount": 22,
             "spansModules": false,
             "title": "The SEEDLING area binding",
             "where": "procgenSeedling.js (the whole module)"
@@ -2156,17 +3156,47 @@ export const REFUSALS = frz({
         {
             "channel": "`summary.elementInfo.refused` on `watch.html`; `generate-seedling-level.mjs --json` `elementInfo.refused`",
             "constant": "SEEDLING_ELEMENT_REFUSALS",
-            "declaredCount": 17,
+            "declaredCount": 23,
             "file": "frontend/modules/seedlingDemo/procgenSeedlingElements.js",
             "id": "seedling-element-binding",
             "kind": "constant",
             "patterns": [
                 "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
             ],
-            "scannedCount": 14,
+            "scannedCount": 20,
             "spansModules": true,
             "title": "The SEEDLING element binding",
             "where": "frontend/modules/seedlingDemo/procgenSeedlingElements.js — `SEEDLING_ELEMENT_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "SOLO_DOOR_REFUSALS",
+            "declaredCount": 8,
+            "file": "frontend/modules/procgenCore/elements/soloDoor.js",
+            "id": "solo-door",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 8,
+            "spansModules": false,
+            "title": "The ONE-OBSTACLE doors — the ROCK GATE, the ROCK SHORTCUT, the SHIELD GATE",
+            "where": "frontend/modules/procgenCore/elements/soloDoor.js — `SOLO_DOOR_REFUSALS`"
+        },
+        {
+            "channel": "the element's `{refused:{reason, detail}}` → `summary.elementInfo.refused` on both pages, and the ELEMENTS CENSUS counts them",
+            "constant": "STRATEGY_GATE_REFUSALS",
+            "declaredCount": 4,
+            "file": "frontend/modules/procgenCore/elements/strategyGate.js",
+            "id": "strategy-gate",
+            "kind": "constant",
+            "patterns": [
+                "/(?:seen\\.add|refused:\\s*|reason:\\s*|refuse\\(|refuseArea\\(|\\?\\?\\s*|\\?\\s*|\\s:\\s*)\\(?'([a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)+)'/g"
+            ],
+            "scannedCount": 4,
+            "spansModules": false,
+            "title": "The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path",
+            "where": "frontend/modules/procgenCore/elements/strategyGate.js — `STRATEGY_GATE_REFUSALS`"
         },
         {
             "channel": "a `UrlParamsError` thrown at READ time; `error.code` is the name",

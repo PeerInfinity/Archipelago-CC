@@ -798,6 +798,151 @@ export const PRE_SWORD_TEMPLATES = Object.freeze([
     }),
 ]);
 
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ THE WALK-CHANGING TERRAIN PATCHES (Seedling lab arc, `seedling-gen-terrains`, C3)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * One area template per walk-changing terrain the original game uses and the
+ * generator did not paint (the gen-content design's §3.2): ice (D5), cliff stairs
+ * and ghost step (the mountain, D6), lava and igneous-to-lava (D7). Each is the
+ * `water-pool` / `pit-patch` shape: a rectangle of one terrain on CHAMBER cells.
+ *
+ * ⛔ THEY ARE IN NO OLD BIOME'S ROSTER. The five old biomes share
+ * `POST_SWORD_TEMPLATES` (and pre-sword its own roster), and a roster member is
+ * part of every level's draw, so a sixth member would move every committed room.
+ * A biome OFFERS them (`TERRAIN_OFFERS`) and a caller opts in by name
+ * (`withTerrains`). The three D7-and-later presets take lava and igneous BY
+ * DEFAULT: they are opt-in biomes already.
+ *
+ * ⛓ Whether a patch may CUT the room is the floods' answer, not the template's
+ * (`procgenLevel.floodTerrainsFor`): ice, stairs and ghost step are walkable at
+ * every boot; lava and igneous only with the dark suit, so before it they are
+ * decoration that the seal pre-check never lets close a route.
+ */
+const terrainPatch = ({ name, family, terrain, w, h, pins = [], why }) => defineTemplate({
+    name,
+    family,
+    /** ⛓ Chamber cells, as `water-pool`: an area template on a 1-wide corridor is a sealer. */
+    site: 'chamber',
+    params: [
+        { key: 'w', domain: w.domain, default: w.default, why: w.why },
+        { key: 'h', domain: h.domain, default: h.default, why: h.why },
+    ],
+    why,
+    build: ({ w: ww, h: hh }) => {
+        const cells = rectCells(ww, hh);
+        return {
+            footprint: cells,
+            clearance: Object.freeze([]),
+            terrain: paint(cells, terrain),
+            entities: Object.freeze([]),
+            pins: Object.freeze([...pins]),
+        };
+    },
+});
+
+const SIZE_WHY = 'the `water-pool` domain: 3 stops short of half an 8-wide interior';
+
+export const TERRAIN_TEMPLATES = Object.freeze([
+    terrainPatch({
+        name: 'ice-sheet',
+        family: 'ice',
+        terrain: 'ice',
+        w: { domain: [2, 3], default: 3, why: `a sheet the walk slides across; ${SIZE_WHY}` },
+        h: { domain: [2, 3], default: 2, why: SIZE_WHY },
+        why: 'Ice cells (type 22): `slidingFriction` + `slidingSpeed`, so the walk keeps its '
+            + 'velocity. Walkable at every boot; the floods treat it as floor',
+    }),
+    terrainPatch({
+        name: 'stairs-patch',
+        family: 'stairs',
+        terrain: 'stairs',
+        w: { domain: [1, 2, 3], default: 2, why: SIZE_WHY },
+        h: { domain: [1, 2], default: 2, why: 'cliff stairs climb one way in the atlas, so the patch is thin' },
+        why: 'Cliff Stairs cells (type 10): walk speed 0.4. Walkable at every boot',
+    }),
+    terrainPatch({
+        name: 'ghoststep-patch',
+        family: 'ghoststep',
+        terrain: 'ghoststep',
+        w: { domain: [1, 2, 3], default: 2, why: SIZE_WHY },
+        h: { domain: [1, 2], default: 2, why: 'the stairs\' domain: D6 uses them as steps' },
+        why: 'Ghost Tile Step cells (type 30): walk speed 0.4. Walkable at every boot',
+    }),
+    terrainPatch({
+        name: 'lava-pool',
+        family: 'lava',
+        terrain: 'lava',
+        w: { domain: [1, 2, 3], default: 2, why: SIZE_WHY },
+        h: { domain: [1, 2, 3], default: 2, why: SIZE_WHY },
+        pins: ['sound'],
+        why: 'Lava cells (type 17): lethal without the dark suit. Pins `sound`: a lava tick runs '
+            + 'the swim term, and without the pin the dark-suit walk THREW `PhysicsV2Error` '
+            + '(design §3.2). Before the dark suit the floods block it, so it never cuts',
+    }),
+    terrainPatch({
+        name: 'melt-patch',
+        family: 'melt',
+        terrain: 'melt',
+        w: { domain: [1, 2, 3], default: 2, why: SIZE_WHY },
+        h: { domain: [1, 2], default: 1, why: 'a thin crust: it breaks once the walk comes near' },
+        pins: ['sound'],
+        why: 'Igneous-to-Lava cells (type 31): the cell breaks apart once the player has been '
+            + 'within half a diagonal for 8 frames and is lava ~5 animation steps later '
+            + '(`Tile.as` case 31). Pins `sound` (it becomes lava). Blocks the floods before '
+            + 'the dark suit, as lava does',
+    }),
+]);
+
+/** A terrain template by its TERRAIN name (`ice`, `lava`, …). */
+const TERRAIN_TEMPLATE_BY_TERRAIN = new Map(TERRAIN_TEMPLATES.map((t) => [t.family, t]));
+export const TERRAIN_TEMPLATE_NAMES = Object.freeze(TERRAIN_TEMPLATES.map((t) => t.family));
+
+/**
+ * ⛓ WHICH TERRAINS AN OLD BIOME OFFERS OPT-IN — the original game's area for
+ * that boot (design §3.3): ice in D5 (`post-swim`), cliff stairs and ghost step
+ * on the mountain and in D6 (`post-feather`). Lava and igneous are D7's: the
+ * D7-and-later presets hold them BY DEFAULT (`D7_TEMPLATES`), so they offer
+ * nothing more. A biome not listed offers none.
+ */
+export const TERRAIN_OFFERS = Object.freeze({
+    'post-swim': Object.freeze(['ice']),
+    'post-feather': Object.freeze(['stairs', 'ghoststep']),
+});
+
+/** Split a `terrains` knob (`'ice'`, `'stairs,ghoststep'`, a list) into sorted, deduped names. */
+export function parseTerrainList(spec) {
+    if (spec === undefined || spec === null) return [];
+    const raw = Array.isArray(spec) ? spec : String(spec).split(/[,+]/);
+    return [...new Set(raw.map((s) => String(s).trim()).filter(Boolean))].sort();
+}
+
+/**
+ * ⛓ THE OPT-IN: `palette` with the named terrains' templates APPENDED to its
+ * roster (after every existing member, so their order is unchanged), and the
+ * names in the palette's name (`post-swim+ice`). ⛔ A terrain the biome does not offer REFUSES BY
+ * NAME, as an unknown roster member does: a typo must not build a room under a
+ * roster nobody asked for. An empty list returns `palette` itself.
+ */
+export function withTerrains(palette, spec) {
+    const names = parseTerrainList(spec);
+    if (names.length === 0) return palette;
+    const offered = TERRAIN_OFFERS[palette?.name] ?? [];
+    for (const n of names) {
+        if (!offered.includes(n)) {
+            fail(`procgenPalette: biome "${palette?.name}" does not offer the terrain ${JSON.stringify(n)}`
+                + ` — it offers [${offered.join(', ')}]. The terrains are [${TERRAIN_TEMPLATE_NAMES.join(', ')}],`
+                + ' each in the biome whose original area uses it.');
+        }
+    }
+    const add = names.map((n) => TERRAIN_TEMPLATE_BY_TERRAIN.get(n));
+    return Object.freeze({
+        ...palette,
+        name: `${palette.name}+${names.join('+')}`,
+        templates: Object.freeze([...palette.templates, ...add]),
+    });
+}
+
 /**
  * ⛔⛔⛔ THE EXCLUSIONS, AND EVERY ONE CARRIES ITS OWN MEASUREMENT.
  *
@@ -826,6 +971,13 @@ export const EXCLUDED_TEMPLATES = Object.freeze([
      * code wearing a legality rule's name. `lane: 'avoidable'` therefore also
      * leaves the CONCRETE-ROW vocabulary (see this file's header and
      * `procgenCore/templateContract`): the word is retired, not reserved.
+     *
+     * ⛓⛓ **RE-OPENED ALONG THIS ROW'S OWN `wouldNeed`** (seedling gen A1). ⚖ The
+     * user, 2026-10-28: *"Arrow traps would need to be combined with either a
+     * switch or a rope."* The trap and its disarmer built TOGETHER is now the
+     * `ropegate` ELEMENT (`procgenCore/elements/ropeGate.js`, the L16 pattern:
+     * an armed trap on a cut and the rope a sword cuts). ⛔ THIS TEMPLATE STAYS
+     * EXCLUDED: a lane dropped into a finished room is still what it was.
      */
     Object.freeze({
         name: 'arrow-lane',
@@ -861,7 +1013,12 @@ export const EXCLUDED_TEMPLATES = Object.freeze([
             + 'the lane is a thing the level was built around rather than a hazard dropped '
             + 'into an existing room for the walk to route past. ⛔ Until then the honest '
             + 'answer is that the generator has no use for one: ⚖ design ruling 8 designs '
-            + 'for POST-SWORD by default, and a post-sword player walks through the volley.',
+            + 'for POST-SWORD by default, and a post-sword player walks through the volley. '
+            + '⛓ RE-OPENED AS AN ELEMENT (seedling gen A1; ⚖ the user, 2026-10-28: "Arrow '
+            + 'traps would need to be combined with either a switch or a rope."): the '
+            + '`ropegate` element (`procgenCore/elements/ropeGate.js`) builds the trap and '
+            + 'the rope that disarms it together, post-sword. This template row stays '
+            + 'excluded.',
     }),
     Object.freeze({
         name: 'button-lock-pair',
@@ -934,13 +1091,33 @@ export const EXCLUDED_TEMPLATES = Object.freeze([
      * ⚖ Kickoff §3.3's standing exclusions, carried forward unchanged so this
      * list is the WHOLE answer to "what is not in the pre-sword palette".
      */
+    /**
+     * ⛓⛓ **SUPERSEDED — seedling substrate slice S1** (plan
+     * `seedling-substrate-plan.md` §1.0 #5, §2.1 G-a). The row's old cause was
+     * `VERB-MISSING` — *"no `break` executor exists (`STRATEGY_EXECUTORS` has no
+     * row)"* — and it went STALE when R9 slice L15 wrote
+     * `solverBot.resolveBreakStrategy`. ⛔ The template is NOT promoted: like
+     * the three door templates slice 4c retired, a rock in a pass-2 footprint
+     * cannot know the room, and the room-aware `rockgate` ELEMENT (on-connector,
+     * wall grown to the room) does it instead. The measurement the retirement
+     * rests on is kept here, verbatim from S1's W0/W1.
+     */
     Object.freeze({
         name: 'breakable-rock',
         family: 'break',
-        cause: 'VERB-MISSING',
-        measured: 'no `break` executor exists (`STRATEGY_EXECUTORS` has no row)',
+        cause: 'SUPERSEDED (seedling substrate S1, 2026-09-26) — the room-aware `rockgate` '
+            + 'ELEMENT; the old cause VERB-MISSING ("no `break` executor exists") went stale '
+            + 'at R9 slice L15',
+        measured: 'W0 (hand-drawn 10x10, `torchpickup` goal, `DEFAULT_BUDGET`): a '
+            + '`breakablerock` on a 1-wide corridor SOLVES post-sword in 111 ticks (the open '
+            + 'corridor: 81) and REFUSES pre-sword; on a loop\'s short arc it SOLVES 148 ticks '
+            + 'with the sword and 244 without (the long way). W1: `--elements=rockgate` '
+            + 'post-sword certifies with `break` on seeds 1-4 of the default room, and '
+            + '`--require=hasSword --elements=rockgate` grades STRONG on seeds 1-3.',
         refusalText: null,
-        wouldNeed: 'a registered `break` executor; post-sword anyway (the slash is the opener)',
+        wouldNeed: 'nothing — the `rockgate` element (`procgenCore/elements/soloDoor.js`) is '
+            + 'the rock\'s room-aware form; the pass-2 template stays out for the reason the '
+            + 'door templates did (a relative footprint cannot grow its wall to the room).',
     }),
     Object.freeze({
         name: 'free-roaming-bob',
@@ -1087,6 +1264,14 @@ export const PRE_SWORD_PALETTE = Object.freeze({
  * for the same reason every other row is: the geometry it measures is what a
  * later slice would otherwise re-discover by building the thing.
  *
+ * ⛓⛓ **RE-OPENED AS AN ELEMENT, NOT AS THIS ROW** (seedling gen B2). ⚖ The
+ * user, 2026-10-30, *"I agree with your recommendations"* — approving the
+ * recommendation *chests as DOORS now, each door chest an AP location; loot
+ * and goal chests only after the oracle's "no collect record" fix*. The door is
+ * the `chestdoor` ELEMENT (`procgenCore/elements/chestDoor.js`), which owns
+ * the doubling-back this row's `wouldNeed` named. ⛔ `chest-in-the-gap` STAYS
+ * EXCLUDED: a chest dropped into a finished room's gap is still what it was.
+ *
  * ⚠ SAYING THAT OUT LOUD IS THE POINT. A biome that quietly shipped the same
  * six families under a new name would read as a palette that grew; naming the
  * gap makes "the post-sword palette has no post-sword-EXCLUSIVE clearer" a
@@ -1204,13 +1389,14 @@ export const POST_SWORD_EXCLUDED_TEMPLATES = Object.freeze([
             + 'wall itself. The verb IS selected in both — this is not slice 2\'s '
             + '"never reached" — and it is applied to `MAX_STRATEGIES_PER_GOAL` without a '
             + 'corridor ever appearing.',
-        refusalText: 'solverBot(chest: h-gap, goal beyond) collect (112,128) stance '
-            + '(ladder-routed: …) -> chest stance (chest@64,80) -> chest stance '
-            + '(chest@64,80) -> chest stance (chest@64,80) -> chest stance (chest@64,80): '
-            + 'applied 4 strategies for one goal [chest(chest@64,80), chest(chest@64,80), '
-            + 'chest(chest@64,80), chest(chest@64,80)] and the corridor still does not '
-            + 'plan. A policy that keeps clearing obstacles without a corridor appearing '
-            + 'is not making progress.',
+        refusalText: 'solverBot(chest-in-the-gap) collect (112,128) stance (ladder-routed: …) '
+            + '-> chest stance (chest@64,80): STANCE_REENTRY — the walk to chest@64,80\'s '
+            + '`chest` stance (72,98) is itself blocked by chest@64,80 at tick 0, with nothing '
+            + 'spent between, and the 8 px lattice plans no corridor to it either. Applying '
+            + '`chest` again would be the same walk again: the stance is on the far side of the '
+            + 'obstacle it is the stance of. (⛓ Seedling fidelity STANCE: before the re-entry '
+            + 'guard this was the "applied 4 strategies … chest(chest@64,80) ×4 … the corridor '
+            + 'still does not plan" loop.)',
         wouldNeed: '⛔ NOTHING — ⚖ the user ruled the family out of scope, so there is no '
             + 'work owed here. Recorded for completeness only: a chest DOOR would need a '
             + 'room whose route DOUBLES BACK so the crossing runs south→north, which '
@@ -1223,7 +1409,16 @@ export const POST_SWORD_EXCLUDED_TEMPLATES = Object.freeze([
             + 'returned but the goal list is not certified — no collect record for '
             + 'place:112,112. `solveSegment` is supposed to refuse rather than return '
             + 'short, so this is a seam defect, not a rejected candidate."* Recorded for '
-            + 'a future engine slice; nothing in this arc touches it.',
+            + 'a future engine slice; nothing in this arc touches it. '
+            + '⛓ FIXED (seedling-js-chest-goal-collect): the placement selects the `chest` verb, and '
+            + '`procgenOracle.certifyCollects` now reads that verb\'s own record (the SealPiece taken, keyed '
+            + 'to the chest\'s placement), so this shape CERTIFIES as a goal chest; a goal chest with no '
+            + 'stance (the row below it a wall) REFUSES (`STANCE_REENTRY`) and reverts. '
+            + '⛓ RE-OPENED AS AN ELEMENT (seedling gen B2; ⚖ the user, 2026-10-30: "I agree '
+            + 'with your recommendations", approving chests as DOORS now and each door chest an '
+            + 'AP location): the `chestdoor` element (`procgenCore/elements/chestDoor.js`) '
+            + 'grows the wall, jogs it and carves the pocket so the crossing runs south→north. '
+            + 'This template row stays excluded.',
     }),
     /**
      * ⛓⛓⛓ `spinner-killlock` WAS HERE, AND IT IS NOW A TEMPLATE.
@@ -1243,8 +1438,19 @@ export const POST_SWORD_EXCLUDED_TEMPLATES = Object.freeze([
     Object.freeze({
         name: 'key-keylock-pair',
         family: 'keylock',
-        cause: 'UNDIAGNOSED — the verb resolves and the corridor never opens',
-        measured: '⚠⚠ THE DECIDING CAUSE IS NOT NAMED, AND THIS ROW SAYS SO — the '
+        cause: 'DIAGNOSED (Seedling fidelity STANCE) — the key line is on the lock\'s FAR side: '
+            + '`BossLock.update` opens only on a player box on the row UNDER the lock, and every '
+            + 'crossing a single template makes runs north→south, so the lock is sealed from the '
+            + 'side the player stands on (the chest\'s shape exactly)',
+        measured: '⛓ SEEDLING FIDELITY STANCE — THE CAUSE IS NOW NAMED. `stanceHypothesis` listed '
+            + 'the lock ITSELF, so the far-side stance read as reachable "once the lock is '
+            + 'discharged", the walk to it named the lock again, and the frontier re-applied '
+            + '`keylock` until `MAX_STRATEGIES_PER_GOAL`. With the lock excluded from its own '
+            + 'hypothesis the derivation refuses by name: *"⛔ SEALED BEHIND ITSELF: the key line '
+            + 'is the row y=97 under bosslock@64,80"* — the SHUT state (the save holds its flag); '
+            + 'a cleared flag builds no lock. The route survey had the same loop at L12, L30 and '
+            + 'L48. What follows is the record as it stood before the diagnosis.\n'
+            + '⚠⚠ (BEFORE STANCE) THE DECIDING CAUSE IS NOT NAMED, AND THIS ROW SAYS SO — the '
             + '"applied 4 strategies and no corridor" line below is the SYMPTOM; the '
             + 'diagnosis is OPEN. Nobody should read this exclusion as understood. What '
             + 'IS established: `resolveKeylockStrategy` gates on the RUN\'s own key set '
@@ -1259,15 +1465,16 @@ export const POST_SWORD_EXCLUDED_TEMPLATES = Object.freeze([
             + 'IS collected (verbs `walk`, `collect`, `keylock`) and the door still never '
             + 'opens. ⇒ holding the key is NOT the missing piece, which is what makes the '
             + 'symptom worth recording separately from the guess.',
-        refusalText: 'solverBot(keylock: key granted, lock in h-gap) collect (112,128) '
-            + 'stance (ladder-routed: …) -> keylock stance (bosslock@64,80) -> keylock '
-            + 'stance (bosslock@64,80) -> keylock stance (bosslock@64,80) -> keylock '
-            + 'stance (bosslock@64,80): applied 4 strategies for one goal '
-            + '[keylock(bosslock@64,80), keylock(bosslock@64,80), keylock(bosslock@64,80), '
-            + 'keylock(bosslock@64,80)] and the corridor still does not plan. A policy '
-            + 'that keeps clearing obstacles without a corridor appearing is not making '
-            + 'progress.',
-        wouldNeed: 'FIRST a diagnosis — why the re-plan after a resolved `keylock` still '
+        refusalText: 'solverBot: no REACHABLE stance on bosslock@64,80\'s key line in level 900 '
+            + '— 2 cell(s) put the player box on the line when walked into the lock, none with a '
+            + 'corridor from (24,24). ⛔ SEALED BEHIND ITSELF: the key line is the row y=97 under '
+            + 'bosslock@64,80 (`BossLock.update`\'s `collideLine`, x 66..75), and from (24,24) a '
+            + 'corridor reaches the stance (72,104) only through the lock itself. The save still '
+            + 'holds its flag {900,1}, so the game builds it SOLID: this is the shut state, and '
+            + 'from this side it does not open.',
+        wouldNeed: '⛓ (Seedling fidelity STANCE) A crossing that reaches the lock from its SOUTH '
+            + 'side — the chest\'s doubled-back route, two cooperating templates — or a boot with '
+            + 'its flag cleared. ⚠ (BEFORE STANCE:) FIRST a diagnosis — why the re-plan after a resolved `keylock` still '
             + 'prices the lock as a wall — because until that is named, any template built '
             + 'here would be built against a guess. ⚠ Note the SHARED SHAPE with '
             + '`chest-in-the-gap`: both are verbs that RESOLVE, get applied to '
@@ -1347,6 +1554,213 @@ export const POST_SWORD_PALETTE = Object.freeze({
     name: 'post-sword',
     items: POST_SWORD_ITEMS,
     templates: POST_SWORD_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓⛓⛓ **THE POST-SHIELD BIOME** (seedling substrate S1, D3; plan §2.1 G-c).
+ * The boot is the whole difference, exactly as post-sword's was: the SWORD and
+ * the plain SHIELD (`Player.hasShield`, AP `Progressive Shield`), so the
+ * `shieldgate` element — a `shieldlocknorm` on a cut — can certify. ⛔ THE
+ * ROSTER IS POST-SWORD'S, BY REFERENCE: the shield gates no pass-2 template,
+ * and a second roster would be a second list to keep in step with the first.
+ *
+ * ⚠ DECLARED, NOT EARNED. The bot campaign does not hold the shield yet (L20
+ * is three rooms past its frontier; plan §0 #5), so this biome's boot is a
+ * claim about a player the chain has not produced — the same standing the
+ * post-sword boot had before the campaign reached L10. It shipped OPT-IN (no
+ * census read it). ⛓ Since swim U8 (⚖ Q13) `watchGenerate.DEFAULT_CENSUS_BIOMES`
+ * names it, so the censuses and the acceptance batch iterate it, at its own
+ * biome default (`procgenSeedling.BIOME_DEFAULT_FOLD`).
+ */
+export const POST_SHIELD_ITEMS = Object.freeze({ hasSword: true, hasShield: true });
+
+export const POST_SHIELD_PALETTE = Object.freeze({
+    name: 'post-shield',
+    items: POST_SHIELD_ITEMS,
+    templates: POST_SWORD_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓⛓⛓ **THE POST-SWIM BIOME** (seedling swim S1, D3) — post-shield's boot plus
+ * the CONCH (`Player.canSwim`, AP `Progressive Swim`), so the `watergate` and
+ * `watershortcut` elements can certify. ⛔ The roster is post-sword's BY
+ * REFERENCE, as post-shield's is: the conch gates no pass-2 template (a
+ * `water-pool` becomes swimmable, which only ever OPENS a room).
+ *
+ * ⚠ DECLARED, NOT EARNED — the campaign does not hold the conch. It shipped
+ * OPT-IN (trap 1447; ⚖ Q5); since swim U8 (⚖ Q13) it is in
+ * `watchGenerate.DEFAULT_CENSUS_BIOMES`, so the census identities iterate it.
+ *
+ * ⛓⛓ **THE BOOT HOLDS THE TORCH, THE FIRE AND THE WAND** (`seedling-gen-post-swim-fix`,
+ * ⚖ Robert 2026-11-02, "Both, one re-record"). The vanilla order gives the torch and
+ * the fire (D3) and the wand (D4) BEFORE the conch (D5), and the boot used to skip
+ * them. Measured inert on its own: no default room moved, because no fold row read
+ * those flags. What it changes is that `hasFire` is now true here, so `burngate`
+ * certifies in this biome and joins its default list (`BIOME_DEFAULT_FOLD`'s
+ * `hasFire` row). ⛓ `POST_FEATHER_ITEMS` spreads this object, so post-feather (and
+ * `flooded-ruins`, which boots post-feather) inherits the three as well, as the
+ * census says it should.
+ */
+export const POST_SWIM_ITEMS = Object.freeze({
+    hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true,
+});
+
+export const POST_SWIM_PALETTE = Object.freeze({
+    name: 'post-swim',
+    items: POST_SWIM_ITEMS,
+    templates: POST_SWORD_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓⛓⛓ **THE POST-FEATHER BIOME** (seedling swim T2, D3) — post-swim's boot plus
+ * the FEATHER (`Player.hasFeather`, the SECOND AP `Progressive Swim`), so the
+ * `waterfallgate` element can certify. ⛔ The feather is progressive over the
+ * conch, so this boot holds BOTH; a feather without the conch is not a boot the
+ * game can produce. The roster is post-sword's BY REFERENCE, as post-swim's is.
+ *
+ * ⚠ DECLARED, NOT EARNED — the campaign holds neither. It shipped OPT-IN; since
+ * swim U8 (⚖ Q13) it is in `watchGenerate.DEFAULT_CENSUS_BIOMES`, so the census
+ * identities iterate it.
+ */
+export const POST_FEATHER_ITEMS = Object.freeze({ ...POST_SWIM_ITEMS, hasFeather: true });
+
+export const POST_FEATHER_PALETTE = Object.freeze({
+    name: 'post-feather',
+    items: POST_FEATHER_ITEMS,
+    templates: POST_SWORD_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓⛓⛓ **THE FOUR LATER ITEM PRESETS** (Seedling lab arc, `seedling-gen-biomes-1`,
+ * C2): the boot the player ARRIVES with at D4, D7, D8 and the End, from the vanilla
+ * area census (the gen-content design's §3.1 "Player arrives with" column). Each
+ * holds every earlier item, the torch, fire and wand included.
+ *
+ * ⛔ THEY DO NOT EXTEND `POST_SWIM_ITEMS`: they were built from the census while
+ * post-swim's boot still skipped the torch, the fire and the wand. That boot has
+ * since been corrected (`seedling-gen-post-swim-fix`), so `POST_SPEAR_ITEMS` now
+ * equals `POST_FEATHER_ITEMS` plus the spear; the literal spelling is kept so these
+ * key orders do not move.
+ *
+ * ⛔ THE ROSTER IS POST-SWORD'S, BY REFERENCE, as for every biome since post-shield:
+ * none of these items gates a pass-2 template. Their element defaults are the ones
+ * their items meet (`procgenSeedling.BIOME_DEFAULT_FOLD`): since
+ * `seedling-gen-post-swim-fix` the fire admits `burngate`; no element needs the
+ * torch, wand, spear, dark suit or ghost sword yet.
+ *
+ * ⚠ DECLARED, NOT EARNED, and OPT-IN: not in `watchGenerate.DEFAULT_CENSUS_BIOMES`.
+ * `hasDarkSword` is in no preset: the census does not place it in any area's boot.
+ */
+export const POST_FIRE_ITEMS = Object.freeze({ hasSword: true, hasShield: true, hasTorch: true, hasFire: true });
+
+export const POST_FIRE_PALETTE = Object.freeze({
+    name: 'post-fire',
+    items: POST_FIRE_ITEMS,
+    templates: POST_SWORD_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓ seedling-gen-terrains (C3) — D7 and later draw lava and igneous BY DEFAULT: the
+ * post-sword roster with the two patches appended (so its members keep their order).
+ */
+const D7_TEMPLATES = Object.freeze([...POST_SWORD_TEMPLATES,
+    ...TERRAIN_TEMPLATES.filter((t) => t.family === 'lava' || t.family === 'melt')]);
+
+/** D7's boot: + the wand (D4), the conch (D5), the feather (mountain) and the ghost spear (D6). */
+export const POST_SPEAR_ITEMS = Object.freeze({
+    ...POST_FIRE_ITEMS, hasWand: true, canSwim: true, hasFeather: true, hasSpear: true,
+});
+
+export const POST_SPEAR_PALETTE = Object.freeze({
+    name: 'post-spear',
+    items: POST_SPEAR_ITEMS,
+    templates: D7_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/** D8's boot: + the dark suit and the dark shield (D7). */
+export const POST_DARK_SUIT_ITEMS = Object.freeze({ ...POST_SPEAR_ITEMS, hasDarkSuit: true, hasDarkShield: true });
+
+export const POST_DARK_SUIT_PALETTE = Object.freeze({
+    name: 'post-dark-suit',
+    items: POST_DARK_SUIT_ITEMS,
+    templates: D7_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/** The End's boot: + the ghost sword and the fire wand (D8). */
+export const ENDGAME_ITEMS = Object.freeze({ ...POST_DARK_SUIT_ITEMS, hasGhostSword: true, hasFireWand: true });
+
+export const ENDGAME_PALETTE = Object.freeze({
+    name: 'endgame',
+    items: ENDGAME_ITEMS,
+    templates: D7_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * ⛓⛓⛓ **THE THREE NEW BIOMES** (Seedling lab arc, `seedling-gen-new-biomes`, C4;
+ * the gen-content design's §3.4). ⚖ The user (2026-10-28): *"I want the list of
+ * biomes to include all of the biomes from the original game, and also some new
+ * ones if possible"*; all three approved 2026-10-30. Areas the original game does
+ * not have, built from its terrains. Each reuses an existing boot, so the element
+ * defaults are that boot's (`procgenSeedling.BIOME_DEFAULT_FOLD` reads the items).
+ *
+ * ⚠ DECLARED, NOT EARNED, and OPT-IN: not in `watchGenerate.DEFAULT_CENSUS_BIOMES`.
+ */
+
+/**
+ * `caldera` — keep moving or the floor melts: post-sword's boot (NO dark suit) over
+ * D7's roster (lava pools and igneous crusts). ⛔ Its one difference from every
+ * other biome is the FLOOD: `floodWalks: ['melt']` lets an igneous crust CUT the
+ * room before the dark suit (`procgenLevel.floodTerrainsFor`), because the walk
+ * crosses it before it breaks (measured: the §3.2 band, SOLVED at post-sword).
+ * Lava pools still block the flood, so they never cut. The certificate may not
+ * LINGER: a solve that died in lava (a crust that broke under a waiting player) is
+ * REFUSED by the oracle (`procgenOracle.lavaDeathsOf`).
+ */
+export const CALDERA_PALETTE = Object.freeze({
+    name: 'caldera',
+    items: POST_SWORD_ITEMS,
+    templates: D7_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+    floodWalks: Object.freeze(['melt']),
+});
+
+/**
+ * `frozen-forge` — ice sheets beside lava pools: post-dark-suit's boot (the suit
+ * walks the lava), over post-sword's roster + `ice-sheet` + `lava-pool`. No melt:
+ * the forge is the ice and the lava. ⚠ The harder post-spear variant (no suit, so a
+ * slide into a pool is a death) is NOT built: it is another name, another certify
+ * and another sweep arm.
+ */
+const FROZEN_FORGE_TEMPLATES = Object.freeze([...POST_SWORD_TEMPLATES,
+    ...TERRAIN_TEMPLATES.filter((t) => t.family === 'ice' || t.family === 'lava')]);
+
+export const FROZEN_FORGE_PALETTE = Object.freeze({
+    name: 'frozen-forge',
+    items: POST_DARK_SUIT_ITEMS,
+    templates: FROZEN_FORGE_TEMPLATES,
+    excluded: POST_SWORD_EXCLUDED_TEMPLATES,
+});
+
+/**
+ * `flooded-ruins` — D1's stone look with water, waterfalls and pits: post-feather's
+ * boot (so its element defaults include the water and waterfall gates) over
+ * post-sword's roster WITHOUT `wall-segment`: the ruins' obstacles are its pools
+ * and pits. Uses only what exists today; its look is D1's (`procgenLook`).
+ */
+const FLOODED_RUINS_TEMPLATES = Object.freeze(POST_SWORD_TEMPLATES.filter((t) => t.family !== 'wall'));
+
+export const FLOODED_RUINS_PALETTE = Object.freeze({
+    name: 'flooded-ruins',
+    items: POST_FEATHER_ITEMS,
+    templates: FLOODED_RUINS_TEMPLATES,
     excluded: POST_SWORD_EXCLUDED_TEMPLATES,
 });
 
@@ -1665,7 +2079,7 @@ export function assertPalette(palette = PRE_SWORD_PALETTE) {
             for (const w of t.terrain ?? []) {
                 if (!TERRAIN[w.terrain]) {
                     fail(`procgenPalette: ${where} writes terrain "${w.terrain}", which is `
-                        + `not one of the PoC's four (${Object.keys(TERRAIN).join(', ')}).`);
+                        + `not one of the generator's terrains (${Object.keys(TERRAIN).join(', ')}).`);
                 }
                 if (!seen.has(`${w.dx},${w.dy}`)) {
                     fail(`procgenPalette: ${where} writes (${w.dx},${w.dy}), which is not `

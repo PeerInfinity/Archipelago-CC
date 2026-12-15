@@ -16,11 +16,23 @@ import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
 from .analyzer.cache import clear_caches as clear_analyzer_caches
 from .games import get_game_export_handler, clear_handler_cache
+from . import format_fallback
+# The import failure, kept AS TEXT: when it is set, a rule_builder/both export
+# falls back to AST format and says why (format_fallback.py).
+# ⛔ Never keep the exception object itself: its traceback's frames chain (f_back)
+# up to whoever imported this module — the JSON Tools export hook, whose frame
+# holds the Spoiler and so the MultiWorld — and Generate.py's leak assert fires.
+_CONVERTER_IMPORT_ERROR: Optional[str] = None
+_CONVERTER_IMPORT_TRACEBACK: Optional[str] = None
 try:
     from .converter import convert_rules_file_to_rule_builder
-except (ImportError, AttributeError):
-    # Converter requires the fork's extended rule_builder package.
-    # When unavailable, rule_builder format is not supported — ast format still works.
+except (ImportError, AttributeError) as _e:
+    # Converter requires the fork's extended rule_builder package. When it does
+    # not import, the rule_builder format is not supported — ast format still
+    # works. The cause may be a missing module OR a bug in the import chain, so
+    # it is kept and named rather than assumed.
+    _CONVERTER_IMPORT_ERROR = format_fallback.describe_exception(_e)
+    _CONVERTER_IMPORT_TRACEBACK = format_fallback.format_traceback(_e)
     convert_rules_file_to_rule_builder = None  # type: ignore[assignment]
 from .foreign_rule_builder import (
     ForeignRuleSerializationError,
@@ -34,6 +46,7 @@ from .constants import (
     SAFE_TO_SORT_KEYS, SAFE_TO_SORT_DICT_KEYS
 )
 from .profiling import profiler, auto_enable_from_env
+from .games.base.utilities import int_id_or_none
 from BaseClasses import ItemClassification
 
 # Auto-enable profiling from environment variable
@@ -1188,7 +1201,7 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
 
         # Get exporter-specific settings
         try:
-            exporter_settings = game_handler.get_exporter_settings()
+            exporter_settings = game_handler.get_exporter_settings(world)
             if exporter_settings:
                 export_data['exporter'][player_str] = exporter_settings
         except Exception as e:
@@ -1373,28 +1386,24 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
             logger.error(f"Error processing canonical_placements for player {player}: {str(e)}")
             export_data['canonical_placements'][player_str] = {}
 
-    # Determine is_vanilla and is_canonical from world class attributes
-    # Check all players' worlds for these flags
-    is_vanilla = False
-    is_canonical = False
+    # rules F3: `is_vanilla` / `is_canonical` / `preset_label` are facts about ONE
+    # slot's world, so each is a per-player map (`{"<p>": value}`) holding only
+    # the slots that declare it — never one value OR'd (or first-wins) over the
+    # whole multiworld. A key no slot declares is omitted. They are in
+    # PLAYER_SPECIFIC_KEYS, so a `_P<n>` slice carries its own slot's only.
+    per_slot_flags = {'is_vanilla': {}, 'is_canonical': {}, 'preset_label': {}}
     for player in multiworld.player_ids:
         world = multiworld.worlds[player]
-        if getattr(world.__class__, 'is_vanilla', False) or getattr(world, 'is_vanilla', False):
-            is_vanilla = True
-        if getattr(world.__class__, 'is_canonical', False) or getattr(world, 'is_canonical', False):
-            is_canonical = True
-    if is_vanilla:
-        export_data['is_vanilla'] = True
-    if is_canonical:
-        export_data['is_canonical'] = True
-
-    # Pick up preset_label from any player's world
-    for player in multiworld.player_ids:
-        world = multiworld.worlds[player]
+        player_str = str(player)
+        for flag in ('is_vanilla', 'is_canonical'):
+            if getattr(world.__class__, flag, False) or getattr(world, flag, False):
+                per_slot_flags[flag][player_str] = True
         preset_label = getattr(world, 'preset_label', None)
         if preset_label:
-            export_data['preset_label'] = preset_label
-            break
+            per_slot_flags['preset_label'][player_str] = preset_label
+    for key, slots in per_slot_flags.items():
+        if slots:
+            export_data[key] = slots
 
     # Add raw spoiler entrances data for debugging
     #if hasattr(multiworld, 'spoiler') and multiworld.spoiler and hasattr(multiworld.spoiler, 'entrances'):
@@ -1945,6 +1954,11 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                                     'connected_region': getattr(exit.connected_region, 'name', None) if hasattr(exit, 'connected_region') else None,
                                     'access_rule': expanded_rule,
                                 }
+                                # ENTRANCE RANDOMIZATION E2: a world_generator package keeps its
+                                # exits' `er` by name (`_worldgen_exit_er.json`); re-attach it.
+                                exit_er = game_handler.get_worldgen_exit_er(exit_name) if hasattr(game_handler, 'get_worldgen_exit_er') else None
+                                if exit_er is not None:
+                                    exit_data['er'] = exit_er
                                 region_data['exits'].append(exit_data)
                             except Exception as e:
                                 logger.error(f"Error processing exit {getattr(exit, 'name', 'Unknown')}: {str(e)}")
@@ -2033,7 +2047,7 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                                 # Get location address, handling cases where it might be a list
                                 # (e.g., ALTTP prize locations have multiple ROM addresses)
                                 raw_address = getattr(location, 'address', None)
-                                location_id = raw_address if isinstance(raw_address, int) else None
+                                location_id = int_id_or_none(raw_address)
 
                                 # Determine if this is an event location
                                 # Event locations have event=True or address=None
@@ -2069,17 +2083,16 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                                     original_type = extract_type_value(getattr(location.item, 'type', None))
                                     effective_type = game_handler.get_effective_item_type(item_name, original_type) if game_handler and item_name else original_type
 
-                                    # Check for canonical_placement_advancements to preserve original advancement values
-                                    # This ensures cross-validation works correctly for worldgen worlds
-                                    advancement = getattr(location.item, 'advancement', False)
-                                    canonical_advancements = getattr(world.__class__, 'canonical_placement_advancements', None)
-                                    if canonical_advancements and location_name in canonical_advancements:
-                                        advancement = canonical_advancements[location_name]
-
+                                    # The placed item's own advancement. A worldgen world's
+                                    # canonical_placement_advancements is per LOCATION; at a seed
+                                    # where Fill places a different item there, stamping it would
+                                    # misclassify that item. Per-instance values (e.g. ALTTP's
+                                    # Boss Heart Container) already travel with the item through
+                                    # its classification_counts pool copies.
                                     location_data['item'] = {
                                         'name': item_name,
                                         'player': getattr(location.item, 'player', None),
-                                        'advancement': advancement,
+                                        'advancement': getattr(location.item, 'advancement', False),
                                         'type': effective_type
                                     }
 
@@ -2231,7 +2244,7 @@ def process_items(multiworld, player: int, itempool_counts: Dict[str, int]) -> D
             #logger.warning(f"Item '{item_name}' found in item_id_to_name but not in handler data for {game_name}. Creating basic entry.")
             items_data[item_name] = {
                 'name': item_name,
-                'id': item_id,
+                'id': int_id_or_none(item_id),
                 'groups': [],
                 'classification': 'filler',
                 'type': None, 'max_count': 1
@@ -2240,7 +2253,7 @@ def process_items(multiworld, player: int, itempool_counts: Dict[str, int]) -> D
             # Ensure the ID from the world map is added if missing
             # BUT don't overwrite if the item is marked as an event (game handler intentionally set id=None)
             if items_data[item_name].get('id') is None and not items_data[item_name].get('event'):
-                items_data[item_name]['id'] = item_id
+                items_data[item_name]['id'] = int_id_or_none(item_id)
         
         # Add groups from world.item_name_groups if they aren't already present
         base_groups = [
@@ -2268,8 +2281,15 @@ def process_items(multiworld, player: int, itempool_counts: Dict[str, int]) -> D
             item_name = location.item.name
             item_classification = getattr(location.item, 'classification', ItemClassification.filler)
 
-            # Add event items that aren't in items_data yet (items with code=None)
+            # Add event items that aren't in items_data yet (items with code=None).
+            # Only THIS player's items: another player's item placed in this world is
+            # not this world's item (its ID is another game's), so `items[p]` never
+            # lists it (design-upstream-addon.md, defect 2). The location still names
+            # it (`item: {name, player}`), which is what every reader of a foreign
+            # placement uses.
             if item_name not in items_data:
+                if getattr(location.item, 'player', player) != player:
+                    continue
                 # Extract type value
                 type_obj = getattr(location.item, 'type', None)
                 if type_obj is not None:
@@ -2288,10 +2308,10 @@ def process_items(multiworld, player: int, itempool_counts: Dict[str, int]) -> D
                 item_entry = {'name': item_name}
                 if item_hint and item_hint != item_name:
                     item_entry['hint_text'] = item_hint
-                item_entry['id'] = getattr(location.item, 'code', None)
+                item_entry['id'] = int_id_or_none(getattr(location.item, 'code', None))
                 item_entry['groups'] = []
                 item_entry['classification'] = classification_to_string(item_classification)
-                if getattr(location.item, 'code', None) is None:
+                if item_entry['id'] is None:  # no AP id (code None, or not an int: int_id_or_none) = an event
                     item_entry['event'] = True
                 item_entry['type'] = item_type
                 item_entry['max_count'] = 1
@@ -2336,10 +2356,10 @@ def process_items(multiworld, player: int, itempool_counts: Dict[str, int]) -> D
                 item_entry = {'name': item_name}
                 if item_hint and item_hint != item_name:
                     item_entry['hint_text'] = item_hint
-                item_entry['id'] = getattr(item, 'code', None)
+                item_entry['id'] = int_id_or_none(getattr(item, 'code', None))
                 item_entry['groups'] = []
                 item_entry['classification'] = classification_to_string(item_classification)
-                if getattr(item, 'code', None) is None:
+                if item_entry['id'] is None:  # no AP id (code None, or not an int: int_id_or_none) = an event
                     item_entry['event'] = True
                 item_entry['type'] = item_type
                 item_entry['max_count'] = 1
@@ -2647,11 +2667,14 @@ def _get_cleaned_rules_data(multiworld) -> Dict[str, Any]:
 PRESET_ARTIFACT_SUFFIXES = ("_rules.json", "_rules-ast.json", "_sphere_log.jsonl")
 
 
-def _preset_artifact_names(filename_base: str, player_ids: Sequence[int] = ()) -> List[str]:
+def _preset_artifact_names(filename_base: str, player_ids: Sequence[int] = (),
+                           per_player_sphere_logs: bool = False) -> List[str]:
     """
     The exact basenames this generation's export can have written into the
     shared output directory: the combined rules (+AST), one per-player rules
-    (+AST) file per player when there is more than one, and the sphere log.
+    (+AST) file per player when there is more than one, and the sphere log,
+    plus one per-player sphere log per player when `sphere_log_per_player` is
+    on (named by the setting, never by what happens to be on disk: see below).
 
     A prefix match on the seed name is NOT enough: seed names collide across
     generations (a 4-player multiworld at --seed 1 and every single-player
@@ -2665,11 +2688,14 @@ def _preset_artifact_names(filename_base: str, player_ids: Sequence[int] = ()) -
             names.append(f"{filename_base}_P{player}_rules.json")
             names.append(f"{filename_base}_P{player}_rules-ast.json")
     names.append(f"{filename_base}_sphere_log.jsonl")
+    if per_player_sphere_logs and len(player_ids) > 1:
+        for player in player_ids:
+            names.append(f"{filename_base}_P{player}_sphere_log.jsonl")
     return names
 
 
 def _collect_preset_source_files(output_dir: str, staging_dir: Optional[str], filename_base: str,
-                                 player_ids: Sequence[int] = ()) -> List[str]:
+                                 player_ids: Sequence[int] = (), per_player_sphere_logs: bool = False) -> List[str]:
     """
     Collect the files that should be mirrored into a preset directory.
 
@@ -2683,6 +2709,8 @@ def _collect_preset_source_files(output_dir: str, staging_dir: Optional[str], fi
         filename_base: Base name for this seed's output files
         player_ids: This multiworld's player ids; per-player artifacts are
             expected only when there is more than one.
+        per_player_sphere_logs: `sphere_log_per_player` is on, so each
+            player's filtered sphere log is one of the artifacts too.
 
     Returns:
         Sorted list of absolute-or-relative source paths, one per basename.
@@ -2697,7 +2725,7 @@ def _collect_preset_source_files(output_dir: str, staging_dir: Optional[str], fi
                 sources[name] = path
 
     if os.path.isdir(output_dir):
-        for name in _preset_artifact_names(filename_base, player_ids):
+        for name in _preset_artifact_names(filename_base, player_ids, per_player_sphere_logs):
             path = os.path.join(output_dir, name)
             if os.path.isfile(path):
                 sources[name] = path
@@ -2705,8 +2733,174 @@ def _collect_preset_source_files(output_dir: str, staging_dir: Optional[str], fi
     return [sources[name] for name in sorted(sources)]
 
 
+# --- The export's key order and its per-player slicing (module scope) ---
+# ⛓ APWORLD SUBSTRATE CHANGE P1b′ — lifted out of `export_game_rules`, where they
+# were locals, so a test can slice a committed document through the exporter's
+# OWN logic (`test/test_export_player_slicing.py` holds the `_P<n>` files to it).
+# Byte-inert: the export writes exactly what it wrote when they were nested.
+
+DESIRED_KEY_ORDER = [
+    'schema_version',
+    'game_name',
+    'game_directory',
+    'playerId',  # Player ID for player-specific exports
+    'archipelago_version',
+    'generation_seed',
+    'seed_name',
+    'player_names',
+    'regions',
+    'dungeons',
+    'start_regions',
+    'items',
+    'item_groups',
+    'itempool_counts',
+    'canonical_placements',
+    'progression_mapping',
+    'starting_items',
+    'provenance',
+    'region_atlas',
+    'flash_panel',
+    'preset_sidecars',
+    'procgen_metadata',
+    'loop_costs',
+    'discovery_mode',
+    'entrance_randomization',
+    'world',
+    'exporter',
+    'game_info',
+    'helpers',
+    # rules F3: after `helpers` — where these keys sat when they were flat
+    # (unlisted keys go last), so the per-slot move changed no key order.
+    'is_vanilla',
+    'is_canonical',
+    'preset_label',
+]
+
+# Player-specific keys contain data nested under player IDs
+PLAYER_SPECIFIC_KEYS = [
+    'regions', 'dungeons', 'items', 'item_groups', 'progression_mapping',
+    'world', 'exporter', 'start_regions', 'itempool_counts',
+    'canonical_placements', 'game_info', 'starting_items', 'preset_sidecars',
+    # APWORLD SUBSTRATE CHANGE P1a: both blocks are per-player maps now
+    # (`{"<p>": block}`), so a per-player export slices them like the rest.
+    'procgen_metadata', 'loop_costs',
+    # the world's Discovery-mode choice (`{"<p>": {"enabled": bool}}`).
+    'discovery_mode',
+    # ENTRANCE RANDOMIZATION E2: the slot's shuffle block (`{"<p>": block}`).
+    'entrance_randomization',
+    # rules F2: the region-atlas compile's blocks are per-player maps too, so a
+    # `_P<n>` slice carries only its own slot's (never slot 1's wiring).
+    'provenance', 'region_atlas', 'flash_panel',
+    # rules F3: per-world facts, so per-slot maps (a multiworld's `_P1` no
+    # longer inherits slot 3's `is_canonical`).
+    'is_vanilla', 'is_canonical', 'preset_label',
+]
+
+
+def world_directory_of(world, game_name: Optional[str] = None) -> Optional[str]:
+    """The directory (package) name of a world: ``worlds.<name>`` of its class's module.
+
+    Read off the world class itself, so it is right for a world in a zipped ``.apworld``
+    and needs no fork-only data file. Falls back to ``get_world_directory_name`` (the
+    world-mapping files, then the worlds folder, then a guess from the name) when the
+    world is unavailable or its class lives outside ``worlds``.
+    """
+    module_path = getattr(type(world), '__module__', '') if world is not None else ''
+    parts = module_path.split('.')
+    if len(parts) >= 2 and parts[0] == 'worlds' and parts[1]:
+        return parts[1]
+    return get_world_directory_name(game_name) if game_name else None
+
+
+def create_ordered_export_data(data, game_name=None, player_id=None, game_directory=None):
+    """
+    Create an ordered dictionary with fields in the desired order.
+    
+    Args:
+        data: The data to order
+        game_name: Game name to include (if provided)
+        player_id: If provided, extract only this player's data from player-specific fields
+            (and from `helpers`: a slot's file carries its own helpers only, `{}` if none)
+        game_directory: The world's directory name (`world_directory_of`); when None it
+            is looked up from `game_name` (`get_world_directory_name`)
+        
+    Returns:
+        Dict with fields in desired order (Python 3.7+ maintains insertion order)
+    """
+    ordered_data = {}
+    
+    # Process each key in the desired order
+    for key in DESIRED_KEY_ORDER:
+        # Special handling for game_name
+        if key == 'game_name':
+            if game_name:
+                ordered_data[key] = game_name
+            continue
+
+        # Special handling for game_directory
+        if key == 'game_directory':
+            if game_name:
+                ordered_data[key] = (game_directory if game_directory
+                                     else get_world_directory_name(game_name))
+            continue
+
+        # `helpers` is keyed by player but was never sliced, so every slot's file
+        # carried every slot's helpers (design-upstream-addon.md, defect 2). A slot's
+        # file carries its own entry, or `{}` as a one-player document with none does.
+        # The combined export keeps every slot's.
+        if key == 'helpers':
+            if key in data:
+                if player_id is not None and isinstance(data[key], dict):
+                    ordered_data[key] = ({player_id: data[key][player_id]}
+                                         if player_id in data[key] else {})
+                else:
+                    ordered_data[key] = data[key]
+            continue
+
+        # Special handling for playerId - only include in player-specific exports
+        if key == 'playerId':
+            if player_id is not None:
+                ordered_data[key] = player_id
+            continue
+
+        # Special handling for dungeons (only include if it exists)
+        if key == 'dungeons':
+            if key in data:
+                if player_id is not None:
+                    # For player-specific exports, only include this player's dungeons
+                    if player_id in data[key]:
+                        ordered_data[key] = {player_id: data[key][player_id]}
+                else:
+                    # For combined exports, include all dungeons
+                    ordered_data[key] = data[key]
+            continue
+            
+        # Handle player-specific fields
+        if key in PLAYER_SPECIFIC_KEYS and key in data:
+            if player_id is not None:
+                # For player-specific exports, only include this player's data
+                if player_id in data[key]:
+                    ordered_data[key] = {player_id: data[key][player_id]}
+            else:
+                # For combined exports, include all data
+                ordered_data[key] = data[key]
+            continue
+            
+        # Handle normal fields
+        if key in data:
+            ordered_data[key] = data[key]
+    
+    # Add any keys not in the desired order at the end
+    for key, value in data.items():
+        if key not in ordered_data and key not in PLAYER_SPECIFIC_KEYS:
+            ordered_data[key] = value
+            logger.warning(f"Key '{key}' was not in DESIRED_KEY_ORDER, added to end of export")
+            
+    return ordered_data
+
+
 # --- Game Rules Export ---
-def export_game_rules(multiworld, output_dir: str, filename_base: str, save_presets: bool = False, skip_preset_copy_if_rules_identical: bool = False, rules_json_format: str = "rule_builder", cleanup_multiworld: bool = False, clear_game_presets: bool = False, clear_all_presets: bool = False, staging_dir: Optional[str] = None) -> Dict[str, str]:
+def export_game_rules(multiworld, output_dir: str, filename_base: str, save_presets: bool = False, skip_preset_copy_if_rules_identical: bool = False, rules_json_format: str = "rule_builder", cleanup_multiworld: bool = False, clear_game_presets: bool = False, clear_all_presets: bool = False, staging_dir: Optional[str] = None, format_fallback_from: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """
     Exports game rules to JSON files for frontend consumption.
     Also saves a copy of rules to frontend/presets with game name as prefix if save_presets is True.
@@ -2724,6 +2918,9 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
         clear_all_presets: If True, delete all existing presets for ALL games before generating
         staging_dir: Optional per-seed staging directory (Main's zip staging folder) whose
             files are mirrored into the preset directory alongside this seed's artifacts.
+        format_fallback_from: Set by a caller that already fell back to "ast" before
+            calling ({"requested": ..., "reason": ...}); the export is then recorded
+            and summarised as a fallback (format_fallback.py).
 
     Returns:
         Dict containing paths to generated files
@@ -2751,40 +2948,9 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
     # --- Configuration for Excluded Fields (now defined globally) ---
     
     # --- Field Exclusion Helpers (now defined globally) --- 
-    
-    # --- Define key categories and order ---
-    desired_key_order = [
-        'schema_version',
-        'game_name',
-        'game_directory',
-        'playerId',  # Player ID for player-specific exports
-        'archipelago_version',
-        'generation_seed',
-        'seed_name',
-        'player_names',
-        'regions',
-        'dungeons',
-        'start_regions',
-        'items',
-        'item_groups',
-        'itempool_counts',
-        'canonical_placements',
-        'progression_mapping',
-        'starting_items',
-        'preset_sidecars',
-        'loop_costs',
-        'world',
-        'exporter',
-        'game_info',
-        'helpers'
-    ]
 
-    # Player-specific keys contain data nested under player IDs
-    player_specific_keys = [
-        'regions', 'dungeons', 'items', 'item_groups', 'progression_mapping',
-        'world', 'exporter', 'start_regions', 'itempool_counts',
-        'canonical_placements', 'game_info', 'starting_items', 'preset_sidecars'
-    ]
+    # --- Key order and per-player slicing: DESIRED_KEY_ORDER, PLAYER_SPECIFIC_KEYS,
+    #     create_ordered_export_data (module scope, above) ---
 
     # Prepare the combined export data for all players using the helper
     with profiler.section("get_cleaned_rules_data"):
@@ -2804,9 +2970,29 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
     ast_data = cleaned_data
     rb_data = None
 
+    # A fallback from the requested format, when one happens: the record that
+    # goes into every slot's exporter block and the end-of-run summary.
+    fallback_record = None
+    if format_fallback_from is not None:
+        # The caller (the JSON Tools export hook) already fell back before calling.
+        fallback_record = format_fallback.make_record(
+            format_fallback_from.get("requested", "rule_builder"), "ast",
+            format_fallback_from.get("reason", "unknown"))
+        # An import-time fallback: expected on a compiled install (WARNING there).
+        format_fallback.log_fallback(fallback_record, expected=format_fallback.is_compiled_install())
+
     if rules_json_format in ("rule_builder", "both"):
         if convert_rules_file_to_rule_builder is None:
-            logger.warning("Rule Builder converter not available (extended rule_builder not installed), falling back to AST format")
+            expected = format_fallback.is_compiled_install()
+            if _CONVERTER_IMPORT_ERROR is not None:
+                reason = "the Rule Builder converter failed to import: " + _CONVERTER_IMPORT_ERROR
+                format_fallback.log_traceback_once(
+                    "exporter.converter import failed", _CONVERTER_IMPORT_TRACEBACK or "", expected)
+            else:
+                reason = "the Rule Builder converter is not available"
+            fallback_record = format_fallback.make_record(rules_json_format, "ast", reason)
+            # An import-time fallback: expected on a compiled install (WARNING there).
+            format_fallback.log_fallback(fallback_record, expected=expected)
             rules_json_format = "ast"
 
     if rules_json_format in ("rule_builder", "both"):
@@ -2821,86 +3007,17 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
                     if len(conversion_warnings) > 5:
                         logger.debug(f"  ... and {len(conversion_warnings) - 5} more warnings")
             except Exception as e:
-                logger.error(f"Error converting to Rule Builder format: {e}")
+                reason = "converting to Rule Builder format raised " + format_fallback.describe_exception(e)
+                logger.debug("Rule Builder conversion traceback", exc_info=True)
                 if rules_json_format == "rule_builder":
-                    logger.warning("Falling back to AST format due to conversion error")
+                    fallback_record = format_fallback.make_record("rule_builder", "ast", reason)
                     rules_json_format = "ast"
                 else:
-                    logger.warning("Skipping Rule Builder output due to conversion error")
+                    # "both": the primary file is AST as well; the _rules-ast.json is still written.
+                    fallback_record = format_fallback.make_record("both", "ast", reason, "dropped")
                     rb_data = None
+                format_fallback.log_fallback(fallback_record)
 
-    # --- Helper function to create an ordered dictionary with proper field ordering ---
-    def create_ordered_export_data(data, game_name=None, player_id=None):
-        """
-        Create an ordered dictionary with fields in the desired order.
-        
-        Args:
-            data: The data to order
-            game_name: Game name to include (if provided)
-            player_id: If provided, extract only this player's data from player-specific fields
-            
-        Returns:
-            Dict with fields in desired order (Python 3.7+ maintains insertion order)
-        """
-        ordered_data = {}
-        
-        # Process each key in the desired order
-        for key in desired_key_order:
-            # Special handling for game_name
-            if key == 'game_name':
-                if game_name:
-                    ordered_data[key] = game_name
-                continue
-
-            # Special handling for game_directory
-            if key == 'game_directory':
-                if game_name:
-                    # Use the get_world_directory_name function to get the directory name
-                    game_directory = get_world_directory_name(game_name)
-                    ordered_data[key] = game_directory
-                continue
-
-            # Special handling for playerId - only include in player-specific exports
-            if key == 'playerId':
-                if player_id is not None:
-                    ordered_data[key] = player_id
-                continue
-
-            # Special handling for dungeons (only include if it exists)
-            if key == 'dungeons':
-                if key in data:
-                    if player_id is not None:
-                        # For player-specific exports, only include this player's dungeons
-                        if player_id in data[key]:
-                            ordered_data[key] = {player_id: data[key][player_id]}
-                    else:
-                        # For combined exports, include all dungeons
-                        ordered_data[key] = data[key]
-                continue
-                
-            # Handle player-specific fields
-            if key in player_specific_keys and key in data:
-                if player_id is not None:
-                    # For player-specific exports, only include this player's data
-                    if player_id in data[key]:
-                        ordered_data[key] = {player_id: data[key][player_id]}
-                else:
-                    # For combined exports, include all data
-                    ordered_data[key] = data[key]
-                continue
-                
-            # Handle normal fields
-            if key in data:
-                ordered_data[key] = data[key]
-        
-        # Add any keys not in the desired order at the end
-        for key, value in data.items():
-            if key not in ordered_data and key not in player_specific_keys:
-                ordered_data[key] = value
-                logger.warning(f"Key '{key}' was not in desired_key_order, added to end of export")
-                
-        return ordered_data
-    
     # --- Helper function to write export data to a file ---
     def write_export_data(data, filepath):
         """
@@ -2994,8 +3111,19 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
         # For "rule_builder" or "both", use Rule Builder format as primary
         primary_data = rb_data if rb_data is not None else ast_data
 
+    if fallback_record is not None:
+        format_fallback.stamp(primary_data, fallback_record, multiworld.player_ids)
+
+    # `game_directory` from the world class's module: one world class for the combined
+    # document when the room plays one game, else the name lookup ("Multiworld").
+    combined_worlds = [multiworld.worlds[p] for p in multiworld.player_ids
+                       if multiworld.game.get(p) == combined_game_name]
+    combined_game_directory = (world_directory_of(combined_worlds[0], combined_game_name)
+                               if combined_worlds else None)
+
     combined_rules_path = os.path.join(output_dir, f"{filename_base}_rules.json")
-    ordered_data = create_ordered_export_data(primary_data, game_name=combined_game_name)
+    ordered_data = create_ordered_export_data(primary_data, game_name=combined_game_name,
+                                              game_directory=combined_game_directory)
 
     if write_export_data(ordered_data, combined_rules_path):
         results['rules_combined'] = combined_rules_path
@@ -3006,7 +3134,8 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
     # Write AST format file if "both" is selected
     if rules_json_format == "both":
         ast_rules_path = os.path.join(output_dir, f"{filename_base}_rules-ast.json")
-        ordered_ast_data = create_ordered_export_data(ast_data, game_name=combined_game_name)
+        ordered_ast_data = create_ordered_export_data(ast_data, game_name=combined_game_name,
+                                                      game_directory=combined_game_directory)
         if write_export_data(ordered_ast_data, ast_rules_path):
             results['rules_combined_ast'] = ast_rules_path
         else:
@@ -3021,7 +3150,9 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             player_rules_path = os.path.join(output_dir, f"{filename_base}_P{player_str}_rules.json")
 
             # Create ordered player-specific data (use primary format)
-            player_data = create_ordered_export_data(primary_data, game_name=player_game_name, player_id=player_str)
+            player_game_directory = world_directory_of(multiworld.worlds.get(player), player_game_name)
+            player_data = create_ordered_export_data(primary_data, game_name=player_game_name, player_id=player_str,
+                                                     game_directory=player_game_directory)
 
             # Write player-specific file
             if write_export_data(player_data, player_rules_path):
@@ -3032,9 +3163,17 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             # Write AST format player file if "both" is selected
             if rules_json_format == "both":
                 player_ast_path = os.path.join(output_dir, f"{filename_base}_P{player_str}_rules-ast.json")
-                player_ast_data = create_ordered_export_data(ast_data, game_name=player_game_name, player_id=player_str)
+                player_ast_data = create_ordered_export_data(ast_data, game_name=player_game_name, player_id=player_str,
+                                                             game_directory=player_game_directory)
                 if write_export_data(player_ast_data, player_ast_path):
                     results[f"rules_p{player_str}_ast"] = player_ast_path
+
+    if fallback_record is not None:
+        # The files written in a format other than the one asked for: the
+        # primary rules.json and the per-player files (never the _rules-ast.json).
+        format_fallback.note(fallback_record, [
+            path for key, path in results.items()
+            if not key.endswith('_ast') and not str(path).startswith('ERROR')])
 
     # If save_presets is False, skip the preset saving parts
     if not save_presets:
@@ -3107,7 +3246,13 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
         # If this world has vanilla placements and the game directory doesn't already
         # include "_vanilla" (e.g. alttp_vanilla_worldgen already has it), route it to
         # a dedicated {game}_vanilla directory instead of the standard game directory.
-        if cleaned_data.get('is_vanilla') and '_vanilla' not in clean_game_name:
+        # rules F3 (⚖ user 2026-10-10, ruling A): `is_vanilla` is per slot, so only a
+        # ONE-slot document routes — its slot's flag is the document's. A multi-slot
+        # document never routes (no all/any rule over its slots).
+        only_slot = [str(p) for p in multiworld.player_ids]
+        if (len(only_slot) == 1
+                and (cleaned_data.get('is_vanilla') or {}).get(only_slot[0])
+                and '_vanilla' not in clean_game_name):
             clean_game_name = f"{clean_game_name}_vanilla"
             game_dir = os.path.join(presets_dir, clean_game_name)
 
@@ -3149,8 +3294,10 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
 
         # The files that make up this preset: this seed's artifacts from the output
         # directory plus everything Main staged for the ZIP.
+        from worlds.json_tools_installer.json_tools_settings import get_json_tools_settings
         preset_sources = _collect_preset_source_files(
-            output_dir, staging_dir, filename_base, list(multiworld.player_ids))
+            output_dir, staging_dir, filename_base, list(multiworld.player_ids),
+            bool(getattr(get_json_tools_settings(), 'sphere_log_per_player', False)))
         source_json_paths = {
             os.path.basename(path): path for path in preset_sources if path.endswith('.json')
         }
@@ -3255,11 +3402,21 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             for player_id in multiworld.player_ids:
                 # Use getattr to safely access player_name and provide a default
                 player_name = getattr(multiworld, 'player_name', {}).get(player_id, f"Player {player_id}")
-                player_game_data.append({
+                game_entry = {
                     "player": player_id,
                     "name": player_name,
                     "game": multiworld.game.get(player_id, "Unknown Game")
-                })
+                }
+                # rules F3 (⚖ user 2026-10-10, ruling A): the placement flags and
+                # the button label are the SLOT's, so they sit on its `games[i]`
+                # entry — nothing at folder level.
+                for flag in ('is_vanilla', 'is_canonical'):
+                    if (cleaned_data.get(flag) or {}).get(str(player_id)):
+                        game_entry[flag] = True
+                slot_label = (cleaned_data.get('preset_label') or {}).get(str(player_id))
+                if slot_label:
+                    game_entry["label"] = slot_label
+                player_game_data.append(game_entry)
 
             # Update preset entry
             folder_entry = {
@@ -3268,13 +3425,6 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
                 "files": preset_files
             }
 
-            # Add placement flags if present in export data
-            if cleaned_data.get('is_vanilla'):
-                folder_entry["is_vanilla"] = True
-            if cleaned_data.get('is_canonical'):
-                folder_entry["is_canonical"] = True
-            if cleaned_data.get('preset_label'):
-                folder_entry["label"] = cleaned_data['preset_label']
             # Procgen data flag — true when the rules.json carries
             # preset_sidecars (i.e. the world was generated via the
             # procgen pipeline). Powers the Presets panel's "has

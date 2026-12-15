@@ -2,7 +2,7 @@
  * seedlingDemo/r5Shaft — L39's shaft, as a choreography a TAPE can drive.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 7. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §19 (the plan this
+ * the R5 kickoff §19 (the plan this
  * corrects) and §20 (what pricing it found).
  *
  * ── WHAT THIS IS ──────────────────────────────────────────────────────
@@ -82,6 +82,10 @@
 import { TICKS_PER_TILE } from './pushables.js';
 import { FIRE_PRESS_CADENCE, FIRE_WINDOW } from './fireVerb.js';
 import { opensOnTick } from './activators.js';
+// ⛓ F-a / plan §17.1 F9 — the canonical tile size, re-exported by `levelWorld`.
+// FREE here: `levelWorld` is already in this file's static closure (18 files,
+// 1,062,491 B, unchanged by the direct import), measured at `8a1eb6b1a`.
+import { TILE_SIZE } from './levelWorld.js';
 
 export class ShaftError extends Error {
     constructor(message) { super(message); this.name = 'ShaftError'; }
@@ -89,7 +93,7 @@ export class ShaftError extends Error {
 const fail = (m) => { throw new ShaftError(m); };
 
 export const LEVEL = 39;
-const TILE = 16;
+const TILE = TILE_SIZE;
 
 /** A tile's centre, which is where a stance stands and a press fires from. */
 export const centre = (tx, ty) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 });
@@ -117,8 +121,9 @@ export const centre = (tx, ty) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TIL
  * the two presses is not in the press: same block, same weapon, same
  * 32x32 rect, and the angles are 0.00° and 89.98° against a `bothRange`
  * of 0.1 — neither anywhere near the diagonal band. See
- * `probe-seedling-r5-press-axes`, which asks whether press 5 fails ALONE
- * or only inside the shaft's 2,375 ticks.
+ * the slice-12 press-axes probe, which asked whether press 5 fails ALONE
+ * or only inside the shaft's 2,375 ticks. (⛓ That probe is RETIRED (R5RETIRE,
+ * W37); this deduction is now a claim in `probe-seedling-r5-spinner`.)
  */
 export const PRESS_AXES = Object.freeze({
     /** `SHAFT_WALK.divergence.gameStuckAtY`, and the x it was stuck at. */
@@ -156,7 +161,8 @@ export const PRESS_AXES = Object.freeze({
  * ⛔⛔⛔ R5 SLICE 12 — WHAT ACTUALLY STOPPED PRESS 5: AN ENEMY, AND A
  * CENSUS VERDICT THAT WAS TRUE ABOUT THE WRONG MOVER.
  *
- * Four short tapes (`probe-seedling-r5-press-axes`), all booting straight
+ * Four short tapes (authored by the slice-12 press-axes probe, RETIRED in
+ * R5RETIRE — `probe-seedling-r5-spinner` re-derives the survivors), all booting straight
  * into the block room so the rope, the corridor and the 197-frame freeze
  * are out of the picture:
  *

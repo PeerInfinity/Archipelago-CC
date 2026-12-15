@@ -54,8 +54,17 @@
           "entity": { "type": "bosskey", "x": 96, "y": 64 },
           "name": "Boss Key 0",
           "vanilla_item": "Red Key"
+        },
+        {
+          "entity": { "type": "shieldboss", "x": 80, "y": 32 },
+          "name": "Shieldspire",
+          "vanilla_item": "Seal"
         }
-      ]
+      ],
+      "rules": {
+        "loc:Boss Key 0": { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+        "loc:Shieldspire": { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
+      }
     },
     "20": {
       "locations": [
@@ -65,6 +74,12 @@
           "vanilla_item": "Progressive Shield"
         }
       ]
+    },
+    "24": {
+      "rules": {
+        "exit:out_teleporter_32_144": { "rule": "Has", "args": { "item_name": "Fire" } },
+        "exit:out_teleporter_48_144": { "rule": "Has", "args": { "item_name": "Fire" } }
+      }
     },
     "25": {
       "locations": [
@@ -95,6 +110,11 @@
           "entity": { "type": "fallrocklarge", "x": 64, "y": 128 },
           "name": "Bob Boss",
           "vanilla_item": "Fire"
+        },
+        {
+          "entity": { "type": "fallrocklarge", "x": 64, "y": 128 },
+          "name": "Times",
+          "vanilla_item": "Seal"
         }
       ],
       "rules": {
@@ -104,9 +124,19 @@
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
             { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
-        }
+        },
+        "loc:Times": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+          ]
+        },
+        "exit:out_pit_14_5": { "rule": "Has", "args": { "item_name": "Fire" } },
+        "exit:out_pit_15_5": { "rule": "Has", "args": { "item_name": "Fire" } }
       }
     },
+    "34": { "rules": { "exit:out_teleporter_128_0": { "rule": "Has", "args": { "item_name": "Wand" } } } },
     "36": {
       "locations": [
         { "entity": { "type": "chest", "x": 64, "y": 48 }, "name": "Chest", "vanilla_item": "Seal" }
@@ -174,7 +204,12 @@
     },
     "43": {
       "locations": [
-        { "entity": { "type": "wand", "x": 144, "y": 224 }, "name": "Wand", "vanilla_item": "Wand" }
+        { "entity": { "type": "wand", "x": 144, "y": 224 }, "name": "Wand", "vanilla_item": "Wand" },
+        {
+          "entity": { "type": "bosstotem", "x": 152, "y": 168 },
+          "name": "Totem of Lacste",
+          "vanilla_item": "Seal"
+        }
       ],
       "rules": {
         "loc:Wand": {
@@ -188,6 +223,13 @@
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
               ]
             }
+          ]
+        },
+        "loc:Totem of Lacste": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Totem Shard", "count": 5 } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
           ]
         }
       }
@@ -217,7 +259,10 @@
           "name": "Conch",
           "vanilla_item": "Progressive Swim"
         }
-      ]
+      ],
+      "rules": {
+        "exit:out_teleporter_32_128": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
     },
     "55": {
       "locations": [
@@ -226,7 +271,56 @@
           "name": "Boss Key 3",
           "vanilla_item": "Blue Key"
         }
-      ]
+      ],
+      "rules": {
+        "exit:out_teleporter_80_48": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
+    },
+    "56": {
+      "rules": {
+        "exit:out_teleporter_0_112": { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
+        "exit:out_pit_6_10": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Blue Key" } },
+            {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "57": {
+      "locations": [
+        {
+          "entity": { "type": "tentaclebeast", "x": 80, "y": 48 },
+          "name": "Tentacled Beast",
+          "vanilla_item": "Seal"
+        }
+      ],
+      "rules": {
+        "loc:Tentacled Beast": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
+          ]
+        },
+        "exit:out_tentaclebeast_80_48": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
+          ]
+        }
+      }
     },
     "63": {
       "locations": [
@@ -235,7 +329,8 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ]
+      ],
+      "rules": { "loc:Chest": { "rule": "Has", "args": { "item_name": "Dark Suit" } } }
     },
     "64": {
       "locations": [
@@ -263,6 +358,45 @@
           "vanilla_item": "Health"
         }
       ]
+    },
+    "69": {
+      "locations": [
+        {
+          "entity": { "type": "lightbosscontroller", "x": 72, "y": 72 },
+          "name": "Lights",
+          "vanilla_item": "Seal"
+        }
+      ],
+      "rules": {
+        "loc:Lights": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
+          ]
+        },
+        "exit:out_lightbosscontroller_72_72": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
+          ]
+        }
+      }
+    },
+    "70": {
+      "rules": {
+        "exit:out_pit_3_8": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } }
+          ]
+        }
+      }
     },
     "71": {
       "locations": [
@@ -298,7 +432,55 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ]
+      ],
+      "rules": {
+        "loc:Chest": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+            {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "82": {
+      "locations": [
+        {
+          "entity": { "type": "lavaboss", "x": 112, "y": 48 },
+          "name": "King of Fire",
+          "vanilla_item": "Seal"
+        }
+      ],
+      "rules": {
+        "loc:King of Fire": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+          ]
+        },
+        "exit:out_teleporter_144_0": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+            {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+              ]
+            }
+          ]
+        }
+      }
     },
     "86": {
       "locations": [
@@ -312,12 +494,35 @@
           "name": "Feather",
           "vanilla_item": "Progressive Swim"
         }
-      ]
+      ],
+      "rules": { "loc:Feather": { "rule": "Has", "args": { "item_name": "Progressive Swim" } } }
     },
     "90": {
       "locations": [
         { "entity": { "type": "chest", "x": 48, "y": 32 }, "name": "Chest", "vanilla_item": "Seal" }
       ]
+    },
+    "91": {
+      "rules": {
+        "exit:out_teleporter_16_144": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
+    },
+    "96": {
+      "rules": {
+        "exit:out_teleporter_32_64": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+            {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+              ]
+            }
+          ]
+        }
+      }
     },
     "98": {
       "locations": [
@@ -346,6 +551,24 @@
         }
       ]
     },
+    "112": {
+      "locations": [
+        {
+          "entity": { "type": "finalboss", "x": 64, "y": 96 },
+          "name": "Owl",
+          "vanilla_item": "Seal"
+        }
+      ],
+      "rules": {
+        "loc:Owl": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+          ]
+        }
+      }
+    },
     "113": {
       "rules": {
         "exit:out_teleporter_112_0": { "rule": "Has", "args": { "item_name": "Seal", "count": 16 } },
@@ -362,6 +585,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "e2d5c131" },
-  "overlay_id": "seedling-vanilla-overlay-e2d5c131"
+  "provenance": { "content_hash": "1a3b0e59" },
+  "overlay_id": "seedling-vanilla-overlay-1a3b0e59"
 }

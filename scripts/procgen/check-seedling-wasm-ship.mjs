@@ -2,6 +2,18 @@
 /**
  * check-seedling-wasm-ship — **THE ONLY ARM THAT CAN SEE A REAL SOLVE'S VERDICT.**
  *
+ * @ci-paths frontend/modules/flashPanel/** frontend/modules/swfRecompilerPanel/browser vendor/seedling
+ *   ⛓ ci-manual-moves (⚖ user 2026-10-21; js-7's conditions): what the shipped page boots. CI runs this
+ *   arm only when a pushed path hits those trees or its derived inputs (`ciPathFilter.js`: this gate's and
+ *   the browser-gates job's own scripts' input populations, the workflow included), and on every dispatch:
+ *   `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC --ref <branch>`.
+ * @ci-paths-slice declared
+ *   ⚖ Robert 2026-11-02 CI manual-only P4: `frontend/modules/seedlingDemo/**` left the globs above, and on a
+ *   SLICE-branch push only those globs (and this file) trigger
+ *   the arm; its derived import closure (seedlingDemo, procgenCore, shared, mazeRoom, …) no longer does, so a
+ *   change there that breaks the shipped page is caught at the TRAIN (js-land/** and main always run it) or
+ *   by a dispatch, not on the slice push. 0 reds in the 554 slice-push runs before the move.
+ *
  * `watch.html`'s ▶ load-in-wasm button ships what the page holds into the real
  * recompiled Seedling and prints TWO verdicts beside the JS run's own answer:
  * the END STATE (did the real game finish where the model finished) and, since
@@ -37,7 +49,10 @@
  * `?side=wasm` headless, on any root, and sees one there. What is still only
  * visible HERE is a verdict over a tape THE PAGE PRODUCED ITSELF — 255 ticks
  * from a solve, 360 from a generated room's certification — which swiftshader
- * would spend eight and twelve minutes rasterising respectively.
+ * would spend eight and twelve minutes rasterising respectively. (⛓ H1,
+ * 2026-09-11: it would not — that rate was a LOST WebGPU device, and with
+ * `HEADLESS_WEBGPU_ARGS` a 259-tick generated ship reached its per-tick verdict
+ * inside a 22.5 s headless gate; see `headlessChromium.js`.)
  *
  * ── ⛔ WHY IT IS A SEPARATE ROW AND NOT A FLAG ON THE PAGES ROW ──────────────
  *
@@ -52,7 +67,9 @@
  * ⇒ THE SPLIT IS BY WHAT EACH CAN ANSWER:
  *   pages row (headless)   the ship REACHES `tape` and `running` — the stages
  *                          up to the first tick, which is all ~0.5 ticks/s can
- *                          honestly reach
+ *                          honestly reach (⛓ H1: the rate was a lost WebGPU
+ *                          device; headless is 25–28 frames/s now — the reach
+ *                          stays as written pending the ⚖)
  *   THIS row (real GPU)    the ship reaches `finished`, and the VERDICT is real
  *                          — for a SOLVE's tape and for a GENERATED room's
  *                          certification tape, both produced in the page
@@ -62,11 +79,15 @@
  * against the JS MODEL of this same tape rather than a recorded expectation —
  * and it is blind to any defect in the code both runtimes SHARE (trap 389).
  * The instrument that compares the game against RECORDED oracles is still
- * `verify-seedling-bot-differential.mjs`.
+ * `check-seedling-bot-differential.mjs`.
  *
  * ⚠ REAL-GPU WINDOWS CHROME ONLY. WSL's own chromium is SwiftShader at ~0.5
  * ticks/s, so a 255-tick solve would take eight minutes of software rasterising
  * and any deadline becomes a race against machine load rather than a fact.
+ * ⛓ H1 (2026-09-11): the ~0.5 ticks/s was a lost WebGPU device, not SwiftShader
+ * — `HEADLESS_WEBGPU_ARGS` runs headless at 25–28 frames/s. ⛓ H2 (2026-09-12):
+ * headless is now this gate's DEFAULT (on the PIXELS set — see the channel note
+ * below) and `--win` keeps the real-GPU run.
  *
  * Prerequisites: a dev server on :8000 at the REPO ROOT, and a Windows
  * playwright install (`C:\playwright`).
@@ -74,13 +95,19 @@
  * Run:
  *   node scripts/procgen/check-seedling-wasm-ship.mjs
  *   node scripts/procgen/check-seedling-wasm-ship.mjs --host=http://localhost:8000
+ *   node scripts/procgen/check-seedling-wasm-ship.mjs --boot-trace
+ *
+ * ⛓ `--boot-trace` (S1, 2026-09-13) is a bounded READOUT, never a claim: both
+ * chain arms print window 1's boot frame by frame (`BOOT-TRACE <ARM>` lines + a
+ * SUMMARY) up to its third live tick. It found the true start's k (CLAIM 6).
  */
 
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
+import { closeChannelOnExit, driverChannel } from './seedlingDriver.js';
 
 /**
  * ⛓ R9 P3b, ⚖ 54 (7) — **THE BOX LOCK.** This gate drives the machine (windows),
@@ -91,18 +118,50 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
-takeBoxLockOrExit({ name: 'check-seedling-wasm-ship.mjs', kind: 'windows' });
+/**
+ * ⛓⛓ H2 (2026-09-12) — **TWO CHANNELS, ONE DRIVER.** Headless by default: the
+ * same `seedling-watch-ship-win.py` runs on this machine's Chromium through the
+ * repo venv (`seedlingDriver.js`). `--win` is the real-GPU Windows Chrome run
+ * this gate always was. The box-lock kind follows the channel.
+ *
+ * ⛔ HEADLESS IS THE PIXELS SET, NOT LOGIC-ONLY (⚖ ruling A narrowed,
+ * 2026-09-12): the device-lost pageerror IS the logic-only channel's signature,
+ * so this gate's zero-pageerror claim cannot be asked on it — measured, logic-only
+ * 257/6 (the six `no uncaught page errors` rows, 406.6 s) vs pixels 263/0 (700.4 s,
+ * box load ~9) vs `--win` 263/0 (474 s).
+ */
+const WIN = process.argv.includes('--win');
+/**
+ * ⛓ SEEDLING HEADLESS S1 (2026-09-13) — **`--boot-trace`: WINDOW 1's BOOT, FRAME
+ * BY FRAME, ON BOTH CHAIN ARMS.** A READOUT, never a claim: every check below
+ * is unchanged and the verdict is the same run's.
+ *
+ * Why it exists: CAMPAIGN CLAIM 6 read `game 38 vs model 40 − 1` on four
+ * `ubuntu-latest` runs while this machine reads 39. A dead-frame COUNT cannot
+ * say where it lost a frame; a per-frame trace of the boot can. Before ▶ Start
+ * the plan installs a poll in the PAGE (same-origin, so the game frame's
+ * `botStatus` is callable from it) that records a row each time any traced
+ * field changes, from the first poll until window 1 has run a few live ticks:
+ * wall ms · poll # · `game_time` · `armed` · `arm.pending` (the `FP.world`
+ * identity test `Bot.update` makes — the only view of that identity the game
+ * exposes) · `arm.armed_at` · `dead_frames` · `tick` · level · x,y · the
+ * `dead_frames` pin · the page's last `reached` stage. After the verdict the
+ * trace is read back and printed as `BOOT-TRACE <ARM>` lines plus one SUMMARY.
+ *
+ * ⚠ The poll is `setTimeout(0)` on the page's own thread, so it competes with
+ * the frame loop; a traced run's CLAIM 6 is printed beside an untraced one's
+ * before a trace is used as evidence.
+ */
+const BOOT_TRACE = process.argv.includes('--boot-trace');
+takeBoxLockOrExit({ name: 'check-seedling-wasm-ship.mjs', kind: WIN ? 'windows' : 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
-const WIN_WSL = '/mnt/c/playwright';
-const WIN_DOS = 'C:\\playwright';
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const DRIVER = join(HERE, 'seedling-watch-ship-win.py');
 
@@ -132,7 +191,15 @@ const check = (ok, what, detail) => {
     if (!ok) failed += 1;
 };
 
-const alive = await fetch(`${HOST}/${BOOT}`).then((r) => r.ok).catch(() => false);
+/* ⛔ THE BODY IS DRAINED — trap 1057, swept in S4b (3). An UNREAD body kills
+ * Node 22's undici on an internal `assert(!this.paused)` thrown from a socket
+ * callback that no `try`/`catch` here can see; the process dies and this
+ * gate's stdout goes with it. Measured at `check-seedling-wasm-element.mjs`,
+ * which carries the numbers: 5/40 crashed undrained, 0/40 drained, 0/40 HEAD.
+ * ⛓ A DRAIN AND NOT A `HEAD`, because the probe's QUESTION must not move — a
+ * GET that reads the body asks exactly what this line always asked. */
+const alive = await fetch(`${HOST}/${BOOT}`)
+    .then(async (r) => { await r.arrayBuffer(); return r.ok; }).catch(() => false);
 if (!alive) {
     console.log(`SKIP: no dev server serving ${HOST}/${BOOT} — start one at the REPO `
         + 'ROOT with `python3 -m http.server 8000` (or pass --host=)');
@@ -208,8 +275,22 @@ const SOLVE_STEPS = [
  * re-picking and was not re-picked; the claim below
  * (`elementFamilies === ['killgate']`) stands as written.
  *
+ * ⛓⛓⛓ **AND SEEDLING SWIM U8 (⚖ Q13) DID MOVE IT.** The default's list grew to
+ * NINE heads (the opt-in sword heads folded in), and seed 38's one `pick`
+ * landed on `arena;w=2;h=3`, refused (`no-cut-for-the-kill-lock`), so the room
+ * held no element. RE-MEASURED with the same command over the three post-sword
+ * seeds in 1..40 whose default draw is a CERTIFIED `killgate` at target 6
+ * (13, 25 and 33; `procgenPostSword.test.js`'s scan): final solves 393, 381
+ * and 454 ticks. **Seed 25 is taken, the shortest tape:**
+ *
+ *   node scripts/procgen/generate-seedling-level.mjs --seed=25 --biome=post-sword
+ *   ⇒ … -> drew `killgate` — kill-gate door (5,8) [tag 1]; clearer (4,7); wall
+ *     GREW 7 cell(s) · ⛔⛔ CERTIFIED: true — SOLVED
+ *     kept: 6 obstacle(s) over 13 attempt(s); solve 402 (skeleton) -> 381 (final)
+ *
  * ⇒ a CERTIFIED KILL GATE — a room whose lock is opened by killing a live
- * spinner — and a 360-tick certification tape, which is ~19 s of real game at
+ * spinner — and a 381-tick certification tape (360 at seed 38 before the fold),
+ * which is ~20 s of real game at
  * the rig's measured ~18.6 ticks/s. ⛔ `--count=` is omitted above because the
  * CLI's default obstacle target IS 6; the URL names `count=6` because the ROW
  * has to wait for `step === 6` and a wait cannot read a default it did not name
@@ -223,7 +304,7 @@ const SOLVE_STEPS = [
  * done: the published `step` equals the target, `#genRunAll` is re-enabled (the
  * page's own "the ladder is over"), and ▶ load in wasm is armed.
  */
-const GEN_SEED = 38;
+const GEN_SEED = 25;
 const GEN_BIOME = 'post-sword';
 const GEN_COUNT = 6;
 const GEN_PAGE = `${HOST}/frontend/modules/seedlingDemo/watch.html`
@@ -367,8 +448,10 @@ const ROOM_STEPS = [
     { read: "document.getElementById('wasmVerdict').textContent", as: 'verdictText' },
 ];
 
-mkdirSync(WIN_WSL, { recursive: true });
-writeFileSync(join(WIN_WSL, 'seedling-watch-ship-win.py'), readFileSync(DRIVER));
+const channel = driverChannel({
+    win: WIN, winPy: WIN_PY, driver: DRIVER, chromiumArgs: HEADLESS_WEBGPU_ARGS });
+// ⛓ C3: a green exit removes the headless stage dir; a red one keeps it and prints where.
+closeChannelOnExit(channel);
 
 /**
  * ⛔ ONE PLAN = ONE BROWSER = ONE SHIP. The wasm cannot rewind (`botReset`
@@ -379,22 +462,37 @@ writeFileSync(join(WIN_WSL, 'seedling-watch-ship-win.py'), readFileSync(DRIVER))
  * @returns {object|null} the driver's own results record, or null if it died
  *   before writing one — which is a RESULT and is claimed as such.
  */
-function drive(label, url, steps, stem) {
-    const planWsl = join(WIN_WSL, `${stem}-plan.json`);
-    const outWsl = join(WIN_WSL, `${stem}-results.json`);
-    writeFileSync(planWsl, JSON.stringify({ url, steps }));
-    try { unlinkSync(outWsl); } catch { /* first run */ }
+/**
+ * ⛓ R9 slice P4E — WHICH BUILD EVERY SHIP DRIVES. `SEEDLING_PAGE=<build>` (the
+ * differential's own spelling) appends `&wasm=<build>` to every page this gate
+ * opens, and `watchWasm.wasmPageFor` points the iframe there; unset, the page's
+ * default (`WASM_PAGE`). It is how a candidate build is put through this whole
+ * gate before it is anybody's default — and the director reads that build's
+ * `capabilities` from the manifest, so a build declaring `hold` is driven WITH
+ * the hold on the chain arms.
+ */
+const SHIP_BUILD = process.env.SEEDLING_PAGE || null;
+if (SHIP_BUILD && !/^[a-z0-9_]+$/.test(SHIP_BUILD)) {
+    console.error(`SEEDLING_PAGE must be a build directory name, got ${JSON.stringify(SHIP_BUILD)}`);
+    process.exit(2);
+}
+const withBuild = (url) => (SHIP_BUILD ? `${url}${url.includes('?') ? '&' : '?'}wasm=${SHIP_BUILD}`
+    : url);
+
+function drive(label, urlIn, steps, stem) {
+    const url = withBuild(urlIn);
+    channel.write(`${stem}-plan.json`, JSON.stringify({ url, steps }));
+    channel.clear(`${stem}-results.json`);
 
     console.log(`\n# ${label}`);
     console.log(`  ${url}\n`);
 
     let driverOut = '';
     try {
-        driverOut = execFileSync(WIN_PY, [
-            '-3.12', `${WIN_DOS}\\seedling-watch-ship-win.py`,
-            '--plan', `${WIN_DOS}\\${stem}-plan.json`,
-            '--out', `${WIN_DOS}\\${stem}-results.json`,
-        ], { cwd: WIN_WSL, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+        driverOut = channel.run([
+            '--plan', channel.path(`${stem}-plan.json`),
+            '--out', channel.path(`${stem}-results.json`),
+        ], { maxBuffer: 64 * 1024 * 1024 });
     } catch (e) {
         driverOut = [e.stdout, e.stderr].filter(Boolean).join('\n');
         console.log(`DRIVER FAILED: ${e.message}`);
@@ -403,7 +501,7 @@ function drive(label, url, steps, stem) {
         .filter((l) => l && !/wsl\.localhost|CMD\.EXE|UNC paths/i.test(l))
         .forEach((l) => console.log(`  ${l}`));
     console.log('');
-    try { return JSON.parse(readFileSync(outWsl, 'utf8')); } catch { return null; }
+    try { return JSON.parse(channel.read(`${stem}-results.json`)); } catch { return null; }
 }
 
 /**
@@ -812,8 +910,18 @@ const { VERDICT_SCOPE: VERDICT_SCOPE_TEXT } = await import(
  */
 const { PAGE_CHAINS } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/director.js'));
-const { stagesOf, BOOT_COST_FRAMES } = await import(
+const { stagesOf, BOOT_COST_FRAMES, WASM_PAGE, wasmPageFor, holdCapabilityOf } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/watchWasm.js'));
+/**
+ * ⛓ R9 slice P4E — does the build this run drives HOLD after the latch? Read
+ * from the SAME manifest the page reads, by the SAME function, so the gate's
+ * expectation and the page's decision cannot disagree about the data — only
+ * about what the page then DID, which is what the HOLD claim below asserts.
+ */
+const SHIP_HOLD = holdCapabilityOf(
+    JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/wasm/builds.json'), 'utf8')),
+    SHIP_BUILD ? wasmPageFor(`?wasm=${SHIP_BUILD}`) : WASM_PAGE);
+console.log(`BUILD: ${SHIP_HOLD.build} — ${SHIP_HOLD.why}`);
 const { loadTape } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/fixtures/index.js'));
 const { createTapeStepper } = await import(
@@ -827,7 +935,7 @@ const { atlasLevelSource: shipLevelSource } = await import(
  * constants that must agree are one constant; a literal here would be a number
  * nobody could re-derive when either moved.
  */
-const { LOAD_FADE_FRAMES } = await import(
+const { LOAD_FADE_FRAMES, trueStartWindowDeadFrames } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/gameClock.js'));
 const { BOOT_PRESWAP_FRAMES } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/r7Acceptance.js'));
@@ -934,6 +1042,9 @@ const deadFrameSharesOf = (windows) => {
             const forward = (tape.persistence ?? []).filter((c) => c.at !== undefined)
                 .map((c) => ({ ...c, at: c.at + offset }));
             if (forward.length > 0) live.addTimedClears(forward);
+            // ⛓ SWIM S1 — and the window's equips, rebased (`levelRun.addEquips`).
+            const equips = (tape.equips ?? []).map((e) => ({ t: e.t + offset, slot: e.slot }));
+            if (equips.length > 0) live.addEquips(equips);
         }
         const st = createTapeStepper(tape, i === 0
             ? { levelSource, onTick: (a, b, c, r) => { live = r; } }
@@ -1306,6 +1417,68 @@ function assertChainRefuses(ARM, WINDOWS, res, wasm, wins, at, TICKS) {
     }
 }
 
+/**
+ * ⛓ `--boot-trace`'s page side (see `BOOT_TRACE`). An EXPRESSION, because the
+ * driver evaluates `() => (<read>)`; it installs the poll and returns at once.
+ */
+const BOOT_TRACE_COLUMNS = ['ms', 'poll', 'game_time', 'armed', 'pending', 'armed_at',
+    'dead_frames', 'tick', 'level', 'x', 'y', 'pin_dead', 'stage'];
+const BOOT_TRACE_INSTALL = `(() => {
+    const f = [...document.querySelectorAll('iframe')].find((x) => /\\/game\\.html/.test(x.src));
+    const fw = f ? f.contentWindow : null;
+    if (!fw) return 'no game frame';
+    const T = window.__bootTrace = { rows: [], polls: 0, stop: null };
+    const t0 = performance.now();
+    let last = '';
+    const step = () => {
+        T.polls += 1;
+        const ms = Math.round(performance.now() - t0);
+        const g = fw.__swfBridge && fw.__swfBridge.game;
+        let s = null;
+        if (g && typeof g.botStatus === 'function') {
+            try { s = JSON.parse(g.botStatus()); } catch (e) { s = null; }
+        }
+        const reached = (window.__watch && window.__watch.wasm && window.__watch.wasm.reached) || [];
+        const stage = reached.length ? reached[reached.length - 1] : null;
+        const row = s ? [s.game_time, s.armed, s.arm ? s.arm.pending : null,
+            s.arm ? s.arm.armed_at : null, s.dead_frames, s.tick, s.level,
+            Math.round(s.x * 100) / 100, Math.round(s.y * 100) / 100,
+            s.pins ? s.pins.dead_frames : null, stage]
+            : [null, null, null, null, null, null, null, null, null, null, stage];
+        const key = JSON.stringify(row);
+        if (key !== last) { T.rows.push([ms, T.polls, ...row]); last = key; }
+        if (s && s.armed && s.tick > 3) { T.stop = 'window 1 live for 3 ticks'; return; }
+        if (T.rows.length >= 4000) { T.stop = 'row cap'; return; }
+        if (ms > 900000) { T.stop = 'time cap'; return; }
+        setTimeout(step, 0);
+    };
+    step();
+    return 'installed';
+})()`;
+
+function printBootTrace(ARM, res, wins) {
+    const T = res?.reads?.bootTrace ?? null;
+    console.log(`\n  BOOT-TRACE ${ARM} install: ${JSON.stringify(res?.reads?.bootTraceInstall ?? null)}`);
+    if (!T || !Array.isArray(T.rows)) {
+        console.log(`  BOOT-TRACE ${ARM} SUMMARY: no trace read back`);
+        return;
+    }
+    console.log(`  BOOT-TRACE ${ARM} | ${BOOT_TRACE_COLUMNS.join(' | ')}`);
+    for (const r of T.rows) console.log(`  BOOT-TRACE ${ARM} | ${r.join(' | ')}`);
+    const col = (r, name) => r[BOOT_TRACE_COLUMNS.indexOf(name)];
+    const visible = T.rows.find((r) => col(r, 'game_time') !== null) ?? null;
+    const armed = T.rows.find((r) => col(r, 'armed') === true) ?? null;
+    const live = T.rows.find((r) => col(r, 'tick') > 0) ?? null;
+    console.log(`  BOOT-TRACE ${ARM} SUMMARY: first bot-visible game_time `
+        + `${visible ? `${col(visible, 'game_time')} at ${col(visible, 'ms')} ms (poll ${col(visible, 'poll')})` : '—'}`
+        + ` · armed_at ${armed ? col(armed, 'armed_at') : '—'}`
+        + ` · first armed row game_time ${armed ? col(armed, 'game_time') : '—'}`
+        + ` · dead_frames at the first live tick ${live ? col(live, 'dead_frames') : '—'}`
+        + ` (game_time ${live ? col(live, 'game_time') : '—'})`
+        + ` · window 1 deadFrames ${wins?.[0]?.deadFrames ?? '—'}`
+        + ` · ${T.rows.length} row(s) / ${T.polls} poll(s), stopped: ${T.stop}`);
+}
+
 function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
     const N = WINDOWS.length;
     const SHARES = deadFrameSharesOf(WINDOWS);
@@ -1327,6 +1500,7 @@ function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
                     + " && window.__watch?.wasm?.reached?.includes('runtime')",
                 sec: 300,
             },
+            ...(BOOT_TRACE ? [{ read: BOOT_TRACE_INSTALL, as: 'bootTraceInstall' }] : []),
             { frame_click: '#btn-start', frame: '/game.html',
                 what: 'press ▶ Start INSIDE the frame' },
             {
@@ -1358,7 +1532,9 @@ function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
             },
             { read: 'window.__watch.wasm', as: 'wasm' },
             { read: 'window.__editorSequence.windows.map((w) => w.label)', as: 'seqLabels' },
+            ...(BOOT_TRACE ? [{ read: 'window.__bootTrace ?? null', as: 'bootTrace' }] : []),
         ], `watch-ship-${CHAIN_ID}`);
+    if (BOOT_TRACE) printBootTrace(ARM, res, res?.reads?.wasm?.windows);
     /**
      * ⛓ R9 slice 7b: `aborted` is a THIRD outcome beside completed and crashed.
      * The driver stopped waiting because the page raised a refusal, ran the
@@ -1493,6 +1669,23 @@ function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
         `tick0Applied ${JSON.stringify(wins[0]?.tick0Applied)}`);
 
         /**
+         * ⛓ R9 slice P4E — THE HOLD. On a build declaring `hold` every window
+         * with a successor is stamped and the GAME reports `held: true` at its
+         * finish poll; the last window is never held. On a build without it
+         * nothing is stamped and nothing is held (p4d has no `held` field:
+         * null). ⛔ Asserted from the page's FIELDS, not from the stamp's code.
+         */
+        check(wasm?.hold?.capable === SHIP_HOLD.capable,
+            `${ARM}: ⛓ P4E — the director read the build's \`hold\` capability `
+                + `(${SHIP_HOLD.build}: ${SHIP_HOLD.capable})`, JSON.stringify(wasm?.hold ?? null));
+        wins.forEach((w, k) => {
+            const want = SHIP_HOLD.capable && k < N - 1;
+            check(w.hold === want && (want ? w.heldAtFinish === true : w.heldAtFinish !== true),
+                `${ARM}: ⛓ P4E — window ${k + 1} ${want ? 'is HELD at its latch' : 'is not held'}`,
+                `hold ${w.hold} · held at finish ${w.heldAtFinish}`);
+        });
+
+        /**
          * ⛔⛔ CLAIM 5 — ALL THREE WINDOWS AGREE WITH THEIR OWN MODEL PER TICK,
          * and so does the whole concatenation. Two windows can each agree with
          * their own and still lose the tick between them.
@@ -1554,54 +1747,86 @@ function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
          * fit: the two arms disagree in OPPOSITE directions and both are
          * asserted exactly.
          */
+        /**
+         * ⛔⛔⛔ SEEDLING HEADLESS S1 (2026-09-13) — **THE REASON ABOVE WAS WRONG
+         * ABOUT THE MECHANISM, AND A SECOND MACHINE IS WHAT SAID SO.**
+         *
+         * `ubuntu-latest` read `game 38 vs model 40 − 1` on four CI runs while
+         * this box reads 39. `--boot-trace` on both (box ×2, runner ×2 in run
+         * 34746119822, the same Chromium 141.0.7390.37) shows the GAME side
+         * identical: the bot surface is first visible at `game_time` 4801 and
+         * window 1's first live tick is 4821 everywhere. The only difference is
+         * WHEN `botStart` lands: `armed_at` 4801 here, 4802 on the runner.
+         *
+         * A TRUE START takes `botStart`'s SKIP path and arms AT ONCE, inside
+         * the page's own boot world's fade, which began on that world's first
+         * update. So the window pays the share MINUS the k fade frames that had
+         * already elapsed — k = `armedAt − PAGE_BOOT_TIME`, where `PAGE_BOOT_TIME`
+         * is the fresh page's `Main.time` (`dayLength / 2`). k is the HARNESS's
+         * timing: `watchWasm`'s `until(gameUp)` polls every 200 ms, runSWF's
+         * init on this box exceeds that period so the poll is already due at the
+         * first frame gap (k = 1), and the runner's faster init lets a second
+         * frame run first (k = 2). ⛔ `BOOT_PRESWAP_FRAMES` is a DIFFERENT
+         * quantity — the swap path's clock transform (R7 slice 2b, with its
+         * reuse-path negative control) — that happens to equal k on this box.
+         *
+         * ⇒ ⚖ planner ruling B: the true-start branch is computed PER RUN from
+         * the game's own clock (`gameClock.trueStartWindowDeadFrames`), with the
+         * bound `1 ≤ k < LOAD_FADE_FRAMES` refusing by name. It still
+         * discriminates game-side: `armedAt` is read independently of
+         * `dead_frames`, a re-boot still adds blackCover's fade, and a share that
+         * moved by one still reds. The DECLARED branch is unchanged. Rejected
+         * (A), a faster harness poll so every machine catches the 4801 gap:
+         * determinism by scheduling, it assumes one update per yield (R5 measured
+         * render/update decoupling in this runtime), and it would change the
+         * lab's shared `until`.
+         */
         const firstIsTrueStart = (() => {
             const t = loadTape(WINDOWS[0]);
             return (t.rng?.seed ?? 0) === 0 && (t.seam === null || t.seam === undefined);
         })();
         /**
-         * ⛓⛓⛓ R9 SLICE 12g′ — THE DECLARED-BOOT CORRECTION IS A PROPERTY OF
-         * THE BUILD, AND THE BUILD IS ASKED RATHER THAN ASSUMED.
+         * ⛓⛓⛓ R9 SLICE 12g′ — A DECLARED BOOT PAYS THE MODEL'S SHARE EXACTLY,
+         * AND SINCE SLICE R2 THAT IS A CONSTANT, NOT A QUESTION TO THE BUILD.
          *
-         * `seedling_bot_ap_p4c` arms on the first frame where `FP.world` IS
-         * the world `botStart` constructed (⚖ 58's (F)). The pre-swap frame is
-         * therefore no longer COUNTED as a dead one — the tape has not started
-         * while it elapses — so a DECLARED boot pays the model's share
-         * EXACTLY, where `p4b` and earlier paid it plus `BOOT_PRESWAP_FRAMES`.
+         * `seedling_bot_ap_p4c` and every build after it arm on the first frame
+         * where `FP.world` IS the world `botStart` constructed (⚖ 58's (F)), so
+         * the pre-swap frame is not counted dead and a DECLARED boot pays the
+         * model's share EXACTLY. ⛔ THE TRUE-START ARM IS FEWER: a true start
+         * boots where the page already is and `botStart` takes its SKIP path
+         * (`Bot.as:1731`) — ⛓ S1: by k frames of the page's boot fade, not by a
+         * pre-swap frame (see the S1 block above).
          *
-         * ⛔ THE TRUE-START ARM IS UNCHANGED ON BOTH BUILDS, and that is not an
-         * assumption either — a true start boots where the page already is, so
-         * `botStart` takes its SKIP path (`Bot.as:1731`), no swap is requested
-         * and there is no pending frame to stop counting. Measured in the same
-         * run this correction was derived from: the CAMPAIGN arm (a true
-         * start) PASSED at `40 − 1` on p4c while the CHAIN arm (declared)
-         * failed at `40 + 1`. The two arms still disagree in opposite
-         * directions, which is what keeps this from being a gate loosened to
-         * fit — only the arm the fix touches moved.
-         *
-         * ⛔⛔ AND THE BUILD ANNOUNCES ITSELF: `w.arm` is the `botStatus.arm`
-         * block, present exactly on builds that arm after the swap. Keying on
-         * a build NAME would break at the next rebuild; keying on the
-         * CAPABILITY cannot. (R9 12g′ learned this the hard way one file over:
-         * the driver's `--arm-bound` asserted in prose that it could not fire
-         * on p4c and then refused it four times out of four, because the code
-         * had no way to see which build it was driving.)
+         * ⛓ UNTIL 2026-09-12 THE DECLARED ARM ASKED THE BUILD: `wins[0]?.arm`
+         * (the `botStatus.arm` block, present exactly on builds that arm after
+         * the swap) chose between `0` and `+BOOT_PRESWAP_FRAMES`, and the `+`
+         * branch was proved only on `seedling_bot_ap_p4b`. SEEDLING HEADLESS
+         * WEBGPU slice R2 retired p4b on the user's ruling (*"I think it just
+         * needs to behave correctly with the new build"*); before the branch was
+         * deleted a mutant folding it to `0` ran this gate on the shipped build
+         * and moved no row (plan §10). ⛔ The cost, stated once: this row can no
+         * longer tell a build that arms beside the swap from a defect — no
+         * shipped build does.
          */
-        const armsAfterSwap = wins[0]?.arm != null;
-        const bootCorrection = firstIsTrueStart
-            ? -BOOT_PRESWAP_FRAMES
-            : (armsAfterSwap ? 0 : BOOT_PRESWAP_FRAMES);
-        check(wins[0]?.deadFrames === SHARES[0] + bootCorrection,
-            `${ARM}: ⛔⛔ CLAIM 6 — window 1 is a FRESH BOOT and pays the model's share `
-                + `${firstIsTrueStart
-                    ? 'MINUS the pre-swap frame it never spends (a TRUE START swaps out '
-                        + `of no outgoing world) — ${SHARES[0]} − ${BOOT_PRESWAP_FRAMES}`
-                    : armsAfterSwap
-                        ? 'EXACTLY — this build arms AFTER the world swap lands, so the '
-                            + `pre-swap frame is not counted dead — ${SHARES[0]}`
-                        : 'PLUS the pre-swap frame — '
-                            + `${SHARES[0]} + ${BOOT_PRESWAP_FRAMES}`}`,
-            `game ${wins[0]?.deadFrames} vs model ${SHARES[0]} · `
-                + `arm ${JSON.stringify(wins[0]?.arm ?? null)}`);
+        const trueStart = firstIsTrueStart
+            ? trueStartWindowDeadFrames({ share: SHARES[0], armedAt: wins[0]?.armedAt,
+                deadFrames: wins[0]?.deadFrames })
+            : null;
+        const window1Want = trueStart ? trueStart.want : SHARES[0];
+        if (trueStart) {
+            check(trueStart.ok,
+                `${ARM}: ⛔⛔ CLAIM 6 — window 1 is a TRUE START and pays the model's share MINUS `
+                    + 'the k boot-fade frames already elapsed when `botStart` landed (k = '
+                    + '`armed_at` − PAGE_BOOT_TIME, 1 ≤ k < LOAD_FADE_FRAMES) — '
+                    + `${SHARES[0]} − k`,
+                trueStart.why);
+        } else {
+            check(wins[0]?.deadFrames === SHARES[0],
+                `${ARM}: ⛔⛔ CLAIM 6 — window 1 is a FRESH BOOT and pays the model's share `
+                    + 'EXACTLY — the build arms AFTER the world swap lands, so the '
+                    + `pre-swap frame is not counted dead — ${SHARES[0]}`,
+                `game ${wins[0]?.deadFrames} vs model ${SHARES[0]}`);
+        }
         for (let k = 1; k < N; k += 1) {
             check(wins[k]?.deadFrames === SHARES[k],
                 `${ARM}: ⛔⛔ …and window ${k + 1} pays the MODEL'S SHARE EXACTLY — a `
@@ -1625,13 +1850,15 @@ function runChainArm(ARM, CHAIN_ID, WINDOWS, REFUSES_AT = null) {
          * have to reconstruct it out of forty PASS lines.
          */
         console.log(`\n  ${ARM} — per window (${N}):`);
-        console.log('  #   window            ticks  deadFrames  model  moved  tick0 time');
+        console.log('  #   window            ticks  deadFrames  model  k  moved  tick0 time');
         for (let k = 0; k < N; k += 1) {
             const wk = wins[k] ?? {};
-            const want = k === 0 ? SHARES[0] + BOOT_PRESWAP_FRAMES : SHARES[k];
+            const want = k === 0 ? window1Want : SHARES[k];
+            const kCol = k === 0 && trueStart ? String(trueStart.k) : '—';
             console.log(`  ${String(k + 1).padStart(2)}  ${WINDOWS[k].padEnd(16)}`
                 + `${String(TICKS[k]).padStart(6)}  ${String(wk.deadFrames ?? '—').padStart(10)}`
-                + `  ${String(want).padStart(5)}  ${String(wk.movedAtBoundary ?? '—').padStart(5)}`
+                + `  ${String(want).padStart(5)}  ${kCol.padStart(2)}`
+                + `  ${String(wk.movedAtBoundary ?? '—').padStart(5)}`
                 + `  ${wk.tick0Applied
                     ? `${wk.tick0Applied.declared.time} -> ${wk.tick0Applied.time}`
                     : '— (fresh)'}`);

@@ -8,9 +8,6 @@
   "player_names": {
     "1": "Player1"
   },
-  "world_classes": {
-    "1": "ProcgenMazeWorld"
-  },
   "regions": {
     "1": {
       "Menu": {
@@ -182,7 +179,11 @@
     }
   },
   "helpers": {},
-  "exporter": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": true
+    }
+  },
   "canonical_placements": {
     "1": {
       "region_1_0__start_journey": "Victory"
@@ -194,7 +195,6 @@
   "starting_items": {
     "1": []
   },
-  "assume_bidirectional_exits": true,
   "preset_sidecars": {
     "1": {
       "region_0_0": {
@@ -330,8 +330,6 @@
           "exits": [
             {
               "exit_id": "exit_S",
-              "x": 4,
-              "y": 5,
               "side": "S",
               "exitName": "exit_S",
               "targetRegion": "region_1_1",
@@ -340,8 +338,6 @@
             },
             {
               "exit_id": "exit_W",
-              "x": 0,
-              "y": 3,
               "side": "W",
               "exitName": "exit_W",
               "targetRegion": "region_0_0",
@@ -350,8 +346,6 @@
             },
             {
               "exit_id": "exit_to_region_0_1",
-              "x": 0,
-              "y": 0,
               "side": "W",
               "exitName": "exit_to_region_0_1",
               "targetRegion": "region_0_1",
@@ -494,8 +488,6 @@
           "exits": [
             {
               "exit_id": "exit_N",
-              "x": 4,
-              "y": 0,
               "side": "N",
               "exitName": "exit_N",
               "targetRegion": "region_0_0",
@@ -504,8 +496,6 @@
             },
             {
               "exit_id": "exit_E",
-              "x": 7,
-              "y": 3,
               "side": "E",
               "exitName": "exit_E",
               "targetRegion": "region_1_1",
@@ -514,8 +504,6 @@
             },
             {
               "exit_id": "exit_to_region_1_0",
-              "x": 0,
-              "y": 0,
               "side": "E",
               "exitName": "exit_to_region_1_0",
               "targetRegion": "region_1_0",
@@ -584,9 +572,27 @@
     }
   ],
   "loop_costs": {
-    "regions": {},
-    "locations": {},
-    "defaultRegionCost": 50,
-    "defaultLocationCost": 10
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "scripts/test/generate-omsi-region-split-test-preset.mjs",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "cost"
+        },
+        "region_0_0": {
+          "moveCost": 25,
+          "xpEffect": "cost"
+        },
+        "region_1_1": {
+          "moveCost": 38,
+          "xpEffect": "cost"
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 50,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "cost"
+    }
   }
 }

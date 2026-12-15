@@ -32,6 +32,14 @@
  *       one fold. Every later fold still reds, which is the direction a live
  *       campaign fails in, and mutant (m1) drives it.
  *
+ *       ⛓⛓ **THE QUEUE IS AN UNTRACKED RECORD SINCE Q1** (⚖ user 2026-09-14:
+ *       the cross-arc queue moved out of the repository, into the gitignored
+ *       docs tree). A tree that does not carry it — CI, a linked worktree, a
+ *       fresh clone — cannot ask (1), so every slice's (1) is a SKIP naming
+ *       that reason, never a FAIL: "the record is not on this machine" is not
+ *       "the record has no block". Where the file IS present, (1) is asserted
+ *       exactly as before. The header says which (`queue present|ABSENT`).
+ *
  *   (2) ⚖ 22 IS AN ASSERTION, NOT A SENTENCE. The commit that INTRODUCED the
  *       heading (`git log -S`, the LAST one, i.e. the first in time) must also
  *       carry `frontend/modules/procgenDocs/generated/docsIndex.js`. The
@@ -43,7 +51,7 @@
  *
  * ── ⛔⛔ THE BOUND, NAMED: WHAT CI CANNOT ASK ─────────────────────────
  *
- * The kickoff (`NewDocs/`, gitignored) and the memory directory (outside the
+ * The kickoff (gitignored planning tree) and the memory directory (outside the
  * repository entirely) DO NOT EXIST in a CI checkout. So:
  *
  *   the CI FACE is (1), (2) and the BELOW-FREEZE half of (3) — all three
@@ -59,12 +67,60 @@
  * ⛔ THIS GATE TAKES NO BOX. It reads files and runs `git log`; it drives no
  * browser and no GPU.
  *
+ * ⛔⛔ **BUT `git log` IS EXACTLY WHAT A DEPTH-1 CHECKOUT DOES NOT HAVE**
+ * (S4, ⚖ 72; trap 1058, measured at S3). The convention's BEGINNING is
+ * derived from history — the commit date of the earliest heading that has a
+ * block — and in a shallow clone the earliest commit this gate can see IS
+ * HEAD. So every heading is "at or after" it, 24 rows fail, and CI publishes
+ * `42/24` against a banked `73/0/37` at every head, naming a SHA that is
+ * simply the head under test. ⛔ Green on the box at the same tree, which is
+ * what makes it dangerous: the number is not a regression, it is an answer to
+ * a different question.
+ *
+ * ⛓⛓ **S4b (2) SHIPPED THE REPAIR; THE DECLARATION BELOW IS THE SECOND
+ * LAYER.** The gate REFUSES BY NAME before it composes one row
+ * (`sliceRecords.shallowRefusal`, and the rung is right below the row
+ * helpers), so the `42/24` above is history: a depth-1 clone reads
+ * `SKIP: this is a SHALLOW CLONE …` and `ALL PASS — REFUSED`, exit 0. ⛔ The
+ * declaration is NOT redundant with the refusal: it governs what the BANK may
+ * quote, the refusal governs what the GATE may say, and a row quoting a
+ * refusal as this tree's value would be the same defect wearing the other
+ * costume.
+ *
+ * ⚖ **USER 2026-09-15: THIS GATE IS THE BOX'S, NOT CI'S** (after the
+ * seedling-headless planner put the choice: a full-history CI arm would fetch
+ * the repository's ~500 MB pack on every push to re-check the planners' OWN
+ * slice records — which the planner runs this gate against locally at every
+ * slice close, the only moment a violation can be introduced — against an arm
+ * that had refused instantly at every head since S4b and sat in `ci-summary
+ * --gates` as `shallow` forever). So the declaration is `@ci-box`, not
+ * `@ci-shallow`: `ciRunnable` is false, the arm leaves the CI set (`ci-gates`
+ * prints it as `CI-SKIPPED` by name, `ci-summary --gate=` refuses with this
+ * reason), and the bank keeps quoting the box — the same protection one
+ * declaration up. `check-seedling-full-tier-owed` keeps `@ci-shallow`: it
+ * still VERIFIES its other categories in CI.
+ *
+ * @ci-box its subject is HISTORY (the convention's start and every heading's introducing commit come from `git log`) and CI's checkout is depth-1; the planner runs it locally at every slice close, and a full-history arm would fetch ~500 MB per push to re-check the planners' own records
+ *
  * Run:
  *   node scripts/procgen/check-slice-records.mjs
  *   node scripts/procgen/check-slice-records.mjs --local
  *   node scripts/procgen/check-slice-records.mjs --local --kickoff=<path>
  *   node scripts/procgen/check-slice-records.mjs --memory=<dir>
  *   node scripts/procgen/check-slice-records.mjs --json
+ *   node scripts/procgen/check-slice-records.mjs --repo=<dir>   (a fixture repository; the unit rows' door)
+ *
+ * ⛓⛓⛓ **THE BANK IS THIS ROW'S SUBJECT, SO THIS ROW DECLARES IT** (⚖ 72 (c),
+ * R9 slice S1). `standing-values.json` was in the DERIVED `data` population of
+ * 31 of 34 keyed rows — measured — so banking a write re-armed a near-full
+ * re-drive; `rowInputKey.DERIVED_DATA_EXCLUDED` took it out of the derived
+ * rules. But `sliceRecords.js` OPENS it (`STANDING_VALUES`, and a record
+ * accounts for its line count), so its bytes really are an input HERE, and a
+ * derivation-wide exclusion without this line would be exactly the stale green
+ * that file's docblock exists to refuse.
+ *
+ * @key-inputs data: scripts/procgen/standing-values.json
+ * @own-argv an absent `--kickoff=` must read as null (no kickoff named) and `--memory=` falls back to a computed path; `./reference/lib.mjs`'s `arg` stringifies its fallback, so the first would read "undefined"
  */
 
 import { execFileSync } from 'node:child_process';
@@ -73,8 +129,8 @@ import { join } from 'node:path';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import {
-    DOCS_INDEX, LADDER_FROZEN_AT, QUEUE_DOC, REPO, TRACKED_DOC,
-    deriveFromGit, memoryDir, parseSection,
+    DOCS_INDEX, LADDER_FROZEN_AT, QUEUE_DOC, queueDocPath, REPO, TRACKED_DOC, TRACKED_DOC_HISTORY,
+    deriveFromGit, memoryDir, parseSection, shallowRefusal,
 } from './sliceRecords.js';
 import { trapFiles, trapsCitedIn } from './sliceTraps.js';
 
@@ -94,12 +150,14 @@ const flag = (n) => argv.includes(`--${n}`);
 const LOCAL = flag('local');
 const JSON_OUT = flag('json');
 const KICKOFF = arg('kickoff');
-const MEMORY = arg('memory', memoryDir({ repo: REPO }));
+/** ⛓ `--repo=` is the unit rows' door: a throwaway repository with or without the queue. */
+const ROOT = arg('repo', REPO);
+const MEMORY = arg('memory', memoryDir({ repo: ROOT }));
 
 const git = (args) => {
     try {
         return execFileSync('git', args,
-            { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })
+            { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })
             .trim();
     } catch { return null; }
 };
@@ -118,9 +176,43 @@ const pass = (m) => rows.push({ kind: 'PASS', m });
 const fail = (m) => rows.push({ kind: 'FAIL', m });
 const skip = (m) => rows.push({ kind: 'SKIP', m });
 
+/* ── ⛔ CAN THIS CLONE BE ASKED AT ALL? ──────────────────── */
+
+/**
+ * ⛓⛓⛓ **A GATE THAT CANNOT ASK ITS QUESTION SAYS SO — IT DOES NOT ANSWER A
+ * DIFFERENT ONE** (S4b (2); the model is `check-seedling-full-tier-owed.mjs`,
+ * which refuses by name when its baseline is not in the clone).
+ *
+ * ⛔ The reason lives in `sliceRecords.shallowRefusal`, WITH the measurement
+ * of both sides, because it is a fact about the CLONE and not about this
+ * file's checks. Here it is only the ladder rung: refuse BEFORE the roster is
+ * read, so not one row of a wrong answer is ever composed.
+ *
+ * ⛓ Exit **0**, exactly as the model does: "the question could not be put"
+ * is not a failing check, and a red here would be a claim about the tree that
+ * this clone is in no position to make.
+ */
+const REFUSAL = shallowRefusal({ repo: ROOT });
+if (REFUSAL) {
+    const m = `${REFUSAL.name} — ${REFUSAL.detail}`;
+    if (JSON_OUT) {
+        console.log(JSON.stringify({
+            slices: [], local: LOCAL, refused: REFUSAL,
+            rows: [{ kind: 'SKIP', m }],
+            counts: { pass: 0, fail: 0, skip: 1, note: 0 },
+        }, null, 2));
+    } else {
+        console.log(`SKIP: ${m}`);
+        console.log('\nALL PASS — REFUSED: this clone cannot be asked (0 of the tracked '
+            + 'doc\'s headings judged, NONE claimed green). ⛔ This is NOT "the records are in '
+            + 'order"; it is "the question could not be put".');
+    }
+    process.exit(0);
+}
+
 /* ── the roster ──────────────────────────────────────────────────────── */
 
-const docPath = join(REPO, TRACKED_DOC);
+const docPath = join(ROOT, TRACKED_DOC);
 if (!existsSync(docPath)) {
     console.log(`FAIL: ${TRACKED_DOC} is not on disk — this gate has no roster`);
     console.log('1 CHECK(S) FAILED');
@@ -132,8 +224,10 @@ const slices = docLines.flatMap((l, i) => {
     return m ? [{ id: m[1], line: i + 1, heading: l }] : [];
 });
 
-const queueLines = existsSync(join(REPO, QUEUE_DOC))
-    ? readFileSync(join(REPO, QUEUE_DOC), 'utf8').split('\n') : [];
+/** ⛓ Q1: the queue is untracked — ABSENT is a fact this gate reports, not an empty queue. */
+const queuePath = queueDocPath(ROOT);
+const queuePresent = queuePath !== null && existsSync(queuePath);
+const queueLines = queuePresent ? readFileSync(queuePath, 'utf8').split('\n') : [];
 
 /** ⛓ The trap numbers a `traps/` file holds — `null` when we cannot look. */
 const localTraps = LOCAL
@@ -164,7 +258,7 @@ const queueAt = (id) => queueLines.findIndex((l) => idRe(id).test(l) && CLOSE_RE
 
 /** ⛓ The heading's introducing commit and ITS date, measured once per slice. */
 for (const s of slices) {
-    const introduced = git(['log', '--format=%h', '-S', `### R9 slice ${s.id}:`, '--', TRACKED_DOC]);
+    const introduced = git(['log', '--format=%h', '-S', `### R9 slice ${s.id}:`, '--', ...TRACKED_DOC_HISTORY]);
     s.sha = introduced ? introduced.split('\n').filter(Boolean).pop() ?? null : null;
     s.at = queueAt(s.id);
     s.when = s.sha ? Number(git(['log', '-1', '--format=%ct', s.sha])) : null;
@@ -182,7 +276,10 @@ const conventionSlice = withBlock.find((s) => s.when === conventionFrom) ?? null
 
 for (const s of slices) {
     /* ── (1) the queue block ─────────────────────────────────────────── */
-    if (s.at >= 0) {
+    if (!queuePresent) {
+        skip(`${s.id}: the queue is an untracked record (${QUEUE_DOC ? `\`${QUEUE_DOC}\` is not on this machine` : 'none named — set SLICE_QUEUE_DOC'}) — `
+            + 'asserted only where it exists; not claimed green');
+    } else if (s.at >= 0) {
         pass(`${s.id}: queue block at ${QUEUE_DOC}:${s.at + 1}`);
         if (!queueLines[s.at].startsWith(DERIVED_OPENER(s.id))) {
             note(`${s.id}: the queue opener is not the derived one `
@@ -222,7 +319,16 @@ for (const s of slices) {
         const repair = (git(['log', '--format=%h', '--reverse', '--ancestry-path',
             `${sha}..HEAD`, '--', DOCS_INDEX]) ?? '').split('\n').filter(Boolean)[0] ?? null;
         const historical = conventionFrom !== null && s.when !== null && s.when < conventionFrom;
-        if (repair && historical) {
+        /**
+         * ⛓⛓ Q1: THE BOUNDARY IS DERIVED FROM THE QUEUE, so without it a
+         * REPAIRED regen cannot be told historical from live. That is a SKIP
+         * naming the cause; an UNREPAIRED one still FAILS — no boundary forgives it.
+         */
+        if (repair && !queuePresent) {
+            skip(`${s.id}: ⚖ 22 — \`${sha}\` does NOT carry ${DOCS_INDEX}; repaired by \`${repair}\`. `
+                + 'Whether it predates the convention is derived from the queue, which is not on this '
+                + 'machine — not claimed green');
+        } else if (repair && historical) {
             note(`${s.id}: ⚖ 22 — \`${sha}\` does NOT carry ${DOCS_INDEX}; repaired by `
                 + `\`${repair}\`. This heading PREDATES the convention boundary, and slice 8's `
                 + '`c4f7b21e4` is the very event ⚖ 22 was written from — reported, not claimed green');
@@ -267,7 +373,7 @@ if (LOCAL && KICKOFF) {
                 continue;
             }
             const parsed = parseSection(text, n);
-            const derived = deriveFromGit(parsed, { repo: REPO });
+            const derived = deriveFromGit(parsed, { repo: ROOT });
             /** ⛔ `derived.stranded` — the rows the record does NOT declare foreign
              *  or pre-rebase. `commits.filter(!onHead)` is the whole set and
              *  would report the declarations as defects. */
@@ -295,14 +401,15 @@ if (LOCAL && KICKOFF) {
 const n = (k) => rows.filter((r) => r.kind === k).length;
 if (JSON_OUT) {
     console.log(JSON.stringify({
-        slices: slices.map((s) => s.id), local: LOCAL, rows,
+        slices: slices.map((s) => s.id), local: LOCAL, queuePresent, rows,
         counts: { pass: n('PASS'), fail: n('FAIL'), skip: n('SKIP'), note: n('NOTE') },
     }, null, 2));
     process.exit(n('FAIL') ? 1 : 0);
 }
 for (const r of rows) console.log(`${r.kind}: ${r.m}`);
 console.log('');
-console.log(`## ${slices.length} slice(s) on the tracked-doc roster; the CI face is the queue `
+console.log(`## ${slices.length} slice(s) on the tracked-doc roster; queue ${queuePresent ? 'present'
+    : 'ABSENT (untracked record — check (1) SKIPPED)'}; the CI face is the queue `
     + `block, ⚖ 22 and the below-freeze citations. ${LOCAL ? '`--local`: `traps/` read from '
         + `\`${MEMORY}\`.` : 'The kickoff and the memory directory are NOT readable here.'}`);
 console.log('');

@@ -51,6 +51,10 @@ const OPTIONS = {
  *   '.' open   '#' wall   '~' gated on `a`   '=' gated on `b`
  *   'v' one-way south (free down, blocked up)   'o' pit sink
  *   '?' manual blocker   'c' cave: north FACE walled, sides free
+ *   'k' one-sided lock: gated on `a`, ENTERED only moving north (from below)
+ *   'K' the same lock, LATCHED: once opened it stays open (RULES (A))
+ *   'O' a pit under a solid gated on `a` (RULES burnable-trees)
+ *   'w' a waterfall: free down, moving north on it costs `f` (RULES waterfall-door)
  */
 function gridOf(rows, origin = { x: 0, y: 0 }) {
     const width = rows[0].length;
@@ -63,9 +67,15 @@ function gridOf(rows, origin = { x: 0, y: 0 }) {
             else if (ch === '~') { cell.kind = 'gated'; cell.conditions = ['a']; }
             else if (ch === '=') { cell.kind = 'gated'; cell.conditions = ['b']; }
             else if (ch === 'v') { cell.kind = 'directional'; cell.dirs = { N: null }; }
+            else if (ch === 'w') { cell.kind = 'directional'; cell.dirs = { N: ['f'] }; }
             else if (ch === 'o') { cell.kind = 'sink'; cell.labels = ['pit']; }
+            else if (ch === 'O') { cell.kind = 'sink'; cell.labels = ['pit']; cell.conditions = ['a']; }
             else if (ch === '?') { cell.kind = 'manual'; cell.manual = ['a puzzle']; }
             else if (ch === 'c') { cell.kind = 'directional'; cell.faces = { N: null }; }
+            else if (ch === 'k') { cell.kind = 'gated'; cell.conditions = ['a']; cell.enter = { S: null, E: null, W: null }; }
+            else if (ch === 'K') {
+                cell.kind = 'gated'; cell.conditions = ['a']; cell.enter = { S: null, E: null, W: null }; cell.latch = true;
+            }
             cells.push(cell);
         }
     }
@@ -106,6 +116,102 @@ describe('components', () => {
 });
 
 describe('crossings', () => {
+    // ⛓ SWIM T4 — `enter`: a gate on ENTERING a cell moving a given way, read from the
+    // entered cell only. A lock that opens from one side is one-way, and the rule says so.
+    it('`enter` makes a gated cell one-way: crossed from below on its condition, a wall from above', () => {
+        const analysis = analyzeRegion({ region_id: 'r', exits: [], locations: [] }, gridOf(['.', 'k', '.']), OPTIONS);
+        expect(idsOf(analysis)).toEqual(['r0c0', 'r2c0']);
+        expect(rowsOf(analysis)).toEqual([{
+            from: 'r2c0',
+            to: 'r0c0',
+            bidirectional: false,
+            source: 'analyzer',
+            access_rule: { rule: 'Has', args: { item_name: 'a' } },
+        }]);
+        // …and a side entry is walled too: from the east, only the probe side leads in.
+        const side = analyzeRegion({ region_id: 'r', exits: [], locations: [] }, gridOf(['#.#', '#k.', '#.#']), OPTIONS);
+        expect(rowsOf(side).map((x) => `${x.from}${x.bidirectional ? '<->' : '->'}${x.to}`).sort())
+            .toEqual(['r2c1->r0c1', 'r2c1->r1c2']);
+    });
+
+    // ⛓ RULES (A) — a LATCHED one-sided lock: the far side gets back through it once
+    // it is OPEN, and "open" is "the near side was reached and paid the key". That
+    // is CanReachRegion(near) — which never makes a new place reachable — so an
+    // unopened lock still refuses the far side exactly as before.
+    it('`latch`: the far side returns through an OPENED one-sided lock, and an unopened one still refuses', () => {
+        const analysis = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'K', '.']), OPTIONS);
+        expect(idsOf(analysis)).toEqual(['r0c0', 'r2c0']);
+        expect(rowsOf(analysis)).toEqual([
+            {
+                from: 'r0c0',
+                to: 'r2c0',
+                bidirectional: false,
+                source: 'analyzer',
+                access_rule: {
+                    rule: 'And',
+                    children: [
+                        { rule: 'CanReachRegion', args: { region_name: 'L__r2c0' } },
+                        { rule: 'Has', args: { item_name: 'a' } },
+                    ],
+                },
+            },
+            {
+                from: 'r2c0',
+                to: 'r0c0',
+                bidirectional: false,
+                source: 'analyzer',
+                access_rule: { rule: 'Has', args: { item_name: 'a' } },
+            },
+        ]);
+        // The ENTRY is unchanged: from above, the lock is still never opened — the
+        // only way IN to the near side through it is the "was opened" one.
+        const toNear = rowsOf(analysis).find((r) => r.to === 'r2c0');
+        expect(JSON.stringify(toNear.access_rule)).toContain('CanReachRegion');
+        // Not latched: exactly T4's one row, nothing back.
+        const unlatched = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'k', '.']), OPTIONS);
+        expect(rowsOf(unlatched).map((r) => `${r.from}->${r.to}`)).toEqual(['r2c0->r0c0']);
+    });
+
+    // ⛓ RULES lock-events — `latchEvent`: the SAME rows with the latch priced as the caller's event, as a
+    // projection; the atlas rows keep the reach form.
+    it('`latchEvent`: the far-side return is projected onto the event, the CanReachRegion term gone; the rows stay', () => {
+        const ev = { rule: 'Has', args: { item_name: 'lock opened' } };
+        const seen = [];
+        const analysis = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'K', '.']),
+            { ...OPTIONS, latchEvent: (tile) => { seen.push(tile); return ev; } });
+        expect(seen).toContainEqual([0, 1]);
+        expect(JSON.stringify(rowsOf(analysis))).toContain('CanReachRegion');
+        expect(analysis.latch_projection).toEqual([{
+            from: 'r0c0',
+            to: 'r2c0',
+            base_rule: rowsOf(analysis).find((r) => r.to === 'r2c0').access_rule,
+            access_rule: { rule: 'And', children: [ev, { rule: 'Has', args: { item_name: 'a' } }] },
+        }]);
+        expect(JSON.stringify(analysis.latch_projection)).not.toMatch(/"access_rule":\{[^}]*CanReachRegion/);
+        // the openers the caller places its event with: the near side, paying the key
+        expect(analysis.latches.get('latch:0,1')).toEqual([{ from: 'r2c0', conditionSets: [['a']] }]);
+    });
+
+    it('`latchEvent`: null keeps the reach form (no projection row); a two-sided or unlatched lock projects nothing', () => {
+        const keep = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'K', '.']),
+            { ...OPTIONS, latchEvent: () => null });
+        expect(keep.latch_projection).toEqual([]);
+        const unlatched = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'k', '.']),
+            { ...OPTIONS, latchEvent: () => ({ rule: 'Has', args: { item_name: 'x' } }) });
+        expect(unlatched.latch_projection).toEqual([]);
+        const twoWay = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', '~', '.']),
+            { ...OPTIONS, latchEvent: () => ({ rule: 'Has', args: { item_name: 'x' } }) });
+        expect(twoWay.latch_projection).toEqual([]);
+        // and with no hook at all, nothing is computed
+        expect(analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'K', '.']), OPTIONS).latch_projection).toEqual([]);
+    });
+
+    it('`latch`: a lock NOBODY can open (its open side walled) stays a wall both ways — no row, no hand-authoring row', () => {
+        const analysis = analyzeRegion({ region_id: 'L', exits: [], locations: [] }, gridOf(['.', 'K', '#']), OPTIONS);
+        expect(rowsOf(analysis)).toEqual([]);
+        expect(analysis.needs_authoring).toEqual([]);
+    });
+
     it('labels a gated strip with its condition, both ways', () => {
         const analysis = analyzeRegion({ region_id: 'r', exits: [], locations: [] }, gridOf(['.~.']), OPTIONS);
         expect(idsOf(analysis)).toEqual(['r0c0', 'r0c2']);
@@ -269,6 +375,135 @@ describe('rule tidying', () => {
     });
 });
 
+// ⛓ RULES logical-links — the two OPTIONAL physics-model oracles. A fake model
+// stands in for the game's: the analyzer is game-agnostic, so the contract is
+// what is under test, not Seedling's collision.
+describe('a physics model settles what the transcription cannot (RULES logical-links)', () => {
+    const region = { region_id: 'r', exits: [], locations: [] };
+    const verdict = (answer) => ({ ...OPTIONS, manualCrossingVerdict: () => answer });
+
+    it('drops a manual crossing the model cannot walk — it is NOT emitted as a True_ row', () => {
+        const analysis = analyzeRegion(region, gridOf(['.?.']), verdict(false));
+        expect(rowsOf(analysis)).toEqual([]);
+        expect(analysis.needs_authoring).toEqual([]);
+        expect(analysis.model_verdicts).toEqual([
+            expect.objectContaining({ from: 'r0c0', to: 'r0c2', walkable: false, ways: [] }),
+            expect.objectContaining({ from: 'r0c2', to: 'r0c0', walkable: false, ways: [] }),
+        ]);
+    });
+
+    it('makes a manual crossing the model walks a FREE analyzer row', () => {
+        const analysis = analyzeRegion(region, gridOf(['.?.']), verdict(true));
+        expect(rowsOf(analysis)).toEqual([{ from: 'r0c0', to: 'r0c2', bidirectional: true, source: 'analyzer' }]);
+        expect(analysis.needs_authoring).toEqual([]);
+        // ...and does NOT fuse the two: the sub-region names are AP region names.
+        expect(idsOf(analysis)).toEqual(['r0c0', 'r0c2']);
+    });
+
+    it('keeps the gated part of a walked manual way: it is charged, never True_', () => {
+        // The way crosses the manual cell AND water ('~' = a). Before the model,
+        // the whole crossing was one ruleless row, which dropped the `a`.
+        const analysis = analyzeRegion(region, gridOf(['.?~.']), verdict(true));
+        expect(rowsOf(analysis)).toEqual([{
+            from: 'r0c0', to: 'r0c3', bidirectional: true, source: 'analyzer',
+            access_rule: { rule: 'Has', args: { item_name: 'a' } },
+        }]);
+    });
+
+    it('asks once per way, with the way\'s own corridor and conditions', () => {
+        const asked = [];
+        analyzeRegion(region, gridOf(['.?~.']), {
+            ...OPTIONS,
+            manualCrossingVerdict: (q) => { asked.push(q); return false; },
+        });
+        expect(asked).toHaveLength(2); // one way each direction
+        expect(asked[0]).toEqual({
+            from: [[0, 0]], to: [[3, 0]], via: [[1, 0]], corridor: [[1, 0], [2, 0], [3, 0]], conditions: ['a'],
+        });
+    });
+
+    it('leaves the crossing to a hand when the model gives no verdict', () => {
+        const analysis = analyzeRegion(region, gridOf(['.?.']), verdict(undefined));
+        expect(rowsOf(analysis)).toEqual([{ from: 'r0c0', to: 'r0c2', bidirectional: true, source: 'manual' }]);
+        expect(analysis.needs_authoring).toHaveLength(1);
+        expect(analysis.model_verdicts).toEqual([]);
+    });
+
+    it('never asks about a crossing that already has a labelled way', () => {
+        let asked = 0;
+        analyzeRegion(region, gridOf(['.~.', '.?.']), { ...OPTIONS, manualCrossingVerdict: () => { asked += 1; return false; } });
+        expect(asked).toBe(0);
+    });
+
+    // The stairs-beside-the-wrong-room defect: a tile the transcription walls in
+    // (so nothing reaches it) but the model stands on, next to the far room.
+    const boxed = gridOf(['.#.']);
+    const boxedComponents = findComponents(boxed);
+
+    it('binds an unreachable tile to the component the MODEL reaches first, not the nearest', () => {
+        const hit = componentForTile(boxed, boxedComponents, [1, 0], {
+            ...OPTIONS,
+            modelReach: ({ tile }) => (tile[0] === 1 ? [[1, 0], [2, 0], [0, 0]] : []),
+        });
+        expect(hit.component.id).toBe('r0c2');   // proximity ties and picks r0c0
+        expect(hit.model).toBe(true);
+        expect(hit.reachable).toBe(true);
+        expect(hit.reason).toMatch(/physics model's flood/);
+    });
+
+    it('lets the model enter only open, wall and manual cells — never gated material', () => {
+        let enterable = null;
+        componentForTile(gridOf(['.#~?.']), findComponents(gridOf(['.#~?.'])), [1, 0], {
+            ...OPTIONS,
+            modelReach: (q) => { enterable = q.enterable; return []; },
+        });
+        expect([0, 1, 2, 3, 4].map((x) => enterable(x, 0))).toEqual([true, true, false, true, true]);
+        expect(enterable(9, 0)).toBe(false);
+    });
+
+    it('falls back to the named proximity finding when the model reaches nothing', () => {
+        const hit = componentForTile(boxed, boxedComponents, [1, 0], { ...OPTIONS, modelReach: () => [] });
+        expect(hit.component.id).toBe('r0c0');
+        expect(hit.reachable).toBe(false);
+        expect(hit.reason).toMatch(/a finding, not a placement/);
+    });
+});
+
+describe('a door INSIDE an item-gated solid carries its own cell (RULES burnable-trees)', () => {
+    // The door at x=2 stands on `a` material, reached only across `b`: the
+    // path's conjunction is a+b, but only `a` is NECESSARY whatever the way in.
+    const exitAt = (x) => ({ region_id: 'r', exits: [{ exit_id: 'out_door', entrance_tile: [x, 0] }], locations: [] });
+    const solid = (answer) => ({ ...OPTIONS, tileSolid: () => answer });
+    const door = (analysis) => analysis.bindings.find((b) => b.id === 'out_door');
+
+    it('a door on gated material the model calls SOLID carries the cell\'s own conditions, not the path\'s', () => {
+        const b = door(analyzeRegion(exitAt(2), gridOf(['.=~']), solid(true)));
+        expect(b.conditionSets.map((w) => [...w.conditions].sort())).toEqual([['a', 'b']]);
+        expect(b.sealedIn).toEqual({ conditions: ['a'] });
+    });
+
+    it('carries nothing when the model has room for the body there (water is gated, not solid)', () => {
+        expect(door(analyzeRegion(exitAt(2), gridOf(['.=~']), solid(false))).sealedIn).toBeUndefined();
+        expect(door(analyzeRegion(exitAt(2), gridOf(['.=~']), OPTIONS)).sealedIn).toBeUndefined();
+    });
+
+    it('a pit under the solid is sealed the same way; a bare pit and an open tile are never asked', () => {
+        expect(door(analyzeRegion(exitAt(1), gridOf(['.O']), solid(true))).sealedIn).toEqual({ conditions: ['a'] });
+        const asked = [];
+        const ask = { ...OPTIONS, tileSolid: ({ tile }) => { asked.push(tile); return true; } };
+        expect(door(analyzeRegion(exitAt(1), gridOf(['.o']), ask)).sealedIn).toBeUndefined();
+        expect(door(analyzeRegion(exitAt(0), gridOf(['.~']), ask)).sealedIn).toBeUndefined();
+        expect(asked).toEqual([]);
+    });
+
+    it('asks in ATLAS tiles (the grid origin added)', () => {
+        const asked = [];
+        const region = { region_id: 'r', exits: [{ exit_id: 'out_door', entrance_tile: [12, 20] }], locations: [] };
+        analyzeRegion(region, gridOf(['.=~'], { x: 10, y: 20 }), { ...OPTIONS, tileSolid: ({ tile }) => { asked.push(tile); return false; } });
+        expect(asked).toEqual([[12, 20]]);
+    });
+});
+
 describe('placing exits and locations', () => {
     const grid = gridOf(['.~.']);
     const componentsResult = findComponents(grid);
@@ -314,6 +549,51 @@ describe('placing exits and locations', () => {
         expect(hit.component.id).toBe('r0c0');
         expect(hit.reachable).toBe(true);
         expect(hit.conditionSets).toEqual([{ conditions: ['b'] }]);
+    });
+
+    // ⛓ RULES waterfall-door — `necessary`: what EVERY way onto the tile pays, from any component or landing.
+    describe('necessary — the conditions every way onto the tile pays', () => {
+        it('a door atop a fall, reached only by climbing it from the pool, needs the climb and the pool', () => {
+            const g = gridOf(['w', 'w', '~', '.']);
+            const hit = componentForTile(g, findComponents(g), [0, 0], OPTIONS);
+            expect(hit.conditionSets.map((w) => [...w.conditions].sort())).toEqual([['a', 'f']]);
+            expect([...hit.necessary].sort()).toEqual(['a', 'f']);
+        });
+
+        it('a landing on the fall below is a way in: the climb stays necessary, the pool does not', () => {
+            const g = gridOf(['w', 'w', '~', '.']);
+            const hit = componentForTile(g, findComponents(g), [0, 0], { ...OPTIONS, arrivalTiles: () => [[0, 1]] });
+            expect(hit.necessary).toEqual(['f']);
+        });
+
+        // ⛓ RULES certifier-tail — L3's door to L111 is one water tile west of a dry lane, and L111 lands ON that water.
+        it('a landing ON gated material pays that cell\'s own conditions (it cannot stand there without them)', () => {
+            const g = gridOf(['=', '~', '.']);
+            expect([...componentForTile(g, findComponents(g), [0, 0], OPTIONS).necessary].sort()).toEqual(['a', 'b']);
+            const landed = componentForTile(g, findComponents(g), [0, 0], { ...OPTIONS, arrivalTiles: () => [[0, 1]] });
+            expect([...landed.necessary].sort()).toEqual(['a', 'b']);
+            // mutant control: the same landing on an OPEN cell pays nothing for itself
+            const dry = gridOf(['=', '.', '#', '~', '.']);
+            expect(componentForTile(dry, findComponents(dry), [0, 0], { ...OPTIONS, arrivalTiles: () => [[0, 1]] }).necessary)
+                .toEqual(['b']);
+        });
+
+        it('a landing ON the door, or a way down the fall, needs nothing', () => {
+            const g = gridOf(['w', 'w', '~', '.']);
+            expect(componentForTile(g, findComponents(g), [0, 0], { ...OPTIONS, arrivalTiles: () => [[0, 0]] }).necessary)
+                .toEqual([]);
+            const down = gridOf(['.', 'w', '~', '.']);
+            const hit = componentForTile(down, findComponents(down), [0, 1], OPTIONS);
+            expect(hit.free).toBe(true);
+            expect(hit.necessary).toEqual([]);
+        });
+
+        it('two approaches share only what both pay', () => {
+            // from the left through `b` then up; from the right through `a` then up: only the climb is common
+            const g = gridOf(['#w#', '#w#', '=w~', '.#.']);
+            const hit = componentForTile(g, findComponents(g), [1, 0], OPTIONS);
+            expect(hit.necessary).toEqual(['f']);
+        });
     });
 
     it('refuses to reach THROUGH a pit, and says the binding is a finding', () => {

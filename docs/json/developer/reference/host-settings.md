@@ -19,6 +19,7 @@ All settings below are under the `general_options` section of `host.yaml`.
 | [`log_integer_sphere_details`](#log_integer_sphere_details) | bool | `false` | Sphere Logging |
 | [`auto_collect_events`](#auto_collect_events) | bool | `false` | Sphere Logging |
 | [`filter_event_items`](#filter_event_items) | bool | `false` | Sphere Logging |
+| [`sphere_log_per_player`](#sphere_log_per_player) | bool | `false` | Sphere Logging |
 | [`update_frontend_presets`](#update_frontend_presets) | bool | `false` | Preset Management |
 | [`skip_preset_copy_if_rules_identical`](#skip_preset_copy_if_rules_identical) | bool | `false` | Preset Management |
 | [`clear_game_presets`](#clear_game_presets) | bool | `false` | Preset Management |
@@ -88,6 +89,8 @@ Controls the format of the exported rules JSON:
 - **`"rule_builder"`** — Rules are exported in Rule Builder format, which is more compact and can be evaluated by the Rule Builder engine. This is the standard format for the web frontend.
 - **`"ast"`** — Rules are exported as raw AST (Abstract Syntax Tree) nodes, preserving the original Python rule structure more closely.
 - **`"both"`** — Both formats are included in the export. Useful for debugging or comparison.
+
+If `rule_builder` or `both` is requested and the Rule Builder output cannot be produced — the converter (`exporter/converter`) or the extended `rule_builder` fails to import, or conversion raises — the exporter still writes the rules in **AST format** (kept deliberately). It is never silent: (1) a log line names the requested and written format and the cause (exception type, message and raising `file:line`; an import failure's full traceback is logged once per process) — at ERROR, except an import-time fallback on a compiled install, which is expected and logs at WARNING (its traceback at DEBUG); a conversion error is always ERROR; (2) every slot's `exporter["<player>"]` block in the file gets a `format_fallback` record `{requested, written, reason, rule_builder_output}` (`rule_builder_output: "dropped"` when `both` lost its Rule Builder half; the `_rules-ast.json` is still written) — declared in `frontend/schema/rules.schema.json` and absent on a normal export; (3) a `Generate.py` run ends with `WARNING: N rules file(s) written in ast instead of <requested>: <paths>`. On a compiled Archipelago install, where the extended Rule Builder cannot load, this fallback is expected on every run (hence WARNING there; the record and the summary line are unchanged). Implementation: `exporter/format_fallback.py`.
 
 ### `save_tracker_pickle`
 
@@ -188,6 +191,19 @@ Enable this when generating sphere logs that will be compared against UT output 
 When `true`, event locations (those with `address=None`) and their items are excluded from sphere log output. This matches UT's output format, which doesn't report events.
 
 Like `auto_collect_events`, this is primarily for UT comparison testing where the sphere log format needs to match what UT produces.
+
+### `sphere_log_per_player`
+
+- **Type:** `bool`
+- **Default:** `false` (and absent from every `update_host_settings.py` preset)
+
+When `true` and the seed has more than one player, the logger also writes `AP_<seed>_P<n>_sphere_log.jsonl` for each player, beside the combined `AP_<seed>_sphere_log.jsonl`, which is unchanged. Player n's file holds:
+
+- the metadata line, plus `filtered_to_player: "<n>"`;
+- sphere 0 with n's entry only;
+- each later line that is about n (n has a location in it, receives an item from another world in it, or has any delta in it), with n's entry and, for each other world whose location in that line gives n an item, that world's entry limited to those locations, with empty deltas.
+
+The preset copy takes these files too while the setting is on. These are the same lines the client rebuilds from a room's spoiler data (`client/core/spoilerData.js`, the Spoiler Export Hook's `own_slot_with_senders`); `client/core/spoilerData.logFormat.test.js` holds the two equal.
 
 ---
 

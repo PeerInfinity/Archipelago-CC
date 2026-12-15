@@ -3,6 +3,8 @@
  * solve-seedling-r8-battery — the LIVE SOLVER re-solves the leg-only act2
  * rooms from staged boots. R8 slice 2, kickoff §4 slice 2 track B.
  *
+ * @ci-box the user moved the `solve-seedling-*` chain `--check`s off push (⚖ 2026-10-21): the box answers this row (`node scripts/procgen/standing-values.mjs --write --key=<its key>`), and CI runs no arm for it.
+ *
  * ── THE DERIVATION (stated, then computed — never copied) ─────────────
  *
  * The battery is derived from chain `act2-the-sword`'s OWN `walk.units`:
@@ -35,7 +37,7 @@
  * died twice without ever crossing — and the census-on model reproduces
  * the game's whole stream DIGIT FOR DIGIT, both deaths included. The
  * withdrawn tape/expectation/trace and the `--mobiles` body witness are
- * banked in `NewDocs/plans/r8-slice2-l6-blind-probe/` (a withdrawn
+ * banked in R8's untracked planning record (a withdrawn
  * recording is a free oracle); L6 stays slice 3's room. Kickoff §10 has
  * the full account.
  *
@@ -57,7 +59,7 @@
  *
  * Then record the fixtures (the game is the only oracle) — ⛔ ALWAYS `--only=`.
  * THE SEVEN LEG-ONLY ROOMS (R8 slice 2):
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r8-solve-1,r8-solve-2,r8-solve-3,r8-solve-7,r8-solve-9,r8-solve-10,r8-solve-11
  *
  * ⛓ THE TWO SLICE-3b ROOMS (L4 and L6) HAVE THEIR OWN LINE, and until R9 slice
@@ -65,9 +67,9 @@
  * reports. This script WRITES all nine rows on every non-`--check` run, so a
  * re-record that names only the drifted one is the only honest way to spend a
  * licence on it:
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r8-solve-4
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r8-solve-6
  *
  * ⛔ AND `--check` RUNS AT EVERY CLOSE (R8 §18.9 lesson 3 / trap 169). The

@@ -106,20 +106,32 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { PALETTE_ENTRIES } from '../../frontend/modules/mazeRoom/mazeRoomEditor.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-maze-lab.mjs', kind: 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const MAZE = (p) => import(join(REPO, 'frontend/modules/mazeRoom', p));
 const {
-    MazeRoomEditor, PALETTE_TYPES, applyEdit, applyEditOpToState, generateStep,
-    generateWithDirectives, labPayload, serializeMazeLevel,
+    MazeRoomEditor, PALETTE_TYPES, SOURCES, applyEdit, applyEditOpToState, generateStep,
+    generateWithDirectives, labPayload, readLabParams, serializeMazeLevel,
 } = await MAZE('mazeLab.js');
+/** ⛓ SLICE S2b — the manual arm's own session, node-side: CLAIM 22 builds the
+ *  WALLED level a loaded walk must refuse from the page's own functions. */
+const { createWalkSession } = await MAZE('mazeLabWalk.js');
+/** ⛓ SLICE R-b — CLAIM 22b's two preconditions, and the ONE digest function the
+ *  page itself stamps with (⛔ never a second hash spelled in this file). */
+const { mazeWorldDigest } = await MAZE('mazeQueueExecutor.js');
+const { moveEntry } = await MAZE('mazeKeys.js');
+/** ⛓ CLAIM 27 (maze panel redesign S2) — the PANEL's call, node-side: `generateMaze` → `serializeMazeWorld`. */
+const { generateMaze } = await MAZE('mazeRoomEngine.js');
+const { serializeMazeWorld } = await MAZE('mazeSerializer.js');
+const { BIOMES } = await MAZE('mazeRoomBiomeLibrary.js');
+const { clearItem } = await MAZE('mazeRoomEngine.js');
 /**
  * ⛓⛓ EDITOR v3 E2c — THE SET ARM'S NODE-SIDE ANCHORS. ⛔ The strip's geometry
  * constants are `setEditorCore`'s OWN, never numbers typed here: `overviewLayout`
@@ -127,6 +139,9 @@ const {
  * would be asserting against the day it was written.
  */
 const { OVERVIEW } = await import(join(REPO, 'frontend/modules/procgenCore/setEditorCore.js'));
+/** ⛓ (lab-stale-handover) the sentences the mount says once the set changed after REPORT — read, not copied. */
+const { STALE_REPORT_NOTE, STALE_DOOR_TITLE } = await import(
+    join(REPO, 'frontend/modules/procgenCore/setEditorView.js'));
 const { BUNDLE_KINDS } = await import(
     join(REPO, 'frontend/modules/presets/documentBundle.js'));
 /** ⛓ EDITOR v3 E6b — the constant the SET arm's blank-room inputs are SEEDED
@@ -586,6 +601,11 @@ console.log(`node: ELEMENT subject = seed ${ELEMENT_SUBJECT.seed} -> `
  * ══════════════════════════════════════════════════════════════════════ */
 
 const host = arg('host', '');
+/**
+ * ⛓ Maze editor tools (B2) — `--shots=<dir>` writes a screenshot of each B2 tool
+ * claim there. Off by default: a gate run writes nothing.
+ */
+const shotsDir = arg('shots', '') || null;
 const server = host ? null : await serveRepoRoot();
 const base = host || `http://127.0.0.1:${server.address().port}`;
 const PAGE = `${base}/frontend/modules/mazeRoom/lab.html`;
@@ -1043,6 +1063,402 @@ try {
         + '`false`, which claimed an answer nobody gave)',
         json(reloaded.certified));
 
+    /* ── CLAIM 23: a Seedling-CONVERTED room loads with its traps (maze converted load) ── */
+    {
+        /**
+         * ⛓⛓ The LOAD box takes a `rules.json` preset sidecar as it stands (`{substrate, playable_payload}`), whose
+         * `level` is the Seedling level NUMBER. The room is read off the committed preset at run time (no fixture):
+         * the sidecar whose payload carries the most `traps`.
+         * ⛔ Each press clears `#status` first and waits for the page's own "loaded a …" line: `loaded === true` is
+         * already true before a second load, so it would be a wait a PRE-state satisfies.
+         */
+        const rules = JSON.parse(readFileSync(join(REPO, 'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8'));
+        const [roomKey, sidecar] = Object.entries(rules.preset_sidecars['1']).filter(([, s]) => s.playable_payload?.traps)
+            .reduce((a, b) => (b[1].playable_payload.traps.length > a[1].playable_payload.traps.length ? b : a));
+        const want = sidecar.playable_payload.traps.length;
+        const press = async (doc, line, why) => {
+            if (doc !== null) await page.fill('#labText', JSON.stringify(doc));
+            await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+            await page.click('#labLoad');
+            await settled((re) => new RegExp(re).test(document.getElementById('status')?.textContent ?? ''), why, line.source);
+            return read();
+        };
+        const LOADED = /^loaded a /;
+        const trapPixel = (t) => page.evaluate(({ x, y }) => {
+            const c = document.getElementById('canvas');
+            const px = c.width / window.__mazeLab.level.width;
+            return [...c.getContext('2d').getImageData(Math.floor((x + 0.5) * px), Math.floor((y + 0.5) * px), 1, 1).data];
+        }, { x: 0, y: 0, ...t });
+        const conv = await press(sidecar, LOADED, `the converted room ${roomKey}`);
+        check(conv.loaded === true && conv.level?.traps?.length === want && conv.level.width === sidecar.playable_payload.width,
+            `⛓⛓ CLAIM 23: the LOAD box takes the preset sidecar ${roomKey} AS IT STANDS (its \`level\` is the Seedling `
+            + `level ${sidecar.playable_payload.level}), and the room keeps its ${want} arrow trap(s)`,
+            `traps ${conv.level?.traps?.length} · ${conv.level?.width}x${conv.level?.height}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `1-converted-trap-room-${roomKey}.png`), fullPage: true });
+        const traps = sidecar.playable_payload.traps.map(({ x, y }) => ({ x, y }));
+        const withTraps = await Promise.all(traps.map(trapPixel));
+        const bare = JSON.parse(JSON.stringify(sidecar.playable_payload));
+        delete bare.traps; delete bare.trapLib;
+        const stripped = await press({ substrate: 'maze', playable_payload: bare }, LOADED, 'the same room without its traps');
+        const without = await Promise.all(traps.map(trapPixel));
+        check(!stripped.level.traps && withTraps.every((p, i) => json(p) !== json(without[i])),
+            '⛓ …and the canvas SHOWS them: every trap cell paints differently from the same room loaded without its '
+            + '`traps` (the renderer draws a world that has them)', `${json(withTraps[0])} vs ${json(without[0])}`);
+        const first = await press(sidecar, LOADED, `the converted room ${roomKey} again`);
+        const again = await press(null, LOADED, 'the reload from the save box');
+        check(json(again.payload) === json(first.payload) && again.level.traps.length === want,
+            '⛓ …and SAVE → RELOAD → SAVE is a fixed point: the save box\'s payload loads back to the same payload, traps '
+            + 'included', `${json(first.payload).length} bytes`);
+        const refused = await press({ substrate: 'maze', shared_world: 'level_0' }, /shared level world/,
+            'the room-less sidecar refusal');
+        check(json(refused.payload) === json(first.payload),
+            '⛔ …and a room-less sidecar (a region of a shared level world) is REFUSED BY NAME on the status line, '
+            + 'leaving the room on screen as it was');
+
+        /* ── CLAIM 24: a LINK opens a converted room (maze converted link, step 2) ── */
+        /**
+         * ⛓⛓ `?preset=<id>&region=<name>`: the page fetches the preset index and the rules, resolves the region and
+         * hands the sidecar to `loadPayload`. The room-less region is read off the same rules (the first one), and
+         * its room is the sidecar whose `playable_payload.shared_world.regions` lists it — computed here from the
+         * file, not asked of the page. Each wait names the REGION it expects, which no earlier state carries.
+         */
+        const PRESET = 'seedling_playthrough_maze';
+        const linkQuery = (region) => `source=edit&preset=${PRESET}&region=${encodeURIComponent(region)}`;
+        const opened = (r) => window.__mazeLab?.presetLink?.region === r;
+        const loadLink = async (region, why) => {
+            await page.goto(`${PAGE}?${linkQuery(region)}`, { waitUntil: 'domcontentloaded' });
+            await settled(opened, why, region);
+            return read();
+        };
+        const byLink = await loadLink(roomKey, `the link to ${roomKey}`);
+        check(!byLink.fatal && byLink.presetLink?.room === roomKey && byLink.level?.traps?.length === want
+            && json(byLink.level) === json(first.level),
+            `⛓⛓ CLAIM 24: \`?preset=${PRESET}&region=${roomKey}\` OPENS that room with its ${want} arrow trap(s) — the `
+            + 'same level the LOAD box gives its sidecar', `traps ${byLink.level?.traps?.length} · room ${byLink.presetLink?.room}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `1-link-trap-room-${roomKey}.png`), fullPage: true });
+        await page.evaluate(() => { window.__mazeLab = null; });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await settled(opened, 'the reloaded link', roomKey);
+        const reopened = await read();
+        check(new URLSearchParams(reopened.url).get('region') === roomKey && json(reopened.level) === json(byLink.level),
+            '⛓ …and a RELOAD keeps the room: the bar still names it and the level is the same', reopened.url);
+
+        const sidecars = rules.preset_sidecars['1'];
+        const [roomless, { shared_world: world }] = Object.entries(sidecars).find(([, s]) => s.playable_payload === undefined);
+        const holder = Object.keys(sidecars)
+            .find((k) => sidecars[k].playable_payload?.shared_world?.regions?.includes(roomless));
+        const holderLevel = (await loadLink(holder, `the link to ${holder}`)).level;
+        const viaWorld = await loadLink(roomless, `the link to the room-less ${roomless}`);
+        check(!viaWorld.fatal && viaWorld.presetLink?.room === holder && json(viaWorld.level) === json(holderLevel),
+            `⛓⛓ …a ROOM-LESS region (${roomless}, of the shared level world ${world}) opens the room that lists it, `
+            + `${holder}`, `room ${viaWorld.presetLink?.room}`);
+        const roomlessStatus = await page.evaluate(() => document.getElementById('status').textContent);
+        check(roomlessStatus.includes(roomless) && roomlessStatus.includes(holder) && roomlessStatus.includes(world),
+            '⛓ …and the status line names the region, its world and the room it opened', roomlessStatus);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `2-link-roomless-${roomless}.png`), fullPage: true });
+
+        const unknown = await load(linkQuery('no_such_region'), () => window.__mazeLab?.fatal, 'the unknown-region refusal');
+        const unknownStatus = await page.evaluate(() => document.getElementById('status').textContent);
+        check(/has no region "no_such_region"/.test(unknown.fatal ?? '') && unknownStatus === unknown.fatal,
+            '⛔ …and an unknown region is REFUSED BY NAME on the status line, with no level drawn', unknown.fatal);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, '3-link-refused-unknown-region.png'), fullPage: true });
+
+        /**
+         * ⛓⛓ LAB BIOME — a PIPELINE room's sidecar records its REGION biome (`{id: 'classic'}`), which the link used to
+         * read as the lab's PALETTE and refuse (*"biome {"id":"classic"} is not one of [maze-v1]"*). Every maze region of
+         * `meta_trial` that carries a room and a biome is opened by its link — the regions are read off the committed
+         * rules here, not named — and each must open at the default palette with its own room's size.
+         */
+        const BIOME_PRESET = 'meta_trial';
+        const biomeRules = JSON.parse(readFileSync(join(REPO, `frontend/presets/${BIOME_PRESET}/AP_1/AP_1_rules.json`), 'utf8'));
+        const biomed = Object.entries(biomeRules.preset_sidecars['1'])
+            .filter(([, sc]) => sc.substrate === 'maze' && sc.playable_payload !== undefined && sc.biome !== undefined);
+        check(biomed.length >= 2, `⛓ LAB BIOME: ${BIOME_PRESET} has ${biomed.length} maze room(s) whose sidecar records a region biome`);
+        for (const [region, sc] of biomed) {
+            await page.goto(`${PAGE}?source=edit&preset=${BIOME_PRESET}&region=${encodeURIComponent(region)}`,
+                { waitUntil: 'domcontentloaded' });
+            await settled(() => window.__mazeLab?.fatal || window.__mazeLab?.presetLink, `the link to ${BIOME_PRESET} ${region}`);
+            const got = await read();
+            check(!got.fatal && got.presetLink?.region === region && got.biome === 'maze-v1'
+                && got.level?.width === sc.playable_payload.width && got.level?.height === sc.playable_payload.height,
+                `⛓⛓ LAB BIOME: \`?preset=${BIOME_PRESET}&region=${region}\` (sidecar biome ${json(sc.biome)}) OPENS at the `
+                + 'maze-v1 palette with its own room', got.fatal ?? `${got.biome} ${got.level?.width}x${got.level?.height}`);
+            if (shotsDir) await page.screenshot({ path: join(shotsDir, `3b-link-biome-${BIOME_PRESET}-${region}.png`), fullPage: true });
+        }
+
+        await load('seed=1&count=1&run=1&source=edit', () => window.__mazeLab?.step === 1, 'a generated level');
+        await page.fill('#labPresetName', PRESET);
+        await page.fill('#labPresetRegion', roomKey);
+        await page.click('#labPresetOpen');
+        await settled(opened, 'the LOAD area\'s open-a-preset-room line', roomKey);
+        const typed = await read();
+        const typedBar = new URLSearchParams(await page.evaluate(() => window.location.search));
+        check(json(typed.level) === json(byLink.level) && typedBar.get('preset') === PRESET
+            && typedBar.get('region') === roomKey,
+            '⛓ …and the LOAD area\'s "open a preset room" line takes the same route: the same level, and the bar '
+            + 'names the room', typedBar.toString());
+
+        /* ── CLAIM 25: the room's token WIRES are drawn over it (maze link wires, step 3) ── */
+        /**
+         * ⛓⛓ Each subject is opened by its link (step 2) in the EDIT arm, where the editor tool's overlay lives. The
+         * expected groups are read off the committed preset here (the trap room's button and traps, the door room's
+         * button and door, the dangling room's buttons), never asked of the page; the page's `links` readout is checked
+         * against them, and the OVERLAY canvas's own pixels against the toggle. ⛔ The toggle writes nothing: the save
+         * box is the same text with the wires on and off.
+         */
+        const overlayInk = () => page.evaluate(() => {
+            const o = document.querySelector('.editorViewOverlay');
+            if (!o || !o.width) return { ink: 0, cyan: 0 };
+            const d = o.getContext('2d').getImageData(0, 0, o.width, o.height).data;
+            let ink = 0; let cyan = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] > 0) ink += 1;
+                if (d[i + 3] > 200 && d[i] === 0x7f && d[i + 1] === 0xe0 && d[i + 2] === 0xff) cyan += 1;
+            }
+            return { ink, cyan };
+        });
+        const wiresOf = (key) => {
+            const p = sidecars[key].playable_payload;
+            const btns = (p.buttons ?? []).map((b) => p.buttonLib[b.id]?.holds).filter(Boolean);
+            const trapsOn = (p.traps ?? []).map((t) => p.trapLib[t.id]?.active).filter((t) => btns.includes(t));
+            return { buttons: btns, traps: trapsOn.length };
+        };
+        const trapRoom = await loadLink(roomKey, `the wires of ${roomKey}`);
+        const trapWant = wiresOf(roomKey);
+        const trapInk = await overlayInk();
+        check(trapRoom.links?.shown === true && trapRoom.links.shapes === trapWant.traps * trapWant.buttons.length
+            && json(trapRoom.links.groups) === json([{ token: trapWant.buttons[0], pressers: 1, responders: trapWant.traps, missing: null }])
+            && trapInk.ink > 0 && trapInk.cyan === 0,
+            `⛓⛓ CLAIM 25: the trap room ${roomKey} draws its button's ${trapWant.traps} wire(s), one arrow per trap, `
+            + 'by default (the toggle starts ON, as the Seedling editor\'s), and nothing is marked dangling',
+            `${json(trapRoom.links)} · overlay ink ${trapInk.ink}, cyan ${trapInk.cyan}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `1-wires-trap-room-${roomKey}.png`), fullPage: true });
+
+        const DOOR_ROOM = Object.keys(sidecars).find((k) => {
+            const p = sidecars[k].playable_payload;
+            if (!p?.buttons?.length || p.traps) return false;
+            const toks = new Set(p.buttons.map((b) => p.buttonLib[b.id]?.holds));
+            return Object.values(p.obstacleLib ?? {}).some((e) => !e.activates
+                && (e.clear_set ?? []).some((set) => set.length === 1 && toks.has(set[0])));
+        });
+        const doorRoom = await loadLink(DOOR_ROOM, `the wires of the door room ${DOOR_ROOM}`);
+        const doorInk = await overlayInk();
+        check(doorRoom.links?.shown === true && doorRoom.links.shapes >= 1
+            && doorRoom.links.groups.some((g) => g.missing === null && g.responders >= 1) && doorInk.ink > 0,
+            `⛓ …a DOOR room (${DOOR_ROOM}, the first whose button token a one-item \`clear_set\` names) draws its `
+            + 'button → door wire', `${json(doorRoom.links)} · overlay ink ${doorInk.ink}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `2-wires-door-room-${DOOR_ROOM}.png`), fullPage: true });
+
+        const DANGLE_ROOM = 'level_39__r0c9';
+        const dangleWant = (() => {
+            const p = sidecars[DANGLE_ROOM].playable_payload;
+            return [...new Set(p.buttons.map((b) => p.buttonLib[b.id].holds))].sort();
+        })();
+        const dangle = await loadLink(DANGLE_ROOM, `the wires of the dangling room ${DANGLE_ROOM}`);
+        const dangleInk = await overlayInk();
+        const dangleNote = await page.evaluate(() => document.getElementById('labLinkNote').textContent);
+        check(json(dangle.links?.groups.filter((g) => g.missing === 'responder').map((g) => g.token)) === json(dangleWant)
+            && dangleInk.cyan > 0 && dangleWant.every((t) => dangleNote.includes(`${t}: drives nothing`)),
+            `⛓⛓ …a room whose buttons drive nothing in the maze (${DANGLE_ROOM}: ${dangleWant.join(', ')}) MARKS each `
+            + 'one on the canvas (the highlight colour) and the note under it NAMES every dangling token',
+            `cyan ${dangleInk.cyan} · ${dangleNote}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `3-wires-dangling-${DANGLE_ROOM}.png`), fullPage: true });
+
+        const savedOn = await page.inputValue('#labText');
+        await page.uncheck('#labShowLinks');
+        await settled(() => window.__mazeLab?.links?.shown === false, 'the links toggle OFF');
+        const off = await read();
+        const offInk = await overlayInk();
+        const savedOff = await page.inputValue('#labText');
+        check(off.links.shapes === 0 && offInk.ink === 0 && json(off.links.groups) === json(dangle.links.groups)
+            && savedOff === savedOn && json(off.level) === json(dangle.level),
+            '⛓ …toggle OFF: no wire and no mark on the overlay (0 ink), the groups still reported, and the save box '
+            + 'and the level UNCHANGED — the overlay writes nothing', `overlay ink ${offInk.ink}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `4-wires-off-${DANGLE_ROOM}.png`), fullPage: true });
+        await page.check('#labShowLinks');
+        await settled(() => window.__mazeLab?.links?.shown === true, 'the links toggle back ON');
+        const backOn = await read();
+        check(backOn.links.shapes === dangle.links.shapes && (await overlayInk()).cyan > 0,
+            '⛓ …and back ON draws the same shapes again', `${backOn.links.shapes} shapes`);
+
+        const plain = await load('seed=1&count=1&run=1&source=edit', () => window.__mazeLab?.step === 1, 'a plain generated maze');
+        const plainInk = await overlayInk();
+        const plainNote = await page.evaluate(() => document.getElementById('labLinkNote').textContent);
+        check(!plain.fatal && json(plain.links) === json({ shown: true, shapes: 0, groups: [] }) && plainInk.ink === 0
+            && /^no wired buttons/.test(plainNote),
+            '⛓ …and a PLAIN generated maze has no wires and no error: keys open doors by colour and any block presses '
+            + 'any button (rules, not wires), and the note says so', plainNote);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, '5-wires-plain-maze.png'), fullPage: true });
+
+        /* ── CLAIM 26: a converted room links BACK to its Seedling level (maze seedling link) ── */
+        /**
+         * ⛓⛓ The expected level of each subject is read off the committed preset here (its room's
+         * `playable_payload.level`), never asked of the page; the href is compared with the Seedling editor's own URL
+         * grammar (`?source=edit&level=N`) and FOLLOWED in a second tab, whose editor must open that level as an
+         * `atlas` base. ⛔ The link costs no request: the link boot fetches the index and the rules once each (the room
+         * needs both), and a plain maze boot fetches no preset document at all.
+         */
+        const RULES_REL = 'presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+        const seedlingHref = (level) => `${base}/frontend/modules/seedlingDemo/watch.html?source=edit&level=${level}`;
+        const lineOf = () => page.evaluate(() => ({
+            hidden: document.getElementById('labSeedlingLine').hidden,
+            open: { hidden: document.getElementById('labSeedlingOpen').hidden,
+                href: document.getElementById('labSeedlingOpen').getAttribute('href'),
+                target: document.getElementById('labSeedlingOpen').target,
+                text: document.getElementById('labSeedlingOpen').textContent },
+            note: document.getElementById('labSeedlingNote').textContent,
+        }));
+        const presetReqs = [];
+        const onReq = (r) => { if (r.url().includes('/frontend/presets/')) presetReqs.push(r.url()); };
+        page.on('request', onReq);
+        const level5 = sidecars[roomKey].playable_payload.level;
+        presetReqs.length = 0;
+        const conv5 = await loadLink(roomKey, `the seedling link of ${roomKey}`);
+        const line5 = await lineOf();
+        const bootReqs = presetReqs.map((u) => u.slice(u.indexOf('/frontend/presets/') + '/frontend/'.length));
+        check(conv5.seedlingLink?.shown === true && conv5.seedlingLink.ok === true && conv5.seedlingLink.level === level5
+            && !line5.hidden && !line5.open.hidden && line5.open.href === seedlingHref(level5)
+            && line5.open.target === '_blank' && line5.open.text.includes(`level ${level5}`),
+            `⛓⛓ CLAIM 26: the converted room ${roomKey} shows "open level ${level5} in the Seedling editor", a NEW-TAB link `
+            + `to watch.html?source=edit&level=${level5} (its own \`playable_payload.level\`)`, json(line5));
+        check(json([...bootReqs].sort()) === json(['presets/preset_files.json', RULES_REL].sort()),
+            '⛓ …and it costs NO extra request: the link boot fetched the preset index and the rules file once each, the '
+            + 'same two documents the room itself needs', json(bootReqs));
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `1-maze-link-to-seedling-${roomKey}.png`), fullPage: true });
+
+        const tab = await browser.newPage();
+        const tabErrors = [];
+        tab.on('pageerror', (e) => tabErrors.push(e.message));
+        /** ⛔ No href = nothing to follow: the row reports it as a FAIL rather than crashing the rest of the run. */
+        let seedEditor = { base: null, baseLine: 'no link to follow' };
+        if (typeof line5.open.href === 'string') {
+            await tab.goto(line5.open.href, { waitUntil: 'domcontentloaded' });
+            await tab.waitForFunction(() => window.__editorEdit?.base, null, { timeout: 120000 })
+                .catch((e) => { throw new Error(`STUCK waiting for the Seedling editor the link opened: ${e.message}`); });
+            seedEditor = await tab.evaluate(() => ({ base: window.__editorEdit.base,
+                baseLine: document.getElementById('editBase')?.textContent ?? '' }));
+        }
+        check(seedEditor.base?.kind === 'atlas' && seedEditor.base.level === level5 && tabErrors.length === 0
+            && new RegExp(`level ${level5}\\b`).test(seedEditor.baseLine),
+            `⛓⛓ …FOLLOWED, the link opens the Seedling editor on vanilla level ${level5} (an \`atlas\` base), and the `
+            + 'editor\'s own base line names that level',
+            `${json(seedEditor.base)} · "${seedEditor.baseLine}" · ${tabErrors.join(' | ')}`);
+        if (shotsDir) await tab.screenshot({ path: join(shotsDir, `2-seedling-editor-level-${level5}.png`), fullPage: true });
+        await tab.close();
+
+        const roomlessLink = await loadLink(roomless, `the seedling link of the room-less ${roomless}`);
+        const roomlessLine = await lineOf();
+        const holderOf = sidecars[holder].playable_payload.level;
+        check(roomlessLink.seedlingLink?.ok === true && roomlessLink.seedlingLink.level === holderOf
+            && roomlessLine.open.href === seedlingHref(holderOf) && roomlessLine.note.includes('has no room of its own')
+            && roomlessLine.note.includes(holder),
+            `⛓ …a ROOM-LESS region (${roomless}) links to its shared world's room ${holder}'s level, ${holderOf}, and `
+            + 'the note says it opens the whole level', roomlessLine.note);
+
+        const byLevel = new Map();
+        for (const [k, s] of Object.entries(sidecars)) {
+            const lv = s.playable_payload?.level;
+            if (Number.isInteger(lv)) byLevel.set(lv, [...(byLevel.get(lv) ?? []), k]);
+        }
+        const [splitLevel, splitRooms] = [...byLevel].find(([, ks]) => ks.length > 1);
+        const splitLines = [];
+        for (const k of splitRooms) {
+            await loadLink(k, `the seedling link of ${k}, one of level ${splitLevel}'s rooms`);
+            splitLines.push(await lineOf());
+        }
+        check(splitLines.every((l) => l.open.href === seedlingHref(splitLevel)
+            && l.note.includes(`split across ${splitRooms.length} maze rooms`)),
+            `⛓ …a level split across several maze rooms (${splitLevel}: ${splitRooms.join(', ')}) — EVERY one links to `
+            + `level ${splitLevel}, and says how many share it`, splitLines.map((l) => l.note).join(' | '));
+
+        await loadLink(roomKey, `the seedling link of ${roomKey}, to edit`);
+        const savedBefore = await page.inputValue('#labText');
+        const floor = conv5.level.tiles.map((t, i) => (t === 0 ? i : -1)).filter((i) => i >= 0);
+        await page.click('#labPalette button[data-type="wall"]');
+        for (const i of floor) {
+            const b = await page.$eval('#canvas', (c) => {
+                const r = c.getBoundingClientRect();
+                return { x: r.x, y: r.y, w: r.width, h: r.height };
+            });
+            const tx = i % conv5.level.width;
+            const ty = Math.floor(i / conv5.level.width);
+            await page.mouse.click(b.x + Math.floor(((tx + 0.5) * b.w) / conv5.level.width),
+                b.y + Math.floor(((ty + 0.5) * b.h) / conv5.level.height));
+            if ((await read()).edits >= 1) break;
+        }
+        await settled(() => window.__mazeLab?.edits === 1, 'one maze edit on the converted room');
+        const edited5 = await read();
+        const editedLine = await lineOf();
+        /** ⛓ MAZE PASTED ROOM LINK — the save box as a person would COPY it, edited (one edit) and not (savedBefore). */
+        const copiedEdited = await page.inputValue('#labText');
+        check(edited5.seedlingLink?.ok === true && editedLine.open.href === seedlingHref(level5)
+            && editedLine.note.includes(`opens the ORIGINAL level ${level5}`) && editedLine.note.includes('1 maze edit(s)')
+            && (await page.inputValue('#labText')) !== savedBefore,
+            `⛓⛓ …an EDITED converted room still links to level ${level5}, and the note says the editor opens the `
+            + 'ORIGINAL and the maze edit is not carried over', editedLine.note);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `3-edited-room-note-${roomKey}.png`), fullPage: true });
+
+        await page.fill('#labText', JSON.stringify(sidecars[roomKey]));
+        await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+        await page.click('#labLoad');
+        await settled(() => /^loaded a /.test(document.getElementById('status')?.textContent ?? ''), 'the pasted sidecar');
+        const pasted = await read();
+        const pastedLine = await lineOf();
+        check(pasted.seedlingLink?.shown === true && pasted.seedlingLink.ok === false && !pastedLine.hidden
+            && pastedLine.open.hidden && pastedLine.open.href === null && pastedLine.note.includes(`level number ${level5}`)
+            && pastedLine.note.includes('open it by preset link'),
+            '⛔ …a BARE pasted converted sidecar shows NO link (it brings no rules and no `converted_from`, so the number '
+            + 'names no map) and the line says why', pastedLine.note);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `4b-pasted-bare-sidecar-reason-${roomKey}.png`), fullPage: true });
+
+        /**
+         * ⛓⛓ MAZE PASTED ROOM LINK (⚖ Robert 2026-11-16) — the maze lab's OWN save box, copied from the link boot above
+         * and pasted into LOAD, names its map (`converted_from`, the map the rules declared), so it links to the same
+         * level. The map is read off the committed rules here, never asked of the page.
+         */
+        const pasteBox = async (text, what) => {
+            await page.fill('#labText', text);
+            await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+            await page.click('#labLoad');
+            await settled(() => /^loaded a /.test(document.getElementById('status')?.textContent ?? ''), what);
+            return { state: await read(), line: await lineOf(), bar: new URL(page.url()).searchParams };
+        };
+        const declaredMap = rules.region_atlas['1'].map_document;
+        const copied = JSON.parse(savedBefore).converted_from ?? null;
+        const copy = await pasteBox(savedBefore, 'the pasted save box of the converted room');
+        check(json(copied) === json({ map_document: declaredMap, level: level5, edits: 0 })
+            && copy.state.seedlingLink?.ok === true && copy.state.seedlingLink.level === level5 && !copy.line.hidden
+            && copy.line.open.href === seedlingHref(level5) && copy.line.open.target === '_blank'
+            && !copy.line.note.includes('ORIGINAL') && !copy.bar.has('preset') && !copy.bar.has('region'),
+            `⛓⛓ CLAIM 26 (paste): the maze lab's own SAVE BOX of ${roomKey}, copied and pasted into LOAD, names its map `
+            + `(\`converted_from\` = ${declaredMap}, level ${level5}) and links to the SAME level as its preset-link boot`,
+            `${json(copied)} · ${json(copy.line)}`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `5-pasted-save-box-links-${roomKey}.png`), fullPage: true });
+        const copyEd = await pasteBox(copiedEdited, 'the pasted save box of the EDITED converted room');
+        check(JSON.parse(copiedEdited).converted_from?.edits === 1 && copyEd.line.open.href === seedlingHref(level5)
+            && copyEd.line.note.includes(`opens the ORIGINAL level ${level5}`) && copyEd.line.note.includes('1 maze edit(s)'),
+            `⛓ …the save box of the EDITED room pasted: still level ${level5}, and the note says the editor opens the `
+            + 'ORIGINAL (the edit was counted into the copy)', copyEd.line.note);
+
+        presetReqs.length = 0;
+        const errorsBefore = errors.length;
+        const plainBoot = await load('seed=1&count=1&run=1&source=edit', () => window.__mazeLab?.step === 1,
+            'a plain generated maze, for the seedling link');
+        const plainLine = await lineOf();
+        page.off('request', onReq);
+        check(!plainBoot.fatal && json(plainBoot.seedlingLink) === json({ shown: false }) && plainLine.hidden
+            && presetReqs.length === 0 && errors.length === errorsBefore,
+            '⛔ …and a PLAIN generated maze (seed 1) has no link line, no error, and its boot fetched no preset document',
+            `${json(plainBoot.seedlingLink)} · ${presetReqs.length} preset request(s)`);
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, '4-plain-maze-no-link.png'), fullPage: true });
+        const plainCopy = await page.inputValue('#labText');
+        const plainPaste = await pasteBox(plainCopy, 'the pasted save box of the plain generated maze');
+        check(!('converted_from' in JSON.parse(plainCopy)) && json(plainPaste.state.seedlingLink) === json({ shown: false })
+            && plainPaste.line.hidden,
+            '⛔ …and the PLAIN maze\'s save box writes no `converted_from`, so its paste shows no link line', json(plainPaste.state.seedlingLink));
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, '6-pasted-generated-no-link.png'), fullPage: true });
+    }
+
     /* ── CLAIM 8: the URL round-trips, and its VALUES are asserted ── */
     await load('seed=1&count=1&run=1', () => window.__mazeLab?.step === 1, 'the form subject');
     await page.fill('#labSeed', '9');
@@ -1228,6 +1644,52 @@ try {
     check(/declared domain \[2, 3, 4\]/.test(refusedParam.fatal ?? ''),
         '⛔ ?skeleton=rooms;minRoom=9 REFUSES BY NAME with the declared domain',
         refusedParam.fatal);
+
+    /* ── CLAIM 27: `?wallmaze=` — THE PANEL'S WALL GENERATOR ON THE PAGE (maze panel redesign S2) ── */
+    /**
+     * ⛓⛓ A VALUE CLAIM: the room the PAGE built, read off `window.__mazeLab.level`, against `generateMaze` called
+     * HERE with the panel's argument shape — never an echo of the parameter, never the panel's DOM.
+     */
+    {
+        const WM = { biome: 'rooms', seed: 3, width: 16, height: 12 };
+        const panelRoom = (biome, params = {}) => generateMaze({
+            width: WM.width, height: WM.height, seed: WM.seed, biome: { id: biome }, params,
+        });
+        const wm = await load(`wallmaze=${WM.biome}&seed=${WM.seed}&width=${WM.width}&height=${WM.height}`,
+            () => window.__mazeLab?.wallMaze && window.__mazeLab?.level, 'the wall maze to open');
+        const node = panelRoom(WM.biome);
+        const room = serializeMazeWorld(node.world);
+        check(!wm.fatal && wm.source === SOURCES.EDIT && wm.wallMaze?.biome === WM.biome,
+            '⛓ ?wallmaze=rooms opens the wall maze in EDIT', json({ source: wm.source, wallMaze: wm.wallMaze }));
+        check(json(wm.level.tiles) === json(room.tiles) && json(wm.level.entrance) === json(room.entrance)
+            && json(wm.level.obstacles) === json(room.obstacles.map(({ x, y, id }) => ({ x, y, id }))),
+            '⛓⛓ the PAGE\'s wall maze IS the panel\'s generateMaze room — tiles, entrance and gate',
+            `${json(wm.level.tiles).length} vs ${json(room.tiles).length} bytes of tiles`);
+        check(wm.identity.includes(`iter ${node.stats.iterations}`) && wm.identity.includes('gate+key')
+            && wm.certified === null,
+            '⛓ the identity line carries the GENERATOR\'s stats line, and the room is UNCERTIFIED',
+            wm.identity);
+        /** ⛓ THE PRESS: the form's biome and knob reach `generateMaze`, and the bar names both. */
+        await load(`seed=${WM.seed}&width=${WM.width}&height=${WM.height}`,
+            () => window.__mazeLab?.step === 0, 'the generate arm');
+        await page.selectOption('#labWallBiome', 'classic');
+        await page.fill('#labWall_maxIterations', '5');
+        await page.click('#labWallMaze');
+        await settled(() => window.__mazeLab?.wallMaze?.biome === 'classic', 'the WALL MAZE press');
+        const pressed = await read();
+        const capped = serializeMazeWorld(panelRoom('classic', { maxIterations: 5 }).world);
+        check(pressed.source === SOURCES.EDIT
+            && new URLSearchParams(pressed.url).get('wallmaze') === 'classic;maxIterations=5'
+            && json(pressed.level.tiles) === json(capped.tiles),
+            '⛓⛓ the WALL MAZE press builds generateMaze(classic, maxIterations=5) and the bar says so',
+            pressed.url);
+        await page.goto(`${PAGE}?wallmaze=spiral`, { waitUntil: 'domcontentloaded' });
+        await settled(() => window.__mazeLab?.fatal, 'the refusal of an unknown wall biome');
+        const refusedWm = await read();
+        check((refusedWm.fatal ?? '').includes('"spiral" is not a wall biome')
+            && (refusedWm.fatal ?? '').includes(`[${Object.keys(BIOMES).join(', ')}]`),
+            '⛔ ?wallmaze=spiral REFUSES BY NAME, listing the biome table', refusedWm.fatal);
+    }
 
     /* ── CLAIM 10: THE CONNECTIVITY PRE-CHECK, ON THE PAGE (slice 6) ─ */
     /**
@@ -1597,6 +2059,74 @@ try {
         '⛓⛓ …naming the SAME block layout the readout publishes — the page and the picture '
         + 'have ONE answer to "which layout is on screen"',
         `${playText.trim().slice(0, 90)} vs ${json(frameN.play.blocks)}`);
+    /**
+     * ⛓⛓⛓ **CLAIM 15b — THE SCRUB, THE HUD AND THE INPUT STRIP (SLICE S1).**
+     *
+     * ⛔ EVERY NUMBER HERE IS DERIVED FROM THE READOUT OR THE DOM, never typed:
+     * the slider's `max` is compared against `play.frames`, the strip's length
+     * against the same, and the frame the HUD names against `frames[k]` — read
+     * back through `__mazeLab.play`, which is the frame the OVERLAY was drawn
+     * from (`shownFrame()`). A build whose HUD read a different frame from the
+     * picture moves this readout too, which is the mutant this slice ran.
+     */
+    const scrubMax = await page.$eval('#labScrub', (n) => Number(n.max));
+    check(scrubMax === frameN.play.frames - 1,
+        '⛓⛓ the SCRUB\'s `max` IS the last frame index — the control describes the walk '
+        + 'it scrubs, and a slider that could not reach the end would be a control that '
+        + 'lies about what it can do',
+        `max=${scrubMax}, frames=${frameN.play.frames}`);
+    /**
+     * ⛓ A MIDDLE FRAME, chosen from the frame COUNT rather than named: the
+     * claim is that the slider ADDRESSES a frame, and frame 0 or the last one
+     * would be reachable by the buttons that were already gated above.
+     */
+    const k = Math.floor((frameN.play.frames - 1) / 2);
+    await page.$eval('#labScrub', (n, v) => {
+        n.value = String(v);
+        n.dispatchEvent(new Event('input', { bubbles: true }));
+    }, k);
+    await settled(`window.__mazeLab?.play?.index === ${k}`, 'the SCRUB to move the frame');
+    const scrubbed = await read();
+    const hudText = await page.textContent('#playNote');
+    check(scrubbed.play.index === k
+        && hudText.includes(`frame ${k}/${scrubbed.play.frames - 1}`)
+        && hudText.includes(`player (${scrubbed.play.player.x},${scrubbed.play.player.y})`)
+        && hudText.includes(`turn ${scrubbed.play.turn}`),
+    '⛓⛓⛓ **SETTING THE SCRUB TO k MOVES THE FRAME AND THE HUD NAMES IT** — the index, '
+        + 'the ENGINE turn and the player cell, all off the ONE frame the picture was '
+        + 'drawn from',
+    `k=${k} | ${hudText.trim().slice(0, 120)}`);
+    check(scrubbed.play.author === 'oracle' && hudText.includes(`input: ${scrubbed.play.input}`),
+        '⛓⛓ …and the HUD names the ENTRY that produced that frame, which the readout '
+        + 'publishes as the same string — one walk, one author, said once',
+        `author=${scrubbed.play.author}, input=${json(scrubbed.play.input)}`);
+    const stripCells = await page.$$eval('#labInputStrip .in',
+        (ns) => ns.map((n) => ({ text: n.textContent, lit: n.classList.contains('lit') })));
+    check(stripCells.length === scrubbed.play.frames - 1,
+        '⛓⛓ the INPUT STRIP has one cell per TURN of the walk — `frames − 1`, derived '
+        + 'from the readout and not from the plan the page could have counted twice',
+        `${stripCells.length} cell(s), ${scrubbed.play.frames} frame(s)`);
+    check(stripCells.filter((c) => c.lit).length === 1 && stripCells[k - 1]?.lit === true,
+        '⛓⛓⛓ **EXACTLY ONE CELL IS LIT, AND IT IS THE ONE THAT PRODUCED THE FRAME ON '
+        + 'SCREEN** — cell k−1 for frame k, because the start is not an input',
+        `lit at ${stripCells.findIndex((c) => c.lit)}, expected ${k - 1}`);
+    /** ⛓ …and clicking a letter SEEKS to the frame it produced. */
+    await page.click('#labInputStrip .in:nth-child(1)');
+    await settled(() => window.__mazeLab?.play?.index === 1,
+        'a click on the FIRST strip cell to seek to frame 1');
+    const clicked = await read();
+    check(clicked.play.index === 1 && json(clicked.play.player) !== json(frame0.play.player),
+        '⛓ clicking the first letter SEEKS to the frame it produced — frame 1, and the '
+        + 'player is no longer where the start left them',
+        `index=${clicked.play.index}, ${json(frame0.play.player)} → ${json(clicked.play.player)}`);
+    /** ⛓ AND FRAME 0 LIGHTS NOTHING — the start is not something somebody pressed. */
+    await page.click('#labPlayReset');
+    await settled(() => window.__mazeLab?.play?.index === 0, 'the replay to rewind');
+    const litAtZero = await page.$$eval('#labInputStrip .in.lit', (ns) => ns.length);
+    check(litAtZero === 0,
+        '⛓⛓ …and at frame 0 NO cell is lit — the start is not an input, and a strip that '
+        + 'lit one anyway would name a press that never happened',
+        `${litAtZero} lit`);
     // ⛓ AUTOPLAY: asserted on a CONDITION (it reaches the last frame), never on
     // a sleep — the frame interval is a wall clock and nothing may gate on it.
     await page.click('#labPlayReset');
@@ -1735,7 +2265,7 @@ try {
      * `switch` beside the table would show a button the keyboard cannot reach.
      */
     const toolIds = await page.$$eval('#labTools button', (bs) => bs.map((b) => b.dataset.tool));
-    check(json(toolIds) === json(['brush', 'rect', 'paste', 'flood', 'escape']),
+    check(json(toolIds) === json(['brush', 'rect', 'paste', 'flood', 'fill', 'clear', 'move', 'escape']),
         '⛓ the TOOL box holds exactly the view\'s own command rows, in its order', json(toolIds));
     /**
      * ⛔⛔ **AND THEY ARE NOT IN THE PALETTE BOX.** The browser row above
@@ -1744,9 +2274,10 @@ try {
      * as a member and reds three claims at once.
      */
     const paletteCount = await page.$$eval('#labPalette button', (bs) => bs.length);
-    check(paletteCount === 9,
-        '⛔ …and `#labPalette` still enumerates exactly the nine palette entries',
-        String(paletteCount));
+    // ⛓ CONTENT SETS TILE-3 — the count is READ off `PALETTE_ENTRIES` (it was a literal 9 until the TILE KIND entry).
+    check(paletteCount === PALETTE_ENTRIES.length,
+        '⛔ …and `#labPalette` still enumerates exactly the `PALETTE_ENTRIES` rows',
+        `${paletteCount} of ${PALETTE_ENTRIES.length}`);
 
     /* ⛓ THE SUBJECT CELLS, computed from the level's own tiles. */
     const tBusy = new Set([
@@ -1965,6 +2496,269 @@ try {
         '⛔ …and in the status line too, which is where a reader is already looking',
         clipStatus.trim());
 
+    /* ── CLAIM 21: MAZE EDITOR TOOLS (step B2) — FILL / CLEAR / MOVE ON ── */
+    /**
+     * ⛓⛓⛓ **`editorView`'s SHARED FILL / CLEAR / MOVE, TURNED ON IN THE MAZE
+     * LAB** (`mazeRoom/mazeEditTools.js` has the census; the REPLACE paste is
+     * OFF there because on the maze it lands the same world as ADD). ⛔ A FRESH
+     * load, so this claim sets its own state; every subject cell is searched for
+     * on the level's own tiles, as claim 14's are, and every value is read off
+     * the serialized level — never off a status line alone.
+     */
+    const b2Web = await load(`seed=7&width=${TOOL_ROOM.width}`
+        + `&height=${TOOL_ROOM.height}&count=0&source=edit`,
+    () => window.__mazeLab?.source === 'edit' && window.__mazeLab?.edits === 0,
+    'a fresh EDIT arm for the B2 tool claims');
+    const b2Lvl = b2Web.level;
+    const b2Exits = b2Lvl.exits.map((e) => `${e.x},${e.y}`);
+    const b2Busy = new Set([
+        `${b2Lvl.entrance.x},${b2Lvl.entrance.y}`, ...b2Exits,
+        ...(b2Lvl.items ?? []).map((i) => `${i.x},${i.y}`),
+        ...(b2Lvl.obstacles ?? []).map((o) => `${o.x},${o.y}`),
+        ...(b2Lvl.blocks ?? []).map((b) => `${b.x},${b.y}`),
+        ...(b2Lvl.buttons ?? []).map((b) => `${b.x},${b.y}`),
+    ]);
+    const b2Free = (tx, ty) => tx >= 0 && ty >= 0 && tx < TW && ty < TH
+        && b2Lvl.tiles[ty * TW + tx] === 0 && !b2Busy.has(`${tx},${ty}`);
+    const SQ4 = [[0, 0], [1, 0], [0, 1], [1, 1]];
+    /** ⛓ Two DISJOINT free 2x2 squares (A: the FILL, B: where MOVE takes it). */
+    const free2x2 = [];
+    for (let ty = 0; ty + 1 < TH; ty += 1) {
+        for (let tx = 0; tx + 1 < TW; tx += 1) {
+            if (SQ4.every(([dx, dy]) => b2Free(tx + dx, ty + dy))
+                && free2x2.every((q) => Math.abs(q.x - tx) > 2 || Math.abs(q.y - ty) > 2)) {
+                free2x2.push({ x: tx, y: ty });
+            }
+        }
+    }
+    const [QA, QB] = free2x2;
+    const inQ = (q, x, y) => q && x >= q.x && x <= q.x + 1 && y >= q.y && y <= q.y + 1;
+    const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    /** ⛓ The ITEM's cell is placed by this claim (a `count=0` room carries none): a free
+     *  cell outside both squares with a free neighbour outside them too. */
+    let b2Item = null;
+    for (let ty = 0; ty < TH && !b2Item; ty += 1) {
+        for (let tx = 0; tx < TW && !b2Item; tx += 1) {
+            const ok = (x, y) => b2Free(x, y) && !inQ(QA, x, y) && !inQ(QB, x, y);
+            if (ok(tx, ty) && NB4.some(([dx, dy]) => ok(tx + dx, ty + dy))) b2Item = { x: tx, y: ty };
+        }
+    }
+    if (free2x2.length < 2 || !b2Item || b2Exits.length === 0) {
+        throw new Error('check-maze-lab: the 9x9 B2 room has no two disjoint free 2x2 squares, no '
+            + 'free cell for the item, or no exit — the B2 tool claims have no subject.');
+    }
+    const b2ItemNb = NB4.map(([dx, dy]) => ({ x: b2Item.x + dx, y: b2Item.y + dy }))
+        .find((c) => b2Free(c.x, c.y) && !inQ(QA, c.x, c.y) && !inQ(QB, c.x, c.y));
+    const b2Status = async () => (await page.textContent('#status')).trim();
+    const b2Tool = (id) => page.click(`#labTools button[data-tool="${id}"]`);
+    const b2Shot = async (name) => {
+        if (shotsDir) await page.screenshot({ path: join(shotsDir, `${name}.png`), fullPage: false });
+    };
+    const itemAt = (lvl, x, y) => (lvl.items ?? []).some((i) => i.x === x && i.y === y);
+    const wallsAt = (lvl, q) => SQ4.map(([dx, dy]) => tileAt(lvl, q.x + dx, q.y + dy));
+
+    const b2Ids = await page.$$eval('#labTools button', (bs) => bs.map((b) => b.dataset.tool));
+    check(json(b2Ids) === json(['brush', 'rect', 'paste', 'flood', 'fill', 'clear', 'move', 'escape']),
+        '⛓⛓ B2 — FILL, CLEAR and MOVE are tool buttons, after the four and before Escape',
+        json(b2Ids));
+    const b2Keys = await page.$$eval('#labTools button', (bs) => bs.map((b) => b.textContent));
+    check(['(l)', '(x)', '(m)'].every((k, i) => b2Keys[4 + i].endsWith(k)),
+        '⛓ …each carrying its key from the command table (l, x, m)', json(b2Keys));
+    const clearOpts = await page.$$eval('#labClearWhat option', (os) => os.map((o) => o.value));
+    check(json(clearOpts) === json(['', 'tile', 'entity']),
+        '⛓ the CLEAR select offers every field, or the maze descriptor\'s own `tile` / `entity`',
+        json(clearOpts));
+    check((await page.$$('#genEditPasteMode, #labPasteMode')).length === 0,
+        '⛔ …and there is NO paste-mode select: REPLACE lands the same world as ADD on the maze');
+
+    /* ⛓ THE ITEM SUBJECT, placed by this claim with the BRUSH (edit 1). */
+    await page.click('#labPalette button[data-type="item"]');
+    await b2Tool('brush');
+    await tClick(b2Item.x, b2Item.y);
+    await settled(() => window.__mazeLab?.edits === 1, 'the BRUSH to place the B2 item');
+    check(itemAt((await read()).level, b2Item.x, b2Item.y),
+        `⛓ the B2 subject: an item brushed at (${b2Item.x},${b2Item.y})`);
+
+    /* ⛔ MOVE with nothing selected refuses BY NAME. */
+    await b2Tool('move');
+    await tClick(QA.x, QA.y);
+    check(/nothing to MOVE/.test(await b2Status()) && (await read()).edits === 1,
+        '⛔ MOVE with no RECT selection REFUSES by name — and records nothing', await b2Status());
+
+    /* ⛔ FILL with an ENTITY palette entry refuses with the maze's own sentence. */
+    await page.click('#labPalette button[data-type="item"]');
+    await b2Tool('fill');
+    await tClick(QA.x, QA.y);
+    await tClick(QA.x + 1, QA.y + 1);
+    check(/FILL paints a TILE/.test(await b2Status()) && (await read()).edits === 1,
+        '⛔ FILL with ITEM armed REFUSES with the maze\'s sentence (`MAZE_FILL_REFUSAL`)',
+        await b2Status());
+
+    /* ⛓⛓⛓ FILL a 2x2 with WALL: ONE edit, four walls; undo and redo. */
+    await page.click('#labPalette button[data-type="wall"]');
+    await b2Tool('fill');
+    await tClick(QA.x, QA.y);
+    await tClick(QA.x + 1, QA.y + 1);
+    await settled(() => window.__mazeLab?.edits === 2, 'the FILL to land as ONE edit');
+    const filled = await read();
+    check(wallsAt(filled.level, QA).every((t) => t === 1)
+        && filled.editOps[1].op === 'group' && filled.editOps[1].members === 4,
+    `⛓⛓⛓ **FILL WALL over (${QA.x},${QA.y})-(${QA.x + 1},${QA.y + 1}) is ONE edit of four walls**`,
+    `${json(wallsAt(filled.level, QA))} ${json(filled.editOps)}`);
+    await b2Shot('1-fill');
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.edits === 1, 'Ctrl+Z to undo the FILL');
+    check(wallsAt((await read()).level, QA).every((t) => t === 0),
+        '⛓ …Ctrl+Z takes all four back', json(wallsAt((await read()).level, QA)));
+    await page.keyboard.press('Control+Shift+Z');
+    await settled(() => window.__mazeLab?.edits === 2, 'Ctrl+Shift+Z to redo the FILL');
+    check(wallsAt((await read()).level, QA).every((t) => t === 1),
+        '⛓ …and Ctrl+Shift+Z puts all four back', json(wallsAt((await read()).level, QA)));
+
+    /* ⛔ FILL WALL over a cell holding an item: the maze's own `occupied`, refused WHOLE. */
+    await tClick(b2Item.x, b2Item.y);
+    await tClick(b2ItemNb.x, b2ItemNb.y);
+    const occ = await read();
+    check(/occupied/.test(await b2Status()) && occ.edits === 2
+        && tileAt(occ.level, b2ItemNb.x, b2ItemNb.y) === 0,
+    `⛔ FILL WALL over the item at (${b2Item.x},${b2Item.y}) REFUSES whole — the maze's own `
+        + '`occupied` — and its free neighbour is NOT walled', await b2Status());
+
+    /* ⛓⛓⛓ CLEAR, entity only: the item goes, the tile stays; undo, redo. */
+    await page.selectOption('#labClearWhat', 'entity');
+    await b2Tool('clear');
+    await tClick(b2Item.x, b2Item.y);
+    await tClick(b2Item.x, b2Item.y);
+    await settled(() => window.__mazeLab?.edits === 3, 'the entity CLEAR to land');
+    const clrE = await read();
+    check(!itemAt(clrE.level, b2Item.x, b2Item.y) && tileAt(clrE.level, b2Item.x, b2Item.y) === 0
+        && /clear entity 1x1/.test(clrE.editOps[2].label ?? ''),
+    `⛓⛓ CLEAR (entity only) removed the item at (${b2Item.x},${b2Item.y}) and left the floor`,
+    json(clrE.editOps[2]));
+    await b2Shot('2-clear-entity');
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.edits === 2, 'Ctrl+Z to undo the entity CLEAR');
+    check(itemAt((await read()).level, b2Item.x, b2Item.y), '⛓ …Ctrl+Z puts the item back');
+    await page.keyboard.press('Control+y');
+    await settled(() => window.__mazeLab?.edits === 3, 'Ctrl+Y to redo the entity CLEAR');
+    check(!itemAt((await read()).level, b2Item.x, b2Item.y), '⛓ …and Ctrl+Y clears it again');
+
+    /* ⛓⛓ CLEAR, tile only, over the filled square: the walls become floor. */
+    await page.selectOption('#labClearWhat', 'tile');
+    await tClick(QA.x, QA.y);
+    await tClick(QA.x + 1, QA.y + 1);
+    await settled(() => window.__mazeLab?.edits === 4, 'the tile CLEAR to land');
+    check(wallsAt((await read()).level, QA).every((t) => t === 0),
+        '⛓⛓ CLEAR (tile only) turned the four walls back to FLOOR — a maze cell\'s empty tile',
+        json(wallsAt((await read()).level, QA)));
+    await b2Shot('3-clear-tile');
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.edits === 3, 'Ctrl+Z to undo the tile CLEAR');
+    check(wallsAt((await read()).level, QA).every((t) => t === 1), '⛓ …Ctrl+Z puts the walls back');
+
+    /* ⛓⛓ CLEAR everything over the walled square. */
+    await page.selectOption('#labClearWhat', '');
+    await tClick(QA.x, QA.y);
+    await tClick(QA.x + 1, QA.y + 1);
+    await settled(() => window.__mazeLab?.edits === 4, 'the CLEAR (everything) to land');
+    check(wallsAt((await read()).level, QA).every((t) => t === 0),
+        '⛓⛓ CLEAR (everything in the cell) emptied the square too',
+        json(wallsAt((await read()).level, QA)));
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.edits === 3, 'Ctrl+Z to undo the CLEAR (everything)');
+
+    /* ⛔ CLEAR over bare floor refuses by name. */
+    await tClick(QB.x, QB.y);
+    await tClick(QB.x + 1, QB.y + 1);
+    check(/found nothing to clear/.test(await b2Status()) && (await read()).edits === 3,
+        '⛔ CLEAR over bare floor REFUSES by name — an empty group is not an edit', await b2Status());
+
+    /**
+     * ⛓⛓ editor-corner-reset — A CORNER BELONGS TO THE TOOL THAT SET IT. `l`, click B, `x`, click B+1 used
+     * to CLEAR the rectangle from FILL's corner (here: refused, nothing to clear). Now CLEAR's first click
+     * is its own corner 1, nothing is applied, and the switch stops drawing FILL's corner mark (`#ffd75f`
+     * on the view's overlay). MUTANT: base `editorView` — the status reads the CLEAR refusal and the mark
+     * is still drawn after `x`.
+     */
+    const b2MarkAt = (tx, ty) => page.evaluate(({ x, y, w, h }) => {
+        const o = document.querySelector('.editorViewOverlay');
+        const cw = o.width / w;
+        const ch = o.height / h;
+        const d = o.getContext('2d').getImageData(Math.floor(x * cw), Math.floor(y * ch),
+            Math.ceil(cw), Math.ceil(ch)).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] > 0 && d[i] > 230 && d[i + 1] > 195 && d[i + 1] < 235 && d[i + 2] < 130) n++;
+        }
+        return n;
+    }, { x: tx, y: ty, w: TW, h: TH });
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('l');
+    await tClick(QB.x, QB.y);
+    const b2FillSaid = await b2Status();
+    const b2FillInk = await b2MarkAt(QB.x, QB.y);
+    check(b2FillSaid.startsWith(`FILL corner 1 at (${QB.x},${QB.y})`) && b2FillInk > 0,
+        '⛓ (corner reset) FILL\'s first click is corner 1, and its mark is drawn',
+        `${b2FillSaid.slice(0, 50)} ink=${b2FillInk}`);
+    await page.keyboard.press('x');
+    const b2InkAfter = await b2MarkAt(QB.x, QB.y);
+    check(b2InkAfter === 0, '⛓⛓ (corner reset) switching to CLEAR stops drawing FILL\'s corner',
+        `ink=${b2InkAfter}`);
+    await tClick(QB.x + 1, QB.y + 1);
+    const b2ClearSaid = await b2Status();
+    check(b2ClearSaid.startsWith(`CLEAR corner 1 at (${QB.x + 1},${QB.y + 1})`) && (await read()).edits === 3,
+        '⛓⛓⛓ (corner reset) CLEAR\'s first click after FILL is ITS corner 1 — no CLEAR applied on FILL\'s corner',
+        `${b2ClearSaid.slice(0, 60)} edits=${(await read()).edits}`);
+    await b2Shot('3b-fill-then-clear');
+    await page.keyboard.press('Escape');
+
+    /* ⛓⛓⛓ MOVE the walled square A → B: ONE edit, source floor, destination walls. */
+    await b2Tool('rect');
+    await tClick(QA.x, QA.y);
+    await tClick(QA.x + 1, QA.y + 1);
+    await settled(() => window.__mazeLab?.editClip?.w === 2, 'the 2x2 RECT selection');
+    await b2Tool('move');
+    await tClick(QA.x, QA.y);
+    check(/not a move/.test(await b2Status()) && (await read()).edits === 3,
+        '⛔ MOVE onto its own source REFUSES by name', await b2Status());
+    await tClick(QB.x, QB.y);
+    await settled(() => window.__mazeLab?.edits === 4, 'the MOVE to land as ONE edit');
+    const b2Moved = await read();
+    check(wallsAt(b2Moved.level, QA).every((t) => t === 0) && wallsAt(b2Moved.level, QB).every((t) => t === 1)
+        && b2Moved.editOps[3].op === 'group' && /^move /.test(b2Moved.editOps[3].label)
+        && b2Moved.editClipSpent === true,
+    `⛓⛓⛓ **MOVE (${QA.x},${QA.y})→(${QB.x},${QB.y}) is ONE edit**: the source is floor, the `
+        + 'destination walled, the selection spent',
+    `${json(wallsAt(b2Moved.level, QA))} ${json(wallsAt(b2Moved.level, QB))} ${json(b2Moved.editOps[3])}`);
+    await b2Shot('4-move');
+    await tClick(QA.x, QA.y);
+    check(/already MOVED/.test(await b2Status()) && (await read()).edits === 4,
+        '⛔ a second MOVE of the spent selection REFUSES by name', await b2Status());
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.edits === 3, 'Ctrl+Z to undo the MOVE');
+    const unmoved = await read();
+    check(wallsAt(unmoved.level, QA).every((t) => t === 1) && wallsAt(unmoved.level, QB).every((t) => t === 0),
+        '⛓⛓ …ONE Ctrl+Z puts the whole move back — the cut AND the paste',
+        `${json(wallsAt(unmoved.level, QA))} ${json(wallsAt(unmoved.level, QB))}`);
+    await page.keyboard.press('Control+Shift+Z');
+    await settled(() => window.__mazeLab?.edits === 4, 'Ctrl+Shift+Z to redo the MOVE');
+    check(wallsAt((await read()).level, QB).every((t) => t === 1), '⛓ …and redo moves it again');
+
+    /* ⛔ MOVE a wall onto the EXIT: the maze's own `protected-exit`, refused whole. */
+    const exit = b2Lvl.exits[0];
+    await b2Tool('rect');
+    await tClick(QB.x, QB.y);
+    await tClick(QB.x, QB.y);
+    await settled(() => window.__mazeLab?.editClip?.w === 1, 'a 1x1 wall selection');
+    await b2Tool('move');
+    await tClick(exit.x, exit.y);
+    const onExit = await read();
+    check(/exit/.test(await b2Status()) && onExit.edits === 4 && tileAt(onExit.level, exit.x, exit.y) === 0
+        && tileAt(onExit.level, QB.x, QB.y) === 1,
+    `⛔ MOVE of a wall onto the exit at (${exit.x},${exit.y}) REFUSES whole — the maze's own exit `
+        + 'rule — and the source wall stays', await b2Status());
+    await b2Shot('5-move-refused-exit');
+
     /**
      * ⛓⛓⛓ **CLAIM 7, EXTENDED: AN EDITED PAYLOAD WHOSE LIST CARRIES A `group`
      * IS REPRODUCED BYTE FOR BYTE.** ⛔ A build that flattened the group on the
@@ -2166,10 +2960,20 @@ try {
     await page.goto(`${PAGE}?source=sets`, { waitUntil: 'domcontentloaded' });
     await settled(() => window.__mazeLab?.fatal, 'the refusal of a near-miss ?source=');
     const nearMiss = await read();
-    check(/\[generate, edit, solve, set\]/.test(nearMiss.fatal ?? ''),
-        '⛓⛓ **CLAIM 17b — A NEAR-MISS `?source=` STILL REFUSES, NAMING ALL FOUR.** The fourth '
-        + 'arm JOINED the enum; a page that reached `set` around the check would open the arm '
-        + 'and let `sets` fall through to GENERATE', nearMiss.fatal);
+    /**
+     * ⛓⛓⛓ **THE LIST IS DERIVED FROM `SOURCES`, NOT TYPED.** It WAS the literal
+     * `[generate, edit, solve, set]`, and slice S2b's fifth arm RED this row —
+     * which is the gate working: a page that grew an arm the refusal did not
+     * name would let a typo fall through to one nobody asked for. ⛔ The row now
+     * reads the page's own enum (this file already imports the module), so the
+     * SIXTH arm costs it nothing and a MISSING one still reds.
+     */
+    const armList = `[${Object.values(SOURCES).join(', ')}]`;
+    check(nearMiss.fatal?.includes(armList) === true,
+        `⛓⛓ **CLAIM 17b — A NEAR-MISS \`?source=\` STILL REFUSES, NAMING ALL `
+        + `${Object.values(SOURCES).length}.** Every arm JOINED the enum; a page that reached `
+        + 'one around the check would open it and let `sets` fall through to GENERATE',
+        `${nearMiss.fatal} (expected ${armList})`);
     await page.goto(`${PAGE}?source=set&library=/frontend/region-libraries/__no-such-pack.json`,
         { waitUntil: 'domcontentloaded' });
     await settled(() => window.__mazeLab?.fatal, 'the refusal of a bad ?library=');
@@ -2544,13 +3348,16 @@ try {
     /**
      * ⛓⛓ **THE PRESS IS ASKED WHETHER IT WROTE, BEFORE THE READOUT IS WAITED
      * FOR.** ⛔ MUTANT: `mazeSetAdapter.closeRoomSession` re-spelled with
-     * `serializeMazeLevel` (§28.5). `replace-room` RE-CAPTURES whatever it is
-     * handed, so a lab-spelled payload comes back with `exit_sides: [null]` and
-     * `validateRegionLibrary` REFUSES the whole library —
-     * *"entries[1].exit_sides[0] must be one of N/E/S/W, got null"* (measured in
-     * node). The press then prints `⛔ NOT DOWNLOADED` and writes no blob, and
-     * without this row the only symptom is a 60-second STUCK wait for a readout
-     * that is never coming. A red that names itself beats a red that hangs.
+     * `serializeMazeLevel` (§28.5). The lab spelling carries no exit SIDE, so the
+     * re-capture would turn every edge exit into `side: null`. Before F1
+     * (lab-maze-interior-exits) `validateRegionLibrary` refused that library at
+     * the download (`exit_sides[0] … got null`); since F1 `side: null` is a real
+     * INTERIOR exit, so `replace-room` refuses the kind change itself, BY NAME —
+     * *"replace-room REFUSED — room 1 (…): its exit … was an edge exit (side N)
+     * and the edit returns it with no side; …"* (measured in node,
+     * `mazeSetAdapter.test.js`) — the CLOSE above lands no op, and the
+     * `ONE PAINT, ONE replace-room` check is the one that goes red. The settle
+     * here stays: a download that never answers is a red that names itself.
      */
     await settled(() => /^(DOWNLOADED|⛔)/.test(
         document.getElementById('editSetNote')?.textContent ?? ''), 'the DOWNLOAD to answer');
@@ -2655,6 +3462,88 @@ try {
         + 'BOTH rows would run, and the two counts would fall together',
         `room 1 → ${roomUndo.set.openRoomOps}, library ${stripUndo.set.ops} → `
         + `${roomUndo.set.ops}`);
+
+    /* ── CLAIM 19f: the map marks the rooms the REPORT finds UNREACHABLE ─ */
+    /**
+     * ⛓⛓⛓ **CLAIM 19f — MAZE MAP UNREACHABLE** (slice `maze-map-unreachable`). The maze provider now hands
+     * `setEditorView` the same `unreachableOf` hook Seedling's does (`procgenCore/setMapUnreachable`). The page SETS
+     * ITS OWN STATE: the 3-link CHAIN 0 ↔ 1 ↔ 2 ↔ 3, cut between rooms 1 and 2 with the MAP's own DISCONNECT tool,
+     * so the REPORT names rooms 2 and 3 unreachable. REPORT → those two cells hatched + the legend; an edit (undo,
+     * which reconnects) → `stale`, nothing marked; REPORT again → `current`, nothing marked.
+     * ⛔ MUTANT: the hook removed from `mazeSetMap.createMazeSetMap` → no `unreachable` readout key, no legend → red.
+     */
+    await load(`${setUrl}&setView=map`, () => window.__mazeLab?.set?.mounted === true
+        && window.__mazeLab.set.map?.cells?.length > 0, 'the SET arm on the MAP for unreachable marks');
+    await pasteSet(overlayOf(3), () => window.__mazeLab?.set?.links === 3
+        && window.__mazeLab.set.map?.cells?.length > 0, 'the 3-link CHAIN, on the map');
+    const unreachInk = (cell) => page.evaluate((c) => {
+        const cv = document.getElementById('editSetOverview');
+        const d = cv.getContext('2d').getImageData(c[0], c[1], c[2], c[3]).data;
+        let n = 0;
+        // ⛓ setEditorView's UNREACHABLE_INK is #ff5a5a
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 140 && d[i + 2] < 140) n += 1;
+        return n;
+    }, cell);
+    const m0 = (await read()).set.map;
+    check(m0.unreachableReport === 'none' && json(m0.unreachable) === json([])
+        && (await page.textContent('#editSetMapUnreachable')) === '',
+    '⛓ **CLAIM 19f** — before any REPORT the maze map marks NOTHING and the legend is empty',
+    `${m0.unreachableReport} ${json(m0.unreachable)}`);
+    const inkNone = await unreachInk(m0.cells[3]);
+    // the map's own DISCONNECT tool: two clicks on the link between rooms 1 and 2
+    const clickMapAt = async (x, y) => {
+        const r = await page.evaluate(([px, py]) => {
+            const c = document.getElementById('editSetOverview');
+            const wrap = c.parentNode;
+            wrap.scrollIntoView({ block: 'center' });
+            wrap.scrollLeft = Math.max(0, px - wrap.clientWidth / 2);
+            wrap.scrollTop = Math.max(0, py - wrap.clientHeight / 2);
+            const b = c.getBoundingClientRect();
+            return { left: b.left, top: b.top, sx: b.width / c.width, sy: b.height / c.height };
+        }, [x, y]);
+        await page.mouse.click(r.left + x * r.sx, r.top + y * r.sy);
+    };
+    const midOf = (cells, a, b) => [
+        cells[a][0] + cells[a][2] / 2 + ((cells[b][0] + cells[b][2] / 2) - (cells[a][0] + cells[a][2] / 2)) * 0.5,
+        cells[a][1] + cells[a][3] / 2 + ((cells[b][1] + cells[b][3] / 2) - (cells[a][1] + cells[a][3] / 2)) * 0.5,
+    ];
+    await page.focus('#editSetOverview');
+    await page.keyboard.press('d');
+    await clickMapAt(...midOf(m0.cells, 1, 2));
+    await settled(() => window.__mazeLab?.set?.map?.picked !== null, 'the DISCONNECT pick on the map');
+    await clickMapAt(...midOf(m0.cells, 1, 2));
+    await settled(() => window.__mazeLab?.set?.links === 2, 'the map\'s DISCONNECT (second click)');
+    await page.keyboard.press('Escape');
+    await page.click('#editSetReport');
+    await settled(() => window.__mazeLab?.set?.map?.unreachableReport === 'current', 'REPORT over the cut chain');
+    const m1 = (await read()).set.map;
+    const legend1 = await page.textContent('#editSetMapUnreachable');
+    const inkMarked = await unreachInk(m1.cells[3]);
+    const inkReached = await unreachInk(m1.cells[0]);
+    check(json(m1.unreachable) === json([2, 3]) && m1.unreachableMarks.every((m) => m.partial === false)
+        && /UNREACHABLE.*room\(s\) 2, 3/.test(legend1),
+    '⛓⛓⛓ **CLAIM 19f — REPORT MARKS THE ROOMS IT FINDS UNREACHABLE** — the map\'s own DISCONNECT cut the chain '
+        + 'between rooms 1 and 2, and REPORT\'s rooms 2 and 3 are the marked ones, with the legend naming them',
+    `${json(m1.unreachable)} · ${legend1.slice(0, 120)}`);
+    check(inkMarked > inkNone + 50 && inkReached === 0,
+        '⛓⛓ …and the marks are INK on the canvas: red in room 3\'s cell (none before), none in reachable room 0',
+        `room 3 red px ${inkNone} → ${inkMarked}; room 0 ${inkReached}`);
+    await page.focus('#editSetOverview');
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.set?.links === 3
+        && window.__mazeLab.set.map?.unreachableReport === 'stale', 'the UNDO to make the REPORT stale');
+    const m2 = (await read()).set.map;
+    check(json(m2.unreachable) === json([]) && (await unreachInk(m2.cells[3])) === 0
+        && /changed since the last REPORT/.test(await page.textContent('#editSetMapUnreachable')),
+    '⛓⛓ **CLAIM 19f — AN EDIT MAKES THE MARKS STALE** — after the undo (which reconnects) nothing is marked and '
+        + 'the legend says to run REPORT again', m2.unreachableReport);
+    await page.click('#editSetReport');
+    await settled(() => window.__mazeLab?.set?.map?.unreachableReport === 'current', 'REPORT over the whole chain');
+    const m3 = (await read()).set.map;
+    check(json(m3.unreachable) === json([]) && (await unreachInk(m3.cells[3])) === 0
+        && /no unreachable room/.test(await page.textContent('#editSetMapUnreachable')),
+    '⛓⛓ **CLAIM 19f — RECONNECTED, REPORT MARKS NOTHING** — the chain closes and the legend says so',
+    `${m3.unreachableReport} ${json(m3.unreachable)}`);
 
     /* ── CLAIM 19e: ADD ROOM, and the one authority on a size ────────── */
     /**
@@ -2925,6 +3814,514 @@ try {
         + `⛔ Before E2c's first commit this press refused the maze's own PRIMARY document by `
         + `name, quoting a roster of ${BUNDLE_KINDS.length - 1}`,
         `${json(bundle.kinds)} · ${bundle.bytes} B`);
+
+    /**
+     * ⛓⛓⛓ lab-stale-handover (⚖ Robert 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT, TAKE THE DOOR: THE
+     * rules.json CARRIES THE EDIT.** The ring was just REPORTed and downloaded. One exit of room 0 gains a rule
+     * through the page's own rule form (a set op), and `rules.json` is pressed WITHOUT pressing REPORT. Before this
+     * slice the door read the never-invalidated last REPORT and wrote the pre-edit bytes again.
+     * ⛔ MUTANT: the doors read `lastReport ?? runReport()` again — `staleDoor` equals `staleBeforeBytes` and the
+     * second claim below reds.
+     */
+    const staleBeforeBytes = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
+    const staleOpsBefore = (await read()).set.ops;
+    const STALE_RULE = { rule: 'Has', args: { item_name: 'lab-stale-handover-key' } };
+    await page.selectOption('#editSetRoom', '0');
+    /** ⛓ an exit the RING links (`RING_LINKS`), so the compiler builds an AP exit for it and the rule gates it. */
+    const staleTarget = await page.evaluate((want) => [...(document.getElementById('editSetRuleTarget')?.options ?? [])]
+        .map((o) => o.value).find((v) => v === want) ?? null, `exit:${RING_LINKS.find((l) => l.from[0] === 0).from[1]}`);
+    await page.selectOption('#editSetRuleTarget', staleTarget);
+    await page.fill('#editSetRuleJson', json(STALE_RULE));
+    await page.dispatchEvent('#editSetRuleJson', 'input');
+    await page.click('#editSetRuleCommit');
+    await settled((n) => window.__mazeLab?.set?.ops === n + 1, 'the rule commit to land as ONE set op',
+        staleOpsBefore).catch(async (e) => {
+        throw new Error(`${e.message} · target ${staleTarget} · rule note ${await page.textContent('#editSetRuleErrors')}`
+            + ` · set note ${await page.textContent('#editSetNote')} · options ${json(await page.evaluate(() => [
+                ...(document.getElementById('editSetRuleTarget')?.options ?? [])].map((o) => o.value)))}`);
+    });
+    const staleNow = await page.evaluate(() => ({
+        note: document.getElementById('editSetReportNote')?.textContent ?? null,
+        rulesDisabled: document.getElementById('editDownloadRules')?.disabled ?? null,
+        rulesTitle: document.getElementById('editDownloadRules')?.title ?? null,
+    }));
+    check(staleTarget !== null && staleNow.note === STALE_REPORT_NOTE
+        && staleNow.rulesDisabled === false && staleNow.rulesTitle === STALE_DOOR_TITLE,
+        '⛓⛓ **lab-stale-handover — AFTER AN EDIT THE REPORT SAYS IT IS OUT OF DATE** — a rule on room 0\'s '
+        + `\`${staleTarget}\`, and the REPORT note says its rows describe the EARLIER set; the rules button is open `
+        + 'with the sentence that a press runs REPORT again on the current set first',
+        json(staleNow.note));
+    await pressDownload('#editDownloadRules', '__editorSetRulesPresses', { settleOn: '__editorSetRulesBytes' });
+    const staleDoor = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
+    await page.click('#editSetReport');
+    await settled((stale) => document.getElementById('editSetReportNote')?.textContent !== stale,
+        'the fresh REPORT to replace the out-of-date note', STALE_REPORT_NOTE);
+    await pressDownload('#editDownloadRules', '__editorSetRulesPresses', { settleOn: '__editorSetRulesBytes' });
+    const staleFresh = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
+    check(typeof staleDoor === 'string' && staleDoor !== staleBeforeBytes
+        && staleDoor.includes('lab-stale-handover-key') && !(staleBeforeBytes ?? '').includes('lab-stale-handover-key')
+        && staleDoor === staleFresh,
+        '⛓⛓⛓ **lab-stale-handover — THE rules.json TAKEN AFTER THE EDIT CARRIES THE EDIT** — its bytes name the '
+        + 'new rule\'s item, differ from the pre-edit download, and equal what a fresh REPORT then writes. ⛔ Before '
+        + 'this slice the door wrote the last REPORT\'s bytes again',
+        `${(staleBeforeBytes ?? '').length} B → door ${(staleDoor ?? '').length} B · fresh ${(staleFresh ?? '').length} B`);
+
+
+    /* ══════════════════════════════════════════════════════════════════
+     * ⛓⛓⛓ CLAIM 22 — THE MANUAL ARM (SLICE S2b)
+     * ══════════════════════════════════════════════════════════════════
+     *
+     * ⛔ **DRIVEN BY REAL KEY PRESSES**, `page.keyboard.press`, never by calling
+     * into the page: the arm's whole subject is a keyboard binding on `window`
+     * under an arm's lifetime, and a row that called `pressWalk` directly would
+     * assert everything about the session and nothing about the thing that can
+     * actually break.
+     *
+     * THE SUBJECT is `?seed=1&width=5&height=5&skeleton=winding`, whose room is
+     *
+     *     ..###        entrance (0,0) · goal (1,3) · oracle plan E S S S
+     *     #.###        ⛔ (2,1) is a WALL — the refusal row's subject, and
+     *     #.###           `whyBlocked` names the CELL, so the row can assert
+     *     #.###           the sentence rather than the fact that there was one.
+     *     #####
+     *
+     * ⚠ The brief's own sketch said "ArrowRight ×2" for the two accepted moves;
+     * on THIS room the second E is the wall. The two accepted presses are
+     * therefore E then S, and the wall press is the E that follows — the same
+     * three rows, in the order this room admits.
+     */
+    const MANUAL_QUERY = 'seed=1&width=5&height=5&skeleton=winding';
+    const manualWeb = await load(`${MANUAL_QUERY}&source=manual`,
+        () => window.__mazeLab?.source === 'manual',
+        'the MANUAL arm to mount');
+    check(manualWeb.walk === null && manualWeb.play === null,
+        '⛓ before START there is NO walk and NO replay — `__mazeLab.walk` is `null` outside '
+        + 'a session, which is what makes every count below a fact about a drive',
+        `walk=${json(manualWeb.walk)}, play=${json(manualWeb.play)}`);
+    const manualPanels = await page.evaluate(() => ({
+        generate: document.getElementById('generatePanel').hidden,
+        edit: document.getElementById('editPanel').hidden,
+        solve: document.getElementById('solvePanel').hidden,
+        set: document.getElementById('setPanel').hidden,
+        manual: document.getElementById('manualPanel').hidden,
+        replay: document.getElementById('replayPanel').hidden,
+    }));
+    check(manualPanels.manual === false && manualPanels.replay === false
+        && manualPanels.generate && manualPanels.edit && manualPanels.solve && manualPanels.set,
+    '⛓⛓ …and the FIFTH panel is the one showing, beside the REPLAY panel the SOLVE arm '
+        + 'shares with it — ⛔ one scrub over one `play.index`, never a second copy of the '
+        + 'controls inside this panel', json(manualPanels));
+
+    await page.click('#labWalkStart');
+    await settled(() => window.__mazeLab?.walk?.moves === 0, 'the walk session to open');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await settled(() => window.__mazeLab?.walk?.moves === 2,
+        'two REAL key presses to reach the session');
+    const drove2 = await read();
+    const hud2 = await page.textContent('#manualNote');
+    check(drove2.walk.moves === 2 && drove2.play.author === 'hand'
+        && hud2.includes(`player (${drove2.play.player.x},${drove2.play.player.y})`),
+    '⛓⛓⛓ **TWO KEY PRESSES ARE TWO ENTRIES, TWO FRAMES AND ONE AUTHOR** — `page.keyboard` '
+        + 'drove them, `play.author` is `hand`, and the HUD names the cell the player is on '
+        + '(read off the SAME frame the picture was drawn from)',
+    `moves=${drove2.walk.moves}, author=${drove2.play.author} | ${hud2.trim().slice(0, 110)}`);
+    check(drove2.play.frames === drove2.walk.moves + 1 && drove2.play.turn === 2,
+        '⛓ …and the drive IS the replay: `play.frames` is the walk plus its start frame, and '
+        + 'the ENGINE turn moved with it',
+        `${drove2.play.frames} frame(s), turn ${drove2.play.turn}`);
+
+    /**
+     * ⛓⛓⛓ **A REFUSED PRESS IS KEPT, AND THE HUD NAMES `whyBlocked`'s SENTENCE**
+     * (plan §28). ⛔ The sentence is DERIVED node-side from the engine, not typed:
+     * (2,1) is the wall this room puts beside the route, and the page must print
+     * the engine's own words for it.
+     */
+    await page.keyboard.press('ArrowRight');
+    await settled(() => window.__mazeLab?.walk?.refused === 1, 'the wall press to be refused');
+    const refusedWeb = await read();
+    const hudRefused = await page.textContent('#manualNote');
+    check(refusedWeb.walk.refused === 1 && refusedWeb.walk.moves === 2
+        && hudRefused.includes('wall at (2,1)') && hudRefused.includes('REFUSED'),
+    '⛓⛓⛓ **A PRESS INTO A WALL IS REFUSED, COUNTED AND NAMED** — the HUD prints the '
+        + 'ENGINE\'s own sentence (`mazeRoomEngine.whyBlocked`), which is why a refusal reads '
+        + 'as a fact about the LEVEL rather than as a page that stopped responding',
+    `refused=${refusedWeb.walk.refused} | ${hudRefused.trim().slice(-90)}`);
+    const stripAfterRefusal = await page.$$eval('#labInputStrip .in',
+        (ns) => ns.map((n) => n.classList.contains('refused')));
+    check(stripAfterRefusal.length === refusedWeb.play.frames - 1
+        && stripAfterRefusal.filter(Boolean).length === 1,
+    '⛓⛓⛓ **AND THE ENTRY IS KEPT** — the strip has one cell per TURN INCLUDING the refused '
+        + 'one, marked. ⛔ Dropping it would shift every later hazard phase, which is the '
+        + 'divergence R2 exists to catch (plan §28 withdrew "the lab drops it")',
+    `${stripAfterRefusal.length} cell(s), ${stripAfterRefusal.filter(Boolean).length} marked, `
+        + `${refusedWeb.play.frames} frame(s)`);
+
+    /** ⛓ WAIT — an ENGINE input since S2a: the turn advances, the player does not. */
+    const beforeWait = await read();
+    await page.keyboard.press(' ');
+    await settled(() => window.__mazeLab?.walk?.waits === 1, 'the SPACE press to wait a turn');
+    const waited = await read();
+    check(waited.walk.waits === 1 && waited.play.turn === beforeWait.play.turn + 1
+        && json(waited.play.player) === json(beforeWait.play.player),
+    '⛓⛓ **SPACE WAITS: THE TURN ADVANCES AND THE PLAYER DOES NOT** — S2a put "a turn '
+        + 'passes" in the engine, and this is the lab reading it back',
+    `turn ${beforeWait.play.turn} → ${waited.play.turn}, player ${json(waited.play.player)}`);
+
+    /** ⛓ …and on to the goal, which is a WITNESS and not a certification. */
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await settled(() => window.__mazeLab?.walk?.reachedGoal === true,
+        'the hand walk to reach the goal');
+    const arrived = await read();
+    const identity = await page.textContent('#identity');
+    check(identity.includes(`walked to the goal by hand in ${arrived.walk.moves} move(s)`)
+        && identity.includes('a witness, not the oracle\'s certification'),
+    '⛓⛓⛓ **THE WITNESS CLAUSE, NAMING THE WALK\'S OWN MOVE COUNT** (⚖ §13.1) — evidence '
+        + 'that a route exists, and NOT a certification', identity.slice(-140));
+
+    /** ⛓⛓ STOP folds, replays and reports — the acceptance row, on the page. */
+    await page.click('#labWalkStop');
+    await settled(() => window.__mazeLab?.walk?.roundTrip !== null,
+        'STOP to fold the walk and run its round trip');
+    const stopped = await read();
+    const boxDoc = await page.evaluate(
+        () => JSON.parse(document.getElementById('labWalkText').value));
+    check(stopped.walk.roundTrip.faithful === true
+        && json(stopped.walk.roundTrip.mismatches) === json([]),
+    '⛓⛓⛓ **STOP: THE RECORDING REPLAYS TO THE FRAMES IT WAS DRIVEN TO** — both sides are '
+        + 'the same `step` from the same `startStateFor`, so this row is what says the two '
+        + 'have not drifted', json(stopped.walk.roundTrip));
+    const foldedTurns = boxDoc.actions.reduce((n, a) => n + (a.loops ?? 1), 0);
+    check(boxDoc.actions.length > 0 && foldedTurns === stopped.play.frames - 1
+        && boxDoc.substrate === 'maze' && boxDoc.lab.author === 'hand'
+        && boxDoc.lab.reachedGoal === true && boxDoc.lab.refused === 1
+        && boxDoc.departureExitId !== null,
+    '⛓⛓ …and the BOX holds the document: the loops `SavedQueue` envelope, run-length '
+        + `FOLDED (${boxDoc.actions.length} stored entry(ies) = ${foldedTurns} turns = the `
+        + 'walk\'s own frame count − 1), with an additive `lab` block naming the author, the '
+        + 'goal and the refusal', json(boxDoc.actions));
+
+    /** ⛓⛓ LOAD IT BACK on the same level — the scrub then works over a hand walk. */
+    await page.click('#labWalkLoad');
+    await settled(`window.__mazeLab?.play?.frames === ${stopped.play.frames}`,
+        'the walk to load back out of its own box');
+    const walkReloaded = await read();
+    check(walkReloaded.play.frames === stopped.play.frames && walkReloaded.play.index === 0
+        && walkReloaded.play.author === 'hand' && walkReloaded.walk === null,
+    '⛓⛓⛓ **LOADED BACK, THE WALK IS THE SAME WALK** — the same frame count, at frame 0, '
+        + 'authored by hand and with NO session running: a load is a REPLAY of somebody\'s '
+        + 'drive, not a drive',
+    `${walkReloaded.play.frames} frame(s), author ${walkReloaded.play.author}`);
+
+    /**
+     * ⛓⛓⛓ **AND ON A LEVEL THAT MOVED, IT REFUSES BY NAME AT THE INDEX.**
+     *
+     * ⛔ The walled level is built HERE, from the page's own functions over the
+     * same URL parameters, and spliced into the document's `lab.payload` — so
+     * the actions are the ones the KEYBOARD drove and only the level changed.
+     * That is what "the walk was driven on a different level, or the level
+     * moved" actually means, and a fixture would have been a fourth copy of a
+     * level two runtimes already agree on.
+     */
+    const manualParams = readLabParams(MANUAL_QUERY);
+    const manualBase = generateStep({
+        seed: manualParams.seed,
+        step: 0,
+        width: manualParams.width,
+        height: manualParams.height,
+        bounds: manualParams.bounds,
+        budget: manualParams.budget,
+        skeleton: manualParams.skeleton,
+        areas: manualParams.areas,
+        elements: manualParams.elements,
+        require: manualParams.require,
+        roster: manualParams.roster,
+        biome: manualParams.biome,
+    });
+    const wallEditor = new MazeRoomEditor({
+        itemLib: manualBase.record.itemLib,
+        obstacleLib: manualBase.record.obstacleLib,
+    });
+    wallEditor.selectType(PALETTE_TYPES.WALL);
+    const walled = applyEdit(manualBase, wallEditor, 1, 1);
+    check(walled.result.ok === true,
+        '⛓ (the row\'s own precondition: a wall really was painted onto the route\'s second '
+        + 'step)', walled.result.description);
+    const beforeBadLoad = await read();
+    /**
+     * ⚠ **AND THE SPLICED DOCUMENT IS A *PRE-R-b* RECORDING** — `worldDigest`
+     * and `requires` are stripped, deliberately. Slice R-b refuses a digest
+     * mismatch BEFORE step 0, and this row's subject is the OTHER refusal: R2
+     * naming the first illegal TURN INDEX. Stripping them keeps this row about
+     * what it was always about AND makes it the browser's witness that a
+     * recording written before R-b is still replayable — which is the whole
+     * reason both fields are optional. CLAIM 22b drives the digest.
+     */
+    await page.evaluate(({ doc, payload }) => {
+        const { worldDigest, requires, ...preRb } = doc;
+        document.getElementById('labWalkText').value = JSON.stringify(
+            { ...preRb, lab: { ...doc.lab, payload } }, null, 2);
+    }, { doc: boxDoc, payload: labPayload(walled.state) });
+    await page.click('#labWalkLoad');
+    await settled(() => /REFUSED/.test(document.getElementById('walkLoadNote').textContent),
+        'the walk to be refused on a level it was not driven on');
+    const badNote = await page.textContent('#walkLoadNote');
+    const afterBadLoad = await read();
+    check(/input 1 \(move \(S\)\) is illegal on this level/.test(badNote)
+        && badNote.includes('wall at (1,1)')
+        && /driven on a different level, or the level moved/.test(badNote),
+    '⛓⛓⛓ **A WALK THE LEVEL WILL NOT TAKE REFUSES BY NAME, AT THE INDEX** — the TURN '
+        + 'index (a folded run is expanded before counting), the entry, and the engine\'s own '
+        + 'reason for that exact cell', badNote.trim().slice(0, 160));
+    check(json(afterBadLoad.play) === json(beforeBadLoad.play)
+        && json(afterBadLoad.level) === json(beforeBadLoad.level),
+    '⛓⛓⛓ **AND NOTHING PARTIAL IS DRAWN** — `play` and the LEVEL are byte-identical to '
+        + 'what they were before the press. ⛔ A page that had adopted the document\'s level '
+        + 'and then refused its actions would be showing a room nobody asked for',
+    `play ${json(afterBadLoad.play?.frames)} frame(s) / index ${afterBadLoad.play?.index}`);
+
+    /**
+     * ⛓⛓⛓ **A WITNESS DOES NOT MOVE `certified`** — the other half of ⚖ §13.1,
+     * and the one that needs a level the ORACLE has actually solved. SOLVE
+     * first, then walk to the goal by hand in the next arm: the clause appears
+     * and `certified` is STILL `true`.
+     */
+    await load(`${MANUAL_QUERY}&source=solve`,
+        () => window.__mazeLab?.source === 'solve', 'the SOLVE arm on the manual subject');
+    await page.click('#labSolve');
+    await settled(() => window.__mazeLab?.solve?.verdict === 'SOLVED',
+        'the oracle to certify the manual subject');
+    const certifiedWeb = await read();
+    check(certifiedWeb.certified === true,
+        '⛓ (the row\'s own precondition: the oracle CERTIFIED this level)',
+        `certified=${certifiedWeb.certified}, ${certifiedWeb.solve.verdict}`);
+    await page.selectOption('#source', 'manual');
+    await settled(() => window.__mazeLab?.source === 'manual', 'the switch to the MANUAL arm');
+    await page.click('#labWalkStart');
+    await settled(() => window.__mazeLab?.walk?.moves === 0, 'a second walk session');
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
+        // eslint-disable-next-line no-await-in-loop
+        await page.keyboard.press(key);
+    }
+    await settled(() => window.__mazeLab?.walk?.reachedGoal === true,
+        'the hand walk to reach the CERTIFIED level\'s goal');
+    const witnessed = await read();
+    const witnessLine = await page.textContent('#identity');
+    check(witnessed.certified === true && witnessed.walk.reachedGoal === true
+        && witnessLine.includes('a witness, not the oracle\'s certification')
+        && witnessLine.includes('CERTIFIED'),
+    '⛓⛓⛓ **THE WITNESS CLAUSE STANDS BESIDE THE CERTIFICATION AND DOES NOT REPLACE IT** — '
+        + '`certified` is still `true` and the line says both things, because certification '
+        + 'is the ORACLE\'s answer or nothing (⚖ §3.8)',
+    `certified=${witnessed.certified} | ${witnessLine.slice(-150)}`);
+    /**
+     * ⛓ AND THE NODE SIDE AGREES ABOUT THE SAME WALK — `createWalkSession`
+     * driven with the same four moves. ⛔ Not a second assertion of the same
+     * thing: the browser row proves the KEYBOARD reaches the session, and this
+     * proves the session the keyboard reached is the one node's tests pin.
+     */
+    const nodeSession = createWalkSession(manualBase);
+    for (const dir of ['E', 'S', 'S', 'S']) nodeSession.press({ actionType: 'move', actionId: dir, substrate: 'maze' });
+    check(nodeSession.reachedGoal === witnessed.walk.reachedGoal
+        && nodeSession.moves === witnessed.walk.moves
+        && nodeSession.frames.length === witnessed.play.frames,
+    '⛓⛓ …and NODE\'s own session over the same four moves agrees with the browser\'s about '
+        + 'the move count, the frame count and the goal — one session, two runtimes',
+    `node ${nodeSession.moves} moves / ${nodeSession.frames.length} frames vs browser `
+        + `${witnessed.walk.moves} / ${witnessed.play.frames}`);
+
+    /* ══════════════════════════════════════════════════════════════════
+     * ⛓⛓⛓ CLAIM 22b — THE RECORDING'S PRECONDITIONS (SLICE R-b)
+     * ══════════════════════════════════════════════════════════════════
+     *
+     * CLAIM 22 proved a walk the level will not take refuses AT THE INDEX —
+     * mid-walk, after the replayer has already been driven somewhere. R-b adds
+     * the two refusals that happen BEFORE step 0, and they are asserted here
+     * because both ends of each one are page-owned: the recorder stamps the
+     * field and the LOAD path reads it back.
+     *
+     * ⛔ **THE DOCUMENTS ARE BUILT NODE-SIDE AND THE PAGE IS ONLY ASKED TO
+     * REFUSE THEM.** CLAIM 22 already proved the keyboard reaches the session;
+     * what is unproven is the LOAD path's own reading of two fields, and a row
+     * that re-drove the keyboard to get there would be paying for a fact it
+     * already holds. The levels come from the page's own `generateStep` over
+     * the same URL parameters, exactly as CLAIM 22's walled level does.
+     */
+    const manualWalkDoc = () => {
+        const session = createWalkSession(manualBase);
+        for (const dir of ['E', 'S', 'S', 'S']) session.press(moveEntry(dir));
+        return session.fold();
+    };
+    const cleanDoc = manualWalkDoc();
+    check(cleanDoc.worldDigest === mazeWorldDigest(manualBase.record)
+        && json(cleanDoc.requires) === json([]),
+    '⛓⛓ **THE RECORDER STAMPS BOTH FIELDS, TOP-LEVEL** — `worldDigest` is this '
+        + 'level\'s own content hash and `requires` is EMPTY, because the subject room has '
+        + 'no obstacle to depend on. ⛔ Not in the `lab` block: a panel region visit carries '
+        + 'the same two fields and has no `lab` block to put them in',
+    `worldDigest=${cleanDoc.worldDigest}, requires=${json(cleanDoc.requires)}, `
+        + `lab has neither=${!('worldDigest' in cleanDoc.lab) && !('requires' in cleanDoc.lab)}`);
+
+    await load(`${MANUAL_QUERY}&source=manual`,
+        () => window.__mazeLab?.source === 'manual', 'the MANUAL arm for CLAIM 22b');
+
+    /** ⛓ THE NEGATIVE FIRST: the untouched document still loads. ⛔ Without it
+     *  the two refusals below would be consistent with a LOAD path that had
+     *  simply stopped accepting walks. */
+    await page.evaluate((doc) => {
+        document.getElementById('labWalkText').value = JSON.stringify(doc, null, 2);
+    }, cleanDoc);
+    await page.click('#labWalkLoad');
+    await settled(() => (window.__mazeLab?.play?.frames ?? 0) === 5,
+        'the self-consistent walk to load');
+    const okLoad = await read();
+    check(okLoad.play.frames === 5 && !/REFUSED/.test(
+        await page.textContent('#walkLoadNote')),
+    '⛓ (the row\'s own precondition, and the NEGATIVE: a document whose digest matches its '
+        + 'own payload and whose `requires` the palette can supply LOADS)',
+    `${okLoad.play.frames} frame(s)`);
+
+    /**
+     * ⛓⛓⛓ **R4 — A HAND-EDITED LEVEL REFUSES BY DIGEST, BEFORE STEP 0.**
+     *
+     * ⛔ ONE TILE, flipped IN THE JSON, and the flip is read off the value that
+     * is there — a hard-coded 0 → 1 on a cell that is already 1 would edit
+     * nothing and this row would pass for the wrong reason. ⚠ For a LAB walk
+     * the level IS the document's own payload, so the sentence must say the
+     * FILE was edited rather than blame a level that moved under it.
+     */
+    const beforeDigestLoad = await read();
+    const editedDoc = await page.evaluate((doc) => {
+        const tiles = [...doc.lab.payload.level.tiles];
+        const at = tiles.length - 1;
+        tiles[at] = tiles[at] === 0 ? 1 : 0;
+        const edited = {
+            ...doc,
+            lab: {
+                ...doc.lab,
+                payload: { ...doc.lab.payload, level: { ...doc.lab.payload.level, tiles } },
+            },
+        };
+        document.getElementById('labWalkText').value = JSON.stringify(edited, null, 2);
+        return edited;
+    }, cleanDoc);
+    await page.click('#labWalkLoad');
+    await settled(() => /REFUSED/.test(document.getElementById('walkLoadNote').textContent),
+        'the hand-edited level to be refused by digest');
+    const digestNote = await page.textContent('#walkLoadNote');
+    const afterDigestLoad = await read();
+    /** ⛔ BOTH digests are read OUT OF THE SENTENCE and compared, rather than
+     *  matched against one literal: a message that printed the same hash twice
+     *  would satisfy a one-sided check and tell a reader nothing. */
+    const digestsSaid = digestNote.match(/\b[0-9a-f]{8}\b/g) ?? [];
+    check(digestNote.includes(`digest ${cleanDoc.worldDigest}`)
+        && digestsSaid.length === 2 && digestsSaid[0] === cleanDoc.worldDigest
+        && digestsSaid[1] !== digestsSaid[0]
+        && digestNote.includes('its own payload is')
+        && /edited by hand after the walk was recorded/.test(digestNote),
+    '⛓⛓⛓ **R4 — THE LEVEL MOVED AND THE WALK SAYS SO BEFORE STEP 0**, naming the digest it '
+        + 'was recorded on and the one the document now carries. ⛔ Not the turn index: '
+        + 'nothing was stepped, which is the whole point of a PRECONDITION',
+    digestNote.trim().slice(0, 170));
+    check(json(afterDigestLoad.play) === json(beforeDigestLoad.play)
+        && json(afterDigestLoad.level) === json(beforeDigestLoad.level),
+    '⛓⛓ …**AND NOTHING PARTIAL IS DRAWN** — `play` and the LEVEL are byte-identical to '
+        + 'what they were before the press, the same law CLAIM 22 holds the index refusal to',
+    `play ${json(afterDigestLoad.play?.frames)} frame(s)`);
+    check(editedDoc.worldDigest === cleanDoc.worldDigest,
+        '⛓ (the row\'s own precondition: only the PAYLOAD was edited — the recording still '
+        + 'carries the digest it was stamped with)', editedDoc.worldDigest);
+
+    /**
+     * ⛓⛓⛓ **R3 — A WALK BOOTED WITH A KEY THE PAGE CANNOT SUPPLY REFUSES BY
+     * NAME.**
+     *
+     * The SAME subject room ONE RUNG UP (`step: 1`) places `door_red` on the
+     * route at (1,2) and `key_red` at (1,0). ⛔ The key tile is ERASED and the
+     * key put in the PALETTE instead, which is what makes the walk depend on
+     * something it did not pick up: with the key on the floor `deriveRequires`
+     * subtracts it and answers `[]` (the record-time half of the same law).
+     * The maze palette starts the player EMPTY-HANDED, so reloading that
+     * document on this page is exactly the case R3 exists for.
+     */
+    const doorBase = generateStep({
+        seed: manualParams.seed,
+        step: 1,
+        width: manualParams.width,
+        height: manualParams.height,
+        bounds: manualParams.bounds,
+        budget: manualParams.budget,
+        skeleton: manualParams.skeleton,
+        areas: manualParams.areas,
+        elements: manualParams.elements,
+        require: manualParams.require,
+        roster: manualParams.roster,
+        biome: manualParams.biome,
+    });
+    const doorLevel = serializeMazeLevel(doorBase.record);
+    check(json(doorLevel.obstacles) === json([{ x: 1, y: 2, id: 'door_red' }])
+        && json(doorLevel.items) === json([{ x: 1, y: 0, id: 'key_red' }]),
+    '⛓ (the row\'s own precondition: the subject room at step 1 really does place `door_red` '
+        + 'on the route and `key_red` before it)',
+    `${json(doorLevel.obstacles)} / ${json(doorLevel.items)}`);
+    /**
+     * ⛓⛓⛓ **THE DISCRIMINATING HALF, AND IT WAS FOUND BY MUTANT (c).** The same
+     * four presses over the level with its key STILL ON THE FLOOR must answer
+     * `requires: []` — the walk picks the key up at (1,0) on its way to the
+     * door at (1,2), and an item collected on the way in is not an item that
+     * has to be carried in.
+     *
+     * ⛔ Without this row every `requires: []` in CLAIM 22b came from a level
+     * with NO OBSTACLE AT ALL, so `deriveRequires` with its subtract-what-was-
+     * picked-up step DELETED left the whole browser gate GREEN (measured:
+     * 264/0). A fixture that cannot tell two builds apart asserts nothing —
+     * the S2b lesson, one slice later, on the recording side.
+     */
+    const floorKeySession = createWalkSession(doorBase);
+    for (const dir of ['E', 'S', 'S', 'S']) floorKeySession.press(moveEntry(dir));
+    const floorKeyDoc = floorKeySession.fold();
+    check(floorKeySession.reachedGoal === true
+        && json(floorKeyDoc.requires) === json([])
+        && json(floorKeyDoc.itemsPickedUp) === json(['key_red']),
+    '⛓⛓⛓ **AND THE SAME FOUR PRESSES OVER THE SAME DOOR ANSWER `[]` WHEN THE KEY IS ON '
+        + 'THE ROUTE** — the walk collected it on the way in, so it is not something the '
+        + 'replay has to be carrying. ⛔ This is the row that tells `requires` apart from a '
+        + 'list of the doors a walk crossed',
+    `requires=${json(floorKeyDoc.requires)}, itemsPickedUp=${json(floorKeyDoc.itemsPickedUp)}`);
+
+    clearItem(doorBase.record, 1, 0);
+    const keyedState = { ...doorBase, palette: { ...doorBase.palette, items: ['key_red'] } };
+    const keySession = createWalkSession(keyedState);
+    for (const dir of ['E', 'S', 'S', 'S']) keySession.press(moveEntry(dir));
+    const keyDoc = keySession.fold();
+    check(keySession.reachedGoal === true && json(keyDoc.requires) === json(['key_red']),
+        '⛓⛓⛓ **THE RECORDING NAMES WHAT THE WALK HAD TO BE CARRYING** — the walk crossed '
+        + '`door_red` on a key it did not pick up, so `requires` is `["key_red"]`. ⛔ Derived '
+        + 'from the walk, never declared: the same four presses over a level whose key is on '
+        + 'the floor answer `[]`',
+        `reachedGoal=${keySession.reachedGoal}, requires=${json(keyDoc.requires)}`);
+
+    const beforeKeyLoad = await read();
+    await page.evaluate((doc) => {
+        document.getElementById('labWalkText').value = JSON.stringify(doc, null, 2);
+    }, keyDoc);
+    await page.click('#labWalkLoad');
+    await settled(() => /REFUSED/.test(document.getElementById('walkLoadNote').textContent),
+        'the walk to be refused for the key its replay cannot hold');
+    const keyNote = await page.textContent('#walkLoadNote');
+    const afterKeyLoad = await read();
+    check(/this walk needs key_red/.test(keyNote)
+        && /start inventory holds none of them/.test(keyNote)
+        && !/input \d+ /.test(keyNote),
+    '⛓⛓⛓ **R3 — REFUSED BEFORE STEP 0, NAMING THE ITEM** — the maze palette starts the '
+        + 'player empty-handed, so this walk can never run here and the page says WHICH item '
+        + 'is missing instead of dying at the door mid-walk',
+    keyNote.trim().slice(0, 170));
+    check(json(afterKeyLoad.play) === json(beforeKeyLoad.play)
+        && json(afterKeyLoad.level) === json(beforeKeyLoad.level),
+    '⛓⛓ …and NOTHING PARTIAL IS DRAWN for this refusal either',
+    `play ${json(afterKeyLoad.play?.frames)} frame(s)`);
 
     /* ── CLAIM 13: `?directed=` IS REFUSED BY NAME (SLICE 12) ────────── */
     /**
@@ -3313,6 +4710,19 @@ try {
         + 'are untouched, which is what makes the two buttons two answers and not one',
         json(allMazeReport.substrates));
     /**
+     * ⛓⛓ **AND THE ALL-MAZE rules.json NAMES THE MAZE LAB'S OWN ATLAS ID** (lab-maze-world-door-stamp). The page's
+     * call hands `worldAllMazeRulesJson` the lab's door (`mazeDoor.compileRegionAtlas`), so the rules name
+     * `maze-lab-<8 hex>` like every other door, never the world's own id. The unit rows build the same call in node;
+     * this claim is the only one that sees the PAGE's call site.
+     */
+    const allMazeAtlasId = await page.evaluate(
+        () => globalThis.__editorWorldAllMazeOut?.region_atlas?.['1']?.atlas_id ?? null);
+    check(typeof allMazeAtlasId === 'string' && /^maze-lab-[0-9a-f]{8}$/.test(allMazeAtlasId),
+    '⛓⛓ …and the ALL-MAZE rules.json names the maze lab\'s own atlas id (`maze-lab-<8 hex>`, a hash over the atlas '
+        + 'AND the rooms), not the world\'s id (the raw compile names that), so two versions of one maze world never '
+        + 'share an atlas id',
+    allMazeAtlasId);
+    /**
      * ⛓⛓⛓ **AND THE PROJECTION'S OWN NOTES ARE READ, NOT JUST ITS COUNTS**
      * ([[reference_seedling_arc_traps]] 844). A maze tile IS a crossing, so one
      * tile can only be ONE door, and a generated Seedling set lands each arrival
@@ -3336,6 +4746,41 @@ try {
     check(json(afterAllMaze.set.substrates) === json(strip.substrates),
         '⛓ …and the STRIP still names both substrates after the press — nothing was written '
         + 'back', json(afterAllMaze.set.substrates));
+
+    /* ── CLAIM F2: the STANDALONE "Make an editable copy" files the copy and OPENS it ─────────────
+     * ⛓ A raw Seedling-derived sidecar entry (not a lab capture, so the standalone press copies it) in the SET arm:
+     * the banner offers the press; the press files a NEW Lab set in the page's database and opens the copy. ⛔ MEASURED
+     * 2026-12-07 (the F2 shots): without the mount re-render after `openSetRoomAt` the strip said "no room open" and
+     * CLOSE stayed disabled under "It is open here." — this claim reads CLOSE, not only the sentence. */
+    await MAZE('mazeRoomLibrary.js');
+    const { mazeRegionRoundTrip } = await MAZE('mazeRegionRoundTrip.js');
+    const { LAB_CAPTURE_DEPS } = await MAZE('mazeLabCapture.js');
+    const { copyOpenedHereSentence } = await MAZE('mazeDerivedCopy.js');
+    const { stampLibraryIdentity } = await import(join(REPO, 'frontend/modules/procgenPipeline/regionLibraryValidator.js'));
+    const f2Sidecar = JSON.parse(readFileSync(join(REPO,
+        'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8')).preset_sidecars['1'].level_4;
+    const f2Entry = mazeRegionRoundTrip.open({ regionId: 'level_4', payload: f2Sidecar.playable_payload },
+        { captureDeps: LAB_CAPTURE_DEPS }).session.record.entries[0];
+    const f2Lib = stampLibraryIdentity({ schema_version: 1, library_id: 'check-maze-lab-f2', name: 'level_4',
+        entries: [{ ...f2Entry, payload: f2Sidecar.playable_payload }] }, 'check-maze-lab-f2');
+    await load(`source=set&libraryDb=check-maze-lab-f2&library=/${LIBRARY_PATH}`,
+        () => window.__mazeLab?.set?.mounted === true, 'the SET arm to mount (F2)');
+    await pasteSet(f2Lib, () => (window.__mazeLab?.set?.library_id ?? '').startsWith('check-maze-lab-f2'), 'the F2 library to load');
+    await page.locator('#editSetRooms button').first().click();
+    await settled(() => window.__mazeLab?.set?.openRoom === 0, 'room 0 (level_4) to open VIEW-ONLY');
+    const f2Offered = await page.locator('#labDerivedCopy').isVisible();
+    await page.click('#labDerivedCopy');
+    await settled(() => window.__mazeLab?.set?.copy?.ok === true, 'the press to file the copy');
+    const f2 = await page.evaluate(() => ({
+        status: document.getElementById('status')?.textContent ?? '',
+        open: window.__mazeLab?.set?.openRoom ?? null, library: window.__mazeLab?.set?.library_id ?? null,
+        close: !document.getElementById('editRoomClose')?.disabled,
+        banner: window.__mazeLab?.set?.derivedBanner?.kind ?? null }));
+    check(f2Offered && f2.status.includes(copyOpenedHereSentence('level_4 (editable copy)'))
+        && f2.open === 0 && f2.close === true && /^maze-copy-level_4-/.test(f2.library ?? '') && f2.banner === 'copy',
+        '⛓⛓ **F2 — THE STANDALONE PRESS FILES THE COPY AND OPENS IT**: "It is open here." stands over an OPEN room '
+        + 'whose CLOSE is enabled, the held library is the copy, and the banner is the copy\'s', json(f2));
+    await page.evaluate(() => indexedDB.deleteDatabase('check-maze-lab-f2'));
 
     const deliberate = notFound.filter((u) => u.includes(NO_SUCH_LIBRARY));
     const unexpected404 = notFound.filter(

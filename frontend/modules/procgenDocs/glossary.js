@@ -136,6 +136,7 @@ const ARCH = 'docs/json/developer/procgen/architecture.md';
 const GOTCHAS = 'docs/json/developer/procgen/gotchas.md';
 const MAZE = 'docs/json/developer/procgen/maze.md';
 const SEEDLING = 'docs/json/developer/procgen/seedling-bot.md';
+const SEEDLING_LOG = 'docs/json/developer/procgen/seedling-bot-log.md';
 const REGISTRY = 'docs/json/developer/procgen/substrate-registry.md';
 const SPHERE = 'docs/json/developer/procgen/sphere-growth.md';
 const STEPPED = 'docs/json/developer/procgen/stepped-pipeline.md';
@@ -156,12 +157,14 @@ const TWO_PASS = `${ARCH}#level-generation-two-passes-over-one-loop-core`;
 const PASS1 = `${ARCH}#pass-1--the-skeleton-in-draw-order`;
 const PASS2 = `${ARCH}#pass-2--the-keep-or-revert-loop-site-typed`;
 const LEDGER_SEC = `${ARCH}#the-ledger-the-step-through-and-the-instruments`;
-const ELEMENTS_SEC = `${SEEDLING}#the-procgen-elements-design--pass-1--elements--connectors-an-intra-level-area-graph-pass-2-site-typed-designed-2026-08-15-arcs-1-2-and-3-are-closed--arcs-12-on-the-maze-see-mazemdmazemd-arc-3--seedling-closed-2026-08-18-over-fourteen-slices-and--arc-3-is-closed-at-the-end-of-this--is-its-summary-arc-4--the-chain--ask-first-arc-5--shortcuts--density--arenas`;
-const URL_TABLE = `${SEEDLING}#the-url-parameters-whole-and-current`;
-const STANDING_LAWS = `${SEEDLING}#the-standing-laws`;
+const ELEMENTS_SEC = `${SEEDLING_LOG}#the-procgen-elements-design--pass-1--elements--connectors-an-intra-level-area-graph-pass-2-site-typed-designed-2026-08-15-arcs-1-2-and-3-are-closed--arcs-12-on-the-maze-see-mazemdmazemd-arc-3--seedling-closed-2026-08-18-over-fourteen-slices-and--arc-3-is-closed-at-the-end-of-this--is-its-summary-arc-4--the-chain--ask-first-arc-5--shortcuts--density--arenas`;
+const URL_TABLE = `${SEEDLING_LOG}#the-url-parameters-whole-and-current`;
+const STANDING_LAWS = `${SEEDLING_LOG}#the-standing-laws`;
 const MAZE_AREAS = `${MAZE}#the-area-graph`;
 const MAZE_ELEMENT = `${MAZE}#the-first-element`;
 const MAZE_LAB = `${MAZE}#the-maze-lab-page-frontendmodulesmazeroomlabhtml`;
+/** ⛓ S2b — the MANUAL arm's own section, for `walk` and `witness`. */
+const MAZE_MANUAL = 'docs/json/developer/procgen/maze-lab.md#the-manual-arm-sourcemanual';
 
 export const TERMS = Object.freeze([
 
@@ -314,9 +317,22 @@ export const TERMS = Object.freeze([
             + 'descriptor per ordinal via `extractZoneRules`. ⛓ **It draws no rng at all** — '
             + 'only [procedural substrates](#substrate) consume the [rng stream](#rng-stream) '
             + '— which is what lets a data-backed *region library* join as a content source '
-            + 'alongside code-backed ones. jta, bounce, runner and omsi participate this way.',
+            + 'alongside code-backed ones. jta, bounce and omsi participate this way.',
         where: [{ label: 'substrate-registry.md § Build time — content sources', doc: `${REGISTRY}#build-time--content-sources-zone-based-substrates` }],
         seeAlso: ['zone', 'shuffled-spiral', 'substrate', 'rng-stream'],
+    }),
+    t({
+        id: 'content-pack',
+        term: 'a content pack',
+        aliases: ['content set', 'theme pack'],
+        area: 'pipeline',
+        plain: 'A folder of names, words, looks and pictures that a generated world can be dressed in, '
+            + 'without changing how the world plays.',
+        detail: 'A pack (`frontend/packs/<id>/`) carries layers such as `concepts`, `text` and `art`. A world '
+            + 'stacks several, and a later pack wins per key (`contentPacks.loadPackStack`). A concept row may '
+            + 'declare a tile `base`, which makes it a tile kind the maze lab\'s editor can place (`?packs=`).',
+        where: [{ label: 'concepts.md § A world\'s content stack', doc: 'docs/json/developer/procgen/concepts.md#a-worlds-content-stack' }],
+        seeAlso: ['content-source', 'palette'],
     }),
     t({
         id: 'zone',
@@ -418,7 +434,8 @@ export const TERMS = Object.freeze([
         aliases: [],
         area: 'pipeline',
         plain: 'The notes a generated world keeps about how it was made.',
-        detail: 'Source counts, the sphere tree, and enough structure that a '
+        detail: 'Per player (`{"<p>": block}`, like `preset_sidecars`): each slot\'s source '
+            + 'counts, sphere tree, and enough structure that a '
             + '[stepped-pipeline](#stepped-pipeline) [envelope](#envelope) can be rebuilt '
             + 'from a compiled `rules.json` (`rebuildEnvelopeFromRulesJson`).',
         where: [{ label: 'architecture.md § rules.json extensions', doc: `${ARCH}#rulesjson-extensions` }],
@@ -430,15 +447,16 @@ export const TERMS = Object.freeze([
         aliases: [],
         area: 'pipeline',
         plain: 'The price list for the idle-game layer — what each action costs to perform.',
-        detail: 'Per-action mana costs; **its presence is what enables [loop mode]'
-            + '(#loop-mode) for the world.** ⚠ Four files deal with loop costs and are easy '
+        detail: 'Per player (`{"<p>": block}`): each slot\'s per-action mana costs; **a slot\'s '
+            + 'block being present is what enables [loop mode](#loop-mode) for that slot\'s '
+            + 'world.** ⚠ Four files deal with loop costs and are easy '
             + 'to conflate — a live generator, a pure headless one (the only one that actually '
             + 'stamps this key at compile time), a debugger with an intentionally different '
             + 'model, and the runtime store. A change to the pricing vocabulary has to land in '
             + '**both** generators or it is a no-op where it matters.',
         where: [
             { label: 'architecture.md § rules.json extensions', doc: `${ARCH}#rulesjson-extensions` },
-            { label: 'gotchas.md § Three loop-cost engines, one store', doc: `${GOTCHAS}#three-loop-cost-engines-one-store` },
+            { label: 'gotchas.md § One loop-cost engine, one store', doc: `${GOTCHAS}#one-loop-cost-engine-one-store--and-the-debugger-is-its-inspector` },
         ],
         seeAlso: ['loop-mode', 'rules-json'],
     }),
@@ -450,7 +468,7 @@ export const TERMS = Object.freeze([
         plain: 'Playing the world as an idle game: you queue up actions, they cost a resource, '
             + 'and when it runs out the run resets and starts again.',
         detail: 'The `loops` module activates when the loaded `rules.json` carries '
-            + '[`loop_costs`](#loop-costs). Which affordances a given region gets — queueable '
+            + '[`loop_costs`](#loop-costs) for the loaded slot. Which affordances a given region gets — queueable '
             + 'actions, manual play, custom queues — is declared by the `loopSupport` field on '
             + 'its substrate\'s [registry entry](#registry-entry). Per-block Manual / Record / '
             + 'Playback modes and the Instant toggle are the recording layer on top.',
@@ -559,7 +577,7 @@ export const TERMS = Object.freeze([
             + 'default budget entirely and `assertBudget` REFUSES a budget still carrying it. '
             + 'Every remaining bound is a property of the candidate.',
         where: [
-            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` },
+            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` },
             { label: 'architecture.md § Determinism and verification', doc: `${ARCH}#determinism-and-verification` },
         ],
         seeAlso: ['rng-stream', 'byte-identity', 'tick-budget', 'control-arm'],
@@ -600,7 +618,7 @@ export const TERMS = Object.freeze([
             + '`guard;len=2` are different runs even when `len` resolves to 2.',
         where: [
             { label: 'gotchas.md § "The `empty` pairs are UNCHANGED" is a gate only for a change that spends no draw', doc: `${GOTCHAS}#the-empty-pairs-are-unchanged-is-a-gate-only-for-a-change-that-spends-no-draw` },
-            { label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE },
+            { label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE },
         ],
         seeAlso: ['rng-stream', 'byte-inert', 'control-arm', 'counting-spy'],
     }),
@@ -615,7 +633,7 @@ export const TERMS = Object.freeze([
             + '⚠ **A ladder RESETS when its identity changes** — a new seed, a new biome, or '
             + 'any [directive](#directive) — and the page says so BEFORE the press. Each '
             + 'region in a top-down build realises from its own sub-seed.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['rng-stream', 'biome', 'skeleton', 'determinism'],
     }),
     t({
@@ -645,8 +663,9 @@ export const TERMS = Object.freeze([
         plain: 'One of the interchangeable little games that can fill a place in the world — '
             + 'a maze, a platformer, a text adventure.',
         detail: 'Substrates are pluggable per-region game engines, and a single generated '
-            + 'world can mix them. Seven are registered: `maze`, `bounce`, `text_adventure`, '
-            + '`flash`, `runner`, `jta`, `omsi`. Two kinds participate at build time — '
+            + 'world can mix them. The registered ones are listed in the registry reference '
+            + '(`maze`, `bounce`, `cloudberry`, `text_adventure`, `jta`, `omsi`, `noiz2sa` and '
+            + 'the two Seedling entries, as of the runner substrate\'s deletion). Two kinds participate at build time — '
             + '**procedural** ones generate region geometry on demand, **[content sources]'
             + '(#content-source)** instantiate a pre-authored [zone](#zone) per ordinal. '
             + '⛔ Which are actually LIVE depends on the launch mode: `frontend/modes.json` '
@@ -701,7 +720,7 @@ export const TERMS = Object.freeze([
         plain: 'The announcement that says "you are now here, draw it" to whichever game owns '
             + 'the place you just walked into.',
         detail: 'One per substrate — `maze:loadRegion`, `bounce:loadRegion`, '
-            + '`runner:loadRegion`, `textAdventure:loadRegion`, `flash:loadRegion`, '
+            + '`cloudberry:loadRegion`, `textAdventure:loadRegion`, `flash:loadRegion`, '
             + '`jta:loadRegion`, `omsi:loadRegion` — published by '
             + '[procgenPlayer](#procgen-player) with the deserialized world as payload. The '
             + 'substrate\'s panel subscribes and renders. ⚠ `bounceDemo` shares '
@@ -747,34 +766,34 @@ export const TERMS = Object.freeze([
             { label: 'bounce.md § The canJump solver', doc: 'docs/json/developer/procgen/bounce.md#the-canjump-solver-canjumpjs' },
             { label: 'bounce.md § Level generation', doc: 'docs/json/developer/procgen/bounce.md#level-generation-generatorjs' },
         ],
-        seeAlso: ['braid', 'flash-substrate', 'runner-substrate', 'substrate'],
+        seeAlso: ['braid', 'cloudberry-substrate', 'flash-substrate', 'substrate'],
     }),
     t({
-        id: 'runner-substrate',
-        term: 'the runner substrate',
-        aliases: ['runnerDemo', '`runner`'],
+        id: 'cloudberry-substrate',
+        term: 'the Cloudberry substrate',
+        aliases: ['cloudberryDemo', '`cloudberry`', 'Cloudberry Kingdom'],
         area: 'substrates',
-        plain: 'The auto-runner game: the character runs forward on its own and you decide '
-            + 'when to jump.',
-        detail: 'A port of the GMTK toolkit physics, with a `canRun` solver built on a '
-            + 'doom/touch/launch model, strip generation and spec planning, and a greedy '
-            + 're-plan bot. Like bounce it reuses `flashSubstrate`\'s panel/bridge code under '
-            + 'its own identity, and it participates in world building as a '
-            + '[content source](#content-source).',
-        where: [{ label: 'runner.md § The canRun solver', doc: 'docs/json/developer/procgen/runner.md#the-canrun-solver-canrunjs' }],
-        seeAlso: ['bounce-substrate', 'content-source', 'substrate'],
+        plain: 'The Cloudberry Kingdom platformer: each place in the world is one of the game\'s '
+            + 'own levels, and the platform kinds you can use are the items you hold.',
+        detail: 'Its levels are generated by the Cloudberry game\'s own generator in a hidden '
+            + 'game page (so generation is `heavy`), checked by the computer\'s own run, and '
+            + 'played by the page\'s bot. Like bounce it reuses `flashSubstrate`\'s panel/bridge '
+            + 'code under its own identity. It replaced the runner substrate (deleted '
+            + '2026-11-02).',
+        where: [{ label: 'cloudberry.md § Build-time generation', doc: 'docs/json/developer/procgen/cloudberry.md#build-time-generation-sphere-growth' }],
+        seeAlso: ['bounce-substrate', 'flash-substrate', 'substrate'],
     }),
     t({
         id: 'text-adventure-substrate',
         term: 'the text adventure substrate',
         aliases: ['`text_adventure`'],
         area: 'substrates',
-        plain: 'The one you play by reading: the same grid of tiles, rendered as prose '
-            + 'instead of pictures.',
-        detail: 'A tile-grid engine whose output is prose, hosted in an iframe by '
-            + '`textAdventureSubstrateWrapper` — that wrapper is the ENABLED path. A '
-            + 'direct-panel module registers the same substrate id and is disabled in the '
-            + 'default module config. ⛓ Being cheap to generate, it is the substrate an '
+        plain: 'The one you play by reading: each region is a room, with its exits on '
+            + 'compass sides and its locations listed as prose.',
+        detail: 'A room-and-exits engine whose output is prose, hosted in an iframe by '
+            + '`textAdventureSubstrateWrapper`. A region is a room — sided exits, locations '
+            + 'and their authored gates, no tiles (PRESET SIDECARS G2a; until then it grew '
+            + 'a maze nothing at play read). ⛓ Being cheap to generate, it is the substrate an '
             + 'in-app test builds a synthetic world out of; expensive ones must load a '
             + 'committed preset instead.',
         where: [
@@ -792,11 +811,11 @@ export const TERMS = Object.freeze([
             + 'place in the world.',
         detail: 'Recompiled Flash games (SWF→WASM) hosted in an iframe, speaking the '
             + '`__swfBridge` contract. It supplies the panel factory and bridge that '
-            + '[bounce](#bounce-substrate) and [runner](#runner-substrate) reuse under their '
+            + '[bounce](#bounce-substrate) and [Cloudberry](#cloudberry-substrate) reuse under their '
             + 'own identities, and `flash_seedling` is how a real game\'s map becomes procgen '
             + 'regions.',
         where: [{ label: 'flash.md § The `__swfBridge` contract', doc: 'docs/json/developer/procgen/flash.md#the-__swfbridge-contract' }],
-        seeAlso: ['bounce-substrate', 'runner-substrate', 'seedling', 'load-event'],
+        seeAlso: ['bounce-substrate', 'cloudberry-substrate', 'seedling', 'load-event'],
     }),
     t({
         id: 'jta-substrate',
@@ -991,7 +1010,7 @@ export const TERMS = Object.freeze([
             + 'the accusation a wall-clock budget once made on behalf of a busy machine.',
         where: [
             { label: 'architecture.md § Pass 1', doc: PASS1 },
-            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` },
+            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` },
         ],
         seeAlso: ['skeleton-kind', 'the-carve', 'control-arm', 'pass-1'],
     }),
@@ -1021,7 +1040,7 @@ export const TERMS = Object.freeze([
             + 'and omitting it spends one.',
         where: [
             { label: 'architecture.md § Pass 1', doc: PASS1 },
-            { label: 'seedling-bot.md § The procgen ELEMENTS design', doc: SEEDLING },
+            { label: 'seedling-bot-log.md § The procgen ELEMENTS design', doc: SEEDLING_LOG },
         ],
         seeAlso: ['skeleton', 'skeleton-kind', 'room-fill', 'draw'],
     }),
@@ -1045,7 +1064,7 @@ export const TERMS = Object.freeze([
             + 'room and **~50-82%** of the record\'s bytes on a carved one.',
         where: [
             { label: 'architecture.md § Pass 1', doc: PASS1 },
-            { label: 'seedling-bot.md § The procgen ELEMENTS design', doc: SEEDLING },
+            { label: 'seedling-bot-log.md § The procgen ELEMENTS design', doc: SEEDLING_LOG },
         ],
         seeAlso: ['room-size', 'level', 'skeleton', 'graded-refusal'],
     }),
@@ -1065,8 +1084,8 @@ export const TERMS = Object.freeze([
             + 'ladder is built in is part of the level\'s identity.',
         where: [
             { label: 'the REFERENCE page § Skeleton kinds — codec vs EFFECTIVE defaults per substrate, generated', code: REFERENCE },
-            { label: 'maze.md § Kind parameters', doc: `${MAZE}#kind-parameters-constructive-mode-slice-7` },
-            { label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE },
+            { label: 'maze.md § Kind parameters', doc: `${MAZE}#kind-parameters` },
+            { label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE },
         ],
         seeAlso: ['the-carve', 'chambers', 'biome', 'skeleton'],
     }),
@@ -1158,7 +1177,7 @@ export const TERMS = Object.freeze([
         where: [
             { label: 'the REFERENCE page § Elements — every head, its `needs` and its parameters, generated', code: REFERENCE },
             { label: 'architecture.md § Pass 1', doc: PASS1 },
-            { label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE },
+            { label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE },
         ],
         seeAlso: ['element-head', 'guard', 'kill-gate', 'block-pocket', 'certification'],
     }),
@@ -1170,11 +1189,13 @@ export const TERMS = Object.freeze([
         plain: 'Which contraption this level gets — picked from what the player is already '
             + 'carrying when the level begins.',
         detail: 'With nothing asked, `defaultElementsFor(items)` supplies the **biome default '
-            + 'spec**: `guard;len=2|3|4+blockpocket+chamber;w=2;h=3` pre-sword, '
-            + '`guard;len=2|3|4+killgate+blockpocket+chamber;w=2;h=3` post-sword (arc 5 slice '
+            + 'spec**: `guard;len=2|3|4+blockpocket+chamber;w=2;h=3` pre-sword (arc 5 slice '
             + '6a — the guard DRAWS its `len`, the chamber NAMES its blob; R9 slice 1 — the '
             + 'guard draws it from a [SUBSET](#element-subset), because 5 and 6 place nothing '
-            + 'in a 10x10 room). '
+            + 'in a 10x10 room), and every later boot appends the heads its items let certify '
+            + '(swim U8, ⚖ Q13): the sword `killgate`, `arena;w=2;h=3`, `rockgate`, '
+            + '`shortcut`, `roam` and `corridorbody`, the shield `shieldgate`, the conch '
+            + '`watergate` and `watershortcut`, the feather `waterfallgate`. '
             + '⛓ **A `+` list is a CHOICE** — one `rng.pick`, because one block '
             + 'per level forbids a conjunction. `ELEMENT_TABLE.<head>.needs` gates a head '
             + 'against the biome\'s [boot items](#boot-items) for free: a pre-sword '
@@ -1440,7 +1461,7 @@ export const TERMS = Object.freeze([
             + 'legality rule** — nothing is refused for standing off one.',
         where: [
             { label: 'architecture.md § Pass 2', doc: PASS2 },
-            { label: 'seedling-bot.md § arc 3, slice 1', doc: `${SEEDLING}#arc-3-slice-1--arrow-lane-out-and-pass-2-learns-sites-2026-08-16` },
+            { label: 'seedling-bot-log.md § arc 3, slice 1', doc: `${SEEDLING_LOG}#arc-3-slice-1--arrow-lane-out-and-pass-2-learns-sites-2026-08-16` },
             { label: 'procgenCore/sites.js', code: 'frontend/modules/procgenCore/sites.js' },
         ],
         seeAlso: ['chamber', 'corridor', 'anchor', 'byte-inert', 'overlay-layer'],
@@ -1757,7 +1778,7 @@ export const TERMS = Object.freeze([
         where: [
             { label: 'the REFERENCE page § The refusal vocabulary — every name a run can refuse by, generated', code: REFERENCE },
             { label: 'maze.md § The area graph', doc: MAZE_AREAS },
-            { label: 'seedling-bot.md § The standing laws', doc: STANDING_LAWS },
+            { label: 'seedling-bot-log.md § The standing laws', doc: STANDING_LAWS },
         ],
         seeAlso: ['certification', 'require-directive', 'grade', 'realisation'],
     }),
@@ -1775,7 +1796,7 @@ export const TERMS = Object.freeze([
             + '`instance` (the derived label, `wall-segment(ori=v,len=4)`). ⚠ `params` means '
             + 'the SCHEMA ARRAY on a base and the VALUES OBJECT on an instance.',
         where: [
-            { label: 'the REFERENCE page § Templates — every roster row with its parameter domains, generated', code: REFERENCE },{ label: 'seedling-bot.md § What the arm is now', doc: `${SEEDLING}#what-the-arm-is-now` }],
+            { label: 'the REFERENCE page § Templates — every roster row with its parameter domains, generated', code: REFERENCE },{ label: 'seedling-bot-log.md § What the arm is now', doc: `${SEEDLING_LOG}#what-the-arm-is-now` }],
         seeAlso: ['instantiation', 'family', 'palette', 'roster', 'anchor'],
     }),
     t({
@@ -1791,7 +1812,7 @@ export const TERMS = Object.freeze([
             + 'instantiations are walked through `assertPalette` at module load.** ⛓ '
             + '`instantiateKept` rebuilds one from `{template, params}` and passes NO rng, so a '
             + 'dropped parameter REFUSES rather than silently becoming the default.',
-        where: [{ label: 'seedling-bot.md § The standing laws', doc: STANDING_LAWS }],
+        where: [{ label: 'seedling-bot-log.md § The standing laws', doc: STANDING_LAWS }],
         seeAlso: ['template', 'roster', 'anchor', 'graded-refusal'],
     }),
     t({
@@ -1820,7 +1841,7 @@ export const TERMS = Object.freeze([
             + '[biome](#biome) palettes now differ only in `items`. `procgenPalette` is also '
             + 'the single home of the [discharge](#discharge) test that the batch, both sweeps '
             + 'and the page all ask.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['biome', 'roster', 'template', 'discharge'],
     }),
     t({
@@ -1837,7 +1858,7 @@ export const TERMS = Object.freeze([
             + '`measured` + `wouldNeed` VERBATIM and no input on them.',
         where: [
             { label: 'architecture.md § Pass 2', doc: PASS2 },
-            { label: 'seedling-bot.md § What the arm is now', doc: `${SEEDLING}#what-the-arm-is-now` },
+            { label: 'seedling-bot-log.md § What the arm is now', doc: `${SEEDLING_LOG}#what-the-arm-is-now` },
         ],
         seeAlso: ['template', 'family', 'restrict', 'palette'],
     }),
@@ -1851,7 +1872,7 @@ export const TERMS = Object.freeze([
             + 'SHAPE**, so the restriction is an ARGUMENT and the [loop core](#loop-core) is '
             + 'untouched. Spelled `?families=` / `?templates=` (comma lists): ABSENT is the '
             + 'whole roster, an EMPTY value REFUSES, and ⛔ **both present REFUSES**.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['roster', 'family', 'template', 'url-parameter'],
     }),
     t({
@@ -1866,7 +1887,7 @@ export const TERMS = Object.freeze([
             + '`?anchors=`, which is the domain sweep\'s enumeration mode. On the page, AT… '
             + 'arms a canvas click and the clicked TILE becomes the explicit anchor of ONE '
             + '[directed attempt](#directed-attempt).',
-        where: [{ label: 'seedling-bot.md § What the arm is now', doc: `${SEEDLING}#what-the-arm-is-now` }],
+        where: [{ label: 'seedling-bot-log.md § What the arm is now', doc: `${SEEDLING_LOG}#what-the-arm-is-now` }],
         seeAlso: ['anchor-search', 'directed-attempt', 'template', 'byte-inert'],
     }),
     t({
@@ -1881,7 +1902,7 @@ export const TERMS = Object.freeze([
             + 'because the first legal anchor SOLVES at 23 of 24 rows — a first-solve stop '
             + 'never walks to the discharging one. It bought placeability, not '
             + 'informativeness.',
-        where: [{ label: 'seedling-bot.md § The three findings worth carrying off the arc', doc: `${SEEDLING}#the-three-findings-worth-carrying-off-the-arc` }],
+        where: [{ label: 'seedling-bot-log.md § The three findings worth carrying off the arc', doc: `${SEEDLING_LOG}#the-three-findings-worth-carrying-off-the-arc` }],
         seeAlso: ['anchor', 'discharge', 'keep-or-revert'],
     }),
     t({
@@ -1912,7 +1933,7 @@ export const TERMS = Object.freeze([
             + '`?k=` consecutive failures the run reports SATURATED rather than pretending it '
             + 'met the target. ⛔ It says so by name — the four attempt outcomes are never '
             + 'blurred.',
-        where: [{ label: 'seedling-bot.md § The standing laws', doc: STANDING_LAWS }],
+        where: [{ label: 'seedling-bot-log.md § The standing laws', doc: STANDING_LAWS }],
         seeAlso: ['keep-or-revert', 'obstacle-target', 'graded-refusal'],
     }),
     t({
@@ -1928,7 +1949,7 @@ export const TERMS = Object.freeze([
             + 'ONLY**: `levelGenerator` refuses `obstacleTarget: 0` by name (*"there is no '
             + 'default that means unbounded"*), so the CLI\'s headless twin of a `count=0` '
             + 'URL is `--count=1`.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['keep-or-revert', 'saturation', 'obstacle', 'url-parameter'],
     }),
     t({
@@ -1954,7 +1975,7 @@ export const TERMS = Object.freeze([
             + '20x20), while [`fill=shell`](#room-fill) buys 15–18% of the record\'s cells '
             + 'and changes nothing else.',
         where: [
-            { label: 'seedling-bot.md § The procgen ELEMENTS design', doc: SEEDLING },
+            { label: 'seedling-bot-log.md § The procgen ELEMENTS design', doc: SEEDLING_LOG },
             { label: 'architecture.md § Pass 1', doc: PASS1 },
         ],
         seeAlso: ['obstacle-target', 'room-size', 'room-fill', 'chambers', 'element-head',
@@ -1972,7 +1993,7 @@ export const TERMS = Object.freeze([
             + 'loop keeps FIRST-SOLVED*. The readout says WHICH KIND of keep it was, and '
             + '`KEPT_KIND` has THREE members — `discharged` / `solved-only` / '
             + '`solved-no-verb` — because a wall has no verb to fall short of.',
-        where: [{ label: 'seedling-bot.md § What the arm is now', doc: `${SEEDLING}#what-the-arm-is-now` }],
+        where: [{ label: 'seedling-bot-log.md § What the arm is now', doc: `${SEEDLING_LOG}#what-the-arm-is-now` }],
         seeAlso: ['directive', 'discharge', 'anchor', 'payload'],
     }),
     t({
@@ -1988,7 +2009,7 @@ export const TERMS = Object.freeze([
             + 'channels: the CLI `--directed=` flag, the page\'s ATTEMPT / AT… buttons, and '
             + '`payload.directives`. ⛓ A level that was directed or edited has a FILE for its '
             + 'identity, not a URL — see [the payload](#payload).',
-        where: [{ label: 'seedling-bot.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE }],
         seeAlso: ['directed-attempt', 'payload', 'url-parameter', 'seed'],
     }),
     t({
@@ -2003,7 +2024,7 @@ export const TERMS = Object.freeze([
             + 'of reporting a shortfall that could not exist. ⛔ **ONE DISCHARGE TEST** — '
             + '`procgenPalette`\'s `CLEARER_STRATEGY` / `verbOf` / `dischargesVerb`, which the '
             + 'batch, both sweeps and the page all ask.',
-        where: [{ label: 'seedling-bot.md § The standing laws', doc: STANDING_LAWS }],
+        where: [{ label: 'seedling-bot-log.md § The standing laws', doc: STANDING_LAWS }],
         seeAlso: ['directed-attempt', 'keep-or-revert', 'lifted-claim', 'anchor-search'],
     }),
     t({
@@ -2021,7 +2042,7 @@ export const TERMS = Object.freeze([
             + '(following the CLI); **the maze shows nothing at all**, because there the graph '
             + 'IS the level\'s structure.',
         where: [
-            { label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE },
+            { label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE },
             { label: 'maze.md § The area graph', doc: MAZE_AREAS },
         ],
         seeAlso: ['grade', 'requirements-differential', 'element-head', 'graded-refusal', 'symbol'],
@@ -2114,8 +2135,11 @@ export const TERMS = Object.freeze([
             + 'what makes `ELEMENT_TABLE.needs` gating free — a pre-sword `killgate` refuses '
             + 'without spending a solve — and the two Seedling palettes now differ ONLY in '
             + 'their `items`. ⛔ Do not confuse with a [skeleton kind](#skeleton-kind), even '
-            + 'though the kinds ARE the maze\'s own biome names.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+            + 'though the kinds ARE the maze\'s own biome names. ⛓ An AP maze REGION\'s biome '
+            + '(its sidecar `biome`, the world setting `mazeBiome`) is a skeleton kind or a REGION biome '
+            + '(content sets GEN-1, `mazeRoom/mazeRegionBiomes.js`): `scattered`, "Randomly placed tiles", '
+            + 'is `classic` walls plus declared tile kinds placed where the logic stays exactly as it was.',
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['palette', 'boot-items', 'skeleton-kind', 'element-head'],
     }),
     t({
@@ -2129,7 +2153,7 @@ export const TERMS = Object.freeze([
             + 'they are what a [`?require=`](#require-directive) directive is checked against '
             + 'BEFORE a room exists — a pre-sword boot does not grant `hasSword`, so the '
             + 'directive is refused by name (`the-biome-lacks-the-item`) with exit 6.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['biome', 'element-head', 'require-directive', 'arm'],
     }),
     t({
@@ -2146,7 +2170,7 @@ export const TERMS = Object.freeze([
             + 'analogue of the old provenance of ~5,360. ⛔ Threading `planDash`\'s '
             + '`maxExpansions` up into the budget was refused twice — it binds in 1 solve of '
             + '326, and when it fires it is one rung\'s sub-reason inside a ladder refusal.',
-        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` }],
+        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` }],
         seeAlso: ['determinism', 'bfs-oracle', 'solver', 'control-arm'],
     }),
     t({
@@ -2162,7 +2186,7 @@ export const TERMS = Object.freeze([
             + 'row carries the route with its gaps counted and NAMED rather than bridged.',
         where: [
             { label: 'architecture.md § Pass 1', doc: PASS1 },
-            { label: 'maze.md § Identity and certification', doc: `${MAZE}#identity-and-certification` },
+            { label: 'maze-lab.md § Identity and certification', doc: `docs/json/developer/procgen/maze-lab.md#identity-and-certification` },
         ],
         seeAlso: ['certification', 'oracle', 'bfs-oracle', 'paintable', 'seedling'],
     }),
@@ -2180,7 +2204,7 @@ export const TERMS = Object.freeze([
             + 'MACHINE\'s reasons will eventually accuse your code of the machine\'s problem.',
         where: [
             { label: 'architecture.md § Determinism and verification', doc: `${ARCH}#determinism-and-verification` },
-            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` },
+            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` },
         ],
         seeAlso: ['solver', 'sphere-plan', 'control-arm', 'certification'],
     }),
@@ -2215,7 +2239,7 @@ export const TERMS = Object.freeze([
             + 'landing on one the law would refuse would be a draw spent to fail. ⚠ '
             + '`cost.candidates` on the payload carries only the LAST number; the three lines '
             + 'are the only place the whole funnel is visible.',
-        where: [{ label: 'seedling-bot.md § arc 3, slice 5b', doc: `${SEEDLING}#arc-3-slice-5b--the-demo-catalogue-and-the-four-intermediate-results` }],
+        where: [{ label: 'seedling-bot-log.md § arc 3, slice 5b', doc: `${SEEDLING_LOG}#arc-3-slice-5b--the-demo-catalogue-and-the-four-intermediate-results` }],
         seeAlso: ['on-connector-element', 'paintable', 'ledger', 'draw'],
     }),
     t({
@@ -2267,7 +2291,7 @@ export const TERMS = Object.freeze([
             + 'the staging block the page\'s SOLVE and MANUAL arms both boot from). ⛔ The '
             + 'watch page NEVER writes `fixtures/` — a generated or directed level lives in '
             + 'the tab, the save box and the Download button.',
-        where: [{ label: 'seedling-bot.md § The tape', doc: `${SEEDLING}#the-tape` }],
+        where: [{ label: 'seedling-bot.md § The tape format', doc: `${SEEDLING}#the-tape-format` }],
         seeAlso: ['seedling', 'seedling-differential', 'arm', 'lab-page'],
     }),
     t({
@@ -2287,7 +2311,7 @@ export const TERMS = Object.freeze([
             + 'live world does not already hold — a persistence list that differs by one '
             + 'flag either clears one the world never earned or takes back one it did, and '
             + 'both are rebuilds in disguise. It is REFUSED BY NAME, never silently rebuilt.',
-        where: [{ label: 'seedling-bot.md § The tape', doc: `${SEEDLING}#the-tape` }],
+        where: [{ label: 'seedling-bot.md § The tape format', doc: `${SEEDLING}#the-tape-format` }],
         seeAlso: ['tape', 'seedling', 'arm'],
     }),
     t({
@@ -2317,23 +2341,26 @@ export const TERMS = Object.freeze([
             + '**solver** bot. R9 is next. ⛓ A [certification](#certification) '
             + '[solver](#solver) capability landed OUTSIDE the rung during arc 3 (nested '
             + 'openers, depth 2), which R9 inherits along with three named residues.',
-        where: [{ label: 'seedling-bot.md § R8: the live solver bot, as built', doc: `${SEEDLING}#r8-the-live-solver-bot-as-built-closed-2026-08-11` }],
+        where: [{ label: 'seedling-bot-log.md § R8: the live solver bot, as built', doc: `${SEEDLING_LOG}#r8-the-live-solver-bot-as-built-closed-2026-08-11` }],
         seeAlso: ['seedling', 'solver', 'certification'],
     }),
     t({
         id: 'arm',
         term: 'an arm',
-        aliases: ['`?source=`', 'GENERATE', 'REPLAY', 'MANUAL'],
+        aliases: ['`?source=`', 'GENERATE', 'REPLAY', 'MANUAL', 'EDIT'],
         area: 'seedling',
-        plain: 'Which of the watch page\'s four jobs you are doing: replaying a recording, '
-            + 'letting the bot play, playing yourself, or generating a level.',
-        detail: 'Selected by `?source=` — `replay` · `solve` · `manual` · `generate` — and a '
-            + 'bare `?gen=` also selects GENERATE. ⛓ SOLVE and MANUAL share **ONE boot panel '
-            + 'and one staging block**: two boxes cannot share a block, and the whole point of '
-            + 'the switch arc was that the level you are looking at follows you between modes. '
-            + 'The GENERATE arm can hand its level to the other two in memory and in place.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
-        seeAlso: ['lab-page', 'boot-items', 'tape', 'url-parameter'],
+        plain: 'Which of the watch page\'s five jobs you are doing: replaying a recording, '
+            + 'letting the bot play, playing yourself, generating a level, or editing one by '
+            + 'hand.',
+        detail: 'Selected by `?source=` — `replay` · `solve` · `manual` · `generate` · '
+            + '[`edit`](#edit-arm) — and a bare `?gen=` also selects GENERATE. ⛓ SOLVE and '
+            + 'MANUAL share **ONE boot panel and one staging block**: two boxes cannot share a '
+            + 'block, and the whole point of the switch arc was that the level you are looking '
+            + 'at follows you between modes. The GENERATE arm can hand its level to the other '
+            + 'two in memory and in place, and to [EDIT](#edit-arm) the same way — *"open in '
+            + 'editor"*, which is the one thing a URL cannot carry.',
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
+        seeAlso: ['lab-page', 'boot-items', 'tape', 'url-parameter', 'edit-arm'],
     }),
     t({
         id: 'generation-ladder',
@@ -2348,8 +2375,122 @@ export const TERMS = Object.freeze([
             + '0 rather than spelt `run=0`. ⚠ **Not the same thing as the '
             + '[phase ladder](#phase-ladder)**, which steps pass 1 and is a read-only replay; '
             + 'the phase ladder hands over to this one at the last pass-1 row.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['phase-ladder', 'keep-or-revert', 'obstacle-target', 'url-parameter'],
+    }),
+    /* ══════════ THE EDITOR — `?source=edit` AND WHAT IT HOLDS ═══════
+     * ⛓ EDITOR v3 (queue doc §5h) shipped an arm this glossary had no
+     * vocabulary for: the words below are the ones a reader meets in the
+     * catalogue's five editor entries and on the page's own identity line.
+     * ⛔ `base` and `edit-op` are `procgenCore`'s and are true of the MAZE
+     * editor too — the detail says so rather than filing them twice. */
+    t({
+        id: 'edit-arm',
+        term: 'the EDIT arm',
+        aliases: ['`?source=edit`', 'the fifth source'],
+        area: 'seedling',
+        plain: 'The job of the watch page where you edit one room by hand, with no generator '
+            + 'behind it.',
+        detail: 'The FIFTH `?source=` value (EDITOR v3 slice C1) and the one that edits **a '
+            + 'room with no ladder**: every other arm is looking at something a run produced, '
+            + 'and this one opens a [base](#base) — a committed atlas room (`?source=edit&'
+            + 'level=N`), a pasted payload, a raw OEL room, a room of a loaded '
+            + '[level set](#level-set), or a record the GENERATE arm handed over in memory. '
+            + '⛔ **It has no [oracle](#oracle)**: a room with no ladder has no palette and no '
+            + 'pin union to solve it under, so SOLVE refuses BY NAME and ▶ load in wasm is the '
+            + 'certifier here. ⚠ The edit panel itself is SHARED with GENERATE (`genEdit*`); '
+            + 'only the `edit*` half — the identity line, the LOAD box, the OEL download and '
+            + 'the set editor — is this arm\'s alone.',
+        where: [
+            { label: 'seedlingDemo/watchViewer.js — `runEditor`', code: 'frontend/modules/seedlingDemo/watchViewer.js' },
+            { label: 'the reference page — every URL parameter, GENERATED', code: REFERENCE },
+        ],
+        seeAlso: ['arm', 'base', 'edit-op', 'level-set', 'oracle', 'payload', 'url-parameter'],
+    }),
+    t({
+        id: 'base',
+        term: 'a base',
+        aliases: ['the base tag', '`base`'],
+        area: 'seedling',
+        plain: 'The document an editing session is edits OF — named on screen, so you can '
+            + 'always say what you are changing.',
+        detail: 'A **tag**, not a copy: `{kind, …}` naming the document plus the content hash '
+            + 'that pins it, resolved back to bytes by the substrate\'s adapter. Five kinds on '
+            + 'the Seedling page — `atlas` · `oel` · `payload` · `set-room` · `generate`. '
+            + '⛔ `generate` is the one that REFUSES to resolve by name: reproducing it would '
+            + 'mean re-running the ladder, so the arm that already ran it hands the RECORD over '
+            + 'in memory instead (*"open in editor"*). ⛓ Together with the op list, the base is '
+            + 'the whole of what a [payload](#payload) carries — which is why ⚖ ruling 9 can '
+            + 'say the URL carries no edits: the payload is the reproduction.',
+        where: [
+            { label: 'procgenCore/editCore.js — `resolveBase` / `foldEdits`', code: 'frontend/modules/procgenCore/editCore.js' },
+            { label: 'seedlingDemo/watchEdit.js — the Seedling adapter', code: 'frontend/modules/seedlingDemo/watchEdit.js' },
+        ],
+        seeAlso: ['edit-arm', 'edit-op', 'payload', 'round-trip', 'byte-identity'],
+    }),
+    t({
+        id: 'edit-op',
+        term: 'an edit op',
+        aliases: ['the op log', 'UNDO'],
+        area: 'seedling',
+        plain: 'One recorded change to a room — the list of them, replayed over the original, '
+            + 'IS the edited room.',
+        detail: 'An editing session keeps the [base](#base) and an ORDERED LIST of ops; the '
+            + 'room on screen is `foldEdits(base, ops)` and never a mutated copy, so UNDO is a '
+            + 'POP rather than an inverse and every op carries the adapter\'s own sentence '
+            + 'about what it did. ⛔ **A no-op is not an edit** — painting a cell the colour it '
+            + 'already is records nothing, so the op count is a count of CHANGES. ⛓ The core is '
+            + '`procgenCore/editCore.js` and it is shared: the [maze lab](#maze-lab)\'s EDIT '
+            + 'arm and the region/APWorld editors run on the same session type.',
+        where: [
+            { label: 'procgenCore/editCore.js', code: 'frontend/modules/procgenCore/editCore.js' },
+            { label: 'procgenCore/editorView.js — the canvas gestures', code: 'frontend/modules/procgenCore/editorView.js' },
+        ],
+        seeAlso: ['base', 'edit-arm', 'paintable', 'maze-lab', 'payload'],
+    }),
+    t({
+        id: 'level-set',
+        term: 'a level set',
+        aliases: ['the SET editor', 'the overlay'],
+        area: 'seedling',
+        plain: 'A whole game\'s worth of rooms in one document, plus a second document saying '
+            + 'what is findable in them.',
+        detail: 'Schema v1, `{set_id, rooms: [...]}`, with the ids carrying a content hash. '
+            + 'The SET editor edits it AS a document — connect and disconnect exits on the '
+            + 'room strip, the manifest form, access rules, marked locations — and the REPORT '
+            + 'validates it, compiles the region atlas and says which edges are still FREE. '
+            + '⛔ A room\'s `source` decides whether this page can OPEN it: an `embed` is a path '
+            + 'into a SWF\'s `[Embed]` table, so the committed VANILLA 116 cannot be opened '
+            + 'here — the *LOAD the VANILLA 116* button derives the same rooms as an '
+            + '`xml`-sourced set (its own `set_id`, `derived_from` naming the committed one) '
+            + 'and every one of those opens. ⚠ The **overlay** is the THIRD document and it is '
+            + 'where every location and every authored rule lives; a set loaded without one '
+            + 'reports zero locations rather than none needed.',
+        where: [
+            { label: 'seedlingDemo/seedlingSetAdapter.js', code: 'frontend/modules/seedlingDemo/seedlingSetAdapter.js' },
+            { label: 'frontend/schema/seedling-level-set.schema.json', code: 'frontend/schema/seedling-level-set.schema.json' },
+        ],
+        seeAlso: ['edit-arm', 'base', 'rules-json', 'region', 'entrance'],
+    }),
+    t({
+        id: 'room-flag',
+        term: 'a room flag',
+        aliases: ['`lightalpha`', '`snow`', '`daynight`'],
+        area: 'seedling',
+        plain: 'A property of a whole room rather than of anything in it — its weather, its '
+            + 'lighting, whether it is on a day/night cycle.',
+        detail: 'Presence flags and attribute flags, each one an [op](#edit-op) in the '
+            + 'identity, edited through a form and undone like any other edit. ⛔ **The form '
+            + 'states its own REACH, MEASURED on the room in front of you**: the JS model '
+            + 'builds the SAME world with and without six of the seven (`blur`, `blur2`, '
+            + '`daynight`, `droplet`, `lightalpha`, `snow`), so changing one changes nothing it '
+            + 'can certify and the wasm is the only certifier of those — while `control` DOES '
+            + 'reach it, because its data is in the built world. ⚠ A warning in a header is not '
+            + 'a check; this one is computed per room by `flagModelReach`.',
+        where: [
+            { label: 'seedlingDemo/watchEdit.js — `ROOM_FLAG_TAGS` / `flagModelReach`', code: 'frontend/modules/seedlingDemo/watchEdit.js' },
+        ],
+        seeAlso: ['edit-arm', 'edit-op', 'certification', 'seedling-differential'],
     }),
 
     /* ══════════ THE MAZE AND ITS LAB ════════════════════════════════ */
@@ -2360,14 +2501,64 @@ export const TERMS = Object.freeze([
         aliases: ['`lab.html`'],
         area: 'maze',
         plain: 'The maze substrate\'s own page for generating, editing and solving one room.',
-        detail: '`frontend/modules/mazeRoom/lab.html`, with three modes — GENERATE, EDIT, '
-            + 'SOLVE (the exact BFS oracle). It is where the [area graph](#area-graph) and '
+        detail: '`frontend/modules/mazeRoom/lab.html`, with five modes — GENERATE, EDIT, '
+            + 'SOLVE (the exact BFS oracle, whose plan the page STEPS frame by frame), '
+            + 'SET (a region library) and MANUAL (drive the level yourself — the keyboard '
+            + 'authors a [walk](#walk)). It is where the [area graph](#area-graph) and '
             + 'the first [element](#element) were built, and where they accept routinely: at '
             + '15×15 the room is big enough that the graph works, against '
             + '**0–4 of 12** on a 10×10 Seedling room. ⚠ On THIS page a refused '
             + '[directive](#require-directive) offers no level and no payload.',
         where: [{ label: 'maze.md § The maze lab page', doc: MAZE_LAB }],
-        seeAlso: ['lab-page', 'bfs-oracle', 'area-graph', 'maze-substrate', 'require-directive'],
+        seeAlso: ['lab-page', 'bfs-oracle', 'area-graph', 'maze-substrate', 'require-directive',
+            'walk', 'witness'],
+    }),
+    /**
+     * ⛓⛓ SLICE S2b SPENDS TWO, and says whose licence: ⚖ the user's own ask for
+     * *"a manual mode, like the Seedling lab page"*. `walk` is the DOCUMENT the
+     * arm produces — a reader who meets one in a download needs to know it is
+     * the loops recording envelope and not a new file format — and `witness` is
+     * the word that keeps a hand walk from being read as a CERTIFICATION, which
+     * is the one thing ⚖ §3.8 forbids. ⛔ Neither is an alias of an existing
+     * entry: `certification` is the oracle's answer and a witness is explicitly
+     * NOT it, and a `walk` is a recording the store has no tag for yet.
+     */
+    t({
+        id: 'walk',
+        term: 'a walk',
+        aliases: ['a hand walk', 'a lab walk'],
+        area: 'maze',
+        plain: 'A route somebody actually took through a level, saved as a file you can '
+            + 'replay.',
+        detail: 'What the maze lab\'s MANUAL arm ([`?source=manual`](#maze-lab)) produces: '
+            + 'the loops `SavedQueue` RECORDING envelope — the same shape a region visit '
+            + 'produces in the substrate panel — plus an additive `lab` block carrying the '
+            + 'LEVEL it was driven on and its `author` (`hand` or `oracle`). ⛔ A refused '
+            + 'press is KEPT in it, marked `params.refused`, because a refused move still '
+            + 'ticks the hazards and dropping it would shift every later phase. Replaying '
+            + 'one on a level it was not driven on refuses BY NAME at the turn index.',
+        where: [
+            { label: 'maze-lab.md § The MANUAL arm', doc: MAZE_MANUAL },
+            { label: 'loop-recording.md § Recordings and the saved-queue store', doc: `${LOOPREC}#recordings-and-the-saved-queue-store` },
+        ],
+        seeAlso: ['maze-lab', 'witness', 'lab-page'],
+    }),
+    t({
+        id: 'witness',
+        term: 'a witness',
+        aliases: [],
+        area: 'maze',
+        plain: 'Evidence that a level CAN be finished, which is not the same as the '
+            + 'solver having proved it.',
+        detail: 'A [walk](#walk) that reaches the goal shows a route exists. It is NOT a '
+            + '[certification](#certification): certification is the ORACLE\'s answer or '
+            + 'nothing (⚖ §3.8), so the identity line gains *"walked to the goal by hand in '
+            + 'N move(s) — a witness, not the oracle\'s certification"* and `certified` is '
+            + 'left exactly as it was. ⛔ If the oracle REFUSED a level and a hand walk then '
+            + 'reaches its goal, one of the two is wrong and it is not the person: the page '
+            + 'prints a SEAM in red.',
+        where: [{ label: 'maze-lab.md § The MANUAL arm', doc: MAZE_MANUAL }],
+        seeAlso: ['walk', 'certification', 'bfs-oracle', 'maze-lab'],
     }),
     t({
         id: 'bfs-oracle',
@@ -2381,7 +2572,7 @@ export const TERMS = Object.freeze([
             + 'than an estimate — which is why **STRONG is the only [grade](#grade) reachable '
             + 'on the maze**, and why the graded half of the certification scale is exercised '
             + 'there only in its trivial case. `?expansions=` bounds it.',
-        where: [{ label: 'maze.md § Identity and certification', doc: `${MAZE}#identity-and-certification` }],
+        where: [{ label: 'maze-lab.md § Identity and certification', doc: `docs/json/developer/procgen/maze-lab.md#identity-and-certification` }],
         seeAlso: ['solver', 'grade', 'requirements-differential', 'maze-lab', 'tick-budget'],
     }),
 
@@ -2403,7 +2594,7 @@ export const TERMS = Object.freeze([
             + 'being indistinguishable from "your browser did not re-fetch".',
         where: [
             { label: 'maze.md § The maze lab page', doc: MAZE_LAB },
-            { label: 'seedling-bot.md § The editor arc — `watch.html` becomes the lab page', doc: `${SEEDLING}#the-editor-arc--watchhtml-becomes-the-lab-page-tooling-closed-2026-08-12` },
+            { label: 'seedling-bot-log.md § The editor arc — `watch.html` becomes the lab page', doc: `${SEEDLING_LOG}#the-editor-arc--watchhtml-becomes-the-lab-page-tooling-closed-2026-08-12` },
         ],
         seeAlso: ['maze-lab', 'readout', 'arm', 'github-pages', 'demo-catalogue'],
     }),
@@ -2492,7 +2683,7 @@ export const TERMS = Object.freeze([
             + 'regenerates. A demo catalogue entry names the fact lines to tick and the '
             + '[browser row](#browser-row) really ticks them before it asserts, so an entry '
             + 'naming a fact id the phase did not record FAILS.',
-        where: [{ label: 'seedling-bot.md § arc 3, slice 5b', doc: `${SEEDLING}#arc-3-slice-5b--the-demo-catalogue-and-the-four-intermediate-results` }],
+        where: [{ label: 'seedling-bot-log.md § arc 3, slice 5b', doc: `${SEEDLING_LOG}#arc-3-slice-5b--the-demo-catalogue-and-the-four-intermediate-results` }],
         seeAlso: ['paintable', 'view-setting', 'phase-ladder', 'browser-row'],
     }),
     t({
@@ -2526,7 +2717,7 @@ export const TERMS = Object.freeze([
             + 'to 50 over eight 15×15 cells). It is DERIVED from the groups the draw actually '
             + 'painted, so the page cannot name a symbol the draw did not paint, and a '
             + '[refusal](#graded-refusal) appears here as a NOTE row rather than as a picture.',
-        where: [{ label: 'maze.md § The area-graph overlay', doc: `${MAZE}#the-area-graph-overlay` }],
+        where: [{ label: 'maze-lab.md § The area-graph overlay', doc: `docs/json/developer/procgen/maze-lab.md#the-area-graph-overlay` }],
         seeAlso: ['overlay-layer', 'graded-refusal', 'readout'],
     }),
     t({
@@ -2544,7 +2735,7 @@ export const TERMS = Object.freeze([
             + 'PRE-CONDITION and never on existence: both pages publish at the '
             + '[skeleton](#skeleton), before `?run=1`\'s ladder has run a rung.',
         where: [
-            { label: 'maze.md § The browser row', doc: `${MAZE}#the-browser-row` },
+            { label: 'maze-lab.md § The browser row', doc: `docs/json/developer/procgen/maze-lab.md#the-browser-row` },
             { label: 'check-procgen-demos.mjs', code: 'scripts/procgen/check-procgen-demos.mjs' },
         ],
         seeAlso: ['browser-row', 'claim', 'lab-page', 'legend'],
@@ -2566,8 +2757,8 @@ export const TERMS = Object.freeze([
             + 'are NOT parameters.',
         where: [
             { label: 'the REFERENCE page § The URL grammar — every parameter of both lab pages, generated', code: REFERENCE },
-            { label: 'seedling-bot.md § The URL parameters, whole and current', doc: URL_TABLE },
-            { label: 'seedling-bot.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE },
+            { label: 'seedling-bot-log.md § The URL parameters, whole and current', doc: URL_TABLE },
+            { label: 'seedling-bot-log.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE },
         ],
         seeAlso: ['view-setting', 'payload', 'seed', 'demo-catalogue'],
     }),
@@ -2582,7 +2773,7 @@ export const TERMS = Object.freeze([
             + '[URL parameter](#url-parameter)**: they re-DRAW, they never regenerate, they do '
             + 'not touch the ladder, and none is written to the bar — a phase index in a link '
             + 'would name a PICTURE rather than a run, and a run is what a link is for.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['url-parameter', 'phase-ladder', 'overlay-layer', 'fact-line'],
     }),
     t({
@@ -2598,7 +2789,7 @@ export const TERMS = Object.freeze([
             + 'says so where it states the identity — *"⚠ the URL is NOT a reproduction of '
             + 'this construction — it names the LADDER alone; the PAYLOAD is"*. `?gen=PATH` is '
             + 'a determinism check across node and the browser, not a picture of a file.',
-        where: [{ label: 'seedling-bot.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters — the URL diet § follows it', doc: URL_TABLE }],
         seeAlso: ['url-parameter', 'directive', 'determinism', 'preset-sidecars'],
     }),
     t({
@@ -2675,7 +2866,7 @@ export const TERMS = Object.freeze([
             + 'recorded, so nothing it does can reach a [tape](#tape) or a claim about one. '
             + '⚠ Not to be confused with a [browser row](#browser-row)\'s wall-clock cost — a '
             + 'wasm differential leg runs at ~0.5 frames/sec whatever this says.',
-        where: [{ label: 'seedling-bot.md § The URL parameters', doc: URL_TABLE }],
+        where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['url-parameter', 'view-setting', 'tick', 'tape'],
     }),
     t({
@@ -2735,7 +2926,7 @@ export const TERMS = Object.freeze([
             + 'reader tolerates the old key on purpose — a stale link should say where its '
             + 'bound went, not fail — which is the opposite of `?directed=`, a key whose '
             + 'CHANNEL moved and which therefore refuses by name.',
-        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` }],
+        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` }],
         seeAlso: ['tick-budget', 'determinism', 'url-parameter', 'keep-or-revert'],
     }),
     t({
@@ -2792,7 +2983,7 @@ export const TERMS = Object.freeze([
             + 'claim; the counts quoted in the records (`check-maze-lab` 122/0, '
             + '`check-procgen-demos` 94/0) are those lines.',
         where: [
-            { label: 'maze.md § The browser row', doc: `${MAZE}#the-browser-row` },
+            { label: 'maze-lab.md § The browser row', doc: `docs/json/developer/procgen/maze-lab.md#the-browser-row` },
             { label: 'check-procgen-demos.mjs', code: 'scripts/procgen/check-procgen-demos.mjs' },
         ],
         seeAlso: ['claim', 'readout', 'gate', 'demo-catalogue'],
@@ -2825,7 +3016,7 @@ export const TERMS = Object.freeze([
             + 'at quiet-box speeds. ⇒ run the baseline against a '
             + '[mutant](#mutant) before reading a stationary digest as either a pass or a '
             + 'finding.',
-        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` }],
+        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` }],
         seeAlso: ['mutant', 'browser-row', 'control-arm', 'claim'],
     }),
     t({
@@ -2840,7 +3031,7 @@ export const TERMS = Object.freeze([
             + 'unseen is written down. ⛓ It is the only answer to *"would this have caught '
             + 'it?"* — and a mutant\'s PREDICTED witness is a hypothesis; the row that '
             + 'actually reddens tells you more.',
-        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` }],
+        where: [{ label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` }],
         seeAlso: ['gate', 'browser-row', 'control-arm'],
     }),
     t({
@@ -2858,7 +3049,7 @@ export const TERMS = Object.freeze([
             + 'claim you want is carried by a control run **in the same tree** (a `git '
             + 'worktree` at the base commit) rather than by a tile comparison.',
         where: [
-            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-used-to-be-non-deterministic-under-load--fixed-2026-08-14-and-the-shape-of-the-fix-is-the-lesson` },
+            { label: 'gotchas.md § Generation used to be non-deterministic under load', doc: `${GOTCHAS}#generation-budgets-count-ticks-not-wall-clock-time` },
             { label: 'gotchas.md § "The `empty` pairs are UNCHANGED"', doc: `${GOTCHAS}#the-empty-pairs-are-unchanged-is-a-gate-only-for-a-change-that-spends-no-draw` },
         ],
         seeAlso: ['byte-inert', 'draw', 'gate', 'skeleton', 'counting-spy'],
@@ -2925,7 +3116,7 @@ export const TERMS = Object.freeze([
             + 'to make a number look better.',
         where: [
             { label: 'architecture.md § The ledger, the step-through and the instruments', doc: LEDGER_SEC },
-            { label: 'seedling-bot.md § slice 6 — the yield table and the connectivity pre-check', doc: `${SEEDLING}#slice-6--the-yield-table-and-the-connectivity-pre-check` },
+            { label: 'seedling-bot-log.md § slice 6 — the yield table and the connectivity pre-check', doc: `${SEEDLING_LOG}#slice-6--the-yield-table-and-the-connectivity-pre-check` },
         ],
         seeAlso: ['census', 'sweep', 'chambers', 'area-graph'],
     }),

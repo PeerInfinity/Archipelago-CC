@@ -8,6 +8,7 @@
  */
 
 import { startRegionsOf } from '../procgenCore/rulesGraph.js';
+import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 
 /**
  * In-memory store of deserialized regions for the currently-loaded
@@ -21,6 +22,10 @@ import { startRegionsOf } from '../procgenCore/rulesGraph.js';
 export class WorldWarehouse {
     constructor() {
         this.regions = new Map();
+        /** ⛓ C1 — region id → the refusal sentence, for each region whose
+         *  payload its substrate refused (`deserializeOrRefuse`). Not in
+         *  `regions`, so a move into one is a move into no substrate. */
+        this.refused = new Map();
         this.playerId = null;
     }
 
@@ -29,7 +34,7 @@ export class WorldWarehouse {
     keys() { return [...this.regions.keys()]; }
     size() { return this.regions.size; }
     isEmpty() { return this.regions.size === 0; }
-    clear() { this.regions.clear(); this.playerId = null; }
+    clear() { this.regions.clear(); this.refused.clear(); this.playerId = null; }
 }
 
 /**
@@ -39,9 +44,13 @@ export class WorldWarehouse {
  * player should stay out of the way.
  *
  * Skips (with a warning) sidecar entries whose substrate isn't in the
- * registry or whose registry entry is missing `deserializeWorld`.
+ * registry (recorded on `warehouse.refused` by name) or whose registry
+ * entry is missing `deserializeWorld`.
  * That's a defensive log rather than an error so a partial warehouse
- * can still drive the regions whose substrates are wired up.
+ * can still drive the regions whose substrates are wired up. A payload
+ * whose substrate REFUSES it (its `deserializeWorld` throws) is skipped
+ * the same way, with the entry's own sentence, and recorded on
+ * `warehouse.refused` (C1).
  */
 export function buildWarehouse(rulesJson, playerId, registry, opts = {}) {
     const logger = opts.logger ?? console;
@@ -63,10 +72,25 @@ export function buildWarehouse(rulesJson, playerId, registry, opts = {}) {
 
     const warehouse = new WorldWarehouse();
     warehouse.playerId = playerId;
+    // ⛓ SHARED LEVEL WORLDS (tile-primitives Stage 2): an entry naming
+    // `shared_world` and carrying NO payload is an ALIAS of the entry whose
+    // payload carries that world. Aliases resolve AFTER every carrier has
+    // deserialized, so they hold the very same world object — the identity a
+    // same-world crossing is recognised by.
+    const aliases = [];
     for (const [regionId, entry] of Object.entries(sidecars)) {
+        if (typeof entry?.shared_world === 'string' && entry.playable_payload === undefined) {
+            aliases.push([regionId, entry]);
+            continue;
+        }
         const adapter = registry.get(entry.substrate);
         if (!adapter) {
+            // ⛓ Cloudberry P4b — a world saved before a substrate was deleted
+            //   (runner) names one this app does not have: the region is REFUSED
+            //   BY NAME (kept on `warehouse.refused`), the tracker keeps the rest.
             logger.warn?.(`procgenPlayer: unknown substrate '${entry.substrate}' for region ${regionId}; skipping`);
+            warehouse.refused.set(regionId, `region ${regionId} names substrate '${entry.substrate}', `
+                + 'which is not registered in this app (deleted, or its module is not loaded)');
             continue;
         }
         if (typeof adapter.deserializeWorld !== 'function') {
@@ -84,13 +108,46 @@ export function buildWarehouse(rulesJson, playerId, registry, opts = {}) {
                     + `'${ref.dataset_id}' but no sidecar carries it`);
             }
         }
+        // ⛓ C1 — a payload the entry refuses SKIPS that region with the
+        //   entry's own sentence (logged, and kept on `warehouse.refused`)
+        //   instead of throwing out of the rules-load handler and taking every
+        //   other region's play down with it.
+        const read = deserializeOrRefuse(adapter, payload, { regionId, substrate: entry.substrate });
+        if (read.refusal) {
+            logger.warn?.(`procgenPlayer: ${read.refusal}`);
+            warehouse.refused.set(regionId, read.refusal);
+            continue;
+        }
         warehouse.regions.set(regionId, {
             substrate: entry.substrate,
-            world: adapter.deserializeWorld(payload),
+            world: read.world,
             loadRegionEvent: adapter.loadRegionEvent,
+            ...(typeof entry.shared_world === 'string' ? { sharedWorld: entry.shared_world } : {}),
         });
     }
+    for (const [regionId, entry] of aliases) {
+        const carrier = [...warehouse.regions.values()].find((e) => e.sharedWorld === entry.shared_world
+            && e.substrate === entry.substrate);
+        if (!carrier) {
+            const refusal = `region ${regionId} is an alias of shared world '${entry.shared_world}', `
+                + 'but no warehoused region carries that world';
+            logger.warn?.(`procgenPlayer: ${refusal}`);
+            warehouse.refused.set(regionId, refusal);
+            continue;
+        }
+        warehouse.regions.set(regionId, { ...carrier });
+    }
     return warehouse;
+}
+
+/**
+ * ⛓ SAME-WORLD CROSSING: do two warehoused regions share one level world?
+ * (Both name the same `sharedWorld` key, so they hold the same world object.)
+ */
+export function sharesWorld(warehouse, regionA, regionB) {
+    const a = regionA ? warehouse?.get(regionA) : null;
+    const b = regionB ? warehouse?.get(regionB) : null;
+    return !!(a && b && a.sharedWorld && a.sharedWorld === b.sharedWorld && a.world === b.world);
 }
 
 /**
@@ -135,4 +192,30 @@ export function findStartRegion(rulesJson, playerId, warehouse) {
         }
     }
     return null;
+}
+
+/**
+ * ⛓ procgenPlayer's `arrivedFrom` for a `user:regionMove` (factored out so a test builds it exactly as play does):
+ * `exit_id` = the source exit's `targetExitId` when it carries one, else the source exit's own name; `source_region`;
+ * `source_exit` (the source exit's name); `source_regions` (the source's shared world's regions, when shared); and
+ * `arrival_tile` = the source exit's `arrivalTile` (the game's landing), when it carries one. `null` when the move
+ * names no exit.
+ *
+ * @param {Map<string, {world?: object}>|null} warehouse region → entry
+ * @param {{sourceRegion?: string, exitName?: string}} data the move event
+ */
+export function arrivedFromFor(warehouse, data) {
+    let arrivedExitId = data?.exitName ?? null;
+    if (!arrivedExitId) return null;
+    const sourceWorld = data?.sourceRegion ? warehouse?.get?.(data.sourceRegion)?.world : null;
+    const srcExit = sourceWorld?.exits?.has?.(data.exitName) ? sourceWorld.exits.get(data.exitName) : null;
+    if (srcExit?.targetExitId) arrivedExitId = srcExit.targetExitId;
+    const a = srcExit?.arrivalTile;
+    return {
+        exit_id: arrivedExitId,
+        ...(data?.sourceRegion ? { source_region: data.sourceRegion } : {}),
+        ...(srcExit ? { source_exit: data.exitName } : {}),
+        ...(sourceWorld?.sharedWorld?.regions ? { source_regions: [...sourceWorld.sharedWorld.regions] } : {}),
+        ...(a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { arrival_tile: { x: a.x, y: a.y } } : {}),
+    };
 }

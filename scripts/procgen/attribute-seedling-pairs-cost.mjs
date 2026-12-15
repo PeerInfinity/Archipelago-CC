@@ -3,8 +3,8 @@
  * attribute-seedling-pairs-cost — **WHERE THE CARVED-PAIRS DUMP'S WALL TIME
  * GOES, PER SOLVE**, attributed to the CANDIDATE INSTANCE that asked for it.
  *
- * PROCGEN ELEMENTS arc 3, PROBE 2b Q5 (`NewDocs/plans/procgen-elements-arc3-
- * kickoff.md` §9b). Slice 2 recorded that `dump-seedling-kind-pairs.mjs
+ * PROCGEN ELEMENTS arc 3, PROBE 2b Q5 (the arc-3 kickoff
+ * §9b). Slice 2 recorded that `dump-seedling-kind-pairs.mjs
  * --kinds=<the six carved kinds> --seeds=1-12 --count=4` went from ~2 min to
  * ~82 min, and attributed it in prose to *"a kill solve walks the combat
  * ladder"*. ⛔ `reference_seedling_arc_traps` 275: a RUN-level number cannot
@@ -44,7 +44,9 @@ argvHelp(import.meta.url);
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
 const mod = async (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 
-const { BIOME_NAMES, paletteFor } = await mod('frontend/modules/seedlingDemo/watchGenerate.js');
+const {
+    DEFAULT_CENSUS_BIOMES, paletteFor,
+} = await mod('frontend/modules/seedlingDemo/watchGenerate.js');
 const { seedlingModel, seedlingOracle } = await mod('frontend/modules/seedlingDemo/procgenSeedling.js');
 const { generateLevel } = await mod('frontend/modules/procgenCore/levelGenerator.js');
 const { rngFor } = await mod('frontend/modules/seedlingDemo/procgenRng.js');
@@ -66,7 +68,8 @@ const KINDS = arg('kinds', 'winding,rooms,branchy,bushy,loopy,open')
     .split(',').map((s) => s.trim()).filter(Boolean);
 const SEEDS = seedRange(arg('seeds', '1-12'));
 const COUNT = Number(arg('count', '4'));
-const BIOMES = arg('biomes', BIOME_NAMES.join(',')).split(',').filter(Boolean);
+// ⛓ S1: the census default, not every biome (`watchGenerate.DEFAULT_CENSUS_BIOMES`).
+const BIOMES = arg('biomes', DEFAULT_CENSUS_BIOMES.join(',')).split(',').filter(Boolean);
 const JSON_OUT = arg('json', '');
 
 const say = (l = '') => process.stdout.write(`${l}\n`);

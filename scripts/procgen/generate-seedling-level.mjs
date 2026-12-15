@@ -104,7 +104,7 @@ const {
 } = await M('procgenLevel.js');
 const {
     DEFAULT_SKELETON, GENERATE_BIOMES, describeKeptKind, directedCost, generateWithDirectives,
-    paletteFor, parseDirectives,
+    paletteWithTerrains, parseDirectives, terrainsSpelling,
 } = await M('watchGenerate.js');
 const { restrictPalette } = await M('procgenPalette.js');
 const {
@@ -119,6 +119,8 @@ const num = (name, fallback) => Number(arg(name, fallback));
 
 const SEED = num('seed', 1);
 const BIOME = arg('biome', 'pre-sword');
+/** ⛓ seedling-gen-terrains (C3) — `--terrains=ice` opts the biome's offered terrains in (absent = none). */
+const TERRAINS = terrainsSpelling(arg('terrains', ''));
 const COUNT = num('count', 6);
 const TRIES = num('tries', 8);
 const SATURATION_K = num('k', 3);
@@ -379,7 +381,7 @@ if (!BIOMES[BIOME]) {
  */
 let PALETTE;
 try {
-    PALETTE = restrictPalette(BIOMES[BIOME], ROSTER);
+    PALETTE = restrictPalette(paletteWithTerrains(BIOME, TERRAINS), ROSTER);
 } catch (e) {
     process.stderr.write(`generate-seedling-level: ${e.message}\n`);
     process.exit(2);
@@ -403,7 +405,7 @@ if (has('cost')) {
     process.exit(0);
 }
 
-const DIRECTED = DIRECTED_ARG === '' ? null : parseDirectives(DIRECTED_ARG, paletteFor(BIOME));
+const DIRECTED = DIRECTED_ARG === '' ? null : parseDirectives(DIRECTED_ARG, paletteWithTerrains(BIOME, TERRAINS));
 /**
  * ⛔ `--elements=` AND `--directed=` DO NOT COMPOSE THIS SLICE, and it refuses
  * BY NAME rather than silently dropping one. `generateWithDirectives` is the
@@ -462,7 +464,7 @@ try {
         // with the same per-directive stream derivation the page uses.
         ? generateWithDirectives({
             seed: SEED, biome: BIOME, step: bounds.obstacleTarget, bounds, budget: BUDGET,
-            roster: ROSTER, directed: DIRECTED, skeleton: SKELETON,
+            roster: ROSTER, terrains: TERRAINS, directed: DIRECTED, skeleton: SKELETON,
             dashMode: DASH_MODE,
         })
         : generateSeedlingLevel({
@@ -516,6 +518,8 @@ const payload = {
      * real cause is the question, not the generator.
      */
     roster: PALETTE.roster ?? null,
+    /** ⛓ seedling-gen-terrains (C3) — an identity field, written only when some are opted in. */
+    ...(TERRAINS ? { terrains: TERRAINS } : {}),
     /**
      * ⛓ SLICE 5: THE DIRECTIVES, in order — ⚖ §3.5's *"the level becomes ladder
      * + directives"*. An identity field like the roster, compared by
@@ -699,6 +703,11 @@ if (has('json')) {
          */
         const payload = () => (((p.bodies?.length ?? 0) === 0)
             ? 'put NO entity in the room'
+            /** ⛓ concept library F1 (D4) — the ROAMING ENEMY: bodies, no lock. */
+            : (p.killLockCell ?? null) === null
+                ? `put ${p.bodies.length} ROAMING spinner(s) in it `
+                    + `(${p.bodies.map((b) => `(${b.x},${b.y})`).join(' ')}) and NO lock — `
+                    + 'nothing waits on their death'
             : `put ${p.bodies.length} spinner(s) in it `
                 + `(${p.bodies.map((b) => `(${b.x},${b.y})`).join(' ')}), whose death opens the `
                 + `KILL LOCK on the main-path cut (${p.killLockCell.x},${p.killLockCell.y}) `
@@ -710,7 +719,8 @@ if (has('json')) {
             + `had written ${p.carveOverwrote} of its cells differently`;
         const shape = () => (p.phase === 'on-connector'
             ? `${p.instance} door (${p.doorCell.x},${p.doorCell.y})`
-                + `${p.tags?.lock !== undefined ? ` [tag ${p.tags.lock}]` : ''}; `
+                + `${p.tags?.lock !== undefined ? ` [tag ${p.tags.lock}]` : ''}`
+                + `${p.tags?.rock !== undefined ? ` [rock tag ${p.tags.rock}]` : ''}; `
                 + `clearer ${p.clearer.map((c) => `(${c.x},${c.y})`).join(' ') || '(none)'}; `
                 + `wall GREW ${p.wall} cell(s), CARVED ${p.carved}; `
                 + `${p.cost.candidates} door cell(s) were offered`
@@ -740,6 +750,19 @@ if (has('json')) {
             if (LIFTED_CLAIM_TEXT[p.element]) {
                 say(`         ⛓ ${LIFTED_CLAIM_TEXT[p.element]}: `
                     + `${c.heldAtDoor === null ? 'the route never crossed it' : c.heldAtDoor}`);
+            } else if (p.phase === 'on-connector' && (p.bodies?.length ?? 0) > 0) {
+                /** ⛓ Swim U3 — the CORRIDOR BODY: its door IS a lock-less body,
+                 *  so nothing opens and there is no lock for a claim to name.
+                 *  What the solve did about the body is its verbs. */
+                say('         ⛓ NO LIFTED CLAIM — this door is a lock-less BODY (nothing opens '
+                    + `when it dies); the certification solve's verbs: `
+                    + `[${(c.strategies ?? []).join(', ')}]`);
+            } else if (p.phase === 'on-connector') {
+                /** ⛓ S1 — a ONE-OBSTACLE door (`soloDoor.js`): it HAS a door and
+                 *  NO body, so the lifted claim (whose body cleared whose lock)
+                 *  has no subject. What the solve did at the door is its verbs. */
+                say('         ⛓ NO LIFTED CLAIM — this door has no body to lift a claim about; '
+                    + `the certification solve's verbs: [${(c.strategies ?? []).join(', ')}]`);
             } else {
                 say('         ⛓ NO LIFTED CLAIM — this element declares no door, so there is '
                     + 'no crossing to make a claim about. What it certifies is that the room '

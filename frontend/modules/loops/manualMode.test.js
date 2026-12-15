@@ -141,7 +141,7 @@ describe('Manual mode — processFrame handling', () => {
         });
         tick(loopState);
         off?.();
-        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('stops processing on entering a manual entry (queue parks)', () => {
@@ -183,6 +183,18 @@ describe('Manual mode — processFrame handling', () => {
         expect(loopState.currentActionIndex).toBe(2);
         expect(loopState._manualActionEntered).toBe(false);
         expect(loopState._queuePausedUntilReset).toBe(false);
+    });
+
+    it('ignores a resync regionChanged (a newly connected page told where the player is)', () => {
+        setupManualQueue();
+        loopState.currentActionIndex = 1;
+        loopState.currentAction = loopState.getActionQueue()[1];
+        loopState.isProcessing = true;
+        tick(loopState);
+        const entered = loopState._manualActionEntered;
+        bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion', oldRegion: null, resync: true });
+        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._manualActionEntered).toBe(entered);
     });
 
     it('sets _queuePausedUntilReset on mismatched regionChanged', () => {
@@ -315,7 +327,7 @@ describe('Per-region manual mode (Manual checkbox)', () => {
             expectedNextRegion: 'nextRegion',
             manualRegion: true,
         }]);
-        expect(activated).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activated).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('parks even when the cursor is on the leaving regionMove itself', () => {
@@ -552,7 +564,7 @@ describe('Custom Queue — processFrame handling', () => {
             substrate: 'test_substrate',
             arrivalExitId: 'entrance',
             departureExitId: 'north',
-            actions: [{ type: 'move', dir: 'N' }, { type: 'move', dir: 'E' }],
+            actions: [{ actionType: 'move', actionId: 'N', substrate: 'maze', loops: 1 }, { actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }],
             manaAtEntry: 100, manaAtExit: 90, manaMin: 88,
             locationsChecked: [], itemsPickedUp: [],
             recordedAt: 7777,
@@ -570,8 +582,8 @@ describe('Custom Queue — processFrame handling', () => {
 
         expect(replayCalls).toHaveLength(1);
         expect(replayCalls[0].actions).toEqual([
-            { type: 'move', dir: 'N' },
-            { type: 'move', dir: 'E' },
+            { actionType: 'move', actionId: 'N', substrate: 'maze', loops: 1 },
+            { actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 },
         ]);
         expect(loopState._manualActionEntered).toBe(true);
         expect(loopState.isProcessing).toBe(false);
@@ -588,7 +600,7 @@ describe('Custom Queue — processFrame handling', () => {
             substrate: 'test_substrate',
             arrivalExitId: 'entrance',
             departureExitId: 'n',
-            actions: [{ type: 'wait' }],
+            actions: [{ actionType: 'wait', actionId: null, substrate: 'maze', loops: 1 }],
             manaAtEntry: 100, manaAtExit: 99, manaMin: 99,
             locationsChecked: [], itemsPickedUp: [],
             recordedAt: 9000,
@@ -645,7 +657,7 @@ describe('Custom Queue — processFrame handling', () => {
         saveQueue(rulesHash, {
             regionName: 'cqRegion', substrate: 'test_substrate',
             arrivalExitId: 'entrance', departureExitId: 'n',
-            actions: [{ type: 'wait' }],
+            actions: [{ actionType: 'wait', actionId: null, substrate: 'maze', loops: 1 }],
             manaAtEntry: 100, manaAtExit: 99, manaMin: 99,
             locationsChecked: [], itemsPickedUp: [],
             recordedAt: 5,
@@ -674,7 +686,7 @@ describe('Custom Queue — processFrame handling', () => {
         saveQueue(rulesHash, {
             regionName: 'cqRegion', substrate: 'test_substrate',
             arrivalExitId: 'entrance', departureExitId: 'n',
-            actions: [{ type: 'wait' }],
+            actions: [{ actionType: 'wait', actionId: null, substrate: 'maze', loops: 1 }],
             manaAtEntry: 100, manaAtExit: 99, manaMin: 99,
             locationsChecked: [], itemsPickedUp: [],
             recordedAt: 5,

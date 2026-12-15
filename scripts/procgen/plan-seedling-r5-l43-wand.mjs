@@ -4,7 +4,7 @@
  * CLEANEST SHUT-BEFORE CONTROL ON THE ARC.
  *
  * Region-atlas Phase 8, subtractive ladder rung R5, slice 23 step 2. Brief:
- * `NewDocs/plans/seedling-bot-r5-opus-kickoff.md` §37; the plan is §36.9's
+ * the R5 kickoff §37; the plan is §36.9's
  * (`r5Totem.L43_WAND_WINDOW`) and the tick table is §34.3's
  * (`r5Totem.L43_BOSS_WAKE.ticks`).
  *
@@ -69,20 +69,22 @@
  *
  * Usage:
  *   node scripts/procgen/plan-seedling-r5-l43-wand.mjs [--write]
+ *   node scripts/procgen/plan-seedling-r5-l43-wand.mjs --check   # the committed fixtures are byte-identical
  */
 
-import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { emitFixtures } from './producerFixtureBytes.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 const WRITE = process.argv.includes('--write');
+const CHECK = process.argv.includes('--check');
 
 const { createLevelRun } = await import(join(MODULE, 'levelRun.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
@@ -319,12 +321,10 @@ for (const k of checks) {
 if (bad > 0) throw new Error(`${bad} of ${checks.length} claims FAILED`);
 console.log(`\n✓ ${checks.length} claims`);
 
-if (WRITE) {
-    for (const t of [tape, control]) {
-        const path = join(MODULE, 'fixtures', 'tapes', `${t.name}.json`);
-        writeFileSync(path, serializeTape(t));
-        console.log(`   wrote ${path}`);
-    }
-} else {
+const outputs = [tape, control].map((t) => {
+    const path = join(MODULE, 'fixtures', 'tapes', `${t.name}.json`);
+    return { path, text: serializeTape(t) };
+});
+if (!emitFixtures(outputs, { write: WRITE, check: CHECK })) {
     console.log('\n(dry run — pass --write to emit the tapes, then record with --win)');
 }

@@ -60,7 +60,7 @@
  *   node scripts/procgen/plan-seedling-r9-l6-sword-dash-hit.mjs --check
  *
  * Then record (the game is the only oracle for a rect):
- *   node scripts/procgen/verify-seedling-bot-differential.mjs --win --record \
+ *   node scripts/procgen/check-seedling-bot-differential.mjs --win --record \
  *       --only=r9-l6-sword-dash-hit
  *
  * ⚠ AND THE EXPECTATION IS THE PLAYER'S, WHICH IS TRAP 564. A green
@@ -155,6 +155,11 @@ const CHAIN = [0, DASH_CHAIN.at[0]];
  * dash's surplus decays over `DASH_DISPLACEMENT.ticks`, its own animation is
  * `SLASH_ANIM_TICKS[SLASH_ANIM_DASH]`, and the knocked body needs a few ticks
  * to show which way it went.
+ * ⛓ SEEDLING HAMMER HK: that animation was five when this tape was sealed and is
+ * the game's four since fidelity DASHFLIP (`99fd021509`). The tail is padding, so
+ * the tape was RE-DERIVED one tick shorter (22 -> 21) and re-recorded on p4f (the
+ * new expectation is the old one minus its last tick), and the dash-rect
+ * `--mobiles` probe's claims hold on both tapes (hits [1], one body, alive).
  */
 const TAIL = DASH_DISPLACEMENT.ticks + SLASH_ANIM_TICKS[SLASH_ANIM_DASH] + SLASH_HIT_TICKS;
 
@@ -390,7 +395,10 @@ const description = '⛓⛓⛓ R9 SLICE 12c — THE SWORD DASH\'S RECT, DRIVEN A
 
 function tapeJson(obj) {
     const parsed = parseTape({ ...obj, description });
-    return `${JSON.stringify({ ...parsed, description, note: '' }, null, 4)}\n`;
+    // ⛓ the committed tape predates `parseTape`'s default `hold: false` (p4f's botHold);
+    // a false hold is the default, so it is omitted and the tape reproduces byte for byte.
+    const { hold, ...withoutHold } = parsed;
+    return `${JSON.stringify({ ...(hold ? parsed : withoutHold), description, note: '' }, null, 4)}\n`;
 }
 
 const path = join(TAPES, `${NAME}.json`);
