@@ -55,7 +55,10 @@ describe('⛓⛓⛓ the CORRIDOR BODY element and its table row (swim U3, D3)', 
         expect(CORRIDOR_BODY_REFUSALS).toEqual(ROCK_GATE_REFUSALS);
         expect(ELEMENT_TABLE.corridorbody.element).toBe(CORRIDOR_BODY);
         expect(ELEMENT_TABLE.corridorbody.needs).toEqual(['hasSword']);
-        expect(ELEMENT_NAMES.at(-1)).toBe('corridorbody');
+        /** ⛓ seedling gen A1 appended `ropegate` after it, and B2 `chestdoor`; no
+         *  head before them moved. */
+        expect(ELEMENT_NAMES.slice(-9)) // ⛓ + r2's burngate, r3's holdgate/weighgate, B1's chestloot, keygate, baitgate
+            .toEqual(['corridorbody', 'ropegate', 'chestdoor', 'burngate', 'holdgate', 'weighgate', 'chestloot', 'keygate', 'baitgate']);
     });
 
     it('⛔ is NOT a head `require` can force — measured SHORTENS — so `--require=hasSword` is unmoved', () => {
@@ -97,7 +100,8 @@ describe('the corridor body in a generated level', () => {
         const cert = out.summary.elements.certification;
         expect(cert.certified).toBe(true);
         // ⛓ hammer-phase A2 (`HAMMER_ESCAPE` on, ⚖ user 2026-10-07): 223 → 232 t (off, by the switch: 223)
-        expect(cert.ticks).toBe(232);
+        // ⛓ hammer-phase SFF (`STRIKE_ETA_FLOOR` on, ⚖ user 2026-10-23): 232 → 187 t (off, by the switch: 232)
+        expect(cert.ticks).toBe(187);
         expect(cert.strategies).toEqual(['kill', 'collect']);
         const goal = out.record.entities.find((e) => e.type === ROAMING_GOAL_CLASS);
         expect(goal).toBeTruthy();

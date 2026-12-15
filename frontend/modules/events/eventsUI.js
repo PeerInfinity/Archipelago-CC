@@ -1,4 +1,5 @@
 // import { getInitApi } from './index.js'; // REMOVED Import
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getModuleEventBus } from './index.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js'; // Corrected Import
 import commonUI from '../commonUI/index.js';
@@ -156,10 +157,9 @@ class EventsUI {
     this._createUI();
 
     // Defer loading data until the app signals it's ready
-    this.eventBus.subscribe(
-      'app:readyForUiDataLoad',
-      this.handleAppReady.bind(this)
-    );
+    // ⛓ late-panel-setup: replayed to a panel created after boot.
+    this.appReadyHandler = this.handleAppReady.bind(this);
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', this.appReadyHandler);
 
     this.unsubscribeModuleState = this.eventBus.subscribe(
       'module:stateChanged',

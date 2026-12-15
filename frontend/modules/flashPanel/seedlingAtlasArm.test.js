@@ -25,6 +25,7 @@ import {
     AP_ATLAS_MODULE_PATHS, loadSeedlingAtlas, loadSeedlingRandomizer, runSeedlingRandomizerLoad,
 } from './seedlingRandomizerWiring.js';
 import { SeedlingCheckBinding } from './seedlingCheckBinding.js';
+import { unservedAtlasWhy } from './seedlingRandomizerEligibility.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
@@ -125,7 +126,27 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         //   pocket, r6c8 the cells beyond the lanes below the breakable rocks).
         // ⛓ rules-l39: 259 -> 257 — L39 +1 (r25c9, the corridor south of the rope's run); L38 and L107 each merge their
         // static pulser's empty pocket (r12c5 / r2c5) into one region (-2 each, +1 each); L40 loses r36c37 (-1).
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(257);
+        // ⛓ rules-l55-waterfall: 257 -> 259 — all-water L52 is floored by its entry gate and splits into its three pools.
+        // ⛓ tile-primitives-pixelmask-l86: 259 -> 261 — L0's house door (r6c5) and L93's door into L98 (r5c7) are their own
+        //   sub-regions, a building's footprint being its Pixelmask.
+        // ⛓ rules-l112-owl-rocklock: 261 -> 262 — L112 splits at its rock (r0c7 the L113 landing, r2c2 the arena).
+        // ⛓ tile-rules-automation-r-a5: 262 -> 264 — L40 splits at its wand locks (r4c4 out of r0c53; the body r26c13).
+        // ⛓ rules-no-hit-directional: 264 -> 266 — L22 and L25 each split at their directional no-hit gate (the wallflyer
+        //   band: r0c6 / r8c0, r2c7 / r3c2; ⚖ the user 2026-11-11, a per-room table for now).
+        // ⛓ rules-lavatrap-neck: 266 -> 274 — rule T splits L77 (level_77 -> r2c0 + r12c6 + r15c6) and L78 (+ r1c10, r3c1, r3c9, r4c4, r5c6, r6c9), at its lava-trap
+        //   discs that seal a route.
+        // ⛓ rules-k-pursuit-resume: 274 -> 306 — rule K + (b) (a lavarunner that outruns the player gates its leash cut at its kill-lock arm) splits L72 (+9 sub-regions), L74 (+4), L75 (+9) and re-cuts L73 (+3), L78 (+4), L80 (+3), L99 (+3); -3 for the three whole-level regions L72/L74/L75 that split.
+        // ⛓ rules-k-exempt-fix: 306 -> 314 — rule K charges the step off an exempt cell into a leash, splitting the doorways
+        //   off: L72 +2 (r16c0, r2c10), L73 +3 (r1c6, r2c3, r2c5), L74 +1 (r8c1), L75 +1 (r2c5), L77 +1 (r18c6).
+        // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 314 -> 313.
+        // ⛓ rules-ap-chest-solid: 306 -> 307 — the AP chest is a one-sided Solid: L11 and L38 split in two (+2), L25 gains its
+        //   chest sub-region r7c6 (+1), L63's r5c14 and L80's r8c1 (the chests' own one-tile sub-regions) go (-2).
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313 -> 314, the same chest delta (+1) on main's count.
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314 -> 313 — L61 +2 (r5c10, r6c12), L71 +1
+        //   (r6c16), L75 -4 (its in-arc r8c4 / r8c6 / r10c4 / r10c6 dissolve).
+        // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 312 -> 319 — L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98 level_98 -> r2c4 + r3c3.
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(319);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });
@@ -220,8 +241,11 @@ describe('loadSeedlingRandomizer hands the four pipeline real-room worlds to the
         const rules = rulesOf('seedling_atlas');
         rules.region_atlas['1'].atlas_id = 'seedling-nowhere';
         const { r } = await load(rules);
-        expect(r).toMatchObject({ verdict: 'ineligible', arm: RANDOMIZER_ARMS.ATLAS, checkBinding: null });
-        expect(r.why).toMatch(/^atlas: the atlas index lists no atlas "seedling-nowhere"/);
+        // ⛓ slice G — refused by the eligibility guard (check `atlas`), BEFORE the atlas arm is chosen: a custom
+        // set, not a world of the original rooms. (`loadSeedlingAtlas`'s own index refusal stays, for a direct call.)
+        expect(r).toMatchObject({ verdict: 'ineligible', checkBinding: null, delivery: null });
+        expect(r.eligibility).toMatchObject({ arm: null, failed: 'atlas' });
+        expect(r.why).toBe(`atlas: ${unservedAtlasWhy('seedling-nowhere')}`);
     });
 
     it('loadSeedlingAtlas refuses a verdict that does not name its arm, and a blank slot', async () => {

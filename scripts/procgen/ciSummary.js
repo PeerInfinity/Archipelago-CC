@@ -45,7 +45,35 @@ export const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 export function runById(id) {
     const r = JSON.parse(ghApi(`repos/${CI_REPO}/actions/runs/${id}`));
     return { databaseId: r.id, headSha: r.head_sha, status: r.status,
-        conclusion: r.conclusion, createdAt: r.created_at };
+        conclusion: r.conclusion, createdAt: r.created_at, event: r.event,
+        headBranch: r.head_branch };
+}
+
+/** ⛓ The suite reader's exit code for "this run carries no such answer". */
+export const EXIT_NO_ANSWER = 4;
+
+/**
+ * ⛓ js-tool-fixes-d2-summary — **A NAMED RUN WHOSE SUITE WAS SKIPPED.** `--run=`
+ * may name a run whose whole `JavaScript Unit Tests` family was skipped: a
+ * `train_only` dispatch, or a main push the same-SHA guard found already green.
+ * Such a run carries no suite numbers, so the reader refuses BY NAME (exit 4)
+ * and points at the by-SHA reader, which passes such runs over (`pickSuiteRun`).
+ * Before this, the split arm read `suite.slow` (null) and crashed.
+ * Pure. `null` when the suite was not skipped.
+ *
+ * @param {object} run  `runById`'s shape (event, headBranch may be absent)
+ * @param {{skipped: boolean}} suite  `suiteJobs`' answer for that run
+ * @returns {{exit: number, message: string}|null}
+ */
+export function skippedSuiteRefusal(run, suite) {
+    if (!suite?.skipped) return null;
+    const where = [run.event ?? 'unknown event', run.headBranch ? `on ${run.headBranch}` : null]
+        .filter(Boolean).join(' ');
+    return { exit: EXIT_NO_ANSWER,
+        message: `run ${run.databaseId} (${where}, ${run.conclusion ?? run.status}): its JavaScript `
+            + 'Unit Tests jobs were SKIPPED (a train_only dispatch, or a main push the same-SHA '
+            + 'guard found already green), so it carries no suite numbers; the suite answer at '
+            + `this SHA: node scripts/procgen/ci-vitest-summary.mjs ${run.headSha}` };
 }
 
 /**
@@ -124,9 +152,9 @@ export function pickSuiteRun(runs, jobsOf) {
         const guard = jobs.find((j) => GUARD_JOB.test(j.name ?? ''));
         const undecided = guardedPush(run) && (suite.layout === 'none' || suite.pending.length > 0)
             && guard?.status !== 'completed';
-        if (undecided && runs.slice(i + 1).some((r) => r.conclusion === 'success')) {
+        if (undecided && runs.slice(i + 1).some((r) => r.conclusion === 'success' && suitePassed(jobsOf(r)))) {
             passedOver.push({ run, why: 'its guard has not decided, and an older run at this '
-                + 'SHA already succeeded — which is what the guard will find' });
+                + 'SHA already passed its suite — which is what the guard will find' });
             continue;
         }
         return { run, passedOver };
@@ -210,15 +238,37 @@ export function pickVitestJob(jobs) {
  * ⛓ A run of the OLD layout (one job, both summaries) is `single`, so a SHA from
  * before the split still reads.
  *
+ * ⚖ the maintainer 2026-12-13 ("Maybe 4"): the slow tier is a matrix too,
+ * `JavaScript Unit Tests (slow Vitest shard k/N)` (`slowShards`), owed k by k
+ * exactly as the default shards are. A run from before that has the ONE
+ * `slow Vitest` job (`slow`), and still reads: whichever form is present is owed.
+ *
  * @returns {{layout: 'none'|'single'|'split', skipped: boolean, family: object[],
- *   shards: {k:number, n:number, job:object}[], slow: object|null, single: object|null,
+ *   shards: {k:number, n:number, job:object}[], slow: object|null,
+ *   slowShards: {k:number, n:number, job:object}[], single: object|null,
  *   missing: string[], pending: object[]}}
  */
 export const SUITE_SHARD_JOB = /^JavaScript Unit Tests \(Vitest shard (\d+)\/(\d+)\)$/;
 export const SUITE_SLOW_JOB = /^JavaScript Unit Tests \(slow Vitest\)$/;
+export const SUITE_SLOW_SHARD_JOB = /^JavaScript Unit Tests \(slow Vitest shard (\d+)\/(\d+)\)$/;
+
+/** Every k/N of one matrix owed: absent, skipped, or with a disagreeing N → named in `missing`. */
+function oweEveryShard(shards, label, missing) {
+    const n = Math.max(0, ...shards.map((s) => s.n));
+    for (let k = 1; k <= n; k++) {
+        const s = shards.find((x) => x.k === k && x.n === n);
+        if (!s) missing.push(`JavaScript Unit Tests (${label} ${k}/${n})`);
+        else if (s.job.conclusion === 'skipped') missing.push(`${s.job.name} (skipped)`);
+    }
+    for (const s of shards.filter((x) => x.n !== n)) {
+        missing.push(`${s.job.name} — disagrees with the other shards' count ${n}`);
+    }
+    return n;
+}
+
 export function suiteJobs(jobs) {
     const family = (jobs ?? []).filter((j) => VITEST_JOB.test(j.name ?? ''));
-    const out = { layout: 'none', skipped: false, family, shards: [], slow: null, single: null,
+    const out = { layout: 'none', skipped: false, family, shards: [], slow: null, slowShards: [], single: null,
         missing: [], pending: family.filter((j) => j.status !== 'completed') };
     if (!family.length) return out;
     /** ⛓ Rule 1 skips the whole family together — and a skipped MATRIX job is
@@ -230,28 +280,89 @@ export function suiteJobs(jobs) {
     }
     for (const job of family) {
         const m = SUITE_SHARD_JOB.exec(job.name);
+        const ms = SUITE_SLOW_SHARD_JOB.exec(job.name);
         if (m) out.shards.push({ k: Number(m[1]), n: Number(m[2]), job });
+        else if (ms) out.slowShards.push({ k: Number(ms[1]), n: Number(ms[2]), job });
         else if (SUITE_SLOW_JOB.test(job.name)) out.slow = job;
     }
-    if (!out.shards.length && !out.slow) {
+    if (!out.shards.length && !out.slow && !out.slowShards.length) {
         out.layout = 'single';
         out.single = family[0];
         return out;
     }
     out.layout = 'split';
     out.shards.sort((a, b) => a.k - b.k);
-    const n = Math.max(0, ...out.shards.map((s) => s.n));
-    if (!n) out.missing.push('JavaScript Unit Tests (Vitest shard ?/?) — no shard job at all');
-    for (let k = 1; k <= n; k++) {
-        const s = out.shards.find((x) => x.k === k && x.n === n);
-        if (!s) out.missing.push(`JavaScript Unit Tests (Vitest shard ${k}/${n})`);
-        else if (s.job.conclusion === 'skipped') out.missing.push(`${s.job.name} (skipped)`);
+    out.slowShards.sort((a, b) => a.k - b.k);
+    if (!oweEveryShard(out.shards, 'Vitest shard', out.missing)) {
+        out.missing.push('JavaScript Unit Tests (Vitest shard ?/?) — no shard job at all');
     }
-    for (const s of out.shards.filter((x) => x.n !== n)) {
-        out.missing.push(`${s.job.name} — disagrees with the other shards' count ${n}`);
-    }
-    if (!out.slow) out.missing.push('JavaScript Unit Tests (slow Vitest)');
+    if (out.slowShards.length) {
+        oweEveryShard(out.slowShards, 'slow Vitest shard', out.missing);
+        if (out.slow) out.missing.push(`${out.slow.name} — beside slow shards: one run has both slow layouts`);
+    } else if (!out.slow) out.missing.push('JavaScript Unit Tests (slow Vitest)');
     else if (out.slow.conclusion === 'skipped') out.missing.push(`${out.slow.name} (skipped)`);
+    return out;
+}
+
+/**
+ * ⛓ Did this run's suite actually RUN and PASS? A run can conclude `success` with
+ * its suite skipped: a main push the guard skipped, or a `train_only` dispatch.
+ */
+export function suitePassed(jobs) {
+    const s = suiteJobs(jobs);
+    if (s.layout === 'none' || s.skipped || s.missing.length || s.pending.length) return false;
+    if (s.layout === 'single') return s.single.conclusion === 'success';
+    const slowPassed = s.slowShards.length
+        ? s.slowShards.every((x) => x.job.conclusion === 'success')
+        : s.slow?.conclusion === 'success';
+    return slowPassed && s.shards.every((x) => x.job.conclusion === 'success');
+}
+
+/**
+ * ⚖ Robert 2026-11-08 — the train tier is a matrix of `Train-tier Vitest (shard k/N)`.
+ * ⛔ Not VITEST_JOB's family. A skipped matrix is listed once under its UNEXPANDED
+ * name, which this pattern does not match, so a skipped tier reads as not passed.
+ */
+export const TRAIN_SHARD_JOB = /^Train-tier Vitest \(shard (\d+)\/(\d+)\)$/;
+
+/** Every shard k/N present and `success`; N is read off the job names. */
+export function trainTierPassed(jobs) {
+    const shards = (jobs ?? []).flatMap((job) => {
+        const m = TRAIN_SHARD_JOB.exec(job.name ?? '');
+        return m ? [{ k: Number(m[1]), n: Number(m[2]), job }] : [];
+    });
+    if (!shards.length || shards.some((s) => s.n !== shards[0].n)) return false;
+    for (let k = 1; k <= shards[0].n; k++) {
+        if (shards.find((s) => s.k === k)?.job.conclusion !== 'success') return false;
+    }
+    return true;
+}
+
+/**
+ * The `Same SHA already green?` verdict. Pure.
+ *
+ * ⛔ `green` (skip the suite and the gates) needs a run whose conclusion is success
+ * AND whose suite jobs ran and passed: a train-only success never counts. `trainGreen`
+ * (skip the train tier too) is asked only once `green` holds, and any successful run
+ * passing every shard answers it, so a green push beside a train-only dispatch does.
+ *
+ * @param {object[]} runs  every run at the SHA, as `runsAtSha` maps them
+ * @param {(run: object) => object[]} jobsOf
+ * @param {{runId?: number|string}} [opts]  the asking run, never its own evidence
+ * @returns {{green: boolean, trainGreen: boolean, suiteRun: object|null,
+ *   trainRun: object|null, passedOver: {run: object, why: string}[]}}
+ */
+export function decideAlreadyGreen(runs, jobsOf, { runId } = {}) {
+    const out = { green: false, trainGreen: false, suiteRun: null, trainRun: null, passedOver: [] };
+    const successes = runs.filter((r) => r.conclusion === 'success' && String(r.databaseId) !== String(runId));
+    for (const run of successes) {
+        if (suitePassed(jobsOf(run))) { out.suiteRun = run; break; }
+        out.passedOver.push({ run, why: 'it concluded success, but its suite jobs did not all run and pass' });
+    }
+    if (!out.suiteRun) return out;
+    out.green = true;
+    out.trainRun = successes.find((r) => trainTierPassed(jobsOf(r))) ?? null;
+    out.trainGreen = out.trainRun !== null;
     return out;
 }
 

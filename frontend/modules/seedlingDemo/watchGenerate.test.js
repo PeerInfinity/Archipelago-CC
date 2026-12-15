@@ -58,16 +58,21 @@ const json = (v) => JSON.stringify(v);
 describe('the biome map — ONE map, two readers', () => {
     it('holds exactly the biomes the arc ships, by identity — S1 added `post-shield`, swim S1 `post-swim`, swim T2 `post-feather`', () => {
         expect(BIOME_NAMES).toEqual(['pre-sword', 'post-sword', 'post-shield', 'post-swim',
-            'post-feather']);
+            'post-feather', 'post-fire', 'post-spear', 'post-dark-suit', 'endgame',
+            'caldera', 'frozen-forge', 'flooded-ruins']);
         expect(paletteFor('pre-sword')).toBe(PRE_SWORD_PALETTE);
         expect(paletteFor('post-sword')).toBe(POST_SWORD_PALETTE);
         expect(paletteFor('post-shield').items).toEqual({ hasSword: true, hasShield: true });
         // ⛓ its roster IS post-sword's, by reference — no second list to keep in step
         expect(paletteFor('post-shield').templates).toBe(POST_SWORD_PALETTE.templates);
-        expect(paletteFor('post-swim').items).toEqual({ hasSword: true, hasShield: true, canSwim: true });
+        // ⛓ seedling-gen-post-swim-fix: + torch, fire, wand (the census's boot before D5).
+        expect(paletteFor('post-swim').items).toEqual({
+            hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true,
+        });
         expect(paletteFor('post-swim').templates).toBe(POST_SWORD_PALETTE.templates);
-        expect(paletteFor('post-feather').items)
-            .toEqual({ hasSword: true, hasShield: true, canSwim: true, hasFeather: true });
+        expect(paletteFor('post-feather').items).toEqual({
+            hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true, hasFeather: true,
+        });
         expect(paletteFor('post-feather').templates).toBe(POST_SWORD_PALETTE.templates);
     });
 
@@ -87,7 +92,7 @@ describe('the biome map — ONE map, two readers', () => {
      */
     it('refuses an unknown biome BY NAME rather than falling through', () => {
         expect(() => paletteFor('post-dark-shield'))
-            .toThrow(/not one of \[pre-sword, post-sword, post-shield, post-swim, post-feather\]/);
+            .toThrow(/not one of \[pre-sword, post-sword, post-shield, post-swim, post-feather, post-fire, post-spear, post-dark-suit, endgame, caldera, frozen-forge, flooded-ruins\]/);
         expect(() => paletteFor(undefined)).toThrow(/watchGenerate: biome/);
     });
 

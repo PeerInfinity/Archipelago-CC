@@ -33,6 +33,7 @@
 
 import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
 import { ENTITY_COLLIDERS } from './seedlingEntityColliders.js';
+import { SEEDLING_PIXEL_MASKS } from '../seedlingDemo/seedlingPixelMasks.js';
 import { blockHolderVerdict, selfHoldTiles } from './seedlingBlockPaths.js';
 
 // --- condition algebra -------------------------------------------------------
@@ -253,6 +254,15 @@ export const TILE_TYPE_SEMANTICS = Object.freeze({
     },
 });
 
+/**
+ * ⛓ BLOCK SINKS (session tile-primitives-sphere-order-1, ⚖ 2026-10-25 "Sink from grid terrain") — the tile types a
+ * pushed block is DESTROYED on: water, lava, pit (`PushableBlock.as:81`, `PushableBlockFire.as:43`: `myTile.t == 1 ||
+ * myTile.t == 17 || myTile.t == 6` → `destroy = true`). Water and lava are type "Tile", not "Solid" (`Tile.as` `types`),
+ * so the block slides onto them. `BLOCK_SINK_LABELS` are those types' analysis-grid labels, the form the grid carries.
+ */
+export const BLOCK_SINK_TILE_TYPES = Object.freeze([TILE_TYPE_IDS.water, TILE_TYPE_IDS.lava, TILE_TYPE_IDS.pit]);
+export const BLOCK_SINK_LABELS = Object.freeze(BLOCK_SINK_TILE_TYPES.map((t) => TILE_TYPE_SEMANTICS[t].label));
+
 /** The tile type a tileset column places, or null for an unmapped column. */
 export function tileTypeForColumn(column) {
     return TILE_COLUMN_TO_TYPE[column] ?? null;
@@ -297,6 +307,9 @@ export function tileSemantics(t) {
 // tags share one class and get different rules.
 
 const G = (condition, extra = {}) => ({ kind: 'gated', condition, ...extra });
+/** A `pixelMaskFootprints` tile the mask covers in PART: the reason its `manual` claim carries. */
+const PARTIAL_MASK_REASON = 'per-pixel collision mask (Scenery/Building.as:22) covers this tile in part, and a tile grid '
+    + 'cannot hold the remainder — the physics model decides the crossing';
 const M = (reason, extra = {}) => ({ kind: 'manual', reason, ...extra });
 
 /**
@@ -341,8 +354,18 @@ const TRANSCRIBED_ENTITY_SEMANTICS = Object.freeze({
     // ShieldLock (Puzzlements/ShieldLock.as:33). shieldType 0 wants the plain
     // Shield, 1 the Dark Shield. Note the Ogmo tags are the other way round from
     // the class default: `shieldlock` is type 1 (Game.as:2145).
-    shieldlocknorm: G(flag('hasShield'), { class: 'ShieldLock', variant: { shieldType: 0 } }),
-    shieldlock: G(flag('hasDarkShield'), { class: 'ShieldLock', variant: { shieldType: 1 } }),
+    // ⛓ RULES sided-openers — ONE-SIDED AND LATCHING, like the BossLock below:
+    // - `probe: 'W'`: `update()` asks `collide("Player", x - 1, y)` (ShieldLock.as:32),
+    //   the lock's box moved one pixel WEST, so only a player touching its WEST face
+    //   opens it (the rows `seedlingBossLockCensus.LOCK_PROBE_SIDES` already read);
+    // - `persistAttr: 'tag'`: the constructor hands `Lock` `tSet = -2` (ShieldLock.as:26),
+    //   `activate` never resets (`Activators.as` holds `_active`), `Lock.turnOff()` writes
+    //   `setPersistence(tag, false)` (Lock.as:96) and `Lock.check()` removes it on every
+    //   later entry when `tag >= 0 && tSet < 0` (Lock.as:42).
+    // Before this slice the two rows were two-way `gated`: a far side the game cannot
+    // open it from crossed it on the Shield alone.
+    shieldlocknorm: G(flag('hasShield'), { class: 'ShieldLock', variant: { shieldType: 0 }, probe: 'W', persistAttr: 'tag' }),
+    shieldlock: G(flag('hasDarkShield'), { class: 'ShieldLock', variant: { shieldType: 1 }, probe: 'W', persistAttr: 'tag' }),
 
     // BossLock (Puzzlements/BossLock.as:17,34,63): `normType = "Solid"` until
     // `Player.hasKey(keyType)`. The key index is a per-placement attribute
@@ -391,7 +414,10 @@ const TRANSCRIBED_ENTITY_SEMANTICS = Object.freeze({
     rocklock: M('rock-placement puzzle (RockLock extends Lock)', { class: 'RockLock' }),
     cover: M('Cover clears while something (a Chest) sits under it, and resets otherwise', { class: 'Cover' }),
     pushableblock: M('plain pushable block — solid, moved by walking into it; passability depends on push geometry', { class: 'PushableBlock' }),
-    chest: M('Chest is solid until opened (no item requirement, but an interaction)', { class: 'Chest' }),
+    // ⛓ rules-ap-chest-solid — `persistAttr: 'tag'`: an opened chest STAYS open on every later visit — `open()` clears its
+    // slot (`Chest.as:89`; `Pickups/APChest.as:92`) and `check()` removes it on a later entry while `tag >= 0`
+    // (`Chest.as:41-43`; `APChest.as:66-68`). Read only where a row also gives the cell `enter` gates.
+    chest: M('Chest is solid until opened (no item requirement, but an interaction)', { class: 'Chest', persistAttr: 'tag' }),
     fallrock: M('FallRock drops on a trigger and is solid where it lands', { class: 'FallRock' }),
     fallrocklarge: M('FallRockLarge drops on a trigger and is solid where it lands', { class: 'FallRockLarge', size: [2, 2] }),
     moonrock: M('Moonrock is solid until its puzzle clears', { class: 'Moonrock', size: [3, 3] }),
@@ -453,6 +479,10 @@ const TRANSCRIBED_ENTITY_SEMANTICS = Object.freeze({
     // invented wall. `size` is the sprite rectangle: it CONTAINS the mask's
     // bounding box (the model's), so every tile the mask can block is one the
     // model is asked about — see ENTITY_SEMANTICS below.
+    // ⛓ PIXELMASK FOOTPRINTS: a grid built with `pixelMaskFootprints` takes the
+    // outline from the mask itself (`entityMaskTiles`), and a building is `manual`
+    // only on the tiles its mask covers in part (`PARTIAL_MASK_REASON`); the
+    // reason below is the sprite-rect grid's, still true there.
     building: M('per-pixel collision mask (Scenery/Building.as:22) is not transcribed — its outline has to be authored by hand', { class: 'Building', size: [4, 4], pixelMask: true }),
     building1: M('per-pixel collision mask (Scenery/Building.as:22) is not transcribed — its outline has to be authored by hand', { class: 'Building', size: [3, 3], pixelMask: true, variant: { buildingType: 1 } }),
     building2: M('per-pixel collision mask (Scenery/Building.as:22) is not transcribed — its outline has to be authored by hand', { class: 'Building', size: [4, 4], pixelMask: true, variant: { buildingType: 2 } }),
@@ -582,20 +612,22 @@ export function entitySemantics(entity) {
     if (tag === undefined || isLevelPropertyTag(tag)) return null;
     const base = ENTITY_SEMANTICS[tag];
     if (!base) return null;
+    // ⛓ RULES sided-openers — `persists` is read for EVERY row that names a `persistAttr` (the ShieldLock's
+    // condition is a class constant, not a per-placement attribute; it used to be read only beside one).
+    const withPersists = (row) => {
+        if (!base.persistAttr) return row;
+        const t = Number(entity.attrs?.[base.persistAttr]);
+        return { ...row, persists: Number.isInteger(t) && t >= 0 };
+    };
     if (base.conditionFromAttr) {
         const raw = entity.attrs?.[base.conditionFromAttr];
         const index = Number(raw);
         if (!Number.isInteger(index)) {
             return { ...base, kind: 'manual', reason: `${base.class}: ${base.conditionFromAttr}="${raw}" is not an integer key index` };
         }
-        const resolved = { ...base, condition: key(index) };
-        if (base.persistAttr) {
-            const tag = Number(entity.attrs?.[base.persistAttr]);
-            resolved.persists = Number.isInteger(tag) && tag >= 0;
-        }
-        return resolved;
+        return withPersists({ ...base, condition: key(index) });
     }
-    return base;
+    return withPersists(base);
 }
 
 /**
@@ -670,6 +702,65 @@ export function entitySealedTiles(entity, semantics) {
         }
     }
     return tiles;
+}
+
+/**
+ * The tiles one entity CLAIMS on a region grid, each with the semantics it claims there — the one place
+ * `buildSeedlingRegionGrid` and the census (`census-seedling-offgrid-blockers.mjs`) both read, so the grid's
+ * seal and the census's question are the same tiles.
+ *
+ * With `pixelMaskFootprints`, a Building (`pixelMask: true`) and every entity that SEALS (any kind but
+ * `manual`) whose model collider is a pixel mask claim by the MASK (`entityMaskTiles`, the same
+ * `seedlingEntityColliders` row the model collides with) instead of its bounding rect, each tile getting what
+ * the entity's own law gives a tile its body covers whole or in part:
+ *   - a Building: a fully opaque tile is a wall, a partly covered one stays `manual` (`PARTIAL_MASK_REASON`) —
+ *     the 3-way law, ⚖ 2026-10-25;
+ *   - a sealing entity (a pixel-mask wall: snowhill, opentree): a fully opaque tile is sealed as the entity's
+ *     kind, a partly covered one is walkable — the rounding law `entitySealedTiles` applies to a rect.
+ * A clear tile is never claimed. A `manual` set piece (TreeLarge, the TentacleBeast) keeps its rect: it seals
+ * nothing, and its rect is where the model is asked. ⛓ RULES collider-mismatch: this used to be the Buildings
+ * only, so a pixel-mask wall sealed its mask's bounding rect, and the notch the game lets the player into (L47's
+ * door, the open trees' doorways) was a wall (`probe-seedling-collider-cells.mjs`).
+ */
+export function entityClaims(entity, semantics, { pixelMaskFootprints = false } = {}) {
+    const byMask = pixelMaskFootprints && (semantics.pixelMask || semantics.kind !== 'manual');
+    const masked = byMask ? entityMaskTiles(entity) : null;
+    if (!masked) return entitySealedTiles(entity, semantics).map((tile) => ({ tile, semantics }));
+    const manual = semantics.kind === 'manual';
+    return masked.filter(({ cover }) => cover === 'full' || (cover === 'partial' && manual)).map(({ tile, cover }) => ({
+        tile,
+        semantics: !manual ? semantics : (cover === 'full' ? { ...semantics, kind: 'wall' } : { ...semantics, reason: PARTIAL_MASK_REASON }),
+    }));
+}
+
+/**
+ * ⛓ PIXELMASK FOOTPRINTS (session tile-primitives-pixelmask-l86) — the tiles a
+ * pixel-mask entity's BITMAP touches, each with its coverage: `'full'` (every
+ * pixel opaque), `'none'` (not one) or `'partial'`. The bitmap is the model's
+ * (`seedlingPixelMasks.js`, named per tag by `seedlingEntityColliders.js`),
+ * placed at the collider's offset from the Ogmo x/y. Null for a tag with no
+ * bitmap. `buildSeedlingRegionGrid`'s `pixelMaskFootprints` reads it.
+ */
+export function entityMaskTiles(entity) {
+    const box = ENTITY_COLLIDERS[entity.type];
+    const mask = box?.mask ? SEEDLING_PIXEL_MASKS[box.mask] : null;
+    if (!mask) return null;
+    const T = SEEDLING_TILE_SIZE;
+    const mx = entity.x + box.left;
+    const my = entity.y + box.top;
+    const out = [];
+    for (let ty = Math.floor(my / T); ty * T < my + mask.h; ty += 1) {
+        for (let tx = Math.floor(mx / T); tx * T < mx + mask.w; tx += 1) {
+            let n = 0;
+            for (let py = ty * T; py < (ty + 1) * T; py += 1) {
+                const row = mask.rows[py - my];
+                if (row === undefined) continue;
+                for (let px = tx * T; px < (tx + 1) * T; px += 1) if (row[px - mx] === '#') n += 1;
+            }
+            out.push({ tile: [tx, ty], cover: n === T * T ? 'full' : (n === 0 ? 'none' : 'partial') });
+        }
+    }
+    return out;
 }
 
 /** The player's collision box, from the physics model (playerPhysicsV2). */
@@ -942,6 +1033,16 @@ export { DIRECTIONS as SEEDLING_DIRECTIONS };
  *   to keep what the tables say. Both see the BASE ruling, so an overlay can
  *   refine rather than restate, and omitting both reproduces the previous
  *   behaviour byte for byte.
+ *   `pixelMaskFootprints` (⛓ PIXELMASK FOOTPRINTS, ⚖ 2026-10-25 "3-way by coverage",
+ *   "Playthrough only") — a Building (`pixelMask: true`), and since RULES
+ *   collider-mismatch every pixel-mask wall, claims its MASK, tile by tile
+ *   (`entityClaims`), instead of its rect: for a Building a fully opaque tile is
+ *   a wall, a partly covered one stays `manual` (the physics model decides the
+ *   crossing), a clear one is not claimed; a pixel-mask wall keeps the rounding
+ *   law over its mask. L0's building1 is a 48x40 sprite over a
+ *   48x32 mask, and the free row under it is where L86 lands the player. Omitted,
+ *   nothing changes: only the playthrough generator passes it, so the starter atlas
+ *   and its presets keep the sprite rect.
  *   `cellCharges` (RULES rope-events) — `{tile, condition, open}` rows the caller
  *   charges on cells (a silenced trap's lane costs its rope's event): an open
  *   cell becomes gated material; omitted, nothing changes.
@@ -995,12 +1096,12 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
             continue;
         }
         if (semantics.kind === 'open') continue;
-        for (const [tx, ty] of entitySealedTiles(entity, semantics)) {
-            claim(tx - bounds.x, ty - bounds.y, semantics, `entity ${entity.type}`);
+        for (const { tile: [tx, ty], semantics: ruled } of entityClaims(entity, semantics, options)) {
+            claim(tx - bounds.x, ty - bounds.y, ruled, `entity ${entity.type}`);
         }
         if (semantics.opensFrom) {
             reclosing.push({
-                tiles: entitySealedTiles(entity, semantics), opensFrom: semantics.opensFrom, heldBy: semantics.heldBy ?? null,
+                tiles: entityClaims(entity, semantics, options).map((c) => c.tile), opensFrom: semantics.opensFrom, heldBy: semantics.heldBy ?? null,
             });
         }
         for (const [tx, ty] of entityStrandedTiles(entity, semantics)) {
@@ -1027,6 +1128,10 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
     const STEP_FROM = { S: 'N', N: 'S', E: 'W', W: 'E' };
     const cells = new Array(width * height);
     const sinks = [];
+    // ⛓ rules-ap-chest-solid — the cells a `pocketReentry` probe walls (index -> its walled entry dirs), and the cells some
+    // OTHER claim gave `enter` gates to (those are never re-opened below).
+    const pocketWalled = new Map();
+    const otherEnter = new Set();
     for (let i = 0; i < cells.length; i += 1) {
         const cell = { kind: 'open', conditions: [], faces: {}, dirs: {}, manual: [], labels: [] };
         const x = i % width;
@@ -1043,12 +1148,18 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
             const enterOf = directionalLocks && semantics.probe
                 ? Object.fromEntries(['N', 'E', 'S', 'W'].filter((d) => d !== STEP_FROM[semantics.probe]).map((d) => [d, null]))
                 : null;
+            if (enterOf && semantics.pocketReentry) pocketWalled.set(i, { dirs: Object.keys(enterOf), persists: Boolean(semantics.persists) });
+            else if (enterOf || semantics.enter) otherEnter.add(i);
+            // ⛓ RULES rules-fire-breaks-rocks — a row may also carry its own condition-valued `enter` gates (a rock's
+            // flame is credited only from a side with a stance: `seedlingPlaythroughOverlay.rockFireRuling`).
             for (const key of ['faces', 'dirs', 'enter']) {
-                const gates = key === 'enter' ? enterOf : semantics[key];
+                const gates = key === 'enter' ? (enterOf ?? semantics.enter ?? null) : semantics[key];
                 if (!gates) continue;
                 if (key === 'enter') {
                     cell.enter ??= {};
-                    if (semantics.persists) cell.latch = true;
+                    // ⛓ rules-ap-chest-solid: a `pocketReentry` row latches only where the pass below leaves a walled side
+                    // that holds a landing (no uniform latch).
+                    if (semantics.persists && !semantics.pocketReentry) cell.latch = true;
                 }
                 for (const [dir, cond] of Object.entries(gates)) {
                     if (cell[key][dir] === null) continue;
@@ -1086,6 +1197,7 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
     // free enters freely, one it reaches only through gates enters on Or over
     // those condition sets, and one it never reaches is walled. Leaving is
     // free: whoever came in held it open from the button side.
+    const lockVerdicts = [];
     if (directionalLocks) {
         const { arrivalTiles = null } = options;
         const arrivals = new Set((arrivalTiles ?? []).map(([tx, ty]) => (ty - bounds.y) * width + (tx - bounds.x)));
@@ -1101,6 +1213,8 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
                 if (inside(tx - bounds.x, ty - bounds.y)) groupOfCell.set((ty - bounds.y) * width + (tx - bounds.x), JSON.stringify(opensFrom));
             }
         }
+        // ⛓ tile-mechanisms-m3 — each re-closing lock's verdict, for the reader that may hand-price ONLY a lock the block
+        // paths cannot decide (`make-seedling-playthrough-maze.mjs` `puzzleLocksFor`). Not read by the analyzer.
         for (const { tiles, opensFrom, heldBy } of reclosing) {
             const lockCells = new Set(tiles.filter(([tx, ty]) => inside(tx - bounds.x, ty - bounds.y))
                 .map(([tx, ty]) => (ty - bounds.y) * width + (tx - bounds.x)));
@@ -1117,6 +1231,7 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
                 tileTypes: tileTypeAt,
                 keyOf: conditionKey,
             }) : null;
+            lockVerdicts.push({ tiles, decided: Boolean(verdict?.decided), why: verdict ? verdict.why : 'no-holder-census' });
             const selfHold = selfHoldTiles(opensFrom.map(([tx, ty]) => [tx - bounds.x, ty - bounds.y]), lockCells, width);
             const standable = (i) => !lockCells.has(i) && !['wall', 'sink', 'manual'].includes(cells[i].kind);
             const byKey = new Map();
@@ -1254,6 +1369,69 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
         }
     }
 
+    // ⛓⛓ rules-ap-chest-solid — **A ONE-SIDED SOLID NOBODY CAN BE BEHIND EXCEPT THROUGH IT.** A `pocketReentry` probe (the
+    // AP chest: `Pickups/APChest.as:75` opens it only from the line under it, `:89` makes it a passage, and no latch event is
+    // minted for it) walls every entry but the probe side's. A walled entry is let back in for free when its side holds
+    // none of the level's `arrivalTiles` — the area a step can stand on from that neighbour (gates and all, never through
+    // this cell) reaches no landing — because then whoever stands there came in through this cell, which they could only
+    // do by opening it from the probe side: it is open behind them (`check()` removes an opened one on a later entry). The
+    // re-closing locks' far-side rule above, for a lock that never re-closes. Without `arrivalTiles` every side is assumed
+    // to have another way in, and stays walled. A cell another claim gave `enter` gates to is left as it is.
+    // ⛓⛓ rules-ap-chest-solid (⚖ Robert 2026-11-22 "Make it exact") — **AND A SIDE THAT HOLDS A LANDING IS LATCHED**, when the
+    // row `persists` (the opened chest stays open: `APChest.as:92` clears its slot, `:66-68` removes it on a later entry).
+    // Only such a side: the cell is `latch`ed exactly when some walled entry comes from a standable neighbour whose side
+    // reaches a landing (the same test that keeps it walled), so a chest whose every far side is a pocket mints nothing.
+    // The analyzer then prices that entry as "the latched cell was opened" — the step INTO it from the probe side, i.e.
+    // reaching the probe cell (`APChest.as:75`) — and the rules mint it as a lock event (BossLock's path).
+    if (directionalLocks && pocketWalled.size > 0) {
+        const arrivals = options.arrivalTiles ? new Set(options.arrivalTiles
+            .filter(([tx, ty]) => inside(tx - bounds.x, ty - bounds.y))
+            .map(([tx, ty]) => (ty - bounds.y) * width + (tx - bounds.x))) : null;
+        const DELTA = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+        const standable = (i) => !['wall', 'sink', 'manual'].includes(cells[i].kind);
+        const sideHasArrival = (start, self) => {
+            if (!arrivals) return true;
+            const seen = new Set([start, self]);
+            const stack = [start];
+            if (arrivals.has(start)) return true;
+            while (stack.length) {
+                const i = stack.pop();
+                const x = i % width;
+                const y = (i - x) / width;
+                for (const [dx, dy] of Object.values(DELTA)) {
+                    const n = (y + dy) * width + (x + dx);
+                    if (!inside(x + dx, y + dy) || seen.has(n)) continue;
+                    // A landing the transcription walls (a door in a solid) still puts the player beside it.
+                    if (arrivals.has(n)) return true;
+                    if (!standable(n)) continue;
+                    seen.add(n);
+                    stack.push(n);
+                }
+            }
+            return false;
+        };
+        for (const [li, { dirs, persists }] of pocketWalled) {
+            if (otherEnter.has(li)) continue;
+            const x = li % width;
+            const y = (li - x) / width;
+            for (const dir of dirs) {
+                if (cells[li].enter?.[dir] !== null) continue;
+                // A step INTO the cell moving `dir` comes from the neighbour on the opposite side.
+                const nx = x - DELTA[dir][0];
+                const ny = y - DELTA[dir][1];
+                if (!inside(nx, ny)) continue;
+                const n = ny * width + nx;
+                if (!standable(n)) continue;
+                if (sideHasArrival(n, li)) {
+                    if (persists) cells[li].latch = true;
+                    continue;
+                }
+                delete cells[li].enter[dir];
+                review.push({ tile: [x + bounds.x, y + bounds.y], reason: `one-sided solid: entry ${dir} re-opened, its side holds no landing` });
+            }
+        }
+    }
+
     return {
         width,
         height,
@@ -1262,5 +1440,6 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
         unclassified,
         review,
         sinks,
+        lockVerdicts,
     };
 }

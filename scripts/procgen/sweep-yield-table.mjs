@@ -282,9 +282,23 @@ if (REQUIRE && SUBSTRATE !== 'seedling' && AREAS.keys === 0) {
  * pre-sword solve against a post-sword one and call the difference a kind.
  */
 const PALETTE_NAME = arg('palette', 'pre-sword');
+/**
+ * ⛓ seedling gen B3 — `--goal=chest` asks every Seedling cell for a GOAL CHEST (`defaults.goalClass`,
+ * `procgenSeedling.GOAL_CHEST_CLASS`). ⛔ Absent = the default class, and every cell this sweep ever ran is
+ * unmoved (no `defaults` key, no `goal` row in the JSON).
+ */
+/** ⚠ NOT `arg('goal', null)`: `arg` spells its fallback into the flag, so a null fallback comes back as the
+ *  STRING 'null' and every sweep without `--goal` exited 2 (measured on CI at decfd88b62, all 28 jobs). */
+const GOAL_CLASS = process.argv.find((a) => a.startsWith('--goal='))?.slice('--goal='.length) ?? null;
+if (GOAL_CLASS !== null && GOAL_CLASS !== 'chest') {
+    note(`sweep-yield-table: --goal=${GOAL_CLASS} — the only goal class a sweep can ask for is \`chest\`.`);
+    process.exit(2);
+}
 /** ⛓ S1 — the biome names are `watchGenerate.GENERATE_BIOMES`'s, not a second list. */
 const SEEDLING_BIOMES = SUBSTRATE === 'seedling'
     ? (await M('seedlingDemo/watchGenerate.js')).GENERATE_BIOMES : {};
+/** ⛓ seedling-gen-terrains (C3) — `--terrains=ice` opts the biome's offered terrains in (absent = none). */
+const TERRAINS = SUBSTRATE === 'seedling' ? arg('terrains', '') : '';
 if (SUBSTRATE === 'seedling' && !SEEDLING_BIOMES[PALETTE_NAME]) {
     note(`sweep-yield-table: --palette=${PALETTE_NAME} is not a Seedling biome. They are `
         + `[${Object.keys(SEEDLING_BIOMES).join(', ')}]; \`pre-sword\` is the default.`);
@@ -386,7 +400,7 @@ if (CELL !== '') {
             interiorCells, seedlingSeam, seedlingSkeletonSpec,
         } = await M('seedlingDemo/procgenSeedling.js');
         const { terrainAt } = await M('seedlingDemo/procgenLevel.js');
-        palette = SEEDLING_BIOMES[PALETTE_NAME];
+        palette = (await M('seedlingDemo/watchGenerate.js')).paletteWithTerrains(PALETTE_NAME, TERRAINS);
         /**
          * ⛓⛓ ONE SEAM, TWO CALLERS (arc 3 slice 3). `seedlingSeam` is what
          * `generateSeedlingLevel` uses: it builds the model, runs the element's
@@ -405,7 +419,7 @@ if (CELL !== '') {
              * `10x10` this passes exactly what `SEEDLING_DEFAULTS` says, so
              * every cell this sweep ever ran is unmoved.
              */
-            defaults: { width: size.width, height: size.height },
+            defaults: { width: size.width, height: size.height, ...(GOAL_CLASS ? { goalClass: GOAL_CLASS } : {}) },
             /** ⛓ arc 3 slice 4b — the SEEDLING resolver, so the five carved tree
              *  kinds get their `chambers` default and a typed 0 survives. */
             skeleton: seedlingSkeletonSpec(kind),
@@ -420,6 +434,8 @@ if (CELL !== '') {
             elements: (REQUIRE && ELEMENTS === undefined) ? undefined : ELEMENTS_EFFECTIVE,
             areas: AREAS,
             items: palette.items ?? null,
+            /** ⛓ seedling-gen-new-biomes (C4) — the biome's extra flood terrains (`caldera`'s melt). */
+            floodWalks: palette.floodWalks,
             require: REQUIRE ?? undefined,
             wrapOracle: wrap,
         });
@@ -657,6 +673,10 @@ if (CELL !== '') {
              *  docblock for what it read before, and why. */
             guarded: seedlingCertification?.certified ? 1 : 0,
             heldAtDoor: seedlingCertification?.heldAtDoor ?? null,
+            /** ⛓ Seedling gen A1 — the certification solve's verbs, JSON only (the
+             *  rope gate's `[pull, …]` count is read off it). Absent with no solve. */
+            ...(seedlingCertification?.strategies
+                ? { certVerbs: [...seedlingCertification.strategies] } : {}),
             params: p ? p.params : null,
             ...shape,
         };
@@ -749,6 +769,16 @@ if (CELL !== '') {
         shellCensus,
         areaCensus,
         elements: elementRow,
+        /** ⛓ B3 — ONLY under `--goal=`: the class the level shipped, the goal chest's refusal, and the final
+         *  certificate's collected tags (a goal chest certifies as `chest`). */
+        ...(GOAL_CLASS ? { goal: {
+            asked: GOAL_CLASS,
+            class: model?.goalClass ?? null,
+            refused: model?.goalChest?.refused?.reason ?? null,
+            pocket: model?.goalChest?.pocket?.length ?? null,
+            certified: out?.summary.finalCertification?.certified ?? null,
+            collected: (out?.summary.finalCertification?.collected ?? []).map((c) => c.tag),
+        } } : {}),
         require: requireRow,
         error,
         stop: out?.summary.stop ?? null,
@@ -878,6 +908,8 @@ const header = [
         + `--elements='${formatElementSpec(ELEMENTS_EFFECTIVE)}' `
         + `${REQUIRE ? `--require=${formatRequireList(REQUIRE)} ` : ''}`
         + `${SUBSTRATE === 'seedling' ? `--palette=${PALETTE_NAME} ` : ''}`
+        + `${TERRAINS ? `--terrains=${TERRAINS} ` : ''}`
+        + `${GOAL_CLASS ? `--goal=${GOAL_CLASS} ` : ''}`
         + `--seeds=${arg('seeds', '1-8')} --count=${BOUNDS.obstacleTarget} `
         + `--tries=${BOUNDS.triesPerStep} --k=${BOUNDS.saturationK} `
         + `--anchortries=${BOUNDS.anchorTriesPerCandidate} --cellbudget=${CELL_BUDGET_S}\``,
@@ -922,6 +954,9 @@ for (const c of cells) {
         // ⛓ arc 3 slice 2 — the biome travels to the worker, or every cell of a
         // `--palette=post-sword` run would silently be a pre-sword one.
         ...(SUBSTRATE === 'seedling' ? [`--palette=${PALETTE_NAME}`] : []),
+        // ⛓ seedling-gen-terrains (C3) — and the opted-in terrains, for the same reason.
+        ...(TERRAINS ? [`--terrains=${TERRAINS}`] : []),
+        ...(GOAL_CLASS ? [`--goal=${GOAL_CLASS}`] : []),
         ...(REQUIRE ? [`--require=${formatRequireList(REQUIRE)}`] : []),
         `--cell=${c.kind}|${c.size.label}|${c.seed}`,
         `--count=${BOUNDS.obstacleTarget}`, `--tries=${BOUNDS.triesPerStep}`,

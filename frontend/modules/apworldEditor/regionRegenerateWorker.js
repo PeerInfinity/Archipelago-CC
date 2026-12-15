@@ -10,7 +10,9 @@
  * location (`resolveRegenerateWorkerUrl`), where its relative imports resolve.
  */
 
-import { INITIALISE_JOB, REGENERATE_WORKER_LIBRARIES, runRegenerateJob } from './regionGenerationRun.js';
+import {
+    REGENERATE_WORKER_LIBRARIES, runRegenerateJob, workerJobAnswer,
+} from './regionGenerationRun.js';
 
 let loaded = null;
 
@@ -40,21 +42,31 @@ function loadLibraries() {
                     failed.push({ library, error: String(e?.message ?? e).split('\n')[0] });
                 }
             }
+            // ⛓ CONTENT SETS C4 — this worker's own process-level cache of the default packs its
+            //   libraries declare (its registry is its own), so a region of a default-only stack builds
+            //   synchronously here. A pack that cannot load is reported; a job needing it is refused by name.
+            try {
+                const { preloadDefaultContent } = await import('../procgenPipeline/worldContent.js');
+                await preloadDefaultContent();
+            } catch (e) {
+                failed.push({ library: 'default content packs', error: String(e?.message ?? e).split('\n')[0] });
+            }
             const { regenerateRegionEntry } = await import('./regionRegenerate.js');
             // ⛓ R5b — a ZONE source replaces the region's content; the install it
             //   needs is module-global, which is why it runs HERE and never on the page.
             const { zoneJobAnswer } = await import('./regionContent.js');
             // ⛓ R7 — a WHOLE bare slot laid out and realised, one progress message per region.
             const { initialiseSlot } = await import('./slotInitialise.js');
+            // ⛓ P5c — a realiser that yielded work it could not wait on (cloudberry's game
+            //   page, which this worker does not have) is flagged; the page finishes it.
+            const { collectPendingGenerations } = await import('../procgenPipeline/procgenPipelineEngine.js');
             return {
                 registered: substrateRegistry.getAll().map((e) => e.id),
                 failed,
-                regenerate: (args, { progress } = {}) => {
-                    if (args?.job === INITIALISE_JOB) return initialiseSlot({ ...args, onProgress: progress });
-                    return args?.source?.kind === 'zone'
-                        ? zoneJobAnswer(args, { fetchJson: fetchServedJson })
-                        : regenerateRegionEntry(args);
-                },
+                regenerate: (args, { progress } = {}) => workerJobAnswer(args, {
+                    progress, initialiseSlot, zoneJobAnswer, regenerateRegionEntry,
+                    collect: collectPendingGenerations, fetchJson: fetchServedJson,
+                }),
             };
         })();
     }

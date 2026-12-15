@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    buildPlaythroughAtlas, playthroughButtonEvents, playthroughLockEvents, playthroughObstacleEvents, playthroughRopeEvents, playthroughTalkEvents, pocketDoorsCharged,
-    withEventGates,
+    buildPlaythroughAtlas, playthroughEncounterLocks, playthroughButtonEvents, playthroughInRoomPoleEvents, playthroughLockEvents, playthroughObstacleEvents, playthroughRopeEvents, playthroughTalkEvents, pocketDoorsCharged, doorwaysBesideLanding,
+    withEventGates, creditedRockEvents,
 } from './make-seedling-playthrough-rules.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -39,6 +39,7 @@ let locks;
 let buttons;
 let talks;
 let ropes;
+let poles;
 beforeAll(() => {
     atlas = buildPlaythroughAtlas();
     derived = playthroughObstacleEvents(atlas);
@@ -46,8 +47,10 @@ beforeAll(() => {
     locks = playthroughLockEvents(atlas, { existing: derived.events });
     // ⛓ RULES l38-button-event: and the cross-room button presses
     buttons = playthroughButtonEvents(atlas, { existing: [...derived.events, ...locks.events] });
+    // ⛓ RULES l63-darktrap: and the poles only their own room's Spear lights
+    poles = playthroughInRoomPoleEvents(atlas, { existing: [...derived.events, ...locks.events, ...buttons.events] });
     // ⛓ RULES watcher-event: and the cross-room prerequisites (the Watcher's talk)
-    talks = playthroughTalkEvents(atlas, { existing: [...derived.events, ...locks.events, ...buttons.events] });
+    talks = playthroughTalkEvents(atlas, { existing: [...derived.events, ...locks.events, ...buttons.events, ...poles.events] });
     // ⛓ RULES rope-events: and the rope cuts
     ropes = playthroughRopeEvents(atlas);
 }, 180_000);
@@ -62,7 +65,7 @@ describe('the playthrough\'s obstacle events', () => {
 
     it('the committed rules carry exactly the fresh derivation\'s events, each an AP event in the open side', () => {
         const committed = eventsOf(RULES);
-        const all = [...withEventGates([...derived.events, ...locks.events, ...buttons.events], talks.eventGates), ...talks.events,
+        const all = [...withEventGates([...derived.events, ...locks.events, ...buttons.events, ...poles.events], talks.eventGates), ...talks.events,
             ...ropes.events];
         expect(committed.map((e) => e.name).sort()).toEqual(all.map((e) => e.name).sort());
         for (const ev of all) {
@@ -96,7 +99,21 @@ describe('the playthrough\'s obstacle events', () => {
         const has = { rule: 'Has', args: { item_name: 'L16 flag 0: rope@32,16 cleared' } };
         // L17's stairs land IN the lane: the departure costs the cut (no tank-a-hit, ⚖ 2026-10-21)
         expect(regions.level_17.exits.find((x) => x.connected_region === 'level_16__r3c7').access_rule).toEqual(has);
-        expect(ropes.exitGates).toEqual([{ region_id: 'level_17', exit_id: 'out_stairsup_32_48', rule: has }]);
+        // ⚖ 2026-11-10: closed in EITHER direction — the way back out through the same doorway costs the cut too
+        expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === 'level_17').access_rule).toEqual(has);
+        expect(ropes.exitGates).toEqual([
+            { region_id: 'level_17', exit_id: 'out_stairsup_32_48', rule: has },
+            { region_id: 'level_16', exit_id: 'out_stairsdown_112_64', rule: has },
+        ]);
+        // the pairing is the game's return-spawn table, read off the landing: one door for a stairs landing, and the
+        // gate rows of L16 name no other door (its falls into L17 stand outside the lane and are nobody's partner)
+        expect(doorwaysBesideLanding({ from: 17, door: 'stairsup@32,48', level: 16 }))
+            .toEqual([{ region_id: 'level_16', exit_id: 'out_stairsdown_112_64' }]);
+        expect(doorwaysBesideLanding({ from: 15, door: 'stairsdown@144,16', level: 16 }))
+            .toEqual([{ region_id: 'level_16', exit_id: 'out_stairsup_16_64' }]);
+        for (const x of regions.level_16__r1c9.exits.filter((e) => e.connected_region === 'level_17')) {
+            expect(x.access_rule, x.name).toEqual({ rule: 'True_' });
+        }
         for (const to of ['level_16__r1c1', 'level_16__r1c9']) {
             expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === to).access_rule, to).toEqual(has);
         }
@@ -108,7 +125,14 @@ describe('the playthrough\'s obstacle events', () => {
 
     it('every census landing edge is gated (stacked: both events; moot edges too), and nothing else is', () => {
         const names = new Set(derived.events.map((e) => e.name));
-        const gates = gatesOf(RULES, names);
+        // ⛓ RULES sided-openers: a LOCK RETURN that reuses an obstacle event (L71's shield lock, a landing inside
+        // it AND a one-sided latch) asks that event too; those rows are the next test's, not a landing edge.
+        const lockReturns = new Set(locks.internalExitRules.map((r) => `${r.region_id}__${r.from}->${r.region_id}__${r.to}`));
+        // ⛓ tile-fire-breaks-rocks §4: a rock's swing-only side inside its own level also opens on the rock's own minted
+        // event (`creditedRockEvents`: L0's in-rock landings' rocks); those internal rows are §4's, not a landing edge.
+        const credited = new Set(creditedRockEvents());
+        const rockCredit = (g) => levelOf(g.from) === levelOf(g.to) && g.items.every((i) => credited.has(i));
+        const gates = gatesOf(RULES, names).filter((g) => !lockReturns.has(`${g.from}->${g.to}`) && !rockCredit(g));
         const want = FIXTURE.edges.reduce((m, e) => {
             const k = `L${e.edge.from}->L${e.edge.to}|${e.edge.door}`;
             const name = derived.events.find((ev) => ev.fields.event_id === `flag:L${e.flag.level}:${e.flag.tag}`).name;
@@ -121,31 +145,42 @@ describe('the playthrough\'s obstacle events', () => {
         expect(gates.filter((g) => g.edge === 'L1->L0' || g.edge === 'L115->L113')).toHaveLength(3);
     });
 
-    it('rules lock-events: exactly the derived returns ask a lock event, inside the lock\'s own level; none reuses an obstacle event', () => {
-        const names = new Set(locks.events.map((e) => e.name));
+    it('rules lock-events: exactly the derived returns ask a lock event, inside the lock\'s own level; only L71\'s shield lock reuses an obstacle event', () => {
+        // ⛓ RULES sided-openers: L71's `shieldlock@288,256` is BOTH a landing inside a solid (its obstacle event)
+        // and a one-sided latching lock (ShieldLock.as:32 west probe), so its return reuses that one event.
+        expect(locks.reused).toEqual(['flag:L71:2']);
+        const names = new Set([...locks.events.map((e) => e.name),
+            ...derived.events.filter((e) => locks.reused.includes(e.fields.event_id)).map((e) => e.name)]);
         expect(locks.events.length).toBeGreaterThan(0);
-        expect(locks.reused).toEqual([]);
-        const gates = gatesOf(RULES, names);
+        const all = gatesOf(RULES, names);
+        // the reused obstacle event keeps gating its landing edge (another level): only its rows may leave the level
+        const reusedNames = new Set(derived.events.filter((e) => locks.reused.includes(e.fields.event_id)).map((e) => e.name));
+        const outside = all.filter((g) => levelOf(g.from) !== levelOf(g.to));
+        for (const g of outside) expect(g.items.every((n) => reusedNames.has(n)), `${g.from}->${g.to}`).toBe(true);
+        const gates = all.filter((g) => levelOf(g.from) === levelOf(g.to));
         const apName = (r, sub) => `${r}__${sub}`;
         expect(gates.map((g) => `${g.from}->${g.to}`).sort())
             .toEqual(locks.internalExitRules.map((r) => `${apName(r.region_id, r.from)}->${apName(r.region_id, r.to)}`).sort());
-        for (const g of gates) expect(levelOf(g.from)).toBe(levelOf(g.to));
         expect(JSON.stringify(RULES)).not.toContain('CanReachRegion');
     });
 
     it('rules l38-button-event: the L38 press is ONE event in L39\'s flag at the button, gating exactly the plug\'s two crossings', () => {
         // (+ RULES darktrap-events' two pole presses, the next row)
-        expect(buttons.events.map((e) => e.fields.event_id)).toEqual(['flag:L39:8', 'flag:L62:0', 'flag:L63:1']);
+        // ⛓ RULES l20-button-latch: + L20's IN-ROOM latch press (its own row, below)
+        // ⛓ tile-lay-l40-latches: + L40's three in-room presses (zero-gate: no crossing passes through their wand locks)
+        expect(buttons.events.map((e) => e.fields.event_id)).toEqual(['flag:L20:4', 'flag:L39:8', 'flag:L40:1', 'flag:L40:7', 'flag:L40:12', 'flag:L62:0', 'flag:L63:1']);
         expect(buttons.reused).toEqual([]);
-        const [e] = buttons.events;
+        const e = buttons.events.find((x) => x.fields.event_id === 'flag:L39:8');
         // ⛓ rules-l39: L38 is ONE region now (its static pulser's empty pocket r12c5 is gone), and the plug's L39
         // side is the corridor r25c9 (the rope's run, solid until cut, splits it from the room r2c11)
-        expect(e.fields.side).toBe('level_38');
+        // ⛓ rules-ap-chest-solid: and L38 is two sub-regions again — its chest (9,7) opens only from below, so the upper half
+        // r0c9 (L39's door, this button) is entered from r8c9 through the opened chest and never the other way
+        expect(e.fields.side).toBe('level_38__r0c9');
         expect(e.fields.obstacle).toEqual({ level: 39, tag: 8, class: 'wandlock', x: 144, y: 592 });
         expect(e.fields.action.presser).toEqual({ level: 38, class: 'buttonroom', x: 32, y: 48 });
         expect(e.fields.across).toEqual([]);
         const gates = gatesOf(RULES, new Set([e.name]));
-        expect(gates.map((g) => `${g.from}->${g.to}`).sort()).toEqual(['level_38->level_39__r25c9', 'level_39__r25c9->level_38']);
+        expect(gates.map((g) => `${g.from}->${g.to}`).sort()).toEqual(['level_38__r0c9->level_39__r25c9', 'level_39__r25c9->level_38__r0c9']);
         // the fresh derivation gates exactly the departures the committed rules ask it on
         expect(buttons.exitGates.filter((g) => JSON.stringify(g.rule).includes(e.name)).map((g) => `${g.region_id}/${g.exit_id}`))
             .toEqual(['level_38/out_teleporter_144_0', 'level_39/out_teleporter_144_624']);
@@ -159,7 +194,29 @@ describe('the playthrough\'s obstacle events', () => {
         // ⚖ rules l37-fallrock-patch: the delivered set drops L37's fallrock, so the L38 arrival button's write
         // reaches NO target on the playthrough's map (it was `-> {37,4} fallrock@288,32`, an arm).
         // ⛓ RULES darktrap-events: L61's and L63's presses are no longer skipped as cosmetic (next row).
-        expect(buttons.skipped.map((x) => x.split(':')[0]).sort()).toEqual(['L38 buttonroom@144,288 -> {37,4}']);
+        // ⛓ RULES l20-button-latch: + the in-room latches that gate nothing — L38's and L107's publish to a non-Lock (a
+        // pulser, a cover). ⛓ tile-lay-l40-latches: L40's wand locks (the overlay rules them open: no crossing passes
+        // through them) are no longer skipped — their presses MINT, with no gate (next row).
+        expect(buttons.skipped.map((x) => x.split(':')[0]).sort()).toEqual([
+            'L107 buttonroom@288,176 -> {107,1} pulser@80,32', 'L38 buttonroom@144,128 -> {38,0} cover@208,224',
+            'L38 buttonroom@144,288 -> {37,4}', 'L38 buttonroom@208,224 -> {38,3} pulser@80,224',
+        ]);
+    });
+
+    it('rules l20-button-latch: L20\'s in-room press is ONE event in the BUTTON\'s flag at the button; its lock\'s two internal crossings cost it', () => {
+        const e = buttons.events.find((x) => x.fields.event_id === 'flag:L20:4');
+        expect(e).toMatchObject({ region_id: 'level_20', sub_region: 'r1c12', name: 'L20 flag 4: lock@32,80 cleared', access_rule: null });
+        expect(e.fields).toMatchObject({ side: 'level_20__r1c12', across: [], obstacle: { level: 20, tag: 4, class: 'lock', x: 32, y: 80 },
+            action: { verb: 'press', item: null, presser: { level: 20, class: 'buttonroom', x: 192, y: 16 } } });
+        const has = { rule: 'Has', args: { item_name: e.name } };
+        // ⛓ tile-rules-automation-r-a4: NO event-layer gate any more. The overlay prices lock@32,80 as exactly its press
+        // (`IN_ROOM_PRESS_LOCK`, by rule since R-A5), so the grid already charges both crossings with the event, and a second gate would
+        // only spell And(e, e) (`crossingPaysPress`; its rows are in seedlingInRoomPressGate.test.js). The rules still name
+        // the event on both directions, below.
+        expect(buttons.internalExitGates).toEqual([]);
+        expect(has.args.item_name).toBe('L20 flag 4: lock@32,80 cleared');
+        expect(gatesOf(RULES, new Set([e.name])).map((g) => `${g.from}->${g.to}`).sort())
+            .toEqual(['level_20__r1c4->level_20__r3c1', 'level_20__r3c1->level_20__r1c4']);
     });
 
     it('rules darktrap-events: the L61/L63 presses light L63\'s/L62\'s poles — events in the POLE\'s flag at the button, gating exactly the darktrap pockets\' doors on Or(event, Ghost Spear)', () => {
@@ -180,7 +237,8 @@ describe('the playthrough\'s obstacle events', () => {
         expect(fresh(ev['flag:L63:1'])).toEqual(['level_62/out_teleporter_240_304', 'level_63/out_teleporter_64_0']);
         // the committed rules ask the same, as AP exits
         for (const [id, want] of [['flag:L62:0', ['level_62->level_64', 'level_64->level_62']],
-            ['flag:L63:1', ['level_62->level_63__r0c1', 'level_63__r0c1->level_62']]]) {
+            // ⛓ RULES l63-pole-crossings: + the struck block's crossing r6c9 -> r0c1, which the darktrap@64,96 it parks on costs
+            ['flag:L63:1', ['level_62->level_63__r0c1', 'level_63__r0c1->level_62', 'level_63__r6c9->level_63__r0c1']]]) {
             const gates = gatesOf(RULES, new Set([ev[id].name]));
             expect(gates.map((g) => `${g.from}->${g.to}`).sort(), id).toEqual(want);
         }
@@ -188,6 +246,42 @@ describe('the playthrough\'s obstacle events', () => {
         expect(exit('level_62', 'level_64')).toEqual([orOf(ev['flag:L62:0'].name)]);
         expect(exit('level_62', 'level_63__r0c1')).toEqual([{ rule: 'True_' }, orOf(ev['flag:L63:1'].name)]);
         expect(exit('level_62', 'level_61__r0c7')).toEqual([{ rule: 'True_' }]);
+    });
+
+    it('rules l63-darktrap: the in-room poles of L63, L65 and L101 are events where a stance lights them; the doors with no stance cost the event alone', () => {
+        const ev = Object.fromEntries(poles.events.map((x) => [x.fields.event_id, x]));
+        expect(Object.keys(ev)).toEqual(['flag:L63:6', 'flag:L63:7', 'flag:L65:0', 'flag:L101:0']);
+        const SPEAR = { rule: 'Has', args: { item_name: 'Ghost Spear' } };
+        // placed where a stance stands: beyond the barrier (L63's north halves, L65's own sub-region), or — L101's far
+        // side holds none — elsewhere in the room: the r4c2 column's [7,4], a thrust THROUGH the wall [8,4] (the probe's
+        // l101-wall-thrust; the vanilla route to L109's Firewand)
+        expect(Object.values(ev).map((e) => [e.fields.event_id, e.fields.side, e.access_rule])).toEqual([
+            ['flag:L63:6', 'level_63__r10c2', SPEAR], ['flag:L63:7', 'level_63__r6c9', SPEAR],
+            ['flag:L65:0', 'level_65__r0c8', SPEAR], ['flag:L101:0', 'level_101__r4c2', SPEAR]]);
+        expect(ev['flag:L63:7'].fields).toMatchObject({ obstacle: { level: 63, tag: 7, class: 'lightpole', x: 112, y: 272 },
+            action: { verb: 'lit by a Spear thrust', item: 'hasSpear' }, across: [] });
+        const has = (id) => ({ rule: 'Has', args: { item_name: ev[id].name } });
+        const or = (id) => ({ rule: 'Or', children: [has(id), SPEAR] });
+        const exit = (from, to) => RULES.regions['1'][from].exits.filter((x) => x.connected_region === to).map((x) => x.access_rule);
+        // L63's two L65 landings are sealed until the pole is lit from the north: in = the event, out = the Spear too.
+        // ⛓ RULES l63-pole-crossings: in = the event OR the Ghost Sword swing from the landing (`POLE_GHOST_ARM`).
+        const GHOST = { rule: 'And', children: ['Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword'].map((n) => ({ rule: 'Has', args: { item_name: n } })) };
+        const swing = (id) => ({ rule: 'Or', children: [has(id), GHOST] });
+        // ⛓ rules-sharedbinding-witnesses (⚖ Robert 2026-11-06 "Accept reorder"): this exit is a derived-rule TABLE row
+        // (L63 flag 6 is game-witnessed), so AP_1 carries the derivation's And order — truth-table equal to GHOST.
+        const GHOST_DERIVED = { rule: 'And', children: ['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Sword'].map((n) => ({ rule: 'Has', args: { item_name: n } })) };
+        expect(exit('level_65__r0c2', 'level_63__r10c2')).toEqual([{ rule: 'Or', children: [has('flag:L63:6'), GHOST_DERIVED] }]);
+        expect(exit('level_63__r10c2', 'level_65__r0c2')).toEqual([or('flag:L63:6')]);
+        // L65's column is lit from both sides: Or both ways (ANDed with L63's on the shared door)
+        expect(exit('level_65__r0c8', 'level_63__r6c9')).toEqual([{ rule: 'And', children: [swing('flag:L63:7'), or('flag:L65:0')] }]);
+        expect(exit('level_63__r6c9', 'level_65__r0c8')).toEqual([{ rule: 'And', children: [or('flag:L63:7'), or('flag:L65:0')] }]);
+        // L101's landing lights it, the far side does not: in = the Spear way, out (after crossing from beyond) = the
+        // event, lit from r4c2
+        expect(exit('level_102__r5c9', 'level_101__r4c9')).toEqual([or('flag:L101:0')]);
+        expect(exit('level_101__r4c9', 'level_102__r5c9')).toEqual([has('flag:L101:0')]);
+        // nothing else asks for them
+        expect(gatesOf(RULES, new Set(Object.values(ev).map((e) => e.name))).length).toBe(6);
+        expect(poles.skipped.every((x) => /its light kills no body/.test(x))).toBe(true);
     });
 
     it('rules watcher-event: the Watcher\'s talk is ONE event in L114\'s flag, gating the FinalDoor\'s event and its two crossings', () => {
@@ -225,11 +319,20 @@ describe('the playthrough\'s obstacle events', () => {
         expect(eventsOf(RULES).find((x) => x.event_id === 'flag:L58:1').access_rule).toEqual({ rule: 'True_' });
     });
 
-    it('the L0↔L1 binding: the door in the house\'s doorway is charged the rock under it', () => {
-        expect(pocketDoorsCharged).toEqual(['level_0/out_teleporter_80_96']);
-        const exit = RULES.regions['1'].level_0__r8c0.exits.find((e) => e.connected_region === 'level_1');
-        expect(exit.access_rule).toEqual({ rule: 'Or', children: [
-            { rule: 'Has', args: { item_name: 'Progressive Sword' } }, { rule: 'Has', args: { item_name: 'Ghost Spear' } }] });
+    it('the L0↔L1 binding: the door in the house\'s doorway costs the rock under it', () => {
+        // ⛓ tile-primitives-pixelmask-l86: the house's Pixelmask leaves its door tile clear, so the door and the L1
+        // arrival (on the rock's tile) are their own sub-region, r6c5, and the ANALYZER charges the rock on the way in.
+        // No door is left in a model pocket, so the census of pocket-charged doors is empty.
+        expect(pocketDoorsCharged).toEqual([]);
+        const R = RULES.regions['1'];
+        const WEAPON = { rule: 'Or', children: [
+            { rule: 'Has', args: { item_name: 'Progressive Sword' } }, { rule: 'Has', args: { item_name: 'Ghost Spear' } }] };
+        // ⛓ tile-fire-breaks-rocks: from r7c6 the rock also breaks to Fire (that side holds a clean flame stance; game-witnessed,
+        // fidelity FIREBREAK `L0 flag 4` and rules-6's `rules-l0-west-cross`).
+        expect(R.level_0__r7c6.exits.find((e) => e.connected_region === 'level_0__r6c5').access_rule)
+            .toEqual({ ...WEAPON, children: [...WEAPON.children, { rule: 'Has', args: { item_name: 'Fire' } }] });
+        expect(R.level_0__r6c5.exits.find((e) => e.connected_region === 'level_1').access_rule).toEqual({ rule: 'True_' });
+        expect(R.level_0__r7c6.exits.find((e) => e.connected_region === 'level_1')).toBeUndefined();
     });
 
     it('world_generator → Generate.py: the seed-1 export carries every event and every field back', () => {
@@ -242,5 +345,114 @@ describe('the playthrough\'s obstacle events', () => {
             expect(b).toMatchObject({ id: null, event: true, locked: true });
             expect(EXPORT.items['1'][c.name]).toMatchObject({ id: null, event: true });
         }
+    });
+});
+
+describe('encounter locks a side cannot clear — RULES rocklock-pocket', () => {
+    const named = (rows) => rows.map((r) => r.name);
+    it('the census fires on the kill-locks whose door pocket no inventory clears the room from, and names why the rest do not', () => {
+        const rows = playthroughEncounterLocks();
+        expect(named(rows.filter((r) => r.fires))).toEqual([
+            'L18 flag 0: lock@144,112 cleared', 'L26 flag 0: rocklock@112,208 cleared', 'L53 flag 2: lock@144,208 cleared',
+            // ⛓ rules-l99-sided-killlock: the west pocket (the L100 landing) wakes one lavarunner of three
+            'L99 flag 0: lock@80,96 cleared']);
+        expect(rows.filter((r) => r.fires).every((r) => r.latch)).toBe(true);
+        const why = Object.fromEntries(rows.filter((r) => !r.fires).map((r) => [r.name, r.why]));
+        expect(why['L39 flag 8: wandlock@144,592 cleared']).toBe('a cross-level ButtonRoom also clears its tag');
+        // L26: the census's pocket (the L28 door's) cannot reach puncher@32,208 by any arm
+        const l26 = rows.find((r) => r.level === 26).sides.find((s) => s.verdict === 'cannot');
+        expect(l26).toMatchObject({ beyond: ['puncher@32,208'], steps: [{ tile: [7, 13], dir: 'W' }] });
+    });
+
+    // ⛓⛓ RULES l99-sided-killlock — the game witness `rules-l99-l6-witness`: from the west pocket (the L100 landing) the
+    // lock never opens with any arm, from the lower floor it opens hitless with the Sword or the Ghost Spear. The pocket is
+    // a SIDE because the player's own 1 px flood says so (a cliffside's pixel mask cuts the tile flood's one component),
+    // and two of its three lavarunners never wake: no reachable centre comes within their class's runRange.
+    it('L99: the west pocket wakes one lavarunner of three (the 1 px flood\'s centres), so only the lower floor clears', async () => {
+        const { ENEMY_CLASSES } = await import('../../frontend/modules/seedlingDemo/combat.js');
+        const runRange = ENEMY_CLASSES.lavarunner.aggro.range;
+        const row = playthroughEncounterLocks().find((r) => r.name === 'L99 flag 0: lock@80,96 cleared');
+        expect(row).toMatchObject({ fires: true, latch: true, through: null });
+        const west = row.sides.find((s) => s.verdict === 'cannot');
+        const east = row.sides.find((s) => s.verdict === 'clears');
+        expect(row.sides).toHaveLength(2);
+        // the steps INTO the lock: the plateau's (from its north and west), the lower floor's (from its south)
+        expect(west.steps.map((s) => s.dir).sort()).toEqual(['E', 'S']);
+        expect(east.steps.map((s) => s.dir)).toEqual(['N']);
+        expect(west.beyond.sort()).toEqual(['lavarunner@176,64', 'lavarunner@192,64']);
+        expect(west.across).toEqual(['lavarunner@160,32']);
+        for (const at of west.beyond) expect(west.nearest[at], at).toBeGreaterThan(runRange);
+        expect(west.nearest['lavarunner@160,32']).toBeLessThanOrEqual(runRange);
+        // the rules: the pocket's crossing asks for the event, earned on the lower floor; the floor's own does not
+        const R = RULES.regions['1'];
+        const asks = (e) => JSON.stringify(e.access_rule).includes(JSON.stringify(row.name));
+        // ⛓ rules-k-pursuit-resume: rule K cuts the lower floor at its lavarunners' leashes; the pocket's neighbour is its member r7c5 (was r2c7)
+        expect(asks(R.level_99__r2c4.exits.find((e) => e.connected_region === 'level_99__r7c5'))).toBe(true);
+        expect(asks(R.level_99__r7c5.exits.find((e) => e.connected_region === 'level_99__r2c4'))).toBe(false);
+        //   (the lock's lower-floor side is K's member r7c5, the stairs' landing member, which the cut separates from r2c7)
+        expect(eventsOf(RULES).find((e) => e.name === row.name)).toMatchObject({ region: 'level_99__r7c5', side: 'level_99__r7c5' });
+    });
+
+    it('each fired lock is a lock event on the side that clears it, and only the pocket\'s crossing asks for it', () => {
+        const R = RULES.regions['1'];
+        for (const row of playthroughEncounterLocks().filter((r) => r.fires)) {
+            const ev = locks.events.find((e) => e.name === row.name);
+            expect(ev, row.name).toBeDefined();
+            const side = ev.fields.side;
+            expect(eventsOf(RULES).find((e) => e.name === row.name)).toMatchObject({ region: side, event_kind: 'game_state' });
+            const asks = (e) => JSON.stringify(e.access_rule).includes(JSON.stringify(row.name));
+            for (const pocket of ev.fields.across) {
+                const back = R[pocket].exits.find((e) => e.connected_region === side);
+                const forth = R[side].exits.find((e) => e.connected_region === pocket);
+                expect(asks(back), `${pocket} -> ${side}`).toBe(true);
+                expect(asks(forth), `${side} -> ${pocket}`).toBe(false);
+            }
+        }
+    });
+
+    // ⛓ RULES l60-l71-killlock — an `across` side: the game kills a chaser parked behind a Solid with the Spear's thrust and
+    // the Ghost Sword's slash, and with nothing else (`probe-seedling-killlock-arms.mjs`).
+    const has = (item_name) => ({ rule: 'Has', args: { item_name } });
+    const exitRule = (from, to) => RULES.regions['1'][from].exits.find((e) => e.connected_region === to)?.access_rule;
+    it('an across side pays the arms that pass a Solid: the census names them, never a level', () => {
+        const through = playthroughEncounterLocks().filter((r) => r.through);
+        expect(through.every((r) => !r.fires && r.why === null)).toBe(true);
+        expect(through.map((r) => [r.name, r.through.event, r.sides.map((s) => s.verdict).sort()])).toEqual([
+            ['L60 flag 0: lock@128,80 cleared', true, ['across', 'clears']],
+            ['L71 flag 0: lock@112,192 cleared', false, ['across', 'across']],
+        ]);
+        // the arms are the bodies' own kill arms that pass a Solid: the thrust, and the slash as the Ghost Sword
+        for (const r of through) expect(r.through.flags).toEqual([['hasGhostSword', 'hasSpear']]);
+        // only a lock with a side that clears, and a tag that records it, is a latch
+        expect(through.map((r) => r.latch)).toEqual([true, false]);
+    });
+
+    it('L60: the pocket crosses on the room\'s cleared lock OR the Spear; the room\'s own crossing is unchanged', () => {
+        const event = 'L60 flag 0: lock@128,80 cleared';
+        const forth = exitRule('level_60__r5c0', 'level_60__r5c9');
+        const back = exitRule('level_60__r5c9', 'level_60__r5c0');
+        expect(JSON.stringify(forth)).not.toContain('cleared');
+        expect(back).toEqual({ rule: 'And', children: [...forth.children, { rule: 'Or', children: [has(event), has('Ghost Spear')] }] });
+        expect(eventsOf(RULES).find((e) => e.name === event)).toMatchObject({ region: 'level_60__r5c0', event_kind: 'game_state' });
+    });
+
+    it('L71: no side clears the room by walking, so each crossing pays the Spear and no event is minted', () => {
+        for (const [from, to] of [['level_71__r13c7', 'level_71__r11c7'], ['level_71__r11c7', 'level_71__r13c7']]) {
+            const rule = exitRule(from, to);
+            // ⛓ rules-fire-breaks-rocks: the analyzer's absorption (`A ∧ (A ∨ B) = A`) spells And(Ghost Spear, Or(Sword,
+            // Ghost Spear)) as Ghost Spear alone: the same logic, and the crossing still pays the Spear.
+            const terms = rule.rule === 'And' ? rule.children : [rule];
+            expect(terms, `${from} -> ${to}`).toContainEqual(has('Ghost Spear'));
+            expect(JSON.stringify(rule)).not.toContain('cleared');
+        }
+        expect(eventsOf(RULES).find((e) => e.name === 'L71 flag 0: lock@112,192 cleared')).toBeUndefined();
+    });
+
+    it('L26: the pocket\'s crossing is the weapon AND the room\'s cleared lock; the room\'s own is the weapon alone', () => {
+        const R = RULES.regions['1'];
+        const forth = R.level_26__r2c4.exits.find((e) => e.connected_region === 'level_26__r13c8').access_rule;
+        const back = R.level_26__r13c8.exits.find((e) => e.connected_region === 'level_26__r2c4').access_rule;
+        expect(back).toEqual({ rule: 'And', children: [forth, { rule: 'Has', args: { item_name: 'L26 flag 0: rocklock@112,208 cleared' } }] });
+        expect(JSON.stringify(forth)).not.toContain('cleared');
     });
 });

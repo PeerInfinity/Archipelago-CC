@@ -14,7 +14,7 @@ Until then the panel says **No sphere log loaded.** Once one is loaded, the stat
 ## A first run
 
 1. In the Procgen Pipeline, choose the preset **Maze demo (sphere growth)**, press **Run all**, then **Load into frontend**.
-2. Open the **Playback Bot** tab and press **⏯** (Step). The bot takes one action and stops; the status line says what it is doing, for example *Sphere 0.1 → walking to "…" (1/5)*.
+2. Open the **Playback Bot** tab and press **▶|** (Step). The bot takes one action and stops; the status line says what it is doing, for example *Sphere 0.1 → walking to "…" (1/5)*.
 3. Open the **Maze Room** in another column, then press **▶** (Play) to watch the bot walk the rest of the world. **⏹** stops it.
 
 When it is done, the status reads *finished — N locations visited* and the world's Victory has been found.
@@ -23,13 +23,12 @@ When it is done, the status reads *finished — N locations visited* and the wor
 
 ### The Bot bar
 
-| Button | What it does |
+| Control | What it does |
 |---|---|
-| **⏭** Instant | Plays the rest of the run at once. |
-| **⏯** Step | Takes one action — one step towards the next target — and stops. |
+| **▶\|** Step | Takes one action — one step towards the next target — and stops. |
 | **▶** Play | Plays the run at the chosen speed. |
 | **⏹** Stop | Pauses. **▶** carries on from the same place. |
-| **↺** Reset | Starts the bot over. Locations already checked stay checked; the bot skips them next time. |
+| **☑ Instant** | A box, not a button. While it is ticked, **▶** and **▶\|** run every leg at once, so the run cannot be watched. Only the box turns it off: **▶**, **▶\|**, **⏹** and the **Speed** leave it as it is. It starts unticked when the page loads. |
 
 **Speed** sets how many actions the bot takes per second (0.5 to 30 Hz; 4 to start with). Drag the slider or type a number.
 
@@ -46,11 +45,15 @@ Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks th
 - **Target:** the location the bot is heading for (— when it has none).
 - The **status line** says what the bot is doing now; the log below it keeps every status in order, so you can scroll back to see what happened.
 
+**The planned path.** While it walks toward a goal, the bot holds its plan: the hops still to take, then the goal (a location to check, or an exit to take). The plan shrinks as each hop lands, is replaced whenever the bot chooses again, and is cleared on Stop or a new world. The [Region Graph](regionGraph.md) draws it in magenta (its **Show the Playback Bot's planned path** checkbox, on by default). The **Discovery: only what it has found** source plans from only what the bot has found, so an exit it has not taken shows as `→ ???`. The **Sphere log, in order** source shows the route it has already chosen to its next location; this is only a display and changes nothing it does. **Any reachable location (timer)** and Manual walk-to have no plan. In Loop mode the bot's walk is the Loops queue, which the graph already draws in purple.
+
 If the bot cannot do something, the status says so — for example *blocked: the check of "…" did not land*, or *error: no path from …* when the next location cannot be reached.
+
+While connected to a server, a check counts once the server confirms it (its echo marks the location checked here a moment after the send), so the status can read *waiting for the server to confirm the check of "…"* for that moment. A check the client refused as out of logic still reads *did not land*.
 
 ## In Loop mode
 
-In a world built with **Enable loop mode** (see the [Loops](../../features/loops.md) feature), the bot does not move the player itself. Each loop, it writes the Loops panel's queue for you — the moves to its target, then the check, or an explore when the target is not discovered yet — runs it until the mana runs out, and plans the next loop. **⏯** then plays one whole loop, and **⏭** is the same as **▶**; the Loops panel's own speed settings apply instead of the bot's **Speed**. The status shows the loop number, the action and the mana left. If it says *waiting: Generate Costs first (Loops panel)*, do that in the Loops panel.
+In a world built with **Enable loop mode** (see the [Loops](../../features/loops.md) feature), the bot does not move the player itself. Each loop, it writes the Loops panel's queue for you — the moves to its target, then the check, or an explore when the target is not discovered yet — runs it until the mana runs out, and plans the next loop. **▶|** then plays one whole loop, and the **Instant** box changes nothing; the Loops panel's own speed settings apply instead of the bot's **Speed**. The status shows the loop number, the action and the mana left. If it says *waiting: Generate Costs first (Loops panel)*, do that in the Loops panel.
 
 **Loop mode, when a task is not affordable** chooses what the bot does when the next check costs more mana than one loop has:
 
@@ -68,7 +71,7 @@ The bot keeps going loop after loop until the world is finished or you press **�
 **Check next** chooses what the bot checks:
 
 - **Sphere log, in order** (the default) — the solution path, as described above.
-- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **⏯** checks one reachable location at once; **⏹** stops. **⏭** is the same as **▶**: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel.
+- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **▶|** checks one reachable location at once; **⏹** stops. The **Instant** box changes nothing here: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel. With batching off, **Unbatched check order** chooses which one: `sphere-in-order` (the default) takes the first reachable location, and `reachable-cheapest` takes the one with the fewest region changes from where the player stands.
 
 Switching **Check next** stops whatever is running. The panel remembers your choice.
 
@@ -79,12 +82,20 @@ With **Check next** set to the sphere log, **Walk order** chooses which of its l
 - **Sphere log, in order** (the default) — exactly as listed.
 - **Cheapest in the current sphere** — any location of the lowest sphere not yet finished, the one with the cheapest route first: the fewest returns to the menu, then the fewest region changes. Inside one sphere every location was reachable before any of them was collected, so any order there is still a valid playthrough. Before returning to the menu from a place it cannot walk out of, the bot first collects anything else it can walk to from there.
 - **Cheapest reachable location** — the cheapest route among every location reachable now, from any sphere.
+- **Cheapest in the current sphere, grabbing on the way** — as **Cheapest in the current sphere**, and when the route to the chosen location passes another location the bot can check now, at no extra region change, it checks that one on the way first.
+- **Cheapest reachable, avoiding pockets its item does not open** — as **Cheapest reachable location**, but a location in a place the bot could not walk out of, even holding the item found there, counts as costing one extra return to the menu, so such places are visited later.
+- **Cheapest reachable, avoiding pockets, grabbing on the way** — both of the above.
+- **Cheapest reachable, looking two locations ahead** — as **Cheapest reachable location**, but each location is judged by the cheapest pair of locations that starts with it: the route there, plus the cheapest route on to a second location from there, with the first location's item already in hand.
 
-Both cheapest orders keep the location that holds the goal for last. In a Seedling playthrough, the in-order route returns to the menu five times; **Cheapest reachable location** returns once and changes region about a quarter less often. The line under the target shows the run's counts: restarts, region transitions and legs. Loop mode always follows the sphere order. Changing the walk order stops a running walk, and the panel remembers your choice.
+The last four are optional; the default stays **Sphere log, in order**. All the cheapest orders keep the location that holds the goal for last. Measured on the Seedling playthrough of 2026-10-25 (returns to the menu / region changes): in order 4 / 383, **Cheapest reachable location** 0 / 299, looking two ahead **0 / 294** (the best there), **Cheapest in the current sphere** 0 / 367, and with grabbing on the way 0 / 313. Looking ahead is not always better: on Wargroove it walks 46 region changes where cheapest reachable walks 44, and on Coding Adventure it is 2–4 worse. Known gap, not yet explained: on Seedling's second dungeon the offline measure predicts a different visiting order for looking two ahead than the bot takes in the game. In the game it checks the same locations in the same order as the other cheapest orders: no returns to the menu and 39 region changes to the Shield. Avoiding pockets measured worse on Seedling too (0 / 318 on 2026-10-24). Seedling's level exits mostly lead one way, so most deep rooms cannot walk back to the start and are counted as pockets, and the order then detours around them. The line under the target shows the run's counts: restarts, region transitions and legs. Loop mode always follows the sphere order. Changing the walk order stops a running walk, and the panel remembers your choice.
+
+## Clear the route's events first
+
+**Clear the route's events first** (off by default; the panel remembers it) adds one step to a sphere-log walk. Some games remember an obstacle you cleared (a door opened, a rock broken), and a later location's room can depend on it even when no access rule says so. With this on, before walking to a location the bot first walks to each such event that the solution path cleared earlier in the same room set, in the solution path's order. It skips one it already holds, one whose own rule it cannot meet yet, and one it cannot reach, and it says which in its log. If the walk to one fails, the bot drops that event for that location and walks to the location as before. Only games whose world exports these events and which room set each region belongs to are affected (today, the Seedling presets); for any other game the option changes nothing.
 
 ## The mini view
 
-From the [Quick Launch](quickLaunch.md) panel's **Mini panels** section, the bot can shrink into a **mini row** above the middle column: its five buttons and its status line (cut short — hover it for all of it), on one row when the column is wide enough, and **⤢**, which expands it back into the full panel. The run carries on untouched either way. With **Checks** on too, the "Checked: …" line rides in the same row.
+The full panel's **⤡ Mini** button, at its top right, shrinks the bot into a **mini row** above the middle column (so does **Make mini** in the [Quick Launch](quickLaunch.md) panel's **Mini panels** section): its five buttons and its status line (cut short — hover it for all of it), on one row when the column is wide enough, and **⤢**, which expands it back into the full panel. The run carries on untouched either way. With **Checks** on too, the "Checked: …" line rides in the same row.
 
 ## Without a generated world
 

@@ -33,16 +33,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { realisesOwnContent } from '../procgenCore/substratePredicates.js';
 import { mirrorTileAcrossSide } from '../shared/procgen/spatialPrimitives.js';
 import {
     DEFAULT_REGION_SIZE, Grid, REGION_GEOMETRY, SIDES, arrangeShuffledSpiral,
-    assembleZoneRegion, buildRulesJson, generateRegion, geometryOf, getRegionEntrance,
+    assembleZoneRegion, buildRulesJson, generateRegion, generateRegionGen, geometryOf, getRegionEntrance,
+    yieldedWait,
     getRegionExits, growSpheres, moveSphereExitSide, reconcileBidirectionalExits,
     topDownFromRulesJson,
 } from './procgenPipelineEngine.js';
 import { resolveExitTilePositions } from '../procgenCore/compositeMapRenderer.js';
 import { planSpheres } from './spherePlanner.js';
 import { GATEABLE_ITEMS } from '../bounceDemo/bounceDemoLibrary.js';
+import { installCloudberryGenerator } from '../cloudberryDemo/cloudberryGeneration.js';
+import { cloudberryTestGenerator } from '../cloudberryDemo/cloudberryTestGenerator.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 for (const rel of REGISTRY_LIBRARIES) {
@@ -305,26 +309,47 @@ describe('⛓⛓ the mirror fallback: a neighbour of a sides-only region mirrors
     // sides, by design. The population is still every sides entry; what it
     // expects is split by the LAW the realiser itself dispatches on — an entry
     // with a region hook is realised, one with neither is refused by name.
-    const REALISABLE = (e) => typeof e.generateZoneForSpecs === 'function'
-        || typeof e.generateRegionCore === 'function';
+    // ⛓ Mystery substrate: a third half. An entry that realises only its OWN content
+    // (`realisesOwnContent`) has a zone generator and still refuses this made-up region, by a
+    // name of its own.
+    const REALISABLE = (e) => (typeof e.generateZoneForSpecs === 'function'
+        || typeof e.generateRegionCore === 'function') && !realisesOwnContent(e);
 
     it('the sides entries hold BOTH halves of that law — the row below is not vacuous', () => {
         expect(SIDES_ONLY.some(REALISABLE)).toBe(true);
         expect(SIDES_ONLY.some((e) => !REALISABLE(e))).toBe(true);
     });
 
+    // Drained the way the pipeline's ASYNCHRONOUS drivers drain it (awaiting what a
+    // substrate yields to wait on — cloudberry's level generation, here a stand-in
+    // generator), so a substrate whose generator lives outside JS is realised too.
     it.each(SIDES_ONLY.map((e) => [e.id, REALISABLE(e)]))('%s (realisable: %s): the sphere / '
         + 'top-down realiser either realises it with NO tile field and NO entrance, or refuses it '
-        + 'by name', (id, realisable) => {
-        const realise = () => generateRegion({
+        + 'by name', async (id, realisable) => {
+        const spec = {
             substrate: id, region_id: 'r', size: DEFAULT_REGION_SIZE, rng: { next: () => 0 },
             exits: [{ side: 'E' }], locations: [],
-        });
-        if (!realisable) {
-            expect(realise).toThrow(/neither generateRegionCore nor generateZoneForSpecs/);
+        };
+        if (realisesOwnContent(substrateRegistry.get(id))) {
+            let reason = null;
+            try { generateRegion(spec); } catch (error) { reason = error.reason; }
+            expect(typeof reason, `${id} refuses a region that is not its content by a NAME`).toBe('string');
             return;
         }
-        const r = realise();
+        if (!realisable) {
+            expect(() => generateRegion(spec)).toThrow(/neither generateRegionCore nor generateZoneForSpecs/);
+            return;
+        }
+        installCloudberryGenerator(cloudberryTestGenerator(), { store: null });
+        const gen = generateRegionGen(spec);
+        let step = gen.next();
+        while (!step.done) {
+            // eslint-disable-next-line no-await-in-loop
+            await yieldedWait(step.value);
+            step = gen.next();
+        }
+        installCloudberryGenerator(null, { store: null });
+        const r = step.value;
         const exits = getRegionExits(r);
         const list = exits instanceof Map ? [...exits.values()] : exits;
         expect(list.map((e) => e.side)).toEqual(['E']);
@@ -484,7 +509,6 @@ describe('⛓ spiral (the jta/omsi path): a world with the declaration MASKED is
                 regionSize: { width: 8, height: 6 }, itemPool: { ...p.items }, obstaclePool: {},
                 seed: p.seed, regionParams: {},
                 growthParams: { substrateQuotas: p.quotas, startSubstrate: 'maze' },
-                hazardOpts: null,
             });
             return {
                 grid: dumpGrid(grid),

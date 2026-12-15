@@ -16,6 +16,14 @@
  *
  *   scripts/procgen/plan-seedling-*.mjs
  *   frontend/modules/seedlingDemo/fixtures/regenerate-*-tapes.mjs
+ *   scripts/utils/regenerate-*-presets.mjs   (procgen_topdown, slice
+ *       procgen-topdown-regen 2026-11-11: AP_4–6 went stale against the APCalc
+ *       re-export of 31644f2ecf and nothing regenerated them)
+ *   scripts/procgen/action-nodes-compile.mjs  (one named file, AN-OMSI-2: its
+ *       own `--check` derives the committed ActionNodes presets it covers)
+ *   scripts/procgen/make-demo-*-pack.mjs  (the region-library pack makers,
+ *       slice bouncecheck1: `--check` regenerates the pack + its index row in
+ *       memory and compares bytes; the Cloudberry one is EXCLUDED below)
  *
  * A new producer enrols itself by its name. Two dialects are both dry under
  * `--check`: the ones that WRITE unless `--check` (the regenerators, the
@@ -57,13 +65,21 @@ argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 
-/** The two globs, as {dir, test}. */
+/** The globs, as {dir, test}. */
 export const PRODUCER_GLOBS = Object.freeze([
     { dir: 'scripts/procgen', test: (f) => /^plan-seedling-.+\.mjs$/.test(f) },
     {
         dir: 'frontend/modules/seedlingDemo/fixtures',
         test: (f) => /^regenerate-.+-tapes\.mjs$/.test(f),
     },
+    { dir: 'scripts/utils', test: (f) => /^regenerate-.+-presets\.mjs$/.test(f) },
+    // The ActionNodes compiler: `--check` with no graph recompiles EVERY committed ActionNodes preset by its own
+    // recorded recipe (its roster is derived from preset_files.json), so one row covers each preset (AN-OMSI-2).
+    { dir: 'scripts/procgen', test: (f) => f === 'action-nodes-compile.mjs' },
+    // The region-library pack makers: `--check` rebuilds the committed pack AND its region_library_files.json row in
+    // memory and compares bytes (bouncecheck1). A new pack maker enrols by its name, and is a NO-CHECK-FLAG red until it
+    // has a `--check`.
+    { dir: 'scripts/procgen', test: (f) => /^make-demo-.+-pack\.mjs$/.test(f) },
 ]);
 
 /**
@@ -76,6 +92,10 @@ export const EXCLUDED = Object.freeze({
         + '`frontend/modules/flashPanel/wasm` submodule, a browser and a dev server. '
         + 'It already runs in CI as a browser ARM of the `browser-gates` matrix (a standing '
         + 'identity row). Measured green locally with a server on :8000 at this slice\'s head.',
+    'make-demo-cloudberry-pack': 'its `--check` regenerates every level with the GAME\'S OWN generator: it opens '
+        + 'the Cloudberry page in Chromium (playwright) from the same-origin local copy that '
+        + '`scripts/setup/fetch-cloudberry-site.mjs` fetches into the untracked frontend/external/cloudberry/, '
+        + 'and it takes the box lock (kind browser). This job has neither the browser nor the fetched site.',
 });
 
 /**

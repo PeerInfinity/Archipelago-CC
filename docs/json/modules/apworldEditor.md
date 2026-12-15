@@ -78,10 +78,12 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 - **Needs the network** for the Pyodide CDN, even on a local server.
 - **Strict by default; `lossy` is opt-in (rule-node R2c).** `world_generator`
   fails on a rule kind or helper name it has no codegen for, naming it and the
-  game (⚖ D3 of the rule-node registry). In 9 committed presets it fails this
-  way: bomb_rush_cyberfunk, lingo, pokemon_rb, sc2, sm, smz3, soe, yachtdice
-  and yugioh06. All but smz3 keep their helper bodies only in a JS
-  `gameLogic/` module. The toolbar's `lossy` checkbox
+  game (⚖ D3 of the rule-node registry). At R2c it failed this way on 9
+  committed presets: bomb_rush_cyberfunk, lingo, pokemon_rb, sc2, sm, smz3,
+  soe, yachtdice and yugioh06, all but smz3 because their helper bodies lived
+  only in a JS `gameLogic/` module. All 9 games were dropped on 2026-11-29
+  (js-helpers-removal). Measured then, raft, kh1 and kh2 strict-build too, so
+  no committed preset is known to need `lossy`. The toolbar's `lossy` checkbox
   (`.apworld-build-lossy`) is the CLI's `--lossy`. It mirrors the module
   setting `moduleSettings.apworldEditor.apworldBuildLossy` (default **false**;
   a change writes it through `updateModuleSetting`, so it lives in the
@@ -98,10 +100,13 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 Tests: `apworldBuild.test.js` (the URL rule, the protocol, the manifest's
 freshness); `test/test_world_generator_apworld.py` (the archive's shape and
 stamp, and that the package builds with only the standard library — all
-Pyodide has; and that `lossy=True` returns the record strict refuses); the in-app
+Pyodide has; and that `lossy=True` returns the record strict refuses, on the
+same fixture); the in-app
 row `apworld-build-downloads-a-loadable-apworld` (real Pyodide; reads the saved
 zip back); `lossyBuild.test.js`; and the in-app row `apworld-build-lossy-toggle`
-(yachtdice: OFF fails naming the helper and the game; ON, through the real
+(on `fixtures/lossy_helper_without_body_rules.json`, a made-up document with
+one helper call that has no body, since no committed preset strict-fails on a
+helper name now: OFF fails naming the helper and the game; ON, through the real
 checkbox, builds and lists the record).
 
 ## The document is a session, and the only way in is an op
@@ -285,7 +290,7 @@ accept; a **warning** is suspicious-but-maybe-intentional state. Two layers:
 | layer | the kinds | what it asks |
 |---|---|---|
 | **shape** — D0's declaration (`sidecarFieldsOf`, `sidecarPayloadErrors`) | `NOT_AN_ENTRY` · `NOT_PLAYABLE` · `BAD_DECLARATION` · `NO_DECLARATION` · `MISSING_REQUIRED` · `UNDECLARED_FIELD` · `INVALID_VALUE` · `SUBSTRATE_MISMATCH` | the `substrate` is registered and has `deserializeWorld`; every payload key is declared, every `required` one present, every value inside its descriptor. ⚠ `required` means *every producer of this substrate writes it* — not *a reader needs it* — so a missing one is a WARNING and its sentence says exactly that. **The mismatch:** when the payload fits ANOTHER declaring substrate strictly better than its own (`sidecarFit` — the Jaccard index of the payload's substrate-owned keys and a declaration's, the envelope left out on both sides because the engine writes it under every substrate; ties broken by the fewest fields the shape check names), the block says *"this payload has the keys of `Y`, not `X`"* and folds the per-field sentences into that one |
-| **document** — the rest of the document | `DESERIALIZE_THROWS` · `NO_REGION` · `EXIT_UNKNOWN` · `EXIT_NOT_CARRIED` · `EXITS_UNCHECKED` · `LOCATION_UNKNOWN` · `LOCATION_NOT_CARRIED` · `LOCATIONS_UNCHECKED` · `GRID_CELL_DUPLICATE` · `GRID_CELL_OUTSIDE` · `REF_UNRESOLVED` | the payload deserializes through the entry's own `deserializeWorld`; every non-null `exits[].exitName` names an exit of the region (the prefixed `<region>__<exit>` spelling read through, `apExitNameCandidates`); `grid_cell` is unique in the slot and inside `procgen_metadata.grid_dims`; a field whose descriptor `references` a sibling resolves to one (jta's dataset ref). And, **DECLARED per substrate** on its registry entry (`apLocationNamesOf`, `apExitNamesOf` — see *substrate-registry.md*), the payload's AP location names and its complete exit list against the region's, both ways: a name the payload carries that the document lacks is an ERROR; a document endpoint the payload does not carry is a WARNING (a producer may drop one by name — the maze atlas projection's `exit_tile_collision`, which is in the committed corpus). A substrate that declares no carrier, or a payload whose reader finds none, is ONE warning per substrate per slot saying it was NOT CHECKED (`UNCHECKED_SIDECAR_KINDS`) — never a silent pass |
+| **document** — the rest of the document | `DESERIALIZE_THROWS` · `NO_REGION` · `EXIT_UNKNOWN` · `EXIT_NOT_CARRIED` · `EXITS_UNCHECKED` · `LOCATION_UNKNOWN` · `LOCATION_NOT_CARRIED` · `LOCATIONS_UNCHECKED` · `GRID_CELL_DUPLICATE` · `GRID_CELL_OUTSIDE` · `REF_UNRESOLVED` | the payload deserializes through the entry's own `deserializeWorld`; every non-null `exits[].exitName` names an exit of the region (the prefixed `<region>__<exit>` spelling read through, `apExitNameCandidates`); `grid_cell` is unique in the slot and inside `procgen_metadata.grid_dims` (cells are SIGNED: a negative cell is checked only against a declared `grid_origin`, else only the far edge is);  a field whose descriptor `references` a sibling resolves to one (jta's dataset ref). And, **DECLARED per substrate** on its registry entry (`apLocationNamesOf`, `apExitNamesOf` — see *substrate-registry.md*), the payload's AP location names and its complete exit list against the region's, both ways: a name the payload carries that the document lacks is an ERROR; a document endpoint the payload does not carry is a WARNING (a producer may drop one by name — the maze atlas projection's `exit_tile_collision`, which is in the committed corpus). A substrate that declares no carrier, or a payload whose reader finds none, is ONE warning per substrate per slot saying it was NOT CHECKED (`UNCHECKED_SIDECAR_KINDS`) — never a silent pass |
 
 ⛔ **Errors block nothing.** The raw save is not vetoed by any of this — the
 reader owns the repair — and the schema veto is exactly as strict as it was.
@@ -789,7 +794,7 @@ section) runs it in a worker and records its RESULT.
 
 ```js
 { op: 'regenerate-region-sidecar', player, region, substrate?, seed,
-  regionParams?, hazardOpts?, size?, freeItems? }
+  regionParams?, size?, freeItems? }
 ```
 
 `substrate` absent is the **re-roll** (the entry's own substrate, a new payload);
@@ -883,7 +888,7 @@ arrowless); both arrows build every bounce region. The corpus control takes
 `--from=<id>` and counts the ops whose rules were owned (`rules owned`).
 
 **The free-item clause follows the target** (R2, §7.7 ⚖ #5): a target whose
-`hostsSurplusExitsNatively(regionParams)` answers true (bounce's `braid`, runner)
+`hostsSurplusExitsNatively(regionParams)` answers true (bounce's `braid`, cloudberry)
 never drifts an exit onto a free item, so the description and the realiser's
 refusal DROP *"M items rode free"* there (`res.hostsSurplus`); `column` keeps it.
 The op's pre-realiser refusals are one exported function, `regenerateOpRefusal`,
@@ -933,11 +938,12 @@ In-app row `apworld-re-roll-opens-the-form-on-the-own-substrate-at-the-next-seed
   rule) and its `procgenParamsFromPayload` read differs from the defaults (trap
   1399: the recorded knobs can be the harder ones, so the defaults come first);
 - the free-item sentence, unless the target hosts surplus exits natively, and
-  (S1) the grant sentence — *"6 library items [Right arrow, …] will be granted as
-  starting items — the slot does not define them and the realiser is handed them
-  free, so the same edit declares them"* — whenever the target's library holds
-  items the slot neither defines nor holds (`regenerationGrants`, the pipeline's
-  `grantedLibraryItems` for the one target; none for a library or zone source);
+  (S1) the grant sentence — *"6 library items [Right arrow, …] may be granted as
+  starting items — the realiser is handed them free, and the same edit declares only
+  those a surplus exit drifts onto"* — whenever the target's library holds items the
+  slot neither defines nor holds (`regenerationGrants`, the pipeline's
+  `grantedLibraryItems` for the one target: the CANDIDATES; none for a library or zone
+  source). What lands is narrowed after the run (P5d, below);
 - (R3) what the TARGET needs in the starting inventory — the same need line the
   Items tab's Starting inventory block draws (below), with its **grant ▸**
   buttons, for a target whose registry entry declares `startingInventory`; none
@@ -949,18 +955,24 @@ In-app row `apworld-re-roll-opens-the-form-on-the-own-substrate-at-the-next-seed
 
 **Generate.** The bag becomes the op's arguments exactly as the pipeline's
 top-down run composes them (`assembleRegionParams({activeIds: [target], mode:
-'topDown', params})`, `effectiveHazardOpts`, the size for a tiles target, the
-free items made explicit). The op's pre-realiser refusal is asked first (a seed
+'topDown', params})`, the size for a tiles target, the free items made
+explicit). (Content sets HAZ-2: the maze's hazards come from the `hazards` pack
+under "what exists"; the job loads the world's "what exists" packs where it
+runs, `attachJobContent`, and a bag that names none keeps the document's
+recorded `procgen_metadata[p].exists`; HAZ-3 removed the old hazard option from
+the op and its provenance.) The op's pre-realiser refusal is asked first (a seed
 typed as nothing is refused by name). Then the region runs in the **worker**
 under the setting, the block showing *Loading the substrate libraries… 0.4 s*,
 then *Generating as `bounce`… 12.3 s / 60 s* (a `setInterval` on the panel)
 beside **Cancel**. A result lands as ONE **`set-region-sidecar`** carrying the
 computed entry and a **`provenance`** — `{op: 'regenerate-region-sidecar',
-substrate, seed, regionParams, hazardOpts, size?, freeItems, ms}` — through
+substrate, seed, regionParams, size?, freeItems, ms}` — through
 `_saveRegionSidecar`'s own path (the op preview → the schema/placement veto →
 ONE op, one undo); the answer is the regenerate op's own description plus V0's
 count. (S1, ⚖ Q1b) The same op carries **`grants: {items: {name: def}, starting:
-[names]}`** when there is something to grant: a def per granted name into
+[names]}`** when there is something to grant (P5d, ⚖ Robert 2026-11-05 *"Only what was
+used"*: only the candidates the built room LEANS ON — see *Grants: only what the rooms
+lean on* below): a def per granted name into
 `items[p]` (the pipeline's `grantedItemDef` shape, ids 999↓ past any id the slot
 already uses) and the names appended to `starting_items[p]` — the realiser was
 handed them FREE, so without them the payload is built on items the document never
@@ -989,6 +1001,114 @@ All Settings › apworldEditor). The worker was stopped; nothing was recorded."*
 worker is `terminate()`d on a timeout, on Cancel and after every answer, and a
 message that arrives after the outcome is ignored.
 
+**A generation the worker cannot wait on (P5c, ⚖ Robert R24, 2026-11-04).** Some
+realisers generate outside JS: cloudberry's levels are made by the Cloudberry game
+page, which only the PAGE has (a hidden same-origin frame). Such a realiser yields
+the promise of that work (an event with `await`, the pipeline's `yieldedWait`
+contract) and, drained synchronously, refuses: it could not wait. The engine's
+synchronous `generateRegion` drain records every yielded `await`
+(`collectPendingGenerations(fn)` → `{value, pending}`), so one press works like this:
+1. The worker runs the job as usual. Its refusal, with work pending, comes back
+   `pendingGeneration: true` (`flagPendingGeneration`). The worker has no generator,
+   so it cannot finish the job.
+2. The page runs the same job itself (`runRegenerateOnPage`), in the same run:
+   Generate ▸ stays replaced by the elapsed readout, which now reads *Generating as
+   `cloudberry` (on this page)… 1.2 s / 60 s*, and **Cancel** still works.
+   `regenerateAwaitingGeneration` awaits EXACTLY the promises the realiser yielded
+   (no timer, no poll), then asks once more. The result lands like any other.
+
+Nothing is declared: a substrate that never yields `await` is never flagged, so
+maze, bounce, text_adventure and the rest are one worker call with the same answer
+as before (unit pin: the same answer object, the bytes equal to the bare op).
+- **The bound** is that one retry. A retry that again finds work pending is refused
+  as `REGION_GENERATION_STILL_PENDING`, never retried again. The wait is bounded by
+  the same `regionGenerationTimeoutSeconds`, which answers *"the `cloudberry`
+  generation gave up after 60 s … Nothing was recorded; the generation already
+  started keeps running and is cached."* Cancel answers
+  `REGION_GENERATION_CANCELLED_ON_PAGE` (the page cannot stop the game page's
+  generation; its result is cached for the next press).
+- **A failed generation** is the retry's named refusal (`CloudberryLevelRefused`,
+  `CloudberryFeatureMissing`, or the generator's own failure), never a silent retry.
+- **A second press while it generates** starts nothing: the form has a live run.
+  Concurrent asks for one level share one generation (cloudberry's in-flight map).
+- A refusal with nothing pending (a cloudberry region whose way back needs items,
+  say) is answered exactly as before.
+
+Unit pins: `regionGenerationPending.test.js` (each pin names the mutant it kills).
+
+**Grants: only what the rooms lean on (P5d, ⚖ Robert 2026-11-05 *"Only what was used"*,
+scope *"Both"*).** `topDownSteps.grantedLibraryItems` stays the CANDIDATE list, the
+items the realiser is handed free (so the geometry is unchanged). The grant keeps a
+candidate only when something leans on it (`topDownSteps.grantsUsedBy`):
+- the engine's surplus-exit drift, its one reader of free items
+  (`collectUsedFreeItems`; `layout.stats.freeItemsUsed` for a whole realise): a drifted
+  exit's geometry needs the item and its logic does not, so it must be held from the
+  start;
+- a realised substrate's declared `startingInventory` need that the source's own
+  starting items do not meet (bounce: an arrow to move at all; its braid puts every
+  portal on a free arrow): every candidate the need names.
+Generate ▸ grants from the run's `freeItemsUsed`; Initialise from its realise's. The
+pipeline's top-down compile uses the same rule (R9: one rule). A room the panel's
+editor hand-edited clears `freeItemsUsed` to null ("unknown"), and then every candidate
+is granted, as before P5d. Measured before the change, per Regenerate on `adventure`:
+jta granted 47 starting items, cloudberry 12 (Jetpack, Double Jump, …), flash_seedling_gen
+3 (a Seedling room started armed), bounce 6. After: 0, 0, 0 and 2. No committed preset
+moved: the top-down presets realise maze and text_adventure, which declare no library
+items. Unit pins: `procgenPipeline/grantsUsedBy.test.js`, the drift pin in
+`topDownBounce.slow.test.js`.
+
+**The entry gate, recovered (P5d, ⚖ Robert 2026-11-05).** Sphere growth hands a ZONE
+region its entry gate (`entrance.requirement`, "what every player inside holds"), and
+the document did not carry it. So Regenerate refused a Cloudberry region whose way back
+the document writes as `Has Clouds`, and rebuilt a Double Jump region without its
+Double Jump hero. `recoverEntryGate` recovers it only where the original generator
+handed one. Measured in the engine: only `buildSphereZoneRegion` does; a procedural
+region, and every top-down, initialise, spiral and grid-growth realise, gets none.
+- **A sphere-growth slot:** the record it wrote, `procgen_metadata[p].sphere_tree.
+  nodes[].gate`, found by the sidecar's `grid_cell`.
+- **A slot that records no driver** (origin unknown; ⚖ *"(a) Use the fallback"*): the
+  BFS parent's entering exit rule's items.
+- Either is intersected with `regionHeldItems`: X is held when the region is
+  unreachable once every exit whose rule needs X is closed.
+
+`withRecoveredEntryGate` then realises the exit back to the parent the way sphere growth
+does:
+- an ungated back portal (cloudberry, braid bounce) is free when every item its rule
+  needs is held, and otherwise keeps the document's rule (Cloudberry then LOCKS its
+  start door, an authored lock);
+- a gated one gets the entry gate, but only from sphere growth's record: bounce's arrows
+  are directional, so an entering-exit gate is not the way back.
+
+The document's rules are never changed. The engine adds no second back exit when the
+caller supplies one on the entrance side. Measured over every committed preset: 43 of
+1951 regions' specs change. 32 regenerate byte-identically. The 9 Cloudberry
+sphere-growth regions are corrections (their way back is free again, as generated).
+`bounce_worldgen`'s `region_2_1` (no driver, braid) gets its way back west free (the
+room becomes 240×430), a ruled change. Unit pins: `regionRegenerateEntryGate.test.js`
+(the reproduce table: every committed Cloudberry region regenerates its generation's
+request).
+
+**Initialise procgen data takes the same road (P5d).** The worker's dispatch
+(`workerJobAnswer`) flags an initialise exactly as it flags a region regenerate, and
+*Initialise procgen data ▸ → Generate ▸* finishes a flagged run on the page in the
+same run; the ticker reads *(on this page) built 4 / 9 · 3.1 s of 300*. The one
+difference is **the bound**. A whole-slot realise stops at the FIRST region still
+generating, so each ask finishes at least one more region, and the bound is the
+slot's region count (`initialisePageRetryBound`), not one retry. Measured on the bare
+`adventure` slot as `cloudberry`: 9 regions placed, 9 retries, each level generated
+once. Two named refusals bound the loop:
+- `REGION_GENERATION_STILL_PENDING` once the bound is spent (the refusal names
+  *retried N of its bound M* and the realiser's last refusal);
+- `REGION_GENERATION_NO_PROGRESS` at once when a retry yields a promise it already
+  awaited (that work settled, but the realiser did not move on).
+
+The page run's timeout and Cancel have their own sentences (the generation already
+started keeps running and is cached). A generation that fails mid-slot is the answer
+by name, with its region. Unit pins: `initialisePending.test.js`.
+In-app row: `cloudberry-editor-regenerate-one-press` (the `cloudberry` batch: it
+needs the site copy). ⚠ *Initialise procgen data* is not covered: a slot
+initialised as `cloudberry` is still refused in the worker.
+
 **Teardown.** The worker run and the elapsed ticker live on the panel instance
 and are stopped on `onPanelDestroy`, a new document, a slot pick, Cancel, the
 form's ✕, and a pick that opens another form — a remounted panel keeps old
@@ -1007,7 +1127,7 @@ The form's **Source** row — *Generate* (the default: the realiser, everything
 above) · *Library entry* — is drawn when the TARGET's registry entry declares
 `instantiateLibraryEntryForSpecs`, the same test the pipeline's sphere path makes
 before it hands a slot to a library entry (`regionGenerationSourcesFor`; today
-maze, bounce and runner). *Library entry* fetches the served packs
+maze, bounce and cloudberry). *Library entry* fetches the served packs
 (`frontend/region-libraries/`, the index once per page) and lists every entry
 whose `substrate` is the target, grouped by pack, as *"Crossroads · 3 slots · exit
 sides N,E,S,W"*. An entry the op would refuse for this region (fewer captured
@@ -1041,7 +1161,7 @@ hook's flags default to "don't require"). A tile entry (maze) reserves
 `exitSides[0]` for the sphere driver's back portal. The hub has no back portal
 (the document's exit to the parent is a real exit), so every document exit follows
 that slot and gets a captured opening. The hook opens same-wall first, then
-relabels a leftover opening onto the side. A zone entry (bounce, runner) gets one
+relabels a leftover opening onto the side. A zone entry (bounce) gets one
 side per exit, and the hook relabels its portals by index. The document's exits
 then key the descriptor's exits (the short names, their targets, the spec's
 rules), and **the k-th document location's name and rule go onto the k-th
@@ -1051,7 +1171,7 @@ removed, and a zone payload's `ap_locations` loses the entry (the objective
 stays as geometry). The document has no location for them, and the op never
 adds one. Then comes the same re-link / serialise / stranded tail as Generate.
 The description reads *"region R: payload rebuilt as `maze` from library entry
-`Crossroads` (`demo-maze-pack-3dd25239`) (2 exits, 2 locations carried; 1
+`Crossroads` (`demo-maze-pack-a5a4a62d`) (2 exits, 2 locations carried; 1
 captured slot the document has no location for, dropped; 2 exits re-linked) —
 access rules and location names unchanged"*. It also names openings relabelled
 onto a wall they were not captured on.
@@ -1084,7 +1204,7 @@ around the document's locations (R0, R5a), it is the region's **content**. The
 form's Source row offers **Zone N** when the target declares the zone channel
 (`zoneCount` + `extractZoneRules`) AND can read back, from the document, the
 config its zones were built with (`zoneConfigFromSlot`). Today that is jta and,
-since R5c, flash_seedling (*Atlas room*, below). The bounce, runner and omsi
+since R5c, flash_seedling (*Atlas room*, below). The bounce and omsi
 channels have no read-back, so the op refuses them by name and the form does not
 offer them. A target with no realiser (jta) opens on the zone.
 
@@ -1368,7 +1488,7 @@ whose answer arrives after the document changed is discarded, and says so.
 `open`/`save`** (`regionRoundTripOf` — the registry lookup Edit ▸ already makes;
 no world is deserialized per render). Elsewhere it is **disabled** and its title
 is that lookup's own sentence: a `refused` declaration's words (Seedling), or
-*"the X substrate declares no `regionRoundTrip` …"* (jta, omsi, runner today —
+*"the X substrate declares no `regionRoundTrip` …"* (jta, omsi, cloudberry today —
 `text_adventure` declares one since PRESET SIDECARS G2b-1, with no room editor).
 ⛔ It needs no room editor — only the round trip. The work
 (two round trips — measured at C1, `7f83de86d4`, in headless Chromium: 0.4–0.8 ms
@@ -1845,11 +1965,29 @@ I want that to be accessible directly from a tab in the APWorld editor."*
 The tab rebuilds a `Grid` from the **working copy's** `preset_sidecars` —
 `reconstructResultFromSidecars(record, {playerId})`, the same pure function the
 pipeline panel uses for a loaded preset — and hands it to
-`drawCompositeMap(canvas, grid, regionSize, {selection})`. The renderer names no
-substrate: each one declares its own painter in the registry's `compositeMap`
-slot ([substrate registry](../developer/procgen/substrate-registry.md) §
-*Composite map*), and a substrate that declares none gets a generic box
-**labelled with its id**.
+`drawCompositeMap(canvas, grid, regionSize, {selection, substrateArt, source,
+onCellArtReady})`. The renderer names no substrate: each one declares its own
+painter in the registry's `compositeMap` slot ([substrate
+registry](../developer/procgen/substrate-registry.md) § *Composite map*), and a
+substrate that declares none gets a generic box **labelled with its id**.
+
+**Seedling cells draw their level** (region-map step 1, 2026-11-14; ⚖ the user
+agreed to this visible change and asked for a way back to the old view).
+`flash_seedling` and `flash_seedling_gen` regions draw the level as the
+JavaScript Seedling renderer draws it, scaled to fit the cell, with the exit
+squares on top; a sub-region's cell dims the rest of its level. The level art
+loads asynchronously. A cell shows the generic box until its bake lands; the
+painter then calls the tab's `onCellArtReady`, which repaints **this canvas only**
+(no tab re-render), and a canvas that a later draw has replaced is left alone.
+- The **Substrate art** checkbox in the bar above the map
+  (`.apworld-map-substrate-art`) switches back to the old view. Unchecked, every
+  painter that declares `compositeMap.artwork` is skipped, and its cells draw
+  the generic box again. Maze and text-adventure cells are unaffected. Measured
+  on `seedling_spiral_room` and `seedling_generated_room`: unchecked is
+  pixel-identical to the map before this change.
+- The checkbox state is kept **in memory, per panel**, not as a setting. The
+  canvas carries it as `data-substrate-art`. The Procgen Pipeline panel's map
+  has the same checkbox (`.procgen-pipeline-substrate-art`).
 
 **A world has a map when its sidecars carry a `grid_cell`**, by ⚖ (*"show the
 composite grid only for presets that have grid data"*). That is a claim about the
@@ -1901,6 +2039,20 @@ the size the generator recorded. So the grid's size in cells is now
 a move's bounds refusal reads the same function (see *Moving and swapping
 regions* below). Re-measured at M2 over the same 42 slots: **38 grid / 4 null,
 0 sized by `grid_dims`, every grid and every cell unmoved.**
+
+⛓ **Signed cells (unbounded grid S1).** A `grid_cell` may be negative (⚖ user,
+2026-11-16: signed storage, the start room at (0,0)). `mapBoundsFor` also returns
+the box's top-left cell, `minX`/`minY`: the cells' extent widened to the origin —
+`procgen_metadata[p].grid_origin` when declared, else (0,0) — and to `grid_dims`
+anchored there (`procgenCore/cellExtent.js`, `drawnBox`). Every committed
+document has `minX = minY = 0`, so nothing it draws moved. The reconstruction
+places cells signed on `gridForBox`'s grid (`grid.minX`/`grid.minY`, also
+`result.gridOrigin`), the renderer draws cell (gx, gy) at
+`(gx − minX)·cellW`, `cellAtPoint` returns signed cells, `regionLayout.isGridCell`
+accepts negatives, and the Map canvas carries `data-grid-min-x`/`-y`.
+Since S2 that grid is the engine's own `Grid` with an origin
+(`new Grid({width, height, minX, minY})`); S1's module-private bridge subclass
+is gone, and nothing that reads `grid.minX`/`grid.minY` changed.
 
 The stats line beside the map says which rule sized the cell, off
 `regionSizeSource` rather than a second derivation (`data-cell-source` on
@@ -2090,7 +2242,7 @@ counted off the reconstruction, are the same before and after).
 ### Moving an exit to another side (M3)
 
 ⚖ §5e Q1 A: M2's shape — native hub ops, no relayout, for every substrate that
-declares `exitSides` (bounce and runner at M3; the text adventure since G2a; jta
+declares `exitSides` (bounce at M3, with runner until its deletion; cloudberry; the text adventure since G2a; jta
 and omsi since PIPELINE RELAYOUT R2). An exit of a flash zone does not stand
 anywhere: its `side` is a LINKING KEY, which play resolves through
 `params.sidePortals[side]` to a level portal whose geometry does not depend on the
@@ -2125,7 +2277,7 @@ the payload is keyed by side."*
   other verdict can change). Written through the substrate's own
   `deserializeWorld` → `serializeWorld`, the path M2's flag writes take;
 - what the substrate's `exitSides.relabel` re-keys (registry reference §
-  *Editing*): for bounce and runner, `params.sidePortals` renamed in place and
+  *Editing*): for bounce, `params.sidePortals` renamed in place and
   `params.backExitSide` moved with a back exit; for bounce, also the arrow of the
   portal now serving the side. The hub names none of these fields — the
   declaration does, and the answer quotes its `keys`.
@@ -2300,8 +2452,9 @@ settings are the knobs every REGION is built with. They live in one **bag**
 modal payload size, else 8×6). **A substrate change RESETS the bag** to the new
 target's defaults and keeps the size (one target's knobs are nonsense to
 another). The build runs under it — `initialiseKnobs(substrate, bag)` composes
-`regionParams` (`assembleRegionParams`, top-down mode) and `hazardOpts`
-(`effectiveHazardOpts`) exactly as R2's `composeRegenerateArgs` does, and the
+`regionParams` (`assembleRegionParams`, top-down mode, with the set the job
+loaded when the bag names "what exists" packs, which are then recorded in
+`procgen_metadata[p].exists`) exactly as R2's `composeRegenerateArgs` does, and the
 layout's `regionSizeBase` is the bag's size (`initialiseRegionSize`). Only the
 SIZE moves the layout, so only a size edit re-plans the preview; a hook knob
 reaches the realiser alone (a row holds `planInitialise` equal under two bags
@@ -2397,8 +2550,10 @@ slot's sidecar-issue count (V0):
 > unplaced — location names and existing access rules unchanged — built in the
 > generation worker (0.2 s) — 0 sidecar issues in slot 1
 
-As `bounce` the grant clause reads *"6 library items granted as starting items
-(Right arrow, Left arrow, Springs, Jetpacks, Blue platforms, Brown platforms)"*.
+As `bounce` the grant clause reads *"2 library items granted as starting items
+(Right arrow, Left arrow)"* — since P5d only the candidates the rooms lean on (bounce's
+declared starting need names both arrows); before P5d it granted all six of its library
+items.
 
 **The preset card** (`presets/presetUI.js`, `procgenDriverLabel`) labels a slot
 this op initialised *"Initialised in the APWorld Editor (<source_game>)"* — the
@@ -2408,16 +2563,20 @@ reads it without the procgen engine.
 **What the op writes** — `preset_sidecars[p]` (every placed region's entry),
 `procgen_metadata[p]` (`driver: 'apworld-initialise'`, `source_game` (the
 document's `game_name`), `source_counts` (`computeSourceCounts`, as the pipeline
-records it), `stop_reason`, `region_count`, `grid_dims` = the cells' extent,
+records it), `stop_reason`, `region_count`, `grid_dims` = the cells' box widened
+to (0,0) (`max + 1` when every cell is ≥ 0) plus `grid_origin` only when that box
+starts below 0 (`procgenCore/cellExtent.js` `recordedGridBox`, the writer
+`buildRulesJson` shares),
 `substrate_configs` per R6b when a declaring substrate realised a region), the
 substrate's own blocks (`rulesJsonBlocks`), each landed under the slot
 (`region_atlas[p]`, `flash_panel[p]`, rules F2 — so a second Seedling slot of one
 document initialises beside the first), with
 return exits ON one exit per return route appended to `regions[p][R].exits`, and
-(S1) **the grants**: every non-victory library item of the target that the slot
-does not define or hold gets a definition in `items[p]` and is appended to
-`starting_items[p]` (bounce: `Right arrow`, `Left arrow`, `Springs`, `Jetpacks`,
-`Blue platforms`, `Brown platforms`; maze and text_adventure grant none). **Why:
+(S1) **the grants**: since P5d, the candidates the built rooms lean on (below) get a
+definition in `items[p]` and are appended to `starting_items[p]` (bounce: `Right arrow`,
+`Left arrow`; maze, text_adventure, cloudberry, jta, noiz2sa and flash_seedling_gen
+grant none unless a drift used one). The CANDIDATES are every non-victory library item
+of the target that the slot does not define or hold. **Why:
 the payload was built with them free** — `initialiseSlot` hands the realiser the
 pipeline's own `grantedLibraryItems(doc, p, [substrate]).startingItems`, exactly
 as `buildTopDownEnvelope` does, and the pipeline's compile writes the same two
@@ -2532,7 +2691,7 @@ and the same ⚖.
 | the region | the button |
 |---|---|
 | no `preset_sidecars` entry | **no block and no button** — a classic AP region has no room, and a disabled control would imply it might have one |
-| a substrate with no `roomEditor` (jta, omsi, runner, text_adventure) | **disabled**, titled *"No region editor for X yet"* |
+| a substrate with no `roomEditor` (cloudberry, jta, omsi, text_adventure) | **disabled**, titled *"No region editor for X yet"* |
 | a substrate that declares `regionRoundTrip: {refused}` (Seedling) | **disabled**, titled with the substrate's own sentence — its payload is an atlas reference, not a room record |
 | a region whose payload does not round-trip | **enabled until pressed**, then disabled with the reason (see below) — for as long as the document is the one it was asked about: the verdict is remembered against the RECORD, so any applied op, an Undo or a new document re-asks it (S1; until S1 it was cleared only by an applied op, and an Undo left a refusal standing on a restored payload) |
 | anything else | **enabled** |
@@ -2571,7 +2730,7 @@ registration): **1,036 of 1,046** maze-payload sidecar regions and **25 of 25**
 bounce regions are editable, and every one of the rest gets a named reason. All
 ten maze refusals are `seedling_atlas_maze`'s atlas-derived rooms, and they fail
 check 1: an unchanged save would already rewrite their payloads. Every region of
-the other substrates (jta, text_adventure, omsi, runner, flash_seedling) is
+the other substrates (jta, text_adventure, omsi, cloudberry, flash_seedling) is
 refused before the press, by the registry — `text_adventure` declares a round trip
 since G2b-1 (so *Re-derive rules ▸* reaches its 15 regions) but no `roomEditor`, so
 Edit ▸ still says *"No region editor"*. The *"394 of 1,046 … 15 of 25"* this

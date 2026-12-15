@@ -22,15 +22,17 @@
  *        -> 'a re-boot while the worker thinks …' reds
  *   m4 no retry after a decline
  *        -> 'decline → retry → SOLVED on the L6 W=71 leg' reds
+ *   f3 (FALLBACK HONESTY) the decline cut to its first line again (`jsRuntimeSolver.take`)
+ *        -> 'a refusal the worker answered is the decline said, WHOLE' reds
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker as NodeWorker } from 'node:worker_threads';
 
 import { createJsRuntime } from './jsRuntimeCore.js';
-import { createRuntimeWalker, WALK_STATES } from './jsRuntimeWalker.js';
+import { clockText, createRuntimeWalker, holdNote, limitText, WALK_STATES } from './jsRuntimeWalker.js';
 import {
     ANYTIME_PASSES, createInPlaceSolveService, liveOf, runDigest, SOLVE_BACKSTOP_MS, SOLVER_RETRY_AFTER_TICKS, SOLVER_RETRY_MAX,
     SOLVER_UPGRADE_WINDOW_WORK,
@@ -161,7 +163,8 @@ describe('jsRuntimeSolveService — the worker round-trip ≡ the in-place (S1) 
             const s = rt.playback.solverStats;
             expect(`${rt.playback.state} ${rt.playback.reason ?? ''}`).toBe(`${WALK_STATES.DONE} `);
             expect(out.holds).toBeGreaterThan(0);
-            expect([...reasons].some((r) => /^solving… \(budget 1000000000 work units\)$/.test(r))).toBe(true);
+            // ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 1000000000 work units)`): elapsed · limit · budget
+            expect([...reasons].some((r) => /^solving… \d+:\d\d · limit 5:00 · budget 1000000000 work units$/.test(r))).toBe(true);
             expect(s).toMatchObject({ solves: 1, refutations: 0, declines: 0, expiries: 0, stale: 0 });
             expect(told).toEqual([{ retry: 0, budgets: [1e9] }]);
             expect(s.lastSolve.where).toBe('worker');
@@ -180,34 +183,37 @@ describe('jsRuntimeSolveService — the worker round-trip ≡ the in-place (S1) 
 });
 
 describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', () => {
-    it('a solve that runs out of its WORK budget DECLINES BY NAME (the ⏱ clause) — the worker answered, nothing was terminated, and the walker takes the goal', async () => {
+    // ⛓ seedling-js-held-retry — RE-RECORDED (the reason: the JS page now runs the wasm page's held-retry policy). Before it,
+    // this cut refusal was a DECLINE and the walker walked the goal; now the cut is asked ONCE more at 4× (1 → 4 units,
+    // the room held) and the second cut FAILS the goal by `expiryFailure`'s name — never walked, never terminated.
+    it('a solve that runs out of its WORK budget twice (the held retry at 4×) FAILS BY NAME (the ⏱ clause) — the worker answered, nothing was terminated, the walker does not walk it', async () => {
         // L4 kit: its shove is REQUIRED, so the block-route search consults the hook; a 1-unit budget trips it in
-        // both passes (the full pass has no plan in hand), and the answer is a refusal by name.
+        // both passes (the full pass has no plan in hand), and the answer is a refusal by name; 4 units trip it again.
         const { service, workers } = workerService();
         const rt = midRoom({ ...WITNESSES[1], solveService: service, solverBudgetWork: 1 });
         expect(rt.playback.solverBudgetWork).toBe(1);
         rt.playback.setSolverWalk(true);
         const t0 = Date.now();
-        while (rt.playback.solverStats.declines === 0 && Date.now() - t0 < 60000) {
+        while (rt.playback.state !== WALK_STATES.FAILED && Date.now() - t0 < 60000) {
             rt.tick();
             await sleep(5);
         }
         const s = rt.playback.solverStats;
-        expect(s).toMatchObject({ solves: 0, declines: 1, expiries: 1, played: 0, backstops: 0 });
-        expect(s.lastDecline).toMatch(/⏱ DEADLINE/);
-        // ⛓ RECALIBRATE — the WORKER asks the fine sites too: the first trip is the core `walk` site, and that
-        // refusal is a NAMED DECLINE (no obstacle; not a divergence, not a failure) — the walker takes the goal.
-        expect(s.lastDecline).toMatch(/was reached at the `walk` site/);
-        expect(s.lastDeclineObstacle).toBeNull();
+        expect(s).toMatchObject({ solves: 0, declines: 0, expiries: 2, retries: 1, played: 0, backstops: 0, fallbacks: [] });
+        expect(rt.playback.state).toBe(WALK_STATES.FAILED);
+        // ⛓ RECALIBRATE — the WORKER asks the fine sites too: the first trip is the core `walk` site; the failure names
+        // both budgets, then the refusal (`wasmPlayback.expiryFailure`, the wasm page's own words).
+        expect(rt.playback.reason).toMatch(/^the solver ran out of 1, then 4 work units on its held retry on exit in level 4: .*⏱ DEADLINE/s);
+        expect(rt.playback.reason).toMatch(/was reached at the `walk` site/);
         expect(s.lastSolve ?? null).toBeNull();
-        expect(rt.playback.reason).toMatch(/^the solver declined — .*⏱ DEADLINE.*; walking instead$/s);
         expect(workers[0].terminated).toBe(false);
         expect(service.stats).toMatchObject({ terminated: 0 });
-        // The walker walks it now: its own planner runs, the run steps.
-        const ticks = rt.run.ticksCompleted;
+        // The walker does NOT walk it: the goal has failed, the run stands.
+        const plans = rt.playback.stats.plans; // the 40 walker ticks before the solver was switched on planned
+        const driven = rt.playback.stats.driven;
         for (let t = 0; t < 10; t += 1) rt.tick();
-        expect(rt.run.ticksCompleted).toBe(ticks + 10);
-        expect(rt.playback.stats.plans).toBeGreaterThan(0);
+        expect(rt.playback.stats.plans).toBe(plans);
+        expect(rt.playback.stats.driven).toBe(driven);
         expect(rt.playback.solving).toBe(false);
     }, 90000);
 
@@ -240,11 +246,22 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
     }, 60000);
 
     it('decline → retry → SOLVED on the L6 W=71 leg (each retry named)', async () => {
-        const { service } = workerService();
+        const { service: real } = workerService();
         // ⛓ W=71, not §1.6's W=60: swim R4 (the i-frame preview carries facing +
         // recovery) made the solver SOLVE from W=60. Swept at R4 (W 0–240): W=71
         // is the danger-map decline this row needs. (W=70 declines on a solver
         // stack overflow — reported to the swim arc; not a witness.)
+        // ⛓ FALLBACK HONESTY (R1) — that real decline names a PRICED DANGER, which now FAILS the goal at once
+        // (`jsRuntimeSolver.test.js`'s L6 W=71 row). The retry policy is for every OTHER decline, so the FIRST answer
+        // here is the same refusal with no obstacle (a deadline's shape); every later solve is the real worker's.
+        let asks = 0;
+        const service = { kind: real.kind, warm: (...a) => real.warm?.(...a), dispose: () => real.dispose(),
+            start(request, opts) {
+                asks += 1;
+                if (asks > 1) return real.start(request, opts);
+                return { settled: true, started: true, provisional: null, answered: 0, passes: [], cancel() {},
+                    result: { ok: false, kind: 'refusal', message: 'solverBot(js-runtime-L6-exit) reach-exit (224,32)->L7: the danger map forbids it (no obstacle named)' } };
+            } };
         const rt = midRoom({ ...WITNESSES[0], walkTicks: 71, solveService: service });
         rt.playback.setSolverWalk(true);
         const out = await settleAsync(rt);
@@ -269,8 +286,10 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
         const firstRun = rt.run;
         rt.tick();
         expect(rt.playback.solving).toBe(true);
-        // A host item flag lands mid-solve: the core re-boots the room on the next tick (the hold drains the queue).
-        rt.queueItems([{ class: 'Main', property: 'hasFeather', value: true }]);
+        // A re-boot lands mid-solve: the core re-boots the room on the next tick (the hold drains the queue).
+        // ⛓ seedling-js-item-live-delivery — restated from "a host item flag lands mid-solve": an item is written into
+        // the live run now and re-boots nothing; the RE2 restore is the one reboot in place left.
+        expect(rt.restoreSave(rt.exportSave())).toEqual({ ok: true });
         const out = await settleAsync(rt);
         const s = rt.playback.solverStats;
         expect(rt.run).not.toBe(firstRun);
@@ -361,7 +380,8 @@ describe('the decline-retry policy, unit (a scripted solver)', () => {
         w.play();
         expect(w.heldFor(run)).toBeNull();
         expect(w.solverHolding).toBe(true);
-        expect(w.reason).toBe('solving… (budget 400 work units)');
+        // ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 400 work units)`): a solver with no `hold` reads — and no limit clause
+        expect(w.reason).toBe('solving… — · budget 400 work units');
         expect(w.describe()).toContain('solving…');
         expect(w.heldFor(run)).toBeNull();
         expect(w.stats.driven).toBe(0);
@@ -369,6 +389,42 @@ describe('the decline-retry policy, unit (a scripted solver)', () => {
         expect(w.solverHolding).toBe(false);
         expect(w.reason).toBeNull();
         expect(w.stats.driven).toBe(1);
+    });
+
+    it('⛓ SHOW THE HOLD — the held status: elapsed m:ss and the limit from `solver.hold`, ticking once a second, the ticks flagged', () => {
+        let hold = { elapsedMs: 0, limitMs: SOLVE_BACKSTOP_MS };
+        const solver = { ...scripted(Array(6).fill({ solving: true })), get hold() { return hold; } };
+        const events = [];
+        const w = createRuntimeWalker({ solver, apItemOf: () => null, isCollected: () => false, onEvent: (e) => events.push(e),
+            locationPointOf: () => ({ x: run.state.x + 64, y: run.state.y }) });
+        w.setGoal(GOAL);
+        w.play();
+        const solverNotes = () => events.filter((e) => e.type === 'solver');
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 0:00 · limit 5:00 · budget 400 work units');
+        hold = { elapsedMs: 900, limitMs: SOLVE_BACKSTOP_MS };
+        w.heldFor(run); // the same second: no new note
+        hold = { elapsedMs: 112400, limitMs: SOLVE_BACKSTOP_MS };
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 1:52 · limit 5:00 · budget 400 work units');
+        hold = { elapsedMs: 113000, limitMs: 0 };    // the backstop turned OFF mid-hold: never a stale 5:00
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 1:53 · no limit · budget 400 work units');
+        expect(solverNotes().map((e) => [e.message, e.holdTick, e.hold])).toEqual([
+            ['solving… 0:00 · limit 5:00 · budget 400 work units', false, { elapsedMs: 0, limitMs: SOLVE_BACKSTOP_MS, budgetWork: 400 }],
+            ['solving… 1:52 · limit 5:00 · budget 400 work units', true, { elapsedMs: 112400, limitMs: SOLVE_BACKSTOP_MS, budgetWork: 400 }],
+            ['solving… 1:53 · no limit · budget 400 work units', true, { elapsedMs: 113000, limitMs: 0, budgetWork: 400 }],
+        ]);
+        expect(w.stats.driven).toBe(0);
+    });
+
+    it('⛓ SHOW THE HOLD — the formatters: m:ss, the limit (OFF = no limit), the note', () => {
+        expect([0, 999, 1000, 59999, 60000, 112000, 300000, 3600000 + 5000].map(clockText))
+            .toEqual(['0:00', '0:00', '0:01', '0:59', '1:00', '1:52', '5:00', '60:05']);
+        expect([null, undefined, NaN].map(clockText)).toEqual(['—', '—', '—']);
+        expect([SOLVE_BACKSTOP_MS, 90000, 0, null].map(limitText)).toEqual(['limit 5:00', 'limit 1:30', 'no limit', null]);
+        expect(holdNote({ elapsedMs: 112000, limitMs: SOLVE_BACKSTOP_MS }, 640)).toBe('solving… 1:52 · limit 5:00 · budget 640 work units');
+        expect(holdNote({ elapsedMs: null, limitMs: 0 }, 0)).toBe('solving… — · no limit · budget 0 work units');
     });
 
     it('the in-place service is S1: settled at once', () => {
@@ -473,12 +529,13 @@ describe('⛓ ANYTIME — the worker posts each pass; the page plays the provisi
         expect(made[0].cancelled).toBe(true);
     }, 120000);
 
-    it('a refusal the worker answered is the decline said, by its first line', async () => {
+    it('a refusal the worker answered is the decline said, WHOLE (every line reaches the status)', async () => {
         const declined = { ok: false, kind: 'refusal', pass: 'dashless', message: 'the danger map forbids it\nsecond line' };
         const rt = midRoom({ ...WITNESSES[0], walkTicks: 150, solveService: settledWith(() => declined) });
         rt.playback.setSolverWalk(true);
         for (let i = 0; i < 50 && rt.playback.solverStats.declines === 0; i += 1) { rt.tick(); await sleep(2); }
-        expect(rt.playback.solverStats.lastDecline).toBe('the danger map forbids it');
+        expect(rt.playback.solverStats.lastDecline).toBe('the danger map forbids it\nsecond line');
+        expect(rt.playback.reason).toBe('the solver declined — the danger map forbids it\nsecond line; walking instead');
     }, 120000);
 
     it('⛓ DETERMINISTIC BUDGET — the page sends its WORK budget and upgrade window with every solve (`?solverUpgradeWindowWork=` / the setting); 0 / null = the budget', async () => {
@@ -525,4 +582,172 @@ describe('⛓ ANYTIME — the worker posts each pass; the page plays the provisi
         expect(h.passes).toEqual([{ pass: 'dashless', ok: false, kind: 'refusal' }]);
         service.dispose();
     });
+});
+
+/**
+ * ⛓ SOLVER LIMIT OFF (⚖ the user 2026-11-10: the option to turn the solver's limits off, IN the panel, and "a manual
+ * stop button") — Stop terminates the worker, the goal FAILS by name, the game is not left held, the next solve gets a
+ * fresh worker and works; "no work limit" (0) and "backstop off" (0) on the JS page.
+ *
+ *   l1 Stop does not terminate the worker (`handle.stop` settles but keeps it)   -> 'Stop mid-solve …' reds (terminated)
+ *   l2 the stopped answer is a decline (the walker walks instead)                 -> 'Stop mid-solve …' reds (FAILED/reason)
+ *   l3 the backstop's 0 is read as "the default" (300 s), not "off"              -> 'backstop OFF …' reds (getter 0)
+ *   l4 the budget's 0 is read as "the default" (640)                             -> 'no work limit …' reds (budgetWork 0)
+ */
+describe('⛓ SOLVER LIMIT OFF — Stop, "no work limit" and "backstop off" on the JS page', () => {
+    /** A worker double that says `started` and never answers (a solve in flight for as long as the row wants). */
+    function silentService() {
+        const workers = [];
+        const service = createWorkerSolveService({ createWorker: () => {
+            const w = { onmessage: null, onerror: null, terminated: false, posted: [],
+                postMessage(m) { w.posted.push(m); if (m.type === 'solve') setTimeout(() => w.onmessage?.({ data: { type: 'started', id: m.id } }), 0); },
+                terminate() { w.terminated = true; } };
+            workers.push(w);
+            return w;
+        } });
+        services.push(service);
+        return { service, workers };
+    }
+
+    it('Stop mid-solve (the REAL worker): terminated, the goal FAILS by name, the game steps again, and the next solve gets a FRESH worker and solves', async () => {
+        const { service, workers } = workerService();
+        const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service });
+        rt.playback.setSolverWalk(true);
+        rt.tick();
+        expect(rt.playback.solving).toBe(true);
+        expect(service.busy).toBe(true);
+        expect(rt.playback.stopSolve()).toBe(true);
+        expect(rt.playback.stopSolve()).toBe(false); // nothing left to stop
+        expect(rt.playback.solving).toBe(false); // the panel's Stop greys out at once
+        expect(workers[0].terminated).toBe(true);
+        expect(service.stats).toMatchObject({ stopped: 1, live: false });
+        rt.tick();
+        expect(rt.playback.state).toBe(WALK_STATES.FAILED);
+        expect(rt.playback.reason).toMatch(/^the solve was stopped by the player on reach-exit in level 12 \(terminated; the solve's own budget is 640 work units\)/);
+        expect(rt.playback.solverStats).toMatchObject({ stops: 1, solves: 0, declines: 0, played: 0 });
+        // not frozen: the page steps its room again
+        const ticks = rt.run.ticksCompleted;
+        for (let t = 0; t < 10; t += 1) rt.tick();
+        expect(rt.run.ticksCompleted).toBe(ticks + 10);
+        // the next solve: a fresh worker, and it solves
+        expect(rt.playback.walkTo(rt.playback.goal ?? { kind: 'exit', level: 12, tiles: [] }).ok).toBe(true);
+        rt.playback.play();
+        await settleAsync(rt);
+        expect(workers.length).toBe(2);
+        expect(rt.playback.state).toBe(WALK_STATES.DONE);
+        expect(rt.playback.solverStats.solves).toBe(1);
+    }, 120000);
+
+    it('Stop through the SERVICE (the panel\'s path: `service.stop()`): the same named failure, never a decline', async () => {
+        const { service, workers } = silentService();
+        const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service });
+        rt.playback.setSolverWalk(true);
+        rt.tick();
+        await sleep(10);
+        expect(service.busy).toBe(true);
+        expect(service.stop()).toBe(true);
+        expect(workers[0].terminated).toBe(true);
+        rt.tick();
+        expect(rt.playback.state).toBe(WALK_STATES.FAILED);
+        expect(rt.playback.reason).toMatch(/^the solve was stopped by the player on reach-exit in level 12/);
+        expect(rt.playback.solverStats).toMatchObject({ stops: 1, declines: 0, played: 0 });
+    }, 60000);
+
+    it('backstop OFF (0): a solve that never answers is still in flight past the old backstop\'s reach, until Stop', async () => {
+        const { service } = silentService();
+        const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service, solverBackstopMs: 0 });
+        expect(rt.playback.solverBackstopMs).toBe(0);
+        rt.playback.setSolverWalk(true);
+        // a 1 ms backstop would have fired a hundred times over; off, it never does
+        rt.playback.setSolverBackstopMs(1);
+        expect(rt.playback.solverBackstopMs).toBe(1);
+        rt.playback.setSolverBackstopMs(0);
+        expect(rt.playback.solverBackstopMs).toBe(0);
+        const t0 = Date.now();
+        while (Date.now() - t0 < 300) { rt.tick(); await sleep(5); }
+        expect(rt.playback.solving).toBe(true);
+        expect(rt.playback.solverStats.backstops).toBe(0);
+        rt.playback.stopSolve();
+        rt.tick();
+        expect(rt.playback.state).toBe(WALK_STATES.FAILED);
+        // null = the page's own again (the construction's: here 0, off)
+        rt.playback.setSolverBackstopMs(null);
+        expect(rt.playback.solverBackstopMs).toBe(0);
+        expect(createJsRuntime().playback.solverBackstopMs).toBe(SOLVE_BACKSTOP_MS);
+    }, 60000);
+
+    it('⛓ SHOW THE HOLD — the held status ticks on the page\'s clock: elapsed, the limit (the setting\'s; OFF = no limit), and Stop ends it', async () => {
+        const realNow = Date.now.bind(Date);
+        let skew = 0;
+        const spy = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew);
+        try {
+            const { service } = silentService();
+            const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service });
+            const notes = [];
+            rt.playback.onWalk((e) => { if (e.type === 'solver') notes.push(e); });
+            rt.playback.setSolverWalk(true);
+            rt.tick();
+            await sleep(10);   // the worker says `started`: the elapsed time runs from there (the backstop's origin)
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 0:00 · limit 5:00 · budget 640 work units');
+            skew += 112000;
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 1:52 · limit 5:00 · budget 640 work units');
+            rt.playback.setSolverBackstopMs(200000);       // the setting's value (the panel hands it), not the default
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 1:52 · limit 3:20 · budget 640 work units');
+            rt.playback.setSolverBackstopMs(90000);
+            rt.tick();
+            expect(rt.playback.state).toBe(WALK_STATES.FAILED);   // 1:52 is past a 1:30 backstop: the backstop's own failure
+            expect(rt.playback.reason).toMatch(/^the solve exceeded the backstop on this machine \(90 s\)/);
+
+            const second = silentService();
+            const rt2 = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: second.service, solverBackstopMs: 0 });
+            rt2.playback.setSolverWalk(true);
+            rt2.tick();
+            await sleep(10);
+            skew += 400000;    // past the old 5:00, the backstop OFF
+            rt2.tick();
+            expect(rt2.playback.reason).toMatch(/^solving… 0:00 · no limit · budget 640 work units$/);
+            skew += 61000;
+            rt2.tick();
+            expect(rt2.playback.reason).toBe('solving… 1:01 · no limit · budget 640 work units');
+            expect(rt2.playback.stopSolve()).toBe(true);
+            rt2.tick();
+            expect(rt2.playback.state).toBe(WALK_STATES.FAILED);
+            expect(rt2.playback.reason).toMatch(/^the solve was stopped by the player/);
+            // the first page's notes: the hold's first note, then its tick (flagged), each with `hold`; the backstop's
+            // failure came before any `limit 1:30` note (the hold readout decides nothing)
+            expect(notes.filter((e) => e.hold).map((e) => [e.message, e.holdTick, e.hold.limitMs])).toEqual([
+                ['solving… 0:00 · limit 5:00 · budget 640 work units', false, SOLVE_BACKSTOP_MS],
+                ['solving… 1:52 · limit 5:00 · budget 640 work units', true, SOLVE_BACKSTOP_MS],
+                ['solving… 1:52 · limit 3:20 · budget 640 work units', true, 200000],
+            ]);
+        } finally { spy.mockRestore(); }
+    }, 60000);
+
+    it('no work limit (0): the request carries budgetWork 0, the attempt has no budgets; a stored budget keeps its meaning; null = the page\'s own', async () => {
+        const { service, workers } = silentService();
+        const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service, solverBudgetWork: 0 });
+        expect(rt.playback.solverBudgetWork).toBe(0);
+        rt.playback.setSolverWalk(true);
+        rt.tick();
+        await sleep(10);
+        const posted = workers[0].posted.find((m) => m.type === 'solve');
+        expect(posted.request.budgetWork).toBe(0);
+        rt.playback.stopSolve();
+        rt.tick();
+        expect(rt.playback.reason).toMatch(/\(terminated; the solve had no work limit\)/);
+        // the page's setter: 640 / unset keep their meaning; 0 = no limit; null = the construction's own; junk = unchanged
+        const page = createJsRuntime().playback;
+        expect(page.solverBudgetWork).toBe(640);
+        page.setSolverBudgetWork(0);
+        expect(page.solverBudgetWork).toBe(0);
+        page.setSolverBudgetWork('junk');
+        expect(page.solverBudgetWork).toBe(0);
+        page.setSolverBudgetWork(null);
+        expect(page.solverBudgetWork).toBe(640);
+        page.setSolverBudgetWork(800);
+        expect(page.solverBudgetWork).toBe(800);
+    }, 60000);
 });

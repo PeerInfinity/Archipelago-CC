@@ -37,9 +37,25 @@ A flood fill (`componentsOf` in `scripts/procgen/seedlingRouteGraph.mjs`) treats
 - Check with a directed flood (the same BFS with the edge predicate) against the undirected one.
 - Two one-way branches can be mutually exclusive; sweep each opener alone and all together before reporting a route.
 
+### Entry gates: every reader honours them (fixed by content sets PASS-3)
+
+The maze engine's one-way primitive, `entry_gates` (`{x, y, dir, gate}`; `gate: null` means no entry that way), used to be honoured by `step`, `whyBlocked` and `bfsSolver` only. The generic extractor (`ghostStep`, `minimalObstacleSets`) and the autopather's `_bfsToGoal` ignored it, so a `null`-gated exit was extracted as reachable with no rule while the engine refused the walk (measured by content sets PASS-D). **Fixed in PASS-3 part 0**:
+- `ghostStep` and `floorReachableSet` refuse a `null` gate as they refuse a wall;
+- `obstaclesAlongPath` and `minimalObstacleSets` charge a gated entry (a gate id) like an obstacle on that directed step;
+- the autopather's walkability check reads the move's gate.
+
+Pinned by `mazeRoom/mazeEntryGatesExtract.test.js`: PASS-D's corridor, and every single and pair of `null` gates on an open room (the extractor, `step`'s BFS and the autopather agree per target).
+
+- The fix moved `engineMd5`. The derived-rule table was regenerated with no verdict moved, and no preset byte moved. The generic extractor's own re-derivation of four `seedling_playthrough_maze` regions (`level_12__r0c19`, `level_19__r1c1`, `level_68__r1c1`, `level_99__r2c4`) became stricter, because it now charges their gated entries (⚖ the user, 2026-11-19: "Yes, please continue"). Their shipped rules come from the table, and the hub keeps them frozen.
+- Still not reading entry gates, on purpose: `mazeGeometry`'s `longestShortestPath`, a geometric metric baked into payloads (reading gates there would move preset bytes), and the visualizer's blocked-step log text.
+
+### A minimal-set search over an item lattice assumes monotonicity, and the learning walk cannot check it
+
+The maze certifier's lattice walks (`deriveLevelWorldLogic.js`) take for granted that holding more items never loses a target: the rank walk's superset skip, the top-point skip, the latch sandwich, and above 4,096 points the learning walk (`learnLattice.js`), which decides a whole down-set from one negative point. The learner gives NO signal when the premise breaks: over all 236 non-monotone predicates on 3 items it refused none and answered all (session tile-l12-level-world). So the guard is static: `assertMonotoneWorld` refuses any rule node other than Has / And / Or and any trap armed by an axis item before the first search. A new rule kind or an item that ARMS something is refused there by name; do not route around the refusal, price the mechanic first. An event target's own event is the one admitted exception, learned on the axis without it.
+
 ### Generating a procgen world in-page can time out every iframe
 
-`arrangeShuffledSpiral` and `buildRulesJson` (`procgenPipelineEngine.js`) run synchronously on the main thread, and expensive substrates' level generators can block it for minutes. The iframe adapter then declares every substrate bridge dead on heartbeat timeout, and an unrelated test fails. Cheap substrates are fine (`taswBlockModeTests.js` builds a spiral in-page); for an expensive one load a committed preset and generate only the piece you need, as `runnerBlockModeTests.js` does with `runner_worldgen` and `generateLoopCosts`.
+`arrangeShuffledSpiral` and `buildRulesJson` (`procgenPipelineEngine.js`) run synchronously on the main thread, and expensive substrates' level generators can block it for minutes. The iframe adapter then declares every substrate bridge dead on heartbeat timeout, and an unrelated test fails. Cheap substrates are fine (`taswBlockModeTests.js` builds a spiral in-page); for an expensive one load a committed preset and generate only the piece you need, as `cloudberryLoopModeTests.js` does with `cloudberry_sphere_worldgen` and `generateLoopCosts`.
 
 ### A maze exit tile is a dead end to the generator
 
@@ -61,9 +77,17 @@ if (!substrateRegistry.has(substrateRegistryEntry.id)) {
 }
 ```
 
-The libraries are `mazeRoomLibrary.js`, `bounceDemoLibrary.js`, `runnerDemoLibrary.js`, `textAdventureSubstrateWrapperLibrary.js`, `jtaSubstrateWrapperLibrary.js`, `omsiSubstrateWrapperLibrary.js`, `noiz2saSubstrateLibrary.js`, `flashSeedlingLibrary.js` and `flashSeedlingGenLibrary.js` (`flashSubstrateLibrary.js` holds only the factory and registers nothing); `rg -a -l "substrateRegistry.register\(substrateRegistryEntry\)" frontend/modules` lists them with their `index.js` twins. The app registers from each module's `register()`, but headless scripts (`scripts/procgen/*.js`, `scripts/utils/generate-topdown-preset.js`) and engine tests never run `register()`: they get substrates only by importing the libraries.
+The libraries are `mazeRoomLibrary.js`, `bounceDemoLibrary.js`, `cloudberryLibrary.js`, `textAdventureSubstrateWrapperLibrary.js`, `jtaSubstrateWrapperLibrary.js`, `omsiSubstrateWrapperLibrary.js`, `noiz2saSubstrateLibrary.js`, `flashSeedlingLibrary.js` and `flashSeedlingGenLibrary.js` (`flashSubstrateLibrary.js` holds only the factory and registers nothing); `rg -a -l "substrateRegistry.register\(substrateRegistryEntry\)" frontend/modules` lists them with their `index.js` twins. The app registers from each module's `register()`, but headless scripts (`scripts/procgen/*.js`, `scripts/utils/generate-topdown-preset.js`) and engine tests never run `register()`: they get substrates only by importing the libraries.
 
 **Warning:** a substrate that is not registered is not an error. The pipeline skips regions that ask for it, so a script writes a world missing that substrate and exits 0. When you change such an import, assert the registry holds the id afterwards, and check the entry's shape, not just its presence.
+
+### A probe can connect before the client is ready, and `waitForFunction(async …)` does not wait
+
+A programmatic connect (`window.__apSpike.connect`, or the registry's `client.connect`) made before the client module's `initialize()` used to fail silently. RoomInfo was published to no event bus, Connect was never sent, and the socket stayed open and logged out. Such a connect is now refused: it prints a console error and throws `ClientNotReadyError`. Players are not affected, because the connect form and `?autoConnect=true` both run after initialisation.
+
+The probes hit this because of a Playwright trap. `page.waitForFunction(async () => …)` resolves on its first poll, because the predicate returns a Promise and Playwright counts any Promise as truthy. A plain arrow that returns a Promise (`() => import(…).then(…)`) has the same problem. On a quiet box the boot happened to finish inside the probes' fixed settle; on a loaded box it did not.
+
+**Fix:** wait with `waitForClientReady(page)` from `scripts/procgen/clientReady.js`, which polls the synchronous `window.__apSpike.isReady()` and fails with a clear message on timeout. For other waits, use its `waitForSyncFunction(page, predicate, arg, options)`: it refuses an async predicate and fails the wait if a predicate returns a Promise. A "never connected" result from a probe that used the async wait is suspect; a run that did connect is fine. The Client module's technical reference has the details, under "Connecting from a script".
 
 ### procgenPlayer has no panel
 
@@ -109,7 +133,7 @@ The simulation prices every region as if it were coarse; what reaches the block 
 | Class | Substrates | What the block holds |
 |---|---|---|
 | coarse | no substrate, text adventure, maze | `{moveCost, xpEffect}` plus its locations' costs |
-| summary | runner, bounce (`loopSupport.summaryRecording`) | `{timeDrainPerSecond, xpEffect}` only; a per-action cost would be charged on top of the time drain |
+| summary | bounce, noiz2sa, cloudberry (`loopSupport.summaryRecording`) | `{timeDrainPerSecond, xpEffect}` only; a per-action cost would be charged on top of the time drain |
 | native | jta, omsi | nothing; their resource-channel router charges the pool with no region attached |
 
 **Note:** maze is coarse even though it has a recorder and declares `sharing.mana`, because it sets `sharing.mana.loopActionDelegation` and hands the loop action back to the host (`mazeRoomUI._perTileMoveCost` divides the region's `moveCost` by `longestShortestPath`). Text adventure also declares `sharing.mana` but has no recorder. The start region's move is free by rule (`START_REGION_MOVE_COST` in `loopCostDefaults.js`), and `loopState._calculateActionCost` applies that rule itself, whatever the block says.
@@ -171,9 +195,29 @@ No entity in the vanilla rooms targets region `level_58` (`Dungeon5_DeadBoss`); 
 
 Leaving `level_58` the other way is gated too. Its `teleporter@80,16` to L46 carries tag 1, so it is shut until the Yeti's dialogue ends (`Teleporter.as:86`, `NPCs/Yeti.as:41-49`). The rules carry that as the game_state event `flag:L58:1` at the Yeti's island (`level_58__r3c3`), through the same `CROSS_ROOM_PREREQUISITES` rule as the Watcher's talk. Unlike the Watcher, the Yeti talks only on the talk key.
 
+### A location is charged its own sealed cell, never the way to it
+
+`make-seedling-playthrough-rules.mjs` charges a door or a location only the conditions of the cell its body must occupy. That applies when the physics model has no place for the player's box on the tile, so the solid has to be gone first. The analyzer marks that case `sealedIn`, and the generator ANDs the cell's conditions onto the row. L19's Boss Key 0 lies inside the ShieldBoss's 48x48 body, so it costs the Sword. L113's two exits into the Seed room lie inside the FinalDoor, so they cost all sixteen seals.
+
+The solids that count are the transcription's own item-gated rows, the kill-locks the census decided, and the overlay rows marked `solidBody`. A `solidBody` row is a body the game makes solid (its type is in `Mobile.solids`) that only an item removes: the ShieldBoss, the FinalDoor and Karlore. A row that only prices a puzzle is never marked.
+
+The cost of the WAY to a location is not charged. L89's Feather lies on water between two waterfalls. Its binding carries Swim + Feather (climbing the south fall), but the arrivals from L90 and L91 come down the north fall on Swim alone. Charging one approach's conjunction is the `--charge-crossings` defect that sealed the map, so such a location is counted in `permissiveBindings` instead.
+
+What every way pays IS charged to a door, when a direction gate prices it. Besides one component's `conditionSets`, the analyzer's binding carries `necessary`: the conditions shared by every way onto the tile, from every component and from every landing the caller names (`arrivalTiles`). Charging those is never stricter than the game. A departure is charged the ones that one of its grid's direction gates (`cell.dirs`) prices. L89's teleporter to L91 stands atop a two-tile waterfall, and its only way in is up the fall, so it costs the Feather (`probe-seedling-l89-waterfall.mjs`). L91's door back stands on a fall too, but it is reached going down, so it stays free. The water is necessary as well, but the landing gates already charge it on every way in, so it is not charged again.
+
+### An all-water level is analysed with its entry gate as floor
+
+The analyzer's components are dry cells. A level whose exits and locations all stand on water reaches none of them ("binds to NO walkable component"), so it used to ship as one region, and its waterfalls were never priced. L52 is three pools split by waterfalls, and a waterfall is one-way down without the Feather (`Player.as:1557`). As one region, the bottom pool reached the L55 door, and Boss Key 3 behind it, on Swim alone.
+
+`make-seedling-playthrough-rules.mjs`'s `gridFor` now checks two things on the base grid: no binding of the level reaches a dry component, and every binding's own cell carries the same gate set. When both hold, the cells gated by exactly that set become floor. That gate is already charged on every way in, because a landing on water drowns without Swim. Every other cell keeps its kind, so a waterfall stays directional and the analyzer prices it per direction: a fall is free and a climb costs the Feather. Today this admits L50 (one pool, so nothing moves) and L52 (three pools). L57 is all water too, but the tentacle beast's manual cell is one of its bindings, so it is left as it was. The decision is made inside `gridFor`, so the partition, the maze and the census read the grid the atlas was analysed on.
+
 ### A maze room session opened from a set lives inside the set arm's lifetime
 
 On the maze lab page, a room opened from a region library draws on the same `#canvas` the `edit` arm uses, but switching `#source` to `edit` would retire the set arm and discard the library session. The room session is mounted under the set arm's lifetime instead. `canvasWorld()` in `mazeLabView.js` is the one answer to which world is on the canvas; the ladder's overlays (area graph, element gadget, solve plan) do not draw over a library room; and the room gets its own palette from the entry's `itemLib` / `obstacleLib`. See [Maze substrate](./maze.md).
+
+### The Seedling maze rules are deliberately stricter than the game on 18 Rule K rows
+
+A weaponless player can walk them past the LavaRunners in the game, but the rules still charge the kill arm: the no-weapon D* term that would drop it is OFF by default (⚖ Robert 2026-12-08: costly accuracy goes behind a flag). `SEEDLING_RULE_K_DSTAR=on` (or `--rule-k-dstar`) turns it on, and an ON build differs from every committed artifact by design. A nightly check builds it ON. The rows, the witness, the cost and the check are in the Rule K bullet of `maze.md`.
 
 ## Formats and files
 

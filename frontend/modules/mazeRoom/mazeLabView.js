@@ -39,7 +39,7 @@
  * for would make the thing it reports untestable from the other side.
  */
 
-import { createLifetimeHolder } from '../procgenCore/pageLifetime.js';
+import { createLifetime, createLifetimeHolder } from '../procgenCore/pageLifetime.js';
 import { enumerableValues } from '../procgenCore/templateContract.js';
 import { describeKeptKind, generationRows, ladderCost, tileAtPoint } from '../procgenCore/labView.js';
 import { COLORS, TILE_PX, drawWorld, plainView } from './mazeRoomRender.js';
@@ -86,14 +86,31 @@ import { drawElementOverlay, elementLegend } from './mazeElementOverlay.js';
  */
 import { elementSummaryOf } from './procgenMaze.js';
 import {
+    FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
+} from './mazeLabFeatureTools.js';
+import {
+    HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
+} from './mazeHandRule.js';
+import {
+    FULL_CHECK_HINT, FULL_CHECK_LABEL, FULL_CHECK_OPTIONS, HAND_RULES_HEADING, HAND_RULE_SEEDLING_REFUSAL,
+    HAND_RULE_SIDE_CHOICES, HAND_RULE_SIDE_LABEL, HAND_RULE_TOOL_HINT, HAND_RULE_TOOL_LABEL, handRuleBadgeOf,
+    handRuleDraftAt, handRuleReasonText, handRuleRowsOf, provenanceHandRulesOf, roomVerdictOf, runHandRuleCheck,
+    withHandRule, withoutHandRule,
+} from './mazeHandRuleTool.js';
+import RuleTreeEditor from '../apworldEditor/ruleTreeEditor.js';
+import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
     MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES,
     SOURCES, agreementWithPayload, applyDirective, applyEdits, certifyInto, describeState,
     framesForActions, generateStep, generateWithDirectives, labCatalogue,
     labPayload, labReadoutIdentity, labUrlFields,
-    loadPayload, openEditSession, planFrames, projectSession, readLabParams,
-    serializeMazeLevel, skeletonCatalogue, stepFromParams, writeLabParams,
+    convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
+    readLabParams,
+    serializeMazeLevel, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
+    DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
+import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
+import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 /**
  * ⛓⛓⛓ EDITOR v3 SLICE A2 — **THE SHARED TOOL, MOUNTED.** ⛔ The canvas tool,
  * the stroke-is-one-group law, the command table and the key map are
@@ -101,13 +118,26 @@ import {
  * page's is the GEOMETRY (`cellAt`), the PALETTE (an op template), the
  * substrate's own BOUNDS sentences, and the renderer.
  */
-import { UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
+import { REDO_COMMAND_ID, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
 import { describeOps } from '../procgenCore/editCore.js';
-import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { createMazeEditAdapter } from './mazeEditAdapter.js';
+import { placeableTileKinds } from './mazeRoomEditor.js';
+import { loadMazeTileArt } from './mazeTileArt.js';
+import { placedTileKindDrift } from './mazeTileKinds.js';
+import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
+import {
+    copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
+} from './mazeDerivedCopy.js';
+import { MAZE_CONTENT_ROLES } from './mazeContent.js';
+import { browserPackIo } from '../procgenPipeline/worldContent.js';
+import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
+// ⛓ Maze editor tools (step B2): the shared FILL / CLEAR / MOVE this page turns on.
+import { MAZE_EDIT_TOOLS, MAZE_FILL_REFUSAL } from './mazeEditTools.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 // ⛓ SLICE 7: the ONE normalizer for a skeleton spec — this form, the identity
 // line and the URL bar all spell a room the same way.
-import { normalizeSkeleton } from '../procgenCore/skeletonKinds.js';
+import { BIOMES, normalizeSkeleton } from '../procgenCore/skeletonKinds.js';
 /**
  * ⛓ PROCGEN DOCS P2 — THE GLOSSARY, AS TOOLTIPS ONLY. `data-term` in the
  * markup names a slug; the SENTENCE comes from the one module that holds it.
@@ -125,11 +155,12 @@ import { applyGlossaryTips } from '../procgenDocs/glossaryTips.js';
  * second one written here.
  */
 import {
-    LAB_SUBSTRATE, bindWorldParts, makeDrawRoomStill, mazeLibraryRows, mazeSetBindings,
+    LAB_SUBSTRATE, bindWorldParts, makeDrawRoomStill, mazeLabAtlasDoor, mazeLibraryRows, mazeSetBindings,
     roomBaseTag, roomOpenRefusal, sniffSetDocument, worldAllMazeRulesJson,
     worldDoorDisconnectOp, worldDoorOp, worldDoorPreview, worldDoorRows, worldPartDescriptors,
     worldSetBindings,
 } from './mazeSetLab.js';
+import { createMazeSetMap } from './mazeSetMap.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD HALF.** W2's three modules take
@@ -160,7 +191,8 @@ import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
 import { validateLevelSet } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
-import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { countedRequirementsNote } from './mazeLabCapture.js';
 /**
  * ⛓⛓⛓ **THE SHARED SET EDITOR, MOUNTED — THE SAME FUNCTION `watch.html` BINDS
  * TO SEEDLING** (EDITOR v3 E2b lifted it; §7/§16.2's one-toolkit law). ⛔ The
@@ -173,12 +205,21 @@ import { deserializeMazeWorld } from './mazeRoomEngine.js';
  */
 import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
-import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    loadServedIndex, loadServedLibrary, parseRegionLibrary,
+    loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
 } from '../procgenPipeline/regionLibraryLoader.js';
+import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+
+/**
+ * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
+ * a world's region-library part) read a library with an `exit pocket:` as a WARNING, so a won't-play draft saved
+ * for a pocket, or a saved copy of a pack from before its repair, still opens to be carved. ⛔ Only these doors:
+ * the served-pack pick and `?library=` keep the plain check, and every other capability error stays an error here.
+ */
+const parseForOpen = (text) => parseRegionLibrary(text, { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
 import {
-    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord,
+    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
 import { readBundle } from '../presets/documentBundle.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -186,6 +227,8 @@ import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
 import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
+// ⛓ MAZE LINK WIRES (step 3): the room's token wires, as `editorView` shapes. Pure; reads the token fields only.
+import { describeLinkGroups, linkGroups, linkShapes } from './mazeLinks.js';
 
 // ⛓ ELEMENTS ARC 1 SLICE 3: the ONE area codec — the form, the identity line,
 // the URL bar and both CLIs spell a graph the same way.
@@ -210,6 +253,17 @@ const $ = (id) => document.getElementById(id);
  * of pages and arms typed here would be the second place W3 §9.2's three field
  * names live, and `arm` is deliberately not the same word on the two pages.
  */
+/**
+ * ⛓ F1 lab-maze-interior-exits — the room adapter of a VIEW-ONLY room: the lab's own, with every op refused by the
+ * sentence (`reason: 'view-only'`). Reading, drawing and the cell space are the lab adapter's, unchanged.
+ */
+export function viewOnlyEditAdapter(adapter, sentence) {
+    return Object.freeze({
+        ...adapter,
+        apply: () => ({ ok: false, description: `⛔ ${sentence}`, reason: 'view-only' }),
+    });
+}
+
 const ROOM_EDITOR_DECLARATIONS = Object.freeze({
     [FLASH_SEEDLING_ENTRY.id]: FLASH_SEEDLING_ENTRY.roomEditor,
 });
@@ -323,6 +377,18 @@ export function main() {
     let payloadCheck = null;
     let hover = null;
     let editor = null;
+    /** ⛓ F3 — the EDIT arm's exit / entry-gate tool (`mazeLabFeatureTools`); the SET arm's open room has its own. */
+    const editFeature = createLabFeatureTool();
+    /**
+     * ⛓⛓ CONTENT SETS TILE-3 — **THE LOADED PACKS' DECLARED TILE KINDS** (`?packs=`; `mazeTileArt.tileKindKeys`) and
+     * their art. `null` until a stack loads (no `?packs=`: never), and then every TILE KIND press refuses by name.
+     * ONE adapter for the page, asking for the current declared kinds at each apply, so a session opened before the
+     * packs landed checks against them all the same.
+     */
+    let labTileKinds = null;
+    let labTileArt = null;
+    let labPackNote = '';
+    const labEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds });
     /**
      * ⛓⛓⛓ EDITOR v3 SLICE A2 — **THE EDIT SESSION IS THE HOME FOR `record`,
      * `edits` AND `certified`**, for the whole page life and not only in the
@@ -468,10 +534,42 @@ export function main() {
     let setRoomIndex = null;
     let setRoomSess = null;
     let setRoomTool = null;
+    /**
+     * ⛓ F3 lab-maze-exits-entry-gates — **THE OPEN ROOM'S OWN LIFETIME**, retired when the room closes or is dropped.
+     * ⛔ The room's editor used to register on `setArmLt`, which outlives every room: `destroy()` does not (and must
+     * not) retire the page's lifetime, so each room ever opened left its canvas `click` and key listeners live. A
+     * second room's click then ran the CLOSED room's tool first, which applied to the dead session and re-rendered the
+     * page above the canvas before the live tool read the cell, so the click landed rows off (measured in
+     * `maze-lab-authored-exit-and-gate`: three `cellAt` reads on one click, the third after a 600 px shift).
+     */
+    let setRoomLt = null;
+    let setRoomLtGen = 0;
     let setRoomEditor = null;
+    let setFeature = createLabFeatureTool();
+    /**
+     * ⛓⛓ F7 lab-maze-hand-rules — **THE HAND RULE TOOL'S STATE, THE CHECK'S AND THE FULL CHECKS'** (`mazeHandRuleTool`).
+     * The tool is the SET arm's open room's; a hand rule is SET-entry data, written by ONE `replace-room` of the set
+     * session. Every verdict comes from `mazeHandRuleWorker.js` (a module worker): nothing heavy runs on this thread.
+     * Declared here, before any render can read them.
+     */
+    const handTool = { armed: false, room: null, draft: null, isNew: false, editor: null, refusal: null, key: null };
+    const handCheck = { run: null, record: null, result: null, checking: false, error: null };
+    const handFull = new Map();
+    let handListKey = null;
+    let handDownloadNote = null;
+    let handDownloadLt = null;
     let heldLibrary = null;
     let heldOverlay = null;
     let setSource = null;
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
+     * DOCUMENT** (`procgenLab:load`'s optional `original`, `{region_id, playable_payload, map_document?}`): only a
+     * VIEW-ONLY room 0's, and only the press reads it. ⛔ RUNTIME ONLY: never in the record, never filed, never
+     * downloaded, never stored. `pendingOriginal` rides one host load into `holdLibrary`; every load — a host's without
+     * one, a paste, Recent sets, a world — replaces or drops it.
+     */
+    let heldOriginal = null;
+    let pendingOriginal = null;
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
@@ -526,7 +624,7 @@ export function main() {
      */
     const adopt = (next) => {
         state = next;
-        session = openEditSession(state);
+        session = openEditSession(state, { adapter: labEditAdapter });
         state = projectSession(state, session);
         return state;
     };
@@ -545,6 +643,7 @@ export function main() {
                 itemLib: state.record.itemLib ?? DEFAULT_ITEMS,
                 obstacleLib: state.record.obstacleLib ?? DEFAULT_OBSTACLES,
             });
+            editor.setTileKinds(labTileKinds);
         }
         return editor;
     };
@@ -555,7 +654,8 @@ export function main() {
      * `selectedObstacleId`) is spent, and it was already the ONE op builder a
      * press used. ⛔ `editorView` never sees a palette; it asks for an op.
      */
-    const brushOp = (tx, ty) => ensureEditor().opFor(tx, ty);
+    const brushOp = (tx, ty) => (editFeature.armed
+        ? editFeature.opAt(canvasWorld(), tx, ty) : ensureEditor().opFor(tx, ty));
 
     /**
      * ⛓ **WHAT A FLOOD PAINTS** — the CURRENT palette tile, and only a tile.
@@ -566,6 +666,7 @@ export function main() {
      * view refuses by name rather than flooding with a guess.
      */
     const floodTarget = () => {
+        if (editFeature.armed) return null;
         const t = ensureEditor().selectedType;
         if (t === PALETTE_TYPES.FLOOR) return { tile: 'floor' };
         if (t === PALETTE_TYPES.WALL) return { tile: 'wall' };
@@ -629,6 +730,28 @@ export function main() {
             say('undid one edit — UNDO is the FOLD over a shorter list, not a stack pop, so '
                 + 'the level is byte-identical to one that never had it. Still UNCERTIFIED '
                 + '(nothing has solved the world on screen)');
+            render();
+        },
+    };
+
+    /**
+     * ⛓⛓ **REDO** (Seedling editor E1, shared with this page) — the session's
+     * `redo`, which re-applies the last undone op; a new edit clears the list.
+     * `Ctrl/Cmd+Shift+Z` and `Ctrl/Cmd+Y` resolve to this row (`REDO_COMMAND_ID`).
+     */
+    const redoCommand = {
+        id: REDO_COMMAND_ID,
+        label: 'REDO one edit',
+        run: () => {
+            if (!session.redo()) {
+                say('nothing to redo — no edit has been undone since the last one');
+                render();
+                return;
+            }
+            sync();
+            lastSolve = null;
+            clearPlay();
+            say(`redid one edit — ${session.redoCount()} more can be redone. Still UNCERTIFIED`);
             render();
         },
     };
@@ -702,6 +825,10 @@ export function main() {
         const search = writeLabParams(window.location.search, {
             source: params.source,
             ...labUrlFields(state),
+            /** ⛓ MAZE CONVERTED LINK — kept while the link's room is on screen, deleted once it is replaced. */
+            presetLink: state.presetLink?.asked ?? null,
+            /** ⛓ S2 — the wall maze's recipe, on the same terms. */
+            wallMaze: wallMazeOfState(state),
         });
         window.history.replaceState(null, '', `${window.location.pathname}?${search}`);
     };
@@ -748,6 +875,26 @@ export function main() {
         ? (setRoomSess ? setRoomSess.record() : null)
         : state?.record ?? null);
 
+    /**
+     * ⛓⛓ MAZE LINK WIRES (step 3, ⚖ Robert 2026-11-11 "Maze link overlay") — **THE WIRES OF THE ROOM ON THE CANVAS**,
+     * `null` while no editor tool is mounted (the overlay is the tool's; outside EDIT, or the SET arm with no room
+     * open, nothing draws them). Read off `canvasWorld()`, the same answer `draw` and `cellAt` use, so the wires and
+     * the room cannot disagree about which room it is. `#labShowLinks` (default ON, as E2's `#genEditShowLinks`)
+     * decides whether they are DRAWN; the groups are reported either way.
+     */
+    const linkView = () => {
+        if (!(params?.source === SOURCES.SET ? setRoomTool : tool)) return null;
+        const world = canvasWorld();
+        if (!world) return null;
+        const groups = linkGroups(world);
+        const shown = $('labShowLinks')?.checked !== false;
+        return { groups, shown, shapes: shown ? linkShapes(groups) : [] };
+    };
+    const linkOverlay = () => linkView()?.shapes ?? [];
+
+    /** ⛓ F2 — what the lab's feature pass drew on the last draw (`mazeLabFeatureDraw.drawLabFeatures`), for the readout. */
+    let lastFeatureDraw = null;
+    let lastToolDraw = null;
     const draw = () => {
         const canvas = $('canvas');
         if (!state) return;
@@ -788,7 +935,41 @@ export function main() {
             playerPos: shownFrame()?.player ?? null,
             broken: shownFrame()?.broken ?? null,
             facing: shownFrame()?.facing ?? null,
+            blocks: overlayBlocks(),
+            latched: shownFrame()?.latched ?? null,
         }));
+        // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, beside drawWorld (the panel's own pass), by the declared kinds
+        //   of `?packs=` (none loaded: every placed kind is undeclared and draws the placeholder). Nothing without one.
+        drawMazeTileKinds(ctx, w, {
+            tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
+            tileArt: labTileArt, tileKinds: labTileKinds ?? {},
+        });
+        // ⛓ F2 lab-maze-derived-view-copy (⚖ Robert R5 "with every feature drawn") — the features `drawWorld` has no art
+        //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
+        //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
+        lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
+        // ⛓ F3 lab-maze-exits-entry-gates — TOOL-TIME overlays, only while an exit / gate tool is armed (so no canvas
+        //   without one moves): the EDIT arm's entry gates (the SET arm's pass above already draws them), and the
+        //   selected interior exit's outline.
+        {
+            const feat = params.source === SOURCES.SET ? (setRoomSess ? setFeature : null)
+                : params.source === SOURCES.EDIT ? editFeature : null;
+            lastToolDraw = null;
+            if (feat?.armed) {
+                const gates = params.source === SOURCES.EDIT && feat.armed === 'gate'
+                    ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
+                const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
+                drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
+                lastToolDraw = { armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates };
+            }
+        }
+        // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
+        //   said by name beside the picker (`mazeTileKinds.placedTileKindDrift`). Never re-lowered: the world is kept.
+        const driftNote = $('labTileKindNote');
+        if (driftNote && labTileKinds) {
+            const drift = placedTileKindDrift(w, labTileKinds);
+            driftNote.textContent = [labPackNote, ...drift.map((d) => `⚠ ${d.description}`)].join(' ');
+        }
         /**
          * ⛔⛔ EDITOR v3 E2c — **THE THREE SIBLING OVERLAYS ARE THE LAB LEVEL'S,
          * AND THEY DO NOT DRAW OVER A LIBRARY ROOM.** The area graph, the
@@ -1065,20 +1246,175 @@ export function main() {
             : 'none — press ATTEMPT on a catalogue row';
     };
 
+    /**
+     * ⛓⛓ MAZE LINK WIRES (step 3) — the line under the canvas: the toggle and a sentence naming the groups and every
+     * DANGLING token (a button wired to nothing in this room), hidden while no tool is mounted. ⛔ And the overlay is
+     * REPAINTED here: a room that arrives without a gesture (a link, a LOAD, a step) would otherwise keep the last
+     * room's wires until the next click, the same trap `editorView.repaint` exists for.
+     */
+    /**
+     * ⛓⛓ MAZE SEEDLING LINK — **WHERE THE ROOM ON SCREEN CAME FROM**, keyed by its BASE record. Edits fold from the
+     * base (the base object stays), so an edited room keeps its origin; a GENERATE, a LOAD or another link brings a
+     * new base and so no origin (or its own). ⛔ Nothing here writes the state, the payload or the bar.
+     */
+    const seedlingOrigins = new WeakMap();
+    const noteSeedlingOrigin = (origin) => {
+        if (origin && state?.baseRecord) seedlingOrigins.set(state.baseRecord, origin);
+    };
+    const seedlingLinkView = () => seedlingLinkFor({
+        origin: (state?.baseRecord && seedlingOrigins.get(state.baseRecord)) ?? null,
+        /** ⛓ MAZE PASTED ROOM LINK — edits folded in before the save box was copied count too: a paste of an edited
+         *  room is still not the ORIGINAL level. */
+        edits: (convertedFromOfState(state)?.edits ?? 0) + (state?.edits ?? []).length,
+        presetLink: state?.presetLink ?? null,
+    });
+    /** The line under the identity: the link (new tab) and its notes, or the reason a converted room cannot link. */
+    const renderSeedlingLink = () => {
+        const line = $('labSeedlingLine');
+        if (!line) return null;
+        const v = seedlingLinkView();
+        line.hidden = !v.shown;
+        const a = $('labSeedlingOpen');
+        a.hidden = !v.ok;
+        if (v.ok) {
+            a.href = frontendUrl(v.url);
+            a.textContent = v.label;
+        } else {
+            a.removeAttribute('href');
+            a.textContent = '';
+        }
+        $('labSeedlingNote').textContent = !v.shown ? '' : (v.ok ? v.notes.join(' · ') : v.reason);
+        $('labSeedlingNote').className = v.shown && !v.ok ? 'note bad' : 'note';
+        return v;
+    };
+
+    const renderLinkLine = () => {
+        const line = $('labLinkLine');
+        if (!line) return;
+        const v = linkView();
+        line.hidden = v === null;
+        $('labLinkNote').textContent = v ? describeLinkGroups(v.groups) : '';
+        tool?.repaint();
+        setRoomTool?.repaint();
+    };
+
+    /**
+     * ⛓ TILE-3 — the TILE KIND picker: the declared kinds a press may place (`placeableTileKinds`), the selected one,
+     * and how the `?packs=` load went. Outside both enumerated palette boxes (`lab.html`).
+     */
+    const renderTileKindPick = () => {
+        const line = $('labTileKindLine');
+        if (!line) return;
+        line.hidden = !params?.packs;
+        const sel = $('labTileKind');
+        const kinds = placeableTileKinds(labTileKinds);
+        sel.textContent = '';
+        for (const k of kinds) {
+            const o = document.createElement('option');
+            o.value = k;
+            o.textContent = k;
+            sel.appendChild(o);
+        }
+        sel.disabled = kinds.length === 0;
+        const current = (setRoomEditor ?? editor)?.selectedTileKind ?? null;
+        if (current) sel.value = current;
+        $('labTileKindNote').textContent = labPackNote;
+    };
+
+    /**
+     * ⛓⛓ F3 lab-maze-exits-entry-gates — **D3 AFTER AN EXIT OR GATE OP** (design-14 #5): the op's own sentence, then
+     * D3's pocket sentence (⚠) when the edited room has one. Read-only: saves and play keep D3's won't-play gate.
+     */
+    const sayPocket = (world, result) => {
+        if (!result?.ok || !world) return;
+        const warn = featurePocketWarning(world, result.op);
+        if (warn) say(`${result.description} ${warn}`);
+    };
+
+    /**
+     * ⛓⛓ F3 — **THE EXIT AND ENTRY-GATE TOOLS** (`mazeLabFeatureTools`), in their OWN box beside the palette: the
+     * browser rows enumerate `#labPalette` / `#labSetPalette`, one button per `PALETTE_ENTRIES` row. A tool press
+     * builds an op the canvas click applies through the arm's session; Delete exit applies one here, through the same
+     * session (`apply`), so its sentence and its undo are the editor's.
+     */
+    const renderFeatureBox = (box, feature, current, apply) => {
+        if (!box) return;
+        const world = current();
+        box.textContent = '';
+        for (const f of FEATURE_TOOLS) {
+            const b = el('button', 'paletteBtn', `${f.glyph} ${f.label}`);
+            b.dataset.feature = f.kind;
+            if (feature.armed === f.kind) b.classList.add('armed');
+            lifetimes.current().on(b, 'click', () => {
+                feature.arm(feature.armed === f.kind ? null : f.kind);
+                handTool.armed = false; // ⛓ F7: one tool armed at a time
+                say(`palette: ${f.label} — click a tile`);
+                render();
+            });
+            box.appendChild(b);
+        }
+        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
+        del.dataset.feature = 'deleteExit';
+        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
+        lifetimes.current().on(del, 'click', () => {
+            const op = feature.deleteOp(current());
+            if (!op) return;
+            const res = apply(op);
+            say(res.description, !res.ok);
+            sayPocket(current(), res);
+            render();
+        });
+        box.appendChild(del);
+        const dirSel = document.createElement('select');
+        dirSel.dataset.feature = 'gateDir';
+        for (const d of GATE_DIRS) {
+            const o = document.createElement('option');
+            o.value = d;
+            o.textContent = `${FEATURE_TOOL_LABELS.dirHint} ${d}`;
+            dirSel.appendChild(o);
+        }
+        dirSel.value = feature.dir;
+        lifetimes.current().on(dirSel, 'change', () => { feature.dir = dirSel.value; });
+        const gateSel = document.createElement('select');
+        gateSel.dataset.feature = 'gate';
+        const choices = gateChoicesOf(world);
+        choices.forEach((c, i) => {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = c.label;
+            gateSel.appendChild(o);
+        });
+        if (!choices.some((c) => c.value === feature.gate)) feature.gate = choices[0]?.value ?? null;
+        gateSel.value = String(choices.findIndex((c) => c.value === feature.gate));
+        lifetimes.current().on(gateSel, 'change', () => { feature.gate = choices[Number(gateSel.value)]?.value ?? null; });
+        dirSel.hidden = feature.armed !== 'gate';
+        gateSel.hidden = feature.armed !== 'gate';
+        box.appendChild(dirSel);
+        box.appendChild(gateSel);
+    };
+
     const renderEditPanel = () => {
+        renderTileKindPick();
         const box = $('labPalette');
         box.textContent = '';
         for (const e of PALETTE_ENTRIES) {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
-            if (editor?.selectedType === e.type) b.classList.add('armed');
+            if (editor?.selectedType === e.type && !editFeature.armed) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
+                editFeature.arm(null);
                 editor.selectType(e.type);
                 say(`palette: ${e.label} — click a tile`);
                 render();
             });
             box.appendChild(b);
         }
+        renderFeatureBox($('labFeatureTools'), editFeature, canvasWorld, (op) => {
+            const res = session.apply(op);
+            sync();
+            if (res.applied) { lastSolve = null; clearPlay(); }
+            return res;
+        });
         /**
          * ⛓⛓ SLICE A2 — **THE TOOL BUTTONS ARE A VIEW OF `editorView`'s COMMAND
          * TABLE**, in its own order, each carrying the key the table declares.
@@ -1090,7 +1426,7 @@ export function main() {
         const tools = $('labTools');
         tools.textContent = '';
         for (const row of tool?.commands ?? []) {
-            if (row.id === undoCommand.id) continue;
+            if (row.id === undoCommand.id || row.id === redoCommand.id) continue;
             const b = el('button', 'toolBtn', `${row.label}${row.key ? ` (${row.key})` : ''}`);
             b.dataset.tool = row.id;
             if (tool && row.id === tool.tool) b.classList.add('armed');
@@ -1704,6 +2040,43 @@ export function main() {
             state.elements?.params ?? {});
         $('labRequire').value = formatRequireList(state.require);
         $('labAreaLayer').value = areaLayer;
+        /** ⛓ S2 — a wall maze on screen puts its recipe back in the wall form (seed/size are the FIELDS above). */
+        const wm = wallMazeOfState(state);
+        if (wm) {
+            $('labWallBiome').value = wm.biome;
+            for (const { key } of WALL_MAZE_KNOBS) {
+                $(`labWall_${key}`).value = wm.params[key] === undefined ? '' : String(wm.params[key]);
+            }
+        }
+    };
+
+    /**
+     * ⛓⛓ S2 — THE WALL MAZE FORM, read at the press (law 1). Seed and size are the Generate panel's own inputs; an
+     * EMPTY knob box is an unset knob (`generateMaze`'s own default, which is the panel's default).
+     */
+    const wallMazeArgs = () => {
+        const params = {};
+        for (const { key } of WALL_MAZE_KNOBS) {
+            const raw = $(`labWall_${key}`).value.trim();
+            if (raw !== '') params[key] = Number(raw);
+        }
+        return {
+            biome: $('labWallBiome').value,
+            seed: Number($('labSeed').value),
+            width: Number($('labWidth').value),
+            height: Number($('labHeight').value),
+            params,
+        };
+    };
+
+    /** ⛓ S2 — adopt a wall maze: the ONE place both the press and `?wallmaze=` land. */
+    const adoptWallMaze = (args) => {
+        adopt(generateWallMaze(args));
+        editor = null;
+        lastSolve = null;
+        clearPlay();
+        payloadCheck = null;
+        say(`wall maze — the panel's generator: ${wallMazeStatsLine(state.wallMaze.stats)} — UNCERTIFIED until SOLVE`);
     };
 
     /** The form's numbers, as the next run's arguments. ⛔ The FORM is read at
@@ -1810,10 +2183,80 @@ export function main() {
         say(`downloaded ${name}`);
     };
 
+    /**
+     * ⛓⛓ MAZE CONVERTED LINK (step 2 of 3) — **`?preset=` + `?region=` → ONE PRESET ROOM**, through
+     * `mazeLabPreset.openPresetRegion` (index → rules → sidecar, every refusal by name) and then `loadPayload`, the ONE
+     * loader. The state carries `presetLink` so the bar keeps naming the room while it is on screen (`writeUrl`), and
+     * a GENERATE press or a LOAD — a state without it — drops it. ⛔ No preset name here: the documents say it all.
+     */
+    const bootPresetRoom = async ({ preset, region }) => {
+        /** ⛓ MAZE SEEDLING LINK — the documents this route fetched, kept so the rules need no second request. */
+        const fetched = new Map();
+        const link = await openPresetRegion({
+            preset,
+            region,
+            fetchJson: async (path) => {
+                const res = await fetch(frontendUrl(path));
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const doc = await res.json();
+                fetched.set(path, doc);
+                return doc;
+            },
+        });
+        const { sidecar: _sidecar, ...where } = link;
+        const origin = seedlingOriginOf({
+            payload: link.sidecar.playable_payload, rules: fetched.get(link.path) ?? null, player: link.player,
+        });
+        adopt(Object.freeze({
+            /** ⛓ MAZE PASTED ROOM LINK — when the rules PROVED this room's map, the save box says so (`converted_from`)
+             *  and a paste of it links too. ⛔ Only a linkable origin: anything unproven writes nothing. */
+            ...withConvertedFrom(loadPayload(link.sidecar), origin),
+            presetLink: Object.freeze({ ...where, asked: Object.freeze({ preset, region }) }),
+        }));
+        noteSeedlingOrigin(origin);
+        say(describePresetLink(link));
+    };
+
+    /** The LOAD area's "open a preset room" line: the same route as the URL, and the bar says so on success. */
+    const openPresetFromBox = async () => {
+        const q = new URLSearchParams(window.location.search);
+        q.set('preset', $('labPresetName').value.trim());
+        q.set('region', $('labPresetRegion').value.trim());
+        q.delete('gen');
+        try {
+            const asked = readLabParams(`?${q}`);
+            await bootPresetRoom(asked);
+            params = { ...params, preset: asked.preset, region: asked.region };
+        } catch (e) {
+            say(e.message, true);
+            render();
+            return;
+        }
+        editor = null;
+        lastSolve = null;
+        clearPlay();
+        payloadCheck = null;
+        window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
+        render();
+    };
+
     const loadFromBox = () => {
         try {
             const payload = JSON.parse($('labText').value);
-            adopt(loadPayload(payload));
+            const loaded = adopt(loadPayload(payload));
+            /** ⛓ MAZE SEEDLING LINK — a pasted room brings no rules, so a level number in it cannot link (it says so)…
+             *  ⛓ MAZE PASTED ROOM LINK — …unless it is this page's own save box from a room whose rules named its map:
+             *  its `converted_from` (kept by `loadPayload`) names the map, and the same map test decides. */
+            noteSeedlingOrigin(seedlingOriginOf({
+                payload: levelOfPayload(payload), convertedFrom: convertedFromOfState(loaded),
+            }));
+            /** ⛓ MAZE CONVERTED LINK — the box replaced the link's room, so the bar stops naming it. */
+            const bar = new URLSearchParams(window.location.search);
+            if (bar.has('preset') || bar.has('region')) {
+                bar.delete('preset');
+                bar.delete('region');
+                window.history.replaceState(null, '', `${window.location.pathname}?${bar}`);
+            }
             editor = null;
             lastSolve = null;
             clearPlay();
@@ -1863,7 +2306,74 @@ export function main() {
      * naming a different `library_id` refuses by name rather than opening
      * against whatever happens to be in hand.
      */
+    /**
+     * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE ATLAS LEAVES THIS ARM WITH ITS OWN FINGERPRINT.** The mount's compile and its
+     * `atlasAtDoor` are the maze lab's door (`mazeSetLab.mazeLabAtlasDoor`: `labAtlasDoor`, the Seedling lab's, with
+     * the maze's arguments), so every door — rules.json, the bundle, Open in APWorld Editor, the library's version —
+     * names `maze-lab-<8 hex>`, a hash over the atlas AND the rooms. Until B4 the id was the library's NAME (or the
+     * world's id), so two versions of one set shared it. ⛓ The world arm's ALL-MAZE rules.json (`downloadAllMazeRules`)
+     * compiles through this door too, so it names `maze-lab-<8 hex>` rather than the world's id. Its id differs from
+     * the flash-default rules' for the same world (the projection strips each region's `substrate`, a different atlas),
+     * and both carry the same rooms fingerprint (`tile_space.map_source`).
+     */
+    const mazeDoor = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => setSession?.record() ?? null });
+
+    /**
+     * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE LAB SAVES BY ITSELF**, the Seedling lab's writer (`seedlingDemo/watchLibrary.js`)
+     * with the maze profile (`mazeLibrary.js`). The mount's `onSetChange({why})` reaches it: a room CLOSE, a REPORT, a
+     * download and the hand-over are numbered versions, an edit is the tab's rolling draft, a selection writes nothing
+     * (⚖ Robert Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
+     * nothing restores on reload. ONE writer per SET-arm lifetime. A document loaded any other way starts a NEW lineage;
+     * one opened from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that call).
+     */
+    let libraryWriter = null;
+    let libraryWriterLt = null;
+    let libraryLoad = null;
+    let librarySession = { lineageId: null, parent: null };
+    let libraryOrigin = null;
+    const libraryRecord = () => setSession?.record() ?? null;
+    const withLibrary = () => {
+        const lt = setArmLt;
+        if (!lt?.alive()) return Promise.resolve(null);
+        if (libraryWriterLt === lt && libraryLoad) return libraryLoad;
+        libraryWriterLt = lt;
+        libraryWriter = null;
+        libraryLoad = import('./mazeLibrary.js').then((m) => {
+            if (!lt.alive() || libraryWriterLt !== lt) return null;
+            libraryWriter = m.createMazeLabLibrary({
+                lifetime: lt,
+                schemas: { rulesSchema, atlasSchema },
+                getRecord: libraryRecord,
+                statusEl: $('editLibraryStatus'),
+                session: librarySession,
+            });
+            return libraryWriter;
+        });
+        return libraryLoad;
+    };
+    const libraryChanged = (why) => {
+        if (!why || why === 'select' || why === 'room' || !setSession) return;
+        if (libraryWriter && libraryWriterLt === setArmLt) {
+            libraryWriter.changed(why);
+            return;
+        }
+        // ⛓ The first save: the record at THIS moment is what a save point saves (an edit's draft reads it when it fires).
+        const at = setSession.record();
+        withLibrary().then((w) => {
+            if (!w) return;
+            if (why === 'op') w.changed(why);
+            else w.changed(why, at);
+        });
+    };
+    /** ⛓ A new SET SESSION: the old one's pending draft is written first, then the writer starts the new lineage. */
     const openSetSession = () => {
+        if (libraryWriterLt === setArmLt) libraryWriter?.flush();
+        openSetSessionNow();
+        librarySession = libraryOrigin ?? { lineageId: null, parent: null };
+        if (libraryWriterLt === setArmLt) libraryWriter?.startSession(librarySession, libraryRecord);
+    };
+
+    const openSetSessionNow = () => {
         /**
          * ⛓⛓⛓ EDITOR INTEGRATION W4 — **A WORLD OPENS OVER W2's COMPOSITE.**
          * The descriptors are built PER LOAD because two of their halves are
@@ -1968,6 +2478,26 @@ export function main() {
         'editDownloadSet', 'editDownloadBundle',
     ]);
 
+    /**
+     * ⛓ MAZE WORLD MAP (step A) — the map's controls under a WORLD, which has no map: the toggle is unchecked and
+     * DISABLED and the reason is on the line, rather than a checkbox that does nothing. Under a library the shared
+     * mount owns them (it binds them only when it was handed a provider).
+     */
+    const MAP_CONTROLS = ['editSetMapView', 'editSetZoomOut', 'editSetZoomIn', 'editSetZoomFit',
+        'editSetMapRelayout', 'editSetDisconnectTool'];
+    const syncMapToggle = () => {
+        const world = Boolean(heldWorld);
+        for (const id of MAP_CONTROLS) { if ($(id)) $(id).disabled = world; }
+        if (world && $('editSetMapView')) $('editSetMapView').checked = false;
+        if ($('labSetMapWhy')) {
+            $('labSetMapWhy').textContent = world
+                ? '⛔ NO MAP for a WORLD yet — its rooms are a Seedling level set and a region library, and its '
+                    + 'crossings are the world document\'s own list; the map reads one substrate\'s doors. The STRIP '
+                    + 'shows the world.'
+                : 'on the map: click a room to select it, double-click to open it';
+        }
+    };
+
     const enableSetControls = () => {
         const has = Boolean(setSession) && setRoomCount() > 0;
         for (const id of SET_CONTROLS) { if ($(id)) $(id).disabled = !has; }
@@ -2010,9 +2540,12 @@ export function main() {
     const discardSetRoom = () => {
         setRoomTool?.destroy();
         setRoomTool = null;
+        if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
+        setRoomLt = null;
         setRoomSess = null;
         setRoomIndex = null;
         setRoomEditor = null;
+        resetHandTool();
     };
 
     /**
@@ -2253,14 +2786,22 @@ export function main() {
         const { library, entry, local } = mazeEntryAt(record, index);
         let world;
         try {
-            world = deserializeMazeWorld(cell.payload);
+            world = deserializeMazeWorldWithKinds(cell.payload);
         } catch (e) {
             say(`⛔ room ${index} ("${entry?.entry_id}") would not open — ${e.message}`, true);
             return false;
         }
         discardSetRoom();
         setRoomIndex = index;
-        setRoomSess = createEditSession(mazeEditAdapter, world, {
+        /**
+         * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS OPENS VIEW-ONLY UNTIL F2** (⚖ design-13 STOP B).
+         * It opens and draws; every edit is refused BY NAME at the session (its adapter refuses each op), so a close
+         * mints nothing and the room comes back as it went in. The set adapter refuses a changing `replace-room` too
+         * (`mazeSetAdapter.viewOnlyRefusal`), so no other route edits it either.
+         */
+        const viewOnly = viewOnlyRefusal(entry, index);
+        const roomAdapter = viewOnly ? viewOnlyEditAdapter(labEditAdapter, viewOnly) : labEditAdapter;
+        setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
         /**
@@ -2273,15 +2814,37 @@ export function main() {
             itemLib: world.itemLib ?? DEFAULT_ITEMS,
             obstacleLib: world.obstacleLib ?? DEFAULT_OBSTACLES,
         });
+        setRoomEditor.setTileKinds(labTileKinds);
+        setFeature = createLabFeatureTool();
+        resetHandTool();
+        if (editor?.selectedTileKind) setRoomEditor.selectTileKind(editor.selectedTileKind);
+        setRoomLt = createLifetime('maze-lab-set-room', ++setRoomLtGen);
+        /**
+         * ⛓ F7 — **THE HAND RULE TOOL TAKES THE CLICK BEFORE THE ROOM'S EDITOR DOES.** A capture listener on the canvas
+         * runs before the editor view's own (bubble) listener; while the tool is armed it reads the cell and stops the
+         * event, so no op is built and no stroke starts. Registered on the room's OWN lifetime (F3's lesson).
+         */
+        setRoomLt.on($('canvas'), 'click', (event) => {
+            if (!handTool.armed) return;
+            event.stopImmediatePropagation();
+            const c = cellAt(event);
+            if (!c) { say('that point is outside the room', true); render(); return; }
+            handClickAt(c.tx, c.ty);
+        }, { capture: true });
+        setRoomLt.on($('canvas'), 'mousedown', (event) => {
+            if (handTool.armed) event.stopImmediatePropagation();
+        }, { capture: true });
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
-            adapter: mazeEditAdapter,
+            adapter: roomAdapter,
             // ⛔ THE GEOMETRY STAYS THIS PAGE'S, and it is the SAME `cellAt` the
             //   EDIT arm uses — it reads `canvasWorld()`, which is this room.
             cellAt,
-            brushOp: (tx, ty) => setRoomEditor.opFor(tx, ty),
+            brushOp: (tx, ty) => (setFeature.armed
+                ? setFeature.opAt(setRoomSess.record(), tx, ty) : setRoomEditor.opFor(tx, ty)),
             floodTarget: () => {
+                if (setFeature.armed) return null;
                 const t = setRoomEditor.selectedType;
                 if (t === PALETTE_TYPES.FLOOR) return { tile: 'floor' };
                 if (t === PALETTE_TYPES.WALL) return { tile: 'wall' };
@@ -2309,15 +2872,22 @@ export function main() {
                     render();
                 },
             }],
-            lifetime: setArmLt,
+            lifetime: setRoomLt,
             say,
             offRoom: () => 'that point is outside the room — the cell you name is the cell '
                 + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                 + 'to the last one',
-            onChange: () => { setUi?.render(); render(); },
+            onChange: ({ result }) => { sayPocket(setRoomSess.record(), result); setUi?.render(); render(); },
+            // ⛓ MAZE LINK WIRES (step 3) — the open room's token wires.
+            shapes: linkOverlay,
         });
-        say(`OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
-            + 'CLOSE to fold every edit into ONE `replace-room`');
+        // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
+        //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
+        const countedNote = countedRequirementsNote(world);
+        say(viewOnly
+            ? `OPENED room ${index} ("${entry?.entry_id}") VIEW-ONLY — ${viewOnly}`
+            : `OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
+                + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
         /**
          * ⛔ **THE PAGE RENDERS HERE, AND THE MOUNT'S OWN `render()` IS NOT THE
          * SAME ONE.** `editSetRowOpen` calls `openRoomAt` and then the MOUNT's
@@ -2350,7 +2920,7 @@ export function main() {
                 gridFor: (region) => {
                     if (partOfRegion(region.region_id) !== mz.id) return null;
                     const entry = setSession?.record().parts?.[mz.id]?.entries?.[region.map_ref];
-                    return entry ? mazeGridFor(entry.payload) : null;
+                    return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
                 },
             },
         };
@@ -2412,10 +2982,12 @@ export function main() {
              */
             apworldEditor: {
                 available: () => bridge?.connected === true,
-                open: (rules) => bridge?.openInApworldEditor(rules,
-                    heldWorld ? 'the maze lab (WORLD arm)' : 'the maze lab (SET arm)') === true,
+                open: (rules, atlases = []) => bridge?.openInApworldEditor(rules,
+                    heldWorld ? 'the maze lab (WORLD arm)' : 'the maze lab (SET arm)', atlases) === true,
             },
-            compileRegionAtlas,
+            // ⛓ B4: the maze lab's door (its stamped copy is what the rules name and what every door carries)
+            compileRegionAtlas: mazeDoor.compileRegionAtlas,
+            atlasAtDoor: mazeDoor.atlasAtDoor,
             validateRegionAtlas,
             atlasSchema: atlasSchema ?? undefined,
             /**
@@ -2457,7 +3029,20 @@ export function main() {
                         height: Number($('editSetNewH').value),
                     }),
                 })),
-            say,
+            /**
+             * ⛓ MAZE WORLD MAP (step A) — **ON THE MAP, A MOUNT SENTENCE IS PAINTED WHEN IT IS SAID.** This page's
+             * `say` only stores the message and `render()` paints it, and a map gesture (select, a DISCONNECT pick
+             * and its preview, a refused CONNECT) re-renders the MOUNT but not the page, so its sentence would wait
+             * for the next hover — measured: the status still read the previous Escape's line. ⛔ Map-only, so
+             * the strip's status path is byte-for-byte what it was.
+             */
+            say: (text, bad = false) => {
+                say(text, bad);
+                if (setUi?.map()) {
+                    $('status').textContent = message || '—';
+                    $('status').className = messageBad ? 'bad' : 'ok';
+                }
+            },
             /**
              * ⛓⛓ §21.5's THREE RULES ARRIVE THROUGH THE MOUNT: it computes the
              * renumbering DECISION before the op and calls `discardRoom` /
@@ -2482,14 +3067,30 @@ export function main() {
              * endpoint becomes unwired). ⛓ Here and not in `render()`: this
              * fires once per applied op, and `render()` fires on every hover.
              */
-            onSetChange: () => { enableSetControls(); fillDoorSelects(); render(); },
+            onSetChange: ({ why } = {}) => {
+                enableSetControls(); fillDoorSelects(); scheduleHandVerify(); render(); libraryChanged(why);
+            },
+            /**
+             * ⛓⛓ MAZE WORLD MAP (step A) — **THE MAP, FOR A LIBRARY; THE STRIP, FOR A WORLD.** One provider per
+             * mount (`mazeSetMap.createMazeSetMap`), so its remembered positions die with the document they were
+             * laid out for. ⛔ A WORLD gets none: its rooms are two substrates' documents and its crossings a third
+             * list, and no reader of all three exists yet — `syncMapToggle` says so by name.
+             */
+            overviewMap: heldWorld ? null : createMazeSetMap(),
+            overviewMapOn: !heldWorld && params.setView === 'map',
             doc: document,
         });
+        syncMapToggle();
         enableSetControls();
         /** ⛓ EDITOR INTEGRATION W4 — the door's four `<select>`s are the PAGE's,
          *  filled after the mount for `fillSetRoomSelect`'s reason one control
          *  over: a `value` set on an empty `<select>` sets nothing. */
         fillDoorSelects();
+        // ⛓ F7: a new document — the old one's checks are dropped, this one's hand rules are checked, S15 is wired.
+        cancelHandFull();
+        handDownloadNote = null;
+        scheduleHandVerify();
+        installHandDownloadNote();
         /**
          * ⛔ AND THE PAGE'S READOUT IS REDRAWN AFTER THE MOUNT, not only before
          * it: `window.__mazeLab.set.mounted` and `selected` are facts about a
@@ -2506,6 +3107,7 @@ export function main() {
      */
     const holdLibrary = (res, how) => {
         if (!res.ok) {
+            pendingOriginal = null;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -2519,6 +3121,9 @@ export function main() {
         heldWorldDocs = null;
         worldNotes = [];
         heldLibrary = res.library;
+        // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
+        heldOriginal = pendingOriginal;
+        pendingOriginal = null;
         setSource = how;
         try {
             openSetSession();
@@ -2539,6 +3144,7 @@ export function main() {
             return true;
         }
         remountSetEditor();
+        const otherWarnings = res.warnings.filter((w) => !w.includes(EXIT_POCKET_PREFIX));
         setNote(`LOADED ${heldLibrary.library_id} (${how}) — `
             + (droppedWorld
                 ? '⚠ the WORLD held before it was DROPPED (a world\'s parts ARE its documents, '
@@ -2550,8 +3156,9 @@ export function main() {
                 : ', NO overlay (⚠ every LINK, every location and every authored rule lives '
                   + 'there — and for the maze the links ARE the graph, so the REPORT will '
                   + 'refuse the export until one arrives or you draw them here)')
-            + (res.warnings.length ? ` ⚠ ${res.warnings.length} warning(s): ${res.warnings[0]}`
-                : ''));
+            + (exitPocketNoteOf(res.warnings) ? ` · ${exitPocketNoteOf(res.warnings)}` : '')
+            + (otherWarnings.length ? ` ⚠ ${otherWarnings.length} warning(s): ${otherWarnings[0]}`
+                : ''), exitPocketNoteOf(res.warnings) !== '');
         return true;
     };
 
@@ -2586,11 +3193,13 @@ export function main() {
         }
         /** ⛓ EACH PART'S OWN DOOR, in the world's own declaration order. */
         const validated = [];
+        const pocketNotes = [];
         for (const part of built.parts) {
             const member = members.find((m) => m.kind === part.kind);
             if (member === undefined) { validated.push(member); continue; }
             if (part.kind === 'region-library') {
-                const res = parseRegionLibrary(JSON.stringify(member.doc));
+                const res = parseForOpen(JSON.stringify(member.doc));
+                pocketNotes.push(...(res.warnings ?? []));
                 if (!res.ok) {
                     setNote(`⛔ NOT LOADED — part "${part.id}" is a REGION LIBRARY and `
                         + `\`validateRegionLibrary\` refuses it: ${res.errors.join(' · ')}`, true);
@@ -2616,11 +3225,12 @@ export function main() {
             setNote(`⛔ NOT LOADED — ${bound.errors.join(' · ')}`, true);
             return false;
         }
-        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay };
+        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal };
         heldWorld = world;
         heldWorldDocs = bound.docs;
         heldLibrary = null;
         heldOverlay = null;
+        heldOriginal = null; // ⛓ F2 — a world is another load: the original held beside a library goes
         worldNotes = bound.notes;
         setSource = how;
         try {
@@ -2629,7 +3239,7 @@ export function main() {
             /** ⛔ EVERY HELD DOCUMENT GOES BACK, not just the world: a refusal
              *  must leave the arm exactly as it found it, and the LIBRARY it was
              *  showing is part of that. */
-            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay } = previous);
+            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal } = previous);
             openSetSession();
             remountSetEditor();
             setNote(`⛔ NOT LOADED — this world does not open: ${e.message}`, true);
@@ -2644,7 +3254,9 @@ export function main() {
             + (previous.heldLibrary
                 ? ' ⚠ the LIBRARY held before it was DROPPED: a world\'s parts ARE its documents'
                 : '')
-            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : ''));
+            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : '')
+            + (exitPocketNoteOf(pocketNotes) ? ` · ${exitPocketNoteOf(pocketNotes)}` : ''),
+        exitPocketNoteOf(pocketNotes) !== '');
         return true;
     };
 
@@ -2697,7 +3309,7 @@ export function main() {
      */
     const takeSetJson = (parsed, how) => {
         const sniff = sniffSetDocument(parsed);
-        if (sniff.kind === 'library') return holdLibrary(parseRegionLibrary(JSON.stringify(parsed)), how);
+        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed)), how);
         if (sniff.kind === 'overlay') return holdOverlay(parsed, how);
         setNote(`⛔ NOT LOADED — ${sniff.why}`, true);
         return false;
@@ -2737,13 +3349,32 @@ export function main() {
         }
         let ok = true;
         if (byKind.has('region-library')) {
-            ok = holdLibrary(parseRegionLibrary(JSON.stringify(byKind.get('region-library'))), how);
+            ok = holdLibrary(parseForOpen(JSON.stringify(byKind.get('region-library'))), how);
         }
         if (ok && byKind.has('overlay')) ok = holdOverlay(byKind.get('overlay'), how);
         if (ok && skipped.length) {
             setNote(`${setLoadNote} · ⚠ the ${skipped.join(' and ')} member(s) were NOT loaded: `
                 + 'this arm DERIVES both from the library and the overlay', setLoadBad);
         }
+        return ok;
+    };
+
+    /**
+     * ⛓ B4 — A VERSION FROM THE LIBRARY, through the doors a bundle takes: a WORLD (`set` is the world document, its
+     * parts beside it named by their bundle kind) → `holdWorld`; a LIBRARY → `holdLibrary`, over its own overlay.
+     */
+    const takeLibraryVersion = ({ set, overlay = null, others = [] }) => {
+        const how = 'Recent sets';
+        if (set && typeof set === 'object' && set.parts && Array.isArray(set.links)) {
+            return holdWorld({
+                world: set,
+                members: [{ kind: 'world', doc: set }, ...others.map((o) => ({ kind: o.role, doc: o.doc }))],
+                how,
+            });
+        }
+        heldOverlay = overlay;
+        const ok = holdLibrary(parseForOpen(JSON.stringify(set)), how);
+        if (ok && overlay && heldOverlay !== overlay) return holdOverlay(overlay, how);
         return ok;
     };
 
@@ -2927,7 +3558,7 @@ export function main() {
             : null;
         const mzGridFor = (region) => {
             const entry = record.parts?.[mzPart?.id]?.entries?.[region.map_ref];
-            return entry ? mazeGridFor(entry.payload) : null;
+            return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
         };
         return {
             ...MAZE_CONDITION_DEPS,
@@ -2944,7 +3575,8 @@ export function main() {
         try {
             out = worldAllMazeRulesJson(setSession, worldDeps, {
                 parts: worldParts,
-                compileRegionAtlas,
+                // ⛓ the maze lab's door: the all-maze rules name `maze-lab-<8 hex>`, as every other door does
+                compileRegionAtlas: mazeDoor.compileRegionAtlas,
                 mazeProjection: allMazeProjection(),
                 gameName: `${heldWorld.name ?? 'World'} (all-maze)`,
             });
@@ -3030,6 +3662,8 @@ export function main() {
         fillLibraryPick();
         enableSetControls();
         renderSetRoomBox();
+        if (setRoomSess === null || heldWorld) renderHandRuleBox(); // ⛓ F7: hidden with no maze room open
+        renderHandRulesList(); // ⛓ F7
         /** ⛓ EDITOR INTEGRATION W4 — the door box exists only under a WORLD, and
          *  its selects are refilled here because a `connect` moves the derived
          *  exits (a displaced door's far endpoint becomes unwired). */
@@ -3040,6 +3674,374 @@ export function main() {
          *  button would be a second answer to one question. */
         const allMaze = $('labDownloadAllMaze');
         if (allMaze) allMaze.hidden = !heldWorld;
+    };
+
+    /* ══════════════════════════════════════════════════════════════════
+     * ⛓⛓ F7 lab-maze-hand-rules — THE HAND RULE TOOL, THE HAND RULES LIST, THE CHECK
+     * ══════════════════════════════════════════════════════════════════ */
+
+    const HAND_WORKER_URL = () => new URL('./mazeHandRuleWorker.js', import.meta.url);
+
+    function resetHandTool() {
+        handTool.armed = false;
+        handTool.room = null;
+        handTool.draft = null;
+        handTool.isNew = false;
+        handTool.editor = null;
+        handTool.refusal = null;
+        handTool.key = null;
+    }
+
+    /** The payload of SET room `room` (a plain region library only: a WORLD's hand rules are not this tool's). */
+    const handPayloadOf = (room) => (heldWorld || !setSession || room === null ? null
+        : setSession.record()?.library?.entries?.[room]?.payload ?? null);
+
+    /**
+     * ⛓ VERIFY-ON-SAVE: every change of the set record that holds a hand rule re-runs the export's check IN THE WORKER
+     * (default options: the export's own budget; a trusted stamp is trusted). A newer record cancels the older run.
+     */
+    function scheduleHandVerify() {
+        const record = !heldWorld && setSession ? setSession.record() : null;
+        if (record === handCheck.record) return;
+        handCheck.record = record;
+        handCheck.run?.cancel();
+        handCheck.run = null;
+        const any = (record?.library?.entries ?? []).some((e) => handRulesOf(e?.payload).length > 0);
+        if (!any) {
+            handCheck.result = null;
+            handCheck.checking = false;
+            handCheck.error = null;
+            return;
+        }
+        handCheck.checking = true;
+        const run = runHandRuleCheck(record, {}, { workerUrl: HAND_WORKER_URL() });
+        handCheck.run = run;
+        run.promise.then((answer) => {
+            if (handCheck.run !== run || answer?.cancelled) return;
+            handCheck.run = null;
+            handCheck.checking = false;
+            handCheck.error = answer?.error ?? null;
+            handCheck.result = answer?.error ? null : answer;
+            render();
+        });
+    }
+
+    const cancelHandFull = () => {
+        for (const run of handFull.values()) run.cancel();
+        handFull.clear();
+    };
+
+    /** After a hand-rule write: the mount's strip, the check, the library's save point (a `replace-room` = a close). */
+    const afterHandWrite = () => {
+        setUi?.render();
+        enableSetControls();
+        scheduleHandVerify();
+        render();
+        libraryChanged('close');
+    };
+
+    /** Why the open room cannot take a hand rule now, or null. */
+    const handRoomRefusal = () => {
+        const payload = handPayloadOf(setRoomIndex);
+        if (!payload) return 'the hand rule tool works only on a room in a Lab set, not on a whole world';
+        if (payload.level !== undefined) return HAND_RULE_SEEDLING_REFUSAL;
+        const n = setRoomSess?.ops().length ?? 0;
+        if (n > 0) {
+            // a hand rule covers the records of the room as the SET holds it, so the room's own edits close first
+            return `room ${setRoomIndex} has ${n} unsaved edit(s): close the room and open it again before adding a hand rule.`;
+        }
+        return null;
+    };
+
+    function handClickAt(x, y) {
+        const why = handRoomRefusal();
+        if (why) {
+            handTool.refusal = why;
+            say(why, true);
+            render();
+            return;
+        }
+        const got = handRuleDraftAt(handPayloadOf(setRoomIndex), x, y);
+        if (got.refusal) {
+            handTool.refusal = got.refusal;
+            say(got.refusal, true);
+            render();
+            return;
+        }
+        handTool.room = setRoomIndex;
+        handTool.draft = got.draft;
+        handTool.isNew = got.isNew;
+        handTool.editor = null;
+        handTool.refusal = null;
+        say(`${got.isNew ? 'NEW' : 'EDITING'} hand rule "${got.draft.id}" at (${x},${y}) — covers `
+            + `${got.draft.covers.map((c) => JSON.stringify(c)).join(', ')}; type what crossing it needs, then Save`);
+        render();
+    }
+
+    const writeHandPayload = (room, payload, what) => {
+        const res = setSession.apply({ op: 'replace-room', room, payload });
+        if (!res.ok) {
+            say(`⛔ ${what} NOT written — ${res.description}`, true);
+            render();
+            return false;
+        }
+        afterHandWrite();
+        return true;
+    };
+
+    const saveHandRule = () => {
+        const why = handRoomRefusal();
+        if (why || !handTool.draft || handTool.room !== setRoomIndex) {
+            if (why) say(why, true);
+            render();
+            return;
+        }
+        const next = withHandRule(handPayloadOf(handTool.room), handTool.draft);
+        const errors = handRuleShapeErrors(next);
+        if (errors.length > 0) {
+            say(`⛔ hand rule "${handTool.draft.id}" NOT saved — ${errors.join('; ')}`, true);
+            render();
+            return;
+        }
+        if (writeHandPayload(handTool.room, next, `hand rule "${handTool.draft.id}"`)) {
+            handTool.isNew = false;
+            handTool.key = null;
+            say(`hand rule "${handTool.draft.id}" saved in room ${handTool.room} — checking it against the room`);
+            render();
+        }
+    };
+
+    const deleteHandRule = () => {
+        if (!handTool.draft || handTool.isNew || handTool.room !== setRoomIndex) return;
+        const { id } = handTool.draft;
+        if (writeHandPayload(handTool.room, withoutHandRule(handPayloadOf(handTool.room), id), `deleting hand rule "${id}"`)) {
+            handTool.draft = null;
+            handTool.editor = null;
+            handTool.key = null;
+            say(`hand rule "${id}" deleted from room ${setRoomIndex}`);
+            render();
+        }
+    };
+
+    /** The list rows, off the latest check. */
+    const handRowsNow = () => (heldWorld || !setSession ? []
+        : handRuleRowsOf(setSession.record()?.library?.entries, handCheck.result));
+    const handBadgeFor = (row) => handRuleBadgeOf(row, { checking: handCheck.checking || handFull.has(row?.room) });
+
+    /**
+     * ⛓ FULL CHECK (S16): the same worker with `{handBudgetMs: Infinity, ignoreStamps: true}`. Its room's verdict is
+     * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
+     * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
+     */
+    const fullCheck = (room) => {
+        if (handFull.has(room) || heldWorld || !setSession) return;
+        const record = setSession.record();
+        const payload = handPayloadOf(room);
+        if (!payload) return;
+        const key = handRuleStampKey(payload);
+        const run = runHandRuleCheck(record, FULL_CHECK_OPTIONS, { workerUrl: HAND_WORKER_URL() });
+        handFull.set(room, run);
+        say(`Full check of room ${room} started — ${FULL_CHECK_HINT}`);
+        render();
+        run.promise.then((answer) => {
+            if (handFull.get(room) !== run || answer?.cancelled) return;
+            handFull.delete(room);
+            const verdict = answer?.error || answer?.refused ? null : roomVerdictOf(answer, room);
+            const now = handPayloadOf(room);
+            if (answer?.error || answer?.refused) {
+                say(`⛔ Full check of room ${room}: ${answer.error ?? `the export refuses this set — ${answer.refused}`}`, true);
+            } else if (!verdict || !now || handRuleStampKey(now) !== key) {
+                say(`Full check of room ${room} finished, NOT stamped: ${!verdict ? 'the export used none of its hand rules'
+                    : 'the room changed while it ran'}`, true);
+            } else if (writeHandPayload(room, stampHandRules(now, verdict), `the Full check stamp of room ${room}`)) {
+                say(`Full check of room ${room}: ${verdict.verdict}${verdict.reason ? ` (${verdict.reason})` : ''} — stamped`);
+            }
+            handListKey = null;
+            render();
+        });
+    };
+
+    /**
+     * ⛓ The tool's box, beside the F3 tools (its OWN box: `#labSetFeatureTools` is enumerated by F3's rows). ⛔ Rebuilt
+     * only when what it shows changes: `render()` runs on every hover, and a rebuilt rule editor would lose its input.
+     */
+    const renderHandRuleBox = () => {
+        const box = $('labSetHandRuleTool');
+        if (!box) return;
+        const show = setRoomSess !== null && !heldWorld;
+        box.hidden = !show;
+        if (!show) {
+            box.textContent = '';
+            handTool.key = null;
+            return;
+        }
+        const row = handTool.draft && !handTool.isNew
+            ? handRowsNow().find((r) => r.room === handTool.room && r.id === handTool.draft.id) ?? null : null;
+        const badge = row ? handBadgeFor(row) : { text: null, title: '' };
+        const key = JSON.stringify([handTool.armed, handTool.refusal, handTool.room, handTool.draft?.id ?? null, handTool.isNew]);
+        if (key === handTool.key) {
+            const b = box.querySelector('[data-handrule="badge"]');
+            if (b) { b.textContent = badge.text ?? ''; b.title = badge.title; }
+            return;
+        }
+        handTool.key = key;
+        box.textContent = '';
+        const arm = el('button', 'paletteBtn', `✎ ${HAND_RULE_TOOL_LABEL}`);
+        arm.dataset.handrule = 'arm';
+        arm.title = HAND_RULE_TOOL_HINT;
+        if (handTool.armed) arm.classList.add('armed');
+        lifetimes.current().on(arm, 'click', () => {
+            const payload = handPayloadOf(setRoomIndex);
+            if (payload?.level !== undefined) {
+                handTool.armed = false;
+                handTool.refusal = HAND_RULE_SEEDLING_REFUSAL;
+                say(HAND_RULE_SEEDLING_REFUSAL, true);
+                render();
+                return;
+            }
+            handTool.armed = !handTool.armed;
+            handTool.refusal = null;
+            if (handTool.armed) setFeature.arm(null);
+            say(handTool.armed ? `palette: ${HAND_RULE_TOOL_LABEL} — ${HAND_RULE_TOOL_HINT}` : `${HAND_RULE_TOOL_LABEL} disarmed`);
+            render();
+        });
+        box.appendChild(arm);
+        const hint = el('span', 'note', HAND_RULE_TOOL_HINT);
+        hint.dataset.handrule = 'hint';
+        box.appendChild(hint);
+        if (handTool.refusal) {
+            const r = el('div', 'note bad', handTool.refusal);
+            r.dataset.handrule = 'refusal';
+            box.appendChild(r);
+        }
+        const d = handTool.draft;
+        if (!d || handTool.room !== setRoomIndex) return;
+        const form = el('div', 'line', '');
+        form.dataset.handrule = 'form';
+        form.appendChild(el('span', 'note', `hand rule "${d.id}" at (${d.at.x},${d.at.y}) — covers `
+            + `${d.covers.map((c) => JSON.stringify(c)).join(', ')}${handTool.isNew ? ' (not saved yet)' : ''} `));
+        const b = el('span', 'note', badge.text ?? '');
+        b.dataset.handrule = 'badge';
+        b.title = badge.title;
+        form.appendChild(b);
+        const side = document.createElement('label');
+        side.textContent = `${HAND_RULE_SIDE_LABEL} `;
+        const sel = document.createElement('select');
+        sel.dataset.handrule = 'side';
+        HAND_RULE_SIDE_CHOICES.forEach((c, i) => {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = c.label;
+            sel.appendChild(o);
+        });
+        sel.value = String(Math.max(0, HAND_RULE_SIDE_CHOICES.findIndex((c) => c.value === (d.opens_from ?? null))));
+        lifetimes.current().on(sel, 'change', () => { d.opens_from = HAND_RULE_SIDE_CHOICES[Number(sel.value)]?.value ?? null; });
+        side.appendChild(sel);
+        form.appendChild(side);
+        // ⛓ The rule, in the APWorld editor's own rule tree, offering only the hand-rule kinds (monotone).
+        handTool.editor ??= new RuleTreeEditor(d, 'rule', {}, { ruleTypes: HAND_RULE_KINDS });
+        const ruleBox = document.createElement('div');
+        ruleBox.dataset.handrule = 'rule';
+        ruleBox.appendChild(handTool.editor.getRootElement());
+        form.appendChild(ruleBox);
+        const save = el('button', 'toolBtn', 'Save hand rule');
+        save.dataset.handrule = 'save';
+        lifetimes.current().on(save, 'click', saveHandRule);
+        form.appendChild(save);
+        if (!handTool.isNew) {
+            const del = el('button', 'toolBtn', 'Delete hand rule');
+            del.dataset.handrule = 'delete';
+            lifetimes.current().on(del, 'click', deleteHandRule);
+            form.appendChild(del);
+        }
+        box.appendChild(form);
+    };
+
+    /** ⛓ S16: the Hand rules list — one row per hand rule in the set, with its badge, its reason and a Full check. */
+    const renderHandRulesList = () => {
+        const dl = $('labHandRuleDownloadNote');
+        if (dl) dl.textContent = handDownloadNote ?? '';
+        const box = $('labHandRules');
+        if (!box) return;
+        const show = !heldWorld && !!setSession;
+        box.hidden = !show;
+        if (!show) {
+            box.textContent = '';
+            handListKey = null;
+            return;
+        }
+        const rows = handRowsNow();
+        const key = JSON.stringify([rows, handCheck.checking, handCheck.error, handCheck.result?.refused ?? null, [...handFull.keys()]]);
+        if (key === handListKey) return;
+        handListKey = key;
+        box.textContent = '';
+        const head = el('div', 'line', '');
+        head.appendChild(el('b', '', HAND_RULES_HEADING));
+        head.appendChild(el('span', 'note', ` ${FULL_CHECK_HINT}`));
+        box.appendChild(head);
+        if (rows.length === 0) {
+            box.appendChild(el('div', 'note', '— no hand rule in this set'));
+            return;
+        }
+        const list = document.createElement('ul');
+        for (const r of rows) {
+            const li = document.createElement('li');
+            li.dataset.handRuleRow = `${r.room}:${r.id}`;
+            const badge = handBadgeFor(r);
+            li.appendChild(el('span', '', `room ${r.room} ("${r.entry_id}") · ${r.id} · `));
+            const b = el('span', '', badge.text ?? '—');
+            b.dataset.handrule = 'badge';
+            b.title = badge.title;
+            li.appendChild(b);
+            const reason = handRuleReasonText(r);
+            if (reason) {
+                const rs = el('span', 'note', ` · ${reason}`);
+                rs.dataset.handrule = 'reason';
+                li.appendChild(rs);
+            }
+            if (r.source === 'stamp') li.appendChild(el('span', 'note', ' · (Full check stamp)'));
+            const btn = el('button', 'toolBtn', FULL_CHECK_LABEL);
+            btn.dataset.handrule = 'full';
+            btn.title = FULL_CHECK_HINT;
+            btn.disabled = handFull.has(r.room);
+            lifetimes.current().on(btn, 'click', () => fullCheck(r.room));
+            li.appendChild(btn);
+            list.appendChild(li);
+        }
+        box.appendChild(list);
+        if (handCheck.error) box.appendChild(el('div', 'note bad', `⛔ ${handCheck.error}`));
+        if (handCheck.result?.refused) {
+            box.appendChild(el('div', 'note bad', `⛔ the export refuses this set, so its hand rules have no verdict — `
+                + `${handCheck.result.refused}`));
+        }
+    };
+
+    /**
+     * ⛓ S15: AFTER a rules download (rules.json, or the bundle that carries it), the confirm names the hand rules the
+     * downloaded rules carry that are LOOSER or unverified (`handRuleDownloadNote`, `null` at 0). ⛔ Never blocks it:
+     * the note is written after the mount's own press ran. Read off the rules the press wrote (`provenance`).
+     */
+    const installHandDownloadNote = () => {
+        if (!setArmLt?.alive() || handDownloadLt === setArmLt) return;
+        handDownloadLt = setArmLt;
+        const after = (read) => () => setTimeout(() => {
+            handDownloadNote = heldWorld ? null : read();
+            render();
+        }, 0);
+        const rulesBtn = $('editDownloadRules');
+        const bundleBtn = $('editDownloadBundle');
+        if (rulesBtn) {
+            setArmLt.on(rulesBtn, 'click', after(() => {
+                const out = window.__editorSetRulesOut;
+                return out ? handRuleDownloadNote(provenanceHandRulesOf(out)) : null;
+            }));
+        }
+        if (bundleBtn) {
+            setArmLt.on(bundleBtn, 'click', after(() => {
+                const rep = setUi?.report();
+                return rep?.download?.rules?.allowed ? handRuleDownloadNote(provenanceHandRulesOf(rep.rules)) : null;
+            }));
+        }
     };
 
     /**
@@ -3076,19 +4078,24 @@ export function main() {
             return;
         }
         if (setRoomSess === null) return;
+        renderTileKindPick();
         const pal = $('labSetPalette');
         pal.textContent = '';
         for (const e of PALETTE_ENTRIES) {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
-            if (setRoomEditor?.selectedType === e.type) b.classList.add('armed');
+            if (setRoomEditor?.selectedType === e.type && !setFeature.armed) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
+                setFeature.arm(null);
+                handTool.armed = false;
                 setRoomEditor.selectType(e.type);
                 say(`palette: ${e.label} — click a tile of room ${setRoomIndex}`);
                 render();
             });
             pal.appendChild(b);
         }
+        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess.record(), (op) => setRoomSess.apply(op));
+        renderHandRuleBox(); // ⛓ F7
         const tools = $('labSetTools');
         tools.textContent = '';
         for (const row of setRoomTool?.commands ?? []) {
@@ -3106,6 +4113,156 @@ export function main() {
     /* ══════════════════════════════════════════════════════════════════
      * RENDER
      * ══════════════════════════════════════════════════════════════════ */
+
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ Robert Q4, 2026-12-07):
+     * `mazeDerivedCopy.derivedBannerOf`'s text, the Seedling link decided by `seedlingOriginOf` (from the host's map
+     * when it sent one beside a derived room, from a copy's own `converted_from`, else the stated reason), and "Make an
+     * editable copy" on a derived room only. Hidden for every other room, with no room open, and under a world.
+     */
+    let lastBanner = null;
+    let lastCopy = null;
+    const renderDerivedBanner = () => {
+        const box = $('labDerivedBanner');
+        if (!box) return null;
+        const entry = params.source === SOURCES.SET && setSession && !heldWorld && setRoomSess !== null
+            && setRoomIndex !== null ? mazeEntryAt(setSession.record(), setRoomIndex).entry : null;
+        const beside = heldOriginal && entry && heldOriginal.region_id === entry.entry_id ? heldOriginal : null;
+        const b = entry ? derivedBannerOf(entry, beside) : null;
+        box.hidden = b === null;
+        const a = $('labDerivedLink');
+        if (b === null) {
+            lastBanner = null;
+            $('labDerivedText').textContent = '';
+            a.removeAttribute('href');
+            a.textContent = '';
+            $('labDerivedLinkNote').textContent = '';
+            $('labDerivedCopy').hidden = true;
+            return null;
+        }
+        const origin = seedlingOriginOf({ payload: { level: b.level }, rules: null, convertedFrom: b.convertedFrom });
+        $('labDerivedText').textContent = b.text;
+        a.hidden = !origin?.linkable;
+        if (origin?.linkable) {
+            a.href = frontendUrl(origin.url);
+            a.textContent = seedlingLinkLabel(b.level);
+        } else {
+            a.removeAttribute('href');
+            a.textContent = '';
+        }
+        $('labDerivedLinkNote').textContent = origin?.linkable ? '' : (origin?.reason ?? '');
+        $('labDerivedLinkNote').className = origin?.linkable ? 'note' : 'note bad';
+        $('labDerivedCopy').hidden = !b.press;
+        lastBanner = {
+            kind: b.kind, level: b.level, room: b.room, text: b.text,
+            link: origin?.linkable ? a.href : null, linkReason: origin?.linkable ? null : (origin?.reason ?? null),
+            press: b.press,
+        };
+        return lastBanner;
+    };
+
+    /**
+     * ⛓ F2 — FILE ONE RECORD AS A NEW LAB SET, beside the arm's own writer and never through it: a fresh engine over
+     * the same library (`mazeLibraryEngine`, the writer's member builder), started on a NULL lineage, so the copy is a
+     * lineage of its own and the held session's lineage, parent and pending draft are untouched (⚖ design-13 b1). A
+     * copy has interior exits, so it is filed as a WON'T-PLAY draft (its export stays refused, D13-2).
+     */
+    const fileAsNewLabSet = async (library) => {
+        const [{ createLibraryEngine }, { MAZE_LIBRARY_PAGE }, { libraryDbName }, { newTabId }] = await Promise.all([
+            import('./mazeLibraryEngine.js'), import('./mazeLibrary.js'), import('../seedlingDemo/watchLibrary.js'),
+            import('../seedlingDemo/watchLibraryCore.js'),
+        ]);
+        await ensureSetSchemas();
+        // ⛓ THE PAGE'S OWN DATABASE, the one its writer and "Recent sets" use (`libraryDbName`, fixed at first use)
+        const dbName = libraryDbName();
+        const engine = createLibraryEngine({
+            dbName, schemas: { rulesSchema, atlasSchema },
+            source: { page: MAZE_LIBRARY_PAGE, tab_id: newTabId() },
+        });
+        try {
+            await engine.start({ lineageId: null, parent: null });
+            const answer = await engine.save({
+                record: setRecord(library, emptyMazeOverlay()), kind: 'version', savedBecause: 'room-close',
+            });
+            return answer.status === 'saved'
+                ? { ok: true, lineageId: answer.lineage_id, entryId: answer.entry_id, draft: answer.draft,
+                    wontPlay: answer.wontPlay ?? null, dbName }
+                : { ok: false, why: answer.why ?? answer.status };
+        } finally {
+            engine.close?.();
+        }
+    };
+
+    /**
+     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
+     * 2026-12-07). `mazeDerivedCopy.editableCopyPress` makes the copy from the ORIGINAL (the host's, beside the
+     * document; or the held payload when it IS the room) or refuses by name (#2 / #3); the copy becomes a NEW one-room
+     * Lab set (`fileAsNewLabSet`), named "<room> (editable copy)", and the lab says where it went. ⛔ HOSTED (a host is
+     * connected): the held document and its session are not touched — the copy is only filed. STANDALONE: the arm then
+     * opens the copy, continuing ITS lineage. Nothing is ever written to a committed preset or a host's document.
+     */
+    const pressEditableCopy = async () => {
+        const index = setRoomIndex;
+        if (!setSession || heldWorld || setRoomSess === null || index === null) {
+            lastCopy = { ok: false, sentence: 'no room of a held library is open' };
+            say('⛔ \'Make an editable copy\' — no room of a held library is open. Nothing was copied.', true);
+            render();
+            return lastCopy;
+        }
+        const { entry } = mazeEntryAt(setSession.record(), index);
+        const made = editableCopyPress({ entry, room: index, original: heldOriginal });
+        if (!made.ok) {
+            lastCopy = { ok: false, sentence: made.sentence };
+            say(`⛔ ${made.sentence}`, true);
+            render();
+            return lastCopy;
+        }
+        const parsed = parseRegionLibrary(JSON.stringify(copyLibraryOf(made)));
+        if (!parsed.ok) {
+            lastCopy = { ok: false, sentence: `the copy does not validate — ${parsed.errors.join(' · ')}` };
+            say(`⛔ ${copyInvalidSentence(entry, index, parsed.errors)}`, true);
+            render();
+            return lastCopy;
+        }
+        let filed;
+        try {
+            filed = await fileAsNewLabSet(parsed.library);
+        } catch (e) {
+            filed = { ok: false, why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` };
+        }
+        if (!filed.ok) {
+            lastCopy = { ok: false, sentence: `the copy could not be filed — ${filed.why}` };
+            say(`⛔ ${copyNotFiledSentence(entry, index, filed.why)}`, true);
+            render();
+            return lastCopy;
+        }
+        const hosted = bridge?.connected === true;
+        lastCopy = {
+            ok: true, name: made.name, libraryId: parsed.library.library_id, lineageId: filed.lineageId,
+            entryId: filed.entryId, draft: filed.draft, hosted, opened: !hosted, dbName: filed.dbName,
+        };
+        if (hosted) {
+            say(copyFiledSentence(made.name));
+            render();
+            return lastCopy;
+        }
+        // ⛓ STANDALONE — the arm opens the copy, continuing the lineage it was filed in (a draft's parent is null)
+        libraryOrigin = { lineageId: filed.lineageId, parent: null };
+        heldOverlay = null;
+        try {
+            holdLibrary(parsed, 'Make an editable copy');
+        } finally {
+            libraryOrigin = null;
+        }
+        // ⛔ The MOUNT re-renders after `openSetRoomAt` (as the URL path does, MEASURED 2026-10-19): without it the strip
+        //   says "no room open" and CLOSE stays disabled. "It is open here." is said only when the room did open.
+        const opened = openSetRoomAt(0);
+        lastCopy = { ...lastCopy, opened: !!opened };
+        if (opened) setUi?.render();
+        say(opened ? copyOpenedHereSentence(made.name) : copyFiledSentence(made.name));
+        render();
+        return lastCopy;
+    };
 
     const render = () => {
         const src = params.source;
@@ -3153,6 +4310,7 @@ export function main() {
         if (src === SOURCES.MANUAL) renderManualPanel();
         if (src === SOURCES.SOLVE || src === SOURCES.MANUAL) renderReplayPanel();
         refreshSaveBox();
+        renderLinkLine();
 
         /**
          * ⛓⛓⛓ S2b — **THE WITNESS CLAUSE, AND `certified` UNTOUCHED.** The
@@ -3163,6 +4321,8 @@ export function main() {
          */
         const witness = witnessOf(state, walkReport);
         $('identity').textContent = describeState(state, lastSolve, witness);
+        const seedlingLink = renderSeedlingLink();
+        renderDerivedBanner();
         if (witness.seam) say(witness.seam, true);
         $('status').textContent = message || '—';
         $('status').className = messageBad ? 'bad' : 'ok';
@@ -3201,6 +4361,16 @@ export function main() {
              * field is the one fact that separates the two.
              */
             loaded: Boolean(state.loaded),
+            /** ⛓ MAZE CONVERTED LINK — where a link-opened room came from (`null` for any other level). */
+            presetLink: state.presetLink
+                ? (({ asked: _a, ...where }) => where)(state.presetLink) : null,
+            /** ⛓ S2 — the wall maze on screen: its recipe and the generator's stats line (`null` for any other room). */
+            wallMaze: wallMazeOfState(state)
+                ? (({ base: _b, ...w }) => ({ ...w, statsLine: w.stats ? wallMazeStatsLine(w.stats) : null }))(
+                    wallMazeOfState(state))
+                : null,
+            /** ⛓ MAZE SEEDLING LINK — what the line under the identity shows (`{shown: false}` for a plain room). */
+            seedlingLink,
             identity: $('identity').textContent,
             /**
              * ⛓⛓⛓ SLICE 12 — THE TRI-STATE, PUBLISHED AS IT STANDS. ⚠ It was
@@ -3230,6 +4400,25 @@ export function main() {
              *  outside the EDIT arm, where no tool is mounted. */
             editTool: tool?.tool ?? null,
             editClip: tool?.clip ? { w: tool.clip.w, h: tool.clip.h } : null,
+            /** ⛓ B2 — whether a MOVE has already spent the RECT selection. ⚠ A GETTER: the
+             *  view marks the clip spent AFTER the move's `onChange` render, so a value
+             *  captured at render time would still say `false`. */
+            get editClipSpent() { return tool ? tool.clipSpent : null; },
+            /**
+             * ⛓⛓ MAZE LINK WIRES (step 3) — the wires of the room on the canvas: `null` with no tool mounted; else
+             * whether they are drawn, the groups (token, member counts, what a dangling one misses) and the number of
+             * shapes handed to the overlay. ⚠ A GETTER: the toggle repaints without a state change.
+             */
+            get links() {
+                const v = linkView();
+                return v ? {
+                    shown: v.shown,
+                    shapes: v.shapes.length,
+                    groups: v.groups.map((g) => ({
+                        token: g.token, pressers: g.pressers.length, responders: g.responders.length, missing: g.missing,
+                    })),
+                } : null;
+            },
             /**
              * ⛓⛓⛓ EDITOR v3 E2c — **THE SET ARM, AS A CHANNEL A ROW CAN READ.**
              *
@@ -3245,6 +4434,12 @@ export function main() {
              */
             set: setSession ? {
                 source: setSource,
+                /**
+                 * ⛓ MAZE WORLD MAP (step A) — the MAP as the mount's last paint left it (`setUi.map()`), `null` with the
+                 * strip shown or under a WORLD. ⛔ A GETTER: a zoom, the toggle and RE-LAYOUT repaint without an
+                 * `onSetChange`, so a snapshot field would be one press behind (E3 met the same on `watch.html`).
+                 */
+                get map() { return setUi ? setUi.map() : null; },
                 /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, AND THE THREE
                  * FIELDS THAT EXIST ONLY WHEN ONE IS HELD.** ⛔ `null` under a
@@ -3426,6 +4621,49 @@ export function main() {
                  *  core carries a base (it never interprets one). */
                 openRoomBase: setRoomSess ? setRoomSess.payload().base : null,
                 openRoomTool: setRoomTool?.tool ?? null,
+                /**
+                 * ⛓ F2 lab-maze-derived-view-copy — the open room's features: what its WORLD carries
+                 * (`featureCellsOf`) and what the lab's own pass drew of it (`drawn`), so a row compares the two
+                 * without reading pixels; and why it is view-only (`mazeDerivedCopy.viewOnlyKindOf`), or null.
+                 */
+                /** ⛓ F3 — the armed exit / gate tool and what its overlay drew (`{armed, selectedExit, gatesDrawn}`), or null. */
+                featureTool: lastToolDraw,
+                /**
+                 * ⛓ F7 — the hand rule tool (armed, the draft's room/id, the refusal), the check (running or not, its
+                 * error, the export's refusal), the list rows with their verdicts, the rooms under a Full check, the
+                 * S15 note of the last rules download, and the hand-rule notes of the last REPORT's compile.
+                 */
+                handRules: heldWorld ? null : {
+                    tool: {
+                        armed: handTool.armed, room: handTool.room, id: handTool.draft?.id ?? null,
+                        isNew: handTool.isNew, refusal: handTool.refusal,
+                    },
+                    checking: handCheck.checking,
+                    error: handCheck.error,
+                    refused: handCheck.result?.refused ?? null,
+                    rows: handRowsNow().map((r) => ({ ...r, badge: handBadgeFor(r).text })),
+                    fullCheck: [...handFull.keys()],
+                    downloadNote: handDownloadNote,
+                    reportNotes: (setUi?.report()?.report?.maze_notes ?? [])
+                        .filter((n) => String(n?.kind ?? '').startsWith('hand_rule_'))
+                        .map((n) => ({ kind: n.kind, region_id: n.region_id, id: n.id })),
+                },
+                openRoomFeatures: setRoomSess ? {
+                    cells: featureCellsOf(setRoomSess.record()),
+                    drawn: lastFeatureDraw,
+                    viewOnly: (() => {
+                        const { entry } = mazeEntryAt(setSession.record(), setRoomIndex);
+                        return viewOnlyKindOf(entry);
+                    })(),
+                } : null,
+                /**
+                 * ⛓ F2 — the banner as drawn (kind, level, room, its text, the link's href or the reason it has none,
+                 * whether the press is offered), or null; whether a host original is held (never its bytes); and
+                 * the last press's answer.
+                 */
+                derivedBanner: lastBanner,
+                heldOriginal: heldOriginal ? { region_id: heldOriginal.region_id } : null,
+                copy: lastCopy,
                 /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE THIRD SESSION.** A world
                  * strip can have a maze room open HERE and a Seedling room open
@@ -3689,6 +4927,32 @@ export function main() {
         remountSetEditor();
         lt.on($('labSetLoad'), 'click', loadSetFromBox);
         /**
+         * ⛓⛓ DOCUMENT LIBRARY B4 — **RECENT SETS.** Lists the library's sets (the writer's module, loaded on this
+         * press) and opens one BY FINGERPRINT through this arm's own doors: a world through `holdWorld` (its part
+         * documents beside it, as a bundle's), a library through `holdLibrary` with its overlay. The session it opens
+         * continues that set's lineage (`libraryOrigin`, for exactly that call).
+         */
+        // ⛓ F2 — the banner's "Make an editable copy"
+        lt.on($('labDerivedCopy'), 'click', () => { void pressEditableCopy(); });
+        lt.on($('labSetRecent'), 'click', async () => {
+            const m = await import('./mazeLibrary.js');
+            if (!lt.alive()) return;
+            await m.showRecentSets({
+                lifetime: lt,
+                listEl: $('labSetRecentList'),
+                noteEl: $('labSetRecentNote'),
+                onOpen: ({ set, overlay, others = [], lineageId, parent }) => {
+                    libraryOrigin = { lineageId, parent };
+                    try {
+                        return takeLibraryVersion({ set, overlay, others });
+                    } finally {
+                        libraryOrigin = null;
+                        render();
+                    }
+                },
+            });
+        });
+        /**
          * ⛓⛓ EDITOR INTEGRATION W4 — the CROSS-PART door's five controls. ⛔ The
          * two room `<select>`s refill their exit list on change, because a
          * world's exits are the DERIVED atlas's and belong to the region, not to
@@ -3872,6 +5136,25 @@ export function main() {
         lt.on($('labStep'), 'click', () => goTo(state.step + 1));
         lt.on($('labRunAll'), 'click', runAll);
         lt.on($('labReset'), 'click', () => goTo(0));
+        /**
+         * ⛓⛓ S2 — WALL MAZE: the panel's Generate press, on this page. The room opens in EDIT (UNCERTIFIED until
+         * SOLVE), through the SAME switch the SOURCE selector makes, and the bar names `?wallmaze=` while it is on
+         * screen. ⛔ A refused form (an out-of-range knob or size) says so and changes nothing.
+         */
+        lt.on($('labWallMaze'), 'click', () => {
+            try {
+                adoptWallMaze(wallMazeArgs());
+            } catch (e) {
+                say(e.message, true);
+                render();
+                return;
+            }
+            /** ⛔ The bar FIRST: `mount` renders, and the readout it publishes reads the bar as it then stands. */
+            $('source').value = SOURCES.EDIT;
+            params = { ...params, source: SOURCES.EDIT };
+            writeUrl();
+            mount(SOURCES.EDIT, 'WALL MAZE opened the panel\'s room in EDIT');
+        });
         lt.on($('labRosterAll'), 'click', () => {
             adopt(Object.freeze({ ...state, roster: null }));
             say('the WHOLE roster — no restriction');
@@ -4070,8 +5353,12 @@ export function main() {
             render();
         });
         lt.on($('labUndo'), 'click', undoCommand.run);
+        // ⛓ MAZE LINK WIRES (step 3): the toggle only redraws; it writes nothing.
+        if ($('labShowLinks')) lt.on($('labShowLinks'), 'change', () => render());
+        if ($('labRedo')) lt.on($('labRedo'), 'click', redoCommand.run);
         lt.on($('labDownload'), 'click', download);
         lt.on($('labLoad'), 'click', loadFromBox);
+        if ($('labPresetOpen')) lt.on($('labPresetOpen'), 'click', () => { openPresetFromBox(); });
         lt.on($('labUpload'), 'change', (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -4131,7 +5418,7 @@ export function main() {
             tool = mountEditorView({
                 canvas,
                 session,
-                adapter: mazeEditAdapter,
+                adapter: labEditAdapter,
                 // ⛔ THE GEOMETRY STAYS THIS PAGE'S — `check-maze-lab` claim 5
                 //   computes the target cell independently and asserts the tile
                 //   it named is the tile that changed.
@@ -4140,14 +5427,37 @@ export function main() {
                 floodTarget,
                 pasteOptions,
                 clipWarnings,
-                commands: [undoCommand],
+                commands: [undoCommand, redoCommand],
+                /**
+                 * ⛓⛓ MAZE EDITOR TOOLS (B2) — `editorView`'s shared FILL /
+                 * CLEAR / MOVE, named by id after the four (`mazeEditTools.js`
+                 * has the census, and why the REPLACE paste is not here). FILL
+                 * reads `floodTarget` (a tile); CLEAR's scope is `#labClearWhat`.
+                 */
+                tools: MAZE_EDIT_TOOLS,
+                editTools: { fillRefusal: MAZE_FILL_REFUSAL, clearWhat: $('labClearWhat') },
+                // ⛓ MAZE LINK WIRES (step 3) — the room's token wires (button → door/trap/pulser), see `linkView`.
+                shapes: linkOverlay,
                 lifetime: lt,
-                say,
+                /**
+                 * ⛓ MAZE EDITOR TOOLS (B2) — **A SENTENCE IS PAINTED WHEN IT IS SAID**, as the
+                 * world map's is (step A). This page's `say` only stores the message and
+                 * `render()` paints it; an applied edit renders through `onChange`, but a
+                 * REFUSAL (a FILL with no tile armed, a CLEAR of nothing, a MOVE with no
+                 * selection, FLOOD with no target) reports no change, so its sentence waited
+                 * for the next hover. An applied edit's render repaints the same text.
+                 */
+                say: (text, bad = false) => {
+                    say(text, bad);
+                    $('status').textContent = message || '—';
+                    $('status').className = messageBad ? 'bad' : 'ok';
+                },
                 offRoom: () => 'that point is outside the room — the cell you name is the cell '
                     + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                     + 'to the last one',
                 onChange: ({ result }) => {
                     sync();
+                    sayPocket(session.record(), result);
                     if (result?.applied) { lastSolve = null; clearPlay(); }
                     render();
                 },
@@ -4247,6 +5557,28 @@ export function main() {
      * the Seedling page's copy of this list needs and a list that silently
      * dropped what it cannot offer could not answer *"why not that one?"*.
      */
+    /**
+     * ⛓ S2 — THE WALL MAZE FORM, mounted from the table and the knob list (never a typed list): every biome id, the
+     * panel's default selected, and one number box per `WALL_MAZE_KNOBS` entry, empty = unset.
+     */
+    for (const [id, entry] of Object.entries(BIOMES)) {
+        const opt = new Option(`${id}${id === DEFAULT_WALL_MAZE_BIOME ? ' (the panel\'s default)' : ''}`, id);
+        opt.title = entry.description;
+        $('labWallBiome').appendChild(opt);
+    }
+    $('labWallBiome').value = DEFAULT_WALL_MAZE_BIOME;
+    for (const knob of WALL_MAZE_KNOBS) {
+        const label = document.createElement('label');
+        label.append(`${knob.label} `);
+        const input = document.createElement('input');
+        Object.assign(input, {
+            id: `labWall_${knob.key}`, type: 'number', min: String(knob.min), max: String(knob.max), step: '1',
+            placeholder: 'default',
+        });
+        input.style.width = '6em';
+        label.append(input);
+        $('labWallKnobs').append(label, ' ');
+    }
     for (const row of skeletonCatalogue({ simulator: true })) {
         const opt = new Option(`${row.kind}${row.isDefault ? ' (the open room)' : ''}`, row.kind);
         opt.disabled = !row.offered;
@@ -4297,6 +5629,33 @@ export function main() {
         $('status').className = 'bad';
         window.__mazeLab = { fatal: e.message };
         return;
+    }
+
+    /**
+     * ⛓⛓ CONTENT SETS TILE-3 — **THE `?packs=` STACK, LOADED ONCE**: its art and its declared tile kinds
+     * (`loadMazeTileArt` with the maze's roles, the panel's own load). A load that fails is said in the picker's note
+     * and leaves no kind declared; it never stops the page.
+     */
+    $('labTileKind')?.addEventListener('change', (e) => {
+        editor?.selectTileKind(e.target.value);
+        setRoomEditor?.selectTileKind(e.target.value);
+    });
+    if (params.packs) {
+        labPackNote = `loading packs ${params.packs.join(', ')}…`;
+        loadMazeTileArt(params.packs, {
+            ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser(), contentRoles: MAZE_CONTENT_ROLES,
+        }).then((loaded) => {
+            labTileKinds = loaded.tileKinds;
+            labTileArt = loaded.tileArt;
+            const n = placeableTileKinds(labTileKinds).length;
+            labPackNote = `packs ${params.packs.join(', ')}: ${n} placeable tile kind${n === 1 ? '' : 's'}`;
+            editor?.setTileKinds(labTileKinds);
+            setRoomEditor?.setTileKinds(labTileKinds);
+            render();
+        }, (err) => {
+            labPackNote = `⛔ packs ${params.packs.join(', ')} did not load — ${err.message}`;
+            render();
+        });
     }
 
     /**
@@ -4391,6 +5750,21 @@ export function main() {
         } else if (params.library) {
             await ensureSetSchemas();
             await bootLibrary(params.library);
+        }
+        if (params.preset) {
+            await bootPresetRoom(params);
+            return;
+        }
+        /** ⛓ S2 — `?wallmaze=` builds the panel's room (the reader refused it beside `?gen=`/`?preset=`). */
+        if (params.wallMaze) {
+            adoptWallMaze({
+                biome: params.wallMaze.biome,
+                seed: params.seed,
+                width: params.width,
+                height: params.height,
+                params: params.wallMaze.params,
+            });
+            return;
         }
         if (params.gen) {
             /**
@@ -4549,16 +5923,20 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload) => {
+    const loadFromHost = (payload, { original = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
             ensureSetSchemas().then(() => {
+                // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
+                pendingOriginal = sniff.kind === 'library' ? original : null;
                 takeSetJson(payload, 'the HOST');
+                pendingOriginal = null;
                 render();
             });
             return;
         }
+        heldOriginal = null;
         $('labText').value = JSON.stringify(payload, null, 2);
         loadFromBox();
     };

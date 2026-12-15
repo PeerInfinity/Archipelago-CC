@@ -65,6 +65,9 @@ import { axeDodgeAskStamp } from './axeDodgeAskHook.js';
 import { dashOnlyWindowStamp } from './dashOnlyWindowHook.js';
 import { dashShapeStamp } from './dashShapeHook.js';
 import { progressIntervalMs, SOLVE_PROGRESS_MESSAGE } from './solveProgressTap.js';
+import { solveWorkerUrl } from './solverEnvChannel.js';
+import { hitPlanHeldOpen } from './hitPlanRetry.js';
+import { pitStarvedHeldOpen } from './pitLandingPick.js';
 
 /**
  * The hook stamps THIS module instance adds to a request before it is posted (in place, on `tape`; returned). Each is
@@ -99,12 +102,16 @@ export function explicitAttempt(attempt) {
     if (!attempt || typeof attempt !== 'object') return null;
     const { retry, budgets } = attempt;
     if (!Number.isInteger(retry) || retry < 0) return null;
-    return { retry, budgets: Array.isArray(budgets) ? budgets.filter(Number.isFinite) : [] };
+    // ⛓ SOLVER LIMIT OFF — "no work limit" (0) is not a budget: a no-limit attempt's list is empty (no label).
+    return { retry, budgets: Array.isArray(budgets) ? budgets.filter((b) => Number.isFinite(b) && b > 0) : [] };
 }
 
 export const SOLVE_WORKER_URL = new URL('./jsRuntimeSolveWorker.js', import.meta.url);
 
-const defaultCreateWorker = () => new Worker(SOLVE_WORKER_URL, { type: 'module', name: 'seedling-js-solver' });
+// ⛓ CPWIT — the page's `?seedlingSolverEnv=` (measurement only) rides the worker's URL (`solverEnvChannel.js`); with no
+// param the URL is `SOLVE_WORKER_URL` itself (today's worker exactly).
+const defaultCreateWorker = () => new Worker(solveWorkerUrl(SOLVE_WORKER_URL, globalThis.location?.search),
+    { type: 'module', name: 'seedling-js-solver' });
 const defaultClock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 
 /**
@@ -121,7 +128,7 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
     const sourceIds = new WeakMap();
     /** source ids the CURRENT worker holds. */
     let sent = new Set();
-    const stats = { workers: 0, solves: 0, terminated: 0, errors: 0, progress: 0, progressDropped: 0 };
+    const stats = { workers: 0, solves: 0, terminated: 0, errors: 0, progress: 0, progressDropped: 0, stopped: 0 };
     /**
      * ⛓ SOLVE PROGRESS — listener -> the interval it asked (ms, a function, or undefined = the default); a solve asks
      * for the stream only while this is non-empty.
@@ -142,7 +149,7 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
             && request.solverGoal === lastAsk.solverGoal && ticks === lastAsk.ticks
             && Number.isFinite(budget) && Number.isFinite(lastAsk.budgets.at(-1)) && budget > lastAsk.budgets.at(-1);
         const attempt = given ?? (again ? { retry: lastAsk.retry + 1, budgets: [...lastAsk.budgets, budget] }
-            : { retry: 0, budgets: Number.isFinite(budget) ? [budget] : [] });
+            : { retry: 0, budgets: Number.isFinite(budget) && budget > 0 ? [budget] : [] });
         lastAsk = { staging: request.staging, solverGoal: request.solverGoal, ticks, ...attempt };
         return attempt;
     }
@@ -200,7 +207,11 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
                 // raised after its deadline tripped (the dashless pass bounded at the budget) was cut, not
                 // answered, so a held retry (`passesAfter`) runs that pass again with its larger budget.
                 const cutByDeadline = msg.answer?.ok === false && msg.answer?.deadline;
-                if (current.answered === msg.index && !cutByDeadline) current.answered = msg.index + 1;
+                // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF ⇒ false): a plan that bills a hit is not a final word
+                // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON ⇒ read): a plan whose pit rung its budget share starved is
+                // not a final word either
+                const heldOpen = hitPlanHeldOpen(msg.answer) || pitStarvedHeldOpen(msg.answer);
+                if (current.answered === msg.index && !cutByDeadline && !heldOpen) current.answered = msg.index + 1;
                 current.provisional = msg.best ?? null;
                 const tripped = (msg.answer?.ok ? msg.answer?.plan?.deadline : msg.answer?.deadline)?.first ?? null;
                 current.passes.push({ pass: msg.pass, ok: msg.answer?.ok === true, kind: msg.answer?.kind ?? null,
@@ -247,6 +258,18 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
                     stats.terminated += 1;
                     drop();
                 },
+                /**
+                 * ⛓ SOLVER LIMIT OFF — Stop: the worker is TERMINATED (the next `start` builds a fresh one) and the
+                 * handle settles with a NAMED answer (`kind: 'stopped'`), never a plan. false = already settled.
+                 */
+                stop(why = 'stopped by the player') {
+                    if (handle.settled) return false;
+                    settle(handle, { ok: false, kind: 'stopped', message: String(why) });
+                    stats.terminated += 1;
+                    stats.stopped += 1;
+                    drop();
+                    return true;
+                },
             };
             const w = ensure();
             current = handle;
@@ -283,6 +306,10 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
         },
         get progressSubscribed() { return progressListeners.size > 0; },
         get currentSolveId() { return current && !current.settled ? current.id : null; },
+        /** ⛓ SOLVER LIMIT OFF — is a solve in flight (Stop is enabled only then)? */
+        get busy() { return Boolean(current && !current.settled); },
+        /** ⛓ SOLVER LIMIT OFF — Stop the solve in flight (`handle.stop`); false = none in flight. */
+        stop(why) { return current && !current.settled ? current.stop(why) : false; },
         dispose() { if (current) current.cancel(); drop(); progressListeners.clear(); lastAsk = null; },
     };
 }

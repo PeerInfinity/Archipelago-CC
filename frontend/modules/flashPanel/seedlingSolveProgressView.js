@@ -65,22 +65,27 @@
  * a pending frame now; `stats` counts notes, renders, coalesced and hidden-skipped notes, resizes, cells painted
  * and rows written (and ⛓ FRAME VIEW's frame counts) — what the pins read.
  *
- * ⛓ AUTO-SHOW — `setMode(off | auto | always)` (the panel's setting). `isOpen` is whether the view is SHOWN,
- * `isListening` whether its feed is subscribed: in `auto` the feed listens while the view is hidden, the first note
- * of a solve shows it and the final note hides it (the feed keeps listening). `lifecycle` keeps the last
- * `LIFECYCLE_CAP` show/hide transitions `{event, mode, solveId, seq, final, at}`. The element mirrors them as
- * `data-*` attributes (`mode`, `visible`, `listening`, `shows`, `hides`, `shown-at`, `hidden-at`, `shown-final`,
- * `final`, `outcome`) — what the feature check `seedling-solve-progress-auto-show` reads.
+ * ⛓ PANEL LAYOUT (slice `seedling-panel-layout`, ⚖ the user 2026-10-24; it replaced AUTO-SHOW's `off | auto |
+ * always` setting) — `setMode(off | listen | always)`, driven by the panel's collapsible Solver section: `always` =
+ * the section is open (shown, subscribed), `listen` = it is closed (hidden, still subscribed), `off` = the panel is
+ * gone (UNSUBSCRIBED). A note never shows or hides the view. `isOpen` is whether the view is SHOWN, `isListening`
+ * whether its feed is subscribed. `lifecycle` keeps the last `LIFECYCLE_CAP` show/hide transitions `{event, mode,
+ * solveId, seq, final, at}`. The element mirrors them as `data-*` attributes (`mode`, `visible`, `listening`,
+ * `shows`, `hides`, `shown-at`, `hidden-at`, `shown-final`, `final`, `outcome`). `onState(state)` (an option) hears
+ * every ACCEPTED note's state, shown or not: the panel's progress line (`SolveProgressLine`) is fed by it — what the
+ * feature check `seedling-solve-progress-line` reads.
  *
  * The panel's own idiom: inline styles on its dark monospace palette, no stylesheet.
  */
 
 import {
-    activePath, applyProgress, asksBySite, autoVisibility, bestText, clampText, createSolveProgressFeed, emptyProgress,
-    cachesText, churnText, etaText, formatMs, kindChips, kindTotals, lastWhyText, meterOf, reasonsText, requestText, SOLVE_PROGRESS_TREE_CAP,
-    tileIndex, tileShade, treeRows, wallBySiteRows, workCounters,
+    activePath, asksBySite, bestText, clampText, createSolveProgressFeed, emptyProgress,
+    cachesText, churnText, etaText, formatMs, kindChips, kindTotals, lastWhyText, meterOf, noLimitMeterText, reasonsText, requestText, SOLVE_PROGRESS_TREE_CAP,
+    SOLVE_PROGRESS_MODES, tileIndex, tileShade, treeRows, wallBySiteRows, workCounters,
 } from './seedlingSolveProgress.js';
 import { progressIntervalMs, SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
+import { emptyWatch, headlineOf, observeWatch } from './seedlingSolveWatch.js';
+import { createSolveHandover } from './seedlingSolveHandover.js';
 
 /** The show/hide transitions `lifecycle` keeps. */
 const LIFECYCLE_CAP = 64;
@@ -225,10 +230,13 @@ const nextFrame = (fn) => (typeof globalThis.requestAnimationFrame === 'function
  * @param {() => object[]} o.getServices  the solve services the panel can reach now
  * @param {() => number} [o.now]
  * @param {(fn: () => void) => void} [o.frame]  schedules a render (default: the next animation frame)
+ * @param {(state: object, handover: object) => void} [o.onState]  hears every accepted note's state (⛓ PANEL LAYOUT: the
+ *        progress line); ⛓ UI HANDOVER — and the handover's `info` (`seedlingSolveHandover.js`: which solve is shown, and why)
  */
 export class SolveProgressView {
-    constructor({ getServices, now = () => Date.now(), frame = nextFrame }) {
+    constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null, onTick = null }) {
         this.now = now;
+        this.onState = onState;
         // the option is named `frame` (an animation frame); kept as `scheduleRender` so it never reads as the
         // snapshot's `frame` (⛓ FRAME VIEW)
         this.scheduleRender = frame;
@@ -262,6 +270,11 @@ export class SolveProgressView {
         this.marks = null;
         this._marksKey = null;
         this.state = emptyProgress();
+        /**
+         * ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — which solve is shown: the live services' newest, or
+         * the AHEAD solve the room adopted (`onAheadEvent`). The feed hears the ahead services too (`getServices`).
+         */
+        this.handover = createSolveHandover({ now: () => this.now() });
         this.expanded = new Set();
         this.mode = 'off';
         this.visible = false;
@@ -352,7 +365,11 @@ export class SolveProgressView {
         this.feed = createSolveProgressFeed({
             getServices,
             onNote: (note) => this.receive(note),
-            tick: () => { if (this.visible) this._renderHeader(); },
+            // ⛓ SHOW THE HOLD — `onTick` (the progress line's "last update N s ago") ticks with the header's age
+            tick: () => {
+                if (this.visible) this._renderHeader();
+                try { onTick?.(); } catch { /* a listener's bug is not the feed's */ }
+            },
             intervalMs: () => this.intervalMs,
         });
         this._mirror();
@@ -360,14 +377,16 @@ export class SolveProgressView {
 
     /** Whether the view is SHOWN. */
     get isOpen() { return this.visible; }
-    /** Whether the feed is subscribed (`auto` listens while hidden). */
+    /** Whether the feed is subscribed (`listen` listens while hidden). */
     get isListening() { return this.feed.isOpen; }
 
     /**
-     * ⛓ AUTO-SHOW — apply the setting. `off` closes (UNSUBSCRIBES every service); `auto` subscribes and stays hidden
-     * until a solve reports; `always` shows and subscribes (a solve already in flight reports from the next solve on).
+     * ⛓ PANEL LAYOUT — apply the Solver section's state. `off` closes (UNSUBSCRIBES every service); `listen`
+     * subscribes and stays hidden; `always` shows and subscribes (a solve already in flight reports from the next
+     * solve on). An unknown mode is `listen`.
      */
-    setMode(mode) {
+    setMode(value) {
+        const mode = SOLVE_PROGRESS_MODES.includes(value) ? value : 'listen';
         if (mode === this.mode) return;
         const was = this.mode;
         this.mode = mode;
@@ -379,10 +398,11 @@ export class SolveProgressView {
         }
         if (was === 'off') {
             this.state = emptyProgress();
+            this.handover.reset();
             this.expanded = new Set();
         }
         this.feed.open();
-        this._setVisible(mode === 'always' || (mode === 'auto' && this.visible && !this.state.final), null);
+        this._setVisible(mode === 'always', null);
         this._mirror();
         // ⛓ INCREMENTAL — the catch-up: a view shown here draws the newest state (kept while it was hidden)
         this._invalidate();
@@ -425,15 +445,41 @@ export class SolveProgressView {
     }
 
     receive(note) {
-        const next = applyProgress(this.state, note, this.now());
-        if (next === this.state) return;
-        if (next.segmentChanged) this.expanded = new Set();
+        // ⛓ UI HANDOVER — the handover orders the notes (`applyProgress`, per live / per ahead service) and says what to show
+        const next = this.handover.note(note);
+        if (next === null) return;
+        if (note?.snapshot?.frame) this.stats.framesReceived += 1;
+        this._show(next);
+    }
+
+    /**
+     * ⛓ UI HANDOVER — the solve-ahead chain's event (`seedlingSolve:ahead`, relayed by `flashPanel/index.js`): an adoption
+     * shows the ahead solve; a mismatch puts up the discard line. Display only.
+     */
+    onAheadEvent(e) {
+        // ⚖ the maintainer 2026-12-14 ("Close race; keep text") — re-check the services NOW: the chain's `route` comes before
+        // its first ahead solve starts, and that solve's progress is asked at its start, so a service that came up since
+        // the last once-a-second poll (a new page, a new wasm engine) is subscribed in time
+        // ⛓ UI HANDOVER — listening already (the refresh subscribed nothing new): an ahead solve starting now asked for progress
+        let before = -1;
+        try { before = this.feed.isOpen ? this.feed.subscribed : -1; this.feed.refresh(); } catch { before = -1; }
+        const listening = before >= 0 && this.feed.subscribed === before;
+        const next = this.handover.aheadEvent(e, { listening });
+        if (next === null) return;
+        this._show(next);
+    }
+
+    /** ⛓ UI HANDOVER — what the line above the headline reads (`seedlingSolveHandover.handoverLine`'s `info`). */
+    get handoverInfo() { return this.handover.info; }
+
+    _show(next) {
+        const other = next.service !== this.state.service || next.solveId !== this.state.solveId;
+        if (next.segmentChanged || other) this.expanded = new Set();
         this.state = next;
         this.stats.notes += 1;
-        if (note?.snapshot?.frame) this.stats.framesReceived += 1;
-        this._setVisible(autoVisibility(this.mode, this.visible, note), note);
         this._mirror();
         this._invalidate();
+        this.onState?.(this.state, this.handover.info);
     }
 
     /** ⛓ INCREMENTAL — the state changed: render it at the next frame (once, however many notes arrive first). */
@@ -488,6 +534,12 @@ export class SolveProgressView {
 
     _renderMeter() {
         const m = meterOf(this.state.snapshot);
+        if (m.noLimit) {
+            this.meterFill.style.width = '0';
+            this.meterWindow.style.display = 'none';
+            this.meterText.textContent = noLimitMeterText(this.state.snapshot);
+            return;
+        }
         if (m.limit === null) {
             this.meterFill.style.width = '0';
             this.meterWindow.style.display = 'none';
@@ -937,5 +989,94 @@ export class SolveProgressView {
         if (this._moreLine.textContent !== moreText) this._moreLine.textContent = moreText;
         if (more && (added || this._moreLine.parentNode !== this.tree)) this.tree.append(this._moreLine);
         else if (!more && this._moreLine.parentNode === this.tree) this._moreLine.remove();
+    }
+}
+
+/**
+ * ⛓ PANEL LAYOUT (slice `seedling-panel-layout`, ⚖ the user 2026-10-24: "right below the canvas: the solver's
+ * progress line") — ONE line under the game: a work bar and, ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`,
+ * ⚖ Robert 2026-11-11), the Solver section's HEADLINE sentence and its sub-line (`seedlingSolveWatch.headlineOf`:
+ * `Planning a route on level 12 to the exit… · A route is already in hand (561 ticks). …`, `✓ Solved in 1.4 s · …`,
+ * `✗ Gave up after 3.2 s · …`; `solver: no solve yet` before any), read from the same state the view holds
+ * (`SolveProgressView`'s `onState`), drawn whether the Solver section is open or not. At most one render per animation frame (the view's `frame` idiom); the text is one clipped line
+ * (the whole of it in the tooltip), so its moving digits never change the panel's height. The element mirrors the
+ * newest state as `data-*` (`solve-id`, `seq`, `final`, `outcome`, `updates`, `updated-at`) — what the feature check
+ * `seedling-solve-progress-line` reads.
+ */
+export class SolveProgressLine {
+    constructor({ now = () => Date.now(), frame = nextFrame } = {}) {
+        this.now = now;
+        this.scheduleRender = frame;
+        this.state = null;
+        /** ⛓ WATCHER VIEW — the solve's memory (`observeWatch`): the plain walk's ticks, the elapsed time's fallback. */
+        this.memory = emptyWatch();
+        this.updates = 0;
+        this.renders = 0;
+        this._pending = false;
+        this.element = el('div', 'flex-shrink:0;display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;'
+            + 'min-width:0;');
+        this.element.className = 'flash-panel-solve-progress-line';
+        this.bar = el('div', 'position:relative;flex:0 0 64px;height:6px;background:#222;border:1px solid #444;'
+            + 'border-radius:2px;');
+        this.fill = el('div', `position:absolute;left:0;top:0;bottom:0;background:${ACCENT};width:0;`);
+        this.bar.append(this.fill);
+        this.text = el('div', 'flex:1 1 auto;min-width:0;color:#aaa;white-space:nowrap;overflow:hidden;'
+            + 'text-overflow:ellipsis;');
+        this.text.className = 'flash-panel-solve-progress-line-text';
+        this.element.append(this.bar, this.text);
+        this.render();
+    }
+
+    /** The view's state after an accepted note: kept at once (and mirrored), drawn at the next frame. */
+    update(state) {
+        this.state = state;
+        this.memory = observeWatch(this.memory, state, this.now());
+        this.updates += 1;
+        const d = this.element.dataset;
+        d.solveId = String(state?.solveId ?? '');
+        d.seq = String(state?.seq ?? '');
+        d.final = String(state?.final === true);
+        d.outcome = state?.snapshot?.segment?.outcome ?? '';
+        d.updates = String(this.updates);
+        d.updatedAt = String(this.now());
+        if (this._pending) return;
+        this._pending = true;
+        this.scheduleRender(() => { this._pending = false; this.render(); });
+    }
+
+    /**
+     * The line's text for the state now. ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`) — while the solve RUNS,
+     * the time since its last update follows the headline (`last update N s ago`, the page's clock): the view only
+     * moves at the solver's checkpoints, tens of seconds apart on a long solve, so a still line says how still.
+     */
+    lineText() {
+        const h = headlineOf(this.state, this.memory);
+        const age = this.updateAgeText();
+        const head = age ? `${h.head} · ${age}` : h.head;
+        return h.sub ? `${head} · ${h.sub}` : head;
+    }
+
+    /** ⛓ SHOW THE HOLD — `last update N s ago` while a solve runs (not final), else null. */
+    updateAgeText() {
+        const s = this.state;
+        if (!s?.snapshot || s.final || !Number.isFinite(s.receivedAt)) return null;
+        return `last update ${Math.max(0, Math.round((this.now() - s.receivedAt) / 1000))} s ago`;
+    }
+
+    /** ⛓ SHOW THE HOLD — the feed's once-a-second tick: redraw while a solve runs, so the age advances. */
+    tick() {
+        if (this.updateAgeText() !== null) this.render();
+    }
+
+    render() {
+        this.renders += 1;
+        const text = this.lineText();
+        if (this.text.textContent !== text) {
+            this.text.textContent = text;
+            this.text.title = text;
+        }
+        const m = meterOf(this.state?.snapshot);
+        const width = m.fraction === null ? '0' : `${(m.fraction * 100).toFixed(1)}%`;
+        if (this.fill.style.width !== width) this.fill.style.width = width;
     }
 }

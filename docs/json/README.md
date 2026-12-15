@@ -1,6 +1,6 @@
-# Archipelago JSON Export Tools - Documentation
+# Archipelago JSON Tools - Documentation
 
-This is the documentation for the Archipelago JSON Export Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
+This is the documentation for the Archipelago JSON Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
 
 This project is a fork of the main Archipelago project that focuses on three areas:
 
@@ -30,6 +30,8 @@ For an overview of all major features in this project, see the **[Features Index
 - [Web Frontend & Tracker](../../frontend/README.md) — Browser-based tracker with region graph, discovery mode, and reachability analysis
 - [JSON Tools Installer](../../worlds/json_tools_installer/README.md) — One-click APWorld installer for vanilla Archipelago
 - [Skip Required Files](./features/skip-required-files.md) — Generate seeds without ROM files
+- [Spoiler Export Hook](./features/spoiler-export-hook.md) — Optional apworld: a room carries its own sphere order, so Loop mode works with no spoiler file
+- [Upstream Rules Add-on](./features/upstream-rules-addon.md) — Optional apworld for hosts: every slot of a room carries its rules, so the web client plays upstream games with no preset file
 
 **World Generation & Tracking:**
 - [World Generator](../../world_generator/README.md) — Convert JSON rules back into functional Python worlds
@@ -65,7 +67,7 @@ This section is for developers who want to understand, modify, or contribute to 
 - **[Developer Guides](./developer/guides/README.md)**: In-depth guides on specific architectural components like the State Manager, Module System, and Event System.
 - **[Reference](./developer/reference/README.md)**: Detailed reference material, such as the Logging System guide.
 - **[Diffs from Upstream](./developer/diffs/README.md)**: Line-by-line changes from the upstream Archipelago repository.
-- **[Upstream Bugs](./upstream-bugs/README.md)**: Bugs discovered in the upstream Archipelago codebase during testing.
+- **[Upstream Bugs](./upstream-bugs/README.md)**: Bugs found in the upstream Archipelago codebase during testing. None has been reported upstream; each page says whether the bug is still live there.
 - **[Test Results](./developer/test-results/)**: Automated test results for all game templates:
   - [Test Results Summary](./developer/test-results/test-results-summary.md): Combined overview of all test types
   - [Minimal Spoiler Test Results](./developer/test-results/test-results-spoilers-minimal.md): Tests with advancement items only

@@ -72,6 +72,16 @@ export const INPUTS = [INPUT_N, INPUT_S, INPUT_E, INPUT_W];
 // world stay byte-identical (the blocks precedent, ⚖ arc 2 ruling 5).
 export const TURN_PREFIX = 'TURN_';
 export const USE_PREFIX = 'USE:';
+// ⛓⛓ PULL PASSES — THE HYBRID (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"). A move into
+// a PARTIAL pull cell across an edge the producer names in the trap's `passes` (the game has an unpulled path that way)
+// is NOT reeled: the player stands there with the trap ARMED (`state.pullArmed`). Any other move into the disc is reeled
+// as before (an ALWAYS cell always is). A WAIT while ARMED in a cell of that trap's disc is reeled (`LavaTrap.as:81-97`
+// re-tests the launch every frame; standing still lets the tongue come). Only on a world whose pulls carry `passes`
+// (`hasPullPasses`), where WAIT also becomes a searched input (`worldInputs`).
+/** True iff a pull of this world names a passable step (the switch for `state.pullArmed` and the searched WAIT). */
+export function hasPullPasses(world) {
+    return !!world?.pulls?.some((p) => p.passes?.size > 0);
+}
 /** The default facing of a fresh state on an item-action world. */
 export const DEFAULT_FACING = INPUT_S;
 /** The one primitive an `action_lib` entry may name in v1. */
@@ -89,6 +99,13 @@ export const PRIMITIVE_STRIKE = 'strike';
 // item carried). ⛔ Absent `traps` and no `activates` entry = nothing below runs.
 /** The two ways a trap's group arms it (`trapLib.<id>.fires`). */
 export const TRAP_FIRES = Object.freeze(['unless_active', 'while_active']);
+
+/**
+ * ⛓ The ways a strike moves a block it hits (`action_lib.<id>.push`, session tile-mechanisms-m1): `'facing'` (the
+ * default) one cell the way the player faces — Seedling's spear (`Player.as:1121-1123`, the hit is relative); `'away'`
+ * one cell away from the player — Seedling's Fire (`PushableBlockFire.hit`, the `atan2` rule, see `awayDelta`).
+ */
+export const PUSH_MODES = Object.freeze(['facing', 'away']);
 
 /** `TURN_<dir>` for one of N/E/S/W. */
 export function turnInput(dir) { return `${TURN_PREFIX}${dir}`; }
@@ -108,9 +125,12 @@ export function hasItemActions(world) {
  * actions; on any other world this IS `INPUTS`.
  */
 export function worldInputs(world) {
-    if (!hasItemActions(world)) return INPUTS;
+    // ⛓ PULL PASSES: on a world with passes a WAIT is no longer a self-loop (an armed trap reels it), so the searches take it
+    const waits = hasPullPasses(world) ? [INPUT_WAIT] : [];
+    if (!hasItemActions(world)) return waits.length ? [...INPUTS, ...waits] : INPUTS;
     return [
         ...INPUTS,
+        ...waits,
         ...INPUTS.map(turnInput),
         ...Object.keys(world.actionLib).sort().map(useInput),
     ];
@@ -155,6 +175,9 @@ export function createWorld(width, height, opts = {}) {
             targetExitId: entry.targetExitId ?? null,
             isBackExit: entry.isBackExit ?? false,
             isTeleporter: entry.isTeleporter ?? false,
+            // ⛓ tile-arrival-fix: where this exit lands the player in its TARGET (the atlas projection's `arrivalTile`,
+            // the game's own landing). Read by procgenPlayer into `arrivedFrom.arrival_tile` (mazeArrival.js).
+            ...(validTile(entry.arrivalTile) ? { arrivalTile: { x: entry.arrivalTile.x, y: entry.arrivalTile.y } } : {}),
         });
     };
     const exitsProvided = Array.isArray(opts.exits) || !!opts.exit;
@@ -340,6 +363,7 @@ export function deserializeMazeWorld(sidecar, opts = {}) {
             targetExitId: e.targetExitId ?? null,
             isBackExit: e.isBackExit ?? false,
             isTeleporter: e.isTeleporter ?? false,
+            ...(validTile(e.arrivalTile) ? { arrivalTile: { x: e.arrivalTile.x, y: e.arrivalTile.y } } : {}),
         }));
     } else if (sidecar.exit) {
         exitsInput = [{
@@ -380,8 +404,15 @@ export function deserializeMazeWorld(sidecar, opts = {}) {
     // written before this slice, and createWorld already seeded empty Maps, so
     // an old sidecar loads exactly as it did. Emitted by
     // serializeMazeEntities, which omits both when empty.
+    // ⛓ BLOCK KINDS (session tile-mechanisms-m1): on a `block_lib` world every block names its kind (the Map's value);
+    // elsewhere a block is `true`, walk-pushed. ⛔ The retired `block_strike` is refused by name (one spelling).
+    if (sidecar.block_strike !== undefined) {
+        throw new Error('deserializeMazeWorld: "block_strike" is retired — a struck block is a `block_lib` kind '
+            + '(`{spear: {walk: false, struck_by: [...]}}`) named by each block');
+    }
+    if (sidecar.block_lib !== undefined) world.blockLib = checkBlockLib(sidecar.block_lib, world.actionLib, 'deserializeMazeWorld');
     for (const b of sidecar.blocks ?? []) {
-        world.blocks.set(posKey(b.x, b.y), true);
+        world.blocks.set(posKey(b.x, b.y), checkBlockKind(world, b, 'deserializeMazeWorld'));
     }
     for (const b of sidecar.buttons ?? []) {
         world.buttons.set(posKey(b.x, b.y), b.id);
@@ -434,11 +465,40 @@ export function deserializeMazeWorld(sidecar, opts = {}) {
     if (sidecar.shared_world !== undefined) {
         world.sharedWorld = checkSharedWorld(sidecar.shared_world, width, height, 'deserializeMazeWorld');
     }
+    // ⛓ ATLAS PROVENANCE (maze-seedling-art-1): which level of its atlas map the
+    // grid IS, kept so the panel can paint that level's room under the maze
+    // (`mazeSeedlingSkin.seedlingSkinFor`). Drawing only — no rule, move or BFS
+    // reads it. Absent (no integer `level`) on every other sidecar, so
+    // `world.atlas` stays undefined.
+    if (Number.isInteger(sidecar.level)) {
+        world.atlas = Object.freeze({
+            level: sidecar.level,
+            tileSize: sidecar.tile_size ?? null,
+            origin: sidecar.origin ? Object.freeze({ x: sidecar.origin.x, y: sidecar.origin.y }) : null,
+        });
+    }
     // ⛓ ARROW TRAPS: absent on every other sidecar, so `world.traps` stays
     // undefined and `armedTrapAt` answers null without looking.
     if (sidecar.traps !== undefined) {
         Object.assign(world, checkTraps(sidecar.traps, sidecar.trapLib, width, height, 'deserializeMazeWorld'));
     }
+    // ⛓ ENTRY GATES: absent on every other sidecar, so `world.entryGates` stays
+    // undefined and `step` never looks.
+    if (sidecar.entry_gates !== undefined) {
+        world.entryGates = checkEntryGates(sidecar.entry_gates, obstacleLib, width, height, 'deserializeMazeWorld');
+    }
+    // ⛓ BLOCK SINKS: absent on every other sidecar, so `world.blockSinks` stays undefined and a push never sinks.
+    if (sidecar.block_sinks !== undefined) {
+        world.blockSinks = checkBlockSinks(sidecar.block_sinks, width, height, 'deserializeMazeWorld');
+    }
+    // ⛓ STRUCK FROM A STANCE: an action an obstacle entry does not name in `struck_from` strikes it through its cells, as before.
+    checkStruckFrom(obstacleLib, world.actionLib, width, height, 'deserializeMazeWorld');
+    // ⛓ PULLS: absent on every other sidecar, so `world.pulls` stays undefined and a move is never pulled.
+    if (sidecar.pulls !== undefined) world.pulls = checkPulls(sidecar.pulls, world, 'deserializeMazeWorld');
+    // ⛓ PULSERS: absent on every other sidecar, so `world.pulsers` stays undefined and no step pulses.
+    if (sidecar.pulsers !== undefined) world.pulsers = checkPulsers(sidecar.pulsers, world, 'deserializeMazeWorld');
+    // ⛓ LATCHING BUTTONS: last, once every cell they could collide with is placed.
+    checkButtonLib(world, 'deserializeMazeWorld');
 
     // Hazards (maze content modules Phase 2). Each sidecar entry is the
     // immutable shape (tiles + cycleLength + length + shape); phase
@@ -496,9 +556,10 @@ export function getBlock(world, x, y) {
     return world.blocks?.get(posKey(x, y)) ?? false;
 }
 
-export function setBlock(world, x, y) {
+/** Place a block; `kind` names its `block_lib` kind on a block-kind world (see `checkBlockLib`), else it is `true`. */
+export function setBlock(world, x, y, kind = true) {
     if (!world.blocks) world.blocks = new Map();
-    world.blocks.set(posKey(x, y), true);
+    world.blocks.set(posKey(x, y), kind);
 }
 
 export function clearBlock(world, x, y) {
@@ -526,6 +587,9 @@ export function clearButton(world, x, y) {
  */
 export function checkActionLib(lib, who) {
     if (lib === undefined || lib === null) return {};
+    for (const [id, entry] of Object.entries(typeof lib === 'object' && !Array.isArray(lib) ? lib : {})) {
+        if (entry && typeof entry === 'object' && entry.rule !== undefined) checkActionRule(entry, id, who);
+    }
     if (typeof lib !== 'object' || Array.isArray(lib)) {
         throw new Error(`${who}: "action_lib" must be an object of action entries, got ${JSON.stringify(lib)}`);
     }
@@ -537,8 +601,165 @@ export function checkActionLib(lib, who) {
             throw new Error(`${who}: action_lib.${id} names primitive ${JSON.stringify(entry.primitive)}; `
                 + `only '${PRIMITIVE_STRIKE}' is modelled`);
         }
+        if (entry.footprint !== undefined) checkFootprint(entry.footprint, id, who);
+        if (entry.push !== undefined && !PUSH_MODES.includes(entry.push)) {
+            throw new Error(`${who}: action_lib.${id}.push is ${JSON.stringify(entry.push)}; one of ${PUSH_MODES.join(', ')}`);
+        }
     }
     return { ...lib };
+}
+
+/**
+ * ⛓ WEAPON FOOTPRINTS (session tile-primitives-weapon-footprints, ⚖ 2026-10-28 "Tile centre", "All 4, one slice"). An
+ * `action_lib` entry may carry `footprint: {N, E, S, W}` → `[[dx, dy]…]`: the cells a use hits, as offsets from the
+ * player's cell, per facing. Seedling's are DERIVED from the game's hit rects at the tile-centre stance
+ * (`flashPanel/seedlingWeaponFootprints.js`): a sword swing also hits the two side cells and the faced cell's
+ * diagonals, a spear thrust two cells ahead, Fire all eight neighbours. Absent, a use hits the faced cell — every
+ * world before this slice. ⛔ A missing facing, a non-integer offset, a repeated one or the player's own cell is refused BY NAME.
+ */
+function checkFootprint(fp, id, who) {
+    if (!fp || typeof fp !== 'object' || Array.isArray(fp)) {
+        throw new Error(`${who}: action_lib.${id}.footprint must be an object {N, E, S, W}, got ${JSON.stringify(fp)}`);
+    }
+    for (const dir of INPUTS) {
+        const cells = fp[dir];
+        if (!Array.isArray(cells) || cells.some((c) => !Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger))) {
+            throw new Error(`${who}: action_lib.${id}.footprint.${dir} must be a list of [dx, dy] integer pairs, got ${JSON.stringify(cells)}`);
+        }
+        if (cells.some(([dx, dy]) => dx === 0 && dy === 0)) {
+            throw new Error(`${who}: action_lib.${id}.footprint.${dir} names [0, 0], the player's own cell`);
+        }
+        if (new Set(cells.map((c) => c.join(','))).size !== cells.length) {
+            throw new Error(`${who}: action_lib.${id}.footprint.${dir} names a cell twice: ${JSON.stringify(cells)}`);
+        }
+    }
+}
+
+/**
+ * ⛓⛓ STRUCK FROM A STANCE (session tile-primitives-lightpoles, ⚖ 2026-10-28 "Rope-shaped, stances"). An obstacle entry
+ * with one canonical cell `at` (where its one broken state is recorded) may carry `struck_from: {<actionId>: ["x,y,F"…]}`:
+ * the STANCES — a cell and a facing — from which a use of that action strikes it. ⛓ PER ACTION (session
+ * tile-fire-breaks-rocks): an action the entry NAMES in `struck_from` strikes it only from those stances, never through
+ * its cells; an action it is `struck_by` but does not name strikes it through its cells, as an entry without
+ * `struck_from` is struck. Seedling's LightPole names every arm it is struck by (its bob box is not a cell, L62's
+ * straddles two columns, and its cells are the DarkTraps its light kills, whose `hit()` is empty, `DarkTrap.as:56-59`), so
+ * it is struck from stances only. An ordinary BreakableRock names Fire alone: the slash and the thrust hit it through its
+ * cell (`Player.as:924,989` → `genericHit`), the flame from the stances whose flame reaches that rock and no other
+ * responder (`Player.as:1015-1035`; the rules' own `seedlingRockBreakers.rockFireSides`). The stances are derived by the
+ * producer from the game's hit rects (`poleThrustStances`, `rockFireSides`, the rules' own), so maze and rules read one
+ * set. ⛔ An entry without `at`, an action it is not `struck_by` or the world lacks, a malformed stance or one off the
+ * grid is refused BY NAME.
+ */
+function checkStruckFrom(lib, actionLib, width, height, who) {
+    for (const [id, entry] of Object.entries(lib ?? {})) {
+        if (entry?.struck_from === undefined) continue;
+        const bad = (m) => new Error(`${who}: obstacleLib.${id}.struck_from ${m}`);
+        if (typeof entry.at !== 'string') throw bad('needs one canonical cell (`at`) to record its strike at');
+        const sf = entry.struck_from;
+        if (!sf || typeof sf !== 'object' || Array.isArray(sf) || Object.keys(sf).length === 0) {
+            throw bad(`must be a non-empty object {actionId: ["x,y,F"…]}, got ${JSON.stringify(sf)}`);
+        }
+        for (const [actionId, stances] of Object.entries(sf)) {
+            if (!(entry.struck_by ?? []).includes(actionId)) throw bad(`names "${actionId}", which the entry is not struck_by`);
+            if (!actionLib?.[actionId]) throw bad(`names "${actionId}", which the action_lib does not hold`);
+            if (!Array.isArray(stances) || stances.length === 0) throw bad(`.${actionId} must be a non-empty list`);
+            for (const st of stances) {
+                const m = typeof st === 'string' ? /^(\d+),(\d+),([NESW])$/.exec(st) : null;
+                if (!m || Number(m[1]) >= width || Number(m[2]) >= height) {
+                    throw bad(`.${actionId} holds ${JSON.stringify(st)}, not an in-grid "x,y,F" stance`);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The canonical cells (`at`) of the obstacles a use of `actionId` strikes FROM this stance + facing (`struck_from`),
+ * sorted; `[]` without a facing. Not filtered by `broken` (the caller's).
+ */
+export function stanceStrikes(world, state, actionId) {
+    if (state?.facing === undefined) return [];
+    const hit = stanceIndexOf(world).get(`${state.player_pos.x},${state.player_pos.y},${state.facing}`)?.get(actionId);
+    return hit === undefined ? [] : hit;
+}
+
+/**
+ * The world's `struck_from` stances INDEXED: "x,y,F" → actionId → the sorted canonical cells (`at`) struck from there.
+ * CACHED per (obstacle map, library) and rebuilt when either object or the obstacle count changes (an edit), as
+ * `ropesOf` is: `step` asks on every use of every search, so a stance is one lookup, never a walk of the obstacles.
+ */
+const STANCE_CACHE = new WeakMap();
+function stanceIndexOf(world) {
+    const lib = world.obstacleLib;
+    if (!lib || !world.obstacles) return EMPTY_STANCES;
+    const hit = STANCE_CACHE.get(world.obstacles);
+    if (hit && hit.lib === lib && hit.size === world.obstacles.size) return hit.index;
+    const sets = new Map();
+    for (const id of new Set(world.obstacles.values())) {
+        const entry = lib[id];
+        if (entry?.struck_from === undefined) continue;
+        for (const [actionId, stances] of Object.entries(entry.struck_from)) {
+            for (const stance of stances) {
+                if (!sets.has(stance)) sets.set(stance, new Map());
+                const byAction = sets.get(stance);
+                if (!byAction.has(actionId)) byAction.set(actionId, new Set());
+                byAction.get(actionId).add(entry.at);
+            }
+        }
+    }
+    const index = new Map([...sets].map(([stance, byAction]) => [stance,
+        new Map([...byAction].map(([actionId, ats]) => [actionId, Object.freeze([...ats].sort())]))]));
+    STANCE_CACHE.set(world.obstacles, { lib, size: world.obstacles.size, index });
+    return index;
+}
+const EMPTY_STANCES = new Map();
+
+/**
+ * The cells a use of `actionId` hits from `state` (its stance + facing), in the grid: the entry's `footprint` for the
+ * facing, else the faced cell. `[]` when the state carries no facing or the world has no such action.
+ */
+export function footprintCells(world, state, actionId) {
+    const d = DELTAS[state?.facing];
+    const entry = world.actionLib?.[actionId];
+    if (!d || !entry) return [];
+    const offsets = entry.footprint?.[state.facing] ?? [[d.dx, d.dy]];
+    const { x, y } = state.player_pos;
+    return offsets.map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+        .filter((c) => c.x >= 0 && c.y >= 0 && c.x < world.width && c.y < world.height);
+}
+
+/**
+ * ⛓ A STRIKE THAT NEEDS SEVERAL ITEMS (session tile-primitives-sphere-order-1, ⚖ 2026-10-25 "action_lib `rule`").
+ * An `action_lib` entry needs either one `item` or a `rule` — a `Has`, or an `And` of `Has` (each count 1),
+ * the producer's resolved condition, never hand-written. Seedling's ghost rock breaks only to the Ghost Sword,
+ * a FUSION flag: And(Ghost Sword Fusion, Ghost Spear, Progressive Sword). A conjunction of items keeps the
+ * needed set EXACT, so every reader asks the same two questions (`actionItems`, `actionUsable`). ⛔ An `Or`,
+ * a count, or an entry naming both `item` and `rule` is refused BY NAME.
+ */
+function checkActionRule(entry, id, who) {
+    if (entry.item !== undefined) {
+        throw new Error(`${who}: action_lib.${id} names both an item and a rule — one or the other`);
+    }
+    const has = entry.rule?.rule === 'Has' ? [entry.rule] : entry.rule?.rule === 'And' ? entry.rule.children ?? [] : null;
+    if (!has || has.length === 0 || has.some((h) => h?.rule !== 'Has' || typeof h.args?.item_name !== 'string'
+        || (h.args.count ?? 1) !== 1)) {
+        throw new Error(`${who}: action_lib.${id} rule must be a Has or an And of Has (count 1), got ${JSON.stringify(entry.rule)}`);
+    }
+}
+
+/** The items an `action_lib` entry needs in hand: its `item`, or every item its `rule` names (sorted). */
+export function actionItems(entry) {
+    if (!entry) return [];
+    if (entry.rule !== undefined) {
+        const has = entry.rule.rule === 'Has' ? [entry.rule] : entry.rule.children ?? [];
+        return [...new Set(has.map((h) => h.args.item_name))].sort();
+    }
+    return entry.item ? [entry.item] : [];
+}
+
+/** True iff `inv` (a Set or Map of items) holds every item the `action_lib` entry needs. */
+export function actionUsable(entry, inv) {
+    return actionItems(entry).every((item) => inv.has(item));
 }
 
 /**
@@ -620,6 +841,573 @@ export function checkSharedWorld(sw, width, height, who) {
     };
 }
 
+/**
+ * ⛓ ENTRY GATES (session tile-primitives-water-exits, ⚖ 2026-10-25 "Level world + step gates"): a gate on ENTERING
+ * a cell while MOVING one way — `[{x, y, dir, gate}]`, `dir` the move's direction (N/S/E/W), `gate` the id of a
+ * `obstacleLib` entry whose clearance that move needs, or `null` (no entry that way at all). It is the game's
+ * DIRECTION physics as the region analyzer prices a step (`regionAtlasAnalyzer.stepCost`: a waterfall climbed north
+ * costs the Feather, a cliff face refuses): the projection folds both cells' gates of a directed step into the cell
+ * it enters, so the engine reads one cell. Returns `Map<"x,y,dir", id|null>`.
+ */
+export function checkEntryGates(gates, lib, width, height, who) {
+    const bad = (why) => new Error(`${who}: "entry_gates" ${why}`);
+    if (!Array.isArray(gates)) throw bad('must be a list');
+    const out = new Map();
+    for (const g of gates) {
+        if (!Number.isInteger(g?.x) || !Number.isInteger(g?.y) || g.x < 0 || g.y < 0 || g.x >= width || g.y >= height) {
+            throw bad(`entry ${JSON.stringify(g)} is not a cell of the ${width}x${height} grid`);
+        }
+        if (!DELTAS[g.dir]) throw bad(`entry at (${g.x},${g.y}) has dir "${g.dir}", not one of N/S/E/W`);
+        if (g.gate !== null && !lib?.[g.gate]) throw bad(`entry at (${g.x},${g.y}) moving ${g.dir} names gate "${g.gate}", which the obstacleLib does not hold`);
+        const key = `${g.x},${g.y},${g.dir}`;
+        if (out.has(key)) throw bad(`lists (${g.x},${g.y}) moving ${g.dir} twice`);
+        out.set(key, g.gate);
+    }
+    return out;
+}
+
+/**
+ * The entry gate that refuses entering (x, y) moving `dir` with `inv`: `undefined` when the move is open, `null`
+ * when no entry that way exists, else the shut gate's id.
+ */
+function shutEntryAt(world, x, y, dir, inv, clearanceOpts) {
+    const key = `${x},${y},${dir}`;
+    if (!world.entryGates?.has(key)) return undefined;
+    const gate = world.entryGates.get(key);
+    if (gate === null) return null;
+    return isObstacleCleared(gate, inv, world.obstacleLib, clearanceOpts) ? undefined : gate;
+}
+
+/**
+ * ⛓ BLOCK SINKS (session tile-primitives-sphere-order-1, ⚖ 2026-10-25 "Sink from grid terrain"): the cells a pushed
+ * block SINKS into — `[{x, y}]`. Seedling's `PushableBlock` is destroyed when it comes to rest on water, lava or a pit
+ * (`PushableBlock.as`: tile t 1 / 17 / 6 → `destroy = true`; water is a "Tile", not "Solid", so the block slides in).
+ * A block pushed onto a sink cell is REMOVED from `state.blocks` for this visit (blocks are per visit); the cell keeps
+ * whatever gate it has for the player (the water stays water). A sink cell takes the block whatever its own obstacle
+ * says — the projection lays sinks only on terrain the game's block enters. Entry gates still refuse it.
+ * ⛓ PIT SINKS (session tile-primitives-pit-sinks-landings): a sink cell need not be FLOOR — a pit the player cannot
+ * walk still takes a block (L63's spear block dies in the pit at [8,6]); every other non-floor cell refuses it.
+ * Returns the Set of posKeys.
+ */
+export function checkBlockSinks(sinks, width, height, who) {
+    const bad = (why) => new Error(`${who}: "block_sinks" ${why}`);
+    if (!Array.isArray(sinks)) throw bad('must be a list');
+    const out = new Set();
+    for (const c of sinks) {
+        if (!Number.isInteger(c?.x) || !Number.isInteger(c?.y) || c.x < 0 || c.y < 0 || c.x >= width || c.y >= height) {
+            throw bad(`cell ${JSON.stringify(c)} is not a cell of the ${width}x${height} grid`);
+        }
+        const key = posKey(c.x, c.y);
+        if (out.has(key)) throw bad(`lists (${c.x},${c.y}) twice`);
+        out.add(key);
+    }
+    return out;
+}
+
+/**
+ * ⛓ PULLS (session tile-primitives-sphere-order-9, ⚖ 2026-10-29 "Forced pull, rules' disc"): a trap that reels the player
+ * onto its own cell — `[{x, y, from: [{x, y}], gate}]`, `(x, y)` the trap's cell, `from` the cells it grabs from (its
+ * DISC, the trap's cell excluded), `gate` the id of an `obstacleLib` entry whose clearance survives the ride. Seedling's
+ * `LavaTrap` (`LavaTrap.as:22,56-90`): within 32 px its tongue reels the player onto the trap's tile across lava or a
+ * pit, released with the Dark Suit (else killed), and it re-arms only once the player is out of range again. So a MOVE
+ * from outside a disc into it, holding the gate, ends on the trap's cell (`pullAfterMove`); an arrival inside the disc
+ * is not pulled until it has left. Without the gate nothing happens — the rules producer's own bound (the disc is not
+ * lethal there either), named. Discs may overlap (L108's ferry: released on one trap, the next step enters the next
+ * trap's disc from outside it, so that trap fires). Refused by name: a disc cell that is an exit tile, a trap cell that
+ * is not floor, ONE step that enters two discs from outside both unless all but one trap YIELD it, a trap whose cell
+ * lies in another's disc (the landing would fire the next tongue: chained pulls are not modelled), and a world with
+ * arrow traps too.
+ * ⛓ `yields` (session tile-primitives-sphere-order-10, ⚖ 2026-10-30 "First range entered"): `[{from, to}]`, the steps
+ * into its disc this trap does NOT take because another trap's disc is entered first on the way (the producer measures
+ * that; L78's (6,5) yields (8,4) → (8,5) to (9,6), `probe-seedling-l78-pull-order.mjs`). Each is one move, `from`
+ * outside the disc and `to` inside it; a step every trap it enters yields is refused.
+ * Returns `[{x, y, gate, disc: Set<posKey>, yields: Set<"from>to">}]` (the disc INCLUDES the trap's cell).
+ */
+export function checkPulls(pulls, world, who) {
+    const bad = (why) => new Error(`${who}: "pulls" ${why}`);
+    if (!Array.isArray(pulls)) throw bad('must be a list');
+    const { width, height } = world;
+    const inGrid = (c) => Number.isInteger(c?.x) && Number.isInteger(c?.y) && c.x >= 0 && c.y >= 0 && c.x < width && c.y < height;
+    if (pulls.length > 0 && world.traps?.length) throw bad('and arrow traps in one world are not modelled');
+    const exitCells = new Set([...(world.exits?.values() ?? [])].map((e) => posKey(e.x, e.y)));
+    const out = pulls.map((p) => {
+        if (!inGrid(p)) throw bad(`entry ${JSON.stringify(p)} is not a cell of the ${width}x${height} grid`);
+        const at = posKey(p.x, p.y);
+        if (!isFloor(world, p.x, p.y)) throw bad(`trap at (${p.x},${p.y}) is not on floor`);
+        if (!world.obstacleLib?.[p.gate]) throw bad(`trap at (${p.x},${p.y}) names gate "${p.gate}", which the obstacleLib does not hold`);
+        if (!Array.isArray(p.from) || p.from.length === 0) throw bad(`trap at (${p.x},${p.y}) grabs from no cell`);
+        const disc = new Set([at]);
+        for (const c of p.from) {
+            if (!inGrid(c)) throw bad(`trap at (${p.x},${p.y}) grabs from ${JSON.stringify(c)}, not a cell of the grid`);
+            const key = posKey(c.x, c.y);
+            if (disc.has(key)) throw bad(`trap at (${p.x},${p.y}) lists (${c.x},${c.y}) twice (or its own cell)`);
+            if (exitCells.has(key)) throw bad(`trap at (${p.x},${p.y}) grabs from the exit tile (${c.x},${c.y}) — which comes first is not settled`);
+            disc.add(key);
+        }
+        if (p.yields !== undefined && !Array.isArray(p.yields)) throw bad(`trap at (${p.x},${p.y}) "yields" must be a list`);
+        const yields = new Set();
+        for (const { from, to } of p.yields ?? []) {
+            if (!inGrid(from) || !inGrid(to)) throw bad(`trap at (${p.x},${p.y}) yields ${JSON.stringify({ from, to })}, not cells of the grid`);
+            if (!disc.has(posKey(to.x, to.y))) throw bad(`trap at (${p.x},${p.y}) yields a step into (${to.x},${to.y}), which is not in its disc`);
+            if (disc.has(posKey(from.x, from.y))) throw bad(`trap at (${p.x},${p.y}) yields a step from (${from.x},${from.y}), which is in its disc`);
+            if (Math.abs(from.x - to.x) + Math.abs(from.y - to.y) !== 1) {
+                throw bad(`trap at (${p.x},${p.y}) yields a step from (${from.x},${from.y}) into (${to.x},${to.y}), which is not one move`);
+            }
+            yields.add(stepKey(from, to));
+        }
+        // ⛓ PULL PASSES: `passes` [{from, to}] — the steps into a PARTIAL cell of the disc across an edge with an unpulled
+        // crossing (the producer derives them per edge, `pullCrossing`); `to` in the disc, one move.
+        if (p.passes !== undefined && !Array.isArray(p.passes)) throw bad(`trap at (${p.x},${p.y}) "passes" must be a list`);
+        const passes = new Set();
+        for (const { from, to } of p.passes ?? []) {
+            if (!inGrid(from) || !inGrid(to)) throw bad(`trap at (${p.x},${p.y}) passes ${JSON.stringify({ from, to })}, not cells of the grid`);
+            if (!disc.has(posKey(to.x, to.y)) || (to.x === p.x && to.y === p.y)) throw bad(`trap at (${p.x},${p.y}) passes a step into (${to.x},${to.y}), which is not a cell of its disc`);
+            if (Math.abs(from.x - to.x) + Math.abs(from.y - to.y) !== 1) {
+                throw bad(`trap at (${p.x},${p.y}) passes a step from (${from.x},${from.y}) into (${to.x},${to.y}), which is not one move`);
+            }
+            passes.add(stepKey(from, to));
+        }
+        // ⛓ PULL PASSES: `range` [{x, y}] — the cells with SOME standable origin within the trap's range, line or no line
+        // (a superset of the disc). An ARMED trap stays armed on every one of them: the game clears `wait` only past the
+        // range (`LavaTrap.as:99-102`), and a cell's part can be out of it while the rest is in, which a cell walk cannot
+        // see, so the walk disarms only where no origin is in range at all (the conservative reading). Absent = the disc.
+        if (p.range !== undefined && !Array.isArray(p.range)) throw bad(`trap at (${p.x},${p.y}) "range" must be a list`);
+        let range = null;
+        if (p.range !== undefined) {
+            range = new Set([at]);
+            for (const c of p.range) {
+                if (!inGrid(c)) throw bad(`trap at (${p.x},${p.y}) ranges over ${JSON.stringify(c)}, not a cell of the grid`);
+                range.add(posKey(c.x, c.y));
+            }
+            for (const key of disc) if (!range.has(key)) throw bad(`trap at (${p.x},${p.y}) grabs from ${key}, which its range does not hold`);
+        }
+        return { x: p.x, y: p.y, gate: p.gate, disc, yields, passes, range };
+    });
+    for (const a of out) {
+        for (const b of out) {
+            if (a !== b && b.disc.has(posKey(a.x, a.y))) {
+                throw bad(`trap at (${a.x},${a.y}) lies in the disc of trap at (${b.x},${b.y}): chained pulls are not modelled`);
+            }
+        }
+    }
+    for (const [i, a] of out.entries()) {
+        for (const b of out.slice(i + 1)) {
+            for (const key of a.disc) {
+                if (!b.disc.has(key)) continue;
+                const to = unposKey(key);
+                for (const { dx, dy } of Object.values(DELTAS)) {
+                    const from = { x: to.x - dx, y: to.y - dy };
+                    const k = posKey(from.x, from.y);
+                    if (!isFloor(world, from.x, from.y) || a.disc.has(k) || b.disc.has(k)) continue;
+                    const takers = pullsTaking(out, from, to);
+                    if (takers.length > 1) {
+                        throw bad(`traps at (${takers[0].x},${takers[0].y}) and (${takers[1].x},${takers[1].y}) both grab a step from ${k} into ${key} — which wins is not settled`);
+                    }
+                    if (takers.length === 0) throw bad(`the step from ${k} into ${key} is yielded by every trap it enters`);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * The GEOMETRY of a pull, shared by both steps: the trap whose disc a move from `from` to `to` enters from outside it
+ * (`{x, y, gate}`), or null (see `checkPulls`; at most one, as the load refuses an ambiguous step).
+ */
+export function pullCatching(world, from, to, armed = null) {
+    if (!world.pulls) return null;
+    return pullsTaking(world.pulls, from, to, armed)[0] ?? null;
+}
+
+/**
+ * PULL PASSES: true iff ARMED, the move from `from` to `to` is taken by two or more traps (an armed trap takes any step
+ * into its disc; the `yields` race settles only steps from outside every disc, `lavaTrapStepYields`). Which tongue lands
+ * first is not settled (a witness item), so both steps refuse the move by name rather than pick one by list order.
+ */
+export function pullMoveContested(world, from, to, armed) {
+    return !!world.pulls && !!armed?.length && pullsTaking(world.pulls, from, to, armed).length > 1;
+}
+
+/** A step's key in a pull's `yields`. */
+const stepKey = (from, to) => `${posKey(from.x, from.y)}>${posKey(to.x, to.y)}`;
+
+/** The traps whose disc a move from `from` to `to` enters from outside it, less those that yield the step. */
+function pullsTaking(pulls, from, to, armed = null) {
+    const t = posKey(to.x, to.y);
+    const f = posKey(from.x, from.y);
+    const step = stepKey(from, to);
+    // ⛓ PULL PASSES: a trap that is ARMED (passed, never reeled since) takes a step into its disc as if from outside: the
+    // game re-tests every frame (`LavaTrap.as:81-97`) and only a reel sets `wait` again.
+    return pulls.filter((p) => p.disc.has(t) && (!p.disc.has(f) || !!armed?.includes(posKey(p.x, p.y))) && !p.yields?.has(step));
+}
+
+/** May the step `from` → `to` cross into the catching trap `p`'s disc unpulled (a pass, `passes`)? */
+export function pullPasses(p, from, to) {
+    return !!p?.passes?.has(stepKey(from, to));
+}
+
+/**
+ * The armed set after the player lands on `to`: a trap stays armed while `to` lies in its `range` (else its disc), it
+ * leaves on `drop` (its reel: `LavaTrap.as:68` sets `wait`), and `add` joins it (a pass). SORTED posKeys.
+ */
+export function armedAfter(world, armed, to, add = null, drop = null) {
+    const k = posKey(to.x, to.y);
+    const keep = new Set(armed.filter((t) => {
+        if (t === drop) return false;
+        const p = world.pulls.find((q) => posKey(q.x, q.y) === t);
+        return !!p && (p.range ?? p.disc).has(k);
+    }));
+    if (add !== null) keep.add(add);
+    return [...keep].sort();
+}
+
+/**
+ * The trap cell a move from `from` to `to` is pulled onto, holding `inv` — or null: the trap `pullCatching` names, its
+ * gate cleared NATIVELY. The scripted step asks the same question of the `pulled` helper (`tileStep.js`).
+ */
+export function pullAfterMove(world, from, to, inv, clearanceOpts, armed = null) {
+    const p = pullCatching(world, from, to, armed);
+    if (p === null) return null;
+    return isObstacleCleared(p.gate, inv, world.obstacleLib, clearanceOpts) ? { x: p.x, y: p.y } : null;
+}
+
+/** True iff a block pushed onto (x, y) sinks there (see `checkBlockSinks`). */
+export function sinksBlock(world, x, y) {
+    return world.blockSinks?.has(posKey(x, y)) ?? false;
+}
+
+/** May a block stand on, or sink into, (x, y) at all: floor, or a sink cell (see `checkBlockSinks`, PIT SINKS). */
+function blockGround(world, x, y) {
+    return isFloor(world, x, y) || sinksBlock(world, x, y);
+}
+
+/** The blocks after the one at `from` is pushed to `to`: moved, or GONE when `to` sinks it. Sorted. */
+export function blocksAfterPush(world, blocks, from, to) {
+    const { x, y } = unposKey(to);
+    const out = sinksBlock(world, x, y) ? blocks.filter((k) => k !== from) : blocks.map((k) => (k === from ? to : k));
+    return out.sort();
+}
+
+/**
+ * ⛓⛓ BLOCK KINDS (session tile-mechanisms-m1, ⚖ 2026-10-30 "Four primitives, 2 slices"). `block_lib: {<kind>: {walk,
+ * struck_by?, pulsed?, wake?}}` says how each KIND of block moves, and every block of the world names its kind
+ * (`blocks: [{x, y, kind}]`), so one level may hold Seedling's three movers side by side (L40: a PushableBlock, two
+ * PushableBlockFires and an IceTurret):
+ *   walk       true: walking into it pushes it one cell (`PushableBlock`); false: walking into it is refused
+ *   struck_by  the actions whose use moves it when a cell of the use's footprint (`footprintCells`) holds it, one cell
+ *              the way the action's `push` says (`PUSH_MODES`): the spear's `'facing'` (`PushableBlockSpear`, game-measured
+ *              by the seedling-fidelity spear legs, L63 L65 L67) or Fire's `'away'` (`PushableBlockFire.hit`, `awayDelta`)
+ *   pulsed     a live pulser whose reach holds it pushes it away (`checkPulsers`; `moveTypes = ["Fire","Pulse"]`)
+ *   wake       `{struck_by, becomes}`: a use of a listed action on it turns it into kind `becomes`, PER VISIT like its
+ *              position (Seedling's IceTurret: a weapon kills it into its corpse, `IceTurret.as:136-148`, which only Fire
+ *              and pulses move, `:172-200`; the turret has no tag, so the game re-arms it on every visit). The killing
+ *              hit does not move it — `IceTurret.knockback` is empty (`:114-117`) — so a woken block is not moved by the
+ *              same use, and an action that both moves and wakes one kind is refused.
+ * Pushed blocks go farthest first, each applied before the next is asked; a block whose next cell is off the grid, a
+ * wall, a block, the player, a shut obstacle (unless it sinks there) or an entry gate stays put (`PushableBlockFire.update`:
+ * a collided move resets its target). It retired sphere-order-2's world-level `block_strike` (one kind for every block),
+ * which is kind `spear` here, and that slice's `reach` (the cells straight ahead, for an action without a footprint):
+ * every struck action now hits its own footprint, the faced cell when it names none.
+ * Without a `block_lib` every block is walk-pushed, as before. ⛔ Refused BY NAME: an unknown key, a kind both walked and
+ * struck (the game has none), an action the `action_lib` lacks, an action that both moves and wakes one kind, a
+ * `becomes` the lib does not hold (or the kind itself). Returns `{<kind>: {walk, struckBy, pulsed, wake}}`.
+ */
+export function checkBlockLib(lib, actionLib, who) {
+    const bad = (why) => new Error(`${who}: "block_lib" ${why}`);
+    if (!lib || typeof lib !== 'object' || Array.isArray(lib) || Object.keys(lib).length === 0) {
+        throw bad(`must be a non-empty object of kinds, got ${JSON.stringify(lib)}`);
+    }
+    const actions = (ids, at) => {
+        if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== 'string')) {
+            throw bad(`${at} must be a non-empty list of action ids, got ${JSON.stringify(ids)}`);
+        }
+        const missing = ids.filter((id) => !actionLib?.[id]);
+        if (missing.length > 0) throw bad(`${at} names ${missing.join(', ')}, which the action_lib does not hold`);
+        return [...ids];
+    };
+    const out = {};
+    for (const [kind, e] of Object.entries(lib)) {
+        if (!e || typeof e !== 'object' || Array.isArray(e)) throw bad(`.${kind} must be an object`);
+        const unknown = Object.keys(e).filter((k) => !BLOCK_KIND_KEYS.includes(k));
+        if (unknown.length > 0) throw bad(`.${kind} names ${unknown.join(', ')}; a kind holds only ${BLOCK_KIND_KEYS.join(', ')}`);
+        if (typeof e.walk !== 'boolean') throw bad(`.${kind}.walk must be true or false, got ${JSON.stringify(e.walk)}`);
+        if (e.pulsed !== undefined && typeof e.pulsed !== 'boolean') throw bad(`.${kind}.pulsed must be true or false`);
+        const struckBy = e.struck_by === undefined ? [] : actions(e.struck_by, `.${kind}.struck_by`);
+        if (e.walk && struckBy.length > 0) throw bad(`.${kind} is both walked and struck — the game has no such block`);
+        let wake = null;
+        if (e.wake !== undefined) {
+            if (!e.wake || typeof e.wake !== 'object' || Array.isArray(e.wake)) throw bad(`.${kind}.wake must be {struck_by, becomes}`);
+            const by = actions(e.wake.struck_by, `.${kind}.wake.struck_by`);
+            if (e.wake.becomes === kind || !Object.hasOwn(lib, e.wake.becomes)) {
+                throw bad(`.${kind}.wake.becomes names ${JSON.stringify(e.wake.becomes)}, not another kind of the block_lib`);
+            }
+            const both = by.filter((id) => struckBy.includes(id));
+            if (both.length > 0) throw bad(`.${kind}: ${both.join(', ')} both moves and wakes it — which comes first is not settled`);
+            wake = { struckBy: by, becomes: e.wake.becomes };
+        }
+        out[kind] = { walk: e.walk, struckBy, pulsed: e.pulsed === true, wake };
+    }
+    return out;
+}
+
+/** The keys a `block_lib` kind may hold. */
+const BLOCK_KIND_KEYS = Object.freeze(['walk', 'struck_by', 'pulsed', 'wake']);
+
+/** A block's entry on a world without a `block_lib`: walk-pushed, nothing else. */
+const WALK_BLOCK = Object.freeze({ walk: true, struckBy: Object.freeze([]), pulsed: false, wake: null });
+
+/** A sidecar block row's kind, CHECKED against the world's `block_lib` (`true` without one). ⛔ A missing, unknown or stray kind is refused by name. */
+function checkBlockKind(world, b, who) {
+    if (!world.blockLib) {
+        if (b.kind !== undefined) throw new Error(`${who}: block at (${b.x},${b.y}) names kind ${JSON.stringify(b.kind)}, but the world has no block_lib`);
+        return true;
+    }
+    if (typeof b.kind !== 'string' || !world.blockLib[b.kind]) {
+        throw new Error(`${who}: block at (${b.x},${b.y}) names kind ${JSON.stringify(b.kind)}, which the block_lib does not hold`);
+    }
+    return b.kind;
+}
+
+/** The kind entry of the block at posKey `key` of `state` (see `checkBlockLib`) — `WALK_BLOCK` on a world without a `block_lib`, null for no such kind. */
+export function blockEntryAt(world, state, key) {
+    if (!world.blockLib) return WALK_BLOCK;
+    return world.blockLib[state.blockKinds?.[key]] ?? null;
+}
+
+/** The kind of the block at posKey `key` of `state`, or null (no `block_lib`, or no block there). */
+export function blockKindAt(world, state, key) {
+    return world.blockLib ? state.blockKinds?.[key] ?? null : null;
+}
+
+/** The action ids that move or wake any kind of the world's blocks (sorted; `[]` without a `block_lib`). */
+export function blockActionIds(world) {
+    const out = new Set();
+    for (const e of Object.values(world.blockLib ?? {})) for (const id of [...e.struckBy, ...(e.wake?.struckBy ?? [])]) out.add(id);
+    return [...out].sort();
+}
+
+/**
+ * Move the block at `from` to `to` in a FRESH state (it is mutated): `blocksAfterPush` (moved, or gone into a sink) and
+ * its kind with it. Every push — walk, strike, pulse; native and scripted — goes through here.
+ */
+export function moveBlockIn(world, state, from, to) {
+    state.blocks = blocksAfterPush(world, state.blocks, from, to);
+    if (state.blockKinds === undefined) return;
+    const kinds = { ...state.blockKinds };
+    const kind = kinds[from];
+    delete kinds[from];
+    if (state.blocks.includes(to)) kinds[to] = kind;
+    state.blockKinds = kinds;
+}
+
+const BOTH_RANGE = 0.1;
+
+/**
+ * The one-cell move a HIT from cell `from` gives the body on cell `at` — away from the hitter along the axis between
+ * them — or null when the game would move it on BOTH axes (a diagonal: the orthogonal maze has no such move, so it is
+ * NOT MOVED — the stricter side, named) or the two are one cell. The AS3 rule, on cell centres
+ * (`PushableBlockFire.hit`, `IceTurret.bump`): `a = atan2(p.y - b.y, p.x - b.x)`; x moves when `|sin a| - 0.1 < |cos a|`,
+ * y when `|sin a| > |cos a| - 0.1`.
+ */
+export function awayDelta(from, at) {
+    const vx = from.x - at.x;
+    const vy = from.y - at.y;
+    if (vx === 0 && vy === 0) return null;
+    const a = Math.atan2(vy, vx);
+    const s = Math.abs(Math.sin(a));
+    const c = Math.abs(Math.cos(a));
+    const moveX = s - BOTH_RANGE < c;
+    const moveY = s > c - BOTH_RANGE;
+    if (moveX && moveY) return null;
+    return moveX ? { dx: Math.cos(a) > 0 ? -1 : 1, dy: 0 } : { dx: 0, dy: Math.sin(a) > 0 ? -1 : 1 };
+}
+
+/** The input (N/E/S/W) of a one-cell delta. */
+function dirOfDelta(d) {
+    return Object.keys(DELTAS).find((k) => DELTAS[k].dx === d.dx && DELTAS[k].dy === d.dy);
+}
+
+/**
+ * The cells a `USE:<actionId>` hits a block on, FARTHEST first (the order the pushes are made in): the action's
+ * footprint, by distance along the facing (`'facing'`) or from the player (`'away'`). `[]` on a world without a
+ * `block_lib` or a state without a facing.
+ */
+export function blockStrikeCells(world, state, actionId) {
+    const d = DELTAS[state.facing];
+    const entry = world.actionLib?.[actionId];
+    if (!world.blockLib || !d || !entry) return [];
+    const { x, y } = state.player_pos;
+    const far = entry.push === 'away' ? (c) => (c.x - x) ** 2 + (c.y - y) ** 2 : (c) => (c.x - x) * d.dx + (c.y - y) * d.dy;
+    return footprintCells(world, state, actionId).sort((p, q) => far(q) - far(p) || p.y - q.y || p.x - q.x);
+}
+
+/** The one-cell move a `USE:<actionId>` gives a block it moves on `cell`: the facing, or `awayDelta` (null: not moved). */
+export function strikeDelta(world, state, actionId, cell) {
+    return world.actionLib?.[actionId]?.push === 'away' ? awayDelta(state.player_pos, cell) : DELTAS[state.facing] ?? null;
+}
+
+/** May a block move onto (x, y) going `dir`, with `blocks` where they are now? (A strike-push's and a pulse's test.) */
+function blockMayEnter(world, state, blocks, x, y, dir, inv, clearanceOpts) {
+    if (x < 0 || y < 0 || x >= world.width || y >= world.height || !blockGround(world, x, y)) return false;
+    if (blocks.includes(posKey(x, y))) return false;
+    if (state.player_pos.x === x && state.player_pos.y === y) return false;
+    if (!sinksBlock(world, x, y) && shutObstacleAt(world, state, x, y, inv, clearanceOpts) !== null) return false;
+    return !hasEntryGate(world, x, y, dir);
+}
+
+/**
+ * The pushes a `USE:<actionId>` makes from `state` (see `checkBlockLib`): `[{from, to}]`, farthest block first, each
+ * applied before the next is asked; `[]` when the action moves no block. `inv` = the effective inventory the use is
+ * asked with.
+ */
+export function strikePushes(world, state, actionId, inv, clearanceOpts) {
+    if (!state.blocks?.length) return [];
+    let blocks = state.blocks;
+    const out = [];
+    for (const cell of blockStrikeCells(world, state, actionId)) {
+        const from = posKey(cell.x, cell.y);
+        if (!blocks.includes(from) || !blockEntryAt(world, state, from)?.struckBy.includes(actionId)) continue;
+        const d = strikeDelta(world, state, actionId, cell);
+        if (d === null) continue;
+        if (!blockMayEnter(world, state, blocks, cell.x + d.dx, cell.y + d.dy, dirOfDelta(d), inv, clearanceOpts)) continue;
+        const to = posKey(cell.x + d.dx, cell.y + d.dy);
+        out.push({ from, to });
+        blocks = blocksAfterPush(world, blocks, from, to);
+    }
+    return out;
+}
+
+/** The blocks a `USE:<actionId>` WAKES from `state`: `[{at, becomes}]` (posKey, the kind it turns into), sorted. */
+export function strikeWakes(world, state, actionId) {
+    if (!world.blockLib || !state.blocks?.length) return [];
+    const out = [];
+    for (const { x, y } of footprintCells(world, state, actionId)) {
+        const at = posKey(x, y);
+        const wake = state.blocks.includes(at) ? blockEntryAt(world, state, at)?.wake : null;
+        if (wake?.struckBy.includes(actionId)) out.push({ at, becomes: wake.becomes });
+    }
+    return out.sort((a, b) => (a.at < b.at ? -1 : 1));
+}
+
+/** Might `USE:<actionId>` move or wake a block from `state` — does one it moves or wakes stand in its footprint? (Position only.) */
+export function blockWithinReach(world, state, actionId) {
+    if (!state.blocks?.length || !world.blockLib) return false;
+    return footprintCells(world, state, actionId).some((c) => {
+        const key = posKey(c.x, c.y);
+        if (!state.blocks.includes(key)) return false;
+        const e = blockEntryAt(world, state, key);
+        return !!e && (e.struckBy.includes(actionId) || !!e.wake?.struckBy.includes(actionId));
+    });
+}
+
+/**
+ * ⛓⛓ PULSERS (session tile-mechanisms-m1, ⚖ 2026-10-30 "Four primitives, 2 slices"). `pulsers: [{x, y, token,
+ * reach: [{x, y}]}]` — Seedling's Pulser (`Puzzlements/Pulser.as`): while its group is active (`token` in the
+ * effective inventory: a held button derives it, `:51-85`) it pulses, hitting everything within `radiusHit` 22 px
+ * (`:87-114`). A `pulsed` block on a `reach` cell is pushed one cell AWAY from the pulser (`awayDelta`: a diagonal one is
+ * not moved); the PLAYER is hit too and takes damage, so a live reach is an ARMED LANE (⚖ "an armed lane refuses
+ * outright", the arrow traps' rule): no step may END with the player on a reach cell of a live pulser.
+ * The pulse runs at the end of every step (wait, turn and use included — `settlePulses`), after the move, its pickup and
+ * its pull, and the world SETTLES: rounds of pulses until none moves a block (a block parked on a button by one round can
+ * light another pulser for the next). Each round's pushes are SIMULTANEOUS (each asked against the blocks before it, so
+ * the order of the pulsers does not matter). A block moves at most once per settle — no pushed block lands on a reach
+ * cell (refused below) — so it ends, and a WAIT after any step is a self-loop again (the searches never branch on one).
+ * Then the lane is asked of the settled stance. The pulser is a SOLID body (`type = "Solid"`): its cell must not be floor.
+ * (`Pulser.as:48`: `type = "Solid"`; the projection lays its cell as a wall.)
+ * `reach` is the producer's (its cells from the game's hit radius); the engine reads cells. A START state is settled
+ * too (`createState`).
+ * ⛔ Refused BY NAME: a pulser cell that is floor or off the grid, an empty token, an empty reach, a reach cell off the
+ * grid, repeated or the pulser's own, a cell in two pulsers' reach (which pushes first is not settled), two reach cells
+ * pushed onto one cell, a reach cell pushed onto a reach cell (chained pulses are not modelled — the pulls'
+ * precedent), and a token a rope `activates` (a cut carried as an event lights it, and the searches set the carried
+ * inventory AFTER `createState` settles the start on held tokens). Returns `[{x, y, token, reach: [posKey…]}]`; sets nothing else.
+ */
+export function checkPulsers(pulsers, world, who) {
+    const bad = (why) => new Error(`${who}: "pulsers" ${why}`);
+    if (!Array.isArray(pulsers)) throw bad('must be a list');
+    const { width, height } = world;
+    const inGrid = (c) => Number.isInteger(c?.x) && Number.isInteger(c?.y) && c.x >= 0 && c.y >= 0 && c.x < width && c.y < height;
+    const owner = new Map();
+    const targets = new Map();
+    const out = pulsers.map((p, i) => {
+        if (!inGrid(p)) throw bad(`entry ${JSON.stringify(p)} is not a cell of the ${width}x${height} grid`);
+        if (isFloor(world, p.x, p.y)) throw bad(`pulser at (${p.x},${p.y}) stands on floor — a pulser is a solid body`);
+        if (typeof p.token !== 'string' || p.token === '') throw bad(`pulser at (${p.x},${p.y}) names no group token`);
+        const rope = Object.entries(world.obstacleLib ?? {}).find(([, e]) => e?.activates === p.token);
+        if (rope) throw bad(`pulser at (${p.x},${p.y}) is lit by ${rope[0]}'s cut — a CARRIED token, which a start is not settled on (not modelled)`);
+        if (!Array.isArray(p.reach) || p.reach.length === 0) throw bad(`pulser at (${p.x},${p.y}) reaches no cell`);
+        const reach = p.reach.map((c) => {
+            if (!inGrid(c)) throw bad(`pulser at (${p.x},${p.y}) reaches ${JSON.stringify(c)}, not a cell of the grid`);
+            const key = posKey(c.x, c.y);
+            if (c.x === p.x && c.y === p.y) throw bad(`pulser at (${p.x},${p.y}) lists its own cell`);
+            if (owner.get(key) === i) throw bad(`pulser at (${p.x},${p.y}) lists (${c.x},${c.y}) twice`);
+            if (owner.has(key)) {
+                const o = pulsers[owner.get(key)];
+                throw bad(`(${c.x},${c.y}) is in the reach of the pulsers at (${o.x},${o.y}) and (${p.x},${p.y}) — which pushes first is not settled`);
+            }
+            owner.set(key, i);
+            const d = awayDelta(p, c);
+            if (d !== null) {
+                const to = posKey(c.x + d.dx, c.y + d.dy);
+                if (targets.has(to)) throw bad(`pulses push (${targets.get(to)}) and (${key}) both onto (${to})`);
+                targets.set(to, key);
+            }
+            return key;
+        });
+        return { x: p.x, y: p.y, token: p.token, reach };
+    });
+    for (const [to, from] of targets) {
+        if (owner.has(to)) throw bad(`a pulse pushes (${from}) onto (${to}), another reach cell — chained pulses are not modelled`);
+    }
+    return out;
+}
+
+/** The live pulser (`{x, y, token, reach}`) whose reach holds (x, y) for the effective inventory `inv`, or null. */
+export function pulsingAt(world, inv, x, y) {
+    if (!world.pulsers) return null;
+    const key = posKey(x, y);
+    return world.pulsers.find((p) => inv.has(p.token) && p.reach.includes(key)) ?? null;
+}
+
+/** The pushes the live pulsers make on `state` for `inv`: `[{from, to}]`, every one asked against the blocks before the pulse. */
+export function pulseShoves(world, state, inv, clearanceOpts) {
+    if (!world.pulsers || !state.blocks?.length) return [];
+    const out = [];
+    for (const p of world.pulsers) {
+        if (!inv.has(p.token)) continue;
+        for (const from of p.reach) {
+            if (!state.blocks.includes(from) || !blockEntryAt(world, state, from)?.pulsed) continue;
+            const c = unposKey(from);
+            const d = awayDelta(p, c);
+            if (d === null) continue;
+            if (!blockMayEnter(world, state, state.blocks, c.x + d.dx, c.y + d.dy, dirOfDelta(d), inv, clearanceOpts)) continue;
+            out.push({ from, to: posKey(c.x + d.dx, c.y + d.dy) });
+        }
+    }
+    return out;
+}
+
+/**
+ * The PULSE that ends every step on a pulser world: rounds of the live pulsers' pushes (`pulseShoves`) on `next` — a FRESH
+ * state, mutated — until one moves nothing, with `carried` the step's carried inventory after it; returns the live pulser
+ * the player then stands in reach of (the step is refused), or null. (It ends: see `checkPulsers`.)
+ */
+function settlePulses(world, next, carried, clearanceOpts) {
+    for (;;) {
+        const inv = effectiveInventory(world, carried, next.player_pos, next.blocks, next.broken, next.latched);
+        const pushes = pulseShoves(world, next, inv, clearanceOpts);
+        if (pushes.length === 0) return pulsingAt(world, inv, next.player_pos.x, next.player_pos.y);
+        noteLatches(world, next, carried);
+        for (const p of pushes) moveBlockIn(world, next, p.from, p.to);
+    }
+}
+
+/** Does any entry gate stand on entering (x, y) moving `dir`? A pushed block never crosses one (it carries nothing). */
+function hasEntryGate(world, x, y, dir) {
+    return world.entryGates?.has(`${x},${y},${dir}`) ?? false;
+}
+
 /** The AP region owning cell (x, y) of a shared level world, or `null` ("no news" / not shared). */
 export function sharedWorldOwnerAt(world, x, y) {
     const sw = world?.sharedWorld;
@@ -673,9 +1461,17 @@ export function serializeMazeEntities(world) {
     const out = {};
     const rowMajor = (a, b) => (a.y - b.y) || (a.x - b.x);
     if (world.blocks?.size) {
-        out.blocks = [...world.blocks.keys()]
-            .map(unposKey)
+        out.blocks = [...world.blocks]
+            .map(([key, kind]) => (typeof kind === 'string' ? { ...unposKey(key), kind } : unposKey(key)))
             .sort(rowMajor);
+    }
+    if (world.blockLib) {
+        out.block_lib = Object.fromEntries(Object.entries(world.blockLib).map(([kind, e]) => [kind, {
+            walk: e.walk,
+            ...(e.struckBy.length > 0 ? { struck_by: [...e.struckBy] } : {}),
+            ...(e.pulsed ? { pulsed: true } : {}),
+            ...(e.wake ? { wake: { struck_by: [...e.wake.struckBy], becomes: e.wake.becomes } } : {}),
+        }]));
     }
     if (world.buttons?.size) {
         out.buttons = [...world.buttons.entries()]
@@ -696,6 +1492,32 @@ export function serializeMazeEntities(world) {
             x: t.x, y: t.y, id: t.id, label: t.label, lane: t.lane.map(unposKey),
         }));
         out.trapLib = { ...world.trapLib };
+    }
+    if (world.entryGates?.size) {
+        out.entry_gates = [...world.entryGates].map(([key, gate]) => {
+            const [x, y, dir] = key.split(',');
+            return { x: Number(x), y: Number(y), dir, gate };
+        });
+    }
+    if (world.blockSinks?.size) {
+        out.block_sinks = [...world.blockSinks].map(unposKey).sort(rowMajor);
+    }
+    if (world.pulls?.length) {
+        out.pulls = world.pulls.map((p) => ({
+            x: p.x, y: p.y, from: [...p.disc].filter((k) => k !== posKey(p.x, p.y)).map(unposKey).sort(rowMajor), gate: p.gate,
+            ...(p.yields.size > 0 ? {
+                yields: [...p.yields].map((k) => k.split('>').map(unposKey)).map(([from, to]) => ({ from, to }))
+                    .sort((a, b) => rowMajor(a.to, b.to) || rowMajor(a.from, b.from)),
+            } : {}),
+            ...(p.passes?.size > 0 ? {
+                passes: [...p.passes].map((k) => k.split('>').map(unposKey)).map(([from, to]) => ({ from, to }))
+                    .sort((a, b) => rowMajor(a.to, b.to) || rowMajor(a.from, b.from)),
+            } : {}),
+            ...(p.range ? { range: [...p.range].filter((k) => k !== posKey(p.x, p.y)).map(unposKey).sort(rowMajor) } : {}),
+        }));
+    }
+    if (world.pulsers?.length) {
+        out.pulsers = world.pulsers.map((p) => ({ x: p.x, y: p.y, token: p.token, reach: p.reach.map(unposKey) }));
     }
     return out;
 }
@@ -733,8 +1555,13 @@ export function clearManaTile(world, x, y) {
     world.manaTiles?.delete(posKey(x, y));
 }
 
+/** An `{x, y}` of integers (an exit's `arrivalTile`); anything else is absent. */
+function validTile(t) {
+    return !!t && Number.isInteger(t.x) && Number.isInteger(t.y);
+}
+
 function assertInBounds(width, height, pt, label) {
-    if (pt.x < 0 || pt.x >= width || pt.y < 0 || pt.y >= height) {
+    if (!Number.isInteger(pt.x) || !Number.isInteger(pt.y) || pt.x < 0 || pt.x >= width || pt.y < 0 || pt.y >= height) {
         throw new Error(`${label} (${pt.x},${pt.y}) out of bounds for ${width}x${height}`);
     }
 }
@@ -802,6 +1629,8 @@ export function createState(world) {
     };
     if (world.blocks?.size) {
         state.blocks = [...world.blocks.keys()].sort();
+        // ⛓ BLOCK KINDS: where each kind stands, per visit (a wake changes one) — only on a `block_lib` world.
+        if (world.blockLib) state.blockKinds = Object.fromEntries(world.blocks);
     }
     // ⛓ ITEM ACTIONS — the same "absence is the switch" rule as `blocks`:
     // `facing` (one of N/E/S/W) and `broken` (a SORTED array of posKeys of the
@@ -811,6 +1640,19 @@ export function createState(world) {
         state.facing = world.startFacing ?? DEFAULT_FACING;
         state.broken = [];
     }
+    // ⛓ LATCHING BUTTONS — the same "absence is the switch" rule: `latched` (a SORTED array of the posKeys of the
+    // latching buttons pressed THIS VISIT) exists only on a world that places one.
+    if (hasLatches(world)) state.latched = [];
+    // ⛓ PULL PASSES: `pullArmed` (SORTED posKeys of the traps that are ARMED: a pass entered their disc and no reel or range
+    // exit has followed) exists only on a world with passes. A fresh state holds none: a trap's `wait` starts TRUE
+    // (`LavaTrap.as:26`), so an arrival inside a disc is not reeled until the player has left the range and come back.
+    if (hasPullPasses(world)) state.pullArmed = [];
+    // ⛓ PULSERS (designer review, session tile-mechanisms-m1): the START is settled too — a world entered with a token
+    // already held and a pulsed block on its reach is shoved before the first step, so a WAIT from the start is a
+    // self-loop like every other (the searches never branch on one). Asked with the fresh state's own (empty) carried
+    // inventory: a pulser's token is a held token, derived from the stance.
+    if (world.pulsers) settlePulses(world, state, state.inventory);
+    noteLatches(world, state);
     return state;
 }
 
@@ -839,8 +1681,11 @@ function cloneState(state) {
         inventory: copyInventory(state.inventory),
     };
     if (state.blocks !== undefined) next.blocks = state.blocks.slice();
+    if (state.blockKinds !== undefined) next.blockKinds = { ...state.blockKinds };
     if (state.facing !== undefined) next.facing = state.facing;
     if (state.broken !== undefined) next.broken = state.broken.slice();
+    if (state.latched !== undefined) next.latched = state.latched.slice();
+    if (state.pullArmed !== undefined) next.pullArmed = state.pullArmed.slice();
     return next;
 }
 
@@ -848,7 +1693,7 @@ function cloneState(state) {
  * The obstacle id standing SHUT at (x, y) for this inventory, or `null` — the
  * one clearance question `step` and `whyBlocked` both ask. ⛓ An obstacle in
  * `state.broken` is open whatever its `clear_set` says — read at its canonical
- * cell (`at`, where `strikeTarget` records a multi-cell obstacle's strike; the
+ * cell (`at`, where `strikeTargets` records a multi-cell obstacle's strike; the
  * scripted `tileAt` reads the same key), so every cell of a struck rope run opens.
  */
 function shutObstacleAt(world, state, x, y, inv, clearanceOpts) {
@@ -859,38 +1704,37 @@ function shutObstacleAt(world, state, x, y, inv, clearanceOpts) {
     return isObstacleCleared(obstacleId, inv, world.obstacleLib, clearanceOpts) ? null : obstacleId;
 }
 
-/** The cell the player faces, or `null` when the state carries no facing. */
-export function facingCell(state) {
-    const d = DELTAS[state?.facing];
-    if (!d) return null;
-    return { x: state.player_pos.x + d.dx, y: state.player_pos.y + d.dy };
-}
-
 /**
- * ⛓ STRIKE — the posKey a `strike` with `actionId` would break from this
- * state, or `null` when it hits nothing it breaks (⚖ "use at air" is LEGAL —
- * a turn passes). It breaks the facing cell's obstacle iff that obstacle's
- * library entry lists the action in `struck_by` and it is not broken already.
+ * ⛓ STRIKE — the posKeys a `strike` with `actionId` would break from this
+ * state, sorted, or `[]` when it hits nothing it breaks (⚖ "use at air" is
+ * LEGAL — a turn passes). It breaks every obstacle in the use's footprint
+ * (`footprintCells`: the faced cell unless the action carries a `footprint`)
+ * whose library entry lists the action in `struck_by` and is not broken already.
  *
  * ⛓ rules-l39 (⚖ 2026-10-23 "(a) One obstacle"): an obstacle spanning several
  * cells (a rope's run) names its ONE canonical cell in `at`, and a strike on
- * any of its cells is recorded THERE — one cut state, whichever cell was hit.
- * An obstacle without `at` (a rock) records the struck cell, as before.
+ * any of its cells is recorded THERE — one cut state, however many of its
+ * cells were hit. An obstacle without `at` (a rock) records the struck cell.
  *
  * ⚠ The entry's `condition` names the HELPER the scripted step asks
  * (`tileSpike/`, ⚖ Q2 iii); this native path is that helper's built-in
  * default (⚖ Q6 "native default") and the parity suite holds the two equal.
  */
-export function strikeTarget(world, state, actionId) {
-    const cell = facingCell(state);
-    if (cell === null) return null;
-    const obstacleId = getObstacle(world, cell.x, cell.y);
-    if (!obstacleId) return null;
-    const struckBy = world.obstacleLib?.[obstacleId]?.struck_by;
-    if (!Array.isArray(struckBy) || !struckBy.includes(actionId)) return null;
-    const key = world.obstacleLib?.[obstacleId]?.at ?? posKey(cell.x, cell.y);
-    if (state.broken?.includes(key)) return null;
-    return key;
+export function strikeTargets(world, state, actionId) {
+    const out = new Set();
+    for (const cell of footprintCells(world, state, actionId)) {
+        const obstacleId = getObstacle(world, cell.x, cell.y);
+        if (!obstacleId) continue;
+        const entry = world.obstacleLib?.[obstacleId];
+        // ⛓ An action an entry is struck by from its stances (`struck_from`) never strikes it through its own cells.
+        if (entry?.struck_from?.[actionId] !== undefined) continue;
+        const struckBy = entry?.struck_by;
+        if (!Array.isArray(struckBy) || !struckBy.includes(actionId)) continue;
+        const key = entry?.at ?? posKey(cell.x, cell.y);
+        if (!state.broken?.includes(key)) out.add(key);
+    }
+    for (const key of stanceStrikes(world, state, actionId)) if (!state.broken?.includes(key)) out.add(key);
+    return [...out].sort();
 }
 
 /**
@@ -967,14 +1811,194 @@ function heldTokens(world, playerPos, blocks) {
  * of `heldTokens` outside this file would answer that question differently the
  * next time a gadget lands — the same argument that put `whyBlocked` here.
  */
-export function effectiveInventory(world, inventory, playerPos, blocks, broken) {
+export function effectiveInventory(world, inventory, playerPos, blocks, broken, latched) {
     const held = heldTokens(world, playerPos, blocks);
     const cut = ropeTokens(world, inventory, broken);
-    if (held === null && cut === null) return inventory;
+    const down = latchTokens(world, inventory, latched);
+    const opened = openerEvents(world, latched);
+    if (held === null && cut === null && down === null && opened === null) return inventory;
     const out = copyInventory(inventory);
     for (const token of held ?? []) holdInInventory(out, token);
     for (const token of cut ?? []) holdInInventory(out, token);
+    for (const token of down ?? []) holdInInventory(out, token);
+    for (const token of opened ?? []) holdInInventory(out, token);
     return out;
+}
+
+/** ⛓ SIDED OPENERS (R-A4b): the events of the sided openers opened this visit (`state.latched`), or null when none is. */
+export function openerEvents(world, latched) {
+    if (!latched || latched.length === 0) return null;
+    let out = null;
+    for (const o of sidedOpeners(world)) if (latched.includes(o.key)) (out ??= []).push(o.event);
+    return out;
+}
+
+/** The neighbour a one-sided lock opens from (`probe`). */
+const OPENER_PROBE = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+
+/** Does `rule` name `item` in a `Has`? */
+function ruleNamesItem(rule, item) {
+    if (!rule || typeof rule !== 'object') return false;
+    if (rule.rule === 'Has' && rule.args?.item_name === item) return true;
+    return (rule.children ?? []).some((c) => ruleNamesItem(c, item));
+}
+
+/**
+ * ⛓⛓ SIDED LATCHING OPENERS (session tile-rules-automation-r-a4b; ⚖ Robert 2026-11-08 "A: R-A4b sided openers (Recommended)").
+ * A ShieldLock opens only for a player on its west face (`ShieldLock.as:32`) and a BossLock only from the row below it
+ * (`BossLock.as:62`), and once opened neither closes again for the visit: nothing resets `activate` (a ShieldLock's group is
+ * -2, a BossLock's -1, and no presser in any level file has either). So within ONE walk a lock opened from its side is open
+ * from the far side too, and the walk needs no AP event for that: the same search that stood on the probe cell records it.
+ *
+ * Read off the data, no level list: a non-struck obstacle whose `events` entry has a `probe` (the side it opens from) and whose
+ * cell carries an ENTRY GATE naming that event (its closed side costs it).
+ * `[{key, stand, event, id, rule}]`: `stand` is the probe cell; `rule` is the event's own rule on a stacked cell (null: the
+ * cell's clearance). CACHED per obstacle map. Throws on two openers on one cell: `state.latched` holds one mark per cell.
+ */
+const OPENER_CACHE = new WeakMap();
+export function sidedOpeners(world) {
+    if (!world.entryGates || world.entryGates.size === 0 || !world.obstacles) return [];
+    const hit = OPENER_CACHE.get(world.obstacles);
+    if (hit && hit.gates === world.entryGates && hit.size === world.obstacles.size) return hit.rows;
+    const rows = [];
+    for (const [cell, id] of world.obstacles) {
+        const entry = world.obstacleLib?.[id];
+        if (!entry?.events || entry.struck_by) continue;
+        const [x, y] = cell.split(',').map(Number);
+        for (const ev of entry.events) {
+            if (!ev.probe) continue;
+            const closed = ['N', 'E', 'S', 'W'].some((dir) => {
+                const gate = world.entryGates.get(`${x},${y},${dir}`);
+                return gate !== undefined && gate !== null && ruleNamesItem(world.obstacleLib[gate]?.clear_rule, ev.name);
+            });
+            if (!closed) continue;
+            const [dx, dy] = OPENER_PROBE[ev.probe];
+            if (rows.some((r) => r.key === cell)) throw new Error(`sidedOpeners: two openers on cell ${cell} (${id}); state.latched holds one mark per cell`);
+            rows.push({ key: cell, stand: posKey(x + dx, y + dy), event: ev.name, id, rule: ev.rule ?? null });
+        }
+    }
+    OPENER_CACHE.set(world.obstacles, { gates: world.entryGates, size: world.obstacles.size, rows });
+    return rows;
+}
+
+/**
+ * ⛓⛓ LATCHING BUTTONS (session tile-mechanisms-m4-latch; ⚖ user 2026-10-31 "Record it as owed", the shape m2-l40
+ * proposed) — `buttonLib[id].latch: {event?}`. Seedling's `ButtonRoom` (`ButtonRoom.as`): `update` presses it while any
+ * Player / Enemy / Solid (not a Cover) stands on it, and its `activate` setter "Can't be reset to false!!" — once
+ * pressed it stays down for the rest of the visit — and it persists by `tag` (`Game.setPersistence(tag, …)`), so a
+ * later visit enters with it down.
+ *
+ * The ROPE shape (`ropeTokens`): a latching button derives its `holds` token while it is pressed NOW (`heldTokens`,
+ * unchanged), OR when it was pressed earlier THIS visit (its cell is in `state.latched`, per visit like
+ * `state.broken`), OR when its `event` is carried (pressed on an earlier visit: an 'ap' search grants nothing at a
+ * location, so the press itself is an AP event the world carries as an item). Without `event` it latches for the visit only.
+ * `null` when the world has no latching button, so the common case allocates nothing.
+ */
+export function latchTokens(world, inventory, latched) {
+    const cells = latchCells(world);
+    if (cells.length === 0) return null;
+    let out = null;
+    for (const cell of cells) {
+        if (!latchIsDown(cell, inventory, latched)) continue;
+        if (out === null) out = [];
+        out.push(cell.entry.holds);
+    }
+    return out;
+}
+
+/** A latching button (a `latchCells` row) stays down: latched this visit, or its event carried. */
+const latchIsDown = ({ key, entry }, inventory, latched) => !!(latched?.includes(key) || (entry.latch.event && inventory?.has(entry.latch.event)));
+
+/**
+ * The posKeys of the latching buttons that stay DOWN whatever stands on them — latched this visit or their event
+ * carried (`latchTokens`' rule) — for the art: a ButtonRoom is drawn down from `check()` on a later visit too
+ * (`_active = !Game.checkPersistence(tag)`). Empty on a world without a latch.
+ */
+export function latchesDown(world, inventory, latched) {
+    return new Set(latchCells(world).filter((cell) => latchIsDown(cell, inventory, latched)).map((cell) => cell.key));
+}
+
+/**
+ * The world's placed LATCHING buttons `[{key, id, entry}]`, row order of the Map — CACHED per (button map, library),
+ * rebuilt when either object or the button count changes (an edit), because `step` asks on every move.
+ */
+const LATCH_CACHE = new WeakMap();
+export function latchCells(world) {
+    const lib = world.buttonLib;
+    if (!lib || !world.buttons || world.buttons.size === 0) return [];
+    const hit = LATCH_CACHE.get(world.buttons);
+    if (hit && hit.lib === lib && hit.size === world.buttons.size) return hit.cells;
+    const cells = [];
+    for (const [key, id] of world.buttons) if (lib[id]?.latch) cells.push({ key, id, entry: lib[id] });
+    LATCH_CACHE.set(world.buttons, { lib, size: world.buttons.size, cells });
+    return cells;
+}
+
+/** True iff this world places a latching button or a sided opener — the switch for `state.latched` (absence keeps every other key). */
+export function hasLatches(world) {
+    return latchCells(world).length > 0 || sidedOpeners(world).length > 0;
+}
+
+/**
+ * The LATCH primitive's effect, on a FRESH state (mutated): every latching button pressed NOW — the player or a block
+ * on its cell (`heldTokens`' own rule) — joins `state.latched` (sorted, once). Run where a stance is final: the end of
+ * every step, each pulse round (a block shoved on and off within one settle still pressed it), and the start.
+ * ⛓ A latch whose event `carried` holds is NOT recorded: it is down already (`latchTokens`), and a carried item is never
+ * dropped within a visit, so the record would only split each state in two (measured, session tile-mechanisms-m4-latch:
+ * L40's three latches laid, full inventory, 138,112 states = the base 17,312 × 8 with it; the base's without).
+ */
+function noteLatches(world, state, carried = state.inventory, from = null) {
+    if (state.latched === undefined) return;
+    const here = posKey(state.player_pos.x, state.player_pos.y);
+    let added = false;
+    for (const { key, entry } of latchCells(world)) {
+        if (state.latched.includes(key) || (entry.latch.event && carried.has(entry.latch.event))) continue;
+        if (key !== here && !state.blocks?.includes(key)) continue;
+        state.latched.push(key);
+        added = true;
+    }
+    // ⛓ SIDED OPENERS (`sidedOpeners`): one opens when the player stands on its probe cell holding its clearance. The carried event is skipped like a latching button's: it is open already, and the record would only split the state.
+    // `from` is the cell this step LEFT: an arrival on the probe cell (L19's stairs) stood there holding the item too, though the start state is noted before a search sets its inventory.
+    const stoodOn = (cell) => cell === here || (from !== null && cell === posKey(from.x, from.y));
+    for (const o of sidedOpeners(world)) {
+        if (!stoodOn(o.stand) || state.latched.includes(o.key) || carried.has(o.event)) continue;
+        const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
+        const cleared = o.rule ? isObstacleCleared('own', inv, { own: { clear_set_type: 'rule', clear_rule: o.rule } }) : isObstacleCleared(o.id, inv, world.obstacleLib);
+        if (!cleared) continue;
+        state.latched.push(o.key);
+        added = true;
+    }
+    if (added) state.latched.sort();
+}
+
+/** The LATCH entry keys `checkButtonLib` accepts. */
+const LATCH_KEYS = Object.freeze(['event']);
+
+/**
+ * ⛔ The latch half of a `buttonLib`, checked once a world's buttons, obstacles, pulls and pulsers are placed
+ * (`deserializeMazeWorld` asks it last). Refused BY NAME: a `latch` that is not an object, a key it does not know, an
+ * `event` that is not a non-empty string, a latch that `holds` no token, a latching button on an obstacle's cell (its
+ * press and a cut would share one event key), one inside a pull's disc (a reel crosses cells the step never stands
+ * on: which it presses is not modelled), and a pulser its token lights (`checkPulsers`' carried-token reason).
+ * Returns nothing; sets nothing.
+ */
+export function checkButtonLib(world, who) {
+    const bad = (why) => new Error(`${who}: "buttonLib" ${why}`);
+    for (const [id, entry] of Object.entries(world.buttonLib ?? {})) {
+        if (entry?.latch === undefined) continue;
+        const latch = entry.latch;
+        if (latch === null || typeof latch !== 'object' || Array.isArray(latch)) throw bad(`${id}.latch must be an object ({event?})`);
+        for (const k of Object.keys(latch)) if (!LATCH_KEYS.includes(k)) throw bad(`${id}.latch.${k} is not modelled (keys: ${LATCH_KEYS.join(', ')})`);
+        if (latch.event !== undefined && (typeof latch.event !== 'string' || latch.event === '')) throw bad(`${id}.latch.event must be a non-empty string`);
+        if (typeof entry.holds !== 'string' || entry.holds === '') throw bad(`${id} latches but holds no token`);
+    }
+    for (const { key, id, entry } of latchCells(world)) {
+        if (world.obstacles?.has(key)) throw bad(`${id} latches on (${key}), an obstacle's cell — not modelled`);
+        const pull = world.pulls?.find((p) => p.disc.has(key));
+        if (pull) throw bad(`${id} latches on (${key}), inside the disc of the pull at (${pull.x},${pull.y}) — not modelled`);
+        const pulser = world.pulsers?.find((p) => p.token === entry.holds);
+        if (pulser) throw bad(`${id} latches the token (${entry.holds}) that lights the pulser at (${pulser.x},${pulser.y}) — a CARRIED token, which a start is not settled on (not modelled)`);
+    }
 }
 
 /**
@@ -991,11 +2015,20 @@ export function ropeTokens(world, inventory, broken) {
     if (ropes.length === 0) return null;
     let out = null;
     for (const { key, entry } of ropes) {
-        if (!(broken?.includes(key) || (entry.event && inventory.has(entry.event)))) continue;
+        if (!(broken?.includes(key) || (ropeLatch(entry) && inventory.has(ropeLatch(entry))))) continue;
         if (out === null) out = [];
         out.push(entry.activates);
     }
     return out;
+}
+
+/**
+ * The carried item that keeps a rope-shaped obstacle cut on a later visit: its own `event` (the cut IS that AP event —
+ * a rope, an in-room pole), else `opened_by` (⛓ session tile-primitives-lightpoles: an event made ELSEWHERE — the
+ * cross-room press that lights L62's pole — whose location is not this cut). `null` when nothing does.
+ */
+export function ropeLatch(entry) {
+    return entry?.event ?? entry?.opened_by ?? null;
 }
 
 /**
@@ -1039,7 +2072,7 @@ export function armedTrapAt(world, inv, x, y) {
 export function armedTraps(world, state, inventoryOverride) {
     if (!world?.traps?.length || !state) return null;
     const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
+    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
     return world.traps.map((trap) => {
         const entry = world.trapLib[trap.id];
         const active = inv.has(entry.active);
@@ -1055,7 +2088,7 @@ export function armedTraps(world, state, inventoryOverride) {
 export function standsInArmedLane(world, state, inventoryOverride) {
     if (!world.trapLanes) return false;
     const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
+    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
     return armedTrapAt(world, inv, state.player_pos.x, state.player_pos.y) !== null;
 }
 
@@ -1107,12 +2140,53 @@ export function standsInArmedLane(world, state, inventoryOverride) {
 // stays open for as long as the block sits there. This is why the gadget uses
 // a block, and it is a fact about the model rather than a defect in it.
 export function step(world, state, input, inventoryOverride, clearanceOpts) {
+    const next = stepCore(world, state, input, inventoryOverride, clearanceOpts);
+    if (next === null) return null;
+    // ⛓ PULSERS — the pulse ends every step (see `checkPulsers`); a player left in a live reach refuses it.
+    if (world.pulsers && settlePulses(world, next, inventoryOverride !== undefined ? inventoryOverride : next.inventory, clearanceOpts) !== null) {
+        return null;
+    }
+    // ⛓ LATCHING BUTTONS — on the final stance: what is pressed now stays down for the visit.
+    noteLatches(world, next, inventoryOverride !== undefined ? inventoryOverride : next.inventory, state.player_pos);
+    return next;
+}
+
+/** The GEOMETRY of a WAIT's reel, shared by both steps: the ARMED traps whose disc holds the player's cell (gate unasked). */
+export function pullArmedAt(world, state) {
+    if (!world.pulls || !state.pullArmed?.length) return [];
+    const here = posKey(state.player_pos.x, state.player_pos.y);
+    return world.pulls.filter((p) => state.pullArmed.includes(posKey(p.x, p.y)) && p.disc.has(here) && posKey(p.x, p.y) !== here);
+}
+
+/** `pullArmedAt`, less the traps whose gate the player does not clear (natively): a WAIT there is reeled. */
+function armedWaitTakers(world, state, inventoryOverride, clearanceOpts) {
+    const armed = pullArmedAt(world, state);
+    if (armed.length === 0) return [];
+    const inv = effectiveInventory(world, inventoryOverride !== undefined ? inventoryOverride : state.inventory,
+        state.player_pos, state.blocks, state.broken, state.latched);
+    return armed.filter((p) => isObstacleCleared(p.gate, inv, world.obstacleLib, clearanceOpts));
+}
+
+/** `step` before the pulse that ends it (`settlePulses`): every input's own effect and guards. */
+function stepCore(world, state, input, inventoryOverride, clearanceOpts) {
     // A WAIT is a turn and nothing else: no arrival, so no pickup, no push,
     // no inventory change. Handled BEFORE the DELTAS lookup — WAIT has no
     // delta and would otherwise fall out as a refusal (slice S2a).
     if (input === INPUT_WAIT) {
         const waited = cloneState(state);
         waited.turn += 1;
+        // ⛓ PULL PASSES: a WAIT while ARMED in a cell of that trap's disc is reeled onto the trap (and picks up what lies
+        // there), holding its gate; two armed traps over the cell is refused (which tongue lands first is not settled).
+        const takers = armedWaitTakers(world, state, inventoryOverride, clearanceOpts);
+        if (takers.length > 1) return null;
+        if (takers.length === 1) {
+            const p = takers[0];
+            waited.player_pos.x = p.x;
+            waited.player_pos.y = p.y;
+            const itemId = inventoryOverride === undefined ? getItem(world, p.x, p.y) : null;
+            if (itemId) holdInInventory(waited.inventory, itemId);
+            waited.pullArmed = armedAfter(world, state.pullArmed, waited.player_pos, null, posKey(p.x, p.y));
+        }
         return waited;
     }
     if (typeof input === 'string' && input.startsWith(TURN_PREFIX)) {
@@ -1127,17 +2201,26 @@ export function step(world, state, input, inventoryOverride, clearanceOpts) {
         const actionId = input.slice(USE_PREFIX.length);
         const entry = state.facing === undefined ? undefined : world.actionLib?.[actionId];
         if (!entry) return null;
-        if (entry.item) {
-            const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-            const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
-            if (!inv.has(entry.item)) return null;
-        }
+        const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
+        const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
+        if (actionItems(entry).length > 0 && !actionUsable(entry, inv)) return null;
         const used = cloneState(state);
         used.turn += 1;
-        const hit = strikeTarget(world, state, actionId);
-        if (hit !== null) {
-            used.broken.push(hit);
+        const hits = strikeTargets(world, state, actionId);
+        if (hits.length > 0) {
+            used.broken.push(...hits);
             used.broken.sort();
+        }
+        // ⛓ BLOCK KINDS: the use moves every block it hits that its kind lets it move, and wakes every one it wakes (a
+        // woken block is not moved by the same use: `checkBlockLib`); a block moved off a button may arm the lane the
+        // player stands in (`step`'s last guard, on the stance after).
+        const pushes = strikePushes(world, state, actionId, inv, clearanceOpts);
+        const wakes = strikeWakes(world, state, actionId);
+        if (wakes.length > 0) used.blockKinds = { ...used.blockKinds, ...Object.fromEntries(wakes.map((w) => [w.at, w.becomes])) };
+        if (pushes.length > 0) {
+            for (const p of pushes) moveBlockIn(world, used, p.from, p.to);
+            if (world.trapLanes && armedTrapAt(world, effectiveInventory(world, carried, used.player_pos, used.blocks, used.broken, used.latched),
+                used.player_pos.x, used.player_pos.y) !== null) return null;
         }
         return used;
     }
@@ -1146,24 +2229,28 @@ export function step(world, state, input, inventoryOverride, clearanceOpts) {
     const nx = state.player_pos.x + delta.dx;
     const ny = state.player_pos.y + delta.dy;
     if (!isFloor(world, nx, ny)) return null;
+    if (pullMoveContested(world, state.player_pos, { x: nx, y: ny }, state.pullArmed)) return null;
     const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
+    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
     if (shutObstacleAt(world, state, nx, ny, inv, clearanceOpts) !== null) {
         return null;
     }
+    if (world.entryGates && shutEntryAt(world, nx, ny, input, inv, clearanceOpts) !== undefined) return null;
     let pushedFrom = null;
     let pushedTo = null;
     if (state.blocks !== undefined) {
         const targetKey = posKey(nx, ny);
         if (state.blocks.includes(targetKey)) {
+            if (!blockEntryAt(world, state, targetKey)?.walk) return null; // ⛓ BLOCK KINDS: a struck kind is never walk-pushed
             const bx = nx + delta.dx;
             const by = ny + delta.dy;
-            if (!isFloor(world, bx, by)) return null;
+            if (!blockGround(world, bx, by)) return null;
             const beyondKey = posKey(bx, by);
             if (state.blocks.includes(beyondKey)) return null;
-            if (shutObstacleAt(world, state, bx, by, inv, clearanceOpts) !== null) {
+            if (!sinksBlock(world, bx, by) && shutObstacleAt(world, state, bx, by, inv, clearanceOpts) !== null) {
                 return null;
             }
+            if (hasEntryGate(world, bx, by, input)) return null;
             pushedFrom = targetKey;
             pushedTo = beyondKey;
         }
@@ -1173,18 +2260,40 @@ export function step(world, state, input, inventoryOverride, clearanceOpts) {
     next.player_pos.y = ny;
     next.turn += 1;
     if (next.facing !== undefined) next.facing = input;
-    if (pushedFrom !== null) {
-        next.blocks[next.blocks.indexOf(pushedFrom)] = pushedTo;
-        next.blocks.sort();
-    }
+    if (pushedFrom !== null) moveBlockIn(world, next, pushedFrom, pushedTo);
     // ⛓ ARROW TRAPS — LAST, on the stance AFTER the move (see `armedTrapAt`).
     if (world.trapLanes && armedTrapAt(world,
-        effectiveInventory(world, carried, next.player_pos, next.blocks, next.broken), nx, ny) !== null) {
+        effectiveInventory(world, carried, next.player_pos, next.blocks, next.broken, next.latched), nx, ny) !== null) {
         return null;
     }
     if (inventoryOverride === undefined) {
         const itemId = getItem(world, nx, ny);
         if (itemId) holdInInventory(next.inventory, itemId);
+    }
+    // ⛓ PULLS — after the move lands (a pickup there included): into a trap's disc from outside it, holding its gate,
+    // the player is reeled onto the trap's cell (`pullAfterMove`) and picks up what lies there.
+    if (world.pulls) {
+        const landed = { x: next.player_pos.x, y: next.player_pos.y };
+        const pulled = pullAfterMove(world, state.player_pos, next.player_pos,
+            effectiveInventory(world, inventoryOverride !== undefined ? inventoryOverride : next.inventory, next.player_pos, next.blocks, next.broken, next.latched),
+            clearanceOpts, state.pullArmed);
+        // ⛓ PULL PASSES: the move that would be reeled, across a crossing the producer names, is NOT reeled — the player
+        // stands in the cell and the trap is ARMED (a WAIT there, or the next step into its disc, is reeled).
+        if (pulled !== null && next.pullArmed !== undefined) {
+            const p = pullCatching(world, state.player_pos, landed, state.pullArmed);
+            if (pullPasses(p, state.player_pos, landed)) {
+                next.pullArmed = armedAfter(world, state.pullArmed, landed, posKey(p.x, p.y));
+                return next;
+            }
+        }
+        if (pulled !== null) {
+            next.player_pos.x = pulled.x;
+            next.player_pos.y = pulled.y;
+            const itemId = inventoryOverride === undefined ? getItem(world, pulled.x, pulled.y) : null;
+            if (itemId) holdInInventory(next.inventory, itemId);
+        }
+        // a reel sets the trap's `wait` (`LavaTrap.as:68`): it leaves the armed set; leaving a disc leaves it too
+        if (next.pullArmed !== undefined) next.pullArmed = armedAfter(world, state.pullArmed, next.player_pos, null, pulled === null ? null : posKey(pulled.x, pulled.y));
     }
     return next;
 }
@@ -1251,7 +2360,17 @@ function shutBecause(world, obstacleId, inv) {
     if (best.length === 0) return head;
     const phrases = best.map((token) => {
         const button = buttonHolding(world, token);
-        return button === null ? `needs ${token}` : `nothing on ${button}`;
+        // ⛓ LATCHING BUTTONS: a latch is pressed ONCE (this visit), or its event is carried (an earlier one).
+        const latch = button !== null ? world.buttonLib[button].latch : undefined;
+        if (latch) return `nothing has pressed ${button} (it latches${latch.event ? `; or carry ${latch.event}` : ''})`;
+        if (button !== null) return `nothing on ${button}`;
+        // ⛓ A pole's token (session tile-primitives-lightpoles): light it from a stance, or carry what lights it.
+        const pole = Object.values(world.obstacleLib ?? {}).find((e) => e?.activates === token && e.struck_from);
+        if (pole) {
+            const latch = ropeLatch(pole);
+            return `light ${pole.name ?? pole.id} (${Object.keys(pole.struck_from).join(' or ')} from a stance${latch ? `, or ${latch}` : ''})`;
+        }
+        return `needs ${token}`;
     });
     return `${head} — ${phrases.join(', ')}`;
 }
@@ -1267,9 +2386,27 @@ function shutBecause(world, obstacleId, inv) {
  * @returns {string|null} `null` iff `step` would return a state
  */
 export function whyBlocked(world, state, input, inventoryOverride, clearanceOpts) {
+    const why = whyRefused(world, state, input, inventoryOverride, clearanceOpts);
+    if (why !== null || !world.pulsers) return why;
+    // ⛓ PULSERS — `step`'s last guard: the stance after the step's own pulse.
+    const next = stepCore(world, state, input, inventoryOverride, clearanceOpts);
+    if (next === null) return null;
+    const p = settlePulses(world, next, inventoryOverride !== undefined ? inventoryOverride : next.inventory, clearanceOpts);
+    return p === null ? null
+        : `pulse of the pulser at (${p.x},${p.y}) reaches (${next.player_pos.x},${next.player_pos.y}) — its group (${p.token}) is active`;
+}
+
+/** `whyBlocked` before the pulse: every guard of `stepCore`, in its order. */
+function whyRefused(world, state, input, inventoryOverride, clearanceOpts) {
     if (!world || !state) return 'no world or state loaded';
-    // ⛓ S2a: a WAIT is always legal — the engine owns "a turn passes".
-    if (input === INPUT_WAIT) return null;
+    // ⛓ S2a: a WAIT is always legal — the engine owns "a turn passes" — but where two ARMED traps' discs hold the cell
+    // (⛓ PULL PASSES: which reels first is not settled).
+    if (input === INPUT_WAIT) {
+        const takers = armedWaitTakers(world, state, inventoryOverride, clearanceOpts);
+        return takers.length > 1
+            ? `waiting at (${state.player_pos.x},${state.player_pos.y}) inside the discs of armed traps ${takers.map((p) => `(${p.x},${p.y})`).join(' and ')} — which reels first is not settled`
+            : null;
+    }
     const isTurn = typeof input === 'string' && input.startsWith(TURN_PREFIX);
     const isUse = typeof input === 'string' && input.startsWith(USE_PREFIX);
     if ((isTurn || isUse) && state.facing === undefined) {
@@ -1283,10 +2420,21 @@ export function whyBlocked(world, state, input, inventoryOverride, clearanceOpts
         const actionId = input.slice(USE_PREFIX.length);
         const entry = world.actionLib?.[actionId];
         if (!entry) return `no action '${actionId}' in this world's action_lib`;
-        if (entry.item) {
+        if (actionItems(entry).length > 0) {
             const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-            const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
-            if (!inv.has(entry.item)) return `use ${actionId} needs ${entry.item}`;
+            const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
+            if (!actionUsable(entry, inv)) return `use ${actionId} needs ${actionItems(entry).join(' + ')}`;
+        }
+        if (world.blockLib && world.trapLanes) {
+            const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
+            const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
+            let blocks = state.blocks;
+            for (const p of strikePushes(world, state, actionId, inv, clearanceOpts)) blocks = blocksAfterPush(world, blocks, p.from, p.to);
+            if (blocks !== state.blocks) {
+                const trap = armedTrapAt(world, effectiveInventory(world, carried, state.player_pos, blocks, state.broken, state.latched),
+                    state.player_pos.x, state.player_pos.y);
+                if (trap !== null) return armedBecause(world, trap);
+            }
         }
         // ⚖ "Use at air" is legal — a swing that hits nothing still passes a turn.
         return null;
@@ -1297,33 +2445,48 @@ export function whyBlocked(world, state, input, inventoryOverride, clearanceOpts
     const ny = state.player_pos.y + delta.dy;
     if (nx < 0 || nx >= world.width || ny < 0 || ny >= world.height) return 'off the grid';
     if (!isFloor(world, nx, ny)) return `wall at (${nx},${ny})`;
+    if (pullMoveContested(world, state.player_pos, { x: nx, y: ny }, state.pullArmed)) {
+        return `moving into (${nx},${ny}) armed, two traps take the step — which reels first is not settled`;
+    }
     const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
-    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken);
+    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
     const obstacleId = shutObstacleAt(world, state, nx, ny, inv, clearanceOpts);
     if (obstacleId !== null) {
         return shutBecause(world, obstacleId, inv);
     }
+    const entry = world.entryGates ? shutEntryAt(world, nx, ny, input, inv, clearanceOpts) : undefined;
+    if (entry === null) return `no entry into (${nx},${ny}) moving ${input}`;
+    if (entry !== undefined) return `entry into (${nx},${ny}) moving ${input} is shut — ${shutBecause(world, entry, inv)}`;
     if (state.blocks !== undefined && state.blocks.includes(posKey(nx, ny))) {
+        const kind = blockEntryAt(world, state, posKey(nx, ny));
+        if (!kind?.walk) {
+            const name = blockKindAt(world, state, posKey(nx, ny));
+            const how = kind?.struckBy.length ? `a strike moves it (${kind.struckBy.join(' or ')})`
+                : kind?.wake ? `nothing moves it until ${kind.wake.struckBy.join(' or ')} wakes it into ${kind.wake.becomes}`
+                    : kind?.pulsed ? 'only a pulse moves it' : 'nothing moves it';
+            return `block at (${nx},${ny}) (${name}) is not walk-pushed — ${how}`;
+        }
         const bx = nx + delta.dx;
         const by = ny + delta.dy;
         const cannot = `block at (${nx},${ny}) cannot move`;
         if (bx < 0 || bx >= world.width || by < 0 || by >= world.height) {
             return `${cannot}: beyond is off the grid`;
         }
-        if (!isFloor(world, bx, by)) return `${cannot}: beyond is a wall`;
+        if (!blockGround(world, bx, by)) return `${cannot}: beyond is a wall`;
         if (state.blocks.includes(posKey(bx, by))) return `${cannot}: beyond is a block`;
-        const beyond = shutObstacleAt(world, state, bx, by, inv, clearanceOpts);
+        const beyond = sinksBlock(world, bx, by) ? null : shutObstacleAt(world, state, bx, by, inv, clearanceOpts);
         if (beyond !== null) {
             return `${cannot}: ${shutBecause(world, beyond, inv)}`;
         }
+        if (hasEntryGate(world, bx, by, input)) return `${cannot}: (${bx},${by}) is gated moving ${input}, which a block never crosses`;
     }
     if (world.trapLanes) {
         // `step`'s last guard, on the stance after the move (a push moves the block too).
         let blocks = state.blocks;
         if (blocks !== undefined && blocks.includes(posKey(nx, ny))) {
-            blocks = blocks.map((k) => (k === posKey(nx, ny) ? posKey(nx + delta.dx, ny + delta.dy) : k));
+            blocks = blocksAfterPush(world, blocks, posKey(nx, ny), posKey(nx + delta.dx, ny + delta.dy));
         }
-        const after = effectiveInventory(world, carried, { x: nx, y: ny }, blocks, state.broken);
+        const after = effectiveInventory(world, carried, { x: nx, y: ny }, blocks, state.broken, state.latched);
         const trap = armedTrapAt(world, after, nx, ny);
         if (trap !== null) return armedBecause(world, trap);
     }
@@ -1488,12 +2651,18 @@ export function mazeVisitedKey(state) {
     const base = state.inventory.size === 0
         ? `${state.player_pos.x},${state.player_pos.y}|`
         : `${state.player_pos.x},${state.player_pos.y}|${inventoryKeyPart(state.inventory)}`;
-    const withBlocks = state.blocks === undefined ? base : `${base}|${state.blocks.join(';')}`;
+    const placed = state.blocks === undefined ? base : `${base}|${state.blocks.join(';')}`;
+    // ⛓ BLOCK KINDS append `|k<kind;…>` (in `blocks` order) ONLY on a `block_lib` world's state.
+    const withBlocks = state.blockKinds === undefined ? placed : `${placed}|k${state.blocks.map((k) => state.blockKinds[k]).join(';')}`;
     // ⛓ ITEM ACTIONS append `|f<dir>|<broken>` ONLY when the state has a facing,
     // so a key on any world without an `action_lib` is unchanged, byte for byte.
-    return state.facing === undefined
+    const withActions = state.facing === undefined
         ? withBlocks
         : `${withBlocks}|f${state.facing}|${state.broken.join(';')}`;
+    // ⛓ LATCHING BUTTONS append `|l<latched>` ONLY on a world that places one (`state.latched`).
+    const withLatches = state.latched === undefined ? withActions : `${withActions}|l${state.latched.join(';')}`;
+    // ⛓ PULL PASSES append `|a<armed>` ONLY on a world with passes (`state.pullArmed`).
+    return state.pullArmed === undefined ? withLatches : `${withLatches}|a${state.pullArmed.join(';')}`;
 }
 
 export const bfsSolver = makeBfsSolver({
@@ -1519,6 +2688,10 @@ function ghostStep(world, state, input) {
     const nx = state.player_pos.x + delta.dx;
     const ny = state.player_pos.y + delta.dy;
     if (!isFloor(world, nx, ny)) return null;
+    // ⛓ CONTENT SETS PASS-3 — an entry gate with `gate: null` is GEOMETRY ("no entry that way at all"), exactly as a
+    //   wall is: refused here, as `step` refuses it (`shutEntryAt`). A gated entry (an id) is a clearance, which this
+    //   walk is transparent to, as it is to an obstacle; `entryGateCrossed` annotates it.
+    if (entryRefused(world, nx, ny, input)) return null;
     const next = cloneState(state);
     next.player_pos.x = nx;
     next.player_pos.y = ny;
@@ -1539,17 +2712,42 @@ function ghostStep(world, state, input) {
 function obstaclesAlongPath(world, startState, plan) {
     const seen = [];
     const seenSet = new Set();
+    const note = (id) => {
+        if (id && !seenSet.has(id)) {
+            seen.push(id);
+            seenSet.add(id);
+        }
+    };
     let s = startState;
     for (const input of plan) {
         s = ghostStep(world, s, input);
         if (!s) break;
-        const obstacleId = getObstacle(world, s.player_pos.x, s.player_pos.y);
-        if (obstacleId && !seenSet.has(obstacleId)) {
-            seen.push(obstacleId);
-            seenSet.add(obstacleId);
-        }
+        // ⛓ PASS-3 — the gate on ENTERING the cell this way, then the cell's own obstacle (the order a walk meets them).
+        note(entryGateCrossed(world, s.player_pos.x, s.player_pos.y, input));
+        note(getObstacle(world, s.player_pos.x, s.player_pos.y));
     }
     return seen;
+}
+
+/**
+ * ⛓ CONTENT SETS PASS-3 — **THE EXTRACTOR READS ENTRY GATES** (content-sets-passability-design § 1.3: on a plain world
+ * the extractor reported a `null`-gated exit reachable with no rule while `step` refused the walk). `entryRefused`:
+ * entering (x, y) moving `dir` has an entry gate of `null` (no entry that way). `entryGateCrossed`: the gate id that
+ * move must clear, or null. A world without `entry_gates` answers false / null everywhere, so its extraction is
+ * byte-identical.
+ */
+function entryRefused(world, x, y, dir) {
+    const key = `${x},${y},${dir}`;
+    return world.entryGates?.has(key) === true && world.entryGates.get(key) === null;
+}
+
+function entryGateCrossed(world, x, y, dir) {
+    return world.entryGates?.get(`${x},${y},${dir}`) ?? null;
+}
+
+/** The direction of the one-cell move from `a` to `b` (adjacent cells), as an input. */
+function stepDir(a, b) {
+    return Object.keys(DELTAS).find((d) => a.x + DELTAS[d].dx === b.x && a.y + DELTAS[d].dy === b.y) ?? null;
 }
 
 /**
@@ -1629,7 +2827,9 @@ const routeSetOrder = (a, b) => popcount(a) - popcount(b) || (a < b ? -1 : a > b
 
 function minimalObstacleSets(world) {
     const start = createState(world).player_pos;
-    const ids = [...new Set(world.obstacles.values())];
+    // ⛓ PASS-3 — the entry gates' ids join the axis AFTER the cell obstacles', so a world without entry gates keeps
+    //   every bit (and so every mask, and every ordering by mask) it had.
+    const ids = [...new Set([...world.obstacles.values(), ...[...(world.entryGates?.values() ?? [])].filter((g) => g !== null)])];
     const bit = new Map(ids.map((id, i) => [id, 1n << BigInt(i)]));
     const key = (x, y) => `${x},${y}`;
     const labels = new Map([[key(start.x, start.y), [0n]]]);
@@ -1660,8 +2860,10 @@ function minimalObstacleSets(world) {
             const nx = x + DELTAS[input].dx;
             const ny = y + DELTAS[input].dy;
             if (!isFloor(world, nx, ny)) continue;
+            if (entryRefused(world, nx, ny, input)) continue;
             const id = getObstacle(world, nx, ny);
-            const next = id ? mask | bit.get(id) : mask;
+            const gate = entryGateCrossed(world, nx, ny, input);
+            const next = (id ? bit.get(id) : 0n) | (gate ? bit.get(gate) : 0n) | mask;
             if (!keep(key(nx, ny), next)) continue;
             const label = `${key(nx, ny)}|${next}`;
             if (!parent.has(label)) parent.set(label, `${key(x, y)}|${mask}`);
@@ -1674,10 +2876,17 @@ function minimalObstacleSets(world) {
     /** The obstacles the route that kept `mask` at `position` crosses, in encounter order. */
     const routeObstacles = (position, mask) => {
         const cells = [];
-        for (let at = `${key(position.x, position.y)}|${mask}`; parent.has(at); at = parent.get(at)) cells.push(at.split('|')[0]);
+        let at = `${key(position.x, position.y)}|${mask}`;
+        for (; parent.has(at); at = parent.get(at)) cells.push(at.split('|')[0]);
+        cells.push(at.split('|')[0]); // the route's start, so its first step has a direction (⛓ PASS-3)
         const seen = [];
-        for (const cell of cells.reverse()) {
-            const id = world.obstacles.get(cell);
+        const xy = (cell) => { const [x, y] = cell.split(',').map(Number); return { x, y }; };
+        const ordered = cells.reverse();
+        for (let i = 1; i < ordered.length; i++) {
+            const to = xy(ordered[i]);
+            const gate = world.entryGates ? entryGateCrossed(world, to.x, to.y, stepDir(xy(ordered[i - 1]), to)) : null;
+            if (gate && !seen.includes(gate)) seen.push(gate);
+            const id = world.obstacles.get(ordered[i]);
             if (id && !seen.includes(id)) seen.push(id);
         }
         return seen;
@@ -1776,13 +2985,21 @@ function blockWorldAccessRules(world) {
     for (const id of new Set(world.obstacles.values())) {
         const entry = lib[id];
         if (!entry) continue;
+        if (entry.opened_by) axis.add(entry.opened_by);
         if ((entry.clear_set_type ?? 'combo_list') === 'rule') clearRuleItems(entry.clear_rule, id, axis);
         else for (const combo of entry.clear_set ?? []) for (const item of combo) axis.add(item);
         for (const actionId of entry.struck_by ?? []) {
-            const item = world.actionLib?.[actionId]?.item;
-            if (item) axis.add(item);
+            for (const item of actionItems(world.actionLib?.[actionId])) axis.add(item);
         }
     }
+    // ⛓ BLOCK KINDS: the items of the actions that move or wake the world's blocks.
+    if (world.blocks?.size > 0) {
+        for (const actionId of blockActionIds(world)) {
+            for (const item of actionItems(world.actionLib?.[actionId])) axis.add(item);
+        }
+    }
+    // ⛓ LATCHING BUTTONS: a latch's event, carried, holds its token down from the start (an earlier visit's press).
+    for (const { entry } of latchCells(world)) if (entry.latch.event) axis.add(entry.latch.event);
     const inputs = worldInputs(world);
     const items = [...axis].filter((i) => !held.has(i)).sort();
     if (items.length > BLOCK_WORLD_MAX_ITEMS) {
@@ -2144,6 +3361,7 @@ export function floorReachableSet(world) {
             const nx = p.x + d.dx;
             const ny = p.y + d.dy;
             if (!isFloor(world, nx, ny)) continue;
+            if (entryRefused(world, nx, ny, input)) continue; // ⛓ PASS-3: ghostStep's semantics, which this promises
             const k = posKey(nx, ny);
             if (visited.has(k)) continue;
             visited.add(k);

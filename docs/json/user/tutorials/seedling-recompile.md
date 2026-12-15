@@ -1,6 +1,6 @@
 # Seedling: recompile the original game in your browser
 
-*Seedling* is a Flash game. Flash is gone from browsers, so this project **recompiles** the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app uses are prebuilt (see the [seedling-wasm README](https://github.com/PeerInfinity/seedling-wasm#readme)); this tutorial does the recompile itself, in the browser, with the same SWFRecomp commit that built them.
+*Seedling* is a Flash game. Flash is gone from browsers, so this project **recompiles** the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app uses are prebuilt (see the [seedling-wasm README](https://github.com/PeerInfinity/seedling-wasm#readme)); this tutorial does the recompile itself, in the browser, with SWFRecomp's in-browser recompiler, whose release names the SWFRecomp commit it was built from.
 
 It starts with a **small** SWF, a one-frame test that draws four shapes and prints what it drew, so the whole pipeline takes about half a minute. Seedling itself is the optional last step: the same buttons, but minutes rather than seconds.
 

@@ -65,9 +65,13 @@
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
-import { captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
-import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
+import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
+import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
+import { reseatThings } from './mazeThings.js';
+import { ONE_WAY_PASS, TILE_KINDS_FIELD, deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
 /** ⛓ The three deps the capture path takes — the maze's own, in one place. */
 const CAPTURE_DEPS = Object.freeze({
@@ -75,6 +79,18 @@ const CAPTURE_DEPS = Object.freeze({
     extract: extractPathsAndObstacles,
     substrate: 'maze',
 });
+
+/**
+ * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ js-35 Q1, 2026-12-07) — **THE TRIPLE A CALLER THAT NAMES NONE GETS.** A room
+ * with INTERIOR exits (today exactly the 126 Seedling-derived rooms) opens through the lab's triple
+ * (`mazeLabCapture.LAB_CAPTURE_DEPS`), which keeps its level-world fields, so the lab DRAWS them on every surface (the
+ * hub's Edit ▸ and the pipeline's included) and the 3 counted rooms open VIEW-ONLY rather than being refused here; their
+ * `save()` still derives and still refuses them by the engine's sentence. ⛔ Every other room keeps `CAPTURE_DEPS`,
+ * byte for byte (js-32's "the hub's round trip is unmoved", narrowed to its subject). A caller that names a triple
+ * (the Maze Room panel's door) gets that one.
+ */
+const depsFor = (payload, captureDeps) => captureDeps
+    ?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);
 
 /**
  * ⛓ The exit fields GEOMETRY owns — the tile the exit sits on and which wall it
@@ -123,12 +139,16 @@ const obstacleLibOf = (payload) => (payload?.obstacleLib
  * `carried_rules: null` contract all come from the ONE writer of a payload
  * from a world, and a second assembly would drift the day capture's does.
  */
-function open({ regionId, payload }) {
-    const world = deserializeMazeWorld(payload);
+function open({ regionId, payload, mapDocument = null }, { captureDeps = null } = {}) {
+    // ⛓ CONTENT SETS TILE-3 — with its placed tile kinds, so the room the lab opens shows (and can edit) them.
+    const world = deserializeMazeWorldWithKinds(payload);
+    // ⛓ lab-maze-refused-rooms-fix (⚖ js-32 2026-12-04) — `captureDeps` is the CALLER's: the Maze Room panel's door
+    //   passes the lab's (`mazeLabCapture.LAB_CAPTURE_DEPS`); the hub passes nothing and keeps today's triple, so the
+    //   APWorld editor still refuses a room the engine refuses, with the engine's sentence.
     const entry = captureTileGridLibraryEntry(
         { region_id: regionId, playable_payload: world },
         { entry_id: regionId, name: regionId },
-        CAPTURE_DEPS,
+        depsFor(payload, captureDeps),
     );
     const library = stampLibraryIdentity({
         schema_version: 1,
@@ -141,7 +161,7 @@ function open({ regionId, payload }) {
     return {
         // ⛓ Spread into `roomEditor.open()` beside `onSave` — `labRoomEditor`'s
         //   own two words for "this document, that room".
-        session: { record: library, room: 0 },
+        session: { record: library, room: 0, ...originalBeside(entry, regionId, payload, mapDocument) },
         /**
          * ⛓⛓ **WHAT THE SAVE WOULD CARRY FOR A SESSION NOBODY TOUCHED** — the
          * hub's BASELINE (`apworldEditor/regionRoundTrip.js`). The maze SET
@@ -158,21 +178,115 @@ function open({ regionId, payload }) {
 }
 
 /**
+ * ⛓⛓ F2 lab-maze-derived-view-copy — **A VIEW-ONLY ROOM'S ORIGINAL TRAVELS BESIDE ITS DOCUMENT** (⚖ Robert Q2 "New Lab
+ * set, say where", 2026-12-07; ⚖ js-35 (a)–(f)). The lab can copy a derived room only from the room ITSELF (D13-4), and
+ * the document it is handed holds the lab's capture. So for a view-only room — and only for one — the session carries
+ * `original` (`labProtocol`'s optional `load.original`): `{region_id, playable_payload, map_document?}`. Every host that
+ * spreads the session into the lab door (the APWorld editor's Edit ▸, the pipeline's room edit, the Maze Room panel's
+ * door) sends it; the page never files it. Every other room: no key at all, so its load is byte-identical. The payload
+ * is a deep copy, never the document's own object.
+ * `map_document` is the map the host's rules declare (`ctx.mapDocument`), when it names one.
+ */
+function originalBeside(entry, regionId, payload, mapDocument) {
+    if (viewOnlyKindOf(entry) === null) return {};
+    return {
+        original: {
+            region_id: regionId,
+            // ⛔ A DEEP COPY (⚖ js-35 (1)): `payload` is the host document's OWN object, and a same-window path (an
+            //   in-process panel, a test stub) would otherwise let the lab hold — and could let it write — the document
+            playable_payload: structuredClone(payload),
+            ...(typeof mapDocument === 'string' && mapDocument !== '' ? { map_document: mapDocument } : {}),
+        },
+    };
+}
+
+/**
+ * ⛓ F2 lab-maze-derived-view-copy (§ 5.4 #4, ⚖ Robert Q1 2026-12-07) — why the room is view-only, in the words of
+ * `mazeDerivedCopy.viewOnlySentence`: F1's "until F2" clause is gone, and a room that names no Seedling level keeps an
+ * interior-exit wording.
+ */
+function viewOnlyWhy(payload) {
+    if (Number.isInteger(payload?.level)) {
+        return `is derived from Seedling level ${payload.level}: the lab opens it VIEW-ONLY (edit the level in the `
+            + `Seedling editor, or press '${COPY_PRESS}')`;
+    }
+    return 'has interior exits (teleporters / doors / seams) and names no Seedling level: the lab opens it VIEW-ONLY';
+}
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits — **A VIEW-ONLY ROOM SAVES AS ITSELF** (⚖ design-13 STOP B, condition b1).
+ *
+ * A room with interior exits (teleporters / doors / seams: today the 126 Seedling-derived rooms) opens VIEW-ONLY
+ * (`mazeSetAdapter.viewOnlyRefusal`); F2's "Make an editable copy" files a NEW Lab set and never reaches this save. Before
+ * F2 its capture DROPPED fields the room carries (`shared_world`, `entry_gates`,
+ * `traps`, `buttons`, `blocks`, `block_sinks`, `level`, …), so re-serialising the capture is not the room. ⇒ The save of
+ * an untouched close is the ORIGINAL payload, verbatim (a copy); a save whose entry is not one of the room's own
+ * capture (under the opener's triple, `ctx.captureDeps`) carries an edit, and is REFUSED by name. Every other room: `null`,
+ * and the save is today's, byte for byte.
+ * @returns {null|{payload: object, world: object}}
+ */
+function viewOnlySave(saved, { regionId, payload, captureDeps = null }) {
+    if (interiorExitCount(payload?.exits) === 0) return null;
+    const entry = saved?.library?.entries?.[0];
+    const bytes = (o) => JSON.stringify(o);
+    // ⛓ the capture the OPENER used, resolved exactly as `open` resolved it (`depsFor`): the caller's triple when it
+    //   names one (the Maze Room panel's door passes the lab's), else — F2 — the lab's for a room with interior exits
+    //   (every view-only room reaches here with them) and the hub's own `CAPTURE_DEPS` for every other room.
+    let own;
+    try {
+        own = bytes(open({ regionId, payload }, { captureDeps: depsFor(payload, captureDeps) }).session.record.entries[0])
+            === bytes(entry);
+    } catch (e) {
+        // ⛔ the room's own capture refuses it (a counted room under the hub's triple): say THAT, by its sentence —
+        //   never "carries an edit", which the save may not
+        throw new Error(`mazeRegionRoundTrip: "${regionId}" ${viewOnlyWhy(payload)}, and its save cannot be shown to `
+            + `be unedited because the room's own capture refuses it — ${e.message} — so it is REFUSED; nothing was changed.`);
+    }
+    if (!own) {
+        throw new Error(`mazeRegionRoundTrip: "${regionId}" ${viewOnlyWhy(payload)}. The save carries an edit, so it `
+            + 'is REFUSED; nothing was changed.');
+    }
+    const kept = JSON.parse(bytes(payload));
+    return { payload: kept, world: deserializeMazeWorldWithKinds(kept) };
+}
+
+/**
  * ⛓⛓ **THE SAVE.** `saved` is the SET arm's own record — `{library, overlay}`
  * — and room 0's payload is what the reader edited. The overlay is IGNORED and
  * that is deliberate: an overlay is the LIBRARY's own inter-room wiring, and
  * this document's wiring is the rules.json's exits, which this door may not
  * move (only `access_rule` travels).
  */
-function save(saved, { regionId, payload }) {
+function savePayload(saved, { regionId, payload, captureDeps }) {
     const edited = saved?.library?.entries?.[0]?.payload;
     if (!edited || typeof edited !== 'object' || Array.isArray(edited)) {
         throw new Error('mazeRegionRoundTrip: the maze lab\'s save carried no room payload '
             + `(\`library.entries[0].payload\`) for "${regionId}" — got `
             + `${JSON.stringify(saved && Object.keys(saved))}.`);
     }
-    const next = restamp(edited, payload);
-    const world = deserializeMazeWorld(next);
+    const kept = viewOnlySave(saved, { regionId, payload, ...(captureDeps ? { captureDeps } : {}) });
+    if (kept) return kept;
+    // ⛓ CONTENT SETS S2 — the region's `things` (not a tile, so the lab never sees them): `restamp` carries the
+    //   document's back, and `reseatThings` keeps each on its cell while that is still free floor, moving one the
+    //   edit covered by the hash rule (none where no cell is free). A re-derive (an unedited save) moves nothing.
+    refuseTileKindOnThing(edited, payload, regionId);
+    const next = reseatThings(restamp(edited, payload), regionId);
+    // ⛓ CONTENT SETS PASS-2 — the save carries the placed kinds' baked copies, and a needs kind's derived gate is
+    //   checked by name here (`mazeTileKinds.withTileKinds`: on its cell, a rule obstacle, the concept's rule) before
+    //   anything is derived from the payload. The kinds themselves change nothing the extractor reads.
+    const world = deserializeMazeWorldWithKinds(next);
+    return { payload: next, world };
+}
+
+/**
+ * ⛓⛓ **THE SAVE** = `savePayload` + the derivation, unchanged (lab-maze-refused-rooms-fix split the payload half out,
+ * ⚖ js-32 2026-12-04: same bytes for every caller). The Maze Room panel's door calls `savePayload` alone ONLY for a room
+ * whose access the block-world search cannot count (`mazeLabCapture.countedRequirements`): the door drops `exits` /
+ * `locations` anyway, and the payload half derives nothing, so nothing stale can ride along.
+ */
+function save(saved, ctx) {
+    const { regionId } = ctx;
+    const { payload: next, world } = savePayload(saved, ctx);
     const extracted = extractPathsAndObstacles(world, { regionId });
     const compiled = compileRegion(extracted, { obstacleLib: obstacleLibOf(next) });
     /**
@@ -233,8 +347,50 @@ function restamp(edited, original) {
     //   committed maze payloads: `fogEnabled` is the only one — but the rule is
     //   written as "whatever the original had and the round trip does not", so
     //   a serializer that stops emitting a second field cannot lose it silently.
-    for (const [k, v] of Object.entries(original ?? {})) if (!(k in next)) next[k] = v;
+    // ⛓ CONTENT SETS TILE-3 — EXCEPT the placed tile kinds: the LAB owns them (it shows and edits them), so an edit
+    //   that removed the last one saves a payload with no `tileKinds`, and copying the document's back would undo it.
+    const gatesMerged = ownsGates(original, edited);
+    for (const [k, v] of Object.entries(original ?? {})) {
+        if (!(k in next) && k !== TILE_KINDS_FIELD && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
+    }
+    // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The lab's library capture (`serializeMazeWorld`) keeps a world's
+    //   `entry_gates` only when a placed one-way kind owns some, so the edit carries exactly ITS kinds' gates and none
+    //   of the document's own (the world's direction physics, e.g. a Seedling level's). The save is the document's
+    //   gates minus those its one-way kinds owned (the edit decides those), then the edit's. A world where no one-way
+    //   kind is involved on either side takes the old rule above, byte for byte.
+    if (gatesMerged) {
+        const theirs = (original?.[ENTRY_GATES] ?? []).filter((g) => !oneWayCells(original).has(tileKey(g)));
+        const mine = edited[ENTRY_GATES] ?? [];
+        const slot = (g) => `${g.x},${g.y},${g.dir}`;
+        const mineSlots = new Set(mine.map(slot));
+        const merged = [...theirs.filter((g) => !mineSlots.has(slot(g))), ...mine];
+        delete next[ENTRY_GATES];
+        if (merged.length) next[ENTRY_GATES] = merged;
+    }
     return next;
+}
+
+const ENTRY_GATES = 'entry_gates';
+/** ⛓ PASS-3 — the cells of a payload's placed one-way kinds. */
+const oneWayCells = (payload) => new Set((payload?.[TILE_KINDS_FIELD] ?? []).filter((k) => k.pass === ONE_WAY_PASS).map(tileKey));
+/** ⛓ PASS-3 — is a placed one-way kind involved on either side of the save? */
+const ownsGates = (original, edited) => oneWayCells(original).size > 0 || oneWayCells(edited).size > 0;
+
+/**
+ * ⛓ CONTENT SETS TILE-3 — **A PLACED KIND MAY NOT COVER A THING.** The lab never sees the region's `things` (they come
+ * back from the document), so it cannot refuse a press onto a thing's cell; the save does, by name, rather than
+ * `reseatThings` silently moving the thing off the kind.
+ */
+function refuseTileKindOnThing(edited, original, regionId) {
+    const things = new Map((original?.things ?? []).map((t) => [tileKey(t), t]));
+    for (const k of edited?.[TILE_KINDS_FIELD] ?? []) {
+        const t = things.get(tileKey(k));
+        if (t) {
+            throw new Error(`mazeRegionRoundTrip: "${regionId}" places the tile kind "${k.kind}" on (${k.x},${k.y}), `
+                + `where the region's thing "${t.name ?? t.id}" stands: a tile kind goes on an empty floor cell. `
+                + 'Place it elsewhere.');
+        }
+    }
 }
 
 /**
@@ -264,6 +420,6 @@ function restampItems(edited, original, itemsByTile) {
 }
 
 /** ⛓ The declaration the registry entry carries. ⛔ DATA, like `roomEditor`. */
-export const mazeRegionRoundTrip = Object.freeze({ open, save });
+export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload });
 
 export default mazeRegionRoundTrip;

@@ -47,6 +47,8 @@
  *     ├─> receivedItemsForProcessing (array)
  *     ├─> inventory (object) - JSON export format
  *     ├─> checkedLocations (array) - JSON export format
+ *     ├─> startingItemsFromServer (bool) - re-add only ID-less starting items on a reset
+ *     ├─> rederiveIdlessLocations (bool) - a reset that keeps checkedLocations re-derives events
  *
  *   Processing:
  *     ├─> Reset or preserve inventory based on resetInventory flag
@@ -73,6 +75,7 @@
 import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLogicRegistry.js';
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
+import { autoCollectsEvent } from './eventKinds.js';
 
 // Module-level helper for logging
 /**
@@ -83,6 +86,42 @@ import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitu
  */
 export function slotGameName(sm) {
   return sm.rules?.world?.[sm.playerId]?.game;
+}
+
+/**
+ * The loaded slot's item name groups as `{groupName: [itemName, ...]}`, the
+ * shape Python's `world.item_name_groups` has. `item_groups[p]` (sm.groupData)
+ * is only the list of group NAMES — spreading it gave `{0: name, 1: name}` —
+ * so membership is read from each item's `groups`.
+ */
+export function itemNameGroupsOf(sm) {
+  const groups = {};
+  for (const [itemName, info] of Object.entries(sm.itemData || {})) {
+    if (!Array.isArray(info?.groups)) continue;
+    for (const g of info.groups) (groups[g] ||= []).push(itemName);
+  }
+  return groups;
+}
+
+/**
+ * The staticData the self-snapshot's `hasItem`/`countItem` hand a game's
+ * `has`/`count` helper. It carries `world` (keyed by player id), so a helper
+ * that reads the loaded player's options (SoE's P_ALLOW_OOB /
+ * P_ALLOW_SEQUENCE_BREAKS read `world[p].options`) sees them; without it those
+ * read false (sdc-player1-tidy-3).
+ */
+function helperStaticData(sm) {
+  // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
+  return {
+    progressionMapping: sm.progressionMapping,
+    // Also include snake_case with player key for generic helpers
+    progression_mapping: { [sm.playerId]: sm.progressionMapping },
+    items: sm.itemData,
+    game_info: sm.gameInfo,
+    settings: sm.settings,
+    world: sm.rules?.world,
+    playerId: sm.playerId
+  };
 }
 
 function log(level, message, ...data) {
@@ -290,16 +329,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
             player: { id: sm.playerId, slot: sm.playerId },
             prog_items: sm.prog_items  // Include prog_items for state counter games
           };
-          // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
-          const staticData = {
-            progressionMapping: sm.progressionMapping,
-            // Also include snake_case with player key for generic helpers
-            progression_mapping: { [sm.playerId]: sm.progressionMapping },
-            items: sm.itemData,
-            game_info: sm.gameInfo,
-            settings: sm.settings,
-            playerId: sm.playerId
-          };
+          const staticData = helperStaticData(sm);
           return sm.helperFunctions.has(snapshot, staticData, itemName);
         } catch (e) {
           // Fallback to direct inventory check if helper fails
@@ -321,16 +351,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
             player: { id: sm.playerId, slot: sm.playerId },
             prog_items: sm.prog_items  // Include prog_items for state counter games
           };
-          // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
-          const staticData = {
-            progressionMapping: sm.progressionMapping,
-            // Also include snake_case with player key for generic helpers
-            progression_mapping: { [sm.playerId]: sm.progressionMapping },
-            items: sm.itemData,
-            game_info: sm.gameInfo,
-            settings: sm.settings,
-            playerId: sm.playerId
-          };
+          const staticData = helperStaticData(sm);
 
           return sm.helperFunctions.count(snapshot, staticData, itemName);
         } catch (e) {
@@ -389,7 +410,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       if (rawValue === undefined && settingName === 'item_name_groups') {
         const gameInfo = sm.gameInfo?.[playerIdKey] || sm.gameInfo || {};
         rawValue = {
-          ...(sm.groupData || {}),
+          ...itemNameGroupsOf(sm),
           ...(gameInfo.relic_groups || {})
         };
       }
@@ -484,7 +505,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
         // - sm.itemGroups for standard item groups
         // - gameInfo.relic_groups for AHIT relic combos
         const itemNameGroups = {
-          ...(sm.itemGroups?.[playerIdKey] || sm.itemGroups || {}),
+          ...itemNameGroupsOf(sm),
           ...(gameInfo.relic_groups || {})
         };
 
@@ -960,9 +981,15 @@ export function getStaticGameData(sm) {
     // "Multiworld"); the slot's game is `world[playerId].game` (rules F4).
     game_name: sm.rules?.game_name,
     game_directory: sm.rules?.game_directory,
+    // The seed the rules were exported from; null for a SEEDLESS document
+    // (no `seed_name`). The client compares it with RoomInfo.seed_name.
+    seed_name: sm.rules?.seed_name ?? null,
     // ⛓ rules F2: `flash_panel` is per player (`{"<p>": block}`); the panel
     // gets the LOADED slot's block, never another slot's.
     flash_panel: sm.rules?.flash_panel?.[sm.playerId],
+    // ENTRANCE RANDOMIZATION E2: the LOADED slot's block (null: not shuffled);
+    // each exit's own `er` rides on `exits`.
+    entrance_randomization: sm.entranceRandomization ?? null,
     playerId: sm.playerId, // String player ID
     // Every player named by the rules file, not just the loaded one — UI that
     // labels a player (cost debugger status, spoiler checklist) already reads
@@ -1066,9 +1093,17 @@ export function applyRuntimeState(sm, payload) {
     // In canonical format, itemData and groupData are accessed from StateManager instance directly
     // No need to assign them to inventory object
 
-    // Re-add starting items (precollected items like keycards in SMZ3 when Keysanity is off)
-    // These should always be present after a reset, just like at initial load
-    const startingItems = sm.rules?.starting_items?.[sm.playerId] || [];
+    // Re-add starting items (the rules.json precollected items)
+    // These should always be present after a reset, just like at initial load.
+    // ⚖ The plain rule (server-data arc, 2026-10-30): when the inventory comes from a server,
+    // an ID-bearing starting item arrives in ReceivedItems (location -2), so only the ID-less
+    // ones (events, which the server never sends) come from the LOADED rules' starting_items
+    // (a preset, a procgen rules.json, or rules built from server data). Offline callers
+    // don't pass the flag and keep every starting item.
+    let startingItems = sm.rules?.starting_items?.[sm.playerId] || [];
+    if (payload.startingItemsFromServer) {
+      startingItems = startingItems.filter((itemName) => sm.itemData?.[itemName]?.id == null);
+    }
     if (startingItems.length > 0) {
       sm._logDebug(
         `[StateManager applyRuntimeState] Re-adding ${startingItems.length} starting items for player ${sm.playerId}`
@@ -1088,6 +1123,27 @@ export function applyRuntimeState(sm, payload) {
     sm._logDebug(
       '[StateManager applyRuntimeState] Preserving existing inventory (incremental update).'
     );
+  }
+
+  // 2b. A full reset that keeps checkedLocations (ReceivedItems index 0, /sync) has just dropped
+  // every item an ID-less location gave. Un-check the ones the reachability pass collects, so it
+  // collects them again; re-add the ones it never collects (a `game_state` event: the game set it).
+  if (isFullReset && payload.rederiveIdlessLocations && sm.checkedLocations) {
+    for (const locMap of [sm.eventLocations, sm.localItemLocations]) {
+      for (const loc of locMap?.values() || []) {
+        if (!sm.checkedLocations.has(loc.name)) continue;
+        // One predicate for both maps (sdc-alttp-vanilla-goal): a local item location marked `event_kind: 'goal'`
+        // is never collected on reach, so un-checking it here would lose a goal the player already checked.
+        if (autoCollectsEvent(loc)) {
+          sm.checkedLocations.delete(loc.name);
+        } else if (loc.item?.name) {
+          sm._addItemToInventory(loc.item.name, 1);
+          if (sm.gameStateModule && typeof sm.logicModule?.processEventItem === 'function') {
+            sm.gameStateModule = sm.logicModule.processEventItem(sm.gameStateModule, loc.item.name) || sm.gameStateModule;
+          }
+        }
+      }
+    }
   }
 
   // 3. Clear pathfinding cache and related structures
@@ -1355,20 +1411,8 @@ export function clearEventItems(sm, options = { recomputeAndSendUpdate: true }) 
     return;
   }
 
-  // Items that should never be cleared (managed by game-specific hooks)
-  const preservedItems = new Set([
-    'Received Progression Item',    // Stardew Valley - cumulative progression count
-    'Received Progression Percent',  // Stardew Valley - computed from progression count
-  ]);
-
   // Remove all event items from inventory and uncheck their locations
   for (const itemName in sm.itemData) {
-    // Skip preserved items that are managed by game-specific hooks
-    if (preservedItems.has(itemName)) {
-      sm._logDebug(`[StateManager] Preserving hook-managed event item: ${itemName}`);
-      continue;
-    }
-
     if (sm.itemData[itemName]?.event || sm.itemData[itemName]?.id === 0 || sm.itemData[itemName]?.id === null) {
       if (sm.inventory[itemName] > 0) {
         sm._logDebug(`[StateManager] Clearing event item: ${itemName}`);

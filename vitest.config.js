@@ -14,24 +14,29 @@ export default defineConfig({
     // CPU contention, stretch past vitest's (non-interruptible) timeout and
     // flake with STACK_TRACE_ERROR. Run them serially via `npm run test:unit:slow`
     // (vitest.slow.config.js). Keep the vitest defaults (node_modules, etc.).
-    //
-    // runnerDemo's PURE unit tests are back in the default run (test-strategy
-    // rebalance §1, 2026-07-12): they were disabled wholesale 2026-07-09 because
-    // generation-invoking tests (generateLevel/generateZoneSet) flaked under
-    // parallel CPU contention. Those are now split out into *.slow.test.js
-    // files (generatorFeatures, zoneRules.slow, …), so what remains here is
-    // sub-second fixture/unit work. The **/*.slow.test.js rule keeps the
-    // generation-backed suites in the serial slow battery.
     exclude: [
       ...configDefaults.exclude,
       '**/*.slow.test.js',
       // Calibration tier (vitest.calib.config.js) — demoted heavy sweeps,
       // run manually via `npm run test:unit:calib`, never in the default run.
       '**/*.calib.test.js',
+      // ⚖ Robert 2026-11-02 CI manual-only P1–P3, P5 — the TRAIN tier
+      // (vitest.train.config.js, `npm run test:unit:train`): run by CI on
+      // js-land/** train pushes and on dispatch, never on a slice push and
+      // never in this default run.
+      '**/*.train.test.js',
+      // The mystery clue game's own tests (a git submodule, another repository's): they are
+      // written for `node --test`, not vitest, and that repository's `npm test` runs them.
+      // What THIS repo holds about the game is mysteryArchipelago/mysteryPin.test.js.
+      'frontend/modules/mystery-clue-game/**',
     ],
 
     // Environment settings
     environment: 'node',
+
+    // ⛓ CONTENT SETS C4 — each test file's synchronous world builders find the default content
+    // packs its substrates declare preloaded (a no-op while none is declared; see the file).
+    setupFiles: ['scripts/test/vitestDefaultContentSetup.js'],
 
     // Reporter configuration
     reporters: ['default'],

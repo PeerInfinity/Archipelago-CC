@@ -22,6 +22,8 @@
 import { PlaybackBotPanel } from './playbackBotPanel.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
+import { PLAN_UPDATED_EVENT } from './botPlan.js';
 
 export const moduleInfo = {
     name: 'playbackBot',
@@ -39,6 +41,8 @@ export const moduleInfo = {
         { key: 'playbackBot_manaStrategy', kind: STORAGE_KINDS.state, label: 'Playback Bot: loop-mode mana strategy' },
         { key: 'playbackBot_targetSource', kind: STORAGE_KINDS.state, label: 'Playback Bot: check next (sphere log / any reachable)' },
         { key: 'playbackBot_walkOrder', kind: STORAGE_KINDS.state, label: 'Playback Bot: walk order (in order / cheapest in sphere / cheapest reachable)' },
+        { key: 'playbackBot_routeEvents', kind: STORAGE_KINDS.state, label: 'Playback Bot: clear the route\'s events first (off by default)' },
+        { key: 'playbackBot_logReasoning', kind: STORAGE_KINDS.state, label: 'Playback Bot: log a substrate loop plan\'s reasoning (off by default)' },
     ],
 };
 
@@ -72,6 +76,12 @@ export function register(registrationApi) {
     // panel's visualizer subscribes to (single-trigger remote-control
     // wiring from Phase 5 of the debugging-tools plan).
     registrationApi.registerEventBusPublisher('playback:command');
+    // AN-MYST-3: a loop run that ended as failed, by name (loopModeRunner.js LOOP_RUN_FAILED_EVENT).
+    registrationApi.registerEventBusPublisher(LOOP_RUN_FAILED_EVENT);
+    // ⛓ BOT PLAN (slice bot-plan-path): the plan the bot holds for its current goal, on every change (botPlan.js);
+    // the Region Graph draws it. `getPlan` lets a panel mounted later read the current one.
+    registrationApi.registerEventBusPublisher(PLAN_UPDATED_EVENT);
+    registrationApi.registerPublicFunction?.('playbackBot', 'getPlan', () => getActivePanel()?.getBot?.()?.getPlan?.() ?? null);
     // Seedling JS J2: a controller's late refusal (see onWalkFailed).
     registrationApi.registerEventBusSubscriberIntent?.(PLAYBACK_WALK_FAILED_EVENT);
     // ⛓ solver-walk S2: a live walk's note ("solving…") — see onWalkNote.
@@ -79,6 +89,10 @@ export function register(registrationApi) {
     // ⛓ ROPE GOAL: a goal-first BREAK step's event is collected by the game's flag (a local check, no
     // user:locationCheck) — the snapshot that holds it is the bot's signal (see onSnapshotUpdated).
     registrationApi.registerEventBusSubscriberIntent?.('stateManager:snapshotUpdated');
+    // ⛓ CONNECTED CHECKS: the connected logic gate's refusal (see onLocationCheckRefused).
+    registrationApi.registerEventBusSubscriberIntent?.('client:locationCheckRefused');
+    // ⛓ CONNECTED EVENT CHECKS: a connected ID-less check is judged by the state manager (see onCheckRejected).
+    registrationApi.registerEventBusSubscriberIntent?.('stateManager:locationCheckRejected');
 
     // Dispatcher receivers — formerly in presets/index.js. Each one
     // propagates first (so stateManager + downstream handlers see the
@@ -235,8 +249,8 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     _moduleEventBus?.subscribe?.(PLAYBACK_WALK_NOTE_EVENT, onWalkNote, 'playbackBot');
 
     // ⛓ ROPE GOAL: an obstacle EVENT is collected as a LOCAL check (`seedlingRegionGlue._eventCollect` →
-    // `collectEvent`, deliberately never user:locationCheck, whose connected path drops a location without a
-    // server id), so a bot that walked to break it first has no other signal that the gated walk now exists.
+    // `collectEvent`, deliberately never user:locationCheck: the game already broke it, so the check is forced),
+    // so a bot that walked to break it first has no other signal that the gated walk now exists.
     const onSnapshot = () => {
         try {
             getActivePanel()?.getBot()?.onSnapshotUpdated?.();
@@ -246,11 +260,32 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     };
     _moduleEventBus?.subscribe?.('stateManager:snapshotUpdated', onSnapshot, 'playbackBot');
 
+    // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — the connected logic gate's refusal: an awaited check never lands.
+    const onCheckRefused = (data) => {
+        try {
+            getActivePanel()?.getBot()?.onLocationCheckRefused?.(data);
+        } catch (e) {
+            log('warn', 'playbackBot: bot.onLocationCheckRefused threw', e);
+        }
+    };
+    _moduleEventBus?.subscribe?.('client:locationCheckRefused', onCheckRefused, 'playbackBot');
+    // ⛓ CONNECTED EVENT CHECKS (sdc-connected-events) — connected, a check with no server ID (an event) is applied
+    // locally, and the STATE MANAGER refuses it when logic says no: it never lands, so an awaited one must park
+    // like the client's refusal. Offline this changes nothing (the flush already answers "blocked"); a check the
+    // bot never sent is ignored by onLocationCheckRefused. 'already_checked' is not a refusal.
+    const onCheckRejected = (data) => {
+        if (data?.reason !== 'not_accessible' && data?.reason !== 'location_not_found') return;
+        onCheckRefused(data);
+    };
+    _moduleEventBus?.subscribe?.('stateManager:locationCheckRejected', onCheckRejected, 'playbackBot');
+
     return () => {
         _moduleEventBus?.unsubscribe?.('maze:consumableCollected', onConsumable, 'playbackBot');
         _moduleEventBus?.unsubscribe?.(PLAYBACK_WALK_FAILED_EVENT, onWalkFailed, 'playbackBot');
         _moduleEventBus?.unsubscribe?.(PLAYBACK_WALK_NOTE_EVENT, onWalkNote, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('stateManager:snapshotUpdated', onSnapshot, 'playbackBot');
+        _moduleEventBus?.unsubscribe?.('client:locationCheckRefused', onCheckRefused, 'playbackBot');
+        _moduleEventBus?.unsubscribe?.('stateManager:locationCheckRejected', onCheckRejected, 'playbackBot');
         _moduleEventBus = null;
         _moduleDispatcher = null;
     };

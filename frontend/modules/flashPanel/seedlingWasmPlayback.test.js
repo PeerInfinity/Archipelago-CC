@@ -12,13 +12,13 @@
  * `scripts/procgen/probe-seedling-wasm-playback.mjs`.
  */
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ADOPT_WAIT_MS, ARRIVAL_WAIT_MS, createWasmPlayback, loadWasmPlaybackEngine } from './seedlingWasmPlayback.js';
-import { LATCH_FRAME_BOUND, SHIPPED_RNG, SOLVE_RETRY_BUDGET_FACTOR, TUTORIAL_FADE_FRAMES } from '../seedlingDemo/wasmPlayback.js';
+import { ARRIVAL_ROW_WAIT_MS, LATCH_FRAME_BOUND, SHIPPED_RNG, SOLVE_RETRY_BUDGET_FACTOR, TUTORIAL_FADE_FRAMES, arrivalRowRefusal } from '../seedlingDemo/wasmPlayback.js';
 import { ANYTIME_PASSES, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK } from '../seedlingDemo/jsRuntimeSolver.js';
 import { indexLevels, levelSourceFromAtlas } from '../seedlingDemo/atlasSource.js';
 import { createInPlaceProduceService, mountedRecordsOf } from '../seedlingDemo/wasmWalkTape.js';
@@ -30,6 +30,8 @@ import { DASH_ONLY_WINDOW, applyDashOnlyWindow } from '../seedlingDemo/dashOnlyW
 import { DASH_SHAPE_DEFAULTS, applyDashShape, dashShapeRead } from '../seedlingDemo/dashShapeHook.js';
 import { LOAD_FADE_FRAMES } from '../seedlingDemo/gameClock.js';
 import { replayTape } from '../seedlingDemo/jsRuntimeSolver.js';
+import { resolveSeedlingGoal } from './seedlingPlaybackController.js';
+import { P4G_CAPABILITIES } from '../seedlingDemo/modelBuild.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
@@ -191,6 +193,8 @@ function engineOver(arrival, opts = {}) {
         ...(opts.getDashOnlyWindow ? { getDashOnlyWindow: opts.getDashOnlyWindow } : {}),
         ...(opts.getDashShape ? { getDashShape: opts.getDashShape } : {}),
         ...(opts.backstopMs ? { backstopMs: opts.backstopMs } : {}),
+        ...(opts.getBackstopMs ? { getBackstopMs: opts.getBackstopMs } : {}),
+        ...(opts.getModelCapabilities ? { getModelCapabilities: opts.getModelCapabilities } : {}),
         onNote: (n) => notes.push(n), onFailed: (r, x) => { failures.push(r); failExtras.push(x ?? null); }, onDone: (d) => dones.push(d),
     });
     return { engine, game, timers, teleports, windows, notes, failures, failExtras, dones, service, swap };
@@ -482,6 +486,41 @@ describe('named refusals and failures', () => {
         expect(e.notes.some((n) => /\(brave,chest,pulse,walk; dashless pass\)/.test(n ?? ''))).toBe(true);
     });
 
+    // ⛓ EARLY DISARM — the game stops the plan tape itself after ONE row (seed 2's L12: an equip check at tick 0).
+    // Before: `watch()` read `botStatus` only once every planned tick had drained, so this polled forever (300 s of
+    // "playing tick 1/N" until the outer stall timer). Now a stalled drain with ticks owed reads it: a named failure.
+    const disarmAfterOneRow = (e, error) => {
+        const drain = e.game.botDrain;
+        const status = e.game.botStatus;
+        e.game.botDrain = () => {
+            const g = e.game;
+            if (!(g.armed && g.tape?.tick_count > 0 && g.drainRows)) return drain();
+            g.calls.push('botDrain');
+            const ticks = g.drainRows.slice(0, 1);
+            g.drainRows = null;
+            g.armed = false; g.finished = true; g.tapeError = error; g.pos = ticks[0];
+            return JSON.stringify({ ticks, transitions: [] });
+        };
+        e.game.botStatus = () => JSON.stringify({ ...JSON.parse(status()), error: e.game.tapeError ?? '' });
+    };
+    for (const [error, why] of [
+        ['equip at tick 0 selected slot 1 but the inventory holds 1 item(s)', /the game's tape errored: equip at tick 0 selected slot 1 but the inventory holds 1 item\(s\)/],
+        ['', /the game's tape ended at tick 1 of \d+/],
+    ]) {
+        it(`⛓ EARLY DISARM — a tape the game stops after 1 row ${error ? 'with an error' : 'without one'} fails BY NAME, fast`, () => {
+            const e = engineOver(A);
+            disarmAfterOneRow(e, error);
+            e.engine.walkTo(DOOR);
+            runUntil(e, () => e.failures.length > 0, 4000);
+            expect(e.failures).toHaveLength(1);
+            expect(e.failures[0]).toMatch(why);
+            expect(e.dones).toEqual([]);
+            // asked on the stalled drain only: one plan-phase status read per STATUS_MS, never one per drain
+            const tail = e.game.calls.slice(e.game.calls.lastIndexOf('botStart'));
+            expect(tail.filter((c) => c === 'botDrain').length).toBeGreaterThan(tail.filter((c) => c === 'botStatus').length);
+        });
+    }
+
     it('stop() mid-play releases our tape (botReset) and records the leg as stopped with what drained', () => {
         const e = engineOver(A);
         e.engine.walkTo(DOOR);
@@ -657,7 +696,9 @@ function scriptSolves(e, script) {
         if (step.decline) return settle({ ...step.decline, passes: [{ pass: 'dashless', ok: false, kind: 'refusal', ticks: null }, cutRow('full')] }, 1);
         const provisional = step.hang === 'dashless' ? inner({ ...request, passes: [ANYTIME_PASSES[0]] }).result : null;
         const h = { settled: false, started: true, startedAt: 0, result: null, provisional, answered: provisional ? 1 : 0, passes: [],
-            cancel() { h.settled = true; h.cancelled = true; } };
+            cancel() { h.settled = true; h.cancelled = true; },
+            // ⛓ SOLVER LIMIT OFF — the worker service's Stop: terminated, settled with a NAMED answer
+            stop(why) { if (h.settled) return false; h.settled = true; h.stopped = why; h.result = { ok: false, kind: 'stopped', message: why }; return true; } };
         e.service.seen.at(-1).handle = h;
         return h;
     };
@@ -1013,7 +1054,10 @@ describe('W7 — continuations from a held room, and their named fallbacks', () 
         e.engine.walkTo(CHEST);
         runUntil(e, () => e.engine.status().phase === 'held');
         const live = e.game.readState;
-        e.game.readState = () => JSON.stringify({ ...JSON.parse(live()), playerPositionX: A.state.playerPositionX + 8 });
+        // ⛓ ARRIVAL ROW — a MID-VISIT rewrite: the fallback's re-arrival rebuilds the room, so the game's pair is the
+        // arrival's again (left patched, the re-arrival's staging boots x+8 with the player at x: the arrival-row guard)
+        e.game.readState = () => (e.teleports.length > 1 ? live()
+            : JSON.stringify({ ...JSON.parse(live()), playerPositionX: A.state.playerPositionX + 8 }));
         e.engine.walkTo(DOOR);
         runUntil(e, () => e.dones.length === 2 || e.failures.length > 0);
         expect(e.engine.stats.heldChecks).toEqual([expect.objectContaining({ equal: false })]);
@@ -1411,6 +1455,82 @@ describe('§5.36 — a GENERATED room is a SOLVER room (the recorded p4e arrival
         expect([engine.generated, engine.producer, engine.status().producer]).toEqual([true, 'solver', 'solver']);
         expect(fetched).toBe(0);
         engine.dispose();
+    });
+});
+
+/**
+ * ⛓ seedling-js-playback-door-chest-goal — a generated DOOR CHEST (`<region> - Chest`, `report.chestDoors`) is a
+ * goal on the wasm engine too: `resolveSeedlingGoal`'s `{kind: 'location', tag, entityType: 'chest'}` maps to the
+ * solver's `collect-placement` at the chest (`arrivalSolverGoal`, unchanged) and its plan opens it (`chest`).
+ * ⚠ No committed preset holds a door chest yet, so the world is chestdoor-ap's (built headless here) and the arrival
+ * is SYNTHETIC: the recorded p4g arrival G_A0 moved to that set's start (ctor `start`, the game's centre = +8). The
+ * real wasm game playing it is the open gap (the slice's report).
+ */
+describe('⛓ DOOR CHESTS — the wasm engine solves and ships a door-chest goal (generated set, synthetic arrival)', () => {
+    let chestSet = null;
+    beforeAll(async () => {
+        const { REGISTRY_LIBRARIES } = await import('../../../scripts/procgen/reference/registry.mjs');
+        for (const rel of REGISTRY_LIBRARIES) await import(join(ROOT, rel)); // eslint-disable-line no-await-in-loop
+        const { buildRunFromState, runPresetHeadless } = await import('../procgenPipeline/presetRun.js');
+        const { SEEDLING_GENERATED_ROOM_STATE: S } = await import('../procgenPipeline/presetDefs.js');
+        const state = { ...S, params: { ...S.params, seedlingGenElements: 'chestdoor' } };
+        chestSet = assembleGeneratedSeedlingSet((await runPresetHeadless(buildRunFromState(structuredClone(state)))).rulesJson, { selfPlayer: 1 });
+    }, 120_000);
+
+    it('`region_0_0 - Chest`: forced re-arrival → the SOLVER\'s chest plan → shipped → done, the room HELD', () => {
+        const { goal } = resolveSeedlingGoal({ kind: 'location', name: 'region_0_0 - Chest' }, chestSet.report);
+        expect(goal).toMatchObject({ kind: 'location', level: 0, entityType: 'chest' });
+        const { start } = chestSet.set;
+        const arrival = { ...G_A0, state: { ...G_A0.state, playerPositionX: start.x, playerPositionY: start.y },
+            status: { ...G_A0.status, x: start.x + 8, y: start.y + 8 } };
+        const e = engineOver(arrival, { records: mountedRecordsOf(chestSet.set), generated: true });
+        expect(e.engine.walkTo(goal)).toEqual({ ok: true, action: 'force-re-arrival' });
+        e.timers.run();
+        expect(e.failures).toEqual([]);
+        const door = chestSet.report.chestDoors[0];
+        expect(e.service.seen[0].request).toMatchObject({ solverGoal: { kind: 'collect-placement',
+            placement: { x: door.cell.tx * 16, y: door.cell.ty * 16 } }, scratchPersistence: true });
+        expect(e.service.seen[0].result.plan.verbs).toContain('chest');
+        expect(e.dones).toHaveLength(1);
+        expect(e.dones[0]).toMatchObject({ producer: 'solver', divergence: null, heldEnd: true });
+        expect(e.engine.status().phase).toBe('held');
+    });
+});
+
+/**
+ * ⛓ LOOT CHESTS (seedling-gen-playback-loot-chest) — the same engine path for a loot chest (`report.lootChests`):
+ * the resolver's goal names the chest, the solver plans `collect-placement` at it with `chest`, shipped, held.
+ * ⚠ No committed preset holds a loot chest, so the world is seedlingGenChestLootAp's (built headless) and the
+ * arrival is the same SYNTHETIC G_A0-at-start; the real wasm game playing it is the open gap.
+ */
+describe('⛓ LOOT CHESTS — the wasm engine solves and ships a loot-chest goal (generated set, synthetic arrival)', () => {
+    let lootSet = null;
+    beforeAll(async () => {
+        const { REGISTRY_LIBRARIES } = await import('../../../scripts/procgen/reference/registry.mjs');
+        for (const rel of REGISTRY_LIBRARIES) await import(join(ROOT, rel)); // eslint-disable-line no-await-in-loop
+        const { buildRunFromState, runPresetHeadless } = await import('../procgenPipeline/presetRun.js');
+        const { SEEDLING_GENERATED_ROOM_STATE: S } = await import('../procgenPipeline/presetDefs.js');
+        const state = { ...S, params: { ...S.params, seedlingGenElements: 'chestloot' } };
+        lootSet = assembleGeneratedSeedlingSet((await runPresetHeadless(buildRunFromState(structuredClone(state)))).rulesJson, { selfPlayer: 1 });
+    }, 120_000);
+
+    it('`region_0_0 - Chest` (loot): forced re-arrival → the SOLVER\'s chest plan → shipped → done, the room HELD', () => {
+        const { goal } = resolveSeedlingGoal({ kind: 'location', name: 'region_0_0 - Chest' }, lootSet.report);
+        expect(goal).toMatchObject({ kind: 'location', level: 0, entityType: 'chest' });
+        const { start } = lootSet.set;
+        const arrival = { ...G_A0, state: { ...G_A0.state, playerPositionX: start.x, playerPositionY: start.y },
+            status: { ...G_A0.status, x: start.x + 8, y: start.y + 8 } };
+        const e = engineOver(arrival, { records: mountedRecordsOf(lootSet.set), generated: true });
+        expect(e.engine.walkTo(goal)).toEqual({ ok: true, action: 'force-re-arrival' });
+        e.timers.run();
+        expect(e.failures).toEqual([]);
+        const chest = lootSet.report.lootChests[0];
+        expect(e.service.seen[0].request).toMatchObject({ solverGoal: { kind: 'collect-placement',
+            placement: { x: chest.cell.tx * 16, y: chest.cell.ty * 16 } }, scratchPersistence: true });
+        expect(e.service.seen[0].result.plan.verbs).toContain('chest');
+        expect(e.dones).toHaveLength(1);
+        expect(e.dones[0]).toMatchObject({ producer: 'solver', divergence: null, heldEnd: true });
+        expect(e.engine.status().phase).toBe('held');
     });
 });
 
@@ -2140,5 +2260,220 @@ describe('⛓ L74 SILENT STALL — a throw the room build makes is a NAMED failu
         expect(e.failures).toHaveLength(1);
         expect(e.failures[0]).toMatch(/the wasm playback engine threw in .*: the solve service is gone/);
         expect(e.engine.status().phase).toBe('idle');
+    });
+});
+
+/**
+ * ⛓ ARRIVAL ROW (slice seedling-js-l82-arrival-race) — an arrival plan's first tape ships only when the HELD game
+ * stands on the request's live row. MEASURED on L82 (keyed sweeps on 7a6e0c5f0d): the host jump's room rewrote its
+ * checkpoint at load (`LavaBoss.as:53`) with the player left at the jump's spot, so the staging booted where the
+ * player was not, and the tape left the plan at t=0 — an ordinary divergence, unnamed. `offHeld(e, when)` moves the
+ * game's `botStatus` row 16 px off while the room is HELD and `when()` says so: the shape of that arrival.
+ */
+describe('⛓ ARRIVAL ROW — an arrival plan ships only onto its live run\'s row: a named wait, then a named refusal', () => {
+    const offHeld = (e, when) => {
+        const read = e.game.botStatus;
+        e.game.botStatus = () => {
+            const st = JSON.parse(read());
+            return JSON.stringify(st.held && when() ? { ...st, x: st.x + 16 } : st);
+        };
+    };
+
+    it('the pure check: equal → null; another row → named, both rows; no live row (a walker) → null', () => {
+        const row = { level: 82, x: 160, y: 184, deaths: 0 };
+        expect(arrivalRowRefusal(row, { level: 82, x: 160, y: 184 })).toBeNull();
+        expect(arrivalRowRefusal(row, { level: 82, x: 152, y: 24 })).toBe('the game is not where the arrival plan starts '
+            + '(live run {"level":82,"x":160,"y":184}, game {"level":82,"x":152,"y":24})');
+        expect(arrivalRowRefusal(row, null)).toMatch(/game null/);
+        expect(arrivalRowRefusal(null, { level: 82, x: 0, y: 0 })).toBeNull();
+    });
+
+    it('MATCH → ships at once: nothing waited, nothing recorded', () => {
+        const e = engineOver(A);
+        e.engine.walkTo(CHEST);
+        e.timers.run();
+        expect(e.failures).toEqual([]);
+        expect(e.dones).toHaveLength(1);
+        expect(e.engine.stats.arrivalRow).toEqual([]);
+        expect(e.engine.stats.fallbacks).toEqual([]);
+    });
+
+    it('MISMATCH that clears inside the wait → WAITS, then ships on plan (outcome matched, waited > 0)', () => {
+        const e = engineOver(A);
+        let polls = 0;
+        offHeld(e, () => e.game.tapes.length === 1 && (polls += 1) <= 6);
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.dones.length > 0 || e.failures.length > 0, 20000);
+        expect(e.failures).toEqual([]);
+        expect(e.dones[0].divergence).toBeNull();
+        expect(e.engine.stats.arrivalRow).toEqual([expect.objectContaining({ level: HOUSE, outcome: 'matched' })]);
+        expect(e.engine.stats.arrivalRow[0].waitedMs).toBeGreaterThan(0);
+        expect(e.engine.stats.fallbacks).toEqual([]);
+        expect(e.engine.stats.hostStarts.map((h) => h.label)).toEqual(['freeze', 'plan']);
+    });
+
+    it('MISMATCH that holds → waits ARRIVAL_ROW_WAIT_MS, then the NAMED fallback (forced re-arrival), never a t=0 divergence', () => {
+        const e = engineOver(A);
+        offHeld(e, () => e.game.tapes.length === 1);
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.dones.length > 0 || e.failures.length > 0, 20000);
+        expect(e.failures).toEqual([]);
+        expect(e.dones).toHaveLength(1);
+        expect(e.engine.stats.divergences).toBe(0);
+        expect(e.engine.stats.fallbacks.map((f) => f.kind)).toEqual(['arrival-row']);
+        expect(e.engine.stats.fallbacks[0].why).toMatch(/^the arrival plan was not shipped — the game is not where the arrival plan starts \(live run .*, game .*\), still after \d+ ms$/);
+        expect(e.engine.stats.arrivalRow).toEqual([expect.objectContaining({ outcome: 'fallback' })]);
+        expect(e.engine.stats.arrivalRow[0].waitedMs).toBeGreaterThanOrEqual(ARRIVAL_ROW_WAIT_MS);
+        // the refused plan never started: freeze, then (after the re-arrival) freeze + plan
+        expect(e.engine.stats.hostStarts.map((h) => h.label)).toEqual(['freeze', 'freeze', 'plan']);
+        expect(e.engine.stats.forcedBy).toEqual({ 'cold-start': 1, 'arrival-row': 1 });
+    });
+
+    it('MISMATCH again after the re-arrival → FAILED by name (bounded: one arrival-row fallback per goal)', () => {
+        const e = engineOver(A);
+        offHeld(e, () => true);
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.dones.length > 0 || e.failures.length > 0, 40000);
+        expect(e.dones).toEqual([]);
+        expect(e.failures).toHaveLength(1);
+        expect(e.failures[0]).toMatch(/^the arrival plan was not shipped — .*, still after \d+ ms \(a second time on this goal: the forced re-arrival did not put the player on the plan's first row\)$/);
+        expect(e.engine.stats.arrivalRow.map((r) => r.outcome)).toEqual(['fallback', 'failed']);
+        expect(e.engine.stats.hostStarts.map((h) => h.label)).toEqual(['freeze', 'freeze']);
+        expect(e.timers.pending).toBe(0);
+    });
+});
+
+/**
+ * ⛓ SOLVER LIMIT OFF (⚖ the user 2026-11-10) — the wasm engine: Stop (the shared worker service's `handle.stop`, the
+ * same service the JS page uses), "no work limit" (`getBudgetWork` → 0) and the backstop knob (`getBackstopMs`, 0 = off).
+ *   w1 a stopped answer is not failed by name (polled as a refusal / a budget cut) -> 'Stop …' rows red
+ *   w2 the held retry multiplies a budget of 0                                       -> 'no work limit …' reds (2 requests)
+ *   w3 the backstop knob's 0 is read as the default                                   -> 'the backstop knob …' reds
+ */
+describe('⛓ SOLVER LIMIT OFF — Stop, no work limit and the backstop knob on the wasm engine', () => {
+    const STOPPED = new RegExp(`^the solve was stopped by the player on location in level 86 \\(terminated; the solve's own budget is ${SOLVER_BUDGET_WORK} work units\\)$`);
+
+    it('Stop mid-solve (`stopSolve`): the handle is STOPPED, the goal FAILS by name, the room is released, and the next solve solves', () => {
+        const e = engineOver(A);
+        scriptSolves(e, { 1: 'hang' });
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.engine.solving, 4000);
+        expect(e.engine.solving).toBe(true);
+        expect(e.engine.stopSolve()).toBe(true);
+        expect(e.engine.stopSolve()).toBe(false);
+        expect(e.engine.solving).toBe(false);
+        expect(e.service.seen[0].handle.stopped).toBe('the solve was stopped by the player');
+        expect(e.failures).toHaveLength(1);
+        expect(e.failures[0]).toMatch(STOPPED);
+        expect(e.engine.stats).toMatchObject({ stops: 1, backstops: 0, retries: 0 });
+        expect(e.engine.status().phase).toBe('idle');
+        expect(e.game.calls).toContain('botReset'); // released, not left frozen on the solve
+        // the next solve (a real one) is served
+        e.engine.walkTo(CHEST);
+        e.timers.run();
+        expect(e.failures).toHaveLength(1);
+        expect(e.dones).toHaveLength(1);
+    });
+
+    it('Stop through the SERVICE (the panel\'s path: `handle.stop`): the poll FAILS the goal by name, never a decline or a retry', () => {
+        const e = engineOver(A);
+        scriptSolves(e, { 1: 'hang' });
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.engine.solving, 4000);
+        expect(e.service.seen[0].handle.stop('the solve was stopped by the player')).toBe(true);
+        runUntil(e, () => e.failures.length > 0, 4000);
+        expect(e.failures).toHaveLength(1);
+        expect(e.failures[0]).toMatch(STOPPED);
+        expect(e.service.seen).toHaveLength(1);
+        expect(e.engine.stats).toMatchObject({ stops: 1, retries: 0, expiries: 0 });
+    });
+
+    it('no work limit (`getBudgetWork` → 0): the request carries 0, the note says so, the solve is served; a cut never becomes a ×4 retry', () => {
+        const e = engineOver(A, { getBudgetWork: () => 0 });
+        expect(e.engine.budgetWork).toBe(0);
+        e.engine.walkTo(CHEST);
+        e.timers.run();
+        expect(e.service.seen[0].request.budgetWork).toBe(0);
+        expect(e.notes.some((n) => /solving… \(budget no work limit\)/.test(n ?? ''))).toBe(true);
+        expect(e.dones).toHaveLength(1);
+        // a stored budget keeps its meaning; unset = the engine's own
+        let knob = 640;
+        const k = engineOver(A, { getBudgetWork: () => knob });
+        expect(k.engine.budgetWork).toBe(640);
+        knob = null;
+        expect(k.engine.budgetWork).toBe(SOLVER_BUDGET_WORK);
+        k.engine.setBudgetWork(0);
+        expect(k.engine.budgetWork).toBe(0);
+        // nothing to multiply: even an answer that claims a budget cut is never asked again at 0 × 4
+        const c = engineOver(A, { getBudgetWork: () => 0 });
+        scriptSolves(c, { 1: 'cut', 2: 'cut' });
+        c.engine.walkTo(CHEST);
+        runUntil(c, () => c.failures.length > 0, 20000);
+        expect(c.service.seen).toHaveLength(1);
+        expect(c.engine.stats.retries).toBe(0);
+    });
+
+    it('the backstop knob (`getBackstopMs`): read at the solve\'s start; 0 = OFF (a hung solve stays in flight until Stop); a number = that backstop', () => {
+        let knob = 0;
+        const e = engineOver(A, { getBackstopMs: () => knob });
+        expect(e.engine.backstopMs).toBe(0);
+        scriptSolves(e, { 1: 'hang', 2: 'hang' });
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.failures.length > 0, 20000);
+        expect(e.failures).toEqual([]);
+        expect(e.engine.solving).toBe(true);
+        expect(e.engine.stats.backstops).toBe(0);
+        e.engine.stopSolve();
+        expect(e.failures[0]).toMatch(STOPPED);
+        knob = 5000;
+        expect(e.engine.backstopMs).toBe(5000);
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.failures.length > 1, 80000);
+        expect(e.failures[1]).toMatch(/^the solve exceeded the backstop on this machine \(5 s\)/);
+        knob = null; // unset → the engine's own (300 s)
+        expect(e.engine.backstopMs).toBe(300000);
+    });
+});
+
+/**
+ * ⛓ seedling-p4h-capability-plumbing — the engine builds every model for the build the panel says is running
+ * (`getModelCapabilities`, the panel surface's `wasm.modelCapabilities`): the arrival's request and the continuation's
+ * carry it, `modelBuild()` reads it back; absent (every engine before this slice) = no field, null = p4g.
+ */
+describe('the running build reaches the engine\'s models (p4h capability plumbing)', () => {
+    const P4H = readJson('frontend/modules/flashPanel/wasm/builds.json').builds.find((b) => b.name === 'seedling_bot_ap_p4h').capabilities;
+    const chestThenDoor = (opts) => {
+        const e = engineOver(A, opts);
+        e.engine.walkTo(CHEST);
+        for (let i = 0; i < 400 && e.engine.status().phase !== 'playing'; i++) e.timers.run(1);
+        e.engine.walkTo(DOOR);
+        e.timers.run();
+        expect(e.failures).toEqual([]);
+        expect(e.service.seen).toHaveLength(2);
+        return e;
+    };
+    const plans = (e) => e.service.seen.map((s) => ({ solution: s.result.plan.solution.map((k) => [...k].sort()), expected: s.result.plan.expected }));
+
+    it('no reader: no request names a build, and modelBuild() answers null / the default\'s boss draws (p4h since P2)', () => {
+        const e = chestThenDoor({});
+        expect(e.service.seen.map((s) => 'capabilities' in s.request)).toEqual([false, false]);
+        expect(e.engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
+    });
+    it('p4g (the control, the default until P2): both requests carry P4G_CAPABILITIES, and the plans are the no-reader plans, key for key', () => {
+        const none = chestThenDoor({});
+        const e = chestThenDoor({ getModelCapabilities: () => [...P4G_CAPABILITIES] });
+        expect(e.service.seen.map((s) => s.request.capabilities)).toEqual([[...P4G_CAPABILITIES], [...P4G_CAPABILITIES]]);
+        expect(e.engine.modelBuild()).toEqual({ capabilities: [...P4G_CAPABILITIES], bossDraws: false });
+        expect(plans(e)).toEqual(plans(none));
+        expect(e.game.tapes).toEqual(none.game.tapes);
+    });
+    it('p4h: both requests carry p4h\'s list, and modelBuild() answers bossDraws true', () => {
+        const e = chestThenDoor({ getModelCapabilities: () => P4H });
+        expect(e.service.seen.map((s) => s.request.capabilities)).toEqual([P4H, P4H]);
+        expect(e.engine.modelBuild()).toEqual({ capabilities: P4H, bossDraws: true });
+    });
+    it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
+        expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
+        expect(engineOver(A, { getModelCapabilities: () => 'bossdraws' }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
     });
 });

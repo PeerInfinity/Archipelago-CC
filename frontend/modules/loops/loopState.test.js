@@ -191,6 +191,22 @@ describe('LoopState — substrate-handled completion (Phase 6)', () => {
       loopState._handleSubstrateActionCompleted({ completed: false });
       expect(loopState.isProcessing).toBe(false);
     });
+
+    // sdc-maze-cover-input: the Maze Room answers a substrate action begun while this slot's rules are pending with
+    // `completed: false` (no walk under the cover). The loop queue STOPS AT that action: it is still the current
+    // action, its progress is untouched, nothing is completed — Start runs it again once the rules are loaded.
+    it('completed:false (the maze\'s rules-pending refusal) parks the queue AT the action: kept, not advanced', () => {
+      const action = { type: 'locationCheck', sourceRegion: 'Maze1', locationName: 'L', progress: 40, completed: false };
+      loopState.currentAction = action;
+      loopState._delegatedAction = action;
+      loopState.isProcessing = true;
+      loopState._handleSubstrateActionCompleted({ completed: false });
+      expect(loopState.isProcessing).toBe(false);
+      expect(loopState._delegatedAction).toBeNull();
+      expect(loopState.currentAction).toBe(action);
+      expect(action).toMatchObject({ progress: 40, completed: false });
+      expect(bus.events.some((e) => /Completed$|:moveCompleted|:locationCheckCompleted/.test(e.name))).toBe(false);
+    });
   });
 
   describe('stopProcessing / resetForNewRules', () => {

@@ -6,8 +6,7 @@ import storage from './core/storage.js';
 // (see CC/docs/plans/client-archipelago-js-migration.md). The hand-rolled
 // connection.js was removed in Phase 5 of the migration. Also exposes
 // window.__apSpike for manual browser-console testing.
-import connection from './core/apClient.js';
-import { getServerLocationId } from './utils/idMapping.js';
+import connection, { ClientNotReadyError } from './core/apClient.js';
 import messageHandler, {
   handleUserLocationCheckForClient,
   handleUserItemCheckForClient,
@@ -171,16 +170,36 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('connection:reconnecting');
   registrationApi.registerEventBusPublisher('game:roomInfo');
   registrationApi.registerEventBusPublisher('game:connected');
+  // After _handleConnected's applyRuntimeStateData (game:connected comes before it): RE1, reconnect events.
+  registrationApi.registerEventBusPublisher('client:connectedStateApplied');
+  // Offline progress at connect (core/offlineProgress.js): the Send / Not now / Discard offer, and its close.
+  registrationApi.registerEventBusPublisher('client:offlineProgressOffer');
+  registrationApi.registerEventBusPublisher('client:offlineProgressOfferClosed');
   registrationApi.registerEventBusPublisher('game:bounced');
   registrationApi.registerEventBusPublisher('game:bouncedMessage');
   registrationApi.registerEventBusPublisher('game:roomUpdate');
   registrationApi.registerEventBusPublisher('game:itemsReceived');
   registrationApi.registerEventBusPublisher('game:dataPackageReceived');
+  registrationApi.registerEventBusPublisher('game:locationsScouted');
+  // Connect flow: ask the connect form for a game, and load the room's preset
+  registrationApi.registerEventBusPublisher('client:gameChoiceNeeded');
+  registrationApi.registerEventBusPublisher('client:rulesNeeded');
+  // sdc-waiting-screen: this slot's rules are pending / no longer (commonUI/rulesPendingNotice.js)
+  registrationApi.registerEventBusPublisher('client:slotRulesPending');
+  registrationApi.registerEventBusPublisher('client:slotRulesPendingCleared');
+  // sdc-waiting-screen-2 (b): logged in while the slot's rules are pending (the Console's status line)
+  registrationApi.registerEventBusPublisher('client:slotLoggedIn');
+  // Another player on this team (messageHandler: Connected and RoomUpdate); multiclientTests.js listens. Unregistered
+  // until sdc-waiting-screen-3, so the app bus dropped it.
+  registrationApi.registerEventBusPublisher('game:playerJoined');
+  registrationApi.registerEventBusPublisher('client:roomSpoilerData');
+  registrationApi.registerEventBusPublisher('files:jsonLoaded');
   registrationApi.registerEventBusPublisher('game:chatMessage');
   registrationApi.registerEventBusPublisher('ui:printToConsole');
   registrationApi.registerEventBusPublisher('ui:printFormattedToConsole');
   registrationApi.registerEventBusPublisher('network:connectionRefused');
   registrationApi.registerEventBusPublisher('client:checksSentUpdated');
+  registrationApi.registerEventBusPublisher('client:locationCheckRefused');
   registrationApi.registerEventBusPublisher('inventory:clear');
   registrationApi.registerEventBusPublisher('locations:updated');
   // MainContentUI might still publish these, so keep registration for now
@@ -194,8 +213,11 @@ export function register(registrationApi) {
   registrationApi.registerPublicFunction(moduleInfo.name, 'connect', (serverAddress, playerName) => {
     log('info', `[Client Module] Public connect function called with server: ${serverAddress}, player: ${playerName}`);
     if (!coreConnection) {
-      log('error', '[Client Module] Cannot connect: Core connection not initialized.');
-      return false;
+      // Registered before initialize(): a connect now would lose RoomInfo
+      // silently, so refuse loudly: a console error and a thrown reason.
+      const error = new ClientNotReadyError('client.connect');
+      console.error(`[Client Module] ${error.message}`);
+      throw error;
     }
     // Store player name if provided
     if (playerName) {
@@ -327,23 +349,25 @@ export function register(registrationApi) {
     };
   });
 
+  // Register public function returning what the server says is in each of our
+  // locations (scouted silently on connect). Empty before the answer arrives.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'getScoutedLocations', () => {
+    return coreMessageHandler ? coreMessageHandler.getScoutedLocations() : [];
+  });
+
   // Register public function for batch-sending location checks to the server
   // Used by the timer after batchCheckLocations to notify the server
   registrationApi.registerPublicFunction(moduleInfo.name, 'sendBatchLocationChecks', async (locationNames) => {
     if (!coreMessageHandler || !coreConnection?.isConnected()) return;
-    const serverIds = [];
-    for (const name of locationNames) {
-      let serverId = null;
-      if (coreMessageHandler.serverLocationNameToId?.has(name)) {
-        serverId = coreMessageHandler.serverLocationNameToId.get(name);
-      } else {
-        serverId = await getServerLocationId(name, stateManagerProxySingleton);
-      }
-      if (serverId !== null) serverIds.push(serverId);
+    // The caller (the timer) has already checked every name locally (batchCheckLocations), so a mixed batch
+    // is split: the ID-bearing ones are sent; the ID-less ones (events) stay local and are not checked again.
+    const { ids, idless } = await coreMessageHandler.splitLocationChecks(locationNames);
+    if (ids.length > 0) {
+      coreMessageHandler._internalSendLocationChecks(ids);
     }
-    if (serverIds.length > 0) {
-      coreMessageHandler._internalSendLocationChecks(serverIds);
-    }
+    // The add-on goal (client/core/upstreamGoal.js) may be one of the ID-less ones: the timer picked it
+    // unchecked and has just checked it locally, so it counts as checked on this connection.
+    for (const name of idless) await coreMessageHandler._noteUpstreamGoalCheck(name, 'reachable');
   });
 
   registrationApi.registerSettingsSchema({

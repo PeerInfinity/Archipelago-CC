@@ -15,6 +15,8 @@ Each step shows its section of the tutorial, with the current step marked. You c
 - **Quick Launch** — bring the [Quick Launch panel](quickLaunch.md) forward, from which every other panel can be opened.
 - **All tutorials** — stop the tutorial and go back to the list. This also merges the panel back.
 
+While the panel has a stack of its own, the stack takes half of its column and the header is compact, so more of the tutorial text shows: **✕** (All tutorials), the title, the step counter (`2/16`) and **Merge ⇧** on the first row, **◀ Back**, **Next ▶**, **Do it** and **▶ Play** on the second. There is no **Quick Launch** button then: its tab is in the stack just above.
+
 A step whose result the panel can check is ticked (✓) once it is done — whether the panel did it or you did it yourself. With *Auto-advance* on, the panel then moves to the next step on its own.
 
 Some steps happen **outside the app**, such as starting a local Archipelago server. Their command is shown in a box with a **Copy** button. The panel cannot do these for you, so **Do it** is off; **Play** waits until the app can see the step is done (for example, the Console connecting), or stops so you can do the step and press **Next ▶**.
@@ -44,6 +46,7 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 ### Getting started
 
 - **Guided Tour** ([guide](../guided-tour.md)) — Watch a generated world play itself, see the logic underneath, and generate a world of your own. `?tutorial=guided-tour`
+- **Arranging the mobile layout** ([guide](../tutorials/start-mobile-layout.md)) — Choose how the mobile layout groups its tabs: how many groups, which group each panel is in, its place there, and whether the tabs have a close (×). `?tutorial=start-mobile-layout`
 
 ### Procgen
 
@@ -57,6 +60,8 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 - **Procgen: a mixed world** ([guide](../tutorials/procgen-mixed-world.md)) — Build one world from a maze, a text adventure, a bounce zone, a stretch of Noiz2sa and a generated Seedling room, and watch the Playback Bot play every kind. `?tutorial=procgen-mixed-world`
 - **Procgen: Journey to Ascension in Loop mode** ([guide](../tutorials/procgen-loop-mode-jta.md)) — Generate a world of Journey to Ascension zones with loop mode on, see the loop panels, and watch the bot finish it. `?tutorial=procgen-loop-mode-jta`
 - **Procgen: everything, in Loop mode** ([guide](../tutorials/procgen-loop-mode-everything.md)) — Mix every substrate — Idle Loops included — into one loop-mode world sharing one mana pool, and watch the bot finish it. `?tutorial=procgen-loop-mode-everything`
+- **Procgen: a Cloudberry Kingdom world** ([guide](../tutorials/procgen-cloudberry.md)) — Play a generated world of Cloudberry Kingdom levels, where the kinds of platform you can land on are the items you hold. `?tutorial=procgen-cloudberry`
+- **Procgen: Cloudberry Kingdom in Loop mode** ([guide](../tutorials/procgen-loop-mode-cloudberry.md)) — Generate the Cloudberry demo world with loop mode on, and watch the bot finish it while every level costs the seconds it is played. `?tutorial=procgen-loop-mode-cloudberry`
 
 ### Seedling
 
@@ -66,6 +71,10 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 ### MetaMath, DepGraph and APCalc
 
 - **APCalc: generate a world** ([guide](../tutorials/apcalc-generator.md)) — Generate a new APCalc map with the APCalc Generator, play it, and package it as a .apworld. `?tutorial=apcalc-generator`
+
+### Tracking a game
+
+- **Tracking: the Region Map** ([guide](../tutorials/tracker-region-map.md)) — See a Seedling world as its real map: levels in groups, locations as squares on their tiles, and clicks that move and check. `?tutorial=tracker-region-map`
 
 ### Needs a terminal
 
@@ -77,6 +86,7 @@ Each of these runs a command in a terminal partway through. The panel can do eve
 - **DepGraph: more graphs, and your own** ([guide](../tutorials/depgraph-extras.md)) — Load DepGraph's other bundled graphs, see one in the Region Graph, and turn a task list of your own into a game. `?tutorial=depgraph-extras`
 - **DepGraph: in a multiworld** ([guide](../tutorials/depgraph-multiworld.md)) — Host a DepGraph graph on a local Archipelago server and solve it from the app. `?tutorial=depgraph-multiworld`
 - **APCalc: in a multiworld** ([guide](../tutorials/apcalc-multiworld.md)) — Host APCalc on a local Archipelago server and play it from the app. `?tutorial=apcalc-multiworld`
+- **Mystery: a case in a multiworld** ([guide](../tutorials/mystery-multiworld.md)) — Host a mystery case on a local Archipelago server, open it in Mystery Game, solve a question and receive a paper. `?tutorial=mystery-multiworld`
 - **Track a game** ([guide](../tutorials/tracker-track-a-game.md)) — Load a game's logic, track items and checks by hand, see what is reachable, and connect to your multiworld's server. `?tutorial=tracker-track-a-game`
 
 ### In progress
@@ -85,7 +95,6 @@ Written, but not working all the way through yet. The panel lists these in a col
 
 - **Your workbench** — Find any panel with Quick Launch, arrange the tabs, follow a tutorial beside your work, and switch modules on and off. `?tutorial=start-workbench`
 - **Saving your setup** — Change the options and settings, save the layout and settings as a mode of your own, and clear what the app keeps in your browser. `?tutorial=start-saving-your-setup`
-- **Procgen: a runner world** — Play a generated world of auto-running platformer strips, where the jumps you can make are the items you hold. `?tutorial=procgen-runner-demo`
 - **Seedling: the bot through the whole game** — Watch the Playback Bot play the original Seedling from the first chest to the end. `?tutorial=seedling-whole-game`
 - **MetaMath: prove 2 + 2 = 4** — Play a MetaMath proof as an Archipelago game: each proof step is a location, unlocked when the steps it depends on are proved. `?tutorial=metamath-demo`
 - **DepGraph: a coding adventure** — Play a dependency graph as an Archipelago game: each task is a location, unlocked when the tasks it depends on are done. `?tutorial=depgraph-demo`

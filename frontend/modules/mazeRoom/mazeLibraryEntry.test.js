@@ -167,3 +167,39 @@ describe('⛓⛓⛓ `blankTileGridLibraryEntry` — a PAYLOAD, doorless and one 
         expect(atlas.game).toBe('maze');
     });
 });
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3) — the capture and the capability check on a room with INTERIOR exits
+ * (`side: null`: teleporters, doors, seams). `exit_sides` lists EDGE sides only; `interior_exits` counts the rest and
+ * is written only when > 0; the capability check holds both to the payload.
+ */
+describe('⛓⛓ F1 — interior exits: captured, counted, checked against the payload', () => {
+    const DESER = { deserialize: deserializeMazeWorld };
+    const blankWith = (exits) => {
+        const payload = blankTileGridLibraryEntry({ width: 6, height: 6 }, DEPS);
+        return { ...payload, exits };
+    };
+    const entryOf = (payload, extra = {}) => ({
+        entry_id: 'f1', substrate: 'maze', region_size: { width: 6, height: 6 },
+        exit_sides: [], payload, carried_rules: null, location_slots: 0, ...extra,
+    });
+    const tele = (id, x, y) => ({ exit_id: id, x, y, side: null, exitName: id, targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: true });
+
+    it('an interior-only room: `[]` + its count agrees with the payload', () => {
+        const p = blankWith([tele('a', 2, 2), tele('b', 3, 3)]);
+        expect(validateTileGridLibraryEntry(entryOf(p, { interior_exits: 2 }), DESER).errors).toEqual([]);
+    });
+    it('⛔ a count that lies is refused, naming both numbers (the field cannot claim what the payload lacks)', () => {
+        const p = blankWith([tele('a', 2, 2)]);
+        expect(validateTileGridLibraryEntry(entryOf(p, { interior_exits: 3 }), DESER).errors)
+            .toEqual(["interior_exits 3 contradicts the payload's 1 interior (side-null) exit(s)"]);
+        expect(validateTileGridLibraryEntry(entryOf(p), DESER).errors)
+            .toEqual(["interior_exits 0 contradicts the payload's 1 interior (side-null) exit(s)"]);
+    });
+    it('⛔ MUTANT: `exit_sides` lists null — refused as a contradiction (null is never an edge side)', () => {
+        const p = blankWith([tele('a', 2, 2)]);
+        // (`[null].join(',')` prints empty: the sentence is today's, and the generic validator names the null itself)
+        expect(validateTileGridLibraryEntry(entryOf(p, { exit_sides: [null], interior_exits: 1 }), DESER).errors)
+            .toEqual(['exit_sides [] contradict payload exit sides []']);
+    });
+});

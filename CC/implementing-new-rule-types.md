@@ -1,5 +1,8 @@
 # Implementing New Rule Types
 
+> **Historic (2026-11-29).** The per-game JavaScript modules this note refers to (`frontend/modules/shared/gameLogic/<game>/`), and those games' presets and custom exporters, were removed by js-helpers-removal (`gameLogicRegistry.js` registers Generic only). Paths below may not exist.
+
+
 This guide explains how to identify missing rule types and implement support for them in both the Python analyzer and JavaScript frontend.
 
 ## When to Implement a New Rule Type

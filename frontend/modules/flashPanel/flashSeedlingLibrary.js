@@ -49,6 +49,7 @@
  */
 
 import { RESTART_WARP } from '../procgenCore/restartWarp.js';
+import { settleSeedlingPlayClock } from './seedlingPlayClock.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
@@ -71,6 +72,10 @@ import SEEDLING_STARTER_ATLAS_DOC from './atlases/seedling.json' with { type: 'j
 // have no fetch, so a served-index fetch could not reach them.
 import SEEDLING_PLAYTHROUGH_ATLAS_DOC from './atlases/seedling-playthrough.json' with { type: 'json' };
 import { atlasIndexPath, atlasPathInIndex } from './mapDocumentPath.js';
+import {
+    drawSeedlingCompositeRegion, drawSeedlingSolverRoute, SEEDLING_SOLVER_ROUTES, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
+    seedlingRegionExtent, seedlingRemoteLocationTiles,
+} from './seedlingCompositeMap.js';
 
 export const FLASH_SEEDLING_SUBSTRATE_ID = 'flash_seedling';
 
@@ -78,6 +83,12 @@ export const FLASH_SEEDLING_SUBSTRATE_ID = 'flash_seedling';
 export const SEEDLING_STARTER_ATLAS = SEEDLING_STARTER_ATLAS_DOC;
 /** The whole-game playthrough atlas (113 levels), installable by the `seedlingAtlasId` knob. */
 export const SEEDLING_PLAYTHROUGH_ATLAS = SEEDLING_PLAYTHROUGH_ATLAS_DOC;
+
+/** ⛓ region-map step 1 — the atlas documents this library ships, by `atlas_id` (`compositeMap.locationTiles` reads
+ *  an item location's `tile` from the payload's own atlas). */
+const KNOWN_ATLASES = Object.freeze(Object.fromEntries(
+    [SEEDLING_STARTER_ATLAS_DOC, SEEDLING_PLAYTHROUGH_ATLAS_DOC].map((a) => [a.atlas_id, a]),
+));
 export const FLASH_SEEDLING_PANEL_COMPONENT_TYPE = 'flashPanel';
 export const FLASH_SEEDLING_LOAD_REGION_EVENT = 'flashSeedling:loadRegion';
 
@@ -817,9 +828,25 @@ export const substrateRegistryEntry = Object.freeze({
         executeVia: 'solver',
         playClock: true,
     }),
+    // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
+    settlePlayClock: settleSeedlingPlayClock,
     // ⛓ RESTART WARP: the Menu panel's Restart re-takes the start hop and warps the game to seedlingStartSpawn
     //   (seedlingRegionGlue), so a world with this room declares exporter[p].return_to_menu (procgenCore/restartWarp.js).
     restartWarp: RESTART_WARP,
+
+    /**
+     * ⛓⛓ ER E4b — **THE ENTRANCE-SHUFFLE HOOKS** (`procgenPipeline/entranceShuffleSteps.js`, the `entranceShuffle` mode;
+     * ER plan §3.5): the atlas this substrate shuffles, and a loader for its pool / classify / compile / checks hooks
+     * (`scripts/procgen/seedlingEntranceShuffleHooks.mjs`). ⛔ NODE-ONLY: the compile is the playthrough producer, which
+     * reads the map from disk; the specifier is built at call time so no bundle follows it.
+     */
+    entranceShuffle: Object.freeze({
+        atlasIds: Object.freeze([SEEDLING_PLAYTHROUGH_ATLAS.atlas_id]),
+        loadHooks: async () => {
+            const spec = new URL('../../../scripts/procgen/seedlingEntranceShuffleHooks.mjs', import.meta.url).href;
+            return (await import(spec)).seedlingEntranceShuffleHooks();
+        },
+    }),
 
     /**
      * ⛓⛓⛓ SEEDLING IN THE PIPELINE T1 — **THE CONTENT SOURCE** (see
@@ -827,6 +854,31 @@ export const substrateRegistryEntry = Object.freeze({
      * door it is bound to stays where the level put it — so the engine mints
      * no fictional tile for it, and its side is only a label.
      */
+    /**
+     * ⛓⛓⛓ region-map step 1 — **THE COMPOSITE-MAP DECLARATION** (⚖ user 2026-09-04: *"each substrate declares
+     * whether it supports map rendering … I don't want to hardcode support for map rendering for specific
+     * substrates."*). `drawRegion` paints the region's level as the JS Seedling renderer draws it
+     * (`seedlingCompositeMap.js`: a cached bake; the generic box until it lands, then the host's `requestRedraw`).
+     * `artwork: true` puts it behind the renderer's "Substrate art" switch (`substrateArt: false` → the generic box).
+     * `locationTiles` / `displayRegionOf` are pure data hooks for the Region Map panel (steps 2–3); `layoutGraph` is
+     * step 3a's Seedling adapter (`procgenCore/regionLayoutResolve.js`). Step 3b's Region Map panel adds
+     * `regionExtent` (a level's size in tiles, for cells sized by level) and `remoteLocationTiles` (an event whose
+     * object is in another level, placed there). Every hook that reads an atlas takes the shipped atlases plus any
+     * `ctx.atlases` the caller hands in (a custom set's derived atlas); with none handed in, the shipped ones alone.
+     * ⛔ DATA: this file stays `loadable: true` in the generated matrix — nothing here touches a DOM at load.
+     */
+    compositeMap: Object.freeze({
+        drawRegion: drawSeedlingCompositeRegion,
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — the solver's route over the art, same transform (seedlingSolveRoutes.js)
+        drawRoute: drawSeedlingSolverRoute,
+        solverRoutes: SEEDLING_SOLVER_ROUTES,
+        artwork: true,
+        locationTiles: (region, ctx = {}) => seedlingLocationTiles(region, { ...ctx, atlases: { ...KNOWN_ATLASES, ...(ctx.atlases ?? {}) } }),
+        displayRegionOf: seedlingDisplayRegionOf,
+        layoutGraph: (ctx = {}) => seedlingLayoutGraph({ ...ctx, atlases: { ...KNOWN_ATLASES, ...(ctx.atlases ?? {}) } }),
+        regionExtent: (region, ctx = {}) => seedlingRegionExtent(region, { ...ctx, atlases: { ...KNOWN_ATLASES, ...(ctx.atlases ?? {}) } }),
+        remoteLocationTiles: seedlingRemoteLocationTiles,
+    }),
     regionGeometry: REGION_GEOMETRY.SIDES,
     exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
     /** Placeable rooms in the installed atlas — a getter, so the spiral's quota check sees the live document. */

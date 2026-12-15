@@ -1263,9 +1263,17 @@ describe('regenerate-region-sidecar — one region\'s payload rebuilt (APWORLD S
         expect(apply(fixture(), regen({ substrate: 'no-such-substrate' })).error)
             .toContain('no module registers substrate "no-such-substrate"');
         expect(apply(fixture(), regen({ regionParams: [] })).error).toContain('`regionParams` is an object');
-        expect(apply(fixture(), regen({ hazardOpts: 3 })).error).toContain('`hazardOpts` is an object or null');
         expect(apply(fixture(), regen({ size: { width: 0, height: 4 } })).error).toContain('`size` is {width, height}');
         expect(apply(fixture(), regen({ freeItems: [1] })).error).toContain('`freeItems` is a list of item names');
+    });
+
+    it('⛓ HAZ-3 — a key the op does not name (a removed option bag, any value) is ignored: the same document, the same words', () => {
+        const plain = applied(fixture(), regen({ substrate: 'maze' }));
+        for (const stray of [3, null, { enabled: true, count: 3, wallOverlapAllowed: true }]) {
+            const res = applied(fixture(), regen({ substrate: 'maze', retiredOptionBag: stray }));
+            expect(bytes(res.doc), JSON.stringify(stray)).toBe(bytes(plain.doc));
+            expect(res.description, JSON.stringify(stray)).toBe(plain.description);
+        }
     });
 });
 

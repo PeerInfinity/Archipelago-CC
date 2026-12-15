@@ -6,11 +6,12 @@
  */
 import { GUIDED_TOUR } from './guidedTour.js';
 import { START_SAVING_YOUR_SETUP, START_WORKBENCH } from './start/workbench.js';
+import { START_MOBILE_LAYOUT } from './start/mobileLayout.js';
 import { TRACKER_TRACK_A_GAME } from './tracker/trackAGame.js';
 import { LOOPS_ADVENTURE } from './loops/adventureLoopMode.js';
 import { OTHER_EMBEDDING } from './other/embedding.js';
 import { OTHER_VIBE_CODING } from './other/vibeCoding.js';
-import { PROCGEN_RUNNER_DEMO } from './procgen/runnerDemo.js';
+import { PROCGEN_CLOUDBERRY, PROCGEN_LOOP_MODE_CLOUDBERRY } from './procgen/cloudberry.js';
 import { SEEDLING_BOT, SEEDLING_MULTIWORLD, SEEDLING_RECOMPILE, SEEDLING_WHOLE_GAME } from './seedling/seedling.js';
 import {
     DEV_EVENTS, DEV_LOOPS_COST_DEBUGGER, DEV_REGION_MARKING_TOOL, DEV_SPOILER_TEST, DEV_TESTS,
@@ -19,6 +20,7 @@ import {
     TRACKER_DUNGEONS, TRACKER_EDITOR, TRACKER_HELPERS, TRACKER_PATH_ANALYZER, TRACKER_REGION_GRAPH,
     TRACKER_SPOILER_CHECKLIST, TRACKER_TIMER,
 } from './tracker/panels.js';
+import { TRACKER_REGION_MAP } from './tracker/regionMap.js';
 import { PROCGEN_SPHERE_GROWTH } from './procgen/sphereGrowth.js';
 import { PROCGEN_SHUFFLED_SPIRAL } from './procgen/shuffledSpiral.js';
 import { PROCGEN_GRID_GROWTH } from './procgen/gridGrowth.js';
@@ -34,7 +36,7 @@ import { METAMATH_DEMO } from './games/metamath.js';
 import { DEPGRAPH_DEMO } from './games/depgraph.js';
 import { DEPGRAPH_EXTRAS } from './games/depgraphExtras.js';
 import { APCALC_DEMO, APCALC_GENERATOR } from './games/apcalc.js';
-import { APCALC_MULTIWORLD, DEPGRAPH_MULTIWORLD, METAMATH_MULTIWORLD } from './games/multiworld.js';
+import { APCALC_MULTIWORLD, DEPGRAPH_MULTIWORLD, METAMATH_MULTIWORLD, MYSTERY_MULTIWORLD } from './games/multiworld.js';
 
 const entry = (source, tutorial) => Object.freeze({ source: `frontend/modules/tutorials/content/${source}`, tutorial });
 
@@ -42,6 +44,7 @@ export const TUTORIALS = Object.freeze([
     entry('guidedTour.js', GUIDED_TOUR),
     entry('start/workbench.js', START_WORKBENCH),
     entry('start/workbench.js', START_SAVING_YOUR_SETUP),
+    entry('start/mobileLayout.js', START_MOBILE_LAYOUT),
     entry('procgen/sphereGrowth.js', PROCGEN_SPHERE_GROWTH),
     entry('procgen/shuffledSpiral.js', PROCGEN_SHUFFLED_SPIRAL),
     entry('procgen/gridGrowth.js', PROCGEN_GRID_GROWTH),
@@ -53,7 +56,8 @@ export const TUTORIALS = Object.freeze([
     entry('procgen/mixedWorld.js', PROCGEN_MIXED_WORLD),
     entry('procgen/loopModeJta.js', PROCGEN_LOOP_MODE_JTA),
     entry('procgen/loopModeEverything.js', PROCGEN_LOOP_MODE_EVERYTHING),
-    entry('procgen/runnerDemo.js', PROCGEN_RUNNER_DEMO),
+    entry('procgen/cloudberry.js', PROCGEN_CLOUDBERRY),
+    entry('procgen/cloudberry.js', PROCGEN_LOOP_MODE_CLOUDBERRY),
     entry('seedling/seedling.js', SEEDLING_RECOMPILE),
     entry('seedling/seedling.js', SEEDLING_BOT),
     entry('seedling/seedling.js', SEEDLING_MULTIWORLD),
@@ -66,9 +70,11 @@ export const TUTORIALS = Object.freeze([
     entry('games/apcalc.js', APCALC_DEMO),
     entry('games/apcalc.js', APCALC_GENERATOR),
     entry('games/multiworld.js', APCALC_MULTIWORLD),
+    entry('games/multiworld.js', MYSTERY_MULTIWORLD),
     entry('tracker/trackAGame.js', TRACKER_TRACK_A_GAME),
     entry('tracker/panels.js', TRACKER_PATH_ANALYZER),
     entry('tracker/panels.js', TRACKER_REGION_GRAPH),
+    entry('tracker/regionMap.js', TRACKER_REGION_MAP),
     entry('tracker/panels.js', TRACKER_DUNGEONS),
     entry('tracker/panels.js', TRACKER_HELPERS),
     entry('tracker/panels.js', TRACKER_SPOILER_CHECKLIST),

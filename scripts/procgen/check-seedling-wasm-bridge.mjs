@@ -21,7 +21,7 @@
  *   - a repo-root dev server (`python -m http.server 8000`); `--host=` names
  *     another one, e.g. a worktree's own port
  *   - the wasm build at
- *     frontend/modules/flashPanel/wasm/seedling_bot_ap_p4g/ (the build the
+ *     frontend/modules/flashPanel/wasm/seedling_bot_ap_p4h/ (the build the
  *     seed-1 preset wires — p4e since R9 slice DEF, 2026-09-27), which since
  *     2026-08-19 ships in the submodule PeerInfinity/seedling-wasm
  *     (`git submodule update --init frontend/modules/flashPanel/wasm`).
@@ -49,7 +49,7 @@
  * later. ⇒ two pinned builds became one.
  *
  * Run: node scripts/procgen/check-seedling-wasm-bridge.mjs [--host=http://localhost:8000]
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it reads `--host=` by hand rather than via `arg('host')`, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -70,6 +70,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { FLASH_PANEL, clickPanelTab } from './seedlingRoomPlay.js';
 
 argvHelp(import.meta.url);
@@ -88,9 +89,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * ⚠ Whoever moves `flash_panel.wasm` again moves these four lines with it.
  */
 const ARTIFACT = join(HERE, '..', '..', 'frontend', 'modules', 'flashPanel',
-    'wasm', 'seedling_bot_ap_p4g');
+    'wasm', 'seedling_bot_ap_p4h');
 if (!existsSync(join(ARTIFACT, 'game.html'))
-    || !existsSync(join(ARTIFACT, 'seedling_bot_ap_p4g.wasm'))) {
+    || !existsSync(join(ARTIFACT, 'seedling_bot_ap_p4h.wasm'))) {
     console.log(`SKIP: the seedling-wasm submodule is not checked out at ${ARTIFACT}`
         + ' — run `git submodule update --init frontend/modules/flashPanel/wasm`');
     process.exit(0);
@@ -116,8 +117,7 @@ if (!existsSync(join(ARTIFACT, 'game.html'))
  *
  *   node scripts/procgen/check-seedling-wasm-bridge.mjs --host=http://localhost:8129
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 const URL = `${HOST}/frontend/?mode=flash`;
 const SEEDLING_RULES = './presets/seedling/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 
@@ -151,7 +151,7 @@ async function waitFor(desc, fn, timeoutMs = 30000) {
 }
 
 function gameFrame() {
-    const f = page.frames().find((fr) => fr.url().includes('seedling_bot_ap_p4g/game.html'));
+    const f = page.frames().find((fr) => fr.url().includes('seedling_bot_ap_p4h/game.html'));
     if (!f) throw new Error('seedling wasm iframe not found');
     return f;
 }
@@ -244,7 +244,7 @@ await page.evaluate(async (src) => {
 
 // ── acceptance 2: handshake ─────────────────────────────────────────
 await waitFor('wasm iframe mounted', async () =>
-    page.frames().some((fr) => fr.url().includes('seedling_bot_ap_p4g/game.html')));
+    page.frames().some((fr) => fr.url().includes('seedling_bot_ap_p4h/game.html')));
 await waitFor('start button enabled', () =>
     gameFrame().evaluate(() => {
         const b = document.getElementById('btn-start');

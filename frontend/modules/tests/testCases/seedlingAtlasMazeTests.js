@@ -48,9 +48,11 @@ import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { nativeReachUnder } from '../../mazeRoom/tileSpike/deriveLevelWorldLogic.js';
-import { sharedWorldOwnerAt, TURN_PREFIX, USE_PREFIX } from '../../mazeRoom/mazeRoomEngine.js';
+import { createState, sharedWorldOwnerAt, TURN_PREFIX, USE_PREFIX } from '../../mazeRoom/mazeRoomEngine.js';
+import { substrateRegistryEntry } from '../../mazeRoom/mazeRoomLibrary.js';
 
 const PRESET_PATH = './presets/seedling_atlas_maze/AP_1/AP_1_rules.json';
 // A world sphere growth GREW with pieces of the same map hung off it
@@ -611,6 +613,15 @@ async function generatedSphereWorld(testController) {
  *     identical to a timeout, so the run asserts no error status ever appeared
  *     as well as asserting completion.
  */
+/** The run's order, as a digest the W0 premise compares (slice test-audit-seedling-pace): legs, checks, statuses. */
+function sphereRunDigest(bot, gs, checked) {
+    const regions = (gs?.getPath?.() ?? []).filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion);
+    const text = JSON.stringify({ regions, checked, statuses: bot.getLog?.() ?? [] });
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return `regions ${regions.length}, checked ${checked.length}, statuses ${(bot.getLog?.() ?? []).length}, digest ${h.toString(16)}`;
+}
+
 async function sphereWorldBotCompletion(testController) {
     // The bot panel must be mounted BEFORE the rules load: procgenPlayer
     // publishes its synthetic initial user:regionMove on rulesLoaded, and a bot
@@ -685,8 +696,11 @@ async function sphereWorldBotCompletion(testController) {
     // Completion means the goal item, not just an empty queue.
     await testController.stateManager.pingWorker('after-bot-run', 5000);
     const inventory = testController.stateManager.getSnapshot()?.inventory ?? {};
+    // The goal item is the preset's own completion_condition, not a spelling.
+    const goalItem = (await (await fetch(SPHERE_PRESET_PATH)).json())
+        .game_info?.['1']?.completion_condition?.item;
     testController.assertEqual('the bot is holding the victory item',
-        true, Number(inventory.victory ?? 0) > 0);
+        true, !!goalItem && Number(inventory[goalItem] ?? 0) > 0);
 
     // It really crossed regions rather than finishing where it started. The
     // witness is gameState's own PATH — the AP-side record of every regionMove
@@ -735,6 +749,8 @@ async function sphereWorldBotCompletion(testController) {
     // has to cover this half too.
     testController.assertEqual(
         'no unreachable-target error at any point', '[]', JSON.stringify(errorStatuses()));
+    const checkedOrder = [...(testController.stateManager.getSnapshot()?.checkedLocations ?? [])];
+    testController.log(`W0-DIGEST at ${bot._rate} Hz: ${sphereRunDigest(bot, gs, checkedOrder)}`);
 
     return testController.getOverallResult();
 }
@@ -746,6 +762,8 @@ const L15_PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.jso
 const L15_R1C5 = 'level_15__r1c5';
 const L15_R1C9 = 'level_15__r1c9';
 
+const L0_R8C0 = 'level_0__r7c6';
+const L13 = 'level_13';
 const L14 = 'level_14';
 const L16_R1C1 = 'level_16__r1c1';
 
@@ -774,7 +792,9 @@ function planToExit(panel, target, inventory) {
 
 /**
  * Seedling L14 → L15 → L16 in the maze (tile-primitives Stage 2; grown to L14 + L16 by session
- * tile-primitives-levels-gap3, ⚖ "L14 + L16"). The preset starts in L14; its stairs land the player in L15,
+ * tile-primitives-levels-gap3, ⚖ "L14 + L16"). The preset starts where the game does, in L0 r7c6 (session
+ * tile-primitives-grow-ring2, ⚖ "level_0, row walks in"): the player walks empty-handed down L0's stairs to L13
+ * and on to L14 (the atlas: True_ both). L14's stairs land the player in L15,
  * which plays as ONE shared level world: the sword is refused before it is held; once granted through
  * stateManager, the player breaks both rocks, pushes the block onto the button and walks through the held
  * lock — and crossing into r1c9 changes the AP region (dispatcher, procgenPlayer, gameState) while the panel
@@ -783,18 +803,36 @@ function planToExit(panel, target, inventory) {
  * is planned off the LIVE world (`nativeReachUnder`), never hard-coded.
  */
 async function l15SharedLevelWorld(testController) {
-    testController.log('Loading seedling_playthrough_maze (L14 → L15 → L16; L15 and L16 shared level worlds)…');
+    testController.log('Loading seedling_playthrough_maze (L0 → L13 → L14 → L15 → L16; L15 and L16 shared level worlds)…');
     await testController.loadRulesFromFile(L15_PRESET_PATH);
     await testController.stateManager.pingWorker('after-rules-load', 5000);
     testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
-    const inL14 = await testController.pollForValue(
+    const inL0 = await testController.pollForValue(
         () => {
             const p = getPanelInstance();
-            return (p?.world && p.state && p.currentRegionId === L14) ? p : null;
+            return (p?.world && p.state && p.currentRegionId === L0_R8C0) ? p : null;
         },
-        `maze panel mounted in ${L14}`, 20000, 250);
-    testController.assertEqual('the preset put the player in L14', true, !!inL14);
-    if (!inL14) return testController.getOverallResult();
+        `maze panel mounted in ${L0_R8C0}`, 20000, 250);
+    testController.assertEqual('the preset put the player in L0 r7c6, the game\'s own start', true, !!inL0);
+    if (!inL0) return testController.getOverallResult();
+
+    // ── L0 → L13 → L14, empty-handed: the start's stairs, then L13's ──
+    let here = inL0;
+    for (const [from, to] of [[L0_R8C0, L13], [L13, L14]]) {
+        const leg = planToExit(here, to, []);
+        testController.assertEqual(`${from} reaches its way to ${to} empty-handed (the atlas: True_)`, true, !!leg);
+        if (!leg) return testController.getOverallResult();
+        runPlan(here, here.world, leg);
+        here = await testController.pollForValue(
+            () => {
+                const p = getPanelInstance();
+                return (p?.world && p.state && p.currentRegionId === to && readCurrentRegion() === to) ? p : null;
+            },
+            `the way down moved the player into ${to}`, 20000, 250);
+        testController.assertEqual(`the player is in ${to} (gameState + panel)`, true, !!here);
+        if (!here) return testController.getOverallResult();
+    }
+    const inL14 = here;
 
     // ── L14's stairs down: a door between two worlds ──
     const down = planToExit(inL14, L15_R1C5, []);
@@ -868,8 +906,9 @@ async function l15SharedLevelWorld(testController) {
 
 registerTest({
     id: 'seedling-playthrough-maze-l15-level-world',
-    name: 'Seedling playthrough (maze): L14 → L15 (one shared level world) → L16',
-    description: 'Seedling L14–L16 in the maze (tile-primitives Stage 2 + levels-gap3): L14\'s stairs '
+    name: 'Seedling playthrough (maze): L0 → L13 → L14 → L15 (one shared level world) → L16',
+    description: 'Seedling L0–L16 in the maze (tile-primitives Stage 2 + levels-gap3 + grow-ring2): from the '
+               + 'game\'s own start in L0 the player walks empty-handed to L13 and L14; L14\'s stairs '
                + 'land the player in L15, projected as ONE maze world; the sword is refused before it '
                + 'is held; once granted, the player breaks both rocks, pushes the block onto the button '
                + 'and crosses the held lock into r1c9 — the AP region changes through the real '
@@ -927,7 +966,142 @@ registerTest({
                + 'routing over generated and real-map regions, terminal "finished" status '
                + 'with the victory item held — and no unreachable-target error along the '
                + 'way, since a silent stall is indistinguishable from slow progress.',
-    testFunction: sphereWorldBotCompletion,
+    testFunction: restoringBotInstant(sphereWorldBotCompletion),
     category: 'Seedling atlas maze',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ MAZE SEEDLING ART S1 (slice maze-seedling-art-1, ⚖ 2026-10-28 rulings 1–3 + 6): the playthrough preset's
+ * maze worlds are drawn over the level's own room in the Seedling graphics (the content-pack stack
+ * `graphics.seedling`), switched on by the DATA. The row SETS its own state (the toggle on), then reads: the art
+ * loaded with every sheet decoded, the canvas at 32 px a cell, the room baked ONCE (a move and a toggle round
+ * trip are cache hits, not rebuilds), the toggle turning it off (20 px, no layer). It also LOGS the canvas cost
+ * per render, art on vs off, on L0 and on the biggest level (L12, adopted for the measurement only).
+ * ⛓ S2 (maze-seedling-art-2): after the move, the live sprites drew (the census matched every maze object of the
+ * room, the player is its sprite) — the per-state frame choice is pinned in node (`mazeSeedlingSprites.test.js`).
+ */
+const ART_L12 = 'level_12__r0c19';
+
+async function seedlingArtStaticRoom(testController) {
+    testController.log('Loading seedling_playthrough_maze with the Seedling art on…');
+    await testController.loadRulesFromFile(L15_PRESET_PATH);
+    await testController.stateManager.pingWorker('after-rules-load', 5000);
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+    const panel = await testController.pollForValue(
+        () => {
+            const p = getPanelInstance();
+            return (p?.world && p.state && p.currentRegionId === L0_R8C0) ? p : null;
+        },
+        `maze panel mounted in ${L0_R8C0}`, 20000, 250);
+    testController.assertEqual('the preset put the player in L0', true, !!panel);
+    if (!panel) return testController.getOverallResult();
+    panel.seedlingArtEnabled = true;
+    panel.render();
+
+    const status = await testController.pollForValue(
+        () => {
+            const s = getPanelInstance()?.getSeedlingArtStatus?.();
+            return (s && (s.status === 'failed' || (s.status === 'ready' && s.builds >= 1))) ? s : null;
+        },
+        'the Seedling art loaded and the L0 room was baked', 30000, 200);
+    testController.assertEqual('the art loaded', 'ready', status?.status ?? null);
+    if (status?.status !== 'ready') {
+        testController.log(`art status: ${JSON.stringify(status)}`);
+        return testController.getOverallResult();
+    }
+    testController.log(`art: ${JSON.stringify(status)}`);
+    testController.assertEqual('switched on by the data: L0 of a Seedling atlas', 0, status.skin?.level ?? null);
+    testController.assertEqual('sheets decoded (> 0)', true, status.sheets > 0);
+    testController.assertEqual('no sheet failed', 0, status.failedSheets);
+    testController.assertEqual('the room is mostly sprites', true, (status.last?.sprites ?? 0) > (status.last?.rects ?? 0));
+
+    const canvasOf = () => getPanelInstance()?.rootElement?.querySelector('.maze-room-canvas') ?? null;
+    testController.assertEqual('the canvas is 32 px a cell', panel.world.width * 32, canvasOf()?.width ?? null);
+    const toggle = () => getPanelInstance()?.rootElement?.querySelector('[data-toggle="seedling-art"] input') ?? null;
+    testController.assertEqual('the "Seedling art" toggle is shown, checked', true, toggle()?.checked === true);
+
+    // ── a move re-renders with ONE blit: a cache hit, not a rebuild ──
+    const before = panel.getSeedlingArtStatus();
+    const from = { ...panel.state.player_pos };
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+        press(panel, key);
+        if (panel.state.player_pos.x !== from.x || panel.state.player_pos.y !== from.y) break;
+    }
+    const moved = panel.state.player_pos.x !== from.x || panel.state.player_pos.y !== from.y;
+    testController.assertEqual('one step moved the player', true, moved);
+    const after = panel.getSeedlingArtStatus();
+    testController.assertEqual('the move rebuilt nothing', before.builds, after.builds);
+    testController.assertEqual('the move hit the baked room', true, after.hits > before.hits);
+    // ⛓ S2 (maze-seedling-art-2): the maze's own things are LIVE sprites over the room, the player one of them
+    testController.assertEqual('S2: the census matched every maze object of the room', 0, after.censusRefusals ?? null);
+    testController.assertEqual('S2: the player is drawn as its sprite', true, after.playerSprite === true);
+    testController.log(`S2: ${after.sprites} live sprite(s) over the L0 room`);
+
+    // ── the toggle: off is today's 20 px draw; on again is a cache hit ──
+    const off = toggle();
+    off.checked = false;
+    off.dispatchEvent(new Event('change'));
+    testController.assertEqual('toggle off: the canvas is 20 px a cell', panel.world.width * 20, canvasOf()?.width ?? null);
+    const on = toggle();
+    on.checked = true;
+    on.dispatchEvent(new Event('change'));
+    testController.assertEqual('toggle on again: 32 px a cell', panel.world.width * 32, canvasOf()?.width ?? null);
+    testController.assertEqual('toggle on again rebuilt nothing', after.builds, panel.getSeedlingArtStatus().builds);
+
+    // ── the canvas cost per render, art on vs off (logged: the latency spot-check) ──
+    const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+    const timeArms = (label) => {
+        const arm = (enabled) => {
+            panel.seedlingArtEnabled = enabled;
+            panel._renderMaze();
+            const ms = [];
+            for (let i = 0; i < 15; i++) {
+                const t0 = performance.now();
+                panel._renderMaze();
+                ms.push(performance.now() - t0);
+            }
+            return median(ms);
+        };
+        const tOff = arm(false);
+        const tOn = arm(true);
+        testController.log(`[latency] ${label}: _renderMaze median art OFF ${tOff.toFixed(2)} ms, art ON ${tOn.toFixed(2)} ms`);
+        return { tOff, tOn };
+    };
+    timeArms(`L0 ${panel.world.width}x${panel.world.height}`);
+    // the panel's own copy of the load: the runner's publish bypasses stateManager's getLastRawJsonData cache
+    const raw = panel._loadedRules().rules;
+    const l12Payload = raw?.preset_sidecars?.['1']?.[ART_L12]?.playable_payload;
+    testController.assertEqual(`the preset carries ${ART_L12}`, true, !!l12Payload);
+    if (l12Payload) {
+        const saved = { world: panel.world, state: panel.state };
+        try {
+            panel.world = substrateRegistryEntry.deserializeWorld(JSON.parse(JSON.stringify(l12Payload)));
+            panel.state = createState(panel.world);
+            const b0 = panel.getSeedlingArtStatus().builds;
+            const t0 = performance.now();
+            panel._renderMaze();
+            testController.log(`[latency] L12 bake (first art render) ${(performance.now() - t0).toFixed(1)} ms`);
+            testController.assertEqual('L12 baked once', b0 + 1, panel.getSeedlingArtStatus().builds);
+            timeArms(`L12 ${panel.world.width}x${panel.world.height}`);
+            testController.assertEqual('L12 timed without a rebuild', b0 + 1, panel.getSeedlingArtStatus().builds);
+        } finally {
+            Object.assign(panel, saved);
+            panel.seedlingArtEnabled = true;
+            panel.render();
+        }
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-seedling-art-static-room',
+    name: 'Maze: the Seedling playthrough drawn in the Seedling graphics (static room)',
+    description: 'maze-seedling-art-1 (S1): a Seedling-atlas maze world is drawn over its level\'s own room from '
+               + 'the content-pack art library, switched on by the data; sheets decoded, 32 px cells, the room '
+               + 'baked once and blitted per render; the toggle turns it off. Logs the per-render canvas cost '
+               + 'art on vs off on L0 and L12.',
+    testFunction: seedlingArtStaticRoom,
+    category: 'Maze Seedling art',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

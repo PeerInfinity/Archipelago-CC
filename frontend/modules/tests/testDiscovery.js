@@ -32,6 +32,7 @@ export const TEST_CASE_FILES = [
   './testCases/exitPanelTests.js',
   './testCases/regionPanelTests.js',
   './testCases/regionGraphPanelTests.js',
+  './testCases/regionMapTests.js',
   './testCases/loopsPanelTests.js',
   './testCases/eventsPanelTests.js',
   './testCases/pathAnalyzerTests.js',
@@ -49,9 +50,11 @@ export const TEST_CASE_FILES = [
   './testCases/discoveryModeTests.js',
   './testCases/textAdventureWrapperTests.js',
   './testCases/flashSubstrateTests.js',
-  './testCases/runnerDemoTests.js',
-  './testCases/runnerBlockModeTests.js',
+  './testCases/cloudberrySubstrateTests.js',
+  './testCases/cloudberryLoopModeTests.js',
+  './testCases/cloudberryBuildTests.js',
   './testCases/noiz2saSubstrateTests.js',
+  './testCases/nesMazePanelTests.js',
   './testCases/jtaSubstrateWrapperTests.js',
   './testCases/omsiSubstrateWrapperTests.js',
   './testCases/jtaBalanceTests.js',
@@ -61,18 +64,56 @@ export const TEST_CASE_FILES = [
   './testCases/omsiUnlockTests.js',
   './testCases/omsiRegionSplitTests.js',
   './testCases/mazeConsumableTileTests.js',
+  './testCases/mazeTileArtTests.js',
+  './testCases/mazeRoomPanelTests.js',
+  './testCases/mazeThingTests.js',
   './testCases/mazeBlockModeTests.js',
+  './testCases/manaDepletionFlagTests.js',
   './testCases/seedlingAtlasMazeTests.js',
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
+  './testCases/actionNodesTests.js',
+  './testCases/actionNodesMysteryTests.js',
   './testCases/apworldEditorTests.js',
   './testCases/substrateRegistryPanelTests.js',
   './testCases/procgenPipelineTests.js',
   './testCases/quickLaunchTests.js',
+  // ⛓ S1 open-on-demand: after Quick Launch (both close and reopen panels, and put the layout back).
+  './testCases/panelOpenOnDemandTests.js',
+  // S3 welcome card: after open-on-demand (its buttons open panels the same way).
+  './testCases/welcomeTests.js',
   './testCases/miniPanelsTests.js',
   './testCases/tutorialTests.js',
   './testCases/storagePanelTests.js',
   './testCases/ruleConverterTests.js',
+  './testCases/mysteryBridgeTests.js',
+  './testCases/mysteryPlaybackBotTests.js',
+  './testCases/documentLibraryTests.js',
+  // ⛓ lab-apworld-door-map: LAST on purpose. Its play rows leave a Flash game running (the held set), and a row
+  // registered after them inherited that panel (CI 44950948937: seedling-js-runtime-generated-room). Last in the list
+  // = last in every batch it shares, so it cannot change the state an existing row starts from.
+  './testCases/labApworldDoorTests.js',
+  // ⛓ document library B5: after the door rows, LAST for the same reason (its rows start games, and close them, J4).
+  './testCases/labLibraryPlayTests.js',
+  // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSetsListTests.js',
+  // ⛓ SC (the self-contained lab set): one lab rules.json alone plays, after B6's for the same reason (it starts a game and closes it, J4),
+  //   and BEFORE the playthrough routes row, which stays LAST (it leaves a JS page on the vanilla map).
+  './testCases/labSelfContainedTests.js',
+  // ⛓ lab-editor-fold-documents: the Editor opens a lab rules.json folded (no game started), before the routes row.
+  './testCases/labEditorFoldTests.js',
+  // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
+  './testCases/labMazeLibraryTests.js',
+  // ⛓ F7 lab-maze-hand-rules: the maze lab's Hand rule tool on its own database, after the lab door-set rows, before the routes row.
+  './testCases/labMazeHandRuleTests.js',
+  // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
+  './testCases/labEditPlayItTests.js',
+  // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).
+  './testCases/labEditVersionLineageTests.js',
+  // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
+  './testCases/labEditLevelPickerTests.js',
+  // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
+  './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
 ];
 

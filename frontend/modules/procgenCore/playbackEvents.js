@@ -15,11 +15,14 @@
 export const PLAYBACK_WALK_FAILED_EVENT = 'playback:walkFailed';
 
 /**
- * ⛓ solver-walk S2 — `{ substrate, target, note }`: a controller's walk is
- * still live but has something the user should see beside the bot's own
- * status — the JS runtime's solver mode is `solving… (budget 5 s)` (the room
- * is held while a worker thinks), declined and walking, or asking the solver
+ * ⛓ solver-walk S2 — `{ substrate, target, note, hold? }`: a controller's walk
+ * is still live but has something the user should see beside the bot's own
+ * status — the JS runtime's solver mode is `solving… 1:52 · limit 5:00 ·
+ * budget 640 work units` (the room is held while a worker thinks; the elapsed
+ * time ticks once a second), declined and walking, or asking the solver
  * again. `note: null` clears it. Never terminal: a walk that ends badly is
- * `PLAYBACK_WALK_FAILED_EVENT`.
+ * `PLAYBACK_WALK_FAILED_EVENT`. ⛓ SHOW THE HOLD — a held solve's note also
+ * carries `hold: {elapsedMs, limitMs, budgetWork}` (limitMs 0 = no limit);
+ * the bot shows a Stop beside it that calls the controller's `stopSolve`.
  */
 export const PLAYBACK_WALK_NOTE_EVENT = 'playback:walkNote';

@@ -64,6 +64,36 @@
  *   armedTraps            boolean[]|null  ARROW TRAPS: per `world.traps` entry, is its
  *                                  lane live (engine `armedTraps`); null = none drawn as
  *                                  armed (a world with traps then shows them silent)
+ *   seedlingSkin          {layer, markerAlpha}|null  SEEDLING ART (maze-seedling-art-1):
+ *                                  `layer` is the level's room baked once at `tilePx`
+ *                                  per cell (`mazeSeedlingSkin.bakeSeedlingLayer`); it is
+ *                                  blitted INSTEAD of the floor/wall fill and the grid,
+ *                                  and the markers are drawn at `markerAlpha` over it.
+ *                                  null = today's draw, op for op. ⛓ S2 (maze-seedling-art-2):
+ *                                  `sprites` {ops, cells, player, paint}|null — the live
+ *                                  sprites (`mazeSeedlingSprites.seedlingSprites`): `paint(ctx,
+ *                                  ops)` draws `ops` over the layer, the marker of every cell in
+ *                                  `cells` is not drawn (the art owns it, shown or cleared), and
+ *                                  `player` replaces the player's disc and facing tick.
+ *   blocks                string[]|null  BLOCKS (maze-seedling-art-3): `state.blocks` — the posKeys
+ *                                  the pushable blocks stand on NOW; null = the world's own
+ *                                  layout (`world.blocks`, the pre-play view — the element
+ *                                  overlay's spelling). A button reads DOWN under the player
+ *                                  or a block (the engine's `heldTokens`).
+ *   blockKinds            {[posKey]: kind}|null  BLOCK KINDS (maze-seedling-art-4): `state.blockKinds` —
+ *                                  the `block_lib` kind of each live block (a woken turret is its
+ *                                  corpse); null = the kinds the world lays (`world.blocks`' values),
+ *                                  which is also every world without a `block_lib`.
+ *   livePulsers           boolean[]|null  PULSERS (maze-seedling-art-4): per `world.pulsers` entry, is
+ *                                  its token held now (`livePulsers` below); null = none drawn live.
+ *   latched               string[]|null  LATCHING BUTTONS (session tile-mechanisms-m4-latch): `state.latched`
+ *                                  — the latching buttons pressed this visit, drawn DOWN with nothing
+ *                                  on them (and so is one whose event `inventory` carries); null = none.
+ *   tileArt               {art, images}|null  CONTENT SETS R2b: the maze's tiles from a pack stack
+ *                                  (`mazeTileArt.loadMazeTileArt`) — each thing in `mazeTileArt.MAZE_ART_KEYS`
+ *                                  whose key the art carries (and whose sheet decoded) is drawn from it, every
+ *                                  other thing exactly as with null. Ignored under `seedlingSkin` (the Seedling
+ *                                  skin draws its level's own art). null = today's draw, op for op.
  *
  * ── ⛓ THE GATE IS AN ORDERED DRAW-OP LOG, AND WHY THAT IS THE PIXELS ──
  *
@@ -90,8 +120,9 @@ import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, getItemRenderHints, isObstacleCleared,
 } from '../shared/procgen/library.js';
 import { drawHazards } from '../shared/procgen/contentModules/hazardRender.js';
-import { TILE_WALL, getTile } from './mazeRoomEngine.js';
+import { TILE_WALL, effectiveInventory, getTile, latchesDown } from './mazeRoomEngine.js';
 import { isConceptGate, paintConceptGate } from './mazeConcepts.js';
+import { conceptArtFrame, drawConceptArt, drawMazeTile, tileArtRefusal } from './mazeTileArt.js';
 
 export class MazeRenderError extends Error {
     constructor(message) {
@@ -127,6 +158,24 @@ export const COLORS = {
     laneArmed: '#d04040',
     laneSilent: '#808080',
     trap: '#e0c040',
+    // BLOCKS AND BUTTONS (maze-seedling-art-3): the element overlay's own look (`ELEMENT_COLORS`), so the lab's
+    // gadget drawn over a maze block is the same square, not a second picture.
+    block: '#c8a06a',
+    blockEdge: '#2a1c0c',
+    button: '#ffd75f',
+    // PULLS (maze-seedling-art-3): the disc while the pull would fire (its gate held), grey while it would not.
+    pullLive: '#d0602a',
+    pullInert: '#808080',
+    pullTrap: '#a8401a',
+    pullMouth: '#000000',
+    // BLOCK KINDS (maze-seedling-art-4): a struck block (fire / spear / corpse) and a dormant one (a turret) — the
+    // walked block keeps `block`. A pulser's body on its wall cell; its reach is a lane (`laneArmed` / `laneSilent`).
+    blockStruck: '#d05a3a',
+    blockDormant: '#7ab8d8',
+    pulser: '#e0e070',
+    // ⛓ CONTENT SETS S2: a region's sign (a piece of information no character or object holds), drawn beside
+    // `drawWorld` by `mazeThingOverlay.js` when the stack has no art for it.
+    sign: '#b89868',
 };
 
 /**
@@ -152,7 +201,8 @@ export function consumableTileColor(substrateId) {
 export const VIEW_FIELDS = Object.freeze([
     'tilePx', 'playerPos', 'inventory', 'isPlayback', 'checkedLocations', 'ruleEvaluator',
     'fogEnabled', 'isTileVisible', 'seenTiles', 'isExitVisible', 'isLocationVisible',
-    'isConsumableCollected', 'broken', 'facing', 'armedTraps',
+    'isConsumableCollected', 'broken', 'facing', 'armedTraps', 'seedlingSkin', 'blocks', 'blockKinds', 'livePulsers',
+    'latched', 'tileArt',
 ]);
 
 /**
@@ -227,6 +277,35 @@ export function assertView(view) {
             + `${JSON.stringify(view.tilePx)} — the canvas is sized from it by the caller, so `
             + 'a renderer that picked its own would draw outside the element.');
     }
+    const skin = view.seedlingSkin;
+    if (skin !== null && (!skin?.layer || !(skin.markerAlpha > 0 && skin.markerAlpha <= 1))) {
+        fail('mazeRoomRender: view.seedlingSkin must be null or {layer, markerAlpha} with a baked '
+            + `layer and 0 < markerAlpha <= 1, got ${JSON.stringify(skin)}.`);
+    }
+    const sprites = skin?.sprites ?? null;
+    if (sprites !== null && (!Array.isArray(sprites.ops) || !(sprites.cells instanceof Set)
+        || typeof sprites.paint !== 'function' || !(sprites.player === null || Array.isArray(sprites.player)))) {
+        fail('mazeRoomRender: view.seedlingSkin.sprites must be null or {ops: [], cells: Set, player: []|null, '
+            + 'paint: (ctx, ops) => void}.');
+    }
+    if (view.blocks !== null && !Array.isArray(view.blocks)) {
+        fail('mazeRoomRender: view.blocks must be null or an array of "x,y" position keys (`state.blocks`), got '
+            + `${JSON.stringify(view.blocks)}.`);
+    }
+    if (view.blockKinds !== null && (typeof view.blockKinds !== 'object' || Array.isArray(view.blockKinds))) {
+        fail('mazeRoomRender: view.blockKinds must be null or an object of "x,y" → kind (`state.blockKinds`), got '
+            + `${JSON.stringify(view.blockKinds)}.`);
+    }
+    if (view.latched !== null && !Array.isArray(view.latched)) {
+        fail('mazeRoomRender: view.latched must be null or an array of "x,y" position keys (`state.latched`), got '
+            + `${JSON.stringify(view.latched)}.`);
+    }
+    const tileArtWhy = tileArtRefusal(view.tileArt);
+    if (tileArtWhy) fail(`mazeRoomRender: view.${tileArtWhy}.`);
+    if (view.livePulsers !== null && !Array.isArray(view.livePulsers)) {
+        fail('mazeRoomRender: view.livePulsers must be null or one boolean per `world.pulsers` entry, got '
+            + `${JSON.stringify(view.livePulsers)}.`);
+    }
     for (const key of ['isTileVisible', 'isExitVisible', 'isLocationVisible']) {
         if (typeof view[key] !== 'function') {
             fail(`mazeRoomRender: view.${key} must be a function, got `
@@ -246,7 +325,8 @@ export function assertView(view) {
  */
 export function plainView({
     tilePx = TILE_PX, playerPos = null, inventory = null, ruleEvaluator = null,
-    broken = null, facing = null, armedTraps = null,
+    broken = null, facing = null, armedTraps = null, seedlingSkin = null, blocks = null, blockKinds = null,
+    livePulsers = null, latched = null, tileArt = null,
 } = {}) {
     return {
         tilePx,
@@ -264,7 +344,283 @@ export function plainView({
         broken,
         facing,
         armedTraps,
+        seedlingSkin,
+        blocks,
+        blockKinds,
+        livePulsers,
+        latched,
+        tileArt,
     };
+}
+
+/**
+ * ⛓ PULSERS (maze-seedling-art-4) — per `world.pulsers` entry, is its token held right now for `state` (the
+ * EFFECTIVE inventory: a button the player or a block holds, the engine's `pulsingAt` rule) — the panel's reach tint,
+ * as `armedTraps` is the lane's. `null` on a world with no pulsers.
+ */
+export function livePulsers(world, state, inventoryOverride) {
+    if (!world?.pulsers?.length || !state) return null;
+    const carried = inventoryOverride !== undefined ? inventoryOverride : state.inventory;
+    const inv = effectiveInventory(world, carried, state.player_pos, state.blocks, state.broken, state.latched);
+    return world.pulsers.map((p) => inv.has(p.token));
+}
+
+/**
+ * A live block's marker look from its `block_lib` entry — DATA, never the kind's name: `walk` (or no `block_lib`) =
+ * the S3 square; a kind a strike WAKES and nothing moves (the IceTurret) = `dormant`, a disc; any other = `struck`,
+ * the square in the struck colour (fire, spear, a woken corpse).
+ */
+export function blockLook(world, kind) {
+    const entry = world.blockLib?.[kind];
+    if (!entry || entry.walk) return 'walk';
+    if (entry.wake && !(entry.struckBy?.length) && !entry.pulsed) return 'dormant';
+    return 'struck';
+}
+
+/**
+ * ⛓ THE MAZE'S LIVE THINGS (slice maze-seedling-art-3): pulls, buttons and pushable blocks — none of which the panel
+ * drew before (S2's review: the plain view showed no block and no button at all). Drawn by `drawWorld` after the
+ * arrow traps and under the fog; exported so its log can be pinned alone (`mazeLiveMarkers.test.js`).
+ *   · a PULL (sphere-order-9's LavaTrap): every disc cell but the trap's tinted — `pullLive` while its gate is
+ *     cleared for `view.inventory` (a step in would reel the player), `pullInert` while it is not — and the trap's
+ *     cell a disc with a mouth;
+ *   · a BUTTON: a ring, filled while DOWN (the player or a block on it, or a latch that stays down: `view.latched`, or its
+ *     event carried — `latchesDown`);
+ *   · a BLOCK: a square at `view.blocks` (null = `world.blocks`, the world's own layout) — BY KIND (maze-seedling-art-4,
+ *     `blockLook`): the walked square, a struck square in `blockStruck`, a dormant disc in `blockDormant`; a woken
+ *     block switches look with its kind (`view.blockKinds`);
+ *   · a PULSER (maze-seedling-art-4): its reach an armed lane — `laneArmed` while its token is held
+ *     (`view.livePulsers`), `laneSilent` otherwise, like an arrow trap's — and its wall cell a disc with a ring.
+ * `spriteCells` (S2's `sprites.cells`, or null): a cell the art owns draws no marker. The art draws the LIVE blocks
+ * whenever it owns every block of the world, so their markers then go whole; the disc tint stays (like a lane's).
+ * A world with none of the three draws nothing, so every other draw log is unchanged.
+ */
+/**
+ * ⛓ CONTENT SETS R5 — a passed concept gate drawn from art is drawn at this alpha: the cleared skin's own
+ * (`mazeConcepts.paintConceptGate` strokes its dashed outline at 0.4), so "passed" reads the same either way.
+ */
+export const CONCEPT_ART_CLEARED_ALPHA = 0.4;
+
+/** A block look (`blockLook`) → its thing in `mazeTileArt.MAZE_ART_KEYS`. */
+const BLOCK_ART = Object.freeze({ walk: 'block', struck: 'blockStruck', dormant: 'blockDormant' });
+
+export function drawLiveMarkers(ctx, w, view, spriteCells = null) {
+    const px = view.tilePx;
+    // ⛓ TILE-1: the cell origin (the composite map's cell, `mazeCompositeMap.js`; 0 in the one-region view).
+    const ox = view.offX ?? 0;
+    const oy = view.offY ?? 0;
+    const X = (x) => ox + x * px;
+    const Y = (y) => oy + y * px;
+    // ⛓ R2b: the seam (`mazeTileArt.drawTileArt`); null under the Seedling skin, and for a view built before R2b.
+    // ⛓ TILE-1: every kind through the one chain (`mazeTileArt.drawMazeTile`): the art, else the shape below.
+    const tileArt = view.seedlingSkin ? null : (view.tileArt ?? null);
+    const tile = (thing, x, y, own) => drawMazeTile(ctx, tileArt, thing, X(x), Y(y), px, { own });
+    const owned = (x, y) => spriteCells?.has(`${x},${y}`) ?? false;
+    if (Array.isArray(w.pulsers) && w.pulsers.length > 0) {
+        ctx.save();
+        w.pulsers.forEach((p, i) => {
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = view.livePulsers?.[i] ? COLORS.laneArmed : COLORS.laneSilent;
+            for (const key of p.reach) {
+                const [rx, ry] = key.split(',').map(Number);
+                ctx.fillRect(X(rx), Y(ry), px, px);
+            }
+            ctx.globalAlpha = 1;
+            if (owned(p.x, p.y)) return;
+            ctx.fillStyle = COLORS.pulser;
+            ctx.strokeStyle = view.livePulsers?.[i] ? COLORS.laneArmed : COLORS.laneSilent;
+            ctx.lineWidth = 2;
+            tile('pulser', p.x, p.y, () => {
+                ctx.beginPath();
+                ctx.arc(X(p.x) + px / 2, Y(p.y) + px / 2, px * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.beginPath();
+            ctx.arc(X(p.x) + px / 2, Y(p.y) + px / 2, px * 0.42, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+        ctx.restore();
+    }
+    if (Array.isArray(w.pulls) && w.pulls.length > 0) {
+        const lib = w.obstacleLib ?? DEFAULT_OBSTACLES;
+        const clearOpts = view.ruleEvaluator ? { evaluateRule: view.ruleEvaluator } : undefined;
+        const inv = view.inventory ?? new Set();
+        ctx.save();
+        for (const p of w.pulls) {
+            const trap = `${p.x},${p.y}`;
+            ctx.globalAlpha = 0.25;
+            ctx.fillStyle = isObstacleCleared(p.gate, inv, lib, clearOpts) ? COLORS.pullLive : COLORS.pullInert;
+            for (const key of p.disc) {
+                if (key === trap) continue;
+                const [dx, dy] = key.split(',').map(Number);
+                ctx.fillRect(X(dx), Y(dy), px, px);
+            }
+            ctx.globalAlpha = 1;
+            if (owned(p.x, p.y)) continue;
+            tile('pull', p.x, p.y, () => {
+                ctx.fillStyle = COLORS.pullTrap;
+                ctx.beginPath();
+                ctx.arc(X(p.x) + px / 2, Y(p.y) + px / 2, px * 0.32, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = COLORS.pullMouth;
+                ctx.fillRect(X(p.x) + px * 0.3, Y(p.y) + px * 0.45, px * 0.4, px * 0.1);
+            });
+        }
+        ctx.restore();
+    }
+    const placed = w.blocks ? [...w.blocks.keys()] : [];
+    const live = view.blocks ?? placed;
+    if (!w.buttons?.size && live.length === 0) return;
+    const onCell = new Set(live);
+    if (view.playerPos) onCell.add(`${view.playerPos.x},${view.playerPos.y}`);
+    for (const key of latchesDown(w, view.inventory, view.latched)) onCell.add(key);
+    ctx.save();
+    ctx.strokeStyle = COLORS.button;
+    ctx.fillStyle = COLORS.button;
+    ctx.lineWidth = 2;
+    for (const key of w.buttons?.keys() ?? []) {
+        const [x, y] = key.split(',').map(Number);
+        if (owned(x, y)) continue;
+        tile(onCell.has(key) ? 'buttonDown' : 'button', x, y, () => {
+            ctx.beginPath();
+            ctx.arc(X(x) + px / 2, Y(y) + px / 2, px * 0.28, 0, Math.PI * 2);
+            if (onCell.has(key)) ctx.fill();
+            ctx.stroke();
+        });
+    }
+    const artBlocks = placed.length > 0 && placed.every((key) => spriteCells?.has(key));
+    if (!artBlocks && live.length > 0) {
+        ctx.fillStyle = COLORS.block;
+        ctx.strokeStyle = COLORS.blockEdge;
+        for (const key of live) {
+            const [x, y] = key.split(',').map(Number);
+            const look = w.blockLib ? blockLook(w, view.blockKinds?.[key] ?? w.blocks.get(key)) : 'walk';
+            tile(BLOCK_ART[look], x, y, () => {
+                if (look === 'dormant') {
+                    ctx.fillStyle = COLORS.blockDormant;
+                    ctx.beginPath();
+                    ctx.arc(X(x) + px / 2, Y(y) + px / 2, px * 0.36, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = COLORS.block;
+                    return;
+                }
+                if (look === 'struck') ctx.fillStyle = COLORS.blockStruck;
+                ctx.fillRect(X(x) + px * 0.15, Y(y) + px * 0.15, px * 0.7, px * 0.7);
+                ctx.strokeRect(X(x) + px * 0.15, Y(y) + px * 0.15, px * 0.7, px * 0.7);
+                if (look === 'struck') ctx.fillStyle = COLORS.block;
+            });
+        }
+    }
+    ctx.restore();
+}
+
+/**
+ * ⛓ TILE-1 — **THE ARROW TRAPS**, moved out of `drawWorld` whole so the composite map draws them too: each trap's lane
+ * tinted while armed (`view.armedTraps`) and grey while silenced, its own cell marked along its top edge (the `trap`
+ * kind, through the chain). `view` needs `tilePx`, `armedTraps`, `seedlingSkin`, `tileArt` and the optional cell
+ * origin `offX`/`offY`. A world with no traps draws nothing.
+ */
+export function drawArrowTraps(ctx, w, view, spriteCells = null) {
+    if (!Array.isArray(w.traps) || w.traps.length === 0) return;
+    const px = view.tilePx;
+    const ox = view.offX ?? 0;
+    const oy = view.offY ?? 0;
+    const tileArt = view.seedlingSkin ? null : (view.tileArt ?? null);
+    w.traps.forEach((trap, i) => {
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = view.armedTraps?.[i] ? COLORS.laneArmed : COLORS.laneSilent;
+        for (const key of trap.lane) {
+            const [lx, ly] = key.split(',').map(Number);
+            ctx.fillRect(ox + lx * px, oy + ly * px, px, px);
+        }
+        ctx.globalAlpha = 1;
+        if (spriteCells?.has(`${trap.x},${trap.y}`)) return;
+        drawMazeTile(ctx, tileArt, 'trap', ox + trap.x * px, oy + trap.y * px, px, {
+            own: () => {
+                ctx.fillStyle = COLORS.trap;
+                ctx.fillRect(ox + trap.x * px + 2, oy + trap.y * px, px - 4, Math.max(2, Math.floor(px / 5)));
+            },
+        });
+    });
+}
+
+/**
+ * ⛓ TILE-1 — **A MANA OR CONSUMABLE TILE**, moved out of `drawWorld`'s cell loop whole so the composite map draws it
+ * too. Drawn as a DIAMOND rather than a circle so it reads as categorically different from an AP item pickup — which
+ * it is: not a location, not tracked, no bearing on winnability. A mana tile is the `manaTile` kind (through the
+ * chain: its art, else the diamond labelled M); a cross-game consumable is its substrate's hue with its type's
+ * letter. `collected` fades it to 0.25 either way: under loop mode it comes back on the next reset (X1-R1), so showing
+ * where it is stays useful.
+ */
+export function drawConsumableTile(ctx, tileArt, x0, y0, px, { mana = null, consumable = null, collected = undefined } = {}) {
+    if (!mana && !consumable) return;
+    const diamond = () => {
+        const cx = x0 + px / 2;
+        const cy = y0 + px / 2;
+        const r = px * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        if (mana) {
+            ctx.fillStyle = COLORS.manaTile;
+        } else {
+            // Hash the owning substrate id to a stable hue so each foreign game's tiles read as a family,
+            // mirroring getItemRenderHints' fallback.
+            ctx.fillStyle = consumableTileColor(consumable.substrate);
+        }
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        const label = mana
+            ? 'M'
+            : (consumable.type?.[0] ?? '?').toUpperCase();
+        ctx.fillStyle = '#000';
+        ctx.font = `bold ${Math.floor(px * 0.4)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, cy);
+    };
+    ctx.save();
+    if (collected) ctx.globalAlpha = 0.25;
+    if (mana) drawMazeTile(ctx, tileArt, 'manaTile', x0, y0, px, { own: diamond });
+    else diamond();
+    ctx.restore();
+}
+
+/**
+ * ⛓ TILE-1 — **THE PLAYER**, moved out of `drawWorld` whole: the `player` kind through the chain (its art, else the
+ * disc) at `view.playerPos`, and the facing tick over it either way (`view.facing`). Nothing when there is no
+ * position. `view` needs `tilePx`, `playerPos`, `facing`, `seedlingSkin`, `tileArt` and the optional `offX`/`offY`.
+ * The Seedling skin's live sprites, when they carry the player, draw it instead (`drawWorld`).
+ */
+export function drawMazePlayer(ctx, view) {
+    if (!view.playerPos) return;
+    const px = view.tilePx;
+    const ox = view.offX ?? 0;
+    const oy = view.offY ?? 0;
+    const tileArt = view.seedlingSkin ? null : (view.tileArt ?? null);
+    const { x, y } = view.playerPos;
+    drawMazeTile(ctx, tileArt, 'player', ox + x * px, oy + y * px, px, {
+        own: () => {
+            ctx.fillStyle = COLORS.player;
+            ctx.beginPath();
+            ctx.arc(ox + x * px + px / 2, oy + y * px + px / 2, px * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+        },
+    });
+    // ITEM ACTIONS: a tick on the side the player faces (the use target).
+    const tick = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[view.facing];
+    if (tick) {
+        const cx = ox + x * px + px / 2 + tick[0] * px * 0.38;
+        const cy = oy + y * px + px / 2 + tick[1] * px * 0.38;
+        ctx.fillStyle = COLORS.wall;
+        ctx.fillRect(cx - px * 0.08, cy - px * 0.08, px * 0.16, px * 0.16);
+    }
 }
 
 /**
@@ -292,12 +648,31 @@ export function drawWorld(ctx, world, view) {
     // evaluator handles Has/And/Or/True_/False_ as before.
     const clearOpts = view.ruleEvaluator ? { evaluateRule: view.ruleEvaluator } : undefined;
 
-    // Tile base layer: floor / wall.
-    for (let y = 0; y < w.height; y++) {
-        for (let x = 0; x < w.width; x++) {
-            const tile = getTile(w, x, y);
-            ctx.fillStyle = tile === TILE_WALL ? COLORS.wall : COLORS.floor;
-            ctx.fillRect(x * px, y * px, px, px);
+    // ⛓ SEEDLING ART: the level's own room, baked once by the caller, is the
+    // base layer; the maze's markers go over it at `markerAlpha`.
+    const skin = view.seedlingSkin;
+    // ⛓ S2: the live sprites, over the room and under the markers; a cell they own draws no marker.
+    const sprites = skin?.sprites ?? null;
+    const spriteCells = sprites?.cells ?? null;
+    // ⛓ CONTENT SETS R2b: the pack's tiles, beside the Seedling skin and never under it. Every use below is
+    // `tileArt !== null && drawTileArt(…)`, so a null (no art in the stack) runs exactly the ops it always ran.
+    const tileArt = skin ? null : view.tileArt;
+    // ⛓ TILE-1: every kind through the one chain (`mazeTileArt.drawMazeTile`): the art, else the `own` shape.
+    const tile = (thing, x, y, own) => drawMazeTile(ctx, tileArt, thing, x * px, y * px, px, { own });
+    if (skin) {
+        ctx.drawImage(skin.layer, 0, 0);
+        if (sprites?.ops.length) sprites.paint(ctx, sprites.ops);
+        ctx.globalAlpha = skin.markerAlpha;
+    } else {
+        // Tile base layer: floor / wall.
+        for (let y = 0; y < w.height; y++) {
+            for (let x = 0; x < w.width; x++) {
+                const kind = getTile(w, x, y) === TILE_WALL ? 'wall' : 'floor';
+                tile(kind, x, y, () => {
+                    ctx.fillStyle = COLORS[kind];
+                    ctx.fillRect(x * px, y * px, px, px);
+                });
+            }
         }
     }
 
@@ -329,6 +704,7 @@ export function drawWorld(ctx, world, view) {
             // here so undiscovered items / exits / gate borders
             // don't even render before the blackout.
             if (view.fogEnabled && !view.isTileVisible(x, y)) continue;
+            const artOwned = spriteCells?.has(key) ?? false;
             const obstacleId = broken?.has(key) ? undefined : w.obstacles.get(key);
             const obstacle = obstacleId ? obstacleLib[obstacleId] : null;
             const isLogicGate = obstacle?.clear_set_type === 'rule';
@@ -364,16 +740,29 @@ export function drawWorld(ctx, world, view) {
             // §5 table is "follows the exit row" — this branch
             // covers it because we don't paint the entrance
             // border when isExit is true.)
-            if (isExit && exitVisible) {
-                ctx.fillStyle = (isLogicGate && gateClosed) ? COLORS.exitBlocked : COLORS.exit;
-                ctx.fillRect(x * px, y * px, px, px);
+            // R2b: an OPEN exit is a thing (`maze:tile/exit`); a closed one is a state signal and stays red.
+            // ⛓ tile-offgrid-display: in the Seedling-art mode an exit whose door the game has OFF the 16 px grid is
+            //   marked on the door's own box (`skin.exitBoxes`, level px, `mazeOffGridDisplay.offGridDoorBoxes`); the
+            //   exit's cell, what play steps on, is unchanged. Every other exit, and the marker mode, draw as before.
+            const exitBox = isExit ? (skin?.exitBoxes?.get(key) ?? null) : null;
+            const exitRect = exitBox
+                ? [exitBox.x * px / 16, exitBox.y * px / 16, exitBox.w * px / 16, exitBox.h * px / 16]
+                : [x * px, y * px, px, px];
+            if (isExit && exitVisible && isLogicGate && gateClosed) {
+                ctx.fillStyle = COLORS.exitBlocked;
+                ctx.fillRect(...exitRect);
+            } else if (isExit && exitVisible) {
+                tile('exit', x, y, () => {
+                    ctx.fillStyle = COLORS.exit;
+                    ctx.fillRect(...exitRect);
+                });
             }
 
             // Combo-list obstacles (colored doors) keep their
             // existing rendering. Logic gates are NOT painted as
             // tile-fill obstacles — their visual is handled
             // through the exit-fill / location-border paths.
-            if (obstacle && !isLogicGate) {
+            if (obstacle && !isLogicGate && !artOwned) {
                 const color = obstacle.color ?? '#b84040';
                 // combo_list obstacles (colored doors) don't use
                 // the rule engine — clearOpts is harmless here
@@ -400,8 +789,18 @@ export function drawWorld(ctx, world, view) {
             // the concept's SKIN: painted in its colour and symbol, dimmed
             // once cleared (`mazeConcepts.paintConceptGate`). A plain
             // logic_gate has no `concept` and is drawn exactly as above.
+            // ⛓ CONTENT SETS R5 — or the concept's ART, when the world's stack gives the mechanic an art key for the
+            // `gate` role (`mazeTileArt.conceptArtFrame`): drawn whole while the gate is closed, and at the skin's own
+            // cleared alpha once it is passed. What goes over it is unchanged (the red border of a blocked location).
             if (isConceptGate(obstacle)) {
-                paintConceptGate(ctx, { x0: x * px, y0: y * px, px, def: obstacle, cleared: !gateClosed });
+                if (conceptArtFrame(tileArt, 'gate', obstacle.concept)) {
+                    ctx.save();
+                    if (!gateClosed) ctx.globalAlpha = CONCEPT_ART_CLEARED_ALPHA;
+                    drawConceptArt(ctx, tileArt, 'gate', obstacle.concept, x * px, y * px, px, px);
+                    ctx.restore();
+                } else {
+                    paintConceptGate(ctx, { x0: x * px, y0: y * px, px, def: obstacle, cleared: !gateClosed });
+                }
             }
 
             // Items: a circle in the library's color. Skipped
@@ -410,7 +809,12 @@ export function drawWorld(ctx, world, view) {
             // (no library entry) get a hash-derived color and a
             // first-letter label so they're visually distinguishable
             // from each other and from known items.
-            if (itemHere && locationVisible) {
+            // ⛓ CONTENT SETS R5: an item row that names its mechanic (`concept`) draws the concept's ART when the world's
+            // stack gives one for the `item` role; otherwise the circle below. A collected item is not drawn either way.
+            const itemConcept = itemHere ? itemLib?.[itemId]?.concept : undefined;
+            const itemArt = typeof itemConcept === 'string' && locationVisible && !artOwned
+                && tileArt !== null && drawConceptArt(ctx, tileArt, 'item', itemConcept, x * px, y * px, px, px);
+            if (itemHere && locationVisible && !artOwned && !itemArt) {
                 const hints = getItemRenderHints(itemId, itemLib);
                 ctx.fillStyle = hints.color;
                 const cx = x * px + px / 2;
@@ -432,52 +836,14 @@ export function drawWorld(ctx, world, view) {
                 }
             }
 
-            // X1 consumable tiles. Drawn as a DIAMOND rather than a
-            // circle so they read as categorically different from
-            // AP item pickups at a glance — which they are: not
-            // locations, not tracked, no bearing on winnability.
-            // Not gated on locationVisible: discovery mode filters
-            // AP locations, and these aren't any.
+            // X1 consumable tiles (⛓ TILE-1: `drawConsumableTile`, shared with the composite map). Not gated on
+            // locationVisible: discovery mode filters AP locations, and these aren't any.
             const consumableHere = w.consumableTiles?.get(key);
             const manaHere = w.manaTiles?.get(key);
             if (consumableHere || manaHere) {
-                const collected = view.isConsumableCollected?.(x, y);
-                const cx = x * px + px / 2;
-                const cy = y * px + px / 2;
-                const r = px * 0.32;
-                ctx.save();
-                // Collected tiles stay faintly visible rather than
-                // vanishing: under loop mode they come back on the
-                // next reset (X1-R1), so showing where they are is
-                // useful information, not clutter.
-                if (collected) ctx.globalAlpha = 0.25;
-                ctx.beginPath();
-                ctx.moveTo(cx, cy - r);
-                ctx.lineTo(cx + r, cy);
-                ctx.lineTo(cx, cy + r);
-                ctx.lineTo(cx - r, cy);
-                ctx.closePath();
-                if (manaHere) {
-                    ctx.fillStyle = COLORS.manaTile;
-                } else {
-                    // Hash the owning substrate id to a stable hue so
-                    // each foreign game's tiles read as a family,
-                    // mirroring getItemRenderHints' fallback.
-                    ctx.fillStyle = consumableTileColor(consumableHere.substrate);
-                }
-                ctx.fill();
-                ctx.strokeStyle = '#000';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-                const label = manaHere
-                    ? 'M'
-                    : (consumableHere.type?.[0] ?? '?').toUpperCase();
-                ctx.fillStyle = '#000';
-                ctx.font = `bold ${Math.floor(px * 0.4)}px sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(label, cx, cy);
-                ctx.restore();
+                drawConsumableTile(ctx, tileArt, x * px, y * px, px, {
+                    mana: manaHere, consumable: consumableHere, collected: view.isConsumableCollected?.(x, y),
+                });
             }
 
             // Closed logic gate marker: 2px red border. Drawn
@@ -504,26 +870,31 @@ export function drawWorld(ctx, world, view) {
             // tile isn't also an exit (per the §5 "both = exit
             // row" rule).
             if (isEntrance && !isExit) {
-                ctx.strokeStyle = COLORS.entrance;
-                ctx.lineWidth = 2;
-                ctx.strokeRect(x * px + 1, y * px + 1, px - 2, px - 2);
+                tile('entrance', x, y, () => {
+                    ctx.strokeStyle = COLORS.entrance;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x * px + 1, y * px + 1, px - 2, px - 2);
+                });
             }
         }
     }
 
-    ctx.strokeStyle = COLORS.grid;
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= w.width; x++) {
-        ctx.beginPath();
-        ctx.moveTo(x * px + 0.5, 0);
-        ctx.lineTo(x * px + 0.5, w.height * px);
-        ctx.stroke();
-    }
-    for (let y = 0; y <= w.height; y++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y * px + 0.5);
-        ctx.lineTo(w.width * px, y * px + 0.5);
-        ctx.stroke();
+    // No grid over the art: the tiles are the grid.
+    if (!skin) {
+        ctx.strokeStyle = COLORS.grid;
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w.width; x++) {
+            ctx.beginPath();
+            ctx.moveTo(x * px + 0.5, 0);
+            ctx.lineTo(x * px + 0.5, w.height * px);
+            ctx.stroke();
+        }
+        for (let y = 0; y <= w.height; y++) {
+            ctx.beginPath();
+            ctx.moveTo(0, y * px + 0.5);
+            ctx.lineTo(w.width * px, y * px + 0.5);
+            ctx.stroke();
+        }
     }
 
     // Hazard overlays — red paths + facing triangles. Drawn after
@@ -537,19 +908,12 @@ export function drawWorld(ctx, world, view) {
     // ⛓ ARROW TRAPS (session tile-primitives-arrow-rope, ⚖ "Lane tint + named refusal"): each trap's lane
     // tinted red while armed and grey while silenced, the trap's own cell marked along its top edge. Under
     // the fog like the hazards; drawn only on a world that has traps, so every other draw log is unchanged.
-    if (Array.isArray(w.traps) && w.traps.length > 0) {
-        w.traps.forEach((trap, i) => {
-            ctx.globalAlpha = 0.3;
-            ctx.fillStyle = view.armedTraps?.[i] ? COLORS.laneArmed : COLORS.laneSilent;
-            for (const key of trap.lane) {
-                const [lx, ly] = key.split(',').map(Number);
-                ctx.fillRect(lx * px, ly * px, px, px);
-            }
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = COLORS.trap;
-            ctx.fillRect(trap.x * px + 2, trap.y * px, px - 4, Math.max(2, Math.floor(px / 5)));
-        });
-    }
+    drawArrowTraps(ctx, w, view, spriteCells);
+
+    drawLiveMarkers(ctx, w, view, spriteCells);
+
+    // The fog and the player are drawn opaque over the art.
+    if (skin) ctx.globalAlpha = 1;
 
     // Fog overlay — paint solid black over every unseen tile. Runs
     // after grid lines so the grid doesn't leak the unexplored
@@ -568,19 +932,9 @@ export function drawWorld(ctx, world, view) {
         }
     }
 
-    if (view.playerPos) {
-        const { x, y } = view.playerPos;
-        ctx.fillStyle = COLORS.player;
-        ctx.beginPath();
-        ctx.arc(x * px + px / 2, y * px + px / 2, px * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-        // ITEM ACTIONS: a tick on the side the player faces (the use target).
-        const tick = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[view.facing];
-        if (tick) {
-            const cx = x * px + px / 2 + tick[0] * px * 0.38;
-            const cy = y * px + px / 2 + tick[1] * px * 0.38;
-            ctx.fillStyle = COLORS.wall;
-            ctx.fillRect(cx - px * 0.08, cy - px * 0.08, px * 0.16, px * 0.16);
-        }
+    if (view.playerPos && sprites?.player) {
+        sprites.paint(ctx, sprites.player);
+    } else {
+        drawMazePlayer(ctx, view);
     }
 }

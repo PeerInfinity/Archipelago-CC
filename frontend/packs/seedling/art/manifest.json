@@ -1,6 +1,33 @@
 {
   "schema_version": 1,
   "generated_by": "scripts/procgen/extract-seedling-art-packs.mjs — do not edit; regenerate and --check",
+  "provenance": {
+    "sources": {
+      "seedling": {
+        "type": "game",
+        "name": "Seedling",
+        "repo": "PeerInfinity/Seedling",
+        "commit": "169247c4c4ca0d1958b95c6ebe2d5f43f7ca9692",
+        "files": [
+          "assets/graphics"
+        ],
+        "credit": "art by Connor Ullmann (vendor/seedling/README)",
+        "licence": "Unlicense",
+        "extracted_by": "scripts/procgen/extract-seedling-art-packs.mjs --check"
+      },
+      "font": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-10-21",
+        "licence": "MIT",
+        "note": "ORIGINAL glyphs (not 04B_03): the glyph table in scripts/procgen/make-seedling-font.mjs, first committed in e7288a431d (Co-Authored-By: Claude Opus 5.5); the sheet is that script's fontSheetBytes(), not a checkout file"
+      }
+    },
+    "default": "seedling",
+    "groups": {
+      "seedling:font/default": "font"
+    }
+  },
   "clocks": {
     "world": {
       "ticksPerFrame": 45,
@@ -368,6 +395,11 @@
       "w": 96,
       "h": 64
     },
+    "Portal": {
+      "file": "sheets/Portal.png",
+      "w": 72,
+      "h": 18
+    },
     "ShrumBlue": {
       "file": "sheets/ShrumBlue.png",
       "w": 144,
@@ -538,6 +570,301 @@
       "w": 128,
       "h": 16
     },
+    "Stairs": {
+      "file": "sheets/Stairs.png",
+      "w": 32,
+      "h": 16
+    },
+    "PushableBlock": {
+      "file": "sheets/PushableBlock.png",
+      "w": 64,
+      "h": 16
+    },
+    "PushableBlockFire": {
+      "file": "sheets/PushableBlockFire.png",
+      "w": 64,
+      "h": 16
+    },
+    "SandTrap": {
+      "file": "sheets/SandTrap.png",
+      "w": 140,
+      "h": 14
+    },
+    "Chest": {
+      "file": "sheets/Chest.png",
+      "w": 32,
+      "h": 16
+    },
+    "BreakableRock": {
+      "file": "sheets/BreakableRock.png",
+      "w": 64,
+      "h": 16
+    },
+    "BreakableRockGhost": {
+      "file": "sheets/BreakableRockGhost.png",
+      "w": 64,
+      "h": 16
+    },
+    "BurnableTreeBurn": {
+      "file": "sheets/BurnableTreeBurn.png",
+      "w": 640,
+      "h": 32
+    },
+    "MagicalLock": {
+      "file": "sheets/MagicalLock.png",
+      "w": 220,
+      "h": 21
+    },
+    "MagicalLockFire": {
+      "file": "sheets/MagicalLockFire.png",
+      "w": 220,
+      "h": 21
+    },
+    "Lock": {
+      "file": "sheets/Lock.png",
+      "w": 96,
+      "h": 16
+    },
+    "WandLock": {
+      "file": "sheets/WandLock.png",
+      "w": 96,
+      "h": 16
+    },
+    "GrassLock": {
+      "file": "sheets/GrassLock.png",
+      "w": 80,
+      "h": 16
+    },
+    "ShieldLock": {
+      "file": "sheets/ShieldLock.png",
+      "w": 96,
+      "h": 16
+    },
+    "ShieldLockNorm": {
+      "file": "sheets/ShieldLockNorm.png",
+      "w": 96,
+      "h": 16
+    },
+    "Cover": {
+      "file": "sheets/Cover.png",
+      "w": 128,
+      "h": 16
+    },
+    "BossLock": {
+      "file": "sheets/BossLock.png",
+      "w": 112,
+      "h": 16
+    },
+    "BossLock1": {
+      "file": "sheets/BossLock1.png",
+      "w": 112,
+      "h": 16
+    },
+    "BossLock2": {
+      "file": "sheets/BossLock2.png",
+      "w": 112,
+      "h": 16
+    },
+    "BossLock3": {
+      "file": "sheets/BossLock3.png",
+      "w": 112,
+      "h": 16
+    },
+    "BossLock4": {
+      "file": "sheets/BossLock4.png",
+      "w": 112,
+      "h": 16
+    },
+    "RockLock": {
+      "file": "sheets/RockLock.png",
+      "w": 16,
+      "h": 16
+    },
+    "Button": {
+      "file": "sheets/Button.png",
+      "w": 16,
+      "h": 8
+    },
+    "ButtonRoom": {
+      "file": "sheets/ButtonRoom.png",
+      "w": 64,
+      "h": 16
+    },
+    "RopePulley": {
+      "file": "sheets/RopePulley.png",
+      "w": 64,
+      "h": 16
+    },
+    "NPCs/IntroCharacter": {
+      "file": "sheets/NPCs/IntroCharacter.png",
+      "w": 24,
+      "h": 8
+    },
+    "NPCs/AdnanCharacter": {
+      "file": "sheets/NPCs/AdnanCharacter.png",
+      "w": 24,
+      "h": 8
+    },
+    "NPCs/ForestCharacter": {
+      "file": "sheets/NPCs/ForestCharacter.png",
+      "w": 16,
+      "h": 9
+    },
+    "NPCs/Hermit": {
+      "file": "sheets/NPCs/Hermit.png",
+      "w": 40,
+      "h": 12
+    },
+    "NPCs/Karlore": {
+      "file": "sheets/NPCs/Karlore.png",
+      "w": 40,
+      "h": 20
+    },
+    "NPCs/Rekcahdam": {
+      "file": "sheets/NPCs/Rekcahdam.png",
+      "w": 18,
+      "h": 10
+    },
+    "NPCs/Sensei": {
+      "file": "sheets/NPCs/Sensei.png",
+      "w": 24,
+      "h": 8
+    },
+    "NPCs/Witch": {
+      "file": "sheets/NPCs/Witch.png",
+      "w": 32,
+      "h": 13
+    },
+    "NPCs/Yeti": {
+      "file": "sheets/NPCs/Yeti.png",
+      "w": 20,
+      "h": 12
+    },
+    "NPCs/Oracle": {
+      "file": "sheets/NPCs/Oracle.png",
+      "w": 96,
+      "h": 24
+    },
+    "Sign": {
+      "file": "sheets/Sign.png",
+      "w": 16,
+      "h": 16
+    },
+    "Totem": {
+      "file": "sheets/Totem.png",
+      "w": 32,
+      "h": 64
+    },
+    "NPCs/Watcher": {
+      "file": "sheets/NPCs/Watcher.png",
+      "w": 120,
+      "h": 15
+    },
+    "NPCs/Talk": {
+      "file": "sheets/NPCs/Talk.png",
+      "w": 20,
+      "h": 14
+    },
+    "ArrowTrap": {
+      "file": "sheets/ArrowTrap.png",
+      "w": 32,
+      "h": 5
+    },
+    "IceTrap": {
+      "file": "sheets/IceTrap.png",
+      "w": 48,
+      "h": 16
+    },
+    "DarkTrap": {
+      "file": "sheets/DarkTrap.png",
+      "w": 168,
+      "h": 14
+    },
+    "LavaTrap": {
+      "file": "sheets/LavaTrap.png",
+      "w": 144,
+      "h": 16
+    },
+    "FallRock": {
+      "file": "sheets/FallRock.png",
+      "w": 16,
+      "h": 16
+    },
+    "FallRockLarge": {
+      "file": "sheets/FallRockLarge.png",
+      "w": 32,
+      "h": 32
+    },
+    "Torch": {
+      "file": "sheets/Torch.png",
+      "w": 12,
+      "h": 10
+    },
+    "Orb": {
+      "file": "sheets/Orb.png",
+      "w": 40,
+      "h": 8
+    },
+    "LightPole": {
+      "file": "sheets/LightPole.png",
+      "w": 16,
+      "h": 16
+    },
+    "BeamTower": {
+      "file": "sheets/BeamTower.png",
+      "w": 144,
+      "h": 40
+    },
+    "Pulser": {
+      "file": "sheets/Pulser.png",
+      "w": 80,
+      "h": 16
+    },
+    "Wire": {
+      "file": "sheets/Wire.png",
+      "w": 256,
+      "h": 16
+    },
+    "WhirlPool": {
+      "file": "sheets/WhirlPool.png",
+      "w": 96,
+      "h": 32
+    },
+    "LittleStones": {
+      "file": "sheets/LittleStones.png",
+      "w": 16,
+      "h": 16
+    },
+    "Grass": {
+      "file": "sheets/Grass.png",
+      "w": 15,
+      "h": 4
+    },
+    "Moonrock": {
+      "file": "sheets/Moonrock.png",
+      "w": 364,
+      "h": 52
+    },
+    "MoonrockPile": {
+      "file": "sheets/MoonrockPile.png",
+      "w": 32,
+      "h": 16
+    },
+    "Pod": {
+      "file": "sheets/Pod.png",
+      "w": 168,
+      "h": 24
+    },
+    "PodBody": {
+      "file": "sheets/PodBody.png",
+      "w": 24,
+      "h": 24
+    },
+    "FinalDoor": {
+      "file": "sheets/FinalDoor.png",
+      "w": 832,
+      "h": 32
+    },
     "Explosion": {
       "file": "sheets/Explosion.png",
       "w": 1024,
@@ -628,6 +955,11 @@
       "w": 16,
       "h": 16
     },
+    "NPCs/OwlPic": {
+      "file": "sheets/NPCs/OwlPic.png",
+      "w": 16,
+      "h": 16
+    },
     "Sword": {
       "file": "sheets/Sword.png",
       "w": 48,
@@ -693,15 +1025,65 @@
       "w": 120,
       "h": 24
     },
-    "Chest": {
-      "file": "sheets/Chest.png",
-      "w": 32,
-      "h": 16
-    },
     "Seed": {
       "file": "sheets/Seed.png",
       "w": 27,
       "h": 13
+    },
+    "ShieldBoss": {
+      "file": "sheets/ShieldBoss.png",
+      "w": 1120,
+      "h": 80
+    },
+    "FinalBoss": {
+      "file": "sheets/FinalBoss.png",
+      "w": 192,
+      "h": 16
+    },
+    "LavaBoss": {
+      "file": "sheets/LavaBoss.png",
+      "w": 4480,
+      "h": 82
+    },
+    "LavaBall": {
+      "file": "sheets/LavaBall.png",
+      "w": 144,
+      "h": 32
+    },
+    "RockFall": {
+      "file": "sheets/RockFall.png",
+      "w": 512,
+      "h": 32
+    },
+    "TentacleBeast": {
+      "file": "sheets/TentacleBeast.png",
+      "w": 920,
+      "h": 44
+    },
+    "Tentacle": {
+      "file": "sheets/Tentacle.png",
+      "w": 1680,
+      "h": 49
+    },
+    "LightBoss": {
+      "file": "sheets/LightBoss.png",
+      "w": 170,
+      "h": 16
+    },
+    "LightBossShot": {
+      "file": "sheets/LightBossShot.png",
+      "w": 8,
+      "h": 8
+    },
+    "LightBossTotem": {
+      "file": "sheets/LightBossTotem.png",
+      "w": 16,
+      "h": 24
+    },
+    "FrozenBoss": {
+      "file": "sheets/FrozenBoss.png",
+      "w": 160,
+      "h": 160
     },
     "BossKey": {
       "file": "sheets/BossKey.png",
@@ -733,6 +1115,26 @@
       "w": 64,
       "h": 48,
       "authored": "scripts/procgen/make-seedling-font.mjs — ORIGINAL glyphs (not 04B_03), MIT (the repository licence)"
+    },
+    "Inventory": {
+      "file": "sheets/Inventory.png",
+      "w": 66,
+      "h": 148
+    },
+    "InventoryItems": {
+      "file": "sheets/InventoryItems.png",
+      "w": 119,
+      "h": 17
+    },
+    "InventoryItemsSide": {
+      "file": "sheets/InventoryItemsSide.png",
+      "w": 64,
+      "h": 8
+    },
+    "InventoryItemsTotem": {
+      "file": "sheets/InventoryItemsTotem.png",
+      "w": 80,
+      "h": 24
     }
   },
   "sprites": {
@@ -1552,6 +1954,29 @@
       ],
       "as3": "SnowHill.as: Game.sprSnowHill y = -8"
     },
+    "seedling:object/portal": {
+      "sheet": "Portal",
+      "fw": 18,
+      "fh": 18,
+      "frames": 4,
+      "origin": [
+        1,
+        1
+      ],
+      "anims": {
+        "spin": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "Teleporter.as:14-15 sprPortal 18x18; :47-50 x/y = -1; :51-52 spin [0,1,2,3] fps 15; :54 visible = _show"
+    },
     "seedling:player/shrum": {
       "sheet": "ShrumBlue",
       "fw": 16,
@@ -1867,7 +2292,7 @@
       "frames": 5,
       "origin": [
         0,
-        3.5
+        3
       ],
       "anims": {
         "slash": {
@@ -1985,7 +2410,7 @@
       "frames": 12,
       "origin": [
         7,
-        7.5
+        7
       ],
       "anims": {
         "walk": {
@@ -2292,7 +2717,7 @@
       "frames": 1,
       "origin": [
         4,
-        1.5
+        1
       ],
       "as3": "Projectiles/Arrow.as:15-16 Image; :24 centerOO; :32,41 angle = atan2(-v.y, v.x)"
     },
@@ -2732,6 +3157,908 @@
       },
       "as3": "Enemies/Grenade.as:16-17 Spritemap(16, 16); :43 centerOO; :44-47 explode [0,1,0,2,0,3,4,3] fps 12, hit [5,6,7] fps 12, sit [0,4] fps 5 (played in the ctor)"
     },
+    "seedling:puzzlement/stairs": {
+      "sheet": "Stairs",
+      "fw": 16,
+      "fh": 16,
+      "frames": 2,
+      "origin": [
+        0,
+        0
+      ],
+      "as3": "Stairs.as:13-14 Spritemap(16, 16); :26 frame int(!up); :31 originX = 8 (the flip's pivot, the frame centre); :35 scaleX = -1 when flip; :45 layer = -y"
+    },
+    "seedling:puzzlement/pushableblock": {
+      "sheet": "PushableBlock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        0,
+        0
+      ],
+      "as3": "Puzzlements/PushableBlock.as:15-16 Spritemap(16, 16); :119 frame = Game.worldFrame(frameCount); Mobile.as:52-71 layer, death fade"
+    },
+    "seedling:puzzlement/pushableblockfire": {
+      "sheet": "PushableBlockFire",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        0,
+        0
+      ],
+      "as3": "Puzzlements/PushableBlockFire.as:16-17 Spritemap(16, 16); :29 color 0xFF0000 (PushableBlockSpear.as:16 0x8822FF); :166 frame = Game.worldFrame(frameCount); :168-170 the same picture onto nightBmp"
+    },
+    "seedling:enemy/sandtrap": {
+      "sheet": "SandTrap",
+      "fw": 14,
+      "fh": 14,
+      "frames": 10,
+      "origin": [
+        7,
+        7
+      ],
+      "anims": {
+        "chomp": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            2,
+            1
+          ],
+          "fps": 10
+        },
+        "die": {
+          "clock": "fps",
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "fps": 10
+        }
+      },
+      "as3": "Enemies/SandTrap.as:14 Spritemap(14, 14, endAnim); :29 centerOO; :31 chomp [0,1,2,3,2,1] fps 10; :32 hit [1] (never played); :33 die [4..9] fps 10; :68-71 \"\" → frame Game.worldFrame(2)"
+    },
+    "seedling:puzzlement/chest": {
+      "sheet": "Chest",
+      "fw": 16,
+      "fh": 16,
+      "frames": 2,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Chest.as:17-18 Spritemap(16, 16); :27-28 super(_x + 8, _y + 8), centerOO; :75 frame 1 on open; :93-104 alpha = min(openTimer / 20, 1), removed at 0"
+    },
+    "seedling:puzzlement/breakablerock": {
+      "sheet": "BreakableRock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        8,
+        8
+      ],
+      "anims": {
+        "break": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 20
+        }
+      },
+      "as3": "Puzzlements/BreakableRock.as:15-18 Spritemap(BreakableRock.png, 16, 16, endAnim); :37 centerOO; :38 break [0,1,2,3] fps 20 (loops; endAnim removes it)"
+    },
+    "seedling:puzzlement/breakablerockghost": {
+      "sheet": "BreakableRockGhost",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        8,
+        8
+      ],
+      "anims": {
+        "break": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 20
+        }
+      },
+      "as3": "Puzzlements/BreakableRock.as:15-18 Spritemap(BreakableRockGhost.png, 16, 16, endAnim); :37 centerOO; :38 break [0,1,2,3] fps 20 (loops; endAnim removes it)"
+    },
+    "seedling:scenery/burnabletree": {
+      "sheet": "BurnableTreeBurn",
+      "fw": 32,
+      "fh": 32,
+      "frames": 20,
+      "origin": [
+        16,
+        16
+      ],
+      "anims": {
+        "burn": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "Scenery/BurnableTree.as:13-14 Spritemap(BurnableTreeBurn, 32, 32, burnEnd); :23 centerOO; :24 burn [0..19] fps 15 (burnEnd removes it); Tree.as:20 super(_x + 16, _y + 16)"
+    },
+    "seedling:puzzlement/magicallock": {
+      "sheet": "MagicalLock",
+      "fw": 22,
+      "fh": 21,
+      "frames": 10,
+      "origin": [
+        11,
+        10
+      ],
+      "anims": {
+        "destroy": {
+          "clock": "fps",
+          "frames": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "Puzzlements/MagicalLock.as:15-18 Spritemap(MagicalLock.png, 22, 21, animEnd); :38 centerOO; :39 destroy [3..9] fps 15; :73-77 frame Game.worldFrame(3) otherwise"
+    },
+    "seedling:puzzlement/magicallockfire": {
+      "sheet": "MagicalLockFire",
+      "fw": 22,
+      "fh": 21,
+      "frames": 10,
+      "origin": [
+        11,
+        10
+      ],
+      "anims": {
+        "destroy": {
+          "clock": "fps",
+          "frames": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "Puzzlements/MagicalLock.as:15-18 Spritemap(MagicalLockFire.png, 22, 21, animEnd); :38 centerOO; :39 destroy [3..9] fps 15; :73-77 frame Game.worldFrame(3) otherwise"
+    },
+    "seedling:puzzlement/lock": {
+      "sheet": "Lock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 6,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/Lock.as:17-18 Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/wandlock": {
+      "sheet": "WandLock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 6,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/WandLock.as:13-14 Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/grasslock": {
+      "sheet": "GrassLock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 5,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/GrassLock.as:13-14 Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/shieldlock": {
+      "sheet": "ShieldLock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 6,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/ShieldLock.as:17-18 (type 1) Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/shieldlocknorm": {
+      "sheet": "ShieldLockNorm",
+      "fw": 16,
+      "fh": 16,
+      "frames": 6,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/ShieldLock.as:15-16 (type 0) Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/cover": {
+      "sheet": "Cover",
+      "fw": 16,
+      "fh": 16,
+      "frames": 8,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/Cover.as:15-16 Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/bosslock0": {
+      "sheet": "BossLock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Game.as:421-422 sprBossLock; Game.as:443 bossLocks[0] Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/bosslock1": {
+      "sheet": "BossLock1",
+      "fw": 16,
+      "fh": 16,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Game.as:423-424 sprBossLock1; Game.as:443 bossLocks[1] Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/bosslock2": {
+      "sheet": "BossLock2",
+      "fw": 16,
+      "fh": 16,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Game.as:425-426 sprBossLock2; Game.as:443 bossLocks[2] Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/bosslock3": {
+      "sheet": "BossLock3",
+      "fw": 16,
+      "fh": 16,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Game.as:427-428 sprBossLock3; Game.as:443 bossLocks[3] Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/bosslock4": {
+      "sheet": "BossLock4",
+      "fw": 16,
+      "fh": 16,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Game.as:429-430 sprBossLock4; Game.as:443 bossLocks[4] Spritemap(16, 16); centerOO (Lock.as:32 / Cover.as:27 / Game.as:806-809); frame Game.worldFrame(frameCount) at the render"
+    },
+    "seedling:puzzlement/rocklock": {
+      "sheet": "RockLock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/RockLock.as:16-17 Image; :24-25 super(_x + 8, _y + 8), centerOO; no layer (0)"
+    },
+    "seedling:puzzlement/button": {
+      "sheet": "Button",
+      "fw": 8,
+      "fh": 8,
+      "frames": 2,
+      "origin": [
+        4,
+        4
+      ],
+      "as3": "Puzzlements/Button.as:14-15 Spritemap(8, 8); :20 centerOO; :47 frame int(_active)"
+    },
+    "seedling:puzzlement/buttonroom": {
+      "sheet": "ButtonRoom",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/ButtonRoom.as:14-15 Spritemap(16, 16); :29 centerOO; :47-49,97 frame int(_active) + frameAdd (2 over a Wire)"
+    },
+    "seedling:puzzlement/rope": {
+      "sheet": "RopePulley",
+      "fw": 16,
+      "fh": 16,
+      "frames": 4,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/RopeStart.as:14-15 Spritemap(16, 16); :22-23 super(_x + 8, _y + 8), centerOO; :51-75 render: uncut = frame 1 per cell x..xend, frame 0 (pulley) at x, frame 2 (handle) at xend; cut = frame 0 at x, frame 3 at xend"
+    },
+    "seedling:npc/introchar": {
+      "sheet": "NPCs/IntroCharacter",
+      "fw": 8,
+      "fh": 8,
+      "frames": 3,
+      "origin": [
+        4,
+        4
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/IntroCharacter.as:14-15,23 Spritemap(8, 8), talk [0,1,0,2] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/adnanchar": {
+      "sheet": "NPCs/AdnanCharacter",
+      "fw": 8,
+      "fh": 8,
+      "frames": 3,
+      "origin": [
+        4,
+        4
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/AdnanCharacter.as:14-15,22 Spritemap(8, 8), talk [0,1,0,2] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/forestchar": {
+      "sheet": "NPCs/ForestCharacter",
+      "fw": 8,
+      "fh": 9,
+      "frames": 2,
+      "origin": [
+        4,
+        4
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/ForestCharacter.as:14-15,22 Spritemap(8, 9), talk [0,1] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/hermit": {
+      "sheet": "NPCs/Hermit",
+      "fw": 10,
+      "fh": 12,
+      "frames": 4,
+      "origin": [
+        5,
+        6
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            1,
+            2,
+            3,
+            0,
+            0
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "NPCs/Hermit.as:14-15,25 Spritemap(10, 12), talk [1,2,3,0,0] fps 15; NPC.as:57 centerOO"
+    },
+    "seedling:npc/karlore": {
+      "sheet": "NPCs/Karlore",
+      "fw": 20,
+      "fh": 20,
+      "frames": 2,
+      "origin": [
+        10,
+        10
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/Karlore.as:14-15,22 Spritemap(20, 20), talk [0,1] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/rekcahdam": {
+      "sheet": "NPCs/Rekcahdam",
+      "fw": 9,
+      "fh": 10,
+      "frames": 2,
+      "origin": [
+        4,
+        5
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            0
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/Rekcahdam.as:14-15,23 Spritemap(9, 10), talk [0,1,0] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/sensei": {
+      "sheet": "NPCs/Sensei",
+      "fw": 8,
+      "fh": 8,
+      "frames": 3,
+      "origin": [
+        4,
+        4
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            1,
+            2,
+            1,
+            0,
+            0
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "NPCs/Sensei.as:14-15,25 Spritemap(8, 8), talk [1,2,1,0,0] fps 15; NPC.as:57 centerOO"
+    },
+    "seedling:npc/witch": {
+      "sheet": "NPCs/Witch",
+      "fw": 16,
+      "fh": 13,
+      "frames": 2,
+      "origin": [
+        8,
+        6
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/Witch.as:14-15,28 Spritemap(16, 13), talk [0,1] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/yeti": {
+      "sheet": "NPCs/Yeti",
+      "fw": 10,
+      "fh": 12,
+      "frames": 2,
+      "origin": [
+        5,
+        6
+      ],
+      "anims": {
+        "talk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 5
+        }
+      },
+      "as3": "NPCs/Yeti.as:14-15,25 Spritemap(10, 12), talk [0,1] fps 5; NPC.as:57 centerOO"
+    },
+    "seedling:npc/oracle": {
+      "sheet": "NPCs/Oracle",
+      "fw": 16,
+      "fh": 24,
+      "frames": 6,
+      "origin": [
+        8,
+        16
+      ],
+      "as3": "NPCs/Oracle.as:13-14 Spritemap(16, 24, animEnd); :37-38 y = -16, originY = 16 (after centerOO: x = -8); :42-46 its anims (NPC_ANIMS.oracle)"
+    },
+    "seedling:npc/sign": {
+      "sheet": "Sign",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "NPCs/Sign.as:13-14 Spritemap(16, 16), frame 0; NPC.as:57 centerOO"
+    },
+    "seedling:npc/totem": {
+      "sheet": "Totem",
+      "fw": 32,
+      "fh": 64,
+      "frames": 1,
+      "origin": [
+        16,
+        48
+      ],
+      "as3": "NPCs/Totem.as:13-14 Spritemap(32, 64), frame 0; :21-24 originX 16, x = -16, originY 48, y = -48"
+    },
+    "seedling:npc/watcher": {
+      "sheet": "NPCs/Watcher",
+      "fw": 12,
+      "fh": 15,
+      "frames": 10,
+      "origin": [
+        6,
+        7
+      ],
+      "as3": "NPCs/Watcher.as:13-14 Spritemap(12, 15); NPC.as:57 centerOO; :58-95 its frame (direction, seed 6, die [7,8,9])"
+    },
+    "seedling:npc/talk": {
+      "sheet": "NPCs/Talk",
+      "fw": 10,
+      "fh": 14,
+      "frames": 2,
+      "origin": [
+        5,
+        14
+      ],
+      "as3": "NPCs/NPC.as:17-18 Spritemap(10, 14); :59-61 centerOO, then y = -height; :174-181 frame Game.worldFrame(2, 1/1.25) at (x, y - originY - charToTalkMargin)"
+    },
+    "seedling:puzzlement/arrowtrap": {
+      "sheet": "ArrowTrap",
+      "fw": 16,
+      "fh": 5,
+      "frames": 2,
+      "origin": [
+        8,
+        2
+      ],
+      "as3": "Puzzlements/ArrowTrap.as:13-14 Spritemap(16, 5); :21-22 super(_x + 8, _y + 2.5), centerOO; :40-43 frame Game.worldFrame(frameCount)"
+    },
+    "seedling:enemy/icetrap": {
+      "sheet": "IceTrap",
+      "fw": 16,
+      "fh": 16,
+      "frames": 3,
+      "origin": [
+        8,
+        8
+      ],
+      "anims": {
+        "chomp": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            1
+          ],
+          "fps": 10
+        }
+      },
+      "as3": "Enemies/IceTrap.as:13-14 Spritemap(16, 16, endAnim); :22-24 centerOO, chomp [0,1,2,1] fps 10, hit [1]; :39-42 \"\" → Game.worldFrame(2)"
+    },
+    "seedling:enemy/darktrap": {
+      "sheet": "DarkTrap",
+      "fw": 14,
+      "fh": 14,
+      "frames": 12,
+      "origin": [
+        7,
+        7
+      ],
+      "anims": {
+        "chomp": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            2,
+            1
+          ],
+          "fps": 10
+        },
+        "die1": {
+          "clock": "fps",
+          "frames": [
+            4,
+            0,
+            1,
+            0,
+            4,
+            5,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 10
+        }
+      },
+      "as3": "Enemies/DarkTrap.as:15-16 Spritemap(14, 14, endAnim); SandTrap.as:29-33 its ctor adds chomp [0,1,2,3,2,1] fps 10 to this sheet; :22 die1 [4,0,1,0,4,5,4,5,6..11] fps 10"
+    },
+    "seedling:enemy/lavatrap": {
+      "sheet": "LavaTrap",
+      "fw": 16,
+      "fh": 16,
+      "frames": 9,
+      "origin": [
+        8,
+        8
+      ],
+      "anims": {
+        "die": {
+          "clock": "fps",
+          "frames": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "fps": 10
+        }
+      },
+      "as3": "Enemies/LavaTrap.as:17-18 Spritemap(16, 16, endAnim); :34-37 centerOO, chomp [2], die [3..8] fps 10, play(\"\")"
+    },
+    "seedling:scenery/fallrock": {
+      "sheet": "FallRock",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Scenery/FallRock.as:16-17 Image; :32-34 super(_x + 8, _y + 8), centerOO; :37 parked at y = -16"
+    },
+    "seedling:scenery/fallrocklarge": {
+      "sheet": "FallRockLarge",
+      "fw": 32,
+      "fh": 32,
+      "frames": 1,
+      "origin": [
+        16,
+        16
+      ],
+      "as3": "Scenery/FallRockLarge.as:16-17 Image; :34-36 super(_x + 16, _y + 16), centerOO; :41 parked at y = -32"
+    },
+    "seedling:scenery/torch": {
+      "sheet": "Torch",
+      "fw": 4,
+      "fh": 10,
+      "frames": 3,
+      "origin": [
+        2,
+        5
+      ],
+      "as3": "Scenery/Torch.as:13-14 Spritemap(4, 10); :19-20 super(_x + 8, _y + 8), centerOO; :27-30 frame Game.worldFrame(frameCount)"
+    },
+    "seedling:scenery/orb": {
+      "sheet": "Orb",
+      "fw": 8,
+      "fh": 8,
+      "frames": 5,
+      "origin": [
+        4,
+        4
+      ],
+      "as3": "Scenery/Orb.as:13-14 Spritemap(8, 8); :36-37 centerOO, color = _c; :49-58 the float; :61-64 frame Game.worldFrame(frameCount, 4)"
+    },
+    "seedling:scenery/lightpole": {
+      "sheet": "LightPole",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Scenery/LightPole.as:15-16 Image; :33-35 super(_x + 8, _y + 8), centerOO; :59-75 the bob, and onto nightBmp while activate"
+    },
+    "seedling:machine/beamtower": {
+      "sheet": "BeamTower",
+      "fw": 16,
+      "fh": 40,
+      "frames": 9,
+      "origin": [
+        8,
+        32
+      ],
+      "as3": "Puzzlements/BeamTower.as:20-21 Spritemap(16, 40); :28-32 super(_x + 8, _y + 16), origin (8, 32), x/y = -origin; :34-38 right/up/left/down/sit"
+    },
+    "seedling:machine/pulser": {
+      "sheet": "Pulser",
+      "fw": 16,
+      "fh": 16,
+      "frames": 5,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Puzzlements/Pulser.as:21-22 Spritemap(16, 16); :42-45 super(_x + 8, _y + 8), centerOO; \"pulse\" [0..4] fps 20, \"\" [0]"
+    },
+    "seedling:machine/wire": {
+      "sheet": "Wire",
+      "fw": 16,
+      "fh": 16,
+      "frames": 16,
+      "as3": "Game.as:368-369 sprWire Spritemap(16, 16); Scenery/Wire.as render: frame = img (its 4-neighbour mask), at (x, y)"
+    },
+    "seedling:machine/whirlpool": {
+      "sheet": "WhirlPool",
+      "fw": 32,
+      "fh": 32,
+      "frames": 3,
+      "origin": [
+        16,
+        16
+      ],
+      "as3": "Puzzlements/Whirlpool.as:15-16 Spritemap(32, 32); :31-35 super(_x + 16, _y + 16), centerOO, angle Rng.cos()·360, alpha 0.5"
+    },
+    "seedling:scenery/littlestones": {
+      "sheet": "LittleStones",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "as3": "Scenery/LittleStones.as:14-15 Image; :19-21 super(_x, _y), layer = -y"
+    },
+    "seedling:scenery/grass": {
+      "sheet": "Grass",
+      "fw": 3,
+      "fh": 4,
+      "frames": 5,
+      "as3": "Game.as:216-217 sprGrass Spritemap(3, 4); Scenery/Grass.as render: frame startIndex + worldFrame(2) (0 once cut)"
+    },
+    "seedling:scenery/moonrock": {
+      "sheet": "Moonrock",
+      "fw": 52,
+      "fh": 52,
+      "frames": 7,
+      "origin": [
+        2,
+        2
+      ],
+      "as3": "Scenery/Moonrock.as:15-16 Spritemap(52, 52); :37-38 x = y = -2, origin 2; render frame worldFrame(7), and onto nightBmp"
+    },
+    "seedling:scenery/moonrockpile": {
+      "sheet": "MoonrockPile",
+      "fw": 32,
+      "fh": 16,
+      "frames": 1,
+      "as3": "Scenery/MoonrockPile.as:14-15 Image; super(_x, _y); layer = -(y - originY + height·4/5)"
+    },
+    "seedling:scenery/pod": {
+      "sheet": "Pod",
+      "fw": 24,
+      "fh": 24,
+      "frames": 7,
+      "origin": [
+        12,
+        12
+      ],
+      "as3": "Scenery/Pod.as:18-19 Spritemap(24, 24); super(_x + 8, _y + 8), centerOO, alpha 0.5; open/opened/close/closed fps 10"
+    },
+    "seedling:scenery/podbody": {
+      "sheet": "PodBody",
+      "fw": 24,
+      "fh": 24,
+      "frames": 1,
+      "origin": [
+        12,
+        12
+      ],
+      "as3": "Scenery/Pod.as:16-17 Image, centerOO; addGraphic(sprPodBody, -(y - Tile.h·3), x, y)"
+    },
+    "seedling:scenery/finaldoor": {
+      "sheet": "FinalDoor",
+      "fw": 32,
+      "fh": 32,
+      "frames": 26,
+      "origin": [
+        16,
+        16
+      ],
+      "as3": "Scenery/FinalDoor.as:17-18 Spritemap(32, 32); super(_x + 16, _y + 16), centerOO; \"open\" [1,1,1,1,2..25] fps 15; and onto nightBmp"
+    },
     "seedling:fx/explosion": {
       "sheet": "Explosion",
       "fw": 128,
@@ -2786,8 +4113,8 @@
       "fh": 5,
       "frames": 6,
       "origin": [
-        4.5,
-        2.5
+        4,
+        2
       ],
       "as3": "Game.as:393-394 sprDroplet Spritemap(9, 5); :802 centerOO; Scenery/Droplet.as:92-101 frame/alpha/colour per render"
     },
@@ -2956,6 +4283,17 @@
       ],
       "as3": "NPCs/BobBossNPC.as:21 pics[2] myPic = new Image(BobBoss3Pic); Game.as:1726-1731 talk() draws it screen-anchored"
     },
+    "seedling:portrait/Owl": {
+      "sheet": "NPCs/OwlPic",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        0,
+        0
+      ],
+      "as3": "Enemies/FinalBoss.as:24 sprOwlPic Spritemap(OwlPic, 16, 16), frame 0; :91 Game.talkingPic; Game.as:1726-1731 talk() draws it screen-anchored"
+    },
     "seedling:pickup/sword": {
       "sheet": "Sword",
       "fw": 16,
@@ -2973,8 +4311,8 @@
       "fh": 7,
       "frames": 4,
       "origin": [
-        3.5,
-        3.5
+        3,
+        3
       ],
       "as3": "Pickups/APItem.as:94-104 \"shield\" → [Shield.png, 7, 7]; :171 centerOO, frame 0"
     },
@@ -2984,8 +4322,8 @@
       "fh": 9,
       "frames": 1,
       "origin": [
-        4.5,
-        4.5
+        4,
+        4
       ],
       "as3": "Pickups/APItem.as:94-104 \"darkshield\" → [DarkShield.png, 0, 0] (an Image: the whole 9x9 file); :171 centerOO, frame 0"
     },
@@ -3017,8 +4355,8 @@
       "fh": 9,
       "frames": 6,
       "origin": [
-        2.5,
-        4.5
+        2,
+        4
       ],
       "as3": "Pickups/APItem.as:94-104 \"wand\" → [WandPickup.png, 5, 9]; :171 centerOO, frame 0"
     },
@@ -3028,8 +4366,8 @@
       "fh": 9,
       "frames": 6,
       "origin": [
-        2.5,
-        4.5
+        2,
+        4
       ],
       "as3": "Pickups/APItem.as:94-104 \"firewand\" → [FireWandPickup.png, 5, 9]; :171 centerOO, frame 0"
     },
@@ -3040,7 +4378,7 @@
       "frames": 2,
       "origin": [
         10,
-        3.5
+        3
       ],
       "as3": "Pickups/APItem.as:94-104 \"ghostspear\" → [GhostSpear.png, 20, 7]; :171 centerOO, frame 0"
     },
@@ -3051,7 +4389,7 @@
       "frames": 2,
       "origin": [
         12,
-        3.5
+        3
       ],
       "as3": "Pickups/APItem.as:94-104 \"ghostsword\" → [GhostSwordPickup.png, 24, 7]; :171 centerOO, frame 0"
     },
@@ -3116,10 +4454,188 @@
       "fh": 13,
       "frames": 3,
       "origin": [
-        4.5,
-        6.5
+        4,
+        6
       ],
       "as3": "Pickups/APItem.as:94-104 \"seed\" → [Seed.png, 9, 13]; :171 centerOO, frame 0"
+    },
+    "seedling:boss/shieldboss": {
+      "sheet": "ShieldBoss",
+      "fw": 56,
+      "fh": 80,
+      "frames": 20,
+      "origin": [
+        28,
+        40
+      ],
+      "as3": "Enemies/ShieldBoss.as:15-16 Spritemap(56, 80); :35-41 super(_x + 24, _y + 32), centerOO; sit [0], stab [3..8], moveShield [0,1], movedShield [2], die [9..19]"
+    },
+    "seedling:boss/finalboss": {
+      "sheet": "FinalBoss",
+      "fw": 16,
+      "fh": 16,
+      "frames": 12,
+      "origin": [
+        8,
+        8
+      ],
+      "anims": {
+        "walk": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 15
+        },
+        "die": {
+          "clock": "fps",
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 5
+        },
+        "dead": {
+          "clock": "fps",
+          "frames": [
+            11,
+            11
+          ],
+          "fps": 1
+        }
+      },
+      "as3": "Enemies/FinalBoss.as:20-21 Spritemap(16, 16, endAnim); :40-46 super(_x + 8, _y + 8), centerOO; walk [0..3] fps 15, die [4..11] fps 5, dead [11,11] fps 1, deadframe [11] (fps 0: frame 11, no row); sitFrames [0..3] by worldFrame"
+    },
+    "seedling:boss/lavaboss": {
+      "sheet": "LavaBoss",
+      "fw": 160,
+      "fh": 82,
+      "frames": 28,
+      "origin": [
+        80,
+        41
+      ],
+      "as3": "Enemies/LavaBoss.as:20-21 Spritemap(160, 82, endAnim); :31-43 super(_x + 48, _y + 40), centerOO; sit/smash/smashback/armsup/sweep/sweepback/hit/hitplayer/die/dead"
+    },
+    "seedling:boss/lavaball": {
+      "sheet": "LavaBall",
+      "fw": 48,
+      "fh": 32,
+      "frames": 3,
+      "origin": [
+        32,
+        16
+      ],
+      "anims": {
+        "fly": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 10
+        }
+      },
+      "as3": "Projectiles/LavaBall.as:15-16 Spritemap(48, 32); :24-30 scale 0.5, originX 32 (x = -32), originY 16 (y = -16); fly [0,1,2] fps 10"
+    },
+    "seedling:boss/rockfall": {
+      "sheet": "RockFall",
+      "fw": 64,
+      "fh": 32,
+      "frames": 8,
+      "origin": [
+        32,
+        16
+      ],
+      "anims": {
+        "break": {
+          "clock": "fps",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 15
+        }
+      },
+      "as3": "Scenery/RockFall.as:13-14 Spritemap(64, 32, endAnim); :30-34 centerOO, scale random/2 + 0.25, scaleX FP.choose(1, -1); break [0..7] fps 15"
+    },
+    "seedling:boss/tentaclebeast": {
+      "sheet": "TentacleBeast",
+      "fw": 46,
+      "fh": 44,
+      "frames": 20,
+      "origin": [
+        23,
+        22
+      ],
+      "as3": "Enemies/TentacleBeast.as:18-19 Spritemap(46, 44, animEnd); :38-44 super(_x + 24, _y + 24), centerOO; sink/rise fps 8, under [12], dying [13..16] fps 2; sitting [0,1,2,1], dead [17,18,19,18]"
+    },
+    "seedling:boss/tentacle": {
+      "sheet": "Tentacle",
+      "fw": 80,
+      "fh": 49,
+      "frames": 21,
+      "origin": [
+        8,
+        47
+      ],
+      "as3": "Enemies/Tentacle.as:15-16 Spritemap(80, 49, animEnd); :26-29 originX 8 (x = -8), originY 47 (y = -47); rise/hit/hitting/sink/cut fps 10, sit fps 5; scaleX = right ? 1 : -1"
+    },
+    "seedling:boss/lightboss": {
+      "sheet": "LightBoss",
+      "fw": 17,
+      "fh": 16,
+      "frames": 10,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Enemies/LightBoss.as:15-16 Spritemap(17, 16, animEnd); :38 centerOO (FlashPunk's int origin: 17/2 → 8); sit [0], die [1..9] fps 20"
+    },
+    "seedling:boss/lightbossshot": {
+      "sheet": "LightBossShot",
+      "fw": 8,
+      "fh": 8,
+      "frames": 1,
+      "origin": [
+        4,
+        4
+      ],
+      "as3": "Projectiles/LightBossShot.as:14-15 Spritemap(8, 8); :21 centerOO; :32-38 angle += 10 an update; TurretSpit.render onto nightBmp at 0.1"
+    },
+    "seedling:boss/lightbosstotem": {
+      "sheet": "LightBossTotem",
+      "fw": 16,
+      "fh": 24,
+      "frames": 1,
+      "origin": [
+        0,
+        8
+      ],
+      "as3": "Scenery/LightBossTotem.as:14-15 Image; :21-23 super(_x, _y), originY 8 (y = -8); render: onto nightBmp at 0.5; dying: scaleX ·0.9, scaleY +0.1, y −10 a render"
+    },
+    "seedling:boss/frozenboss": {
+      "sheet": "FrozenBoss",
+      "fw": 160,
+      "fh": 160,
+      "frames": 1,
+      "as3": "Scenery/FrozenBoss.as:13-14 Image; :18 super(_x, _y) (origin 0); :20 layer; :25-30 render, and onto nightBmp"
     },
     "seedling:pickup/bosskey0": {
       "sheet": "BossKey",
@@ -3182,6 +4698,38 @@
       "fh": 8,
       "frames": 96,
       "as3": "Game.as:1677-1757 talk(), Text.size = 8 (04B_03, Preloader.as:30, not shipped); frame = char code − 32"
+    },
+    "seedling:ui/inventory": {
+      "sheet": "Inventory",
+      "fw": 66,
+      "fh": 148,
+      "frames": 1,
+      "as3": "Inventory.as:21-22 sprInventory (an Image); render :339 at offset, offsetMin (-70, mid-screen), offsetMax.x 0 / -23 unextended"
+    },
+    "seedling:ui/inventoryItems": {
+      "sheet": "InventoryItems",
+      "fw": 17,
+      "fh": 17,
+      "frames": 7,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Inventory.as:23-24 sprInventoryItems Spritemap(17, 17); :77 centerOO; frame = item id, 6 = the dark sword (:345-348)"
+    },
+    "seedling:ui/inventoryItemsSide": {
+      "sheet": "InventoryItemsSide",
+      "fw": 8,
+      "fh": 8,
+      "frames": 8,
+      "as3": "Inventory.as:25-26 sprInventoryItemsSide Spritemap(8, 8); :369-399 conch, torch, feather, then keys 0..4"
+    },
+    "seedling:ui/inventoryItemsTotem": {
+      "sheet": "InventoryItemsTotem",
+      "fw": 16,
+      "fh": 24,
+      "frames": 5,
+      "as3": "Inventory.as:27-28 sprInventoryItemsTotem Spritemap(16, 24); :361-367 one frame per totem part at (5, 19)"
     }
   }
 }

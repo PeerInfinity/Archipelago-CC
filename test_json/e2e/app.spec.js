@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { TEST_FLAVOUR, TEST_FRONTEND_URL, flavourUrlParam } from '../../scripts/test/testServer.js';
+import { readTestBuild } from '../../scripts/test/cloudberryTestZip.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -67,6 +68,43 @@ test.describe('Application End-to-End Tests', () => {
   }
   if (autoStartTimeoutMs) {
     APP_URL += `&autoStartTimeoutMs=${encodeURIComponent(autoStartTimeoutMs)}`;
+  }
+  // The whole-game walk instrument (tutorialTests.js § The walk instrument; driven by
+  // scripts/procgen/walk-seedling-whole-game.mjs): each TEST_MEASURE_* env var becomes its URL
+  // param. None set = none passed, so every row runs exactly as before.
+  if (process.env.TEST_MEASURE_STEP_TIMEOUT_MS) {
+    APP_URL += `&measureStepTimeoutMs=${encodeURIComponent(process.env.TEST_MEASURE_STEP_TIMEOUT_MS)}`;
+  }
+  if (process.env.TEST_MEASURE_PLAYTHROUGH_SEED) {
+    APP_URL += `&measurePlaythroughSeed=${encodeURIComponent(process.env.TEST_MEASURE_PLAYTHROUGH_SEED)}`;
+  }
+  if (process.env.TEST_MEASURE_FLASH_RUNTIME) {
+    APP_URL += `&measureFlashRuntime=${encodeURIComponent(process.env.TEST_MEASURE_FLASH_RUNTIME)}`;
+  }
+  if (process.env.TEST_MEASURE_SKIP_REFUSALS) {
+    APP_URL += `&measureSkipRefusals=${encodeURIComponent(process.env.TEST_MEASURE_SKIP_REFUSALS)}`;
+  }
+  if (process.env.TEST_MEASURE_BOT_STALL_MS) {
+    APP_URL += `&measureBotStallMs=${encodeURIComponent(process.env.TEST_MEASURE_BOT_STALL_MS)}`;
+  }
+  // MEASUREMENT-ONLY (remeasure-6): TEST_MEASURE_CAPTURE_REQUESTS=<jsonl path> → the walk's solve requests, one row
+  // per walk entry, appended there through the `__measureCaptureAppend` binding (exposed below, only when it is set).
+  // MEASUREMENT-ONLY (remeasure-7): TEST_MEASURE_SOLVER_ENV=<NAME=V;NAME=V> → the page's `?seedlingSolverEnv=`
+  // (`solverEnvChannel.js`), which the solve worker installs as its `process.env`. Unset → no param (byte-identical).
+  if (process.env.TEST_MEASURE_SOLVER_ENV) {
+    APP_URL += `&seedlingSolverEnv=${encodeURIComponent(process.env.TEST_MEASURE_SOLVER_ENV)}`;
+  }
+  // The cloudberry rows' build (--cloudberry-zip=, scripts/test/cloudberryTestZip.js): served by the
+  // routes below and named to the page by these two params. ⛔ This test-only path exists ONLY here.
+  const CLOUDBERRY_TEST_PATH = '__cloudberry-test/';
+  const cloudberryZip = process.env.TEST_CLOUDBERRY_ZIP || '';
+  if (cloudberryZip) {
+    APP_URL += `&cloudberryTestZip=${encodeURIComponent(`./${CLOUDBERRY_TEST_PATH}build.zip`)}`;
+    APP_URL += `&cloudberryTestSite=${encodeURIComponent(`./${CLOUDBERRY_TEST_PATH}site/`)}`;
+  }
+  const measureCapturePath = process.env.TEST_MEASURE_CAPTURE_REQUESTS || '';
+  if (measureCapturePath) {
+    APP_URL += '&measureCaptureRequests=1';
   }
 
   test('run in-app tests and check results', async ({ page }) => {
@@ -143,6 +181,30 @@ test.describe('Application End-to-End Tests', () => {
     // (observed 4x). Phase 1 below already polls the
     // __playwrightTestsStarted__ flag, which is the real readiness
     // signal.
+    if (measureCapturePath) {
+      fs.mkdirSync(path.dirname(path.resolve(measureCapturePath)), { recursive: true });
+      await page.exposeFunction('__measureCaptureAppend', (line) => { fs.appendFileSync(measureCapturePath, `${line}\n`); });
+      console.log(`  - request capture: ${measureCapturePath} (TEST_MEASURE_CAPTURE_REQUESTS)`);
+    }
+    if (process.env.TEST_MEASURE_SOLVER_ENV) {
+      // remeasure-7: every worker the page builds, by URL — the solve worker's carries the installed spec.
+      page.on('worker', (w) => { console.log(`[MEASURE worker] ${w.url()}`); });
+    }
+    if (cloudberryZip) {
+      const testBuild = await readTestBuild(cloudberryZip);
+      console.log(`  - cloudberry build: ${cloudberryZip} (${testBuild.files.size} files)`);
+      await page.route(`**/${CLOUDBERRY_TEST_PATH}**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        const rel = pathname.slice(pathname.indexOf(CLOUDBERRY_TEST_PATH) + CLOUDBERRY_TEST_PATH.length);
+        if (rel === 'build.zip') {
+          return route.fulfill({ status: 200, contentType: 'application/zip', body: testBuild.body,
+            headers: { 'Content-Disposition': `attachment; filename="${testBuild.name}"` } });
+        }
+        const file = rel.startsWith('site/') ? testBuild.files.get(rel.slice(5) || 'index.html') : null;
+        return file ? route.fulfill({ status: 200, contentType: file.type, body: file.body })
+          : route.fulfill({ status: 404, contentType: 'text/plain', body: `not in the test build: ${rel}` });
+      });
+    }
     await page.goto(APP_URL, { waitUntil: 'load', timeout: 60000 });
     console.log('PW DEBUG: Page navigation complete (load).');
 

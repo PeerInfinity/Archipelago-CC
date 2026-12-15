@@ -189,8 +189,8 @@ describe('the committed playthrough\'s leg list', () => {
         expect([l.arrive.x, l.arrive.y, l.targetRegion]).toEqual([288, 176, 'level_12__r0c19']);
     });
 
-    it('rank 6 (`level_12__r42c29 -> level_83`, 12): L83 → L12\'s arrival stages BOTH its flags (the magical lock and the boss lock)', () => {
-        const l = legs.find((x) => x.key === 'level_12__r42c29 <- in_L83_32_64 -> exit:out_teleporter_32_848');
+    it('rank 6 (`level_12__r42c28 -> level_83`, 12): L83 → L12\'s arrival stages BOTH its flags (the magical lock and the boss lock)', () => {
+        const l = legs.find((x) => x.key === 'level_12__r42c28 <- in_L83_32_64 -> exit:out_teleporter_32_848');
         expect(l.skip).toBeUndefined();
         expect(l.stagedEvents.map((e) => [e.eventId, e.level, e.tag, e.otherLevel]))
             .toEqual([['flag:L12:7', 12, 7, false], ['flag:L12:12', 12, 12, false]]);
@@ -199,9 +199,11 @@ describe('the committed playthrough\'s leg list', () => {
 
     it('L71\'s arrival through in_L76_0_80 (edge Has(flag:L71:2)) stages the flag; its own event goal stays SKIPPED by name', () => {
         const l71 = legs.filter((l) => l.region === 'level_71__r0c6' && l.arrive.via === 'in_L76_0_80');
-        expect(l71.length).toBe(5);
+        // ⛓ rules-axe-arc-build: 5 -> 4 (staged 4 -> 3): its leg to the L72 door (out_teleporter_304_96) goes — the door now
+        //   stands in level_71__r6c16, the axe-arc pocket, entered by a crossing.
+        expect(l71.length).toBe(4);
         for (const l of l71) expect(l.arrive.events).toEqual([expect.objectContaining({ eventId: 'flag:L71:2', level: 71, tag: 2 })]);
-        expect(l71.filter((l) => l.stagedEvents).length).toBe(4);
+        expect(l71.filter((l) => l.stagedEvents).length).toBe(3);
         expect(l71.filter((l) => l.skip).map((l) => l.goal.name)).toEqual(['L71 flag 2: shieldlock@288,256 cleared']);
         expect(l71.find((l) => l.skip).skip).toMatch(/^goal-is-a-staged-event: /);
     });
@@ -212,9 +214,26 @@ describe('the committed playthrough\'s leg list', () => {
         //   RULES watcher-event 4 (flag:L114:0, staged `otherLevel` on L115's four return legs through the FinalDoor)
         //   R4b boss-locations 1 (the Owl's location reached back through L113, gated by flag:L112:1, staged)
         //   RULES rope-events 1 (flag:L16:0: L17's stairs land in L16's armed lane, staged)
-        expect(gated.length).toBe(50);
+        // ⛓ tile-primitives-pixelmask-l86: 50 -> 43 — the L1 arrival (gated by flag:L0:4) binds to the house-door pocket
+        //   level_0__r6c5, so its 8 hub legs go (7 staged, 1 skipped) and the pocket's one leg to the door arrives (staged).
+        // ⛓ RULES l63-darktrap: 43 -> 50 — L65's landings in L63 (r6c9 <- in_L65_128_0, r10c2 <- in_L65_32_0) and L101's
+        //   in L102 (r5c9 <- in_L101_144_96) cost their pole's event: 5 staged, and 2 skipped (the L63 poles' own location
+        //   legs from those landings).
+        // ⛓ RULES l63-pole-crossings: 50 -> 45 — L63's two L65 landings open on Or(the pole's event, hasGhostSword) now (the
+        //   swing lights the pole from the landing), so their legs are no longer gated on the event alone.
+        // ⛓ rules-l112-owl-rocklock: 45 -> 42 — L112 splits at its rock, so the L113 arrival lands in r0c7 and its legs to
+        //   the L111 door, the Owl and the rock's own flag are crossings of the rock now, not legs (2 staged, 1 skipped).
+        // ⛓ rules-l16-l17-trap-transition: 42 -> 44 — L16's stairs down stand beside the landing in the armed lane, so
+        //   their departure costs the cut (⚖ user 2026-11-10: closed in either direction) and L17's arrival through
+        //   in_L16_112_64 is gated by flag:L16:0: its two legs (the stairs back up, the chest) stage it.
+        // ⛓ rules-ap-chest-solid: 44 -> 42 — L38 splits at its one-sided chest, so of the L39 arrival's four legs (gated by
+        //   flag:L39:8) only r0c9's two stay door legs (its L39 door, staged; the press, skipped): the chest and L37's door
+        //   are behind the chest now (a crossing).
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 42 -> 41 (staged
+        //   35 -> 34) — L71's in_L76_0_80 leg to the L72 door goes (above).
+        expect(gated.length).toBe(41);
         expect(gated.every((l) => (l.stagedEvents?.length > 0) !== Boolean(l.skip))).toBe(true);
-        expect(gated.filter((l) => l.stagedEvents).length).toBe(41);
+        expect(gated.filter((l) => l.stagedEvents).length).toBe(34); // l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34
         expect(gated.filter((l) => l.skip).every((l) => /^goal-is-a-staged-event: /.test(l.skip))).toBe(true);
         const plain = legs.filter((l) => !l.arrive.events && !l.goalEvents);
         expect(plain.every((l) => !('stagedEvents' in l) && !('skip' in l))).toBe(true);
@@ -230,22 +249,95 @@ describe('the committed playthrough\'s leg list', () => {
         // ⛓ RULES rope-events: the SAME legs by key again, every id from 201 on shifted by -13 — L16's r1c1 legs
         //   (17) go, its split adds r3c7's one leg from the L17 arrival and the three rope-event location legs (4). And
         //   L17's eight legs to its stairs up (they land in L16's armed lane) stage the cut, flag:L16:0.
+        // ⛓ rules-l55-waterfall: the SAME legs by key, every id from 471 on shifted by -10 — all-water L52 splits into
+        //   its three pools, so its 16 one-region legs become 6 within-pool legs (465-470).
+        // ⛓ tile-primitives-pixelmask-l86: the SAME legs by key, every id from 38 on shifted by -12 — L0's 13 hub legs that
+        //   touched the L1 arrival or the house door go (both bind to the new pocket level_0__r6c5) and its one leg arrives.
+        // ⛓ RULES l63-darktrap: the SAME legs by key, every id from 559 on shifted by +3 (L63's three pole location legs),
+        //   from 613 by +4 (L65's) and from 785 by +6 (L101's two); and the doors the pole events gate stage them: L65's
+        //   two teleporters into L63 (flag:L63:6 ×2, flag:L63:7) and L101's stairs up (flag:L101:0).
+        // ⛓ rules-start-in-front: the SAME legs by key, every id from 37 on shifted by +7 — the start arrival is the game's
+        //   boot position (80, 128) (`seedlingStartSpawn`), no longer merged into in_L94_304_160's (16, 128) landing, so
+        //   level_0__r7c6 gains its seven `<- start` legs (37-43, no goal events).
+        // ⛓ rules-l112-owl-rocklock: the SAME legs by key, every id from 792 on shifted by -4 — L112 splits at its rock
+        //   (r0c7 the L113 landing, r2c2 the arena), so the L113 arrival's three legs into the arena and the L111 arrival's
+        //   one leg to the L113 door go (each a crossing of the rock now).
+        // ⛓ rules-sided-openers: the SAME legs by key, every id from 107 on shifted — the two new ShieldLock events are
+        //   locations, so L12 r0c19's seven arrivals each gain a leg to `L12 flag 10` (+1 at 107, 118, 129, 140, 151, 162,
+        //   173) and L20 r1c4's L19 arrival one to `L20 flag 0` (+1 at 229): +7 from 107…, +8 from 229 on.
+        // ⛓ tile-lay-l40-latches: the SAME legs by key, every id from 374 on shifted by +2 and from 379 by +4 — L40 r0c53's
+        //   two arrivals (in_L41_0_160, in_L42_240_336) each gain a leg to its two in-room presses (L40 flag 1, flag 7; legs
+        //   372-373, 377-378). L40 flag 12's press stands in r48c54, which no AP exit lands in: no door leg.
+        // ⛓ tile-l89-feather-swim: the SAME legs by key, every id from 710 on shifted by +1 — L89's Feather is bound to its
+        //   cheapest way, level_89__r1c10, so r1c10's L91 arrival gains a door leg to it (leg 710).
+        // ⛓ rules-l26-rocklock-pocket: the SAME legs by key, every id from 223 on shifted by +1 and from 287 by +3 — the three
+        //   encounter-lock events are locations on their rooms' sides, so L18 r1c1's L16 arrival gains a leg to `L18 flag 0`
+        //   (223) and L26 r2c4's two arrivals (in_L25_0_96, in_L27_32_0) one each to `L26 flag 0` (286, 289). L53's event
+        //   stands in r9c10, which no AP exit lands in: link legs only. No leg gained or lost a goal event.
+        // ⛓ rules-l60-l71-killlock: the SAME legs by key, every id from 514 on shifted by +1 — L60's kill-lock event is a
+        //   location on its room's side, so L60 r5c0's L59 arrival gains a leg to `L60 flag 0` (514). No leg gained or lost a
+        //   goal event (L60's pocket return stages nothing: the route holds the Ghost Spear, the Or's other arm).
+        // ⛓ rules-l16-l17-trap-transition: the SAME legs by key and id; leg 220 (L17's stairs arrival back up its own
+        //   stairs) leaves `flag:L16:0`'s goal list — its ARRIVAL stages the cut now, so the goal has nothing left to stage.
+        // ⛓ tile-rules-automation-r-a5: the SAME legs by key (measured: 68 goal-event legs, the same keys and events as before),
+        //   every id from 528 on shifted by -6 — L40's wand locks cost their presses, so L40 splits: of its 38 door keys that
+        //   re-key, 32 stay door legs (the body r23c29 -> r26c13) and 6 become link legs (into r4c4, and the flag-8 legs). No leg
+        //   gained or lost a goal event.
+        // ⛓ rules-no-hit-directional: the SAME legs by key (66 goal-event legs, the same keys and events as before), every id
+        //   from 260 on shifted by -8 and from 284 by -13 — L22 and L25 split at their directional no-hit gates, so L22's 16
+        //   one-region door legs are 8 within-side legs (244-251) and L25's 12 are 7 (264-270); the cross-side pairs are internal crossings. No
+        //   leg gained or lost a goal event.
+        // ⛓ rules-l99-sided-killlock: the SAME legs by key (66 goal-event legs, the same keys and events as before), every id
+        //   from 743 on shifted by +1 — L99's kill-lock event is a location on the lower floor (level_99__r2c7), so r2c7's
+        //   L98 arrival gains a leg to `L99 flag 0` (743). No leg gained or lost a goal event.
+        // ⛓ rules-lavatrap-neck: the SAME legs by key (no leg gained or lost a goal event), every id from 627 on shifted by
+        //   -2 — rule T splits L77 at its lava trap's sealing disc, so of its four door legs two re-key (r2c0 <- the L76
+        //   arrival, r15c6 <- the L78 arrival, each to its own door) and two go (each now a crossing of the trap neck).
+        // ⛓ rules-k-pursuit-resume: the SAME legs by key (67 goal-event legs, the same keys and events), every id from 609 on
+        //   shifted by -2 and from 621 by -7 — rule K (a lavarunner that outruns the player gates its leash cut) splits L72, L74
+        //   and L75 into walk-in members and re-keys L73 r3c7 -> r8c2 and L99 r2c7 -> r7c5: 17 one-region door legs go, 10 re-keyed
+        //   ones come (fixtures/divergence-door-leg-keys.json, re-recorded by its `rerecord` recipe).
+        // ⛓ rules-k-exempt-fix: the SAME legs by key (67 goal-event legs, the same keys and events), ids 611-908 shifted by
+        //   -1 and the link legs from 909 by +1 — the step off an exempt cell into a leash splits the doorways:
+        //   3 door legs re-key to their landing members (L72 r11c6 -> r16c0, L74 r2c2 -> r8c1, L77 r15c6 -> r18c6), the L74
+        //   Darkshield door leg from the L75 landing goes, and two Darkshield link legs come (from r8c1 and r8c18; fixture by its
+        //   `rerecord` recipe).
+        // ⛓ rules-ap-chest-solid: 66 -> 65 goal-event legs, every id from 47 on shifted — L11, L38 and L25 split at their
+        //   one-sided AP chests: 19 one-region door legs go, 9 within-sub-region ones come (fixtures/divergence-door-leg-keys.json,
+        //   re-recorded by its `rerecord` recipe). The one goal-event leg that goes is flag:L39:8's (L38's L37 arrival to the L39
+        //   door, a crossing of the chest now); L39's own arrival into r0c9 STAGES that flag on its arrival instead.
+        // ⛓ rules-ap-chest-solid, the LATCH: the SAME 65 goal-event legs by key, every id from 46 on shifted (+1 at 46, +3 by
+        //   the end) — the three chest latch events are locations on their probe sides, so L11 r4c2's L10 arrival, L25 r7c6's L28
+        //   arrival and L38 r8c9's L37 arrival each gain a door leg to their event. No leg gained or lost a goal event.
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): the chest's delta on main's list, measured — 66 -> 65
+        //   goal-event legs (flag:L39:8's one leg goes, as above), ids shifted by -2 at 45…, -7 at 606…, -7 at 815…; every other
+        //   key and event as on main.
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): the SAME 65 goal-event
+        //   legs by key, ids shifted by -4 from 504 and -11 from 595 — the spin-direction gates split L61 at its L63 door (r6c12)
+        //   and L71 at its L72 door (r6c16): 13 door legs go and 2 come (fixtures/divergence-door-leg-keys.json, 819 -> 808, by
+        //   its `rerecord` recipe). No leg gained or lost a goal event.
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates split L40 and L98): the SAME goal-event legs by key, every
+        //   id from L40's on shifted by -26 (measured at the tip) — L39's and L43's arrivals now land in level_40__r35c20, so no
+        //   door enters r26c13: its 12 pits and the Chest (x 2 arrivals) become link legs (~> r35c20), 26 door legs go; the
+        //   stair, teleporter and Totem 160,640 legs and L98's six re-key (r26c13 -> r35c20, level_98 -> level_98__r3c3).
+        //   No leg gained or lost a goal event.
         expect(by).toEqual({
-            'flag:L0:4': [50], 'flag:L0:1': [102, 112, 122, 132, 142, 152, 162], 'flag:L24:0': [178],
-            'flag:L16:0': [204, 206, 208, 210, 212, 214, 216, 218], 'flag:L39:8': [355],
-            'flag:L62:0': [533, 538, 543, 548, 553, 581], 'flag:L63:1': [535, 540, 545, 550, 555, 559, 564, 569, 574],
-            'flag:L71:2': [635, 637], 'flag:L12:7+flag:L12:12': [655],
-            'flag:L112:1': [807, 808, 814, 815, 821, 822, 828, 829, 835, 836],
-            'flag:L114:0': [809, 810, 811, 816, 817, 818, 823, 824, 825, 830, 831, 837, 838],
-            'flag:L113:0': [846, 847, 848, 849],
+            'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
+            'flag:L16:0': [204, 206, 208, 210, 212, 214, 216],
+            'flag:L62:0': [478, 483, 488, 493, 498, 529], 'flag:L63:1': [480, 485, 490, 495, 500, 504, 509, 514, 519],
+            'flag:L63:6': [532, 534], 'flag:L63:7': [535],
+            'flag:L71:2': [569, 571], 'flag:L12:7+flag:L12:12': [587], 'flag:L101:0': [695],
+            'flag:L112:1': [739, 740, 746, 747, 753, 754, 760, 761, 767, 768],
+            'flag:L114:0': [741, 742, 743, 748, 749, 750, 755, 756, 757, 762, 763, 769, 770],
+            'flag:L113:0': [778, 779, 780, 781],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[810].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[757].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[533].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[535].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[478].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[480].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });
@@ -264,18 +356,26 @@ describe('the committed playthrough\'s leg list', () => {
         //   for are L115's (`otherLevel`), the FinalDoor's far side.
         const RULES = JSON.parse(readFileSync(join(REPO, 'frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json'), 'utf8'));
         // ⛓ RULES rope-events — and a rope CUT (`action.opens`): its barrier is an arrow lane, never a solid.
+        // ⛓ RULES l63-darktrap — and a POLE however it is lit (`obstacle.class` 'lightpole': the cross-room presses and the
+        //   in-room thrusts alike): its barrier is the darktraps it kills, never a solid.
         const PRESS = new Set(Object.values(RULES.regions['1']).flatMap((r) => r.locations)
-            .filter((x) => x.action?.presser || x.action?.gates || x.action?.opens).map((x) => x.event_id));
+            .filter((x) => x.action?.presser || x.action?.gates || x.action?.opens || x.obstacle?.class === 'lightpole')
+            .map((x) => x.event_id));
         // ⛓ RULES darktrap-events: + the two presses that light Dungeon 6's poles (their barrier is a darktrap's
         //   contact, never a solid, so their arrivals are never inside one either)
         // ⛓ RULES yeti-event: + the L58 Yeti's talk (`action.gates`: the portal to L46, never a solid)
-        expect([...PRESS].sort()).toEqual(['flag:L114:0', 'flag:L16:0', 'flag:L28:0', 'flag:L39:8', 'flag:L58:1', 'flag:L62:0', 'flag:L63:1']);
+        // ⛓ RULES l63-darktrap: + the four in-room poles (L63:6, L63:7, L65:0, L101:0)
+        // ⛓ RULES l20-button-latch: + L20's in-room press (L20:4: its barrier is an internal lock, no landing is inside it)
+        // ⛓ tile-lay-l40-latches: + L40's three in-room presses (L40:1, L40:7, L40:12: their wand locks wall no crossing)
+        expect([...PRESS].sort()).toEqual(['flag:L101:0', 'flag:L114:0', 'flag:L16:0', 'flag:L20:4', 'flag:L28:0', 'flag:L39:8',
+            'flag:L40:1', 'flag:L40:12', 'flag:L40:7', 'flag:L58:1',
+            'flag:L62:0', 'flag:L63:1', 'flag:L63:6', 'flag:L63:7', 'flag:L65:0']);
         // the ARRIVAL's staging only (a goal event stages for the goal, never for the landing)
         const arrivalStaged = legs.filter((l) => l.arrive.events && l.stagedEvents)
             .map((l) => ({ ...l, stagedEvents: l.stagedEvents.filter((e) => !l.goalEvents?.includes(e.eventId)) }));
         const pressed = arrivalStaged.filter((l) => l.stagedEvents.some((e) => PRESS.has(e.eventId)));
         expect([...new Set(pressed.map((l) => `${l.level},${l.arrive.x},${l.arrive.y}`))].sort())
-            .toEqual(['115,64,128', '115,80,128', '16,112,48', '38,144,16', '39,144,608']);
+            .toEqual(['102,176,96', '115,64,128', '115,80,128', '16,112,48', '17,48,48', '38,144,16', '39,144,608']); // + L17 (48,48): l16-l17-trap-transition
         for (const l of pressed) expect(inside(l, []), l.key).toBeNull();
         const byArrival = new Map(arrivalStaged.filter((l) => !pressed.includes(l))
             .map((l) => [`${l.level},${l.arrive.x},${l.arrive.y}`, l]));

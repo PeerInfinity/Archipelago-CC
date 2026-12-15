@@ -19,9 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-    batteryCompleteness, CI_DONE_MARK, CI_PLANNED_MARK, GATE_JOB, GUARD_JOB, gateVerdicts, parseGateLines, parseGateMsLines, pickGateRuns,
-    pickSuiteRun, pickVitestJob, shardNoteIn, SUITE_SHARD_JOB, SUITE_SLOW_JOB, suiteJobs,
-    sumSummaries, VITEST_JOB,
+    batteryCompleteness, CI_DONE_MARK, CI_PLANNED_MARK, decideAlreadyGreen, GATE_JOB, GUARD_JOB, gateVerdicts, parseGateLines, parseGateMsLines, pickGateRuns,
+    pickSuiteRun, pickVitestJob, shardNoteIn, SUITE_SHARD_JOB, SUITE_SLOW_JOB, SUITE_SLOW_SHARD_JOB, suiteJobs,
+    EXIT_NO_ANSWER, skippedSuiteRefusal, sumSummaries, suitePassed, TRAIN_SHARD_JOB, trainTierPassed, VITEST_JOB,
 } from './ciSummary.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -286,13 +286,14 @@ describe('pickVitestJob — the split workflow (the gates are their own job)', (
         const matching = jobs.filter((j) => VITEST_JOB.test(j.name));
         expect(matching.map((j) => j.name)).toEqual([
             'JavaScript Unit Tests (Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})',
-            'JavaScript Unit Tests (slow Vitest)']);
+            'JavaScript Unit Tests (slow Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})']);
         const [shards, slow] = matching;
         expect(shards.block).toContain(
             'npm run test:unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
         expect(shards.block).not.toContain('test:unit:slow');
         expect(shards.block).toMatch(/fail-fast: false/);
-        expect(slow.block).toContain('npm run test:unit:slow');
+        expect(slow.block).toContain('node scripts/test/run-slow-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
+        expect(slow.block).toMatch(/fail-fast: false/);
         for (const j of matching) expect(j.block).not.toContain('ci-gates.mjs');
         /** ⛓ the EXPANDED names are what the reader's regexes see. */
         const n = JSON.parse(/^ {8}shard: (\[.*\])$/m.exec(shards.block)[1]).length;
@@ -300,7 +301,15 @@ describe('pickVitestJob — the split workflow (the gates are their own job)', (
         for (let k = 1; k <= n; k++) {
             expect(SUITE_SHARD_JOB.test(`JavaScript Unit Tests (Vitest shard ${k}/${n})`)).toBe(true);
         }
-        expect(SUITE_SLOW_JOB.test(slow.name)).toBe(true);
+        // ⚖ the maintainer 2026-12-13 ("Maybe 4"): the slow tier is four shards.
+        const ns = JSON.parse(/^ {8}shard: (\[.*\])$/m.exec(slow.block)[1]).length;
+        expect(ns).toBe(4);
+        for (let k = 1; k <= ns; k++) {
+            const name = `JavaScript Unit Tests (slow Vitest shard ${k}/${ns})`;
+            expect(SUITE_SLOW_SHARD_JOB.test(name)).toBe(true);
+            expect(SUITE_SHARD_JOB.test(name)).toBe(false);
+            expect(SUITE_SLOW_JOB.test(name)).toBe(false);
+        }
         const gates = jobs.find((j) => /node scripts\/procgen\/ci-gates\.mjs --set=headless/m.test(j.block));
         expect(gates?.name).toBe('Headless procgen gates (shard ${{ matrix.shard }})');
     });
@@ -476,11 +485,71 @@ describe('suiteJobs — the suite family, and every way it can be partial', () =
         expect(s.skipped).toBe(true);
     });
 
+    // ⚖ the maintainer 2026-12-13 ("Maybe 4") — the slow tier as k/N shards. The cases above,
+    // with the ONE `slow Vitest` job, are the layout every run before that has, and still read.
+    const slowShard = (k, n = 4, c, st) => job(`JavaScript Unit Tests (slow Vitest shard ${k}/${n})`, c, st);
+    const SLOW4 = [1, 2, 3, 4].map((k) => slowShard(k));
+
+    it('a complete run with slow SHARDS: every slow k/N, nothing missing, and they are not default shards', () => {
+        const s = suiteJobs([...OTHERS, shard(2), ...SLOW4, shard(1), shard(3)]);
+        expect(s.layout).toBe('split');
+        expect(s.shards.map((x) => x.k)).toEqual([1, 2, 3]);
+        expect(s.slowShards.map((x) => x.k)).toEqual([1, 2, 3, 4]);
+        expect(s.slow).toBe(null);
+        expect(s.missing).toEqual([]);
+    });
+
+    it('⛔ a slow shard absent, skipped or disagreeing on N is MISSING by name', () => {
+        expect(suiteJobs([shard(1), shard(2), shard(3), ...SLOW4.filter((_, i) => i !== 2)]).missing)
+            .toEqual(['JavaScript Unit Tests (slow Vitest shard 3/4)']);
+        expect(suiteJobs([shard(1), shard(2), shard(3), ...SLOW4.slice(0, 3), slowShard(4, 4, 'skipped')]).missing)
+            .toEqual(['JavaScript Unit Tests (slow Vitest shard 4/4) (skipped)']);
+        expect(suiteJobs([shard(1), shard(2), shard(3), ...SLOW4, slowShard(1, 2)]).missing
+            .some((m) => /slow Vitest shard 1\/2.*disagrees/.test(m))).toBe(true);
+        expect(suiteJobs([shard(1), shard(2), shard(3), ...SLOW4, SLOW]).missing
+            .some((m) => /both slow layouts/.test(m))).toBe(true);
+    });
+
+    it('slow shards: a red one is not missing, and pending names the unfinished ones', () => {
+        const s = suiteJobs([shard(1), shard(2), shard(3), slowShard(1), slowShard(2, 4, 'failure'),
+            slowShard(3, 4, null, 'in_progress'), slowShard(4)]);
+        expect(s.missing).toEqual([]);
+        expect(s.pending.map((j) => j.name)).toEqual(['JavaScript Unit Tests (slow Vitest shard 3/4)']);
+    });
+
+    it('rule 1: the slow matrix skipped under its UNEXPANDED name reads as skipped', () => {
+        const s = suiteJobs([job('Same SHA already green?'),
+            job('JavaScript Unit Tests (Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped'),
+            job('JavaScript Unit Tests (slow Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped')]);
+        expect(s.skipped).toBe(true);
+        expect(s.layout).toBe('split');
+    });
+
     it('a run from before the split (one job, both summaries) is `single`', () => {
         const s = suiteJobs([job('JavaScript Unit Tests (Vitest)'), job('Headless procgen gates')]);
         expect(s.layout).toBe('single');
         expect(s.single.name).toBe('JavaScript Unit Tests (Vitest)');
         expect(s.missing).toEqual([]);
+    });
+
+    /**
+     * ⚖ Robert 2026-11-02 CI manual-only — the `Train-tier Vitest` job runs on train pushes, main and a
+     * `-f train=true` dispatch, and SKIPS on a slice push. ⛔ It is not a member of the suite: in any
+     * conclusion it must leave the suite's answer exactly as the shards and the slow job give it.
+     */
+    it('the Train-tier Vitest job, skipped or run, is NOT in the suite family', () => {
+        const WORKFLOW = readFileSync(new URL('../../.github/workflows/unittests_frontend.yml', import.meta.url), 'utf8');
+        const name = WORKFLOW.match(/^  train-tier:\n    name: (.+)$/m)?.[1];
+        expect(name).toBe('Train-tier Vitest (shard ${{ matrix.shard }}/${{ strategy.job-total }})');
+        expect(VITEST_JOB.test(name)).toBe(false);
+        expect(TRAIN_SHARD_JOB.test(name.replace('${{ matrix.shard }}', '2').replace('${{ strategy.job-total }}', '3'))).toBe(true);
+        for (const c of ['skipped', 'success', 'failure']) {
+            const s = suiteJobs([...OTHERS, shard(1), shard(2), shard(3), SLOW, job(name, c)]);
+            expect(s.layout).toBe('split');
+            expect(s.missing).toEqual([]);
+            expect(s.family.map((j) => j.name)).not.toContain(name);
+        }
+        expect(pickVitestJob([job(name), shard(1)]).name).toBe(shard(1).name);
     });
 
     it('no suite job at all is `none`', () => {
@@ -520,8 +589,161 @@ describe('pickSuiteRun — the split family', () => {
         const jobs = { 2: [job(GUARD, 'in_progress', null),
             job('JavaScript Unit Tests (Vitest shard 1/3)', 'completed', 'success'),
             job('JavaScript Unit Tests (Vitest shard 2/3)', 'in_progress', null)],
-        1: [] };
+        1: [job('JavaScript Unit Tests (Vitest)', 'completed', 'success')] };
         expect(pickSuiteRun(runs, (x) => jobs[x.databaseId]).run.databaseId).toBe(1);
+    });
+});
+
+/**
+ * ⚖ Robert 2026-11-08 — THE GUARD COUNTS ONLY RUNS WHOSE SUITE RAN AND PASSED. The job
+ * lists are the workflow's real shapes: a skipped matrix is ONE job under its UNEXPANDED
+ * name (run 39083220867), and a `train_only` dispatch concludes `success` with every
+ * suite and gate job skipped.
+ */
+describe('the already-green guard', () => {
+    const job = (name, conclusion = 'success', status = 'completed') => ({ name, status, conclusion });
+    const run = (databaseId, o = {}) => ({ databaseId, event: 'push', headBranch: 'b',
+        status: 'completed', conclusion: 'success', ...o });
+    const SUITE_SKIPPED = [job('JavaScript Unit Tests (Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped'),
+        job('JavaScript Unit Tests (slow Vitest)', 'skipped')];
+    const SUITE_PASSED = [1, 2, 3].map((k) => job(`JavaScript Unit Tests (Vitest shard ${k}/3)`))
+        .concat(job('JavaScript Unit Tests (slow Vitest)'));
+    const TRAIN_SKIPPED = [job('Train-tier Vitest (shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped')];
+    const train = (...conclusions) => conclusions.map((c, i) => job(`Train-tier Vitest (shard ${i + 1}/${conclusions.length})`, c));
+    const GUARD_SKIPPED = [job('Same SHA already green?', 'skipped')];
+    const TRAIN_ONLY = [...GUARD_SKIPPED, ...SUITE_SKIPPED, job('Producer --checks', 'skipped'), ...train('success', 'success', 'success')];
+    const SLICE_PUSH = [...GUARD_SKIPPED, ...SUITE_PASSED, ...TRAIN_SKIPPED];
+    const FULL = [...GUARD_SKIPPED, ...SUITE_PASSED, ...train('success', 'success', 'success')];
+    const SKIPPED_MAIN = [job('Same SHA already green?'), ...SUITE_SKIPPED, ...TRAIN_SKIPPED];
+    const decide = (rows, opts) => {
+        const jobs = Object.fromEntries(rows.map(([r, j]) => [r.databaseId, j]));
+        return decideAlreadyGreen(rows.map(([r]) => r), (r) => jobs[r.databaseId], opts);
+    };
+
+    it('a train-only success is NOT green, whatever its train shards did', () => {
+        const d = decide([[run(1, { event: 'workflow_dispatch' }), TRAIN_ONLY]]);
+        expect(d).toMatchObject({ green: false, trainGreen: false, suiteRun: null });
+        expect(d.passedOver.map((p) => p.run.databaseId)).toEqual([1]);
+    });
+
+    it('a skipped main run is NOT green evidence on its own', () => {
+        expect(decide([[run(2, { headBranch: 'main' }), SKIPPED_MAIN]]).green).toBe(false);
+    });
+
+    it('a slice push whose suite passed is green, and leaves the train tier to run', () => {
+        expect(decide([[run(1), SLICE_PUSH]])).toMatchObject({ green: true, trainGreen: false, trainRun: null });
+    });
+
+    it('a slice push + a train-only dispatch at the SHA skips both', () => {
+        const d = decide([[run(2, { event: 'workflow_dispatch' }), TRAIN_ONLY], [run(1), SLICE_PUSH]]);
+        expect(d).toMatchObject({ green: true, trainGreen: true });
+        expect(d.suiteRun.databaseId).toBe(1);
+        expect(d.trainRun.databaseId).toBe(2);
+    });
+
+    it('a red push beside a train-only success stays not green: no suite evidence', () => {
+        expect(decide([[run(2, { event: 'workflow_dispatch' }), TRAIN_ONLY], [run(1, { conclusion: 'failure' }), SLICE_PUSH]]))
+            .toMatchObject({ green: false, trainGreen: false });
+    });
+
+    it('a cancelled or failed run never counts, even with its jobs green', () => {
+        expect(decide([[run(1, { conclusion: 'cancelled' }), FULL]]).green).toBe(false);
+    });
+
+    it('never counts the asking run', () => {
+        expect(decide([[run(7), FULL]], { runId: 7 }).green).toBe(false);
+        expect(decide([[run(7), FULL]], { runId: '7' }).green).toBe(false);
+        expect(decide([[run(7), FULL]], { runId: 8 }).green).toBe(true);
+    });
+
+    it('a full train=true dispatch alone answers both', () => {
+        expect(decide([[run(1, { event: 'workflow_dispatch' }), FULL]])).toMatchObject({ green: true, trainGreen: true });
+    });
+
+    it('a suite missing a shard or its slow job did not pass', () => {
+        expect(suitePassed(SUITE_PASSED)).toBe(true);
+        expect(suitePassed(SUITE_PASSED.slice(1))).toBe(false);
+        expect(suitePassed(SUITE_PASSED.slice(0, 3))).toBe(false);
+        expect(suitePassed([...SUITE_PASSED.slice(0, 3), job('JavaScript Unit Tests (slow Vitest)', 'skipped')])).toBe(false);
+        expect(suitePassed([...SUITE_PASSED.slice(1), job('JavaScript Unit Tests (Vitest shard 1/3)', 'failure')])).toBe(false);
+        expect(suitePassed([])).toBe(false);
+        expect(suitePassed(SUITE_SKIPPED)).toBe(false);
+    });
+
+    // ⚖ the maintainer 2026-12-13 ("Maybe 4"): the suite with four slow shards. SUITE_PASSED above
+    // (one slow job) is a pre-2026-12-13 run, and stays green evidence.
+    const SLOW_SHARDS = [1, 2, 3, 4].map((k) => job(`JavaScript Unit Tests (slow Vitest shard ${k}/4)`));
+    const SUITE_PASSED_B = SUITE_PASSED.slice(0, 3).concat(SLOW_SHARDS);
+
+    it('green with four slow shards needs EVERY one: missing, red or skipped → not green', () => {
+        expect(suitePassed(SUITE_PASSED_B)).toBe(true);
+        expect(decide([[run(1), [...GUARD_SKIPPED, ...SUITE_PASSED_B, ...TRAIN_SKIPPED]]]).green).toBe(true);
+        for (let i = 0; i < 4; i++) {
+            const without = SUITE_PASSED_B.filter((_, j) => j !== 3 + i);
+            expect(suitePassed(without)).toBe(false);
+            expect(decide([[run(1), [...GUARD_SKIPPED, ...without, ...TRAIN_SKIPPED]]]).green).toBe(false);
+            for (const c of ['failure', 'skipped', 'cancelled']) {
+                expect(suitePassed(SUITE_PASSED_B.map((x, j) => (j === 3 + i ? { ...x, conclusion: c } : x)))).toBe(false);
+            }
+        }
+        expect(suitePassed(SUITE_PASSED)).toBe(true);
+    });
+
+    it('train_green requires EVERY shard: a red, absent or disagreeing one fails it', () => {
+        expect(trainTierPassed(train('success', 'success', 'success'))).toBe(true);
+        expect(trainTierPassed(train('success', 'failure', 'success'))).toBe(false);
+        expect(trainTierPassed(train('success', 'success', 'success').slice(0, 2))).toBe(false);
+        expect(trainTierPassed(train('success', 'skipped', 'success'))).toBe(false);
+        expect(trainTierPassed([job('Train-tier Vitest (shard 1/2)'), job('Train-tier Vitest (shard 2/3)')])).toBe(false);
+        expect(trainTierPassed(TRAIN_SKIPPED)).toBe(false);
+        expect(trainTierPassed([])).toBe(false);
+    });
+
+    // ⚖ the maintainer 2026-12-13, "Refresh + 5 shards": the matrix the workflow runs today.
+    it('train_green at five shards: all five pass, and any one missing or red fails it', () => {
+        const five = train('success', 'success', 'success', 'success', 'success');
+        expect(trainTierPassed(five)).toBe(true);
+        for (let i = 0; i < 5; i++) {
+            expect(trainTierPassed(five.filter((_, j) => j !== i))).toBe(false);
+            expect(trainTierPassed(five.map((x, j) => (j === i ? { ...x, conclusion: 'failure' } : x)))).toBe(false);
+        }
+        expect(trainTierPassed([...five.slice(0, 4), job('Train-tier Vitest (shard 5/6)')])).toBe(false);
+        expect(decide([[run(1), [...GUARD_SKIPPED, ...SUITE_PASSED, ...five]]])).toMatchObject({ green: true, trainGreen: true });
+        expect(decide([[run(1), [...GUARD_SKIPPED, ...SUITE_PASSED, ...five.slice(0, 4)]]])).toMatchObject({ green: true, trainGreen: false });
+    });
+
+    it('pickSuiteRun passes over a train-only run, and answers with the push beneath it', () => {
+        const runs = [run(2, { event: 'workflow_dispatch' }), run(1)];
+        const jobs = { 2: TRAIN_ONLY, 1: SLICE_PUSH };
+        const picked = pickSuiteRun(runs, (r) => jobs[r.databaseId]);
+        expect(picked.run.databaseId).toBe(1);
+        expect(picked.passedOver.map((p) => p.run.databaseId)).toEqual([2]);
+    });
+
+    it('a train-only success does not stand in for the guard on an undecided main push', () => {
+        const runs = [run(3, { headBranch: 'main', status: 'in_progress', conclusion: null }), run(2, { event: 'workflow_dispatch' })];
+        const jobs = { 3: [job('Same SHA already green?', null, 'in_progress'), job('JavaScript Unit Tests (Vitest shard 1/3)', null, 'queued')],
+            2: TRAIN_ONLY };
+        expect(pickSuiteRun(runs, (r) => jobs[r.databaseId]).run.databaseId).toBe(3);
+    });
+
+    /** Read off the workflow: a new suite or gate job that forgets the input would run on train_only. */
+    it('every suite and gate job of the workflow skips on train_only, and the train tier runs on it', () => {
+        const wf = readFileSync(join(REPO, '.github/workflows/unittests_frontend.yml'), 'utf8');
+        const blocks = wf.slice(wf.indexOf('\njobs:\n')).split(/\n(?= {2}[a-z][\w-]*:\n)/).slice(1);
+        const iff = (id) => /^ {4}if: (.*)$/m.exec(blocks.find((b) => b.startsWith(`  ${id}:`)))[1];
+        for (const id of ['javascript-tests', 'javascript-tests-slow', 'headless-gates', 'producer-checks', 'browser-gate-plan']) {
+            expect(iff(id), id).toContain('!inputs.train_only');
+        }
+        expect(iff('browser-gates')).toContain("needs.browser-gate-plan.result == 'success'");
+        expect(iff('train-tier')).toContain('(inputs.train || inputs.train_only)');
+    });
+
+    it('the guard job runs the tested rule, with both steps fail-open', () => {
+        const wf = readFileSync(join(REPO, '.github/workflows/unittests_frontend.yml'), 'utf8');
+        const guard = wf.slice(wf.indexOf('\n  already-green:\n'), wf.indexOf('\n  javascript-tests:\n'));
+        expect(guard).toContain('run: node scripts/test/ci-already-green.mjs');
+        expect(guard.match(/continue-on-error: true/g)).toHaveLength(2);
     });
 });
 
@@ -570,5 +792,37 @@ describe('unittests_frontend.yml — every gate battery is checked complete', ()
             expect(c).toContain("grep -aq '^## CI-DONE |' /tmp/gates.log");
             expect(c).toContain('exit 1');
         }
+    });
+});
+
+describe('skippedSuiteRefusal — `--run=` naming a run whose suite was SKIPPED', () => {
+    const job = (name, conclusion) => ({ id: name, name, status: 'completed', conclusion });
+    const SKIPPED_FAMILY = [job('Same SHA already green?', 'skipped'),
+        job('Train-tier Vitest (shard 1/3)', 'success'),
+        job('JavaScript Unit Tests (Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})', 'skipped'),
+        job('JavaScript Unit Tests (slow Vitest)', 'skipped')];
+    const SHA = 'c'.repeat(40);
+    const run = (event, headBranch) => ({ databaseId: 123, headSha: SHA, status: 'completed',
+        conclusion: 'success', event, headBranch });
+
+    it('⛔ a train_only workflow_dispatch: exit 4, named by its event, pointing at the by-SHA reader', () => {
+        const r = skippedSuiteRefusal(run('workflow_dispatch', 'some-slice'), suiteJobs(SKIPPED_FAMILY));
+        expect(EXIT_NO_ANSWER).toBe(4);
+        expect(r.exit).toBe(4);
+        expect(r.message).toContain('run 123 (workflow_dispatch on some-slice, success)');
+        expect(r.message).toContain('SKIPPED');
+        expect(r.message).toContain(`node scripts/procgen/ci-vitest-summary.mjs ${SHA}`);
+    });
+
+    it('⛔ a main push the same-SHA guard skipped: the same refusal, its own event', () => {
+        const jobs = SKIPPED_FAMILY.map((j) => (j.name.startsWith('Same SHA') ? { ...j, conclusion: 'success' } : j));
+        const r = skippedSuiteRefusal(run('push', 'main'), suiteJobs(jobs));
+        expect(r.exit).toBe(4);
+        expect(r.message).toContain('(push on main, success)');
+    });
+
+    it('a run whose suite RAN is not refused here (its numbers are read)', () => {
+        const ran = [job('JavaScript Unit Tests (Vitest shard 1/1)', 'success'), job('JavaScript Unit Tests (slow Vitest)', 'success')];
+        expect(skippedSuiteRefusal(run('push', 'main'), suiteJobs(ran))).toBeNull();
     });
 });

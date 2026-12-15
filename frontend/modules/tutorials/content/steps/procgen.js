@@ -16,6 +16,7 @@
 export const PIPELINE = Object.freeze({ panel: 'procgenPipelinePanel' });
 export const BOT = Object.freeze({ panel: 'playbackBotPanel' });
 export const MAZE = Object.freeze({ panel: 'mazeRoomPanel' });
+export const REGION_GRAPH = Object.freeze({ panel: 'regionGraphPanel' });
 
 const botStatus = { ...BOT, selector: '.playback-bot .playback-bot-status' };
 const botButton = (name) => ({ ...BOT, selector: `.playback-bot .playback-control-bar-button-${name}` });
@@ -37,6 +38,10 @@ const sectionOpen = (ctx, sectionId) => ctx.exists({
 
 /** How long the bot's status may stay the same before a walk calls it stalled. */
 export const BOT_STALL_MS = 60000;
+// The whole-game walk instrument's knob (tutorialTests.js § The walk instrument): null unless the URL sets it.
+const MEASURE_BOT_STALL_MS = (() => {
+    try { return Number(new URLSearchParams(globalThis.location?.search ?? '').get('measureBotStallMs')) || null; } catch { return null; }
+})();
 
 /**
  * The bot cannot finish: its status is an error — a substrate whose walk
@@ -47,8 +52,10 @@ export const BOT_STALL_MS = 60000;
 export function botCannotFinish(ctx) {
     const status = ctx.text(botStatus);
     if (status.startsWith('error')) return `the Playback Bot says "${status}"`;
-    if (ctx.unchangedFor('bot-status', status, BOT_STALL_MS)) {
-        return `the Playback Bot has said "${status}" for ${BOT_STALL_MS / 1000} s`;
+    // The whole-game walk instrument's ?measureBotStallMs= lifts the stall window (inert when unset).
+    const stallMs = MEASURE_BOT_STALL_MS ?? BOT_STALL_MS;
+    if (ctx.unchangedFor('bot-status', status, stallMs)) {
+        return `the Playback Bot has said "${status}" for ${stallMs / 1000} s`;
     }
     return null;
 }
@@ -197,7 +204,31 @@ export function loadPresetWorld(id, game, seed, title) {
 }
 
 /**
- * Watch the Playback Bot play the loaded world to the end, in the Maze Room.
+ * Put the Playback Bot in its mini view (its ⤡ Mini button: one row above the middle column) and show the Region
+ * Graph in the middle column. ⚖ the maintainer 2026-12-14: the playback tutorials put the bot in mini mode so the
+ * middle column can show another panel — the Region Graph in every one of them — and the bot stays mini at the end.
+ * The mobile layout has no mini row: there the click is skipped (the ⤡ button is hidden) and the step needs only
+ * the Region Graph in front.
+ */
+export function botGoesMini(id) {
+    const miniButton = { ...BOT, selector: '.pb-mini-collapse' };
+    return [{
+        step: {
+            id,
+            text: 'Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.',
+            actions: [{ click: { ...miniButton, optional: true } }, { activate: REGION_GRAPH }],
+            done: (ctx) => {
+                const button = ctx.query(miniButton);
+                const miniAvailable = Boolean(button) && !button.closest('.mobile-layout-container');
+                return (!miniAvailable || ctx.exists({ ...BOT, selector: '.playback-bot-panel.pb-mini' }))
+                    && ctx.isPanelShowing(REGION_GRAPH);
+            },
+        },
+    }];
+}
+
+/**
+ * Watch the Playback Bot play the loaded world to the end, in the Maze Room — its mini view first (botGoesMini).
  * `doneTimeoutMs`: how long the play may take (a loop-mode world restarts its
  * loops, so it plays longer than a plain one).
  */
@@ -212,10 +243,11 @@ export function botPlaysToTheEnd(id, { watch = MAZE, watchName = 'Maze Room', ho
                 done: (ctx) => ctx.isPanelShowing(BOT) && ctx.text(botStatus).startsWith('Sphere log loaded'),
             },
         },
+        ...botGoesMini(`${id}-mini`),
         {
             step: {
                 id,
-                text: `Press **▶** (Play), then open the **${watchName}** tab to watch the bot ${how}, collect each sphere's items and finish.`,
+                text: `Press **▶** (Play) in the bot's mini row, then open the **${watchName}** tab to watch the bot ${how}, collect each sphere's items and finish.`,
                 actions: [{ click: botButton('play') }, { activate: watch }],
                 done: (ctx) => ctx.seenSinceStep('running', () => !finished(ctx)) && finished(ctx),
                 failed: botCannotFinish,
@@ -254,29 +286,129 @@ export function tickParam(id, key, label) {
 const FLASH = Object.freeze({ panel: 'flashPanel' });
 const flashStatus = { ...FLASH, selector: '.flash-panel-status' };
 const WASM_START_PROMPT = 'click ▶ Start in the game';
+/**
+ * The panel's statuses once its game page is up (`flashPanelUI`): the wasm page waits on its ▶ Start; the JS page
+ * reads *JS runtime loaded* and goes straight on to *configured*.
+ */
+const PAGE_UP = Object.freeze([WASM_START_PROMPT, 'JS runtime loaded', 'configured', 'ready']);
 
 /**
- * Start the Seedling wasm game in the Flash Panel. The page waits for a click on its own ▶ Start (a browser lets
- * sound and graphics start only from one), and until then it has not loaded the world's rooms, so the Playback Bot
- * has nothing to walk ("no name → cell map for the generated rooms" — measured, tutorial-bugs 2026-10-10). Two
- * steps: wait for the page (the first load fetches the runtime), then press it.
+ * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ Robert 2026-11-19: "update the tutorials to clear the save
+ * first") — start from NO Seedling JS save, so a second run starts as fresh as the first. Two steps, right after the
+ * world is loaded (the room is known then) and before the game page loads it: bring the Flash Panel forward (and note
+ * whether its **Settings** section is open), then open that section, press **Clear this room's save** and close the
+ * section again if it was closed. The button is shown only when the JS runtime is selected, or a wasm build that
+ * declares `sosave` (RE3 (i), `data-applies`): on any other wasm build there is no save, so both clicks are skipped (`optional`, and the section is opened only when the button is in
+ * it, `:has`). Done = the panel's root says a clear happened since the step began (`data-js-save-cleared-at`), or the
+ * button does not apply. `required` (a feature check that sets the JS runtime itself): the button must be there and
+ * be pressed. ⛔ It does not rewind a game already running with a restored save (the button's log says so).
  */
-export function startSeedlingGame(id) {
+const FLASH_ROOT = { ...FLASH, selector: '.flash-panel-container' };
+const SETTINGS_SECTION = { ...FLASH, selector: '.flash-panel-section-settings' };
+const CLEAR_SAVE_SELECTOR = '.flash-panel-js-save-clear[data-applies="true"]';
+const OPEN_SETTINGS_FOR_CLEAR = {
+    ...FLASH, selector: `.flash-panel-section-settings:not([open]):has(${CLEAR_SAVE_SELECTOR}) > summary`, optional: true,
+};
+const CLEAR_SAVE = { ...FLASH, selector: CLEAR_SAVE_SELECTOR, optional: true };
+// ⛓ USE THE SAVE / CLEAR (Flash) — slice `ruffle-save-toggle-clear` (⚖ Robert 2026-11-19: "tutorials that use Ruffle
+// clear it first"): the Flash (Ruffle) runtime's "Clear the Flash save", shown only when that runtime is selected.
+const CLEAR_RUFFLE_SAVE_SELECTOR = '.flash-panel-ruffle-save-clear[data-applies="true"]';
+const OPEN_SETTINGS_FOR_ANY_CLEAR = {
+    ...FLASH,
+    selector: `.flash-panel-section-settings:not([open]):has(${CLEAR_SAVE_SELECTOR}, ${CLEAR_RUFFLE_SAVE_SELECTOR}) > summary`,
+    optional: true,
+};
+const CLEAR_RUFFLE_SAVE = { ...FLASH, selector: CLEAR_RUFFLE_SAVE_SELECTOR, optional: true };
+// the panel's runtime control has its value once the panel's settings are read (the button's `data-applies` follows it)
+const RUNTIME_CONTROL = { ...FLASH, selector: '.flash-panel-setting[data-setting="runtime"] .flash-panel-setting-input' };
+let settingsWasOpen = null;
+
+export function clearSeedlingJsSave(id, { required = false } = {}) {
+    return clearSeedlingSaveSteps(id, { required, ruffle: false });
+}
+
+/**
+ * ⛓ USE THE SAVE / CLEAR, BOTH RUNTIMES THAT KEEP ONE — `clearSeedlingJsSave`'s two steps, whose press step also
+ * presses the Flash (Ruffle) runtime's **Clear the Flash save** when that runtime is selected. Every click is
+ * optional: on wasm neither button is shown and nothing is pressed. Used by `startSeedlingGame` (a tutorial runs
+ * whichever runtime the person has set).
+ */
+export function clearSeedlingSaves(id) {
+    return clearSeedlingSaveSteps(id, { required: false, ruffle: true });
+}
+
+function clearSeedlingSaveSteps(id, { required, ruffle }) {
+    const clear = required ? { ...FLASH, selector: CLEAR_SAVE_SELECTOR } : CLEAR_SAVE;
+    const text = ruffle
+        ? "Start from no save: in the panel's **Settings** section, press **Clear this room's save** on the **JS** runtime (or a **wasm** build that keeps a save), or **Clear the Flash save** on the **Flash** (Ruffle) runtime (the panel's log says what it removed). On a wasm build that keeps no save there is nothing to press."
+        : "On the **JS** runtime (or a **wasm** build that keeps a save), start from no save: in the panel's **Settings** section, press **Clear this room's save** (the panel's log says what it removed). On a wasm build that keeps no save there is nothing to press.";
+    const actions = ruffle
+        ? [{ click: OPEN_SETTINGS_FOR_ANY_CLEAR }, { click: clear }, { click: CLEAR_RUFFLE_SAVE }]
+        : [{ click: OPEN_SETTINGS_FOR_CLEAR }, { click: clear }];
+    const root = (ctx) => ctx.query(FLASH_ROOT)?.dataset ?? {};
+    const done = ruffle
+        ? (ctx) => (!ctx.query(CLEAR_SAVE) && !ctx.query(CLEAR_RUFFLE_SAVE)) || ctx.sinceStep(root(ctx).jsSaveClearedAt)
+            || ctx.sinceStep(root(ctx).ruffleSaveClearedAt)
+        : (ctx) => (!required && !ctx.query(CLEAR_SAVE)) || ctx.sinceStep(root(ctx).jsSaveClearedAt);
     return [
         {
             step: {
-                id: `${id}-page`,
-                text: 'Open the **Flash Panel** tab and wait for the game page: the panel\'s status reads *click ▶ Start in the game* (the first time, the browser fetches the game\'s runtime).',
+                id: `${id}-panel`,
+                text: 'Open the **Flash Panel** tab.',
                 actions: [{ activate: FLASH }],
-                done: (ctx) => ctx.text(flashStatus) === WASM_START_PROMPT,
+                run: (ctx) => { settingsWasOpen = ctx.query(SETTINGS_SECTION)?.open === true; },
+                // ⛓ SAVE SCOPE SETTLED — and the buttons' `data-applies` is final (`data-save-scope`): on a wasm build
+                // the Clear button's scope waits for the build manifest, and the next step's clicks run only once
+                done: (ctx) => !!ctx.query(FLASH_ROOT) && (ctx.query(RUNTIME_CONTROL)?.value ?? '') !== ''
+                    && root(ctx).saveScope === 'settled',
+                doneTimeoutMs: 30000,
+            },
+        },
+        {
+            step: {
+                id,
+                text,
+                actions,
+                run: (ctx) => {
+                    const section = ctx.query(SETTINGS_SECTION);
+                    if (settingsWasOpen === false && section?.open) section.querySelector('summary')?.click();
+                },
+                done,
+                doneTimeoutMs: 10000,
+            },
+        },
+    ];
+}
+
+/**
+ * Start the Seedling game in the Flash Panel, in whichever runtime the person has set (⚖ the user, 2026-10-26:
+ * "Work in both"; the setting is never changed). The wasm page waits for a click on its own ▶ Start (a browser lets
+ * sound and graphics start only from one), and until then it has not loaded the world's rooms, so the Playback Bot
+ * has nothing to walk ("no name → cell map for the generated rooms" — measured, tutorial-bugs 2026-10-10). Two
+ * steps: wait for the page (the first load fetches the runtime), then press ▶ Start IF THE GAME SHOWS ONE. The
+ * steps key on the page's status and its button, never on the runtime: the JS page shows a ▶ Start (its audio-unlock
+ * gesture) only in click mode (`seedlingSoundSettings.startMode`, a person's run), and then it is pressed; in an
+ * automated run it boots at once with no button in its DOM, so the optional click skips it.
+ */
+export function startSeedlingGame(id) {
+    return [
+        // ⛓ USE THE SAVE / CLEAR — first, no Seedling JS or Flash (Ruffle) save (a no-op on wasm)
+        ...clearSeedlingSaves(`${id}-clear-save`),
+        {
+            step: {
+                id: `${id}-page`,
+                text: 'Open the **Flash Panel** tab and wait for the game page: the panel\'s status reads *click ▶ Start in the game*, or, on the JS runtime, *JS runtime loaded* or *configured* (the first time, the browser fetches the game\'s runtime).',
+                actions: [{ activate: FLASH }],
+                done: (ctx) => PAGE_UP.includes(ctx.text(flashStatus)),
                 doneTimeoutMs: 120000,
             },
         },
         {
             step: {
                 id,
-                text: 'Press **▶ Start** in the game. The panel\'s status moves on to *configured*, and it loads the world\'s Seedling rooms into the game.',
-                actions: [{ click: { ...FLASH, frame: 'iframe', selector: '#btn-start' } }],
+                text: 'Press **▶ Start** in the game, if the game shows one. The panel\'s status moves on to *configured*, and it loads the world\'s Seedling rooms into the game.',
+                // `optional`: a page with no ▶ Start (the JS runtime's) skips the click
+                actions: [{ click: { ...FLASH, frame: 'iframe', selector: '#btn-start', optional: true } }],
                 done: (ctx) => ['configured', 'ready'].includes(ctx.text(flashStatus)),
                 doneTimeoutMs: 60000,
             },
@@ -284,4 +416,4 @@ export function startSeedlingGame(id) {
     ];
 }
 
-export const SEEDLING_RUNTIME_NOTE = 'Seedling rooms play in the **wasm** build of the original game (the default). The **Settings** panel\'s Flash runtime setting (`moduleSettings.flashPanel.runtime`) can switch them to the **JS** runtime, where the Playback Bot already walks them; this tutorial stays on wasm.';
+export const SEEDLING_RUNTIME_NOTE = 'Seedling rooms play in the **wasm** build of the original game by default. The **Settings** panel\'s Flash runtime setting (`moduleSettings.flashPanel.runtime`) can switch them to the **JS** runtime; this tutorial works in either, and uses whichever you have set.';

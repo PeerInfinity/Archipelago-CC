@@ -15,7 +15,7 @@
  *        -> 'COALESCING: ten notes in one frame …' reds
  *   r2 `flush` renders a hidden view
  *        -> 'HIDDEN SKIP: …' reds
- *   r3 `setMode` does not invalidate (a view shown by the setting never catches up)
+ *   r3 `setMode` does not invalidate (a view shown by opening the Solver section never catches up)
  *        -> 'HIDDEN SKIP: … showing it renders the NEWEST state' reds
  *   r4 `_sizeCanvas` assigns width/height on every render
  *        -> 'SIZE-ONLY RESIZE: …' reds
@@ -90,12 +90,15 @@
  */
 import { createHash } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
-    cellColour, DANGER_GLYPHS, DANGER_KINDS, frameTargetTile, levelColour, recentLevel, shadeLevel, SolveProgressView,
+    cellColour, DANGER_GLYPHS, DANGER_KINDS, frameTargetTile, levelColour, recentLevel, shadeLevel, SolveProgressLine,
+    SolveProgressView,
 } from './seedlingSolveProgressView.js';
 import { SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
+import { SOLVE_PROGRESS_POLL_MS } from './seedlingSolveProgress.js';
+import { SolveWatchView } from './seedlingSolveWatchView.js';
 
 /** A recording DOM: elements with parent links, canvases that count resizes and record their `fillRect`s. */
 function recordingDocument() {
@@ -217,22 +220,27 @@ describe('⛓ S1 — COALESCING', () => {
     });
 
     it('the lifecycle (show/hide, data-*) stays SYNCHRONOUS: only the drawing waits for the frame', () => {
-        const t = setup('auto');
+        const t = setup('listen');
         try {
+            // ⛓ PANEL LAYOUT — a note never shows the view: only the Solver section (setMode) does
             t.emit({ solveId: 1, snapshot: snap(1), final: false });
-            expect([t.view.isOpen, t.view.element.dataset.visible]).toEqual([true, 'true']);
+            expect([t.view.isOpen, t.view.element.dataset.visible, t.view.element.dataset.listening]).toEqual([false, 'false', 'true']);
             t.emit({ solveId: 1, snapshot: snap(2, { outcome: 'solved' }), final: true });
             expect([t.view.isOpen, t.view.element.dataset.final, t.view.element.dataset.outcome]).toEqual([false, 'true', 'solved']);
+            t.view.setMode('always');
+            expect([t.view.isOpen, t.view.element.dataset.visible, t.view.element.dataset.mode]).toEqual([true, 'true', 'always']);
+            t.view.setMode('listen');
+            expect([t.view.isOpen, t.view.isListening, t.view.element.dataset.hides]).toEqual([false, true, '1']);
         } finally { t.restore(); }
     });
 });
 
 describe('⛓ S1 — HIDDEN SKIP', () => {
     it('HIDDEN SKIP: a hidden view renders nothing; showing it renders the NEWEST state at the next frame', () => {
-        const t = setup('auto');
+        const t = setup('listen');
         try {
             const before = t.view.stats.renders;
-            // a solve shows the view and hides it on its final note before the frame comes: nothing is drawn
+            // a whole solve while the Solver section is closed: nothing is drawn
             t.emit({ solveId: 1, snapshot: snap(1), final: false });
             t.emit({ solveId: 1, snapshot: snap(4, { outcome: 'solved' }), final: true });
             t.runFrames();
@@ -1440,6 +1448,195 @@ describe('⛓ CACHES VIEW — the view never writes into what was posted', () =>
                 expect(JSON.stringify(n)).toBe(before);
             }
             expect(t.view.stats.renders - renders).toBe(notes.length);
+        } finally { t.restore(); }
+    });
+});
+
+describe('⛓ SHOW THE HOLD — the progress line says how long since the solver\'s last update', () => {
+    it('the age advances on the feed\'s tick while the solve runs (no new note), and goes when it is final', () => {
+        const t = setup('listen');
+        let now = 0;
+        const line = new SolveProgressLine({ now: () => now, frame: (fn) => t.frames.push(fn) });
+        t.view.onState = (state) => line.update(state);
+        try {
+            t.emit({ solveId: 3, snapshot: snap(1), final: false });
+            t.runFrames();
+            expect(line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 0 s ago · Looking for a route.');
+            now = 41000;   // a long solve: the next checkpoint is tens of seconds away
+            line.tick();
+            expect(line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 41 s ago · Looking for a route.');
+            expect(line.updates).toBe(1);   // no note arrived: the tick alone moved it
+            t.emit({ solveId: 3, snapshot: { ...snap(2, { outcome: 'solved' }), best: { ok: true, ticks: 99 } }, final: true });
+            t.runFrames();
+            expect(line.updateAgeText()).toBeNull();
+            expect(line.text.textContent).not.toContain('last update');
+            const renders = line.renders;
+            line.tick();                    // final: nothing to advance, no redraw
+            expect(line.renders).toBe(renders);
+        } finally { t.restore(); }
+    });
+
+    it('the view\'s feed calls `onTick` each poll (the panel wires it to the line\'s `tick`)', () => {
+        vi.useFakeTimers();
+        const { doc } = recordingDocument();
+        const prev = globalThis.document;
+        globalThis.document = doc;
+        let ticks = 0;
+        const view = new SolveProgressView({ getServices: () => [], now: () => 0, frame: () => {}, onTick: () => { ticks += 1; } });
+        try {
+            view.setMode('listen');
+            vi.advanceTimersByTime(3 * SOLVE_PROGRESS_POLL_MS);
+            expect(ticks).toBe(3);
+        } finally { view.close(); globalThis.document = prev; vi.useRealTimers(); }
+    });
+});
+
+describe('⛓ PANEL LAYOUT — the progress line under the game', () => {
+    const lineSetup = (mode) => {
+        const t = setup(mode);
+        const line = new SolveProgressLine({ now: () => 7, frame: (fn) => t.frames.push(fn) });
+        t.view.onState = (state) => line.update(state);
+        return { ...t, line };
+    };
+
+    it('the line hears every accepted note with the Solver section CLOSED, one render per frame; the view draws nothing', () => {
+        const t = lineSetup('listen');
+        try {
+            expect(t.line.text.textContent).toBe('solver: no solve yet');
+            const renders = t.view.stats.renders;
+            const lineRenders = t.line.renders;
+            for (let i = 1; i <= 4; i += 1) {
+                t.emit({ solveId: 3, snapshot: { ...snap(i), budget: { spent: { shouldStop: 10 * i }, limit: { shouldStop: 640 } } },
+                    final: false });
+            }
+            expect(t.line.element.dataset).toMatchObject({ solveId: '3', seq: '4', final: 'false', outcome: 'running',
+                updates: '4', updatedAt: '7' });
+            t.runFrames();
+            expect(t.line.renders - lineRenders).toBe(1);
+            expect(t.view.stats.renders).toBe(renders);
+            // ⛓ WATCHER VIEW — the line writes the Solver section's headline (was `solver: solving #3 · L4 · work 40 / 640 · best: none yet`)
+            // ⛓ SHOW THE HOLD — re-pinned: while the solve runs the age of its last update follows the headline
+            expect(t.line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 0 s ago · Looking for a route.');
+            expect(t.line.fill.style.width).toBe('6.3%');
+            // a dropped note (an older seq) is not heard
+            t.emit({ solveId: 3, snapshot: snap(2), final: false });
+            expect(t.line.updates).toBe(4);
+            t.emit({ solveId: 3, snapshot: { ...snap(5, { outcome: 'solved' }), best: { ok: true, ticks: 99 },
+                budget: { spent: { shouldStop: 64 }, limit: { shouldStop: 640 } } }, final: true });
+            t.runFrames();
+            // was `solver: solved (solve #3) · work 64 / 640 · best: ok · 99 ticks`; the page clock stands still here (0 ms)
+            expect(t.line.text.textContent).toBe('✓ Solved in 0 ms · Found a 99-tick route (3.3 s of play).');
+            expect(t.line.element.dataset).toMatchObject({ final: 'true', outcome: 'solved' });
+            expect([t.view.isOpen, t.view.stats.renders]).toEqual([false, renders]);
+        } finally { t.restore(); }
+    });
+
+    it('an unknown mode is `listen` (the retired setting\'s `auto` included): subscribed, never shown', () => {
+        const t = setup('auto');
+        try {
+            expect([t.view.mode, t.view.isListening, t.view.isOpen]).toEqual(['listen', true, false]);
+            t.emit({ solveId: 1, snapshot: snap(1), final: false });
+            expect(t.view.isOpen).toBe(false);
+        } finally { t.restore(); }
+    });
+});
+
+// ── ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`; ⚖ the maintainer 2026-12-14, Q1–Q5) — the view and the
+// Solver section's default view, wired as the panel wires them: the feed hears a live AND an ahead service; the chain's
+// events reach `onAheadEvent`. Before the slice an adoption left the previous room's solve shown.
+describe('⛓ UI HANDOVER — the view at a crossing', () => {
+    function handoverSetup({ room = { level: 39 } } = {}) {
+        const { doc } = recordingDocument();
+        const prev = globalThis.document;
+        globalThis.document = doc;
+        const frames = [];
+        const make = (isAhead) => {
+            const fns = new Set();
+            const svc = { subscribeProgress(fn) { fns.add(fn); return () => fns.delete(fn); }, emit: (n) => { for (const fn of [...fns]) fn(n); } };
+            if (isAhead) svc.isAhead = true;
+            return svc;
+        };
+        const live = make(false);
+        const ahead = make(true);
+        let services = [live, ahead];
+        const watch = new SolveWatchView({ now: () => 0, frame: (fn) => frames.push(fn), getRoomLevel: () => room.level });
+        const view = new SolveProgressView({ getServices: () => services, now: () => 0, frame: (fn) => frames.push(fn),
+            onState: (state, handover) => watch.update(state, handover), onTick: () => watch.tick() });
+        view.setMode('always');
+        watch.setVisible(true);
+        const run = () => { while (frames.length) frames.shift()(); };
+        const snap = (level, seq, final) => ({ seq, request: { level, name: `js-runtime-L${level}-exit` },
+            segment: { index: 0, pass: 'dashless', outcome: final ? 'solved' : 'running' },
+            ...(final ? { best: { ok: true, ticks: 508, pass: 'dashless' } } : {}) });
+        return {
+            view, watch, live, ahead, room, run, snap,
+            setServices(list) { services = list; },
+            restore() { view.close(); globalThis.document = prev; },
+        };
+    }
+
+    it('ADOPTED: the section switches to the ahead solve, with the line above the headline; the old behaviour (keep the live solve) is refused', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 1, false), final: false });
+            t.ahead.emit({ solveId: 5, snapshot: t.snap(40, 2, true), final: true });
+            t.run();
+            expect(t.view.state.request.level).toBe(39);   // an ahead note alone changes nothing shown
+            expect(t.watch.source.style.display).toBe('none');
+            t.room.level = 40;
+            t.view.onAheadEvent({ type: 'adopted', level: 40, solveId: 5, fromLevel: 39, inFlight: false, ticks: 508 });
+            t.run();
+            expect(t.view.state.request.level).toBe(40);
+            expect(t.watch.state.request.level).toBe(40);
+            expect(t.watch.source.textContent).toBe('Solved ahead while the bot was in level 39.');
+            expect(t.watch.source.style.display).toBe('');
+            expect(t.watch.headline.textContent).toMatch(/^✓ Solved/);
+        } finally { t.restore(); }
+    });
+
+    it('NONE: the room moved on with no new solve → "This is level 39\'s solve. Level 40 has no solve yet." on the next tick', () => {
+        const t = handoverSetup();
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
+            t.room.level = 40;
+            t.watch.tick();
+            expect(t.watch.source.textContent).toBe('This is level 39\'s solve. Level 40 has no solve yet.');
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 1, false), final: false });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
+        } finally { t.restore(); }
+    });
+
+    it('RACE: an ahead service that came up since the last poll is subscribed AT ONCE by the chain\'s `route` event (no poll needed)', () => {
+        const t = handoverSetup();
+        try {
+            const late = { subs: 0, subscribeProgress() { late.subs += 1; return () => {}; }, isAhead: true };
+            t.setServices([t.live, late]);
+            expect(late.subs).toBe(0);   // the view opened before it existed; its once-a-second poll has not run
+            t.view.onAheadEvent({ type: 'route', hops: 2, levels: [39, 40, 41] });
+            expect(late.subs).toBe(1);
+            t.view.onAheadEvent({ type: 'solving', index: 1, level: 40, solveId: 0, fromLevel: 39 });
+            expect(late.subs).toBe(1);   // subscribed once
+            // that solve started while the view listened: adopted before its first note, it reads as being solved
+            t.view.onAheadEvent({ type: 'adopted', index: 1, level: 40, solveId: 0, fromLevel: 39, inFlight: true });
+            expect(t.view.handoverInfo.follow).toMatchObject({ solveId: 0, recorded: false, asked: true });
+        } finally { t.restore(); }
+    });
+
+    it('DISCARDED: the discard line over the in-room solve until it ends', () => {
+        const t = handoverSetup({ room: { level: 40 } });
+        try {
+            t.live.emit({ solveId: 7, snapshot: t.snap(39, 1, true), final: true });
+            t.view.onAheadEvent({ type: 'mismatch', level: 40, solveId: 5, fromLevel: 39, fields: ['live.digest'] });
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 1, false), final: false });
+            t.run();
+            expect(t.watch.source.textContent).toBe('The plan solved ahead for level 40 did not match the game (differs at: live.digest), so it is being solved again here.');
+            t.live.emit({ solveId: 8, snapshot: t.snap(40, 2, true), final: true });
+            t.run();
+            expect(t.watch.source.style.display).toBe('none');
         } finally { t.restore(); }
     });
 });

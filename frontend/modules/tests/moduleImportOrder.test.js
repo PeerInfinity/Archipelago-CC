@@ -16,7 +16,8 @@
  * resolve to `frontend/modules/<module>/index.js`. The import statements are
  * PARSED (es-module-lexer, vitest's own dependency) — a line regex misses the
  * multi-line `} from './index.js'` form and subdirectory `../index.js`
- * importers, and grep silently skips NUL-bearing files (regionMarkingToolUI.js).
+ * importers, and grep silently skips NUL-bearing files (tracked text is now
+ * NUL-free, held by `scripts/test/noNulBytesInTrackedText.test.js`).
  *
  * The probe is NATIVE Node ESM, one fresh process per (file, order): vitest's
  * module runner does not model the TDZ (the read gives `undefined`, no throw),

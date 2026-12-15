@@ -90,17 +90,9 @@ UPSTREAM_WORLDS: frozenset[str] = frozenset({
 # Fork worlds that are OURS but still work-in-progress: excluded from the
 # iterate-over-all-worlds tests until they stabilize.
 #
-# - runner_worldgen: the Runner substrate's generated world is still being
-#   built out. Its item/location balance isn't settled, so on many random
-#   seeds fill cannot place its progression items and
-#   test/general/test_implemented.py SUBFAILs nondeterministically with
-#   ``Fill.FillError: No more spots to place 5 items``. (Previously masked by
-#   the json_tools kivy xdist worker crash aborting the session early.)
+# (runner_worldgen / runner_sphere_worldgen were listed here until the runner
+# substrate was deleted, Cloudberry P4b 2026-11-02.)
 WIP_WORLDS: frozenset[str] = frozenset({
-    # Runner family — still in active development; seed-flaky generation
-    # (e.g. sphere-chain RuntimeErrors) until the generator stabilizes.
-    "runner_worldgen",
-    "runner_sphere_worldgen",
     # Hero Core (Minish-Link v1.0.4 apworld, imported 2026-10-06) — roving
     # seed-dependent FillError ("No more spots to place N items") in
     # test_ids / test_implemented; not expected to pass consistently yet
@@ -111,11 +103,13 @@ WIP_WORLDS: frozenset[str] = frozenset({
 # Known-flaky, deliberately parked (see module docstring) — not WIP, not
 # expected to stabilize.
 KNOWN_FLAKY_WORLDS: frozenset[str] = frozenset({
-    # APCalc prototype ("APCalc" / "APCalc WorldGen") — seed-dependent
-    # "Failed to generate chain for sphere N" in generate_early; the user
-    # chose not to develop it further (2026-07-17).
-    "apcalc",
-    "apcalc_worldgen",
+    # APCalc ("apcalc") was here (2026-07-17): seed-dependent "Failed to
+    # generate chain for sphere N" in generate_early. Removed 2026-10-31
+    # (sdc-apcalc-rename) after a 500-seed + 300-config sweep found no
+    # recurrence; apcalc_worldgen was deleted (user ruling 2026-10-31).
+    # It did recur (unittests 41539495088; about 1 seed in 2,500 at the
+    # defaults); fixed 2026-11-04 (sdc-apcalc-parity) by a whole-generation
+    # retry, pinned in worlds/apcalc/test/test_generator_retry.py.
 })
 
 # Everything dropped from AutoWorldRegister for the pytest session:

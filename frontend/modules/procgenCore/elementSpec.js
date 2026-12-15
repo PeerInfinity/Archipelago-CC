@@ -46,6 +46,13 @@ import { KILL_GATE } from './elements/killGate.js';
 import { OPEN_CHAMBER } from './elements/openChamber.js';
 import { REVERSE_PULL_BLOCK } from './elements/reversePullBlock.js';
 import { ROAM } from './elements/roam.js';
+import { ROPE_GATE } from './elements/ropeGate.js';
+import { CHEST_DOOR } from './elements/chestDoor.js';
+import { CHEST_LOOT } from './elements/chestLoot.js';
+import { KEY_GATE } from './elements/keyGate.js';
+import { BURN_GATE } from './elements/burnGate.js';
+import { HOLD_GATE, WEIGH_GATE } from './elements/strategyGate.js';
+import { BAIT_GATE } from './elements/baitGate.js';
 import {
     CORRIDOR_BODY, ROCK_GATE, ROCK_SHORTCUT, SHIELD_GATE, WATER_GATE, WATER_SHORTCUT,
     WATERFALL_GATE,
@@ -106,6 +113,12 @@ export const BINDS_PARAM = Object.freeze({
 });
 
 /**
+ * ⛓ rope strategy — a row's `meetsRequire` value that lets it head `strategy:<verb>` directives (its
+ * `needsStrategy`) but never an ITEM directive (its `needs`). `false` refuses both; omitted allows both.
+ */
+export const MEETS_STRATEGY_ONLY = 'strategy-only';
+
+/**
  * ⛓ THE TABLE — the element a head names, and the knobs the BINDING adds to the
  * element's own. v1 has ONE entry (⚖ §3.3: "v1 ONE gadget"); a second element is
  * a row here plus its own module, exactly as a skeleton kind is.
@@ -160,6 +173,8 @@ export const ELEMENT_TABLE = Object.freeze({
          * measured that would be measuring the boot rather than the gate.
          */
         needs: Object.freeze(['hasSword']),
+        // ⛓ strategy switch r1 (D2) — the solver strategy this gate's clearer applies: `require:['strategy:kill']`.
+        needsStrategy: Object.freeze(['kill']),
     }),
     blockpocket: Object.freeze({
         element: BLOCK_POCKET,
@@ -168,6 +183,8 @@ export const ELEMENT_TABLE = Object.freeze({
             + 'the shove that clears the corridor has somewhere to put the block. Certified '
             + 'by the existing `shove`.',
         extra: Object.freeze([]),
+        // ⛓ strategy switch r1 (D2) — the solver strategy this gate's clearer applies: `require:['strategy:shove']`.
+        needsStrategy: Object.freeze(['shove']),
     }),
     /**
      * ⛓⛓⛓ **THE ELEMENT THAT IS SPACE** (PROCGEN ELEMENTS arc 5, slice 3;
@@ -232,6 +249,8 @@ export const ELEMENT_TABLE = Object.freeze({
             + '1-wide corridor.',
         extra: Object.freeze([]),
         needs: Object.freeze(['hasSword']),
+        // ⛓ strategy switch r1 (D2) — the solver strategy this gate's clearer applies: `require:['strategy:kill']`.
+        needsStrategy: Object.freeze(['kill']),
     }),
     /**
      * ⛓⛓⛓ **THE ROCK GATE** (seedling substrate, slice S1; plan §2.1 G-a). A
@@ -255,6 +274,8 @@ export const ELEMENT_TABLE = Object.freeze({
             + 'Certified by the existing `break` (R9 L15). No body, so no pocket and no A10.',
         extra: Object.freeze([]),
         needs: Object.freeze(['hasSword']),
+        // ⛓ strategy switch r1 (D2) — the solver strategy this gate's clearer applies: `require:['strategy:break']`.
+        needsStrategy: Object.freeze(['break']),
     }),
     /**
      * ⛓⛓⛓ **THE SHORTCUT, REGISTERED AT LAST — AS A ROCK** (seedling substrate
@@ -309,6 +330,8 @@ export const ELEMENT_TABLE = Object.freeze({
             + 'its west face holding the shield. Certified by the existing `touch`.',
         extra: Object.freeze([]),
         needs: Object.freeze(['hasShield']),
+        // ⛓ strategy switch r1 (D2) — the solver strategy this gate's clearer applies: `require:['strategy:touch']`.
+        needsStrategy: Object.freeze(['touch']),
     }),
     /**
      * ⛓⛓⛓ **THE WATER GATE — THE THIRD PHYSICAL GATE** (seedling swim S1, D3).
@@ -441,6 +464,198 @@ export const ELEMENT_TABLE = Object.freeze({
          */
         meetsRequire: false,
     }),
+    /**
+     * ⛓⛓⛓ **THE ROPE GATE — THE GENERATOR'S FIRST ARROW TRAP** (seedling gen
+     * content A1; ⚖ the user 2026-10-28/30: the trap built WITH its disarmer,
+     * the rope first, the switch later). An armed trap whose lane is a
+     * main-path cut, and a rope of its group on the start side; the solver's
+     * `pull` (built for L16) cuts it with the sword and the lane falls silent.
+     *
+     * ⛓ `needs: ['hasSword']` — the rope is cut by a sword swing, and pre-sword
+     * the lane is an armed wall the ladder cannot cross without tanking an
+     * arrow, which the oracle refuses (⚖ L16: no hit is ever the intended
+     * route). Measured: the sword differential grades it REQUIRED.
+     *
+     * Placed LAST so no head moves in `ELEMENT_NAMES`. It ships OPT-IN (⚖ Q5).
+     * ⛔ `meetsRequire: MEETS_STRATEGY_ONLY` — never an ITEM directive's head:
+     * not because it grades SHORTENS (it does not) but because joining
+     * `require:['hasSword']`'s `+` list moves every room a `--require=hasSword`
+     * run builds today (the list spends ONE pick over its members); that is a
+     * re-record, a decision of its own.
+     *
+     * ⛓ `needsStrategy: ['rope']` (seedling gen rope strategy; ⚖ the user
+     * 2026-11-04, "(1) Rope gate gadget"): the solver's `rope` verb is the cut,
+     * and it IS a head for `require:['strategy:rope']` — the only row declaring
+     * `rope`, so being that head moves no room. With `rope` disabled the lane is
+     * uncrossable without an arrow hit, which the oracle refuses.
+     */
+    ropegate: Object.freeze({
+        element: ROPE_GATE,
+        why: 'The ROPE GATE (seedling gen A1, the L16 pattern): an armed `arrowtrap` at the head '
+            + 'of a lane that is a main-path cut, and a `rope` of the same group on the start '
+            + 'side. Certified by the solver\'s `pull` (a sword cut silences the lane) with the '
+            + 'lane-crossing arm OFF; a certificate that tanks an arrow is refused.',
+        extra: Object.freeze([]),
+        needs: Object.freeze(['hasSword']),
+        needsStrategy: Object.freeze(['rope']),
+        meetsRequire: MEETS_STRATEGY_ONLY,
+    }),
+    /**
+     * ⛓⛓⛓ **THE CHEST DOOR — A CHEST IN THE ONLY GAP OF A WALL** (seedling gen
+     * content B2; ⚖ the user 2026-10-30: chests as DOORS now, each door chest
+     * an AP location; loot and goal chests later). The chest is a main-path
+     * cut, opened from the cell BELOW it (the game's trigger line), with a
+     * carved pocket when the corridor meets the wall east–west.
+     *
+     * ⛓ `needs: []` — opening a chest takes no item (`Chest.update` fires on
+     * the player's box crossing its line). Measured both biomes: the design
+     * probe's `door-south` SOLVED pre-sword and post-sword, and the generated
+     * witness certifies `[chest, collect]` in both.
+     *
+     * Placed LAST so no head moves in `ELEMENT_NAMES`. It ships OPT-IN, as the
+     * rope gate does. ⛔ `meetsRequire: false`: it needs no item, so it can
+     * never be a `require` head's answer, and being in no `+` list moves no
+     * room a default or directive run builds today.
+     */
+    chestdoor: Object.freeze({
+        element: CHEST_DOOR,
+        why: 'The CHEST DOOR (seedling gen B2, the L38 pattern): a `chest` standing in a '
+            + 'main-path cut, opened from the cell directly below it. Certified only by a plan '
+            + 'that OPENS the chest (`[chest, …]`); a certificate that reaches the goal without '
+            + 'it is refused. Its seal piece is an AP location.',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        meetsRequire: false,
+    }),
+    /**
+     * ⛓⛓⛓ **THE BURN GATE** (strategy switch r2, the design's D3; ⚖ Robert
+     * 2026-11-01). A `burnabletree` — 2x2 tiles, `Tree`'s 32 px hitbox — on a
+     * main-path cut, its wall grown to seal the room, burned from its start side
+     * by FIRE. Measured on vanilla before it was built: L24 and L44 both REFUSE
+     * at the tree with `burn` disabled (the switch design's §2.1).
+     *
+     * ⛓ `needs: ['hasFire']` — `BurnableTree.hit` answers only `"Fire"`, and
+     * `hasFire` is the SEAM's own boot flag (`items.hasFire`), granted by
+     * biomes-1's `post-fire` boot. The seam refuses it BY NAME on every biome
+     * without it. ⛓ `needsStrategy: ['burn']`: `require:['strategy:burn']`.
+     *
+     * Placed LAST so no head moves in `ELEMENT_NAMES`. It shipped OPT-IN; since
+     * `seedling-gen-post-swim-fix` (⚖ Robert 2026-11-02) it is in every biome
+     * default whose boot holds the fire (`BIOME_DEFAULT_FOLD`'s `hasFire` row).
+     */
+    burngate: Object.freeze({
+        element: BURN_GATE,
+        why: 'The BURN GATE (strategy switch r2): a `burnabletree` (2x2 tiles) on a main-path cut '
+            + 'with its wall GROWN to seal the room, burned by FIRE from its start side. '
+            + 'Certified by the existing `burn`.',
+        extra: Object.freeze([]),
+        needs: Object.freeze(['hasFire']),
+        needsStrategy: Object.freeze(['burn']),
+    }),
+    /**
+     * ⛓⛓⛓ **THE HOLD GATE and THE WEIGH GATE — the solver's `hold` and `weigh`,
+     * as gadgets** (seedling gen strategy-switch r3; ⚖ the user 2026-11-01, "(b)
+     * More strategy elements"). A lock on a main-path cut whose presser stands on
+     * the start side, OFF the main path: a LATCHING `buttonroom {room:-1}` for the
+     * hold gate, a MOMENTARY `button` plus one `pushableblock` a shove short of it
+     * for the weigh gate (`solverBot.refineStrategy`'s outlive question picks the
+     * verb from the presser). Graded by the strategy arm: `--require=strategy:hold`
+     * / `strategy:weigh`.
+     *
+     * ⛓ `needs: []` — pressing a button or shoving a block takes no item. Placed
+     * LAST so no head moves in `ELEMENT_NAMES`; OPT-IN (in no biome default).
+     * ⛔ `meetsRequire` is left at its default: with `needs: []` neither is ever an
+     * ITEM directive's head, and no other row declares `hold` or `weigh`, so being
+     * the `strategy:` heads moves no room any default or directive builds today.
+     */
+    holdgate: Object.freeze({
+        element: HOLD_GATE,
+        why: 'The HOLD GATE (the L20/L38 latch): a `lock` on a main-path cut and a latching '
+            + '`buttonroom {room:-1}` of its group on the start side, off the main path. Certified by '
+            + 'the solver\'s `hold` (press once, the group stays published).',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        needsStrategy: Object.freeze(['hold']),
+    }),
+    weighgate: Object.freeze({
+        element: WEIGH_GATE,
+        why: 'The WEIGH GATE (the L15 pattern): a `lock` on a main-path cut, a momentary `button` of its '
+            + 'group off the main path, and one `pushableblock` a shove short of the button. Certified by '
+            + 'the solver\'s `weigh` (the block parked on the button holds the lock open).',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        needsStrategy: Object.freeze(['weigh']),
+    }),
+    /**
+     * ⛓⛓⛓ **THE LOOT CHEST — A CHEST OFF THE MAIN PATH** (seedling gen content
+     * B1; ⚖ the user 2026-11-01: *"(e) Loot/goal chests"*, after the oracle's
+     * chest-goal fix). A `chest` on a floor cell off the main path whose cell
+     * directly below (the game's trigger line) the start reaches with the chest
+     * standing. It gates nothing (law `none`); the binding certifies it as a
+     * SECOND collect goal ahead of the room's own, so a certificate always opens
+     * it. Its seal piece is an AP location (`seedlingGenRoom`'s `chest-loot` row).
+     *
+     * ⛓ `needs: []` — opening a chest takes no item. Placed LAST so no head moves
+     * in `ELEMENT_NAMES`; OPT-IN (in no biome default). ⛔ `meetsRequire: false`:
+     * a `none`-law element can never answer a directive (`headsNeeding` reads the
+     * CUT law only), and this says so in the row too.
+     */
+    chestloot: Object.freeze({
+        element: CHEST_LOOT,
+        why: 'The LOOT CHEST (seedling gen B1): a `chest` on a floor cell OFF the main path, opened from '
+            + 'the cell directly below it, a nook preferred. Gates nothing; certified by a plan that opens it '
+            + '(the chest is a second collect goal). Its seal piece is an AP location.',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        meetsRequire: false,
+    }),
+    /**
+     * ⛓⛓⛓ **THE KEY GATE — the solver's `keylock`, as a gadget** (seedling gen
+     * strategy elements round 2; ⚖ the user 2026-11-01, "(b) More strategy
+     * elements"; 2026-11-03: *"a randomized AP item whose vanilla placement is the
+     * key"*). A lock in the only gap of a wall on a main-path CUT, opened from the
+     * cell below it (the chest door's geometry), and its KEY on the start side, off
+     * the main path when it can be — the key's vanilla location. Graded by the
+     * strategy arm: `--require=strategy:keylock`.
+     *
+     * ⛓ `needs: []` — the key is IN the room, so no boot item opens it (in an AP
+     * world the key spot is a location and the key an item: `seedlingGenRoom`'s
+     * `boss-key` row). Placed LAST so no head moves in `ELEMENT_NAMES`; OPT-IN (in
+     * no biome default). ⛔ `meetsRequire` is left at its default: with `needs: []`
+     * it is never an ITEM directive's head, and no other row declares `keylock`.
+     */
+    keygate: Object.freeze({
+        element: KEY_GATE,
+        why: 'The KEY GATE (the L19 pattern): a `bosslock` in the only gap of a wall on a main-path cut, '
+            + 'opened from the cell directly below it, and its `bosskey` on the start side, off the main '
+            + 'path when it can be. Certified by the solver\'s `keylock` (collect the key, walk the key line).',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        needsStrategy: Object.freeze(['keylock']),
+    }),
+    /**
+     * ⛓⛓⛓ **THE BAIT GATE — the solver's `bait` rung, as a gadget** (seedling gen
+     * baitgate; ⚖ the user 2026-11-04, "(1) Bait gadget", the last of "(b) More
+     * strategy elements"). The L6 pattern: a live chaser (a `bob`) on a main-path
+     * CUT, its wall grown, and ONE water cell (the lure) on the start side beside
+     * the door's approach. Pre-sword the body cannot be passed; the solver's ladder
+     * baits it (a stance whose chase line crosses the lure, then a dwell) and it
+     * drowns. Graded by the strategy arm: `--require=strategy:bait`.
+     *
+     * ⛓ `needs: []` — a lure takes no item. Placed LAST so no head moves in
+     * `ELEMENT_NAMES`; OPT-IN (in no biome default). ⛔ `meetsRequire` is left at its
+     * default: with `needs: []` it is never an ITEM directive's head, and no other
+     * row declares `bait`, so being the `strategy:bait` head moves no room.
+     */
+    baitgate: Object.freeze({
+        element: BAIT_GATE,
+        why: 'The BAIT GATE (the L6 pattern): a live `bob` on a main-path cut and one `water` cell (the lure) '
+            + 'on the start side beside the door\'s approach. Certified by the solver\'s `bait` rung (stand where '
+            + 'the chase line crosses the water, and wait for the body to drown).',
+        extra: Object.freeze([]),
+        needs: Object.freeze([]),
+        needsStrategy: Object.freeze(['bait']),
+    }),
 });
 
 /** ⛓ `none` is a HEAD, not a missing value: it is what "the machinery does not
@@ -487,6 +702,8 @@ export const isElementList = (spec) => Boolean(spec && typeof spec === 'object'
     && Array.isArray(spec.any));
 
 const LIST_SEP = '+';
+/** ⛓ The list separator, for a caller that EDITS a spec string member by member (keygate colours, slice 2). */
+export const ELEMENT_LIST_SEP = LIST_SEP;
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ **`len=2|3|4` — THE SUBSET, THE CODEC'S THIRD SPELLING OF A
@@ -980,6 +1197,21 @@ export const ITEMS_ELEMENTS_NEED = Object.freeze([...new Set(
     Object.values(ELEMENT_TABLE).flatMap((e) => e.needs ?? []))].sort());
 
 /**
+ * ⛓⛓ STRATEGY SWITCH r1 (D2) — **A `require` ENTRY MAY NAME A SOLVER STRATEGY**: `strategy:<verb>` (e.g.
+ * `?require=strategy:shove`, `--require=hasSword,strategy:kill`). The head is derived the same way, from the rows'
+ * `needsStrategy` (the strategy the element's clearer applies), and the run's differential grades it with the solver's
+ * per-solve `disable:` switch (`procgenRequirements`'s strategy arm). A strategy no element declares — a budget rung
+ * (`strategy:time`) or a verb with no gadget — refuses `no-element-needs-this-item`, by name.
+ */
+export const STRATEGY_REQUIRE_PREFIX = 'strategy:';
+/** The verb a `strategy:<verb>` require entry names, or `null` for an item entry. */
+export const strategyOfRequire = (entry) => (typeof entry === 'string' && entry.startsWith(STRATEGY_REQUIRE_PREFIX)
+    ? entry.slice(STRATEGY_REQUIRE_PREFIX.length) : null);
+/** The strategies the catalogue knows how to require — the union of every head's `needsStrategy`, read from the table. */
+export const STRATEGIES_ELEMENTS_NEED = Object.freeze([...new Set(
+    Object.values(ELEMENT_TABLE).flatMap((e) => e.needsStrategy ?? []))].sort());
+
+/**
  * The heads whose `needs` include this item, in the TABLE's own order.
  *
  * ⛓ S1 — **A SHORTCUT-LAW ELEMENT IS NEVER A HEAD THAT CAN MEET A DIRECTIVE.**
@@ -999,12 +1231,15 @@ export const ITEMS_ELEMENTS_NEED = Object.freeze([...new Set(
  * `cut`, and `roam` declares no `needs`, so it could not be a head either way.
  */
 export function headsNeeding(item, table = ELEMENT_TABLE) {
+    const verb = strategyOfRequire(item);
     return Object.freeze(Object.keys(table)
-        .filter((n) => (table[n].needs ?? []).includes(item)
+        .filter((n) => (verb === null ? (table[n].needs ?? []) : (table[n].needsStrategy ?? [])).includes(verb ?? item)
             && (table[n].element?.law ?? LAW_CUT) === LAW_CUT
             // ⛓ U3 D3 — a cut head whose differential is MEASURED to grade
             // SHORTENS declares it (`corridorbody`); see its table row.
-            && table[n].meetsRequire !== false));
+            && table[n].meetsRequire !== false
+            // ⛓ rope strategy — a row that heads `strategy:` directives but never an ITEM one (`ropegate`).
+            && !(verb === null && table[n].meetsRequire === MEETS_STRATEGY_ONLY)));
 }
 
 /**
@@ -1020,7 +1255,8 @@ export function parseItemRequireList(value) {
     return parseRequireList(value, {
         what: 'item flag',
         member: null,
-        vocabulary: () => `The items some element NEEDS are [${ITEMS_ELEMENTS_NEED.join(', ')}].`,
+        vocabulary: () => `The items some element NEEDS are [${ITEMS_ELEMENTS_NEED.join(', ')}]; the strategies, `
+            + `as \`${STRATEGY_REQUIRE_PREFIX}<verb>\`, are [${STRATEGIES_ELEMENTS_NEED.join(', ')}].`,
     });
 }
 
@@ -1051,6 +1287,15 @@ export const REQUIRE_DIRECTIVE_REFUSALS = Object.freeze([
     'the-directive-and-the-spec-disagree',
 ]);
 
+/** ⛓ STRATEGY SWITCH r1 (D2) — `no-element-needs-this-item`'s sentence for a `strategy:<verb>` entry. */
+function strategyNeededByNoElement(item, table) {
+    return `nothing in the element catalogue declares \`needsStrategy\` on ${JSON.stringify(strategyOfRequire(item))}. `
+        + `The strategies some element needs are [${[...new Set(Object.values(table)
+            .flatMap((e) => e.needsStrategy ?? []))].sort().join(', ') || '(none)'}]. ⛔ A budget rung (\`time\`, \`dodge\`, `
+        + '`pull`) is never a requirement — with it switched off the measured rooms still solve — and a verb with no '
+        + 'gadget names no room this generator can build.';
+}
+
 export function resolveRequireDirective({ require, elements, items, table = ELEMENT_TABLE } = {}) {
     const asked = Object.freeze([...(require ?? [])]);
     const out = (refused, spec = elements, heads = []) => Object.freeze({
@@ -1060,6 +1305,10 @@ export function resolveRequireDirective({ require, elements, items, table = ELEM
 
     for (const item of asked) {
         if (headsNeeding(item, table).length === 0) {
+            // ⛓ strategy switch r1 (D2): a `strategy:<verb>` entry's sentence names the strategies
+            if (strategyOfRequire(item) !== null) {
+                return out(Object.freeze({ reason: 'no-element-needs-this-item', detail: strategyNeededByNoElement(item, table) }));
+            }
             return out(Object.freeze({
                 reason: 'no-element-needs-this-item',
                 detail: `nothing in the element catalogue declares \`needs\` on `
@@ -1077,7 +1326,7 @@ export function resolveRequireDirective({ require, elements, items, table = ELEM
      * `pushableblock` in the room and the solver's own bound is one free
      * block), so two required items must be carried by ONE head.
      */
-    const heads = Object.keys(table)
+    let heads = Object.keys(table)
         .filter((n) => asked.every((item) => headsNeeding(item, table).includes(n)));
     if (heads.length === 0) {
         return out(Object.freeze({
@@ -1090,6 +1339,7 @@ export function resolveRequireDirective({ require, elements, items, table = ELEM
         }));
     }
     for (const item of asked) {
+        if (strategyOfRequire(item) !== null) continue; // ⛓ strategy switch r1: a strategy is no boot flag
         if (items?.[item] !== true) {
             return out(Object.freeze({
                 reason: 'the-biome-lacks-the-item',
@@ -1101,6 +1351,23 @@ export function resolveRequireDirective({ require, elements, items, table = ELEM
                     + 'directive says so BEFORE a room is built rather than after.',
             }, ), elements, heads);
         }
+    }
+    /**
+     * ⛓ STRATEGY SWITCH r1 (D2) — a strategy entry is met by a head the biome can HOST: one whose own item gate
+     * (`needs`) the boot grants (the seam's gate asked earlier, as for an item). Asked only when a strategy is.
+     */
+    if (asked.some((item) => strategyOfRequire(item) !== null)) {
+        const hostable = heads.filter((n) => (table[n].needs ?? []).every((i) => items?.[i] === true));
+        if (hostable.length === 0) {
+            return out(Object.freeze({
+                reason: 'the-biome-lacks-the-item',
+                detail: `[${heads.join(', ')}] can carry [${asked.join(', ')}], and each needs an item the run's boot `
+                    + `does not grant (items: ${JSON.stringify(items ?? null)}; needs: `
+                    + `${heads.map((n) => `${n} [${(table[n].needs ?? []).join(', ')}]`).join(', ')}). ⛔ The seam's own `
+                    + 'item gate, asked before a room is built.',
+            }), elements, heads);
+        }
+        heads = hostable;
     }
     /**
      * ⛓⛓ **NOBODY SAID ⇒ THE DIRECTIVE SAYS.** An omitted `elements` reaches

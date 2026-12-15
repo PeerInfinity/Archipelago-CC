@@ -35,8 +35,8 @@
 
 import {
     NEAREST_TILE_INDEX, PLAYER_SOLID_TYPES, SOLID_GRID, TILE_SIZE,
-    addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
-    maskHitsBox,
+    ADDED_TIME_PROPERTIES, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
+    maskHitsBox, apChestRecord,
 } from './levelWorld.js';
 import {
     INITIAL_FRAMES_THIS_CHARACTER, PICKUP_CEREMONY, PICKUP_CEREMONY_BY_KEYTYPE,
@@ -56,10 +56,12 @@ import {
 } from './endingChain.js';
 import {
     RESPONDERS, createActivatorState, fallRocksArmedBy, opensOnTick, openActivatorIds,
-    latchAtBuild, pressedGroups, ropePublish, stepActivators,
+    openActivatorIdsBeforeLatestStep, openActivatorIdsBeforeStep, latchAtBuild, pressedGroups, presserDown, ropePublish, rockLockFadeStep,
+    stepActivators,
+    PresserRecursionHang, markPresserHang, flipAnswerGroups, queuePublishedTrue,
 } from './activators.js';
 import {
-    createFallRock, fallRockFreezeTicks, fallRockRect, publishActivate, stepFallRock,
+    FALL_ROCK, createFallRock, fallRockFreezeTicks, fallRockRect, publishActivate, stepFallRock,
 } from './fallRock.js';
 import { MOONROCK, createMoonrock, moonrockRect, stepMoonrock } from './moonrock.js';
 import {
@@ -77,10 +79,11 @@ import {
     distanceRectPoint, slashRect, spearRect,
     SPEAR_REPEAT_OFFSETS, pressRectTouches, spearGameRect, spearHitRect,
 } from './presses.js';
-import { FIRE_PRESS_CADENCE, FIRE_WINDOW, fireRect } from './fireVerb.js';
+import { FIRE_DAMAGE, FIRE_FORCE, FIRE_PRESS_CADENCE, FIRE_WINDOW, fireRect } from './fireVerb.js';
 import { PUSH_SPEAR_DIRECTION, hitPushableFromPoint } from './pushables.js';
 import {
     TAGS_PER_LEVEL, brokenRockIds, createRockState, hitRock, outOfBandFlagFor, rockBreaksUnder,
+    ROCK_GONE_FENCEPOST_TICKS,
 } from './breakableRocks.js';
 import {
     burnTree, burnWrites, burnedTreeIds, createBurnState,
@@ -170,8 +173,10 @@ import {
     stepFinalBoss, stepOwlGrenade, stepRockFall,
 } from './finalBossFight.js';
 import {
-    OWL_LEVEL_BUILD_DRAWS, OwlDrawStream, assertOwlStreamPremises, owlTickDraws,
+    OWL_LEVEL_BUILD_DRAWS, OwlDrawStream, OwlPatternStream, assertOwlStreamPremises, owlTickDraws,
 } from './finalBossRng.js';
+import { declaresBossDraws } from './modelBuild.js';
+import { SeedlingRng } from './rng.js';
 import {
     ICE_TURRET_CONTACT, createIceTurret, hitIceTurret, iceTurretRect, iceTurretSettled, stepIceTurret,
     bumpIceTurret,
@@ -190,7 +195,7 @@ import {
 import { BOMB, createBombPusher, stepBomb, stepBombPusher } from './bombPusher.js';
 // ⛓ fidelity BEAMTOWER: `BeamTower` — its drifting Solid (`CONTACT_FIDELITY.beamTowerDrift`).
 import {
-    BEAM_TOWER, beamTowerReachRects, beamTowerSolidRect, createBeamTower, stepBeamTowerFrame,
+    BEAM_TOWER, beamTowerDriftedY, beamTowerReachRects, beamTowerSolidRect, createBeamTower, stepBeamTowerFrame,
 } from './beamTower.js';
 // ⛓⛓⛓ R6 SLICE 2: the THIRTEENTH family — the first projectile the PLAYER
 // makes, so the first per-visit body a tape is responsible for.
@@ -209,12 +214,16 @@ import {
     // ⛓⛓⛓ R6 SLICE 3: the shake half. `stepCameraBand` is what the camera
     // becomes once a hit lands — see `stepCameraNow` below.
     bandIsExact, cameraBand, onScreenUnderShake, shakeAcrossLoad, stepCameraBand,
+    // ⛓ fidelity SHAKEEXACT D1: a split run's shaking `view()`, exact (`CONTACT_FIDELITY.shakeExactSplit`).
+    stepCameraSplit,
     // ⛓ R6 SLICE 4: the writers table, DRIVEN — the totem writes two of the
     // roster's three shakes and both are `=`, not `+=`.
     applyShakeWriter,
     // ⛓ R9 SLICE 12c‴, ⚖ ruling 45: the same table MINUS `playerHit` — the
     // writers a room can open WITHOUT the player doing anything.
     BOSS_CLASS_SHAKE_WRITERS,
+    // ⛓ unbilledhits D3: the band's opener, named in the on-screen refusals (`bandOpenerText`).
+    SHAKE_BAND_KEPT,
     // ⛓ U14-swim D1: `Moonrock.update`'s camera target is `FP.screen`-relative.
     SCREEN_H, SCREEN_W,
 } from './camera.js';
@@ -311,6 +320,8 @@ import {
     playerBoxAt,
     step as stepV2,
 } from './playerPhysicsV2.js';
+// ⛓ hammer-phase MODEL-LIMIT REFUSAL: the class of the WandShot family's honest "cannot place / cannot model" throws.
+import { ModelLimit } from './modelLimit.js';
 
 /**
  * The inventory a fresh boot starts from — every boolean false, `hitsMax`
@@ -331,6 +342,50 @@ export function initialInventory() {
         inv[spec.property] = spec.kind === 'add' ? spec.base : false;
     }
     return inv;
+}
+
+/**
+ * ⛓⛓⛓ seedling-js-xc-model — WHETHER THE SECOND (non-sword) `useItem` CALL OF AN X+C TICK RUNS (`Player.as:1561-1568`
+ * calls `useItem(Main.primary)` then `useItem(Main.secondary)` in one `input()`), against the flags the first call left.
+ * `earlier` is what that first call raised (`{firing, wanding, spearing}`); the other four are the live flags
+ * INCLUDING it. A sword second call is not asked here: `slashSet` is its gate.
+ *   · `useItem`'s own guard (`:1587`, `:1593`, `:1609`): the SAME verb the first call just raised is a silent no-op.
+ *     (A window open from an EARLIER tick is left to the arm, which refuses it as it refuses a lone press.)
+ *   · the setter's gate: `set firing` `(hasFire || hasFireWand) && !slashing && (!wanding || hasFireWand) &&
+ *     !deathRaying && !spearing` (`:858`); `set wanding` `(hasWand || hasFireWand) && !slashing && (!firing ||
+ *     hasFireWand) && !deathRaying && !spearing` (`:834`); `set spearing` `hasSpear && !wanding && !firing &&
+ *     !deathRaying && !slashing` (`:815`). The `|| hasFireWand` terms are the Fire⇄Wand pair that BOTH run.
+ *     (`deathRaying` has no modelled writer; the `has*` terms are the slot's existence.)
+ * ⚠ The Fire⇄Wand exception is UNREACHABLE through slots today: `Inventory.addItemsFromSave` (`Inventory.as:306-321`)
+ * replaces items 1 and 2 with item 5 once `hasFireWand` is up, and `weaponForPress` refuses item 5 by name. It is
+ * transcribed rather than dropped so the first rung that models item 5 inherits the gate, and pinned in
+ * `fidelitySecondaryUse.test.js`.
+ * Any other weapon (an empty slot's `null`) returns true: its arm is a no-op.
+ */
+export function xcSecondCallAdmitted(weapon, { earlier, slashing, firing, wanding, spearing, hasFireWand }) {
+    if (weapon === 'fire') return !earlier.firing && !slashing && (!wanding || hasFireWand) && !spearing;
+    if (weapon === 'wand') return !earlier.wanding && !slashing && (!firing || hasFireWand) && !spearing;
+    if (weapon === 'spear') return !earlier.spearing && !wanding && !firing && !slashing;
+    return true;
+}
+
+/**
+ * ⛓ fidelity WANDCHASERKILL — the bridged chaser classes whose WAND kill `wandShotChaserKill` stages (the death, then
+ * `dieEffects("Wand")`'s Explosion): those the game witnessed. Every other class keeps `wandChaserKillStaging`'s refusal.
+ */
+export const WAND_CHASER_KILL_STAGED = Object.freeze(['bob', 'bobsoldier', 'flyer', 'jellyfish', 'lavarunner', 'puncher']);
+
+/**
+ * ⛓ fidelity WANDCHASERHIT — what a wand KILL of a bridged chaser of class `tag` is, by its class's `startDeath`:
+ * `'drop'` for the Bulb (`Bulb.startDeath` is EMPTY, `Bulb.as:65-68`: no `dieEffects`, no Explosion; the drop-death
+ * staging), else the refusal's reason (`Bob`/`Jellyfish`/`Puncher` `startDeath` and `Enemy.startDeath` call
+ * `dieEffects("Wand")`, which adds an Explosion this run does not place, `Enemy.as:204-205`).
+ */
+export function wandChaserKillStaging(tag) {
+    if (hasDropDeath(tag)) return 'drop';
+    return `\`${CHASERS[tag]?.as3 ?? tag}.startDeath\` calls \`dieEffects("Wand")\`, which adds an \`Explosion(x, y, `
+        + '["Player", "Enemy"], max(width, height), 1)` (its radius ×0.65) that hits the player and every Enemy inside it — '
+        + 'not placed by this run';
 }
 
 /** Apply one item name to an inventory mirror, in place. */
@@ -388,6 +443,30 @@ function darkSuitHitChaser(c, p, frozen) {
         id: c.id, landed: verdict.landed, refusedAt: verdict.refusedAt,
         hits: c.hits, hitsTimer: c.hitsTimer, shoved,
         ...(verdict.killed ? { killed: true } : {}),
+    };
+}
+
+/**
+ * ⛓ fidelity OWLSUIT D2 (`CONTACT_FIDELITY.owlContactInStep`) — THE DARK SUIT'S RETALIATION INTO THE OWL.
+ *
+ * `Player.hit`'s `e.hit(darkSuitForce, new Point(x, y), darkSuitDamage, "Suit")` (`Player.as:1384-1387`) with `e` the
+ * Owl. `FinalBoss` has no `hit` override, so it is `Enemy.hit` (`Enemies/Enemy.as:141-181`): the `maxForce` clamp
+ * (-1, or 2 after the first lava hit: force 1 either way); the gate `(hitsTimer <= 0 || hitByDarkStuff) &&
+ * !freezeObjects && canHit` — `hitByDarkStuff` is never true for him (the lava hit writes it false, and this arm does
+ * not write it), and `canHit` is LAST tick's `rockfallTime < 0` (`FinalBoss.as:131`, assigned after
+ * `super.update()`), so a barrage swallows it; then `onlyHitBy = "Lava"` (`FinalBoss.as:61`) is not "Suit", so the
+ * damage arm is skipped and `justKnock` (`:62`) takes `knockback(f, p)` (`Enemy.as:247-255`): `v += f·(cos a, sin a)`,
+ * `a = atan2(y - p.y, x - p.x)`. No hits, no i-frame, no latch: `darkSuitDamage` is unread. That is `finalBossHit`'s
+ * `justKnock` arm, called here.
+ *
+ * @returns the `playerHits` row's `retaliation` field: the Owl's `v` AFTER the shove — the value the cap and the
+ *   walk/coast split then read on this same tick.
+ */
+function owlSuitRetaliation(b, p) {
+    const r = finalBossHit(b, { force: DARK_SUIT_FORCE, fromX: p.x, fromY: p.y, type: 'Suit' });
+    return {
+        id: b.id, as3: 'FinalBoss', landed: r.landed, damaged: r.damaged === true, force: r.force,
+        why: r.why ?? 'justKnock: onlyHitBy "Lava" != "Suit"', vx: b.vx, vy: b.vy,
     };
 }
 
@@ -451,6 +530,8 @@ export const ENTITY_FAMILY_NAMES = Object.freeze([
     'tentacleBeastFight',
     // ⛓ fidelity DRILL D2: the drills this visit steps, live (the danger map's static row reads them).
     'drillBodies',
+    // ⛓ seedling-fidelity-wallflyerbodies: the wallflyers still in the world (dying ones too, by their fields).
+    'wallFlyerBodies',
 ]);
 
 /**
@@ -476,6 +557,8 @@ export const PROGRESS_FIELD_NAMES = Object.freeze([
     'inventorySlots',
     'saveState',
     'takenPickups',
+    // ⛓ fidelity FROZENPRESS D1: `{ refusedNext, timerNext, contact }` (`freezeForecastNow`).
+    'freezeForecast',
 ]);
 export const LEDGER_KIND_NAMES = Object.freeze([
     'collected',
@@ -567,6 +650,18 @@ export const LEDGER_KIND_NAMES = Object.freeze([
  * unchanged, while `{...st}` still copies it.
  */
 const PREVIEW_DAMAGE = Symbol('previewDamage');
+
+/** ⛓ JS G6: the Owl's intro line (`FinalBoss.as:89`). */
+export const OWL_INTRO_TEXT = 'EEEEP!';
+/**
+ * ⛓ JS G6: `Game.talk()`'s type-out (`Game.as:1689-1696`) after `n` renders of the Owl's intro. The setter zeroed
+ * `currentCharacter` on the first (the text changed from ""); `framesThisCharacter` is fresh (the intro starts on the
+ * room's first frame, a world swap: `INITIAL_FRAMES_THIS_CHARACTER`); `framesPerCharacter` is the default 4
+ * (`Game.as:654`) — ⚠ a named BAND: the Owl never writes it, and every talker restores it on its end (`NPC.as:259`).
+ * The closed form of `stepDialogue`'s render arm (pinned against it).
+ */
+export const owlIntroTyped = (n) => (n <= INITIAL_FRAMES_THIS_CHARACTER ? 0
+    : 1 + Math.floor((n - INITIAL_FRAMES_THIS_CHARACTER - 1) / (4 + 1)));
 
 /**
  * ⛓⛓⛓ SEEDLING FIDELITY DIGEST (D2) — **A VALUE'S CANONICAL TEXT**, the one spelling `run.stateDigest()` hashes.
@@ -799,6 +894,22 @@ export function createLevelRun({
      * (an in-place reboot, a cold adoption) — never over a replayed prefix, which re-bills its own hits.
      */
     playerDamage = null,
+    /**
+     * ⛓⛓⛓ seedling-js-item-live-delivery — THE HOST DELIVERIES A LIVE SESSION WROTE INTO ITS RUN (`deliver`), as
+     * `[{t, change}]`: applied at the same tick BOUNDARY (`t` = `ticksCompleted` when it was written), so a run
+     * rebuilt from the session's staging and replayed through its keys — the JS solver's shadow and every fork
+     * (`jsRuntimeSolver.replayTape` / `forkRunFor`, which hand the staging through `createRunForStaging`) — is the
+     * run the page plays. An OPTIONAL field no tape carries (`stagingFromTape` does not copy it), like
+     * `inventorySlots` / `playerDamage`: empty = every run before this slice.
+     */
+    stagedDeliveries = [],
+    /**
+     * ⛓⛓⛓ seedling-fidelity-p4hport — THE BUILD this run models, as its manifest `capabilities` (`modelBuild.js`).
+     * `null` (every caller that names none) is the default build's answer, p4g's. On a build declaring `bossdraws`
+     * (p4h) the Owl and the Tentacled Beast read their patterns: no seed premise, no boot-room / re-entry refusal, no
+     * stream carried across builds — every build of the room is the same fight.
+     */
+    capabilities = null,
 }) {
     if (typeof levelSource !== 'function') {
         throw new TypeError('createLevelRun needs a levelSource (level) => levelRecord');
@@ -808,6 +919,8 @@ export function createLevelRun({
     // Undefined means the builder's own default, which is ALL roles — so
     // every pre-R0 caller keeps exactly the census it had.
     const worlds = new Map();
+    /** ⛓ p4hport: does the modelled build read the L57/L112 patterns? (`modelBuild.declaresBossDraws`) */
+    const bossDraws = declaresBossDraws(capabilities);
     /**
      * ⛓ THE ITEM MIRROR, DECLARED HERE BECAUSE A WORLD READS IT (R5).
      *
@@ -874,6 +987,21 @@ export function createLevelRun({
      * dead frames' `inventory.update` would.
      */
     let primary = seamBoot['save.primary'] ?? 0;
+    /**
+     * ⛓⛓ seedling-js-inventory-menu — `Main.secondary` and `Main.firstUse`, the run's own (fidelity-15's W0 ACK).
+     *
+     * `secondary` is the slot a C press uses (`Player.as:1565`, read only under `CONTACT_FIDELITY.secondaryUse`) and
+     * the V menu's C release writes (`Inventory.as:213-217`); it takes `removeItem`'s modulo with `primary`
+     * (`Inventory.as:118-119`). `firstUse` gates the menu's toggle (`Inventory.as:193`) and goes sticky-true at the
+     * first tail holding two slots (`:170-177`; under the Bot `Inventory.help` is false, so no tutorial rides on it).
+     * Both are seeded from the seam, where they were carried and compared only. Nothing at the defaults reads either
+     * on a tape that never presses C, V or I; `menuTouched` says when the digest starts carrying them (C5).
+     */
+    let secondary = seamBoot['save.secondary'] ?? 0;
+    /** The tape's name for C (`tapeFormat.KEY_CODES.secondary`, `Player.keys[5]`). */
+    const SECONDARY_KEY = 'secondary';
+    let firstUse = seamBoot['save.firstUse'] === true;
+    let menuTouched = false;
     let slotOrder = [];
     if (inventorySlots !== null) {
         const why = inventorySlotsRefusal(inventorySlots, inventory);
@@ -881,9 +1009,11 @@ export function createLevelRun({
         slotOrder = [...inventorySlots];
     }
     const syncSlots = () => {
-        const next = appendInventorySlots(slotOrder, inventory, { primary });
+        const next = appendInventorySlots(slotOrder, inventory, { primary, secondary });
         slotOrder = next.slots;
         primary = next.primary;
+        secondary = next.secondary;
+        if (slotOrder.length >= 2) firstUse = true;
     };
     syncSlots();
     /** `Game.update`'s tail: `inventory.update()` → `addItemsFromSave`, every frame. */
@@ -964,6 +1094,20 @@ export function createLevelRun({
     const sealParts = Array.from({ length: SAVE_SLOTS.seal_parts }, () => -1);
     (bootSave.seal_parts ?? []).forEach((identity, slot) => { sealParts[slot] = identity; });
     const hasAllTotemParts = () => totemParts.size >= SAVE_SLOTS.totem_parts;
+    /**
+     * ⛓ seedling-js-item-live-delivery — the two per-visit facts a LIVE delivery (`deliver`, below) leaves behind.
+     * Declared here, above every reader, because a reader may run during construction; both stay null on every run
+     * no host delivers into (every tape, every solve), so such a run is byte-identical to before.
+     *
+     *  · `liveSealVisit` `{level, entries}`: the visit during which the SIXTEENTH seal arrived. That visit's chests
+     *    were built without it, so they leave the way `Chest.update`'s `checkBySeal()` removes them (a wall until
+     *    the end of the frame that ran it), not the way a build removes them (absent from the start).
+     *  · `addedTimeHold` `{entries, values}`: the `ADDED_TIME_PROPERTIES` the current visit's world was built with,
+     *    held when a delivery changes one of them, so a mid-visit memo drop does not rebuild the room without an
+     *    entity whose `added()` already ran (Karlore, `Karlore.as:27-33`).
+     */
+    let liveSealVisit = null;
+    let addedTimeHold = null;
     /**
      * R2: the tape's persistence clears, indexed BY LEVEL.
      *
@@ -1227,7 +1371,10 @@ export function createLevelRun({
     };
     const worldFor = (n) => {
         if (!worlds.has(n)) {
-            const opts = { ...(roles ? { roles } : {}), inventory };
+            // ⛓ seedling-js-item-live-delivery: a delivered ADDED_TIME flag does not reach the CURRENT visit's build
+            // (its `added()` already ran); the next `new Game` — `enterWorld`'s `dropWorldIfBuiltStale` — does.
+            const held = addedTimeHold !== null && addedTimeHold.entries === worldEntries && n === level;
+            const opts = { ...(roles ? { roles } : {}), inventory: held ? { ...inventory, ...addedTimeHold.values } : inventory };
             if (clearedByLevel.has(n)) opts.cleared = clearedForBuild(n, clearedByLevel.get(n));
             // ⛓ Seedling fidelity F6 (I01): the next level's record, the only
             // one whose `tag = -1` writers land here — the provenance the build
@@ -1237,7 +1384,8 @@ export function createLevelRun({
             if (opts.cleared?.includes(TAGS_PER_LEVEL - 1)) {
                 try { opts.nextLevelRecord = levelSource(n + 1); } catch { opts.nextLevelRecord = null; }
             }
-            worlds.set(n, buildLevelWorld(recordFor(n), opts));
+            // ⛓ apchest: the build's record (an `<apitem kind="chest">` is a Solid chest on `apchest`; p4g: the same object).
+            worlds.set(n, buildLevelWorld(apChestRecord(recordFor(n), capabilities), opts));
         }
         return worlds.get(n);
     };
@@ -1353,6 +1501,9 @@ export function createLevelRun({
         // ⛓ F4: and the static bodies' damage roster, for the same reason.
         staticBodyStates.delete(n);
         darkTrapStates.delete(n);
+        // ⛓ fidelity WANDENEMYBODIES: and the LavaTraps' wand damage rows and the covered ids (OFF: both empty).
+        wandLavaTrapStates.delete(n);
+        wandEnemyBodyIds.delete(n);
         // R5 slice 15: the crusher roster is built from the world too. No
         // item grants or removes one today; dropped anyway, for the reason
         // the spinner's is.
@@ -1417,6 +1568,39 @@ export function createLevelRun({
      */
     const activatorStates = new Map();
     /**
+     * ⛓⛓ SEEDLING FIDELITY DIGESTREAD D2 — A GETTER READS; IT KEEPS NOTHING IT BUILDS
+     * (`CC/docs/cloud-reports/seedling-fidelity-digestread.md`).
+     *
+     * Every per-visit state is built lazily, by the first `…StateFor(n)` that asks. The tick asks for all of them, so
+     * a run that only ticks holds the same maps whoever asked first — but a GETTER read between a visit's build and
+     * its first `advance` (the page's graphics read `crushers`, `bossesWoken`, … every tick) stored a build the
+     * never-read run did not have yet: an empty Map in a room without the family, and `stateDigestParts`' `visit`
+     * part hashes these maps whole, so the read moved the digest (30 getters; `bobBoss` moved `player`).
+     *
+     * ⛔ So while a getter runs (`readingDepth > 0`, raised by `reading(…)` in each run getter whose
+     * reach holds a lazy build; `levelRunDigestRead.test.js` reads EVERY getter, so a new one that builds reds there) a
+     * builder hands back what it built WITHOUT keeping it (`keptUnlessReading`), and the tick builds the same state
+     * from the same inputs when it first asks. A state already kept is read as it is. Methods (`entities`, the
+     * forecasts, `previewStepper`) are not getters and still build — DA's `lightsFights` row builds on purpose.
+     * ⚠ (hammer-2's review) A read inside `reading()` before a visit's first `advance` gets a FRESH, unkept object on
+     * every call (two reads are `!==`): a reader must not mutate or key on (WeakMap, `===`) the result. And the guard
+     * sees only side effects the digest sees: a builder writing a non-digest cache inside a read (the `worldCtor` case)
+     * is invisible to `levelRunDigestRead.test.js` — correct by reading, not by the row.
+     */
+    let readingDepth = 0;
+    const keptUnlessReading = (map, n, built) => {
+        if (readingDepth === 0) map.set(n, built);
+        return built;
+    };
+    const reading = (read) => {
+        readingDepth += 1;
+        try {
+            return read();
+        } finally {
+            readingDepth -= 1;
+        }
+    };
+    /**
      * ⛓⛓ SEEDLING FIDELITY F7: a new `Game`'s activator state is the build's
      * AND its first frame's `check()` pass — `createActivatorState` boots the
      * pressed ButtonRooms (F6), and `bootPulledRopes` the pulled ropes. ONE
@@ -1430,7 +1614,7 @@ export function createLevelRun({
     };
     const activatorStateFor = (n) => {
         worldFor(n);
-        if (!activatorStates.has(n)) activatorStates.set(n, buildActivatorState(n));
+        if (!activatorStates.has(n)) return keptUnlessReading(activatorStates, n, buildActivatorState(n));
         return activatorStates.get(n);
     };
     const freshActivatorState = (n) => {
@@ -1483,15 +1667,15 @@ export function createLevelRun({
      */
     const burnStates = new Map();
     const bridgeStateFor = (n) => {
-        if (!bridgeStates.has(n)) bridgeStates.set(n, new Map());
+        if (!bridgeStates.has(n)) return keptUnlessReading(bridgeStates, n, new Map());
         return bridgeStates.get(n);
     };
     const rockStateFor = (n) => {
-        if (!rockStates.has(n)) rockStates.set(n, createRockState());
+        if (!rockStates.has(n)) return keptUnlessReading(rockStates, n, createRockState());
         return rockStates.get(n);
     };
     const burnStateFor = (n) => {
-        if (!burnStates.has(n)) burnStates.set(n, createBurnState());
+        if (!burnStates.has(n)) return keptUnlessReading(burnStates, n, createBurnState());
         return burnStates.get(n);
     };
     /**
@@ -1511,7 +1695,7 @@ export function createLevelRun({
      */
     const ropeStates = new Map();
     const ropeStateFor = (n) => {
-        if (!ropeStates.has(n)) ropeStates.set(n, new Set());
+        if (!ropeStates.has(n)) return keptUnlessReading(ropeStates, n, new Set());
         return ropeStates.get(n);
     };
     /**
@@ -1594,6 +1778,23 @@ export function createLevelRun({
             if (t.removed) continue;
             out.push({ id: t.id, rect: iceTurretRect(t) });
         }
+        /**
+         * ⛓⛓⛓ fidelity ROCKBUTTON D1 (`CONTACT_FIDELITY.fallRockHoldsButton`; OFF this adds nothing): AND A LANDED
+         * ROCK. `FallRock` / `FallRockLarge` are `type = "Solid"` from the landing (and from the ctor of a visit that
+         * boots them fallen), so `Button.update`'s `["Player","Enemy","Solid"]` collide counts one resting on it — L28's
+         * `fallrock@112,240` lands on `button@112,240` and holds `grasslock@176,208`'s group published from then on
+         * (game-witnessed, `fixtures/rockbutton-witness/`). The rows are `fallenRocksNow()`'s own, so the solid a walk
+         * collides with and the solid a button counts are one list; its Moonrock family is left out (no button lies
+         * under one). A rock still overhead or mid-fall is `type = ""` and is not in that list.
+         */
+        if (CONTACT_FIDELITY.fallRockHoldsButton) {
+            const fallen = fallenRocksNow();
+            if (fallen) {
+                for (const r of fallen.values()) {
+                    if (r.tag === 'fallrock' || r.tag === 'fallrocklarge') out.push({ id: r.id, rect: r.rect });
+                }
+            }
+        }
         return out;
     };
     const pulledRopeIdsNow = () => {
@@ -1636,7 +1837,7 @@ export function createLevelRun({
                     landed: fallen,
                 });
             }
-            fallRockStates.set(n, st);
+            return keptUnlessReading(fallRockStates, n, st);
         }
         return fallRockStates.get(n);
     };
@@ -1670,8 +1871,18 @@ export function createLevelRun({
      */
     const publishRopeGroup = (n, ropeSolid, act, { atBuild = false } = {}) => {
         const pub = ropePublish({ as3: 'RopeStart', t: ropeSolid?.ropeT ?? -1 });
+        // ⛓ fidelity PRESSERLOOP D2 (OFF never read): a pull into a recursing group hangs the game inside `hit()`
+        // (`activate = true` recurses before `setPersistence`), so nothing is latched. A pull AT BUILD is refused there.
+        if (pub && CONTACT_FIDELITY.presserRecursionHang && !atBuild
+            && markPresserHang(act, worldFor(n), pub.group, pub.value, `${ropeSolid.ropeId} (pulled)`)) return;
         if (pub) {
             if (atBuild) latchAtBuild(act, pub.group, worldFor(n));
+            // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): the pull's true runs the group's ButtonRooms' setters (the
+            // next step banks them); a flip-1 one answers false, so the group does not latch. The rocks still fall.
+            else if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                queuePublishedTrue(act, pub.group, ropeSolid.ropeId);
+                if (!flipAnswerGroups(worldFor(n)).has(pub.group)) act.latched.set(pub.group, pub.value);
+            }
             else act.latched.set(pub.group, pub.value);
             // …and the members whose own `set activate` DOES
             // something the latch alone cannot express.
@@ -1815,7 +2026,7 @@ export function createLevelRun({
                     moonrockSet);
                 st.set(r.id, r);
             }
-            moonrockStates.set(n, st);
+            return keptUnlessReading(moonrockStates, n, st);
         }
         return moonrockStates.get(n);
     };
@@ -1845,7 +2056,7 @@ export function createLevelRun({
             for (const c of worldFor(n).crushers ?? []) {
                 byId.set(c.id, { id: c.id, t: c.t, x: c.ex, y: c.ey, vx: 0, vy: 0 });
             }
-            crusherStates.set(n, byId);
+            return keptUnlessReading(crusherStates, n, byId);
         }
         return crusherStates.get(n);
     };
@@ -1907,7 +2118,7 @@ export function createLevelRun({
                 // spelling it differently.
                 byId.set(b.id, { ...createBossTotem(b.ex, b.ey), id: b.id });
             }
-            bossStates.set(n, byId);
+            return keptUnlessReading(bossStates, n, byId);
         }
         return bossStates.get(n);
     };
@@ -1936,6 +2147,12 @@ export function createLevelRun({
                 // it is `collidable`-gated (the jump and the top wait are
                 // both un-hittable from the un-restored flag — §8.11).
                 bodyRect: b.activated ? bossTotemBodyRect(b) : null,
+                // ⛓ fidelity L67BK4 D2 (`totemBossFight`): the fight's own reads for `solverBot.execTotemBoss` — the
+                // body's y and state, its hit pacer, `collidable` (the jump is un-hittable) and the kill's ends.
+                ...(CONTACT_FIDELITY.totemBossFight ? {
+                    x: b.x, y: b.y, state: b.state, walking: b.walking, collidable: b.collidable, hits: b.hits,
+                    hitsTimer: b.hitsTimer, destroy: b.destroy, removed: b.removed === true,
+                } : {}),
             });
         }
         return out;
@@ -1960,7 +2177,7 @@ export function createLevelRun({
                     id: b.id, x: b.ex, y: b.ey, tag: b.persistTag ?? -1,
                 }));
             }
-            shieldBossStates.set(n, byId);
+            return keptUnlessReading(shieldBossStates, n, byId);
         }
         return shieldBossStates.get(n);
     };
@@ -1984,9 +2201,10 @@ export function createLevelRun({
                 }
                 fight = createLavaBossFight({ x: e[0].x, y: e[0].y, tag: Number(e[0].attrs?.tag ?? -1) });
                 // The ctor writes `playerPosition` (`LavaBoss.as:53`): a death in this room reboots there.
-                if (n === level) worldCtor = { x: LAVA_BOSS.respawn.x, y: LAVA_BOSS.respawn.y };
+                // (DIGESTREAD D2: the build a getter does not keep writes nothing; the tick's build writes it.)
+                if (n === level && readingDepth === 0) worldCtor = { x: LAVA_BOSS.respawn.x, y: LAVA_BOSS.respawn.y };
             }
-            lavaBossFights.set(n, fight);
+            return keptUnlessReading(lavaBossFights, n, fight);
         }
         return lavaBossFights.get(n);
     };
@@ -2005,7 +2223,8 @@ export function createLevelRun({
         const f = tentacleFightFor(level);
         if (f === null) return null;
         // `streamRefusal`: why the run's draw stream cannot be the game's here (null when it can) — the verb's gate.
-        const streamRefusal = f.stream === null ? (f.beast.dead ? null : 'has no declared seed for this room')
+        const streamRefusal = f.stream?.pattern === true ? null
+            : f.stream === null ? (f.beast.dead ? null : 'has no declared seed for this room')
             : tentacleStreamRefusal(rng, { bootLevel: boot.level, level, worldEntries,
                 onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(level) });
         return { ...tentacleBeastView(f), streamRefusal };
@@ -2030,6 +2249,8 @@ export function createLevelRun({
     /** The draw stream per beast room, kept across rebuilds (`tentacleFightFor`), and the levels built this run. */
     const tentacleStreams = new Map();
     const tentacleLevelsBuilt = new Set();
+    /** ⛓ p4hport: the page's generator per beast room on `bossdraws` (the patterns themselves are per build). */
+    const tentaclePageRngs = new Map();
     /** The mouth Teleporter, in `levelWorld`'s teleporter shape (`VanillaSet.as:142`: L58 at (56, 96)). */
     const TENTACLE_MOUTH_TO = Object.freeze({ level: 58, x: 56, y: 96 });
     const tentacleMouthRowsFor = (n) => {
@@ -2055,14 +2276,25 @@ export function createLevelRun({
                 // rebuild's ctor pays its `coins` draw from wherever the stream stood (measured D3: seeds 2 and 3
                 // die in L57 and the game's state runs on). It is carried only while no OTHER room was built since
                 // the reseed — another room's build spends draws this schedule does not book.
-                const carried = tentacleStreams.get(n) ?? null;
+                // ⛓ p4hport (`bossdraws`): the patterns are the beast's own counters, so a build carries none of them;
+                // only the page's generator (`Enemy.coins`, which decides nothing) carries, where p4g's premises hold.
+                const carried = bossDraws ? null : (tentacleStreams.get(n) ?? null);
+                let generator = null;
+                if (bossDraws) {
+                    const known = tentacleStreamRefusal(rng, { bootLevel: boot.level, level: n, worldEntries,
+                        onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(n) }) === null;
+                    generator = known ? (tentaclePageRngs.get(n) ?? new SeedlingRng(rng.seed)) : null;
+                    if (generator) tentaclePageRngs.set(n, generator); else tentaclePageRngs.delete(n);
+                    if (dead && generator) generator.next();   // the dead build's ctor still pays its `coins`
+                }
                 fight = createTentacleBeastFight({ x: e[0].x, y: e[0].y, tag },
-                    { seed: !dead && carried === null && Number.isInteger(rng?.seed) && rng.seed > 0 ? rng.seed : null });
+                    { seed: !dead && carried === null && Number.isInteger(rng?.seed) && rng.seed > 0 ? rng.seed : null,
+                        bossDraws, generator: dead ? null : generator });
                 if (carried !== null) {
                     carried.draw('build');
                     if (!dead) fight.stream = carried;
                 }
-                if (fight.stream) tentacleStreams.set(n, fight.stream);
+                if (fight.stream && !bossDraws) tentacleStreams.set(n, fight.stream);
                 if (dead) {
                     // The ctor's dead arm: no tentacles, no whirlpools, activated, and the mouth at once.
                     Object.assign(fight.beast, { dead: true, activated: true, maxTentacles: 0, maxWhirlpools: 0, spr: null });
@@ -2229,7 +2461,38 @@ export function createLevelRun({
      * stream may open only while it is 0 (see `owlStreamFor`).
      */
     let worldEntries = 0;
+    /** ⛓ p4hport: the levels built since the boot (the boot's own first), for the page generator's carry on `bossdraws`. */
+    const roomsBuilt = new Set([boot?.level]);
+    /** ⛓ p4hport: the page's generator as the Owl's builds left it, where its position is known (`bossdraws` only). */
+    let owlPageRng = null;
+    /** ⛓ p4hport: on `bossdraws`, one pattern stream per BUILD of the Owl's room (keyed by the build's boss map). */
+    const owlPatternStreams = new WeakMap();
     const owlStreamFor = (n) => {
+        if (bossDraws) {
+            // ⛓⛓ p4h: `rockIndex`/`walkTicks` are FinalBoss instance fields, so every build (an entry, a re-entry, a
+            // death's rebuild) starts the same pattern. The generator still turns for `Enemy.coins` alone, which
+            // decides nothing: its position is booked only where p4g's premises would make it the seeded one.
+            owlStateFor(n);
+            const build = finalBossStates.get(n);
+            if (!owlPatternStreams.has(build)) {
+                // the position is known while this room is the only one built since the reseed (a death's rebuild
+                // carries the page's generator on, as p4g's TB carry does); a walk-in's is not.
+                const known = rng?.split === true && Number.isInteger(rng?.seed) && rng.seed > 0
+                    && n === boot.level && roomsBuilt.size === 1;
+                if (!known) owlPageRng = null;
+                else if (owlPageRng === null) owlPageRng = new SeedlingRng(rng.seed);
+                const s = new OwlPatternStream(owlPageRng);
+                s.levelBuild();
+                if (s.count !== OWL_LEVEL_BUILD_DRAWS) {
+                    throw new Error(`levelRun: the Owl pattern stream's level build booked ${s.count} sites and `
+                        + `\`OWL_LEVEL_BUILD_DRAWS\` is ${OWL_LEVEL_BUILD_DRAWS}.`);
+                }
+                owlPatternStreams.set(build, s);
+            }
+            owlStream = owlPatternStreams.get(build);
+            owlStreamLevel = n;
+            return owlStream;
+        }
         if (owlStream !== null) {
             if (owlStreamLevel !== n) {
                 throw new Error(`levelRun: the Owl's draw stream was opened in level `
@@ -2347,7 +2610,7 @@ export function createLevelRun({
                     pendingRemove: false,
                 });
             }
-            finalDoorStates.set(n, byId);
+            return keptUnlessReading(finalDoorStates, n, byId);
         }
         return finalDoorStates.get(n);
     };
@@ -2408,7 +2671,7 @@ export function createLevelRun({
             for (const t of worldFor(n).iceTurrets ?? []) {
                 byId.set(t.id, createIceTurret(t.x, t.y));
             }
-            turretStates.set(n, byId);
+            return keptUnlessReading(turretStates, n, byId);
         }
         return turretStates.get(n);
     };
@@ -2555,7 +2818,7 @@ export function createLevelRun({
                     attrs: e.attrs ?? {} }, worldFor(n).world);
                 byId.set(id, Object.assign(t, { id, yKnown: true, animKnown: true, lastClock: null }));
             }
-            beamTowerStates.set(n, byId);
+            return keptUnlessReading(beamTowerStates, n, byId);
         }
         return beamTowerStates.get(n);
     };
@@ -2567,6 +2830,35 @@ export function createLevelRun({
         const out = new Map();
         for (const [id, t] of st) out.set(id, { id, rect: beamTowerSolidRect(t), y: t.y });
         return out;
+    };
+    /**
+     * ⛓ fidelity L105 D1 (`CONTACT_FIDELITY.previewBeamTowerDrift`, OFF → null) — THE TOWERS' SOLIDS AT A PREVIEWED
+     * TICK: `(k) => Map` in `beamTowerRectsNow`'s shape, the Solid each tower holds when the player sweeps on the k-th
+     * frame from now (k ≥ 1: the towers update above the player, the k-th at `Game.time` `now + k − 1`). Pure: the live
+     * states are read, never stepped. Null — the snapshot stays — with the switch or `beamTowerDrift` OFF, under noclip,
+     * in a room with no tower, with no clock, during a ceremony (the next frames are frozen), or with a `y` unknown.
+     */
+    const beamTowerSolidForecast = () => {
+        if (!CONTACT_FIDELITY.previewBeamTowerDrift || !CONTACT_FIDELITY.beamTowerDrift || noclip) return null;
+        if (ceremony !== null) return null;
+        const st = beamTowerStateFor(level);
+        if (st.size === 0) return null;
+        const now = clock.now();
+        if (now === null) return null;
+        const towers = [...st.values()].map((t) => ({ id: t.id, cx: t.cx, y: t.y, yKnown: t.yKnown }));
+        if (towers.some((t) => !t.yKnown)) return null;
+        const memo = new Map();
+        return (k) => {
+            if (!memo.has(k)) {
+                const out = new Map();
+                for (const t of towers) {
+                    const y = beamTowerDriftedY(t.y, now, k);
+                    out.set(t.id, { id: t.id, rect: beamTowerSolidRect({ cx: t.cx, y }), y });
+                }
+                memo.set(k, out);
+            }
+            return memo.get(k);
+        };
     };
     /** The bombs' `Explosion.added()` calls waiting for this tick's `updateLists()` (see `drainBombBlastsNow`). */
     const pendingBombBlasts = [];
@@ -2587,7 +2879,7 @@ export function createLevelRun({
             for (const l of worldFor(n).magicalLocks ?? []) {
                 byId.set(l.id, createMagicalLock(l.id, { tag: l.tag, x: l.x, y: l.y }, l.lockType));
             }
-            magicalLockStates.set(n, byId);
+            return keptUnlessReading(magicalLockStates, n, byId);
         }
         return magicalLockStates.get(n);
     };
@@ -2656,12 +2948,12 @@ export function createLevelRun({
         for (const s of w.solids) {
             // ⛓ bosskills D2: with the fight stepped the shot is given its own list (`stepWandShotsNow`).
             if (s.cls && s.cls.type === 'LavaBoss' && lavaBossFightFor(n) === null) {
-                throw new Error(`levelRun: level ${n} holds a LavaBoss-typed entity `
+                throw new ModelLimit(`levelRun: level ${n} holds a LavaBoss-typed entity `
                     + `("${s.tag}"), which is in the PLAYER's solids list and NOT in `
                     + '`WandShot`\'s (`Mobile.as:17` + `WandShot.as:69` vs '
                     + '`Player.as:377`). `world.collidesSolid` would stop a shot the '
                     + 'game lets fly straight through. Give the shot its own list '
-                    + 'before firing one in this room.');
+                    + 'before firing one in this room.', { limit: 'wandshot-lavaboss-solid', level: n, bodies: [s.tag] });
             }
         }
         // Every Enemy-typed body the press census names must have a roster
@@ -2670,23 +2962,38 @@ export function createLevelRun({
         for (const b of w.bossTotems ?? []) boxed.add(`${b.x},${b.y}`);
         for (const t of w.iceTurrets ?? []) boxed.add(`${t.x},${t.y}`);
         for (const s of w.spinners ?? []) boxed.add(`${s.x},${s.y}`);
-        const unboxed = (w.pressEnemies ?? []).filter((e) => !boxed.has(`${e.x},${e.y}`));
+        // ⛓ fidelity L12DOORS D1 (`wandShotChaserBodies`, OFF): a bridged chaser the run STEPS has a live box
+        // (`chaserRectsNow`, read by `wandShotBlockerAt`); under `noclip || noDamage` it has none and still refuses.
+        const chaserIds = CONTACT_FIDELITY.wandShotChaserBodies && !noclip && !noDamage
+            ? new Set(chaserStateFor(n).keys()) : null;
+        // ⛓ fidelity WANDTRAPBODIES (`wandShotTrapBodies`, OFF): a darktrap or a placed grenade the run STEPS has a live
+        // box (`wandTrapBodiesNow`, read by `wandShotBlockerAt`); under `noclip || noDamage` it has none and still refuses.
+        const trapIds = CONTACT_FIDELITY.wandShotTrapBodies ? wandTrapBodyIdsFor(n) : null;
+        // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF): a Turret, LavaTrap, WallFlyer, IceTrap, SandTrap or
+        // Drill whose box and damage state the run holds (`wandEnemyBodyIdsFor`); none under `noclip || noDamage`.
+        const enemyIds = CONTACT_FIDELITY.wandShotEnemyBodies ? wandEnemyBodyIdsFor(n) : null;
+        const unboxed = (w.pressEnemies ?? []).filter((e) => !boxed.has(`${e.x},${e.y}`)
+            && !(chaserIds && chaserIds.has(`${e.tag}@${e.x},${e.y}`))
+            && !(trapIds && trapIds.has(`${e.tag}@${e.x},${e.y}`))
+            && !(enemyIds && enemyIds.has(`${e.tag}@${e.x},${e.y}`)));
         if (unboxed.length > 0) {
             const names = unboxed.map((e) => `${e.tag}@${e.x},${e.y}`).join(', ');
-            throw new Error(`levelRun: a WandShot in level ${n} would collide with `
+            throw new ModelLimit(`levelRun: a WandShot in level ${n} would collide with `
                 + `${unboxed.length} Enemy-typed bod(ies) this run cannot place: ${names}. `
                 + '`WandShot`\'s ctor pushes "Enemy" onto its own solids, so a live enemy '
                 + 'STOPS a shot — and a live enemy is invisible to `collidesSolid`, which '
                 + 'only sees the ones something has flipped to "Solid". Reporting rather '
                 + 'than flying through: a shot that passed through a body would report a '
-                + 'clean corridor that does not exist.');
+                + 'clean corridor that does not exist.', { limit: 'wandshot-unboxed-bodies', level: n,
+                bodies: unboxed.map((e) => `${e.tag}@${e.x},${e.y}`) });
         }
         if ((w.iceTurrets ?? []).length > 0) {
-            throw new Error(`levelRun: level ${n} holds an IceTurret and a WandShot at `
+            throw new ModelLimit(`levelRun: level ${n} holds an IceTurret and a WandShot at `
                 + 'once. Both projectile families are added at RUN TIME and '
                 + '`World.addUpdate` prepends, so their relative update order is the '
                 + 'ADD order — which this file models as "wand shots first" on the '
-                + 'grounds that no room has both. This room does.');
+                + 'grounds that no room has both. This room does.', { limit: 'wandshot-iceturret-order', level: n,
+                bodies: w.iceTurrets.map((t) => `iceturret@${t.x},${t.y}`) });
         }
     }
     /**
@@ -2743,6 +3050,31 @@ export function createLevelRun({
         // (2) the `"Enemy"` arm — the bodies (1) cannot see. A WOKEN totem
         // is `type = "Enemy"` and `liveRectOf` deliberately returns null for
         // it, which is right for the player and wrong for this mover.
+        // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF): the six classes' live boxes, read FIRST; a box that
+        // overlaps two or more "Enemy" bodies (any arm) refuses by name — `collideTypes` returns the first in the
+        // type list, an order this run does not hold, and the bodies' `hit`s differ.
+        if (CONTACT_FIDELITY.wandShotEnemyBodies) {
+            const mine = wandEnemyBodiesAt(box);
+            if (mine.length > 0) {
+                const all = mine.map((m) => m.id);
+                for (const b of (bossRectsNow() ?? new Map()).values()) {
+                    if (b.activated && b.bodyRect && rectsOverlap(box, b.bodyRect)) all.push(b.id);
+                }
+                for (const sp of spinnerRectsNow() ?? []) if (rectsOverlap(box, sp.rect)) all.push(sp.id);
+                if (CONTACT_FIDELITY.wandShotChaserBodies && !noclip && !noDamage) {
+                    for (const c of chaserRectsNow() ?? []) if (rectsOverlap(box, c.rect)) all.push(c.id);
+                }
+                const trapBody = CONTACT_FIDELITY.wandShotTrapBodies ? wandTrapBodyAt(box) : null;
+                if (trapBody) all.push(trapBody.id);
+                if (all.length > 1) {
+                    throw new ModelLimit(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${all.length} "Enemy" `
+                        + `bodies on the same step [${all.join(', ')}]. \`collideTypes\` returns the first "Enemy" in the `
+                        + 'type list, and this run does not hold that order; their `hit`s differ. Refused by name '
+                        + '(WANDENEMYBODIES).', { limit: 'wandshot-enemy-order', level, bodies: all });
+                }
+                return { kind: 'enemy', id: mine[0].id, enemyBody: mine[0].as3 };
+            }
+        }
         for (const b of (bossRectsNow() ?? new Map()).values()) {
             if (b.activated && b.bodyRect && rectsOverlap(box, b.bodyRect)) {
                 return { kind: 'enemy', id: b.id, boss: true };
@@ -2751,8 +3083,628 @@ export function createLevelRun({
         for (const sp of spinnerRectsNow() ?? []) {
             if (rectsOverlap(box, sp.rect)) return { kind: 'enemy', id: sp.id, spinner: true };
         }
+        // ⛓ fidelity WANDTRAPBODIES (`wandShotTrapBodies`, OFF): the darktraps and placed grenades, read FIRST so a box
+        // that also overlaps one of the arms below (whose `hit` is not empty) refuses instead of choosing an order.
+        const trap = CONTACT_FIDELITY.wandShotTrapBodies ? wandTrapBodyAt(box) : null;
+        const only = (hit) => {
+            if (trap === null) return hit;
+            throw new ModelLimit(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${trap.id} AND `
+                + `${hit.id} on the same step. \`collideTypes\` returns the first "Enemy" in the type list, and this `
+                + 'run does not hold that order; the two `hit`s differ. Refused by name (WANDTRAPBODIES).',
+            { limit: 'wandshot-trap-order', level, bodies: [trap.id, hit.id] });
+        };
+        for (const b of (bossRectsNow() ?? new Map()).values()) {
+            if (b.activated && b.bodyRect && rectsOverlap(box, b.bodyRect)) {
+                return only({ kind: 'enemy', id: b.id, boss: true });
+            }
+        }
+        for (const sp of spinnerRectsNow() ?? []) {
+            if (rectsOverlap(box, sp.rect)) return only({ kind: 'enemy', id: sp.id, spinner: true });
+        }
+        // ⛓ fidelity L12DOORS D1 (`wandShotChaserBodies`, OFF): a live bridged chaser, behind the stepper's own gate.
+        if (CONTACT_FIDELITY.wandShotChaserBodies && !noclip && !noDamage) {
+            for (const c of chaserRectsNow() ?? []) {
+                if (rectsOverlap(box, c.rect)) return only({ kind: 'enemy', id: c.id, chaser: true });
+            }
+        }
+        if (trap !== null) return { kind: 'enemy', id: trap.id };
         return null;
     };
+    /**
+     * ⛓ fidelity WANDTRAPBODIES (`wandShotTrapBodies`) — THE DARKTRAPS AND PLACED GRENADES A SHOT CAN MEET.
+     *
+     * The ids the run STEPS in level `n` (`assertWandShotSolidsBound`'s exemption). A darktrap is stepped by
+     * `stepDarkTrapsNow` (behind `darkTrapLight` and `!noclip`), a placed grenade by `stepPlacedGrenadesNow`; under
+     * `noclip || noDamage` neither has a box here (the chasers' gate), so the room still refuses.
+     *
+     * ⛔ A darktrap within a placed grenade's blast light (`Grenade.animEnd` adds `new Light(x, endY, …, hitRadius,
+     * hitRadius)`, a non-dark `Light`: `radiusMin` 20) would start dying on a light this model does not place —
+     * refused by name. None stands that near on the extract (the census row).
+     */
+    const wandTrapBodyIds = new Map();
+    function wandTrapBodyIdsFor(n) {
+        if (wandTrapBodyIds.has(n)) return wandTrapBodyIds.get(n);
+        const out = new Set();
+        if (noclip || noDamage) {
+            wandTrapBodyIds.set(n, out);
+            return out;
+        }
+        const census = worldFor(n).combat?.enemies ?? [];
+        const grenades = census.filter((e) => e.tag === 'grenade');
+        for (const e of census) {
+            if (e.as3 !== 'DarkTrap' || !CONTACT_FIDELITY.darkTrapLight) continue;
+            const lit = grenades.find((g) => Math.hypot(g.cx - e.cx, g.cy - e.cy) <= PLACED_GRENADE.hitRadius);
+            if (lit) {
+                throw new Error(`levelRun: ${e.tag}@${e.x},${e.y} in level ${n} stands within ${PLACED_GRENADE.hitRadius} px `
+                    + `of ${lit.tag}@${lit.x},${lit.y}'s blast light (\`Grenade.animEnd\`'s \`Light\`, radiusMin `
+                    + `${PLACED_GRENADE.hitRadius}), which \`DarkTrap.update\` reads and this model does not place. `
+                    + 'Refused by name (WANDTRAPBODIES).');
+            }
+            out.add(`${e.tag}@${e.x},${e.y}`);
+        }
+        for (const g of grenades) out.add(`${g.tag}@${g.x},${g.y}`);
+        wandTrapBodyIds.set(n, out);
+        return out;
+    }
+    /**
+     * The first live trap body whose box overlaps `box`, as `{id, as3}`, or null.
+     *
+     *   DarkTrap  `SandTrap`'s `setHitbox(16, 16, 8, 8)` at the constructed point (the roster's `rect`), from the visit's
+     *             start until `stepDarkTrapsNow` removes it — through the 30-update `deathCounter` and the `"die1"`
+     *             anim: `DarkTrap.endAnim`'s `FP.world.remove` lands at the frame's end, and the shot updates first.
+     *   Grenade   `setHitbox(6, 6, 3, 3)` at its live point, while `collidable` (the `Entity` default before its first
+     *             fall update, then whatever its last update wrote: `false` falling, `true` resting) and not removed.
+     *             The shot updates before the grenade, so this reads the previous tick's grenade.
+     */
+    function wandTrapBodyAt(box) {
+        if (noclip || noDamage) return null;
+        const ids = wandTrapBodyIdsFor(level);
+        if (ids.size === 0) return null;
+        if (CONTACT_FIDELITY.darkTrapLight) {
+            for (const b of darkTrapStateFor(level).values()) {
+                if (!b.removed && ids.has(b.id) && rectsOverlap(box, b.rect)) return { id: b.id, as3: 'DarkTrap' };
+            }
+        }
+        const census = worldFor(level).combat?.enemies ?? [];
+        if (!census.some((e) => e.tag === 'grenade')) return null;
+        const list = placedGrenadeStates.get(level);
+        if (!list) {
+            throw new Error(`levelRun: a wand shot is in flight in level ${level} before \`stepPlacedGrenadesNow\` built `
+                + 'the room\'s grenades, so their live boxes are unknown. Refused by name (WANDTRAPBODIES).');
+        }
+        const { w, h, ox, oy } = PLACED_GRENADE.box;
+        for (const g of list) {
+            if (g.removed || g.collidable === false) continue;
+            const r = { x: g.x - ox, y: g.y - oy, right: g.x - ox + w, bottom: g.y - oy + h };
+            if (rectsOverlap(box, r)) return { id: g.id, as3: 'Grenade' };
+        }
+        return null;
+    }
+    /**
+     * ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`) — THE SIX CLASSES WAVE 67 LEFT REFUSED, WHERE THE RUN HOLDS
+     * THEIR STATE.
+     *
+     * The ids in level `n` whose live box and damage state this run holds (`assertWandShotSolidsBound`'s exemption):
+     *   Turret    F4's static damage row (`staticBodyStateFor`), which exists only with `STATIC_SWORD_ARM` ON;
+     *   SandTrap  the same row (`STATIC_ARROW_DEATH.SandTrap`, always);
+     *   LavaTrap  static (`knockback` empty, never moves): the census box, and this file's own damage row
+     *             (`wandLavaTrapStateFor`, built on the first hit);
+     *   IceTrap   static, `canHit = false`: the census box, and no state a hit could change;
+     *   WallFlyer `wallFlyerStateFor` (stepped by `stepWallFlyersNow`);
+     *   Drill     `drillStateFor` (only the drills it steps: `drillLive`, and a mixed room's with `drillMixedRooms`).
+     * Under `noclip || noDamage` none is stepped for the shot (the chasers' gate): the room still refuses.
+     */
+    const wandEnemyBodyIds = new Map();
+    function wandEnemyBodyIdsFor(n) {
+        if (wandEnemyBodyIds.has(n)) return wandEnemyBodyIds.get(n);
+        const out = new Map();
+        if (!(noclip || noDamage)) {
+            for (const e of worldFor(n).combat?.enemies ?? []) {
+                const id = `${e.tag}@${e.x},${e.y}`;
+                if (e.as3 === 'Turret' ? STATIC_SWORD_ARM.enabled
+                    : e.as3 === 'Drill' ? drillStateFor(n).has(id)
+                        : ['SandTrap', 'LavaTrap', 'IceTrap', 'WallFlyer'].includes(e.as3)) out.set(id, e.as3);
+            }
+        }
+        wandEnemyBodyIds.set(n, out);
+        return out;
+    }
+    /**
+     * Every live covered body whose box overlaps `box`, as `[{id, as3}]` in census order. A body is a box until the
+     * family's own step removes it (none of the six classes writes `collidable`): a static row's `removed`, a
+     * wallflyer's or a drill's `removed` (its "die" anim and `Mobile.death`'s fade included). The shot updates first,
+     * so it reads each body as the previous tick left it, and on its removal tick it still meets it.
+     */
+    function wandEnemyBodiesAt(box) {
+        if (noclip || noDamage) return [];
+        const ids = wandEnemyBodyIdsFor(level);
+        if (ids.size === 0) return [];
+        const statics = staticBodyStates.get(level);
+        const out = [];
+        for (const e of worldFor(level).combat?.enemies ?? []) {
+            const id = `${e.tag}@${e.x},${e.y}`;
+            const as3 = ids.get(id);
+            if (as3 === undefined || e.removed) continue;
+            let r = null;
+            if (as3 === 'WallFlyer') {
+                const w = wallFlyerStateFor(level).get(id);
+                if (w && !w.removed) r = wallFlyerRect(w);
+            } else if (as3 === 'Drill') {
+                const d = drillStateFor(level).get(id);
+                if (d && !d.removed) r = drillRect(d);
+            } else if (as3 === 'LavaTrap') {
+                if (!wandLavaTrapStates.get(level)?.get(id)?.removed) r = contactRect(e);
+            } else if (!statics?.get(id)?.removed) {
+                r = contactRect(e);
+            }
+            if (r && rectsOverlap(box, r)) out.push({ id, as3 });
+        }
+        return out;
+    }
+    /**
+     * ⛓ fidelity WANDENEMYBODIES: the LavaTraps' `Enemy` damage state, per VISIT (a new `Game` builds every body unhit),
+     * built on the first wand hit in the room. `LavaTrap` takes `Enemy.hit` unchanged (`knockback` and `hitPlayer` are
+     * empty overrides, `LavaTrap.as:157-159`) and its tongue reads neither `hits` nor `hitsTimer`, so the row is read only
+     * by the next shot's `Enemy.hit` gate and the kill (refused by name).
+     */
+    const wandLavaTrapStates = new Map();
+    const wandLavaTrapStateFor = (n) => {
+        if (!wandLavaTrapStates.has(n)) {
+            const byId = new Map();
+            const { src, ...fields } = ENEMY_DAMAGE_DEFAULTS;
+            for (const e of worldFor(n).combat?.enemies ?? []) {
+                if (e.as3 !== 'LavaTrap') continue;
+                const id = `${e.tag}@${e.x},${e.y}`;
+                byId.set(id, { as3: 'LavaTrap', ...fields, id, rect: contactRect(e), dying: false, destroy: false,
+                    alpha: 1, removed: false });
+            }
+            wandLavaTrapStates.set(n, byId);
+        }
+        return wandLavaTrapStates.get(n);
+    };
+    /** `Enemy.update`'s `hitUpdate()` for the LavaTraps a shot has hit (behind `onScreen()`, `activeOffScreen` false). */
+    function stepWandLavaTrapsNow() {
+        const st = wandLavaTrapStates.get(level);
+        if (!st) return;
+        for (const b of st.values()) {
+            if (!b.removed && b.hitsTimer > 0) enemyHitUpdate(b, { onScreen: onScreenNow(b.rect, b.id) });
+        }
+    }
+    /** `{t, level, shot, id, as3, landed, refusedAt, hits, hitsTimer, ...}` per covered body a shot has met. */
+    const wandEnemyBodyHits = [];
+    /**
+     * ⛓ fidelity WANDENEMYBODIES — `(_e as Enemy).hit(3, new Point(x, y), damage, "Wand")` on a covered body, inside the
+     * SHOT's update (before the body's own update this tick: the shot is prepended). Each class's own `hit`:
+     *   Turret, SandTrap  `Enemy.hit` on F4's row (`enemyHit`); both `knockback`s are empty. While the row's `hitsTimer`
+     *                     runs, the turret starts no shot (`stepShootersNow` reads the row) and neither body's
+     *                     `hitPlayer` fires (the static scan / `turretHitPlayerNow` read it);
+     *   LavaTrap          `Enemy.hit` on `wandLavaTrapStateFor`'s row;
+     *   IceTrap           `canHit = false` (`IceTrap.as:32`) closes `Enemy.hit`'s gate: nothing changes;
+     *   WallFlyer         `hitWallFlyer` — a landed hit reverses `v` (`WallFlyer.knockback`);
+     *   Drill             `hitDrill` — `knockback` empty; the row's `hitsTimer` plays "hit" and holds the hop.
+     * ⛔ A hit that KILLS is refused by name (see the message): `startDeath` → `dieEffects("Wand")` adds an
+     * `Explosion` (Turret, SandTrap, WallFlyer, Drill), and a LavaTrap's death ends a tongue `levelWorld` prices as a
+     * static disc. It takes `hitsMax / damage` landed hits (six of the plain wand's, 30 i-frames apart).
+     */
+    function applyWandShotToEnemyBody(s, event, as3) {
+        const frozen = ceremony !== null;
+        const opts = { d: event.damage, f: event.force, t: 'Wand', frozen };
+        const id = event.id;
+        let v;
+        if (as3 === 'Turret' || as3 === 'SandTrap' || as3 === 'LavaTrap' || as3 === 'IceTrap') {
+            const row = as3 === 'LavaTrap' ? wandLavaTrapStateFor(level).get(id)
+                : as3 === 'IceTrap' ? { as3, ...ENEMY_DAMAGE_DEFAULTS, canHit: false }
+                    : staticBodyStateFor(level).get(id);
+            if (!row) {
+                throw new ModelLimit(`levelRun: a wand shot (${s.id}) met ${id} at tick ${ticksCompleted} in level ${level}, `
+                    + 'which has no damage row in this run. Refused by name (WANDENEMYBODIES).',
+                { limit: 'wandshot-no-damage-row', level, bodies: [id] });
+            }
+            const r = enemyHit(row, opts);
+            v = { landed: r.landed, killed: r.killed, refusedAt: r.refusedAt, hits: row.hits, hitsTimer: row.hitsTimer };
+        } else if (as3 === 'WallFlyer') {
+            const st = wallFlyerStateFor(level);
+            const w = st.get(id);
+            if (!w.checked) {
+                throw new ModelLimit(`levelRun: a wand shot met ${id} at tick ${ticksCompleted} in level ${level} before its `
+                    + '`check()` set its settle velocity. Refused by name (WANDENEMYBODIES).',
+                { limit: 'wandshot-wallflyer-unchecked', level, bodies: [id] });
+            }
+            const r = hitWallFlyer(w, { damage: opts.d, t: 'Wand', frozen });
+            st.set(id, r.w);
+            v = { landed: r.landed, killed: r.killed, refusedAt: r.landed ? null : 'hitWallFlyer refused',
+                hits: r.w.hits, hitsTimer: r.w.hitsTimer, vx: r.w.vx, vy: r.w.vy };
+        } else if (as3 === 'Drill') {
+            const st = drillStateFor(level);
+            const r = hitDrill(st.get(id), { damage: opts.d, t: 'Wand', frozen });
+            st.set(id, r.d);
+            v = { landed: r.landed, killed: r.killed, refusedAt: r.landed ? null : 'hitDrill refused',
+                hits: r.d.hits, hitsTimer: r.d.hitsTimer };
+        } else {
+            throw new Error(`levelRun: applyWandShotToEnemyBody: no arm for "${as3}" (${id}).`);
+        }
+        // ⛓ fidelity WANDKILL (`wandShotKill`, OFF): the kill is the class's own death, staged (`stageWandKill`).
+        if (v.killed && CONTACT_FIDELITY.wandShotKill) stageWandKill(s, as3, id);
+        else if (v.killed) {
+            const why = as3 === 'LavaTrap'
+                ? '`LavaTrap.startDeath` plays "die" and its `endAnim` removes the body, ending the tongue — which '
+                    + '`levelWorld` prices as a STATIC chomp disc and this run does not step'
+                : `\`${as3}.startDeath\` calls \`dieEffects("Wand")\`, which adds an \`Explosion(x, y, ["Player", `
+                    + '"Enemy"], max(width, height), 1)` (its radius ×0.65, a `Rng.cos()` draw for its angle) that hits '
+                    + 'the player and every Enemy inside it — not placed by this run for this class';
+            throw new ModelLimit(`levelRun: a wand shot (${s.id}) KILLS ${id} at tick ${ticksCompleted} in level ${level} `
+                + `(hits ${v.hits} reach hitsMax): ${why}. Refused by name (WANDENEMYBODIES).`,
+            { limit: 'wandshot-kill-unplaced', level, bodies: [id] });
+        }
+        event.enemyBody = as3;
+        event.landed = v.landed;
+        event.spentWithoutDamage = !v.landed;
+        event.refusedAt = v.refusedAt;
+        event.hits = v.hits;
+        event.hitsTimer = v.hitsTimer;
+        wandEnemyBodyHits.push({ t: ticksCompleted, level, shot: s.id, id, as3, ...v });
+    }
+    /** ⛓ fidelity WANDCHASERHIT: `{t, level, shot, id, tag, landed, killed, refusedAt, hits, hitsTimer, knockback}` per
+     *  bridged chaser a shot met (empty OFF). */
+    const wandChaserHits = [];
+    /**
+     * ⛓ fidelity WANDCHASERHIT (`wandShotChaserHit`, OFF) — `(_e as Enemy).hit(force, new Point(x, y), damage, "Wand")`
+     * (`WandShot.as:112-124`) on a bridged chaser the shot stopped on, inside the SHOT's update (the shot steps before
+     * the chasers this tick, `stepWandShotsNow` above `stepChasersNow`). The press's staging (`applyThrust`), with the
+     * wand's own `{d, f, t}` and ONE difference: `knockback(f, p)`'s `p` is the SHOT's entity point (`x`, `y` after its
+     * stopped `moveX`/`moveY`), not the player's.
+     *   · `Enemy.hit`'s gates (`hitsTimer`, `!Game.freezeObjects`, `hits < hitsMax`) are `enemyHit`'s: a refused hit
+     *     changes nothing, and the shot is spent all the same (`checkEntity`'s `play("die")` is outside both arms).
+     *   · `knockback` reads `p && !destroy && currentAnim != "die"` (`Enemy.as:247-255`), and a class whose `knockback`
+     *     is an empty override (the puncher) is not moved (`chaserKnocksBack`).
+     *   · The kill: `Bulb.startDeath` is EMPTY (`Bulb.as:65-68`) — no `dieEffects`, no Explosion — so a Bulb kill is the
+     *     sword's drop-death staging. Every other bridged class's `startDeath` calls `dieEffects("Wand")`, which adds an
+     *     `Explosion(x, y, ["Player", "Enemy"], max(width, height), 1)` (`Enemy.as:204-205`) that hits the player and
+     *     every Enemy inside int(0.65·max(w, h)) px. This run does not place it: that kill is REFUSED by name.
+     */
+    function applyWandShotToChaser(s, event, c) {
+        const opts = { d: event.damage, f: event.force, t: 'Wand', frozen: ceremony !== null };
+        if (c.destroy || c.fallInPit) {
+            // `Enemy.hit` has no `destroy` gate; a body a terrain tile destroyed (or one sliding into a pit) would still
+            // count the hit. Unwitnessed — refused by name if it would land.
+            if (enemyHit({ ...c }, opts).landed) {
+                throw new Error(`levelRun: a wand shot (${s.id}) lands on ${c.id} at tick ${ticksCompleted} in level `
+                    + `${level} while it is ${c.destroy ? 'destroyed' : 'falling into a pit'} — not transcribed. Refused by `
+                    + 'name (WANDCHASERHIT).');
+            }
+        }
+        const killStaging = wandChaserKillStaging(c.tag);
+        // ⛓ fidelity WANDCHASERKILL (`wandShotChaserKill`, OFF; needs `wandShotKill`): a witnessed class's kill is staged.
+        const chaserKill = killStaging !== 'drop' && CONTACT_FIDELITY.wandShotChaserKill && CONTACT_FIDELITY.wandShotKill
+            && WAND_CHASER_KILL_STAGED.includes(c.tag);
+        if (killStaging !== 'drop' && !chaserKill && enemyHit({ ...c }, opts).killed) {
+            throw new Error(`levelRun: a wand shot (${s.id}) KILLS ${c.id} at tick ${ticksCompleted} in level ${level} `
+                + `(hits ${c.hits} + ${opts.d} reach hitsMax ${c.hitsMax}): ${killStaging}. Refused by name (WANDCHASERHIT).`);
+        }
+        const before = { vx: c.v.x, vy: c.v.y };
+        const verdict = enemyHit(c, opts);
+        const shoved = verdict.knockedBack && chaserKnocksBack(c.tag) && !c.destroy
+            && !(c.dying && c.bulbPhase !== 'armed');
+        if (shoved) {
+            // `Enemy.knockback(f, p)`: `a = atan2(y - p.y, x - p.x)` from the SHOT's point.
+            const a = Math.atan2(c.y - s.y, c.x - s.x);
+            c.v.x += verdict.force * Math.cos(a);
+            c.v.y += verdict.force * Math.sin(a);
+        }
+        if (verdict.killed) stageChaserKill(c, 'wand', 'a wand kill', { shot: s.id });
+        if (verdict.killed && chaserKill) queueWandChaserKillBlast(s, c);
+        event.chaser = c.tag;
+        event.landed = verdict.landed;
+        event.killed = verdict.killed;
+        event.spentWithoutDamage = !verdict.landed;
+        event.refusedAt = verdict.refusedAt;
+        event.hits = c.hits;
+        event.hitsTimer = c.hitsTimer;
+        wandChaserHits.push({
+            t: ticksCompleted, level, shot: s.id, id: c.id, tag: c.tag,
+            landed: verdict.landed, killed: verdict.killed, refusedAt: verdict.refusedAt,
+            hits: c.hits, hitsTimer: c.hitsTimer,
+            knockback: shoved ? { dx: c.v.x - before.vx, dy: c.v.y - before.vy } : null,
+        });
+    }
+    /**
+     * ⛓ fidelity WANDKILL (`wandShotKill`, OFF; needs `wandShotEnemyBodies`) — `dieEffects("Wand")`'s Explosion
+     * (`Enemy.as:204-205`): `new Explosion(x, y, ["Player", "Enemy"], max(width, height), 1)`. The ctor takes `_x:int`,
+     * `_y:int`, `_r:int` and `radius *= radiusCoeff` (0.65) lands in an `int` (`Explosion.as:22, 26-40`), so the disc's
+     * centre is the body's `int` point and its radius `int(max(w, h) * 0.65)` — 10 for a Turret or SandTrap (16 x 16),
+     * 9 for a WallFlyer (14), 6 for a Drill (10). `added()` (`:45-68`) is the whole damage pass: the prefilter square
+     * (`collideRectInto`), then the origin-to-origin disc; `Player.hit(null, force 4, p, 1)` and `Enemy.hit(4, p, 1)`
+     * (`t` "": its own kill would `dieEffects("")`, which adds nothing — no chain blast). ⛔ The ctor's
+     * `sprExplosion.angle = Rng.cos() * 360` is the sprite's angle only (read by `render()`), so it is not modelled
+     * (⚖ never model the cosmetic RNG).
+     */
+    const WAND_KILL_BLAST = Object.freeze({
+        force: 4, damage: 1, radiusCoeff: 0.65,
+        src: 'Enemies/Enemy.as:189-209 (dieEffects "Wand"); Projectiles/Explosion.as:19-68',
+    });
+    /** `Explosion.added()` calls a wand kill queued for this tick's `updateLists()` (`drainWandKillBlastsNow`). */
+    const pendingWandKillBlasts = [];
+    /** `{t, level, id, as3, shot, x, y, blast}` per wand kill (empty OFF). */
+    const wandKills = [];
+    /** `{t, level, id, x, y, radius, inSquare, hitPlayer, square}` per wand-kill Explosion drained (empty OFF). */
+    const wandKillBlasts = [];
+    /**
+     * ⛓ fidelity WANDKILL — the census bodies a static wand kill's removal takes out, as the sword arm computes it
+     * (`killLockLedger`): every body still dying (F4's rows and the LavaTraps' wand rows) leaves the count with it.
+     * A room whose `tset == -1` lock that removal opens is refused by name (its open tick is not staged here).
+     */
+    const assertWandKillLedger = (id) => {
+        const census = world.combat?.enemies ?? [];
+        const dying = (eid) => staticBodyStateFor(level).get(eid)?.dying || wandLavaTrapStates.get(level)?.get(eid)?.dying;
+        const before = census.filter((e) => !e.removed).map((e) => ({ as3: e.as3 }));
+        const after = census.filter((e) => !e.removed && `${e.tag}@${e.x},${e.y}` !== id && !dying(`${e.tag}@${e.x},${e.y}`))
+            .map((e) => ({ as3: e.as3 }));
+        const led = killLockLedger(levelSource(level), { bodiesBefore: before, bodiesAfter: after });
+        if (!led.nil) {
+            throw new Error(`levelRun: a wand shot KILLS ${id} at tick ${ticksCompleted + 1}, whose removal OPENS `
+                + `${led.opens.length} kill lock(s) in level ${level} (${led.why}) — not staged by the wand kill. `
+                + 'Refused by name (WANDKILL).');
+        }
+    };
+    /**
+     * ⛓ fidelity WANDKILL (`wandShotKill`) — THE SIXTH LANDED PLAIN-WAND HIT, STAGED AS THE CLASS'S OWN DEATH. The hit
+     * lands inside the SHOT's update (run-time added, prepended), so each class's death runs from THIS tick, ahead of
+     * the body's own update — as an arrow kill's does, and one tick ahead of a sword kill's (the Player updates last):
+     *   Turret, SandTrap  `startDeath` = `play("die")` + `dieEffects` (`Turret.as:91-95`, `SandTrap.as:88-92`): F4's
+     *                     row, staged as the C1 sword arm stages it (`destroy` back to false, the "die" anim, the
+     *                     kill-lock ledger; a SandTrap's tag is `removed()`'s write, `fireStaticRemovals`); the anim's
+     *                     first update is `stepStaticBodiesNow` this tick;
+     *   LavaTrap          `play("die")` only (`LavaTrap.as:119-122`): no Explosion; its `update` returns before the
+     *                     tongue from this tick (the run steps no tongue: nothing to end), and `endAnim` removes it
+     *                     (`stepWandKillLavaTrapsNow`);
+     *   WallFlyer         `hitWallFlyer` already put "die" on the body: `stageWallFlyerKill`;
+     *   Drill             `hitDrill` already played "die": `stageDrillKill`;
+     * and, for all but the LavaTrap, the Explosion is queued at the body's point as this tick's update left it (the
+     * shot runs first, so a flyer's or a drill's is the PREVIOUS tick's).
+     */
+    function stageWandKill(s, as3, id) {
+        const t = ticksCompleted + 1;
+        let at = null;
+        if (as3 === 'Turret' || as3 === 'SandTrap') {
+            const sb = staticBodyStateFor(level).get(id);
+            const spec = STATIC_SWORD_DEATH[sb.as3] ?? STATIC_ARROW_DEATH[sb.as3];
+            // ⛔ both classes override `startDeath` to `play("die")`: no `destroy` at the blow.
+            sb.destroy = false;
+            if (as3 === 'SandTrap' && !(sb.persistTag >= 0)) {
+                throw new Error(`levelRun: ${sb.id} dies to a wand shot at tick ${t} and carries no persistence tag, so `
+                    + 'its `removed()` would write OUT OF BAND. Refused by name (WANDKILL, F4\'s rule).');
+            }
+            assertWandKillLedger(id);
+            sb.killedAt = t;
+            sb.dieAnim = createSpriteAnim(spec.dieAnim.frames, spec.dieAnim.rate);
+            at = { x: (sb.rect.x + sb.rect.right) / 2, y: (sb.rect.y + sb.rect.bottom) / 2,
+                size: Math.max(sb.rect.right - sb.rect.x, sb.rect.bottom - sb.rect.y) };
+        } else if (as3 === 'LavaTrap') {
+            const row = wandLavaTrapStateFor(level).get(id);
+            row.destroy = false;
+            assertWandKillLedger(id);
+            row.killedAt = t;
+            row.dieAnim = createSpriteAnim(WAND_KILL_LAVATRAP_DIE.frames, WAND_KILL_LAVATRAP_DIE.rate);
+        } else if (as3 === 'WallFlyer') {
+            const w = wallFlyerStateFor(level).get(id);
+            stageWallFlyerKill(w, 'wand', t, `levelRun: a wand shot (${s.id}) KILLS ${id} at tick ${ticksCompleted} in `
+                + `level ${level}, and \`CONTACT_FIDELITY.wallFlyerKill\` is OFF: no wallflyer death is staged. `
+                + 'Refused by name (WANDKILL).');
+            const r = wallFlyerRect(w);
+            at = { x: w.x, y: w.y, size: Math.max(r.right - r.x, r.bottom - r.y) };
+        } else if (as3 === 'Drill') {
+            const d = drillStateFor(level).get(id);
+            stageDrillKill(d, 'wand');
+            const r = drillRect(d);
+            at = { x: d.x, y: d.y, size: Math.max(r.right - r.x, r.bottom - r.y) };
+        } else {
+            throw new Error(`levelRun: stageWandKill: no death for "${as3}" (${id}). Refused by name (WANDKILL).`);
+        }
+        const blast = at === null ? null : {
+            level, id, as3, t,
+            x: Math.trunc(at.x), y: Math.trunc(at.y), radius: Math.trunc(at.size * WAND_KILL_BLAST.radiusCoeff),
+        };
+        if (blast) pendingWandKillBlasts.push(blast);
+        wandKills.push({ t, level, id, as3, shot: s.id, x: at?.x ?? null, y: at?.y ?? null,
+            blast: blast ? { x: blast.x, y: blast.y, radius: blast.radius } : null });
+    }
+    /**
+     * ⛓ fidelity WANDCHASERKILL (`wandShotChaserKill`) — `dieEffects("Wand")` for a bridged chaser the shot killed
+     * (`Bob`/`Jellyfish`/`Puncher.startDeath` = `play("die")` + `dieEffects(t)`; `Flyer`/`LavaRunner` inherit Bob's;
+     * `BobSoldier` runs `Enemy.startDeath` = `destroy = true` + `dieEffects(t)`): `new Explosion(x, y, ["Player",
+     * "Enemy"], max(width, height), 1)` (`Enemy.as:189-209`), its centre the body's `int` point as the shot's update
+     * found it (the shot steps before the chaser this tick), its radius `int(max(w, h) * 0.65)` of the class's hitbox
+     * (`chaserBoxAt`). It joins wave 71's queue: `drainWandKillBlastsNow` places it in this tick's `updateLists()`
+     * (the player half, `applyPlayerHit`; a second body through wave 71's / 73's arms). The death itself is
+     * `stageChaserKill`'s, shared with every other chaser kill. ⛔ No cosmetic RNG is drawn (the sprite's angle).
+     */
+    function queueWandChaserKillBlast(s, c) {
+        const t = ticksCompleted + 1;
+        const box = chaserBoxAt(c.tag, c.x, c.y);
+        const size = Math.max(box.right - box.x, box.bottom - box.y);
+        const blast = { level, id: c.id, as3: CHASERS[c.tag].as3, t,
+            x: Math.trunc(c.x), y: Math.trunc(c.y), radius: Math.trunc(size * WAND_KILL_BLAST.radiusCoeff) };
+        pendingWandKillBlasts.push(blast);
+        wandKills.push({ t, level, id: c.id, as3: blast.as3, shot: s.id, x: c.x, y: c.y,
+            blast: { x: blast.x, y: blast.y, radius: blast.radius } });
+    }
+    /** `LavaTrap.as:35` `add("die", [3, 4, 5, 6, 7, 8], chompAnimSpeed)`, `chompAnimSpeed` 10 (`:19`). */
+    const WAND_KILL_LAVATRAP_DIE = Object.freeze({ frames: 6, rate: 10, src: 'Enemies/LavaTrap.as:19, :35, :161-169' });
+    /**
+     * ⛓ fidelity WANDKILL: a wand-killed LavaTrap's "die" anim, in its own slot after its `hitUpdate`
+     * (`stepWandLavaTrapsNow`) — the graphic updates after `Enemy.update`, and outside its `onScreen()` gate. `endAnim`
+     * calls `FP.world.remove(this)` on the anim's last update; the class has no `removed()` (no tag), and the body
+     * leaves the census at the top of the next tick (`fireStaticRemovals`, as a Turret's removal does).
+     */
+    function stepWandKillLavaTrapsNow() {
+        const st = wandLavaTrapStates.get(level);
+        if (!st) return;
+        for (const b of st.values()) {
+            if (b.removed || !b.dieAnim) continue;
+            if (stepSpriteAnim(b.dieAnim)) {
+                b.dieAnim = null;
+                b.removed = true;
+                b.removedAt = ticksCompleted + 1;
+                const e = (worldFor(level).combat?.enemies ?? []).find((c) => `${c.tag}@${c.x},${c.y}` === b.id);
+                pendingStaticRemovals.push({
+                    level, id: b.id, as3: 'LavaTrap', persistTag: e ? tagOf(e.tag, e.attrs) : -1,
+                    killedAt: b.killedAt, removedAt: b.removedAt, applied: false, writesTag: false,
+                });
+            }
+        }
+    }
+    /**
+     * ⛓ fidelity WANDKILL — EVERY "Enemy" BODY THE RUN CAN PLACE THIS TICK, for a wand-kill Explosion's `"Enemy"` arm:
+     * `{id, rect, x, y}` with the body's live entity point where the run holds it (`x`/`y` null where it does not).
+     */
+    function wandKillBlastBodiesNow() {
+        const out = [];
+        const six = ['Turret', 'LavaTrap', 'WallFlyer', 'IceTrap', 'SandTrap', 'Drill'];
+        const statics = staticBodyStates.get(level);
+        for (const e of worldFor(level).combat?.enemies ?? []) {
+            if (e.removed) continue;
+            const id = `${e.tag}@${e.x},${e.y}`;
+            if (isBridgedChaser(e.tag)) continue;
+            if (e.as3 === 'WallFlyer') {
+                const w = wallFlyerStateFor(level).get(id);
+                if (!w) out.push({ id, as3: e.as3, rect: contactRect(e), x: null, y: null });
+                else if (!w.removed) out.push({ id, as3: e.as3, rect: wallFlyerRect(w), x: w.x, y: w.y, spent: w.hits >= WALLFLYER.hitsMax });
+            } else if (e.as3 === 'Drill') {
+                const d = drillStateFor(level).get(id);
+                if (!d) out.push({ id, as3: e.as3, rect: contactRect(e), x: null, y: null });
+                else if (!d.removed) out.push({ id, as3: e.as3, rect: drillRect(d), x: d.x, y: d.y, spent: d.hits >= DRILL.hitsMax });
+            } else if (six.includes(e.as3)) {
+                const row = statics?.get(id) ?? wandLavaTrapStates.get(level)?.get(id) ?? null;
+                if (row?.removed) continue;
+                const r = contactRect(e);
+                out.push({ id, as3: e.as3, rect: r, x: (r.x + r.right) / 2, y: (r.y + r.bottom) / 2,
+                    spent: row ? row.hits >= row.hitsMax : false, canHit: e.as3 !== 'IceTrap' });
+            } else {
+                out.push({ id, as3: e.as3, rect: contactRect(e), x: null, y: null });
+            }
+        }
+        for (const c of (noclip || noDamage) ? [] : chaserStateFor(level).values()) {
+            if (!c.removed) out.push({ id: c.id, as3: 'chaser', rect: chaserBoxAt(c.tag, c.x, c.y), x: c.x, y: c.y });
+        }
+        for (const e of spinnerRectsNow() ?? []) out.push({ id: e.id, as3: 'Spinner', rect: e.rect, x: e.spinner.x, y: e.spinner.y });
+        return out;
+    }
+    /**
+     * ⛓ fidelity WANDKILL — `Explosion.added()` for this tick's wand kills, in `updateLists()` (the shot's update added
+     * it; the ADD loop of the same frame's `updateLists()` calls `added()`), so the disc tests the player's END-of-tick
+     * origin (`state`, advanced by the caller) — `applyExplosion`'s shape, with the `"Enemy"` arm asked too:
+     *   · the killed body itself is in its own disc and takes nothing (`hits >= hitsMax`: `Enemy.hit`'s gate);
+     *   · a body already at `hitsMax` (dying) takes nothing, and an IceTrap (`canHit = false`) nothing;
+     *   · a body whose box meets the square but whose entity point is outside the disc takes nothing (the disc decides —
+     *     measured: `sandtrap-kill-l36`, three neighbours' boxes in the square, every origin 16 px off);
+     *   · ⛔ any other body in the disc — or, where the run holds no point for it, whose box meets the square — is
+     *     REFUSED by name: a second body's `Enemy.hit(4, p, 1)` from a wand kill is not witnessed (no room's census
+     *     puts two of the bodies a wand can kill within a disc of each other; a moving body would have to be there).
+     * The player: the square (the player's box), then the disc (the player's origin); `Player.hit(null, 4, p, 1)`
+     * (`applyPlayerHit`: its own i-frames, `noDamage` and freeze gates). A kill whose drain would land in another room
+     * or in a ceremony is refused by name.
+     */
+    function drainWandKillBlastsNow() {
+        if (pendingWandKillBlasts.length === 0) return;
+        for (const b of pendingWandKillBlasts.splice(0, pendingWandKillBlasts.length)) {
+            if (b.level !== level || ceremony !== null) {
+                throw new Error(`levelRun: the wand kill of ${b.id} (tick ${b.t}, level ${b.level}) queues its Explosion `
+                    + `for an \`updateLists()\` ${b.level !== level ? `in level ${level}` : 'inside a ceremony'} — not `
+                    + 'staged. Refused by name (WANDKILL).');
+            }
+            const r = b.radius;
+            const square = rect(b.x - r, b.y - r, r * 2, r * 2);
+            const inDisc = (px, py) => Math.sqrt((b.x - px) ** 2 + (b.y - py) ** 2) <= r;
+            for (const e of wandKillBlastBodiesNow()) {
+                if (e.id === b.id || !e.rect || !rectsOverlap(e.rect, square)) continue;
+                if (e.x !== null && !inDisc(e.x, e.y)) continue;
+                if (e.spent || e.canHit === false) continue;
+                // ⛓ fidelity WANDKILLBLAST (`wandKillBlastBodies`, OFF): the class's own `Enemy.hit(4, p, 1)`, where witnessed.
+                if (CONTACT_FIDELITY.wandKillBlastBodies && e.x !== null && hitByWandKillBlast(b, e)) continue;
+                throw new Error(`levelRun: the Explosion of the wand kill of ${b.id} at (${b.x}, ${b.y}) r ${r} on tick `
+                    + `${b.t} in level ${level} reaches ${e.id}${e.x === null ? ' (its box meets the prefilter square; the '
+                        + 'run holds no point for it)' : ''} — a second body's \`Enemy.hit(4, p, 1)\` (\`Explosion.as:62-65\`) `
+                    + 'from a wand kill is not witnessed. Refused by name (WANDKILL).');
+            }
+            const inSquare = rectsOverlap(playerBoxAt(state.x, state.y), square);
+            const hitPlayer = inSquare && inDisc(state.x, state.y);
+            wandKillBlasts.push({ t: b.t, level, id: b.id, as3: b.as3, x: b.x, y: b.y, radius: r, inSquare, hitPlayer });
+            if (!hitPlayer || noclip) continue;
+            // `Explosion.as:60` — `(c as Player).hit(null, force, new Point(x, y), damage)`: no attacker.
+            applyPlayerHit({ source: 'wandKillBlast', id: b.id, force: WAND_KILL_BLAST.force,
+                damage: WAND_KILL_BLAST.damage, from: { x: b.x, y: b.y }, retaliate: null });
+        }
+    }
+    /** `{t, level, blast, id, as3, landed, killed, hits, hitsTimer}` per second body a wand-kill Explosion hit (empty OFF). */
+    const wandKillBlastBodyHits = [];
+    /**
+     * ⛓ fidelity WANDKILLBLAST (`wandKillBlastBodies`, OFF; needs `wandShotKill`) — `Explosion.added()`'s `"Enemy"` arm
+     * (`Explosion.as:62-65`): `(c as Enemy).hit(4, new Point(x, y), 1)` with `t` "", on a SECOND body whose origin is in
+     * the disc, in `updateLists()` — AFTER that body's own update this tick, so its `hitsTimer` reads 30 at the tick's
+     * end and its first `hitUpdate` is the next tick's (measured: the game's rows read 30, then 29). Each class's own `hit`:
+     *   Turret, SandTrap  `Enemy.hit` on F4's row (`enemyHit`, `d` 1); both `knockback`s are empty. A SandTrap the hit
+     *                     KILLS plays "die" (`SandTrap.startDeath` → `dieEffects("")`: no Explosion, no chain) — staged
+     *                     by `stageWandKillBlastDeath`, its first anim update the next tick, its tag `removed()`'s write;
+     *   LavaTrap          `Enemy.hit` on `wandLavaTrapStateFor`'s row (`knockback` empty);
+     *   WallFlyer         `hitWallFlyer` (`knockback` is `v = -v`) — a RESTING flyer (v 0) only;
+     *   Drill             `hitDrill` (`knockback` empty) — a SITTING drill only; its "hit" anim is its next update's.
+     * Returns false for a class with no arm here (a chaser, a spinner, any other Enemy): the caller's named refusal.
+     * ⛔ Refused by name (WANDKILLBLAST), unwitnessed: a Turret's, LavaTrap's, WallFlyer's or Drill's death by the blast, a
+     * moving wallflyer, a drill that is not sitting.
+     */
+    function hitByWandKillBlast(b, e) {
+        const refuse = (why) => {
+            throw new Error(`levelRun: the Explosion of the wand kill of ${b.id} at (${b.x}, ${b.y}) r ${b.radius} on `
+                + `tick ${b.t} in level ${level} reaches ${e.id} (${e.as3}): ${why} — not witnessed. Refused by name `
+                + '(WANDKILLBLAST).');
+        };
+        const d = WAND_KILL_BLAST.damage;
+        let v;
+        if (e.as3 === 'Turret' || e.as3 === 'SandTrap' || e.as3 === 'LavaTrap') {
+            const row = e.as3 === 'LavaTrap' ? wandLavaTrapStateFor(level).get(e.id) : staticBodyStateFor(level).get(e.id);
+            if (!row) refuse('the run holds no damage row for it');
+            const r = enemyHit(row, { d, f: WAND_KILL_BLAST.force, t: '', frozen: false });
+            if (r.killed && e.as3 !== 'SandTrap') refuse(`the hit KILLS it (hits ${row.hits}): a ${e.as3}'s death by an Explosion`);
+            if (r.killed) stageWandKillBlastDeath(row, e.id);
+            v = { landed: r.landed, killed: r.killed, hits: row.hits, hitsTimer: row.hitsTimer };
+        } else if (e.as3 === 'WallFlyer') {
+            const st = wallFlyerStateFor(level);
+            const w = st.get(e.id);
+            if (w.vx !== 0 || w.vy !== 0) refuse(`it is moving (v ${w.vx}, ${w.vy}): only a resting flyer's hit is witnessed`);
+            const r = hitWallFlyer(w, { damage: d, t: '', frozen: false });
+            if (r.killed) refuse(`the hit KILLS it (hits ${r.w.hits}): a WallFlyer's death by an Explosion`);
+            st.set(e.id, r.w);
+            v = { landed: r.landed, killed: false, hits: r.w.hits, hitsTimer: r.w.hitsTimer };
+        } else if (e.as3 === 'Drill') {
+            const st = drillStateFor(level);
+            const dr = st.get(e.id);
+            if (dr.anim !== 'sit') refuse(`its anim is "${dr.anim}": only a sitting drill's hit is witnessed`);
+            const r = hitDrill(dr, { damage: d, t: '', frozen: false });
+            if (r.killed) refuse(`the hit KILLS it (hits ${r.d.hits}): a Drill's death by an Explosion`);
+            st.set(e.id, r.d);
+            v = { landed: r.landed, killed: false, hits: r.d.hits, hitsTimer: r.d.hitsTimer };
+        } else {
+            return false;
+        }
+        wandKillBlastBodyHits.push({ t: ticksCompleted + 1, level, blast: b.id, id: e.id, as3: e.as3, ...v });
+        return true;
+    }
+    /**
+     * ⛓ fidelity WANDKILLBLAST — a SandTrap the Explosion kills: `startDeath("")` = `play("die")` + `dieEffects("")`
+     * (nothing added), staged on F4's row as `stageWandKill` stages a shot kill, in `updateLists()` (so the anim's first
+     * update is the next tick's: the game's blast-killed sandtrap leaves one tick after the shot-killed one).
+     */
+    function stageWandKillBlastDeath(sb, id) {
+        const spec = STATIC_SWORD_DEATH[sb.as3] ?? STATIC_ARROW_DEATH[sb.as3];
+        sb.destroy = false;
+        if (!(sb.persistTag >= 0)) {
+            throw new Error(`levelRun: ${sb.id} dies to a wand kill's Explosion at tick ${ticksCompleted + 1} and carries no `
+                + 'persistence tag, so its `removed()` would write OUT OF BAND. Refused by name (WANDKILLBLAST, F4\'s rule).');
+        }
+        assertWandKillLedger(id);
+        sb.killedAt = ticksCompleted + 1;
+        sb.dieAnim = createSpriteAnim(spec.dieAnim.frames, spec.dieAnim.rate);
+    }
     /**
      * ── ⛔⛔ R5 SLICE 15: ONE OPTIONS BUILDER FOR EVERY LIVE-GEOMETRY QUERY
      *    IN THIS FILE ─────────────────────────────────────────────────────
@@ -3280,6 +4232,26 @@ export function createLevelRun({
      */
     let pendingDeath = null;
     /**
+     * ⛓ fidelity TURRETSUIT D2 (`CONTACT_FIDELITY.turretSuitRetaliation`, ON only): the tick a turret's contact was
+     * answered in its own slot (`turretHitPlayerNow`), until the static scan of that tick is reached. A frozen return
+     * between the two (`runFrozenTick`) finds it set and refuses by name. OFF it is never written.
+     */
+    let turretSlotContact = null;
+    /**
+     * ⛓ fidelity PICKUPFREEZE D2 (`CONTACT_FIDELITY.pickupTickFreeze`, ON only): this tick's prediction that a pickup
+     * ceremony starts (`pickupFreezeAheadNow`), `{t, level, start: null | {tag, textless}, slots}`, asked by the
+     * families that update after a pickup and re-checked at the detection. OFF it is never written.
+     */
+    let pickupFreezeAhead = null;
+    /**
+     * ⛓ fidelity DIALOGUEFREEZE D2 (`CONTACT_FIDELITY.dialogueFrameFreeze`, ON only): this tick's prediction that a
+     * texted NPC's `talk()` raises `Game.freezeObjects` and keeps it up (`dialogueFreezeAheadNow`), `{t, level, frozen,
+     * slots}`, asked by the families that update after the NPC and re-checked at the talker and watcher arms; and the
+     * tick's held keys, for the talk key's release. OFF neither is ever written.
+     */
+    let dialogueFreezeAhead = null;
+    let dialogueHeldNow = null;
+    /**
      * The `Game` constructor args of the CURRENT world — what
      * `restartLevel()` reboots into.
      *
@@ -3627,6 +4599,7 @@ export function createLevelRun({
             (k) => held.has(k) && !prevHeld.has(k));
         clock.spend(pressed ? frames - 1 : frames, 'help',
             `${tag} Help${pressed ? ' (dismissed by the TAPE)' : ''}`, ticksCompleted);
+        queueDeadPulserFramesNow(pressed ? frames - 1 : frames, `${tag} Help`); // ⛓ fidelity DEADFRAME2 D2 (ON only)
     };
     /**
      * ⛓⛓⛓ R5 SLICE 23: HAS THE WAND LEFT THE WORLD?
@@ -3719,13 +4692,20 @@ export function createLevelRun({
      *     anim reached "sit" during the span HOPS (`Drill.update` runs its hop below `super.update()`).
      * Measured on p4g (`timedpass-l28-fire-l26` / `-l25`): the drill parked under the stance hops onto it in the pull's
      * own tick, and its contact lands only when the returning camera brings it on screen (t134, seven ticks on).
-     * ⚠ Not modelled, named: the player's own release-frame step (a player at rest takes none) and the span's other
-     * entities (this is reached only with the switch ON; L28's only other bodies are its drills and the bobsoldier).
+     * ⚠ Not modelled, named: the span's other entities (this is reached only with the switch ON; L28's only other
+     * bodies are its drills and the bobsoldier).
+     * ⛓ fidelity RELEASETICK D1: the player's release-frame step IS modelled, as the pull tick's own step. The pull
+     * runs inside `Player.update` above `super.update()` (`slash()` / `spear()` / `fire()`, `Player.as:562-575`), so
+     * `fall()` raises the flag before `Mobile.mobileUpdate`'s gated `friction(); input(); moveX; moveY`
+     * (`Mobile.as:35-41`): the game's player takes NO step on the pull frame and ONE on the release frame, the
+     * model's one step of the pull tick, below this span. Game-witnessed: `rockbutton-l28-livefall` matches the model
+     * to Δ 0 after the cut, mid-motion. (A button's rock is raised by the `Button`'s own update, ahead of the player,
+     * and resolved through `runFrozenTick`, which takes no player step: so `dropRocksTogether` banks one.)
      */
-    const fallRockFrozenFrame = (r) => {
+    const fallRockFrozenFrame = (r, frame) => {
         // ⚠ `view()` reads the target the PREVIOUS frame's rock wrote (measured: the release frame's camera still
         // stands at the rock; the return starts a tick later — one frame earlier puts the contact a tick early).
-        stepCameraNow(state, worldFor(level).world);
+        stepCameraNow(state, worldFor(level).world, viewTimeInSpan(frame));
         if (r.cameraTarget !== null) bossCameraTarget = { ...r.cameraTarget };
         if (r.landed) shake = applyShakeWriter(shake, 'fallRockLanding');
         if (r.unfroze) {
@@ -3735,9 +4715,54 @@ export function createLevelRun({
             stepDrillGraphicsFrozen();
         }
     };
+    /**
+     * ⛓⛓⛓ fidelity ROCKBUTTON D1 (`CONTACT_FIDELITY.fallRockHoldsButton`; OFF never called) — ONE FRAME OF THE
+     * ACTIVATORS INSIDE A ROCK'S FROZEN SPAN. `Button`, `Lock`, `Cover` and `Activators` carry no `Game.freezeObjects`
+     * gate (only `Mobile` and the enemies do), so through the 181 frames `dropRock` collapses into one tick every button
+     * keeps pressing and every lock keeps fading. The rocks in flight (`inSpan`, `{id, state}`) are not in
+     * `fallRockStates` yet, so each one that is a Solid this frame (from its landing frame on — `addUpdate` prepends and
+     * `Game.loadlevel` adds a `FallRock` after every `Button` (`Game.as:2341,2353`), so the rock's own update, which
+     * lands it, runs before the button's that frame) joins `movingSolidsNow()` here. Game-witnessed: L28's rope cut in play
+     * (`fixtures/rockbutton-witness/rockbutton-l28-livefall.json`) — the rock lands on `button@112,240` at span frame 90
+     * and `grasslock@176,208` writes {28,2} ten live ticks after the cut, not 101.
+     * ⚠ A press inside the span that would DROP another rock (a third freeze nested in this one) is refused by name, as
+     * the other frozen frames refuse it.
+     * ⚠ ONLY `dropRock` (a rope's pull) calls it. `dropRocksTogether` (a button's or the wand's drop, resolved at a
+     * different point of the tick) still steps no activator through its span: unwitnessed, and no rock those paths drop
+     * lands on a button or a lock (the slice's census) — named, not modelled.
+     */
+    const spanActivatorFrameNow = (inSpan) => {
+        if (noclip) return;
+        const solids = movingSolidsNow();
+        for (const e of inSpan) {
+            if (e.state.type === FALL_ROCK.landedType) solids.push({ id: e.id, rect: fallRockRect(e.state) });
+        }
+        const box = playerBoxAt(state.x, state.y);
+        // ⛓ RESPONDERORDER (ON only): the span frame's readers (the blocks, the rock) have stepped, so the frame
+        // before's deferred step runs now, on them; this frame's is deferred to the next span frame (or the release).
+        if (CONTACT_FIDELITY.responderStepAfterReaders) {
+            runDeferredResponderStepNow(solids.slice(movingSolidsNow().length));
+            deferResponderStep(activatorStateFor(level), worldFor(level));
+        } else {
+            applyLockEvents(stepActivators(activatorStateFor(level), worldFor(level), box,
+                { inventory, keys, movingSolids: solids }));
+        }
+        const rocks = fallRockStateFor(level);
+        const spanIds = new Set(inSpan.map((e) => e.id));
+        const armed = fallRocksArmedBy(worldFor(level), box, solids)
+            .filter((r) => rocks.has(r.id) && !rocks.get(r.id).landed && !rocks.get(r.id).active
+                && !spanIds.has(r.id) && !buttonFallsInFlight.has(r.id));
+        if (armed.length > 0) {
+            throw new Error(`levelRun: a button is pressed DURING a falling rock's frozen span at tick ${ticksCompleted} `
+                + `in level ${level} and drops [${armed.map((r) => r.id).join(', ')}]. A fall inside another freeze is `
+                + 'not modelled.');
+        }
+    };
     const dropRock = (rockState, id) => {
         const pub = publishActivate(rockState, true);
         if (!pub.fell) return { state: rockState, fell: false };
+        // ⛓ fidelity PLAINSPAN D2 (ON only): the pull frame's apitems, all of them, under the post-(P−1) box.
+        takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'the pull');
         let s = pub.state;
         let frames = 0;
         let snapY = null;
@@ -3745,11 +4770,28 @@ export function createLevelRun({
         // reads them — see `fallRockFrozenFrame`.
         const spanOn = CONTACT_FIDELITY.drillTimedPass && CONTACT_FIDELITY.drillLive;
         for (let i = 1; i <= 1000; i += 1) {
+            // ⛓ fidelity FROZENTICK D2 (ON only): the blocks update before the rock (`Game.as:2382` vs `:2353`).
+            stepPushablesDeadFrameNow();
             const r = stepFallRock(s, playerBoxAt(state.x, state.y),
                 { cleared: true, ...(spanOn ? { screen: { width: SCREEN_W, height: SCREEN_H } } : {}) });
             s = r.state;
             frames = i;
-            if (spanOn) fallRockFrozenFrame(r);
+            // ⛓ fidelity CEREMONYTOWER D2 (ON only): the turrets after the rock (`:2295`), frozen; unfrozen on the release.
+            stepRockSpanShootersNow(r.unfroze);
+            if (spanOn) fallRockFrozenFrame(r, i);
+            // ⛓ fidelity FROZENTICK D2 (ON only): the chasers after it (`:2276-2301`), frozen on every frame but the
+            // release frame (the rock lowers the flag before they update: unfrozen there, not stepped — named).
+            if (!r.unfroze && CONTACT_FIDELITY.frozenTickUngated && !noclip) stepChasersFrozenNow();
+            // ⛓ fidelity CEREMONYTOWER D2 (ON only): …and that release frame's one unfrozen update.
+            if (r.unfroze) stepRockReleaseBodiesNow('a rope-dropped fallrock', { drills: false });
+            // ⛓ fidelity ROCKBUTTON D1: the span's activator frames — all but the RELEASE frame, whose activator update
+            // is the pull tick's own end-of-tick `stepActivators` (it runs after this collapsed span, with the rock
+            // landed). Measured: stepping the release frame here too opens L28's lock one tick early (game t166).
+            if (CONTACT_FIDELITY.fallRockHoldsButton && !r.unfroze) spanActivatorFrameNow([{ id, state: s }]);
+            // ⛓ RESPONDERORDER (ON only): the release frame's readers have stepped; the last span frame's step runs on them.
+            if (CONTACT_FIDELITY.fallRockHoldsButton && r.unfroze && CONTACT_FIDELITY.responderStepAfterReaders && !noclip) {
+                runDeferredResponderStepNow(s.type === FALL_ROCK.landedType ? [{ id, rect: fallRockRect(s) }] : []);
+            }
             // ⛔ THE SNAP. `FallRock.update`'s first arm writes the player's
             // `y` on every tick from the landing, and the player cannot move
             // out from under it — the whole span is frozen. So the LAST snap
@@ -3758,6 +4800,8 @@ export function createLevelRun({
             if (r.unfroze) break;
         }
         spendFrozen(frames, 'fallrock');
+        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers, through the span.
+        queueDeadPulserFramesNow(frames, 'a rope\'s rock');
         rockFalls.push({
             id,
             level,
@@ -3792,9 +4836,13 @@ export function createLevelRun({
      * would be 186 ticks late.
      *
      * @param {Array<[string, object]>} rocks  `[id, state]` pairs to drop
+     * @param {{nested?: string|false}} [opts] ⛓ fidelity NESTEDFREEZE D2 (`nestedRockCeremony` ON only): the tag of a
+     *   pickup ceremony that started on the rocks' frame A. Its phase A IS their span's first 149 frames, and its
+     *   lumps step every family through them, so the rocks are stepped ALONE: no family step, no clock spend, no
+     *   release step; `landedAt` is the span frame of the first landing.
      * @returns {{frames: number, dropped: Array, snapY: number|null}}
      */
-    const dropRocksTogether = (rocks) => {
+    const dropRocksTogether = (rocks, { nested = false } = {}) => {
         const started = [];
         for (const [id, rock] of rocks) {
             const pub = publishActivate(rock, true);
@@ -3807,18 +4855,40 @@ export function createLevelRun({
         let frames = 0;
         let snapY = null;
         let unfroze = false;
+        let landedAt = null;
+        // ⛓ fidelity DEADFRAME D2 (ON only): per span frame, the rocks a Lock sees Solid (landed by the frame before).
+        const deadSolids = [];
         for (let i = 1; i <= 2000 && !unfroze; i += 1) {
+            if (CONTACT_FIDELITY.deadFrameResponderStep) {
+                deadSolids.push(started.filter((e) => e.state.type === FALL_ROCK.landedType).map((e) => ({ id: e.id, rect: fallRockRect(e.state) })));
+            }
+            // ⛓ fidelity FROZENTICK D2 (ON only): the blocks update before the rocks (`Game.as:2382` vs `:2353`).
+            if (nested === false) stepPushablesDeadFrameNow();
             for (const e of started) {
                 const r = stepFallRock(e.state, playerBoxAt(state.x, state.y),
                     { cleared: true });
                 e.state = r.state;
                 if (r.snapY !== null) snapY = r.snapY;
+                if (nested !== false && r.landed && landedAt === null) landedAt = i;
                 // ⛔ THE FIRST rock to release ends the span for every one of
                 // them, which is why this is `||` over the set and not a
                 // per-rock loop that runs to its own end.
                 if (r.unfroze) unfroze = true;
             }
-            stepDrillGraphicsFrozen();
+            // ⛓ fidelity NESTEDFREEZE D2 (ON only): nested, the rocks alone (the ceremony's lumps carry the families).
+            if (nested !== false) {
+                frames = i;
+                continue;
+            }
+            // ⛓ fidelity CEREMONYTOWER D2 (ON only): the turrets after the rocks, frozen; unfrozen on the release frame.
+            stepRockSpanShootersNow(unfroze);
+            const releaseOn = unfroze && CONTACT_FIDELITY.freezeEdgeFrames && !noclip;
+            // ⛓ fidelity CEREMONYTOWER D2 (ON only): on the release frame the drills take their whole update (below).
+            if (!(releaseOn && CONTACT_FIDELITY.drillTimedPass && CONTACT_FIDELITY.drillLive)) stepDrillGraphicsFrozen();
+            // ⛓ fidelity FROZENTICK D2 (ON only): the chasers, frozen on every frame but the release frame (named).
+            if (!unfroze && CONTACT_FIDELITY.frozenTickUngated && !noclip) stepChasersFrozenNow();
+            // ⛓ fidelity CEREMONYTOWER D2 (ON only): …and the release frame's one unfrozen update, drills then chasers.
+            if (releaseOn) stepRockReleaseBodiesNow('a fallrock dropped together', { drills: true });
             for (const b of bosses) {
                 // ⛓ R6 SLICE 4: and `render()` runs on every frozen frame
                 // too — it is outside `Game.update` entirely. Without this
@@ -3836,13 +4906,30 @@ export function createLevelRun({
                     // there — which cannot matter, because the rest arm is
                     // behind `fullyActivated` and that lands 30 ticks after
                     // this span ends. Named rather than relied on.
-                    freezeObjects: true,
+                    // ⛓ fidelity CEREMONYTOWER D2 (ON only): the release frame reads it down, as the game does.
+                    freezeObjects: !releaseOn,
                     playerY: null,
                 });
             }
             frames = i;
         }
+        // ⛓ fidelity NESTEDFREEZE D2 (ON only): no dead frame of the rocks' own (the union's are the ceremony's 150).
+        if (nested !== false) {
+            const dropped = started.map((e) => {
+                rockFalls.push({ id: e.id, level, t: ticksCompleted,
+                    flag: e.write ? outOfBandFlagFor(level, e.write.tag) : null,
+                    deadFrames: 0, spanFrames: frames, landedAt, nestedIn: nested });
+                return { id: e.id, state: { ...e.state, landed: true }, write: e.write };
+            });
+            return { frames, dropped, snapY, landedAt };
+        }
         spendFrozen(frames, 'fallrocks-together');
+        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers, through the span.
+        queueDeadPulserFramesNow(frames, 'a button\'s or the wand\'s rocks');
+        // ⛓ fidelity DEADFRAME D2 (ON only): the responders through every frame of the span (the release frame too).
+        // Past the frame-A tick's own step, so with `responderStepAfterReaders` OFF they run at once.
+        queueDeadResponderFramesNow(frames, 'a button\'s or the wand\'s rocks', (i) => deadSolids[i]);
+        flushDeadResponderFramesNow('end');
         // ⛓ THE RELEASE FRAME IS A LIVE PLAYER FRAME. The rock that expires
         // first clears `Game.freezeObjects` before the Player updates, and
         // `Bot.update` already counted that frame dead — so the player takes
@@ -3878,15 +4965,45 @@ export function createLevelRun({
      */
     const chestStates = new Map();
     const chestsOf = (n) => worldFor(n).chests ?? [];
+    /** ⛓ apchest: a `Pickups/APChest` row's state carries `apChest` (read by `stepChests` and `stepChestsNow`). */
+    const markApChests = (st, n) => {
+        for (const c of chestsOf(n)) if (c.apChest) st.get(c.id).apChest = true;
+        return st;
+    };
     const chestStateFor = (n) => {
-        if (!chestStates.has(n)) chestStates.set(n, createChestState(chestsOf(n)));
+        if (!chestStates.has(n)) return keptUnlessReading(chestStates, n, markApChests(createChestState(chestsOf(n)), n));
         return chestStates.get(n);
     };
+    /**
+     * ⛓ fidelity CHESTSEAL (`CONTACT_FIDELITY.chestSealRemoval`) — every chest of a level is ABSENT when the save holds
+     * all sixteen seal parts: `Chest`'s constructor runs `checkBySeal()` (the flag write), `Chest.check()` removes the
+     * tagged chest on the first `Game.update` and `update`'s own `checkBySeal()` an untagged one, both before any frame
+     * the player moves in. A derivation of the save, so it holds from the build — no state, no tick needed. OFF: false.
+     *
+     * ⛓ THE LIVE HALF (seedling-js-item-live-delivery, ⚖ Robert 2026-11-18 "Live apply, no rebuild"): the sixteenth
+     * seal can also ARRIVE mid-visit (`deliver`, a host's `Main.hasSealPartSet`). The game's `Chest.update` then runs
+     * `checkBySeal()` on the next frame, in the chest's update slot (before the Player's: `World.addUpdate` prepends):
+     * the flag is written at once (banked here through `pendingEarnedClears`, `open()`'s path) and `FP.world.remove`
+     * lands at that frame's `updateLists()` (`Engine.as:69-76`), so the Player still collides with it that frame and
+     * walks through from the next. `liveSealVisit` + `sealRemovedAt` carry that one frame; the next build of any room
+     * is the constructor half above. No committed tape takes the sixteenth seal mid-visit.
+     */
+    const chestsSealRemoved = () => CONTACT_FIDELITY.chestSealRemoval
+        && sealParts[SAVE_SLOTS.seal_parts - 1] !== -1;
     const openChestIdsNow = () => {
         const st = chestStateFor(level);
         if (st.size === 0) return null;
         const open = new Set();
-        for (const c of st.values()) if (!c.solid) open.add(c.id);
+        const sealGone = chestsSealRemoved();
+        // ⛓ seedling-js-item-live-delivery (CHESTSEAL's live half): in the visit the sixteenth seal arrived in, a chest
+        // stays a wall until the frame its own `checkBySeal()` ran has ended (`sealRemovedAt`, `stepChestsNow`).
+        const liveVisit = sealGone && liveSealVisit !== null && liveSealVisit.level === level
+            && liveSealVisit.entries === worldEntries;
+        for (const c of st.values()) {
+            if (!c.solid || (sealGone && !c.apChest && (!liveVisit || (c.sealRemovedAt !== undefined && c.sealRemovedAt < ticksCompleted)))) {
+                open.add(c.id);
+            }
+        }
         return open.size === 0 ? null : open;
     };
     /**
@@ -3906,7 +5023,7 @@ export function createLevelRun({
         if (!pulserStates.has(n)) {
             const byId = new Map();
             for (const p of pulsersOf(n)) byId.set(p.id, createPulser(p.x, p.y, p.t));
-            pulserStates.set(n, byId);
+            return keptUnlessReading(pulserStates, n, byId);
         }
         return pulserStates.get(n);
     };
@@ -3967,7 +5084,7 @@ export function createLevelRun({
      */
     let sealPiece = null;
     const pushableStateFor = (n) => {
-        if (!pushableStates.has(n)) pushableStates.set(n, createPushableState(worldFor(n)));
+        if (!pushableStates.has(n)) return keptUnlessReading(pushableStates, n, createPushableState(worldFor(n)));
         return pushableStates.get(n);
     };
     /**
@@ -3986,13 +5103,45 @@ export function createLevelRun({
      * so this state never reaches the player's sweep.
      */
     const spinnerStates = new Map();
+    /**
+     * ⛓⛓ fidelity FENCEPOST D1 (`CONTACT_FIDELITY.spinnerRemoveRead`) — `updateLists()` FOR A FADED-OUT SPINNER.
+     * `Engine.update` is `World.update(); World.updateLists();`, so a spinner whose `death()` reached `alpha <= 0`
+     * this tick is out of the world, and its `removed()` has run, when the tick ENDS; `stepSpinner` only says
+     * `removePending` and flips `removed` at the top of the next step, so every read between the two ticks listed a
+     * body the game has dropped. ON: the state `advance` stepped this tick gets the flip here, at the tick's end —
+     * below the contact, the block sweep and everything else that tick reads (the body is in the world for the whole
+     * of its last update).
+     *
+     * ⛔ AND THE REMOVAL'S WRITE COMES WITH IT — ONE CLOCK. The loop under `stepSpinners` (the flag, `spinnerWrites`,
+     * `assertSpinnerRemovalIsDeclared`'s kill-lock declaration) used to find `removed` on the next tick; left there,
+     * a reader between the two ticks would see the body gone and the ledger empty (measured: `solverBot`'s kill verb
+     * ends on the roster and then asks `spinnerKillLockOpens`, and threw *"recorded NOTHING"* in L18). The same loop
+     * runs here instead, and every value it stamps is the one it stamped a tick later: `ticksCompleted` has already
+     * moved, so `t: ticksCompleted + 1` and F5's `removedAt = ticksCompleted` read the same numbers at this tick's end
+     * as at the next tick's spinner step. ⚠ Not on a tick that left the level (a transition, a death's reboot): OFF
+     * never wrote that removal either (the room's next tick never came), and this does not start to.
+     * `spinnersSteppedThisTick` is a one-tick transient: null between ticks, never run state.
+     */
+    let spinnersSteppedThisTick = null;
+    const settleSpinnerRemovalsNow = () => {
+        const stepped = spinnersSteppedThisTick;
+        spinnersSteppedThisTick = null;
+        if (stepped === null || !CONTACT_FIDELITY.spinnerRemoveRead) return;
+        let flipped = false;
+        for (const [id, s] of stepped.st.byId) {
+            if (!s.removePending) continue;
+            stepped.st.byId.set(id, { ...s, removed: true, removePending: false });
+            flipped = true;
+        }
+        if (flipped && stepped.level === level && spinnerStates.get(level) === stepped.st) stepped.bank();
+    };
     const spinnerStateFor = (n) => {
         if (!spinnerStates.has(n)) {
             // ⚠ HERE rather than at a call site: this is the one place a
             // spinner roster comes into existence, so the bound cannot be
             // skipped by a path that forgot to ask.
             assertSpinnerSolidsBound(n);
-            spinnerStates.set(n, createSpinnerState(worldFor(n)));
+            return keptUnlessReading(spinnerStates, n, createSpinnerState(worldFor(n)));
         }
         return spinnerStates.get(n);
     };
@@ -4567,6 +5716,27 @@ export function createLevelRun({
         return st.byId.size === 0 ? null : spinnerRects(st);
     };
     /**
+     * ⛓ fidelity CORPSEBUMP D1 (`CONTACT_FIDELITY.blockSweepBodies`) — the "Enemy" bodies a `mover`'s sweep consults beyond
+     * the spinners, as `{id, kind, rect}`:
+     *   `block`  a pushable's glide: every live bridged chaser (none under `noclip`/`noDamage`, where `stepChasersNow`
+     *            does not run and a chaser has no position) and every unremoved ice turret, alive or a corpse (a live one
+     *            is `type = "Enemy"`, which `collidesSolid`'s turret arm — the PLAYER's list — rightly skips);
+     *   `corpse` a turret corpse's slide: the chasers only (the turret arm and the spinners are its caller's).
+     * A chaser counts until `removed` (`Mobile.death`'s fade keeps the body in the type list; `chaserRectsNow`).
+     */
+    const blockSweepBodiesNow = (mover) => {
+        const out = [];
+        if (!noclip && !noDamage) {
+            for (const c of chaserRectsNow() ?? []) out.push({ id: c.id, kind: 'chaser', tag: c.tag, rect: c.rect });
+        }
+        if (mover === 'block') {
+            for (const [id, t] of turretStateFor(level)) {
+                if (!t.removed) out.push({ id, kind: 'turret', tag: 'iceturret', rect: iceTurretRect(t) });
+            }
+        }
+        return out.length === 0 ? null : out;
+    };
+    /**
      * ⛓⛓⛓ R8 SLICE 6: the press census's join — `id -> {rect, removed}` over
      * EVERY body this visit built, the drained ones included.
      *
@@ -4646,6 +5816,16 @@ export function createLevelRun({
                 removed: c.removed === true });
         }
         return out.size === 0 ? null : out;
+    };
+    /** ⛓ fidelity FIRESPINNER D1: `spinnerPressBodiesNow` plus the entity position (the fire census's origin). */
+    const spinnerFireBodiesNow = () => {
+        const st = spinnerStateFor(level);
+        if (st.byId.size === 0) return null;
+        const out = new Map();
+        for (const [id, sp] of st.byId) {
+            out.set(id, { rect: spinnerRect(sp), x: sp.x, y: sp.y, removed: sp.removed === true });
+        }
+        return out;
     };
     const spinnerPressBodiesNow = () => {
         const st = spinnerStateFor(level);
@@ -4789,6 +5969,8 @@ export function createLevelRun({
         // ⛓ F4: nor a static body's hits; its DEATH is durable through its tag.
         staticBodyStates.delete(n);
         darkTrapStates.delete(n);
+        // ⛓ fidelity WANDENEMYBODIES: nor a LavaTrap's wand hits (OFF: empty).
+        wandLavaTrapStates.delete(n);
         /**
          * ⛓⛓⛓ R5 SLICE 15: AND A RE-ENTERED ROOM REBUILDS EVERY CRUSHER AT
          * ITS CONSTRUCTOR CELL — WITH NOTHING TO CARRY AND NOTHING TO CHECK.
@@ -4890,8 +6072,14 @@ export function createLevelRun({
     // arm both queries take.
     const openBridgeIdsNow = () => (bridgeStateFor(level).size === 0
         ? null : openBridgeIds(level, ticksCompleted + 1));
+    // ⛓ fidelity KNOCKBACK376 D1 (`CONTACT_FIDELITY.rockGoneFencepost`): ON, the SOLID outlives `goneAt` (`endAnim`'s
+    // update, where the write lands — CLEARTAG's witnesses) by `ROCK_GONE_FENCEPOST_TICKS`: this query's `+ 1` frees
+    // it one update before `endAnim` runs, and `endAnim`'s `remove` only lands at its update's end. MEASURED on p4g
+    // (`fidelityRockGone.js`). OFF: the argument is absent, byte-identical.
     const brokenRockIdsNow = () => (rockStateFor(level).size === 0
-        ? null : brokenRockIds(rockStateFor(level), ticksCompleted + 1));
+        ? null : CONTACT_FIDELITY.rockGoneFencepost
+            ? brokenRockIds(rockStateFor(level), ticksCompleted + 1, { lag: ROCK_GONE_FENCEPOST_TICKS })
+            : brokenRockIds(rockStateFor(level), ticksCompleted + 1));
     // ⛓⛓⛓ SEEDLING FIDELITY SLOTS (D4a) — `ticksCompleted`, NOT `+ 1`, and
     // it is MEASURED. This read `ticksCompleted + 1` "exactly like the rocks'"
     // on the argument that a burn completing on the tick about to run has
@@ -4997,6 +6185,69 @@ export function createLevelRun({
      * deterministic, so its rows ARE those rows; past them the memo extends from its own `st` under this tick's ctx,
      * which is what extending a memo always did. Otherwise the forecast is cut fresh, exactly as before.
      */
+    /**
+     * ⛓⛓ fidelity L39HIT D2 (`CONTACT_FIDELITY.pulserForecastPulse`, OFF ⇒ `null`, so every forecast is byte-identical)
+     * — **THE ROOM'S PULSERS STEP ALONGSIDE A SPINNER FORECAST, AND THEIR PULSE HITS THE FORECAST'S BODIES.**
+     *
+     * `advance` steps the spinners (`stepSpinners`, the `:2416` adds) and, later in the same tick, the pulsers
+     * (`stepPulsersNow`, the `:2357` adds; `World.addUpdate` prepends, so the spinner moves first), and a pulse's enemy
+     * arm is `Enemy.hit(force 6, pulser point, damage 1, "Pulse")` (`Pulser.as:87-116`, `Enemy.as:141-181`): `hits += 1`,
+     * a 30-tick `hitsTimer` and an atan2 knockback that is twenty ticks of another trajectory. Every forecast stepped
+     * only the bodies, so a spinner a periodic Pulser was about to shove stayed on its old line in the forecast.
+     * MEASURED (L39, the seed-1 walk's 2864 t plan, seam 30036): `pulser@64,96` hits `spinner@112,88` at t1317; the
+     * forecast cut at t1310 has the body 5.75 px off from t1318 and ~88 px off at t1522, where the game and the model
+     * both take its hammer (the walk's preview priced the forecast's body, `dangerMap.spinnerDanger`).
+     *
+     * The stepper copies each pulser's state and steps it after the bodies on every forecast row, `armed` as
+     * `stepPulsersNow` reads it ONCE, at the forecast's own tick (the arrow forecast's bound, `arrowForecastNow`): the
+     * latched group, or the momentary group as the player's box presses it now (`pulserPublishLag`'s `pressedLast`
+     * first). Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the
+     * player's hit are not a spinner forecast's (it holds the blocks where they are and knows no player). A frozen ctx
+     * (a ceremony: the pulser slot is below its early return) steps no pulser. `null` with the switch OFF, under
+     * `noclip`, or in a room with no pulser.
+     *
+     * @returns {?{step(st: object, frozen: boolean): void, copy(): object}} `step` mutates the forecast's own `st` (its
+     *   `byId` is the forecast's copy, `stepSpinners`' contract); `copy` is an independent stepper at the same row
+     */
+    const pulserForecastStepper = () => {
+        if (!CONTACT_FIDELITY.pulserForecastPulse || noclip) return null;
+        const live = pulserStateFor(level);
+        if (live.size === 0) return null;
+        const activators = activatorStateFor(level);
+        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
+        // ⛓ RESPONDERORDER (ON): the next step's Pulser reads the publish the latest step made (`state.published`),
+        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish.
+        const order = CONTACT_FIDELITY.responderStepAfterReaders;
+        const lag = CONTACT_FIDELITY.pulserPublishLag || order;
+        const make = (rows) => ({
+            step(st, frozen) {
+                if (frozen) return;
+                rows = rows.map((q) => {
+                    const armed = (lag ? q.p.pressedLast === true : q.pressedNow) || q.latched;
+                    const r = stepPulser(q.p, armed);
+                    const next = { ...q, p: lag ? { ...r.state, pressedLast: q.pressedNow } : r.state };
+                    if (!r.hit) return next;
+                    const targets = spinnerRects(st).map((sp) => ({
+                        id: sp.id, type: 'Enemy', as3: 'Spinner', x: sp.spinner.x, y: sp.spinner.y,
+                        originX: SPINNER.originX, originY: SPINNER.originY, w: SPINNER.w, h: SPINNER.h,
+                    }));
+                    for (const reached of pulseReaches(r.state, targets)) {
+                        if (reached.arm !== 'enemy') continue;
+                        const sp = st.byId.get(reached.id);
+                        if (sp) {
+                            st.byId.set(reached.id, hitSpinner(sp, { force: PULSER.force, from: { x: r.state.x, y: r.state.y },
+                                damage: PULSER.damage, t: 'Pulse', frozen: false }));
+                        }
+                    }
+                    return next;
+                });
+            },
+            copy: () => make(rows),
+        });
+        return make([...live].map(([id, p]) => ({ id,
+            p: order ? { ...p, pressedLast: activators.published?.has(p.t) === true } : p, pressedNow: pressed.has(p.t),
+            latched: activators.latched.get(p.t) === true })));
+    };
     const shiftedSpinnerForecast = (live) => {
         const prev = spinnerForecastPrev;
         spinnerForecastPrev = null;
@@ -5076,6 +6327,45 @@ export function createLevelRun({
      */
     let shake = 0;
     let camBand = null;
+    /**
+     * ⛓⛓ fidelity SHAKEEXACT D1 (`CONTACT_FIDELITY.shakeExactSplit`, ON since ⚖ the user, 2026-10-25, "Exact for split").
+     * Under `Rng.split` `view()` jiggles by `shake * Game.shakeJiggle(Game.time, axis) - shake/2` and takes no draw
+     * (`Game.as:2004-2011`), so a split run's shaking camera is a POINT wherever the run knows the `Game.time` that
+     * `view()` reads. `exactJiggleTime(viewTime)` is that time, or `null` where the band stays — the cases are
+     * `camera.SHAKE_BAND_KEPT`'s, by name.
+     */
+    const rngSplit = rng?.split === true;
+    const exactJiggleTime = (viewTime) => (CONTACT_FIDELITY.shakeExactSplit === true && rngSplit
+        && Number.isFinite(viewTime) ? viewTime : null);
+    /**
+     * ⛓ unbilledhits D3 — WHICH CASE OPENED A BAND, for the on-screen refusals to name (text only: nothing decides on
+     * it). `exactJiggleTime`'s three terms in its own order: the switch, then `SHAKE_BAND_KEPT.unsplit`, then
+     * `SHAKE_BAND_KEPT.noClock`. `rebootSettle` is named at its own open site; `acrossLoad` refuses at the load and
+     * never opens a band; `bandAlready` is the band staying open, so the case is the one that OPENED it.
+     */
+    const bandKeptCaseAt = (viewTime) => {
+        if (CONTACT_FIDELITY.shakeExactSplit !== true) return 'shakeExactSplitOff';
+        if (!rngSplit) return 'unsplit';
+        if (!Number.isFinite(viewTime)) return 'noClock';
+        return null;
+    };
+    const bandOpenerText = (c) => (c && SHAKE_BAND_KEPT[c]
+        ? `the band was opened by \`camera.SHAKE_BAND_KEPT.${c}\` — ${SHAKE_BAND_KEPT[c]}`
+        : c === 'shakeExactSplitOff'
+            ? 'the band was opened because `CONTACT_FIDELITY.shakeExactSplit` is OFF (not a `SHAKE_BAND_KEPT` case)'
+            : 'the band\'s opener is not recorded');
+    /** The `SHAKE_BAND_KEPT` case that opened the live `camBand` (null while the camera is a point). */
+    let camBandCase = null;
+    /**
+     * The `Game.time` a `view()` reads (`Game.as:889-890`: `view(); time += timeRate;`), from the clock's side of it:
+     * after a tick's `clock.tick()` it is `now() − 1`; inside a dead span not yet paid (`spendFrozen` after the loop),
+     * frame `f` (1-based) reads `now() + f − 1`. `null` while the clock is.
+     */
+    const viewTimeAfterTick = () => { const n = clock.now(); return n === null ? null : n - 1; };
+    const viewTimeInSpan = (frame) => { const n = clock.now(); return n === null ? null : n + frame - 1; };
+    /** Counters for the witness (D2/D3): shaking `view()`s stepped exactly, and bands opened. */
+    let shakeExactViews = 0;
+    let shakeBandOpens = 0;
     // ⛓ K2PREP D2: true from a load's settle until the next `view()` — the game's bot sample on that tick is
     // polled before the settle (measured: (0, 108) where the settled camera is (0, 80)), so a camera witness is
     // not asked there (`assertWitnessCamera`).
@@ -5100,7 +6390,8 @@ export function createLevelRun({
             const w = worldFor(level).world;
             for (let i = 0; i < CAMERA_LOAD_SETTLE_TICKS; i += 1) {
                 if (camBand === null && shake === 0) { cam = stepCamera(cam, state, w); continue; }
-                if (camBand === null) camBand = cameraBand(cam);
+                // ⛓ SHAKEEXACT: the band stays here (`SHAKE_BAND_KEPT.rebootSettle`).
+                if (camBand === null) { camBand = cameraBand(cam); camBandCase = 'rebootSettle'; shakeBandOpens += 1; }
                 const r = stepCameraBand(camBand, state, w, { shake });
                 camBand = r.band;
                 shake = r.shake;
@@ -5136,7 +6427,7 @@ export function createLevelRun({
      * other two shake writers are the totem's (slice 4) — so `shake` is 0
      * for all 100 of them and this is `stepCamera` with a branch in front.
      */
-    const stepCameraNow = (player, worldRec) => {
+    const stepCameraNow = (player, worldRec, viewTime = null) => {
         camFresh = false;
         // ⛓⛓⛓ R6 SLICE 4: `Game.cameraTarget`, which the BossTotem
         // overwrites every frame he exists. It REPLACES the follow (and
@@ -5148,7 +6439,16 @@ export function createLevelRun({
             cam = stepCamera(cam, player, worldRec, { cameraTarget });
             return;
         }
-        if (camBand === null) camBand = cameraBand(cam);
+        // ⛓ fidelity SHAKEEXACT D1: a split run that knows this `view()`'s `Game.time` steps the jiggle exactly.
+        const jiggleTime = camBand === null ? exactJiggleTime(viewTime) : null;
+        if (jiggleTime !== null) {
+            const r = stepCameraSplit(cam, player, worldRec, { shake, time: jiggleTime, cameraTarget });
+            cam = { x: r.x, y: r.y };
+            shake = r.shake;
+            shakeExactViews += 1;
+            return;
+        }
+        if (camBand === null) { camBand = cameraBand(cam); camBandCase = bandKeptCaseAt(viewTime); shakeBandOpens += 1; }
         const r = stepCameraBand(camBand, player, worldRec, { shake, cameraTarget });
         camBand = r.band;
         shake = r.shake;
@@ -5219,7 +6519,7 @@ export function createLevelRun({
         if (verdict === 'uncertain') {
             throw new Error(`levelRun: whether ${who} is on screen at tick `
                 + `${ticksCompleted} depends on where inside \`Game.shake\`'s jiggle the `
-                + 'camera landed, and the two draws that decide it are not indexable '
+                + `camera landed, and ${bandOpenerText(camBandCase)} `
                 + '(camera.js, "THE SHAKE, AND WHY IT IS A BAND"). `Enemy.update` '
                 + 'early-returns at ZERO margin, so this is the difference between a body '
                 + 'that damages and one that does not. Move the stance away from the '
@@ -5312,6 +6612,127 @@ export function createLevelRun({
     applyGrantsFor(level);
 
     /**
+     * ⛓⛓⛓ seedling-js-item-live-delivery — **A HOST DELIVERY, APPLIED TO THE LIVE RUN** (⚖ Robert 2026-11-18T01:41Z,
+     * "Live apply, no rebuild"; the cure A of `CC/docs/cloud-reports/seedling-js-item-reboot-diagnosis.md` §5).
+     *
+     * The game's item setters write the SAVE and nothing else (`Main.as:187-212`); every reader is live. So the JS page
+     * no longer rebuilds the room for a delivery (`jsRuntimeCore.rebootInPlace`, which brought back every killed enemy
+     * and every pushed block and moved the respawn point to the pickup): it writes the same state here, and the room
+     * goes on. One entry point, four kinds — `change` is one of
+     *
+     *   {kind: 'flag', property, value}  `Main.<property> = value` — `applyGrantsFor`'s own `applyItem` for a `true`
+     *                                    (the grant path without its level gate), the setter's value for `hitsMax`
+     *                                    and for a `false`. Readers are use-time (`Player.as`, `ShieldLock.as:33`,
+     *                                    `LavaTrap.as:64`, …); the SLOT is appended by this frame's tail
+     *                                    (`syncSlotsAtTail`, `Inventory.update` → `addItemsFromSave`,
+     *                                    `Inventory.as:161,188,291-330`), never here.
+     *   {kind: 'key', key}               `Main.hasKeySet(key, true)` → `keys` (`BossLock.update` reads it every frame,
+     *                                    `BossLock.as:58-66`; `activators.js` reads this Set every tick).
+     *   {kind: 'totem', index}           `Main.hasTotemPartSet(index, true)` → `totemParts` (`hasAllTotemParts` live).
+     *   {kind: 'seal', slot, identity}   `Main.hasSealPartSet(slot, identity)` → `sealParts[slot]`; the sixteenth
+     *                                    removes the room's chests through `Chest.update`'s `checkBySeal()`
+     *                                    (`hasAllSealPartsNow`, `liveSealVisit`; fidelity CHESTSEAL's live half).
+     *
+     * ⛔ WHEN: AT A TICK BOUNDARY, NEVER INSIDE A STEP (it throws if `advance` is on the stack). The wasm game's write
+     * is BridgeGeneric's `getItemQueue` poll on its own `ENTER_FRAME` (`flash-ap-api` `BridgeGeneric.as:117,224`),
+     * outside `Game.update` and its `blackCover` gate — between two `Game.update()`s. So a write landing between
+     * frame t and t+1 is what t+1's Player step reads, and t+1's tail appends its slot; the JS core calls this from
+     * its queue drain at the top of a tick (`jsRuntimeCore.applyDeliveries`), which is that boundary.
+     *
+     * ⚖ INTERIM — THE CEREMONY GATE (per Robert's 2026-10-12 ruling: model the interaction, do not avoid it). The core
+     * does not call this while a ceremony runs (`applyDeliveries`' `session.run.inCeremony` gate), so the model holds a
+     * delivery to the first tick after the ceremony. The game does not: BridgeGeneric writes on its own `ENTER_FRAME`,
+     * during the ceremony's dead frames and under `blackCover`, so the save already holds the item while the ceremony
+     * plays. The gate is a named interim avoidance, not the game's timing.
+     *
+     * ⚠ WHAT IS NOT LIVE, ON PURPOSE: an `ADDED_TIME_PROPERTIES` flag (Fire → Karlore, `Karlore.as:27-33`) changes
+     * no entity of the CURRENT visit — `added()` already ran — so the visit's world is held at the values it was built
+     * with (`addedTimeHold`); the next `new Game` of any room builds with the delivery (`enterWorld` →
+     * `dropWorldIfBuiltStale`). A held key's `BossKey` / totem's `BossTotemPart` stays on the floor this visit too
+     * (their `check()` runs on a new world's first frame only, `Game.as:869-878`).
+     *
+     * IDEMPOTENT: a delivery the run already holds (the host's echo of the run's OWN pickup — a key, a totem part —
+     * or the same seal identity in the same slot, or a flag at its value) changes nothing and records nothing.
+     * @returns {{changed: boolean}}
+     */
+    const deliveries = [];
+    let advancing = false;
+    const deliver = (change) => {
+        if (advancing) {
+            throw new Error('levelRun.deliver: called INSIDE a step. A host write lands between two `Game.update()`s '
+                + '(BridgeGeneric polls on its own ENTER_FRAME), never mid-frame.');
+        }
+        return deliverNow(change);
+    };
+    /** The staged deliveries (`stagedDeliveries`) not applied yet, in tick order. */
+    const pendingStagedDeliveries = (Array.isArray(stagedDeliveries) ? stagedDeliveries : [])
+        .map((d, i) => {
+            if (!Number.isInteger(d?.t) || d.t < 0 || typeof d.change !== 'object' || d.change === null) {
+                throw new Error(`levelRun: staged delivery ${i} is not {t: integer >= 0, change: {kind, …}} — ${JSON.stringify(d)}`);
+            }
+            return { t: d.t, change: { ...d.change } };
+        })
+        .sort((a, b) => a.t - b.t);
+    /** Apply every staged delivery due at this boundary (`t === ticksCompleted`); a past one would be a lost write. */
+    const applyStagedDeliveries = () => {
+        while (pendingStagedDeliveries.length > 0 && pendingStagedDeliveries[0].t <= ticksCompleted) {
+            const d = pendingStagedDeliveries.shift();
+            if (d.t < ticksCompleted) {
+                throw new Error(`levelRun: staged delivery at t ${d.t} was not applied by t ${ticksCompleted} — `
+                    + `${JSON.stringify(d.change)}`);
+            }
+            deliverNow(d.change);
+        }
+    };
+    const deliverNow = (change) => {
+        const kind = change?.kind;
+        const unchanged = { changed: false };
+        const intIn = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+        let row;
+        if (kind === 'flag') {
+            const name = ITEM_NAMES.find((nm) => ITEM_PROPERTIES[nm].property === change.property);
+            if (name === undefined) throw new Error(`levelRun.deliver: ${JSON.stringify(change.property)} is not an item property`);
+            const spec = ITEM_PROPERTIES[name];
+            const value = spec.kind === 'add' ? Number(change.value) : change.value === true;
+            if (spec.kind === 'add' && !Number.isFinite(value)) throw new Error(`levelRun.deliver: ${spec.property} needs a number`);
+            if (inventory[spec.property] === value) return unchanged;
+            if (ADDED_TIME_PROPERTIES.includes(spec.property)
+                && (addedTimeHold === null || addedTimeHold.entries !== worldEntries)) {
+                addedTimeHold = {
+                    entries: worldEntries,
+                    values: Object.fromEntries(ADDED_TIME_PROPERTIES.map((p) => [p, inventory[p]])),
+                };
+            }
+            if (value === true) applyItem(inventory, name);
+            else inventory[spec.property] = value;
+            row = { property: spec.property, value };
+        } else if (kind === 'key') {
+            if (!intIn(change.key, SAVE_SLOTS.keys)) throw new Error(`levelRun.deliver: key ${change.key} is out of range`);
+            if (keys.has(change.key)) return unchanged;
+            keys.add(change.key);
+            row = { key: change.key };
+        } else if (kind === 'totem') {
+            if (!intIn(change.index, SAVE_SLOTS.totem_parts)) throw new Error(`levelRun.deliver: totem part ${change.index} is out of range`);
+            if (totemParts.has(change.index)) return unchanged;
+            totemParts.add(change.index);
+            row = { index: change.index };
+        } else if (kind === 'seal') {
+            if (!intIn(change.slot, SAVE_SLOTS.seal_parts) || !Number.isInteger(change.identity) || change.identity < 0) {
+                throw new Error(`levelRun.deliver: seal ${JSON.stringify(change)} is out of range`);
+            }
+            if (sealParts[change.slot] === change.identity) return unchanged;
+            const hadAll = hasAllSealPartsNow();
+            sealParts[change.slot] = change.identity;
+            if (!hadAll && hasAllSealPartsNow()) liveSealVisit = { level, entries: worldEntries };
+            row = { slot: change.slot, identity: change.identity };
+        } else {
+            throw new Error(`levelRun.deliver: unknown kind ${JSON.stringify(kind)} (flag | key | totem | seal)`);
+        }
+        deliveries.push({ t: ticksCompleted, level, kind, ...row });
+        return { changed: true };
+    };
+
+    /**
      * ⛓⛓⛓ R6 SLICE 3: THE END-OF-TICK WORLD SWAP, ONCE.
      *
      * Every `FP.world = new Game(...)` in this run's reach lands here — the
@@ -5342,6 +6763,7 @@ export function createLevelRun({
     const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false }) => {
         level = toLevel;
         worldEntries += 1;
+        roomsBuilt.add(toLevel);
         // A `Game` is constructed here, so this is where `Lock.check()` runs
         // and where a flag the player turned off finally removes its lock.
         applyEarnedClears(level);
@@ -5632,6 +7054,45 @@ export function createLevelRun({
         equipsByTick.set(ticksCompleted, slot);
         applyEquipsAt(ticksCompleted);
     };
+    /**
+     * ⛓⛓ seedling-js-inventory-menu — `Main.secondary = selected` (`Inventory.as:213-217`), at the tick the run has
+     * reached. The tape has no field for it (the Bot has `equips` → `Main.primary` only; a `secondaries` directive is
+     * queued for the next wasm rebuild), so it lives in this run-local ledger, and a fold that meets a row here
+     * refuses by name rather than drop it. The bound is `equipNow`'s: `useItem` on an out-of-range slot is a silent
+     * sword slash.
+     */
+    const firedSecondaries = [];
+    const menuEquipRows = new WeakSet();
+    const secondaryNow = (slot) => {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= slotOrder.length) {
+            throw new Error(`levelRun: a menu write selects secondary slot ${slot} at tick ${ticksCompleted}, but the `
+                + `run holds ${slotOrder.length} item(s) (slots [${slotOrder.join(', ')}]). \`Inventory.getItem\` `
+                + 'on an out-of-range slot is `undefined`, which `useItem` coerces to 0 (a silent sword slash).');
+        }
+        secondary = slot;
+        menuTouched = true;
+        firedSecondaries.push({ t: ticksCompleted, slot });
+    };
+    /**
+     * One menu write (`inventoryMenu.inventoryMenuFrame`'s `writes`): X → `equipNow`, C → `secondaryNow`.
+     *
+     * ⚠ A hold is zero ticks, so two X releases in one hold are two writes at ONE tick, and the game keeps the last
+     * (`Main.primary = selected`, a plain store). The earlier row at this tick is dropped from the ledger first, so
+     * the folded `equips` never carries a duplicate tick (`parseEquips` refuses one).
+     */
+    const menuWriteNow = ({ kind, slot }) => {
+        menuTouched = true;
+        if (kind === 'primary') {
+            // Only a row an earlier MENU write made (a tape's own `equips` row at this tick stays, and is overridden).
+            if (menuEquipRows.has(firedEquips.at(-1)) && firedEquips.at(-1).t === ticksCompleted) firedEquips.pop();
+            equipNow(slot);
+            menuEquipRows.add(firedEquips.at(-1));
+        } else if (kind === 'secondary') {
+            if (firedSecondaries.at(-1)?.t === ticksCompleted) firedSecondaries.pop();
+            secondaryNow(slot);
+        }
+        else throw new Error(`levelRun: an inventory menu write of kind ${JSON.stringify(kind)} — only primary/secondary.`);
+    };
 
     // ── the PRESS (R4) ────────────────────────────────────────────────
     /**
@@ -5742,9 +7203,9 @@ export function createLevelRun({
      * item the run does not hold has no slot, and `getItem` on a missing
      * slot returns `undefined`, which the switch does not match.
      */
-    const weaponForPress = () => {
+    const weaponForPress = (slotIndex = primary) => {
         const slots = slotOrder;
-        const item = slots[primary];
+        const item = slots[slotIndex];
         // ⛓⛓⛓ SEEDLING FIDELITY SLOTS: `getItem(i):int` on an index past the
         // end is `undefined` coerced to 0 — the SWORD's id — so the switch's
         // case 0 runs `slashing = true`, which `set slashing` gates on
@@ -5787,16 +7248,55 @@ export function createLevelRun({
         // a lock this one cannot.
         if (item === 2) return 'wand';
         if (item === 5) {
-            throw new Error(`levelRun: the tape presses X with slot ${primary} holding the `
+            throw new Error(`levelRun: the tape presses X with slot ${slotIndex} holding the `
                 + 'FIREWAND (item 5). `useItem` case 5 sets `wanding` AND `firing` from '
                 + 'one press — two verbs, two windows — and the fire wand is not on this '
                 + "rung's honest item chain (R6 §2.1). The plain wand (item 2) is "
                 + 'modelled; this is refused rather than approximated by it.');
         }
-        throw new Error(`levelRun: the tape presses X with slot ${primary} holding item `
+        throw new Error(`levelRun: the tape presses X with slot ${slotIndex} holding item `
             + `${item}, which no arm of \`useItem\` matches. An unmodelled weapon is `
             + 'refused rather than silently dropped.');
     };
+    /**
+     * ⛓⛓⛓ seedling-js-xc-model — THE FLAGS AN EARLIER `useItem` CALL OF THIS TICK RAISED, for the second call of an
+     * X+C tick (`Player.as:1561-1568`). Only the non-sword verbs: a sword call's `slashing` is already in
+     * `slashState`, which `slashSet` advanced in place. A fire or wand call raises its flag exactly when this model
+     * opens its window (a lone press does the same); a spear call when `set spearing`'s gate is open — `hasSpear &&
+     * !wanding && !firing && !deathRaying && !slashing` (`:815`; the slot is the `hasSpear`).
+     */
+    const xcFlagsRaisedBy = (calls, t) => {
+        const f = { firing: false, wanding: false, spearing: false };
+        for (const c of calls) {
+            if (!c.admitted) continue;
+            if (c.weapon === 'fire') f.firing = true;
+            else if (c.weapon === 'wand') f.wanding = true;
+            else if (c.weapon === 'spear') {
+                f.spearing = !slashState.slashing && !f.wanding && !f.firing
+                    && !wandWindows.some((w) => t <= w.endTick) && !fireWindows.some((w) => t <= w.endTick);
+            }
+        }
+        return f;
+    };
+    /**
+     * ⛓ fidelity WANDSWINGDRILL D2 (`CONTACT_FIDELITY.itemPressHeldBySlash`, OFF) — a LONE wand or fire press while
+     * `_slashing` holds is dropped. `set wanding` (`Player.as:834`) and `set firing` (`:858`) both open on `!slashing`;
+     * `_slashing` is up from `set slashing` until `slashEnd`, the sword sprite's complete-callback, which `sprites()`
+     * fires BELOW `input()` — so `slashState.slashing` here (the release is under the press block) is what `useItem`
+     * sees, the swing's own release tick included. `Input.pressed` is an edge: nothing is buffered. A second call of an
+     * X+C tick already meets this gate (`xcSecondAdmitted`). OFF: false (the lone press is admitted, as shipped).
+     */
+    const itemPressHeldBySlashNow = (weapon) => CONTACT_FIDELITY.itemPressHeldBySlash
+        && (weapon === 'wand' || weapon === 'fire') && slashState.slashing;
+    /** ⛓⛓⛓ seedling-js-xc-model — `xcSecondCallAdmitted` against this run's live flags at tick `t`. */
+    const xcSecondAdmitted = (weapon, earlier, t) => xcSecondCallAdmitted(weapon, {
+        earlier,
+        slashing: slashState.slashing,
+        firing: earlier.firing || fireWindows.some((w) => t <= w.endTick),
+        wanding: earlier.wanding || wandWindows.some((w) => t <= w.endTick),
+        spearing: earlier.spearing || spearingAt(t),
+        hasFireWand: inventory?.hasFireWand ?? false,
+    });
     /**
      * ⛓⛓⛓ SEEDLING FIDELITY GHOSTSWORD — `genericHit`'s `t` and `d` for a press, ONE spelling for every arm.
      * `Player.slash` passes `hasGhostSword ? "Spear" : "Sword"` and `ghostSwordDamage` (2); `Player.spear` passes
@@ -5846,6 +7346,13 @@ export function createLevelRun({
         // blocks — see the step site), so these are this tick's positions,
         // which is exactly what the game's block collides against.
         const spinners = spinnerRectsNow();
+        /**
+         * ⛓ fidelity CORPSEBUMP D1 (`CONTACT_FIDELITY.blockSweepBodies`, OFF): the OTHER "Enemy" bodies the run steps —
+         * the bridged chasers (unstepped under `noDamage`, so none then) and the ice turrets, alive or dead. Both update
+         * AFTER the blocks (`Game.as:2276-2301` vs `:2382-2384`, `addUpdate` prepends), so these are where the previous
+         * tick left them: this ctx is built before either is stepped. OFF: null, never asked.
+         */
+        const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
         // ⚠ BUILT ONCE PER TICK, NOT PER PROBE. `collides` is called for
         // every 1 px step of every block on both axes, and `liveSolidOpts`
         // rebuilds eight per-visit views — hoisting it is the difference
@@ -5886,6 +7393,11 @@ export function createLevelRun({
                         if (rectsOverlap(rect, s.rect)) return { tag: 'Enemy', id: s.id, spinner: true };
                     }
                 }
+                if (sweepBodies) {
+                    for (const b of sweepBodies) {
+                        if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: b.kind };
+                    }
+                }
                 // The player, at the position the PREVIOUS tick left — which
                 // is where they are when the block updates, because the
                 // block updates first.
@@ -5920,7 +7432,14 @@ export function createLevelRun({
      */
     const spinnerCtx = (over = {}) => {
         const openBridges = openBridgeIdsNow();
-        const openActivators = noclip ? null : openActivatorIds(activatorStateFor(level));
+        // ⛓ fidelity L40RES (`spinnerLockLag`, OFF): a responder that turned off on the latest step is still Solid to
+        // a spinner, which updates before it (`activators.openActivatorIdsBeforeLatestStep`). ⚠ `spinnerForecast`
+        // reuses one ctx for its whole horizon, so ON it carries that responder Solid past its first row: the frozen-
+        // world bound it already has (a responder that opens inside the horizon is not foreseen), one tick longer.
+        // ⛓ RESPONDERORDER (ON): the spinner steps before the deferred step, so the current set IS the frame before's.
+        const openActivators = noclip ? null : (CONTACT_FIDELITY.spinnerLockLag && !CONTACT_FIDELITY.responderStepAfterReaders
+            ? openActivatorIdsBeforeLatestStep(activatorStateFor(level), world)
+            : openActivatorIds(activatorStateFor(level)));
         // The blocks where the PREVIOUS tick left them: the spinner updates
         // first, so this is what its sweep reads. (The block then reads the
         // spinner at the position this tick gives it — the two are one tick
@@ -6237,11 +7756,75 @@ export function createLevelRun({
      * why this applies the audit's whole `modelled` list rather than one
      * intended target.
      */
+    /**
+     * ⛓⛓ THE ROCK HIT — ONE BODY, TWO WEAPONS (fidelity ROCKFIRE D1; `pullRope`'s shape, one mechanic later).
+     *
+     * `Player.genericHit`'s `else if (e is BreakableRock) (e as BreakableRock).hit(hasGhostSword ? 1 : 0)`
+     * (`Player.as:1087-1090`) reads no `t`, so a SWORD press and a FIRE press run the same method. R5 slice 5 built it
+     * inside `applyThrust`; it is hoisted here UNCHANGED, its comments with it, so `applyFire`'s arm
+     * (`CONTACT_FIDELITY.fireRockArm`) is this function and not a copy of it. `id` is the rock's OEL id
+     * (`world.solids[].rockId`); `what` is the error's noun (`press` is the sword arm's own text, byte for byte).
+     * Returns the press ledger row.
+     */
+    const hitBreakableRock = (id, pressTick, what = 'press') => {
+        // ── R5 slice 5: the rock ──────────────────────────────
+        // `hit(_t)` is `if (rockType <= _t) play("break")` and
+        // `Player.as:1071-1074` passes `hasGhostSword ? 1 : 0`. A
+        // press that reaches a rock the weapon cannot break is a
+        // real no-op in the game, so it is one here — recorded,
+        // because "the swing hit nothing" is a leg defect the
+        // fixture author needs to see rather than a silent pass.
+        const rock = world.solids.find((s) => s.rockId === id);
+        if (!rock) {
+            throw new Error(`levelRun: the ${what} at tick ${pressTick} reaches `
+                + `${id} in level ${level}, which is not in the world's solids. `
+                + 'The press census and the geometry disagree about which rocks '
+                + 'exist, which is the two-consumers failure this state family '
+                + 'exists to prevent.');
+        }
+        if (!rockBreaksUnder(rock.rockType, inventory)) {
+            return {
+                as3: 'BreakableRock', id, broke: false,
+                why: `rockType ${rock.rockType} > `
+                    + `${inventory?.hasGhostSword ? 1 : 0} — this weapon cannot `
+                    + 'break it',
+            };
+        }
+        const st = rockStateFor(level);
+        const { started, goneAt } = hitRock(st, rock, ticksCompleted);
+        // ⚠ `endAnim` writes `Game.setPersistence(tag, false)`
+        // UNCONDITIONALLY — its `check()` guard (`tag >= 0 && ...`)
+        // does not apply — so a `tag = -1` rock clears a flag in
+        // ANOTHER LEVEL. Since slice 5 step 0 the resolution goes
+        // through `outOfBandFlagForWriter`, which carries the
+        // FAMILY (`Fire`, `BreakableRock`, `DarkSword`) and refuses
+        // a class nobody has classified; the ledger has to name the
+        // entry or the walk reports a clear nobody can attribute.
+        // An in-band rock keeps the plain arithmetic: the family
+        // helper is for the -1 sentinel only, and says so.
+        if (started) {
+            const tag = rock.persistTag ?? -1;
+            const flag = tag < 0
+                ? outOfBandFlagForWriter({ as3: 'BreakableRock', level, tag })
+                : outOfBandFlagFor(level, tag);
+            rockFlags.set(ledgerKey(flag), { ...flag, id, level, t: ticksCompleted });
+        }
+        return {
+            as3: 'BreakableRock', id, broke: started, goneAt,
+            // A second swing does NOT restart the animation:
+            // `Spritemap.play` early-returns for the anim already
+            // playing. Recorded so a double press reads as the
+            // no-op it is rather than as a shorter break.
+            why: started ? null : 'already breaking — `play("break")` early-returns',
+        };
+    };
     const applyFire = (fire) => {
         const { pressTick } = fire;
         const player = { x: state.x, y: state.y };
         const pushState = pushableStateFor(level);
-        const audit = auditFire(world, player, { pushables: pushableRects(pushState) });
+        const audit = auditFire(world, player, { pushables: pushableRects(pushState), turrets: turretRectsNow(),
+            // ⛓ fidelity FIRESPINNER D1 (`fireSpinnerArm`, OFF → null: the census placement, as before).
+            spinners: CONTACT_FIDELITY.fireSpinnerArm ? spinnerFireBodiesNow() : null });
         if (audit.refused.length > 0) {
             throw new Error(`levelRun: the fire press at tick ${pressTick} in level `
                 + `${level} reaches `
@@ -6365,6 +7948,61 @@ export function createLevelRun({
                 hits.push(pullRope(r, id));
                 continue;
             }
+            if (r.as3 === 'Spinner' && CONTACT_FIDELITY.fireSpinnerArm) {
+                /**
+                 * ── ⛓⛓ fidelity FIRESPINNER D1: THE KNOCKBACK, AND NOTHING ELSE ─────
+                 *
+                 * `genericHit`'s `e is Enemy` arm: `(e as Enemy).hit(0.325, new Point(x, y), 0, "Fire")`, ELEVEN times
+                 * a hit tick (`r.dispatches`: an "Enemy" is `hitables[0]` and `vc` keeps it for all eleven passes).
+                 * `Enemy.hit`'s fire arm is `knockback(f, p)` only — `hitByFire` is false — behind the same
+                 * `hitsTimer <= 0 || hitByDarkStuff` and `!Game.freezeObjects` gates; `hitSpinner`'s `t === 'Fire'`
+                 * branch is that, verbatim. Each knockback reads the body's position, which a knockback does not
+                 * move, so the eleven are the same impulse added eleven times (summed in order, as the game does).
+                 */
+                const spSt = spinnerStateFor(level);
+                const sp = spSt.byId.get(r.spinnerId);
+                if (!sp) {
+                    throw new Error(`levelRun: the fire press at tick ${pressTick} reaches ${r.spinnerId} in level `
+                        + `${level}, which is not in the run's Spinner state.`);
+                }
+                let after = sp;
+                for (let k = 0; k < r.dispatches; k += 1) {
+                    after = hitSpinner(after, { force: FIRE_FORCE, from: player, damage: FIRE_DAMAGE, t: 'Fire',
+                        frozen: ceremony !== null });
+                }
+                spSt.byId.set(sp.id, after);
+                hits.push({ as3: 'Spinner', id: sp.id, knocked: after !== sp, dispatches: r.dispatches,
+                    why: after !== sp ? null : (sp.destroy ? 'the body is already dying'
+                        : (ceremony !== null ? 'the freeze' : `i-frames — hitsTimer ${sp.hitsTimer} > 0`)) });
+                continue;
+            }
+            if (r.as3 === 'BreakableRock' && CONTACT_FIDELITY.fireRockArm) {
+                /**
+                 * ── ⛓⛓ fidelity ROCKFIRE D1: THE FLAME BREAKS A ROCK EXACTLY WHEN A SWING WOULD ─────
+                 *
+                 * `genericHit`'s rock arm is `(e as BreakableRock).hit(hasGhostSword ? 1 : 0)` whatever `t` is, and
+                 * `hit` is `if (rockType <= _t) play("break")`: a rockType-0 rock breaks under Fire with or without
+                 * the Ghost Sword, a ghost rock (rockType 1) only with it held. A BreakableRock is `type = "Solid"`
+                 * (`hitables[6]`), so it is dispatched FIVE times a hit tick (`r.dispatches`), and `Spritemap.play`
+                 * early-returns for the anim already playing: the first dispatch of the first hit tick is the whole
+                 * effect, which `hitRock`'s idempotence already is. `fire()` runs where `slash()` does in
+                 * `Player.update`, so the clock is the sword arm's (`ticksCompleted`): `endAnim` — the persistence
+                 * write, the removal — lands `HIT_TO_GONE_TICKS` after the first hit tick. Game witness:
+                 * `fidelityRockFire.js` (p4g, 0 px; the solid and the write, both rock types, both inventories).
+                 *
+                 * ⚠ `genericHit`'s first line is `if (Game.freezeObjects) return;` — under a ceremony no `hit` is
+                 * made at all (the Spinner arm's `frozen`). Transcribed, NOT game-witnessed (no staging presses Fire
+                 * beside a rock during a pickup).
+                 */
+                const id = r.rockId ?? r.id;
+                if (ceremony !== null) {
+                    hits.push({ as3: 'BreakableRock', id, broke: false, dispatches: r.dispatches,
+                        why: 'the freeze — `genericHit` returns under `Game.freezeObjects`' });
+                    continue;
+                }
+                hits.push({ ...hitBreakableRock(id, pressTick, 'fire press'), dispatches: r.dispatches });
+                continue;
+            }
             throw new Error(`levelRun: \`FIRE_ARM_POLICY\` calls ${r.as3} modelled and `
                 + 'this dispatch has no arm for it. A policy and an executor that '
                 + 'disagree is the two-consumers failure, so this throws rather than '
@@ -6415,7 +8053,12 @@ export function createLevelRun({
         }
         if (ghost) {
             const why = ghostSwingRefusal(inventory);
-            if (why) throw new Error(`levelRun: the ghostsword press at tick ${pressTick} in level ${level}: ${why}`);
+            // ⛓ coded (hammer GHOST-STRIKE-GATE hand-over, parked by ⚖ the user 2026-11-12): `solverBot.REFUSAL_BY_NAME` names it
+            //   a solver can't-do instead of a crash. A Ghost-Sword-only run is no AP route's (0 legs), so this is robustness only.
+            if (why) {
+                throw Object.assign(new Error(`levelRun: the ghostsword press at tick ${pressTick} in level ${level}: ${why}`),
+                    { code: 'GHOST_SWING_NO_SWORD' });
+            }
         }
         const reachLimit = ghost ? GHOST_SWORD_REACH
             : (weapon === 'spear' ? SLASH_REACH : slashReachFor(scale));
@@ -6574,58 +8217,9 @@ export function createLevelRun({
                 pushState.byId.set(id, after);
                 hits.push({ as3: 'PushableBlockSpear', id, moved, why });
             } else if (r.as3 === 'BreakableRock') {
-                // ── R5 slice 5: the rock ──────────────────────────────
-                // `hit(_t)` is `if (rockType <= _t) play("break")` and
-                // `Player.as:1071-1074` passes `hasGhostSword ? 1 : 0`. A
-                // press that reaches a rock the weapon cannot break is a
-                // real no-op in the game, so it is one here — recorded,
-                // because "the swing hit nothing" is a leg defect the
-                // fixture author needs to see rather than a silent pass.
-                const id = r.rockId ?? `${r.tag}@${r.x},${r.y}`;
-                const rock = world.solids.find((s) => s.rockId === id);
-                if (!rock) {
-                    throw new Error(`levelRun: the press at tick ${pressTick} reaches `
-                        + `${id} in level ${level}, which is not in the world's solids. `
-                        + 'The press census and the geometry disagree about which rocks '
-                        + 'exist, which is the two-consumers failure this state family '
-                        + 'exists to prevent.');
-                }
-                if (!rockBreaksUnder(rock.rockType, inventory)) {
-                    hits.push({
-                        as3: 'BreakableRock', id, broke: false,
-                        why: `rockType ${rock.rockType} > `
-                            + `${inventory?.hasGhostSword ? 1 : 0} — this weapon cannot `
-                            + 'break it',
-                    });
-                    continue;
-                }
-                const st = rockStateFor(level);
-                const { started, goneAt } = hitRock(st, rock, ticksCompleted);
-                // ⚠ `endAnim` writes `Game.setPersistence(tag, false)`
-                // UNCONDITIONALLY — its `check()` guard (`tag >= 0 && ...`)
-                // does not apply — so a `tag = -1` rock clears a flag in
-                // ANOTHER LEVEL. Since slice 5 step 0 the resolution goes
-                // through `outOfBandFlagForWriter`, which carries the
-                // FAMILY (`Fire`, `BreakableRock`, `DarkSword`) and refuses
-                // a class nobody has classified; the ledger has to name the
-                // entry or the walk reports a clear nobody can attribute.
-                // An in-band rock keeps the plain arithmetic: the family
-                // helper is for the -1 sentinel only, and says so.
-                if (started) {
-                    const tag = rock.persistTag ?? -1;
-                    const flag = tag < 0
-                        ? outOfBandFlagForWriter({ as3: 'BreakableRock', level, tag })
-                        : outOfBandFlagFor(level, tag);
-                    rockFlags.set(ledgerKey(flag), { ...flag, id, level, t: ticksCompleted });
-                }
-                hits.push({
-                    as3: 'BreakableRock', id, broke: started, goneAt,
-                    // A second swing does NOT restart the animation:
-                    // `Spritemap.play` early-returns for the anim already
-                    // playing. Recorded so a double press reads as the
-                    // no-op it is rather than as a shorter break.
-                    why: started ? null : 'already breaking — `play("break")` early-returns',
-                });
+                // ⛓ R5 slice 5's rock arm: `hitBreakableRock` (hoisted UNCHANGED at fidelity ROCKFIRE D1; the fire
+                // arm calls the same body).
+                hits.push(hitBreakableRock(r.rockId ?? `${r.tag}@${r.x},${r.y}`, pressTick));
             } else if (r.as3 === 'RopeStart') {
                 /**
                  * ── ⛓⛓⛓ R9 SLICE L16: THE SWORD PULLS THE ROPE ─────────
@@ -7600,7 +9194,7 @@ export function createLevelRun({
         if (st.size === 0) return;
         const events = stepChests(st, {
             playerBox: playerBoxAt(state.x, state.y),
-            hasAllSealParts: HAS_ALL_SEAL_PARTS,
+            hasAllSealParts: hasAllSealPartsNow(),
             solidOver: (c) => {
                 // The chest's own box, and its own solid excluded — the
                 // `e !== this` of `Entity.collide`.
@@ -7608,15 +9202,51 @@ export function createLevelRun({
                     x: c.x, y: c.y, right: c.x + 16, bottom: c.y + 16,
                 };
                 const openChests = new Set([c.id, ...(openChestIdsNow() ?? [])]);
+                // ⛓ fidelity CHESTCOVER (`chestCoverFencepost`, OFF): a VANILLA chest updates before the
+                // responders, so it reads the open set one step older (`openActivatorIdsBeforeStep`); an AP chest
+                // (`c.apChest`, p4h — absent on this base) updates after them and keeps `openActivatorIds`.
+                // ⛓ RESPONDERORDER (ON): the chest steps before the deferred step, so the current set is the one before it.
+                const openActivators = CONTACT_FIDELITY.chestCoverFencepost && !CONTACT_FIDELITY.responderStepAfterReaders
+                    && !c.apChest ? openActivatorIdsBeforeStep(activators) : openActivatorIds(activators);
                 return !!world.collidesSolid(box, normalizeLiveOpts(liveSolidOpts({
                     beforeTypeFlip: firstTickInWorld,
-                    openActivators: openActivatorIds(activators),
+                    openActivators,
                     openChests,
                 })));
             },
         });
         for (const ev of events) {
+            // ⛓ fidelity CHESTSEAL: `checkBySeal()`'s `Game.setPersistence(tag, false)` — the game writes it in the
+            // constructor; the model banks it on the visit's first chest step, as `open()`'s is (a `tag = -1` chest
+            // writes nothing, `Chest.as:51`). OFF: dropped, as before.
+            if (ev.kind === 'chestgone' && ev.why === 'checkBySeal' && chestsSealRemoved()) {
+                // ⛓ seedling-js-item-live-delivery: a chest of the visit the sixteenth seal arrived in, removed by
+                // its own update — `FP.world.remove` lands at the frame's `updateLists()` (`Engine.as:69-76`), so the
+                // Player, updated after it this frame, still collides with it; `openChestIdsNow` opens it next tick.
+                if (liveSealVisit !== null && liveSealVisit.level === level && liveSealVisit.entries === worldEntries) {
+                    st.get(ev.id).sealRemovedAt = ticksCompleted;
+                }
+                if (ev.persistTag >= 0) {
+                    if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
+                    pendingEarnedClears.get(level).add(ev.persistTag);
+                }
+                continue;
+            }
             if (ev.kind !== 'chestopen') continue;
+            // ⛓⛓ apchest: a `Pickups/APChest` opens as the chest does and then GRANTS NOTHING (`APChest.as:82-94`): no
+            // SealPiece, no seal slot (so not a `chestOpens` row, whose length is `sealSlotsEarned`). Its
+            // `setPersistence(tag, false)` on the open frame is the AP check report, banked as `takeApItem` banks an
+            // APItem's (`apItemFlags`, by `apitem@x,y`, + `pendingEarnedClears` for the re-entry's `check()`).
+            if (ev.apChest) {
+                const row = chestsOf(level).find((c) => c.id === ev.id);
+                const key = `${level}:${ev.persistTag}`;
+                if (ev.persistTag >= 0 && !apItemFlags.has(key)) {
+                    apItemFlags.set(key, { id: row.apItemId, level, tag: ev.persistTag, t: ticksCompleted + 1 });
+                    if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
+                    pendingEarnedClears.get(level).add(ev.persistTag);
+                }
+                continue;
+            }
             chestOpens.push({ t: ticksCompleted + 1, level, id: ev.id, persistTag: ev.persistTag });
             if (ev.persistTag >= 0) {
                 if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
@@ -8007,6 +9637,9 @@ export function createLevelRun({
             return {
                 id: `${p.tag}@${p.x},${p.y}`, x: p.x + DARKTRAP_LIGHT_DEATH.pole.originY, y0: p.y,
                 lit: !!ps && ps.activate !== invert, hitsTimer: ps?.hitsTimer ?? 0, rect: p.rect,
+                // ⛓ fidelity LIGHTPOLE D2: `activate` itself — the flag is `!activate` (`set activate`), so an
+                // INVERTED pole's clear is an unlit one; `lit` alone cannot answer "is the tag cleared".
+                activate: !!ps && ps.activate,
             };
         });
     };
@@ -8399,6 +10032,9 @@ export function createLevelRun({
                     dropTile: c.dropTile ? { ...c.dropTile } : null } : {}),
                 // ⛓ fidelity LAPSECOST D2: the Flyer's "fall" Spritemap — its own copy.
                 ...(c.drop !== undefined ? { drop: c.drop ? { ...c.drop } : null } : {}),
+                // ⛓ fidelity MISCRES D1 (`forecastCorpseFade`): the "die" Spritemap the clone steps — its own copy.
+                ...(CONTACT_FIDELITY.forecastCorpseFade && c.bulbPhase === undefined && c.anim
+                    ? { anim: { ...c.anim } } : {}),
             });
         }
         // ⚠ ONCE, not per tick: the previewed world is FROZEN at this tick's
@@ -8482,7 +10118,12 @@ export function createLevelRun({
         // mirrored here as such.
         let fcam = cam ? { ...cam } : null;
         let fband = camBand ? { x: { ...camBand.x }, y: { ...camBand.y } } : null;
+        // ⛓ unbilledhits D3: the case that opened `fband` — the live band's, or the forecast's own open below.
+        let fbandCase = camBand ? camBandCase : null;
         let fshake = shake;
+        // ⛓ fidelity SHAKEEXACT D1: the `Game.time` the forecast's next `view()` reads — the live tick's own, whose
+        // `view()` the first advance below reproduces (`gameTimeAt`'s no-dead-frame assumption, named there).
+        let fviewTime = clock.now();
         /** ⛓ R9 slice 12b: the forecast's OWN clock, for the death staging. */
         let tickOffset = 0;
         // ⛓ U9-swim: the bag is frozen for a preview (nothing is collected).
@@ -8492,11 +10133,21 @@ export function createLevelRun({
         const target = bossCameraTarget;
         let first = true;
         const advanceCamera = (player) => {
+            const viewTime = fviewTime;
+            if (fviewTime !== null) fviewTime += 1;
             if (fband === null && fshake === 0) {
                 fcam = stepCamera(fcam, player, worldRec, { cameraTarget: target });
                 return;
             }
-            if (fband === null) fband = cameraBand(fcam);
+            // ⛓ fidelity SHAKEEXACT D1: `stepCameraNow`'s exact arm, on the forecast's own camera.
+            const jiggleTime = fband === null ? exactJiggleTime(viewTime) : null;
+            if (jiggleTime !== null) {
+                const r = stepCameraSplit(fcam, player, worldRec, { shake: fshake, time: jiggleTime, cameraTarget: target });
+                fcam = { x: r.x, y: r.y };
+                fshake = r.shake;
+                return;
+            }
+            if (fband === null) { fband = cameraBand(fcam); fbandCase = bandKeptCaseAt(viewTime); }
             const r = stepCameraBand(fband, player, worldRec,
                 { shake: fshake, cameraTarget: target });
             fband = r.band;
@@ -8513,8 +10164,8 @@ export function createLevelRun({
             const verdict = onScreenUnderShake(rect, fband);
             if (verdict === 'uncertain') {
                 throw new Error(`chaserForecast: whether ${who} is on screen depends on `
-                    + 'where inside `Game.shake`\'s jiggle the camera landed, and the two '
-                    + 'draws that decide it are not indexable (camera.js, "THE SHAKE, AND '
+                    + `where inside \`Game.shake\`'s jiggle the camera landed, and ${bandOpenerText(fbandCase)} `
+                    + '(camera.js, "THE SHAKE, AND '
                     + 'WHY IT IS A BAND"). `Enemy.update` early-returns at ZERO margin, so '
                     + 'this is the difference between a body that damages and one that '
                     + 'does not — and a FORECAST must not guess it any more than the live '
@@ -8571,6 +10222,20 @@ export function createLevelRun({
                      * never in it: the kill arm reads a body's absence from the projection as its death.
                      */
                     if (c.destroy) {
+                        /**
+                         * ⛓⛓ fidelity MISCRES D1 (`forecastCorpseFade`) — A PLAIN CORPSE FADES IN THE FORECAST TOO:
+                         * `stepChaserEntity`'s destroy branch on the clone (`Mobile.death`'s 0.1 a tick, on screen only,
+                         * removed at alpha <= 0 and a wall to the rest of this forecast tick under `removedBodyBlocks`).
+                         * OFF: it stood, a sibling wall, to the end of the forecast.
+                         */
+                        if (CONTACT_FIDELITY.forecastCorpseFade && !c.sword) {
+                            if (onScreenAt(chaserBoxAt(c.tag, c.x, c.y), `${c.tag} ${c.id}`)) {
+                                c.alpha -= MOBILE_DEATH_FADE.alphaStep;
+                                if (c.alpha <= 0) c.removed = true;
+                            }
+                            if (removedThisFrame !== null && c.removed) removedThisFrame.add(c.id);
+                            continue;
+                        }
                         if (!c.sword || !chaserChasesWhileDying(c.tag)) continue;
                         if (onScreenAt(chaserBoxAt(c.tag, c.x, c.y), `${c.tag} ${c.id}`)) {
                             c.alpha -= MOBILE_DEATH_FADE.alphaStep;
@@ -8682,6 +10347,13 @@ export function createLevelRun({
                     c.x = r.x;
                     c.y = r.y;
                     c.v = r.v;
+                    /**
+                     * ⛓ fidelity MISCRES D1 (`forecastCorpseFade`) — the graphic half's `Bob.endAnim`: a clone of a body
+                     * in its "die" sets `destroy` when the anim ends (`stepChasersNow`'s `if (c.anim && stepSpriteAnim(…))`),
+                     * and fades from the next forecast tick. A forecast kill (`dyingAt`) keeps its own schedule.
+                     */
+                    if (CONTACT_FIDELITY.forecastCorpseFade && c.dying && c.dyingAt === undefined && c.anim
+                        && !hasDropDeath(c.tag) && stepSpriteAnim(c.anim)) c.destroy = true;
                     /**
                      * ⛓ fidelity CORRIDOR D1/D2 (`corridorBodyPricing` ON only) — THE CONTACT GATE'S OWN I-FRAME:
                      * `Enemy.update` runs `hitUpdate(); hitPlayer();` at the BODY's update, above the Player, so the
@@ -9183,7 +10855,7 @@ export function createLevelRun({
      */
     const pullsByLevel = new Map();
     function pullsFor(n) {
-        if (!pullsByLevel.has(n)) pullsByLevel.set(n, createPulls(recordFor(n).entities));
+        if (!pullsByLevel.has(n)) return keptUnlessReading(pullsByLevel, n, createPulls(recordFor(n).entities));
         return pullsByLevel.get(n);
     }
     function stepPullsNow() {
@@ -9244,10 +10916,20 @@ export function createLevelRun({
         // false!!"). Link 2 of L38's chain is exactly such a latch, which is
         // why the latched set is not an optional extra here.
         const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
+        // ⛓ fidelity FIREPUSH (`pulserPublishLag`): a Pulser updates BEFORE its Button (`Game.as:2341` < `:2357`), so
+        // the momentary arm it reads is the one published LAST tick — carried on its own state as `pressedLast`.
+        const lag = CONTACT_FIDELITY.pulserPublishLag;
+        // ⛓ fidelity RESPONDERORDER D2 (ON): a Pulser is a responder, so it reads what this frame's responders read —
+        // the previous step's publish and the latch before this step's presser half (`state.responderRead`; a
+        // world's first tick has none: no Button has published, the latch is the build's). `pressedLast` unused.
+        const order = CONTACT_FIDELITY.responderStepAfterReaders;
+        const read = order ? (activators.responderRead ?? { pressed: new Set(), latched: activators.latched }) : null;
         for (const [id, p] of st) {
-            const armed = pressed.has(p.t) || activators.latched.get(p.t) === true;
+            const pressedNow = pressed.has(p.t);
+            const armed = order ? (read.pressed.has(p.t) || read.latched.get(p.t) === true)
+                : ((lag ? p.pressedLast === true : pressedNow) || activators.latched.get(p.t) === true);
             const r = stepPulser(p, armed);
-            st.set(id, r.state);
+            st.set(id, lag && !order ? { ...r.state, pressedLast: pressedNow } : r.state);
             if (!r.hit) continue;
             pulserHits.push({ t: ticksCompleted + 1, level, id });
             // The candidates: every block, and the player.
@@ -9478,11 +11160,16 @@ export function createLevelRun({
         const opts = normalizeLiveOpts(liveSolidOpts());
         const box = playerBoxAt(state.x, state.y);
         const reach = blastReachFor(level);
+        // ⛓ fidelity TURRETCIRCLE D1 (`iceBlastShield`): `IceTurretBlast.hitables` holds "Shield" — the player's shield
+        // ENTITY, placed by the previous frame's `render` (`stepSpitsNow`'s box, the same transcription).
+        const shieldBox = CONTACT_FIDELITY.iceBlastShield && inventory?.hasShield
+            ? playerShieldRect(shieldRenderState ?? state, slashState.slashing) : null;
         for (const b of list) {
             const r = stepIceTurretBlast(b, {
                 frozen: ceremony !== null,
                 playerBox: box,
                 blockedAt: (bx) => !!world.collidesBlast(bx, opts),
+                ...(shieldBox ? { shieldBox } : {}),
             });
             if (r.hitPlayer) {
                 // `(hits[i] as Player).freeze(freezeTime)` — UNGATED, the
@@ -9691,7 +11378,31 @@ export function createLevelRun({
         // are the BODY's and live on the body. The event is amended with
         // the verdict the body gave, so a reader of `wandShotHits` never
         // sees a `landed: true` the boss refused.
+        // ⛓ fidelity WANDTRAPBODIES (`wandShotTrapBodies`, OFF): `DarkTrap.hit` and `Grenade.hit` are EMPTY overrides
+        // (`DarkTrap.as:56-58`, `Grenade.as:70-71`): the shot stops and dies, and the body is untouched.
+        // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF): a covered body takes its own class's `hit`.
+        const enemyBody = CONTACT_FIDELITY.wandShotEnemyBodies ? wandEnemyBodyIdsFor(level).get(event.id) : undefined;
+        if (enemyBody !== undefined) {
+            applyWandShotToEnemyBody(s, event, enemyBody);
+            return;
+        }
+        const trapBody =CONTACT_FIDELITY.wandShotTrapBodies && wandTrapBodyIdsFor(level).has(event.id)
+            ? (event.id.startsWith('darktrap@') ? 'DarkTrap' : 'Grenade') : null;
+        if (trapBody !== null) {
+            event.trapBody = trapBody;
+            event.landed = false;
+            event.spentWithoutDamage = true;
+            return;
+        }
         const boss = bossStateFor(level).get(event.id);
+        // ⛓ fidelity WANDCHASERHIT (`wandShotChaserHit`, OFF): a bridged chaser takes `Enemy.hit(3, p, damage, "Wand")`.
+        // Under `noclip || noDamage` no chaser is stepped and none has a box, so a shot never stops on one.
+        const chaser = !boss && CONTACT_FIDELITY.wandShotChaserHit && !noclip && !noDamage
+            ? chaserStateFor(level).get(event.id) : undefined;
+        if (chaser !== undefined) {
+            applyWandShotToChaser(s, event, chaser);
+            return;
+        }
         if (!boss) {
             throw new Error(`levelRun: a wand shot (${s.id}) reached the enemy `
                 + `"${event.id}" at tick ${ticksCompleted} in level ${level}, and it is `
@@ -10247,6 +11958,9 @@ export function createLevelRun({
                     force: SHIELD_BOSS.swingForce,
                     damage: SHIELD_BOSS.damage,
                     from: { x: b.x, y: b.y },
+                    // ⛓ fidelity DARKSUITBOSSES D2 (`CONTACT_FIDELITY.darkSuitBossRetaliation`, ON only):
+                    // `p.hit(this, swingForce, …)` (`ShieldBoss.as:112`), so the boss is `e`.
+                    ...(CONTACT_FIDELITY.darkSuitBossRetaliation ? { retaliate: () => shieldBossSuitRetaliation(b) } : {}),
                 });
             }
             // ⛔ THE REMOVAL IS WHAT OPENS THE ROOM, and it is eleven ticks
@@ -10273,6 +11987,25 @@ export function createLevelRun({
                 });
             }
         }
+    }
+
+    /**
+     * ⛓ fidelity DARKSUITBOSSES D2 — `ShieldBoss.hit(darkSuitForce, …, darkSuitDamage, "Suit")` (`Enemies/ShieldBoss.as:
+     * 130-151`), on the model's own row. The stab's damaging frames are 5-8, all in "stab" (`:37`, `:108`), so an armed
+     * boss takes the `playedSound`/`startStab(true)` arm and `startStab` refuses (it needs "sit", `:172`); an unarmed one
+     * is armed (`activated = true`). Called between `stepShieldBoss` and the graphic step, where `hitPlayer` is.
+     */
+    function shieldBossSuitRetaliation(b) {
+        const v = shieldBossTakesHit(b, { d: DARK_SUIT_DAMAGE, f: DARK_SUIT_FORCE, t: 'Suit', frozen: ceremony !== null });
+        if (v.landed || v.killed || v.aborted || v.retaliated) {
+            throw new Error(`levelRun: the dark suit's retaliation into ${b.id} at tick ${ticksCompleted + 1} in level `
+                + `${level} ${v.killed ? 'kills' : v.landed ? 'damages' : 'moves'} it (anim "${b.anim}"). D1 found the `
+                + 'stab frames in "stab", where `ShieldBoss.hit` damages nothing. Refused by name (fidelity DARKSUITBOSSES).');
+        }
+        return {
+            id: b.id, as3: 'ShieldBoss', landed: false, swallowed: v.swallowed, activated: b.activated,
+            why: v.refusedAt,
+        };
     }
 
     /**
@@ -10313,6 +12046,44 @@ export function createLevelRun({
      *   (`canInventory()` is false while `Game.talking`, and the else-arm
      *   `inventory.open = false` IS `Game.freezeObjects = false`).
      */
+    /**
+     * ⛓⛓⛓ seedling-fidelity-p4hfix — `Button.activateAll(_exclude, t, true)` (`Puzzlements/Button.as:50-61`) as it
+     * reaches a `RockLock` (`Puzzlements/RockLock.as`): every RockLock of group `t` in this build gets `activate = true`,
+     * and from its NEXT update it fades (`rockLockFadeStep`) and turns `type = ""` on the 100th. The one caller is the
+     * Owl's death arm (`FinalBoss.as:224 (p4h; :218 at p4g)`, `t` 0): L112's `rocklock@112,16 {tset 0, tag 1}` is the exit column's
+     * wall, and before this the model kept it shut for the rest of the visit (the p4h witnesses: the game's player
+     * climbs past y 32 at t2207 of `det-owl-sword-A`, the model's held at 34.566).
+     *
+     * The state is a row in the room's activator state (`activatorStates`, which the run's digest already carries), so
+     * `openActivatorIds` reports it and every `liveSolidOpts` reader sees the wall go; `levelWorld.liveRectOf` takes a
+     * rocklock out by that id. A rebuild (`freshActivatorState`) drops it, and `RockLock.check()` then removes the lock
+     * on its cleared tag. The turn-off's `Game.setPersistence(tag, false)` is the flag the arm already wrote
+     * (`setPersistence(tag + 1, false)`, the same `(112, 1)`), so it books nothing new.
+     *
+     * Ungated (the p4h harvest lifted the interim `bossDraws` gate, ⚖ Robert "Lift both at harvest"): the AS3 is the
+     * same on p4g and p4h, so the arm runs on every build. No p4g tape walks the exit column after a kill.
+     */
+    function armRockLocksForGroup(group) {
+        const st = activatorStateFor(level);
+        for (const e of levelSource(level).entities ?? []) {
+            if (e.type !== 'rocklock' || Number(e.attrs?.tset ?? -1) !== group) continue;
+            if (!world.solids.some((so) => so.tag === 'rocklock' && so.x === e.x && so.y === e.y)) continue;
+            const id = `rocklock@${e.x},${e.y}`;
+            // A second `activate = true` is a re-assignment: the fade lives in `update()`.
+            if (st.byId.has(id)) continue;
+            st.byId.set(id, { alpha: 1, open: false, held: 0, touched: false, rockLock: { armedAt: ticksCompleted, openedAt: null } });
+        }
+    }
+    /** ⛓ p4hfix: one `RockLock.update` of every armed row (`armRockLocksForGroup`), from the update after the arm. */
+    function stepArmedRockLocksNow() {
+        const st = activatorStates.get(level);
+        if (!st) return;
+        for (const s of st.byId.values()) {
+            if (!s.rockLock || s.open || ticksCompleted <= s.rockLock.armedAt) continue;
+            if (rockLockFadeStep(s)) s.rockLock.openedAt = ticksCompleted;
+        }
+    }
+
     function stepOwlNow({ held: heldPrimary, wasHeld: wasHeldPrimary }) {
         const { bosses, pods } = owlStateFor(level);
         if (bosses.size === 0) return { frozen: false };
@@ -10328,6 +12099,9 @@ export function createLevelRun({
             owlGrenades = [...owlPendingGrenades, ...owlGrenades];
             owlPendingGrenades = [];
         }
+        // ⛓⛓ seedling-fidelity-p4hfix: the room's RockLock updates BEFORE the Owl (`Game.as:2355` adds it after
+        // `finalboss` at `:2284`, and `addUpdate` prepends), so its fade runs here, above his step.
+        stepArmedRockLocksNow();
         const frozenByCeremony = ceremony !== null;
         const drawsBefore = stream.count;
         const playerBox = playerBoxAt(state.x, state.y);
@@ -10477,11 +12251,41 @@ export function createLevelRun({
          * says so — this is the reasoning, not the evidence.
          */
         const owlOpts = normalizeLiveOpts(liveSolidOpts());
+        /**
+         * ⛓ fidelity OWLSUIT D2 (`CONTACT_FIDELITY.owlContactInStep`, OFF) — `Enemy.update`'s `hitPlayer()` AT ITS
+         * AS3 SLOT. ON, `stepFinalBoss` calls `owlHitPlayer` inside `super.update()` (`Enemies/FinalBoss.as:110`),
+         * after the move and `hitUpdate`, so the contact sees the Owl's post-move, PRE-snap point and its `hitsTimer`
+         * before a lava hit sets it; its writes land before the lava test, the cap and the phase arms read them: the
+         * player's knockback `p.v` (the barrage aim, `:144`, reads `player` LIVE below) and, under the suit, the
+         * Owl's own `v` (`owlSuitRetaliation`, declared). The bill below the step then does not run.
+         */
+        const owlInStep = CONTACT_FIDELITY.owlContactInStep;
+        const owlHitPlayer = ({ frozen: owlFrozen }) => {
+            // `Bot.noDamage` returns first in `Player.hit`, and `!Game.freezeObjects` is its gate (a ceremony or the
+            // intro): no effect at all, so no row, as the bill below skips a ceremony.
+            if (noclip || noDamage || owlFrozen) return;
+            if (!rectsOverlap(finalBossBox(b.x, b.y), playerBox)) return;
+            // `p.hit(this, 3, new Point(x, y), damage)` (`Enemies/Enemy.as:218`); `damage` is `Enemy`'s default, which
+            // `FinalBoss` never assigns, and `applyPlayerHit`'s own default.
+            applyPlayerHit({
+                source: 'owlBody',
+                id: b.id,
+                force: PLAYER_DAMAGE.contactForce,
+                from: { x: b.x, y: b.y },
+                retaliate: (p) => owlSuitRetaliation(b, p),
+            });
+        };
         const step = stepFinalBoss(b, {
             frozen: frozenByCeremony,
             // The player as the boss sees them: the END of the previous tick,
             // because he updates first.
-            player: { x: state.x, y: state.y, vx: state.vx, vy: state.vy },
+            player: owlInStep
+                ? {
+                    get x() { return state.x; }, get y() { return state.y; },
+                    get vx() { return state.vx; }, get vy() { return state.vy; },
+                }
+                : { x: state.x, y: state.y, vx: state.vx, vy: state.vy },
+            onHitPlayer: owlInStep ? owlHitPlayer : undefined,
             solidAt: (x, y) => !!world.collidesSolid(finalBossBox(x, y), owlOpts),
             firstTileAt: (x, y) => firstTileUnder(world.tiles, finalBossBox(x, y)),
             stream,
@@ -10593,6 +12397,10 @@ export function createLevelRun({
                     owlPendingRocks.push(createRockFall(argX, (i / 5) * 32, scale,
                         { id: `deathrock${i}@${ticksCompleted}` }));
                 }
+                // ⛓⛓ seedling-fidelity-p4hfix: `Button.activateAll(null, 0, true)` (`FinalBoss.as:224 (p4h; :218 at p4g)`), between the
+                // rocks and the flags. The line is the same on p4g, so it runs on every build (the interim
+                // `bossDraws` gate came off at the p4h harvest; see `armRockLocksForGroup`).
+                armRockLocksForGroup(0);
                 for (const tag of [b.tag, b.tag + 1]) {
                     const flag = outOfBandFlagFor(level, tag);
                     finalBossFlags.set(ledgerKey(flag), { ...flag, id: b.id, level });
@@ -10628,7 +12436,11 @@ export function createLevelRun({
         // case is unreachable while the pods are avoided (a contact during a
         // barrage means standing on a boss who is sitting in a pod cell). It
         // is REFUSED rather than approximated.
-        if (!noclip && !noDamage && !b.destroy && b.hitsTimer <= 0 && !frozenByCeremony) {
+        // ⛓ fidelity OWLSUIT D2: ON, the contact was billed INSIDE the step (`owlHitPlayer`), so this bill is skipped
+        // and the rock-spawn refusal with it: the barrage aim read the knocked-back `p.v`, as in the game.
+        if (owlInStep) {
+            if (pendingDeath) return { frozen: false };
+        } else if (!noclip && !noDamage && !b.destroy && b.hitsTimer <= 0 && !frozenByCeremony) {
             if (rectsOverlap(finalBossBox(b.x, b.y), playerBox)) {
                 if (rockSpawnedThisTick) {
                     throw new Error(`levelRun: the Owl's body touched the player at tick `
@@ -10638,13 +12450,24 @@ export function createLevelRun({
                         + 'barrage aim reads on this very tick — and this model runs the '
                         + 'contact after the arms. Refused rather than approximated.');
                 }
-                applyPlayerHit({
-                    source: 'owlBody',
-                    id: b.id,
-                    force: PLAYER_DAMAGE.contactForce,
-                    damage: 1,
-                    from: { x: b.x, y: b.y },
-                });
+                // ⛓ fidelity DARKSUITBOSSES D1 (ON only): the Owl is `e` and is NOT declared — the refusal names why.
+                try {
+                    applyPlayerHit({
+                        source: 'owlBody',
+                        id: b.id,
+                        force: PLAYER_DAMAGE.contactForce,
+                        damage: 1,
+                        from: { x: b.x, y: b.y },
+                    });
+                } catch (e) {
+                    if (!CONTACT_FIDELITY.darkSuitBossRetaliation
+                        || !/`hasDarkSuit` retaliates INTO the attacker/.test(e.message)) throw e;
+                    throw new Error(`${e.message} — fidelity DARKSUITBOSSES D1: \`FinalBoss.hit\` is \`Enemy.hit\` `
+                        + 'with `onlyHitBy = "Lava"` and `justKnock` (Enemies/FinalBoss.as:61-62), so a "Suit" hit is '
+                        + '`knockback(1, p)` into `v` inside `super.update()`, and the phase arms then read `v.length` '
+                        + '(Enemies/FinalBoss.as:126-155). This model bills the contact after `stepFinalBoss`\'s arms. '
+                        + 'Not declared.');
+                }
                 if (pendingDeath) return { frozen: false };
             }
         }
@@ -11254,12 +13077,15 @@ export function createLevelRun({
      *
      * @returns {?{tag: ?string, at: {x, y}}} the first blocker, or null
      */
-    function collideLineSolid(fromXf, fromYf, toXf, toYf, { masks: withMasks = false } = {}) {
+    function collideLineSolid(fromXf, fromYf, toXf, toYf, { masks: withMasks = false, beforeTypeFlip = false } = {}) {
         const fromX = Math.trunc(fromXf);
         const fromY = Math.trunc(fromYf);
         const toX = Math.trunc(toXf);
         const toY = Math.trunc(toYf);
-        const boxes = world.solidBoxesForMover(normalizeLiveOpts(liveSolidOpts()));
+        // ⛓ fidelity WANDSWINGDRILL D2: `beforeTypeFlip` (only `stepDrillsNow`, `drillSightLineGame` ON, a world's first
+        // tick) reads the object solids alone — no Tile is "Solid" before its own first update. OFF: never passed.
+        const boxes = world.solidBoxesForMover(normalizeLiveOpts(liveSolidOpts()), null,
+            beforeTypeFlip ? { objectOnly: true } : undefined);
         // a sample's 1x1 box spans [p, p + 1) for p in [min, max]; a mask's integer origin meets it iff origin <= max
         const lx0 = Math.min(fromX, toX);
         const lx1 = Math.max(fromX, toX);
@@ -11671,7 +13497,9 @@ export function createLevelRun({
         for (const g of list) {
             if (g.removed) continue;
             const armedBefore = g.armedAt;
-            const ev = stepPlacedGrenade(g, state.x, state.y, { solidAt });
+            // ⛓ fidelity WANDTRAPBODIES (ON only): the `collidable` its update writes, for a wand shot's next read.
+            const ev = stepPlacedGrenade(g, state.x, state.y, CONTACT_FIDELITY.wandShotTrapBodies
+                ? { solidAt, onCollidable: (c) => { g.collidable = c; } } : { solidAt });
             if (armedBefore === null && g.armedAt !== null) {
                 placedGrenadeEvents.push({ t: ticksCompleted, level, id: g.id, what: 'armed',
                     dist: null, hitPlayer: false });
@@ -11716,6 +13544,8 @@ export function createLevelRun({
      * instead of a walk that silently took no damage.
      */
     function stepContactsNow() {
+        // ⛓ fidelity TURRETSUIT D2 (ON only): the scan is reached, so no freeze followed a slot contact.
+        if (turretSlotContact !== null) turretSlotContact = null;
         if (noclip || noDamage) return;
         const census = world.combat?.enemies;
         if (!census) return;
@@ -11724,6 +13554,8 @@ export function createLevelRun({
             const rect = contactRect(inst);
             if (!rect || !rectsOverlap(rect, box)) continue;
             const id = `${inst.tag}@${inst.x},${inst.y}`;
+            // ⛓ fidelity TURRETSUIT D2 (ON only): a turret's contact was answered in its own slot this tick.
+            if (turretContactInSlot(inst, id)) continue;
             const pricing = contactPricing(inst.tag);
             // ⛓⛓ R6 SLICE 4: a `boss` is priced IN ITS OWN STEP, above.
             // The census rect here is its `.oel` placement and the descent
@@ -11835,7 +13667,9 @@ export function createLevelRun({
                 });
                 continue;
             }
-            applyPlayerHit({
+            // ⛓ fidelity DARKSUITSTATIC D2 (`CONTACT_FIDELITY.darkSuitStaticRetaliation`, ON only): the body is `e`.
+            const suit = CONTACT_FIDELITY.darkSuitStaticRetaliation ? staticSuitRetaliation(inst, id) : null;
+            const bill = () => applyPlayerHit({
                 source: 'enemy',
                 id,
                 // `p.hit(this, 3, new Point(x, y), damage)` — the base
@@ -11844,9 +13678,195 @@ export function createLevelRun({
                 force: PLAYER_DAMAGE.contactForce,
                 damage: inst.row.damage,
                 from: { x: inst.cx, y: inst.cy },
+                ...(suit?.retaliate ? { retaliate: suit.retaliate } : {}),
             });
+            if (suit?.undeclaredWhy) {
+                // an undeclared class's refusal (`playerHit`'s `byEnemy`) names WHY it is undeclared
+                try {
+                    bill();
+                } catch (e) {
+                    if (!/`hasDarkSuit` retaliates INTO the attacker/.test(e.message)) throw e;
+                    throw new Error(`${e.message} ${suit.undeclaredWhy}`);
+                }
+            } else {
+                bill();
+            }
             if (pendingDeath) return;
         }
+    }
+
+    /**
+     * ⛓⛓ SEEDLING FIDELITY DARKSUITSTATIC D2 — **THE DARK SUIT'S RETALIATION INTO A STATIC BODY**
+     * (`CONTACT_FIDELITY.darkSuitStaticRetaliation`, OFF).
+     *
+     *     Player.as:1384-1387   if (e && hasDarkSuit) e.hit(darkSuitForce, new Point(x, y), darkSuitDamage, "Suit");
+     *
+     * `Enemy.hitPlayer` (`Enemies/Enemy.as:211-221`) calls `p.hit(this, 3, …)`, so the static scan's body is `e`. Per
+     * class (D1 census, `CC/docs/cloud-reports/seedling-fidelity-darksuitstatic.md`):
+     *   · `DarkTrap` — `hit()` is an EMPTY override (`Enemies/DarkTrap.as:56-59`): no effect.
+     *   · `IceTrap` — `canHit = false` (`Enemies/IceTrap.as:32`) closes `Enemy.hit`'s only gate (`Enemy.as:147`): no effect.
+     *   · `SandTrap` — `Enemy.hit` unchanged (`SandTrap.knockback` is empty, `:77-80`): `enemyHit` on F4's damage row
+     *     (`staticBodyStateFor`), i.e. `hits += 1`, `hitsTimer = 30`, the `hitByDarkStuff` latch; a third hit plays
+     *     "die" (`startDeath`, `:88-92`), staged as the sword arm stages it, and — because the blow lands INSIDE the
+     *     trap's own `update()` — `World.update` advances its graphic on this same tick (`World.as` update loop:
+     *     `e.update()` then `e._graphic.update()`), one step the sword's blow (the Player updates last) does not get.
+     *   · `Turret` (relabelled here by `STATIC_SWORD_ARM`) — NOT declared: `Turret.update` reads `hitsTimer` in its fire
+     *     gate and plays "die" over "startshot" AFTER `super.update()` (`Enemies/Turret.as:45-79`), and the model steps
+     *     that half in `stepShootersNow`, above this scan. So a Suit hit would land after the turret's fire gate had
+     *     already read the pre-hit timer. It stays ABSENT (refused by name), with this reason.
+     *
+     * @returns {{retaliate: Function} | {undeclaredWhy: string}}
+     */
+    function staticSuitRetaliation(inst, id) {
+        const as3 = inst.as3;
+        if (as3 === 'DarkTrap') {
+            return { retaliate: () => ({ id, as3, landed: false, effect: 'none',
+                why: '`DarkTrap.hit` is an empty override (Enemies/DarkTrap.as:56-59)' }) };
+        }
+        if (as3 === 'IceTrap') {
+            return { retaliate: () => ({ id, as3, landed: false, effect: 'none',
+                why: '`canHit = false` (Enemies/IceTrap.as:32) closes `Enemy.hit` (Enemies/Enemy.as:147)' }) };
+        }
+        if (as3 === 'SandTrap') return { retaliate: () => staticSuitHit(id) };
+        if (as3 === 'Turret') {
+            return { undeclaredWhy: 'fidelity DARKSUITSTATIC D1: `Turret.update` reads `hitsTimer` in its fire gate '
+                + 'and plays "die" over "startshot" AFTER `super.update()` (Enemies/Turret.as:45-79), and this model '
+                + 'steps that half in `stepShootersNow`, above the contact scan — a Suit hit here would land after the '
+                + 'fire gate had read the pre-hit timer. Not declared.' };
+        }
+        return { undeclaredWhy: `fidelity DARKSUITSTATIC D1: no retaliation row for \`${as3}\`.` };
+    }
+
+    /** `Enemy.hit(darkSuitForce, …, darkSuitDamage, "Suit")` on a SandTrap's F4 damage row; a kill is staged. */
+    function staticSuitHit(id) {
+        const sb = staticBodyStateFor(level).get(id) ?? null;
+        if (!sb) {
+            throw new Error(`levelRun: the dark suit retaliates into ${id} at tick ${ticksCompleted + 1} in level `
+                + `${level}, which is not in the run's static body state.`);
+        }
+        const verdict = enemyHit(sb, { d: DARK_SUIT_DAMAGE, f: DARK_SUIT_FORCE, t: 'Suit', frozen: ceremony !== null });
+        if (verdict.killed) {
+            const spec = STATIC_SWORD_DEATH[sb.as3] ?? STATIC_ARROW_DEATH[sb.as3];
+            // `SandTrap.startDeath` is `play("die")`: no `destroy` at the blow.
+            sb.destroy = false;
+            if (!(sb.persistTag >= 0)) {
+                throw new Error(`levelRun: ${sb.id} dies to the dark suit's retaliation at tick ${ticksCompleted + 1} `
+                    + 'and carries no persistence tag, so its `removed()` would write OUT OF BAND. Refused by name '
+                    + '(fidelity DARKSUITSTATIC, F4\'s rule).');
+            }
+            const census = world.combat?.enemies ?? [];
+            const before = census.filter((e) => !e.removed).map((e) => ({ as3: e.as3 }));
+            const after = census.filter((e) => !e.removed && `${e.tag}@${e.x},${e.y}` !== sb.id
+                && !(staticBodyStateFor(level).get(`${e.tag}@${e.x},${e.y}`)?.dying))
+                .map((e) => ({ as3: e.as3 }));
+            const led = killLockLedger(levelSource(level), { bodiesBefore: before, bodiesAfter: after });
+            if (!led.nil) {
+                throw new Error(`levelRun: the dark suit's retaliation at tick ${ticksCompleted + 1} KILLS ${sb.id}, `
+                    + `whose removal OPENS ${led.opens.length} kill lock(s) in level ${level} (${led.why}) — not `
+                    + 'staged. Refused by name (fidelity DARKSUITSTATIC).');
+            }
+            sb.killedAt = ticksCompleted + 1;
+            sb.dieAnim = createSpriteAnim(spec.dieAnim.frames, spec.dieAnim.rate);
+            // The blow is inside the trap's own `update()`, so its graphic advances on this tick too.
+            if (stepSpriteAnim(sb.dieAnim)) {
+                throw new Error(`levelRun: ${sb.id}'s "die" ended on its first step — not a SandTrap anim.`);
+            }
+        }
+        return {
+            id, as3: sb.as3, landed: verdict.landed, hits: sb.hits, hitsTimer: sb.hitsTimer,
+            hitByDarkStuff: sb.hitByDarkStuff,
+            ...(verdict.killed ? { killed: true } : {}),
+            ...(verdict.landed ? {} : { why: verdict.refusedAt }),
+        };
+    }
+
+    /**
+     * ⛓⛓ SEEDLING FIDELITY TURRETSUIT D2 — **A TURRET'S `hitPlayer`, IN ITS OWN TURN**
+     * (`CONTACT_FIDELITY.turretSuitRetaliation`, OFF; with `STATIC_SWORD_ARM` ON, whose relabel prices it).
+     *
+     *     Turret.as:47       super.update();          → Enemy.update: hitUpdate(); hitPlayer();   (Enemy.as:106-111)
+     *     Turret.as:48-51    if (freezeObjects || destroy || currentAnim == "die") return;
+     *     Turret.as:64       else if (hitsTimer <= 0) { shootTimer = 40; play("startshot"); }
+     *
+     * The static scan's gates and bill, asked here instead (`stepShootersNow`'s `onHitPlayer`): the box against the
+     * player as the previous tick left it, `enemyHitPlayerFires` on F4's row (whose `hitUpdate` ran above, in
+     * `stepStaticBodiesNow`), then `applyPlayerHit` with `retaliate` declared. A ceremony tick never reaches the scan
+     * (and `Player.hit` is freeze-gated), so it is skipped here too.
+     */
+    function turretHitPlayerNow(id) {
+        if (noDamage || ceremony !== null) return;
+        const inst = (world.combat?.enemies ?? []).find((e) => e.as3 === 'Turret' && `${e.tag}@${e.x},${e.y}` === id);
+        if (!inst) return;
+        const rect = contactRect(inst);
+        if (!rect || !rectsOverlap(rect, playerBoxAt(state.x, state.y))) return;
+        turretSlotContact = { t: ticksCompleted + 1, id };
+        const live = staticBodyStates.get(level)?.get(id) ?? null;
+        const verdict = enemyHitPlayerFires(
+            live
+                ? { hitsTimer: live.hitsTimer, destroy: live.destroy === true, dieAnim: live.dying === true }
+                : { hitsTimer: 0, destroy: false, dieAnim: false },
+            onScreenNow(rect, id) ? 'on' : 'off',
+        );
+        if (!verdict.fires) {
+            contactsSuppressed.push({ t: ticksCompleted + 1, level, source: 'enemy', id, why: verdict.refusedAt });
+            return;
+        }
+        applyPlayerHit({
+            source: 'enemy',
+            id,
+            force: PLAYER_DAMAGE.contactForce,
+            damage: inst.row.damage,
+            from: { x: inst.cx, y: inst.cy },
+            retaliate: () => turretSuitHit(id),
+        });
+    }
+
+    /** ⛓ fidelity TURRETSUIT D2: the static scan's skip — this turret's contact was answered in `stepShootersNow`. */
+    function turretContactInSlot(inst, id) {
+        return CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled && inst.as3 === 'Turret'
+            && shooterStateFor(level).has(id);
+    }
+
+    /**
+     * `Enemy.hit(darkSuitForce, …, darkSuitDamage, "Suit")` on a Turret's F4 damage row (`Turret` has no `hit`
+     * override; its `knockback` is empty). A kill is `startDeath` = `play("die")` (`Turret.as:91-95`), staged as the
+     * sword arm stages it (no `destroy` at the blow, no tag, the kill-lock ledger) — and, because the blow lands INSIDE
+     * the turret's own `update()`, its graphic takes the blow tick's step too (`World.update`: `e.update()` then
+     * `e._graphic.update()`), which `stepStaticBodiesNow` has already passed this tick.
+     */
+    function turretSuitHit(id) {
+        const sb = staticBodyStateFor(level).get(id) ?? null;
+        if (!sb) {
+            throw new Error(`levelRun: the dark suit retaliates into ${id} at tick ${ticksCompleted + 1} in level `
+                + `${level}, which is not in the run's static body state.`);
+        }
+        const verdict = enemyHit(sb, { d: DARK_SUIT_DAMAGE, f: DARK_SUIT_FORCE, t: 'Suit', frozen: ceremony !== null });
+        if (verdict.killed) {
+            const spec = STATIC_SWORD_DEATH[sb.as3];
+            sb.destroy = false;
+            const census = world.combat?.enemies ?? [];
+            const before = census.filter((e) => !e.removed).map((e) => ({ as3: e.as3 }));
+            const after = census.filter((e) => !e.removed && `${e.tag}@${e.x},${e.y}` !== sb.id
+                && !(staticBodyStateFor(level).get(`${e.tag}@${e.x},${e.y}`)?.dying))
+                .map((e) => ({ as3: e.as3 }));
+            const led = killLockLedger(levelSource(level), { bodiesBefore: before, bodiesAfter: after });
+            if (!led.nil) {
+                throw new Error(`levelRun: the dark suit's retaliation at tick ${ticksCompleted + 1} KILLS ${sb.id}, `
+                    + `whose removal OPENS ${led.opens.length} kill lock(s) in level ${level} (${led.why}) — not `
+                    + 'staged. Refused by name (fidelity TURRETSUIT).');
+            }
+            sb.killedAt = ticksCompleted + 1;
+            sb.dieAnim = createSpriteAnim(spec.dieAnim.frames, spec.dieAnim.rate);
+            if (stepSpriteAnim(sb.dieAnim)) {
+                throw new Error(`levelRun: ${sb.id}'s "die" ended on its first step — not a Turret anim.`);
+            }
+        }
+        return {
+            id, as3: sb.as3, landed: verdict.landed, hits: sb.hits, hitsTimer: sb.hitsTimer,
+            hitByDarkStuff: sb.hitByDarkStuff,
+            ...(verdict.killed ? { killed: true } : {}),
+            ...(verdict.landed ? {} : { why: verdict.refusedAt }),
+        };
     }
 
     /**
@@ -12303,6 +14323,7 @@ export function createLevelRun({
                 },
             });
             const w = stepWallFlyerGraphic(out.w);
+            stampRemovedThisTick(w, before.removed);
             st.set(id, w);
             if (out.contact) wallFlyerEvents.push({ t, level, id, kind: 'contact', x: w.x, y: w.y,
                 ...(retaliated ? { retaliation: retaliated } : {}) });
@@ -12345,7 +14366,8 @@ export function createLevelRun({
         const chasers = chaserStateFor(level);
         const boxes = [
             ...chaserStaticEnemyBoxesNow().map((b) => b.rect),
-            ...[...wallFlyerStateFor(level).values()].filter((w) => !w.removed).map((w) => wallFlyerRect(w)),
+            ...[...wallFlyerStateFor(level).values()].filter((w) => !w.removed || removedThisTickStillBlocks(w))
+                .map((w) => wallFlyerRect(w)),
             ...(spinnerRectsNow() ?? []).map((b) => b.rect),
         ];
         const unstepped = (world.combat?.enemies ?? []).filter((e) => e.tag !== 'drill' && e.row.speed !== 0
@@ -12359,7 +14381,8 @@ export function createLevelRun({
                     + 'Refused by name rather than passed through (fidelity DRILL D2).');
             }
             for (const [id, o] of drills) {
-                if (id === selfId || o.removed) continue;
+                // ⛓ fidelity MISCRES D1: a drill removed THIS tick (it updated earlier) is still a wall to this one.
+                if (id === selfId || (o.removed && !removedThisTickStillBlocks(o))) continue;
                 if (rectsOverlap(rect, drillRect(o))) return true;
             }
             for (const c of chasers.values()) {
@@ -12372,30 +14395,63 @@ export function createLevelRun({
     /** ⛓ fidelity DRILL D2: the live drills, as "Enemy" walls to a chaser whose list carries the type (`[]` OFF). */
     function drillWallsNow() {
         if (!CONTACT_FIDELITY.drillMixedRooms || !CONTACT_FIDELITY.drillLive) return [];
-        return [...drillStateFor(level).values()].filter((d) => !d.removed).map((d) => ({ id: d.id, rect: drillRect(d) }));
+        return [...drillStateFor(level).values()].filter((d) => !d.removed || removedThisTickStillBlocks(d))
+            .map((d) => ({ id: d.id, rect: drillRect(d) }));
     }
-    function stepDrillsNow() {
+    /**
+     * ⛓ fidelity MISCRES D1 (`CONTACT_FIDELITY.nonChaserRemovalBlocks`, OFF) — A DRILL, WALLFLYER OR ICE TURRET REMOVED
+     * THIS TICK IS STILL IN THE "Enemy" LIST (`World.remove` queues; `updateLists` drains after the frame), so the
+     * movers stepped after it this tick still meet it. `removedTick` is stamped (ON only, outside a ceremony) where the
+     * family's step removes the body; it is read only on that same tick. OFF: always false (byte-identical).
+     */
+    function removedThisTickStillBlocks(b) {
+        return CONTACT_FIDELITY.nonChaserRemovalBlocks && b.removed === true && ceremony === null
+            && b.removedTick === ticksCompleted + 1;
+    }
+    /** ⛓ fidelity MISCRES D1: stamp a removal this family step made (`nonChaserRemovalBlocks` ON only). */
+    function stampRemovedThisTick(b, wasRemoved) {
+        if (CONTACT_FIDELITY.nonChaserRemovalBlocks && ceremony === null && b.removed === true && !wasRemoved) {
+            b.removedTick = ticksCompleted + 1;
+        }
+    }
+    function stepDrillsNow({ mainTick = false } = {}) {
         if (noclip || noDamage) return;
         const st = drillStateFor(level);
         if (st.size === 0) return;
         const base = spinnerCtx();
         const t = ticksCompleted + 1;
         const mixed = CONTACT_FIDELITY.drillMixedRooms;
+        // ⛓ fidelity PICKUPFREEZE D2 (ON only): a texted pickup touched this tick froze it first (`Game.as:2290`). Asked
+        // from the main tick's slot only (a fall-rock span's release frame is not a pickup's first frame).
+        const frozenAhead = mainTick && pickupFreezesFamilyNow('drill', { lump: false });
+        // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): a texted NPC's later frame froze it first (`Game.as:2290` vs `:2389+`).
+        const dialogueAhead = mainTick && dialogueFreezeAheadNow('drill');
         // ⛓ fidelity DRILL D2: the game's update order is the LAST placement first (one drill: no order).
         for (const id of (mixed ? [...st.keys()].reverse() : [...st.keys()])) {
             const before = st.get(id);
             if (before.removed) continue;
             const enemyAt = mixed ? drillEnemyBodiesTest(id, st) : null;
             const out = stepDrill(before, {
-                frozen: ceremony !== null,
+                frozen: ceremony !== null || frozenAhead || dialogueAhead,
                 onScreen: (rect) => onScreenNow(rect, `drill ${id}`),
                 playerBox: playerBoxAt(state.x, state.y),
                 player: { x: state.x, y: state.y },
                 // ⛓ fidelity DRILL D2: `collideLine("Solid", …)` meets the pixelmasks too (OFF: the boxes alone).
                 // ⛓ fidelity MASKS D2: and every drill's, a lone one's too, with `pixelMaskSightLines` ON.
+                /**
+                 * ⛓ fidelity WANDSWINGDRILL D2 (`drillSightLineGame`, OFF): on a world's FIRST tick the line reads the
+                 * object solids alone. A Tile is typed "Tile" by its ctor and writes `type = types[t]` in its first
+                 * `update()` (`Scenery/Tile.as:110`, `:117-121`); `loadlevel` adds the tiles before the drills and
+                 * `World.addUpdate` prepends, so the drill's first `collideLine("Solid", …)` (`Drill.as:84`) runs
+                 * while no tile is "Solid" (the pixelmasks and every object class type in their ctors: unchanged).
+                 * MEASURED on p4g: L88's drill hops at a player 40 px E across `tile:Cliff` on tick 1. OFF: the tiles.
+                 */
                 lineBlocked: (x0, y0, x1, y1) => !!collideLineSolid(x0, y0, x1, y1,
-                    { masks: mixed || CONTACT_FIDELITY.pixelMaskSightLines }),
+                    { masks: mixed || CONTACT_FIDELITY.pixelMaskSightLines,
+                        beforeTypeFlip: CONTACT_FIDELITY.drillSightLineGame && firstTickInWorld }),
                 collides: (rect) => base.collides(rect) || (enemyAt !== null && enemyAt(rect)),
+                // ⛓ fidelity DRILLWATER D1: `Enemy.update`'s `getState()` (read only with `drillTerrainSwitch` ON)
+                tileTypeAt: base.tileTypeAt,
                 hitPlayer: (d) => {
                     let cur = d;
                     applyPlayerHit({
@@ -12412,11 +14468,13 @@ export function createLevelRun({
                 },
             });
             const d = stepDrillGraphic(out.d);
+            stampRemovedThisTick(d, before.removed);
             /**
              * ⛓ fidelity DRILL D2: `Enemy.update`'s terrain switch is not in `drill.js` (L88's drill never leaves
              * ground). A mixed room's drill that hops onto water, lava or a pit is refused by name, not walked on.
              */
-            if (mixed && out.hopped) {
+            // ⛓ fidelity DRILLWATER D1: with `drillTerrainSwitch` ON the switch IS modelled (`drill.stepDrill`): no refusal.
+            if (mixed && out.hopped && !CONTACT_FIDELITY.drillTerrainSwitch) {
                 const tt = base.tileTypeAt(d.x, d.y);
                 if (tt === ENEMY_TERRAIN_DESTROYS.water || tt === ENEMY_TERRAIN_DESTROYS.lava || tt === ENEMY_PIT_TILE) {
                     throw new Error(`levelRun: ${id} in level ${level} hops onto tile type ${tt} at (${d.x},${d.y}) on tick `
@@ -12427,6 +14485,12 @@ export function createLevelRun({
             st.set(id, d);
             if (out.contact) drillEvents.push({ t, level, id, kind: 'contact', x: d.x, y: d.y });
             if (out.hopped) drillEvents.push({ t, level, id, kind: 'hop', x: d.x, y: d.y });
+            // ⛓ fidelity DRILLWATER D1: the switch's verdicts, once each (ON only: the fields exist only then)
+            if (d.terrainDeath && !before.terrainDeath) {
+                drillEvents.push({ t, level, id, kind: d.terrainDeath, x: d.x, y: d.y });
+            } else if (d.fallInPit && !before.fallInPit) {
+                drillEvents.push({ t, level, id, kind: 'fall-start', x: d.x, y: d.y });
+            }
             if (pendingDeath) return;
         }
     }
@@ -12469,7 +14533,7 @@ export function createLevelRun({
         const fl = new Map(flyers);
         const dr = new Map(drills);
         // ⚠ ONCE: the previewed world is frozen at this tick's geometry (`chaserForecastNow`'s note).
-        const sctx = spinnerCtx();
+        const sctx = corridorForecastCtx(spinnerCtx());
         const shieldOn = CONTACT_FIDELITY.wallFlyerShieldBump && inventory?.hasShield === true;
         const dark = inventory?.hasDarkShield === true;
         const worldRec = world.world;
@@ -12478,17 +14542,84 @@ export function createLevelRun({
             // The camera, seeded from the live one and stepped by this forecast alone (`chaserForecastNow`'s).
             fcam: cam ? { ...cam } : null,
             fband: camBand ? { x: { ...camBand.x }, y: { ...camBand.y } } : null,
-            fshake: shake, first: true }, { sctx, shieldOn, dark, worldRec, target });
+            fshake: shake, fviewTime: clock.now(), first: true }, { sctx, shieldOn, dark, worldRec, target });
+    }
+    /**
+     * ⛓ fidelity CORRIDORFLIP D2 (`CONTACT_FIDELITY.corridorForecastMemo`) — the forecast's frozen context, its two
+     * geometry reads memoised for the forecast's life: `collides(rect)` by `x,y,w,h` and `tileTypeAt(x, y)` by the
+     * point. The context is frozen ONCE per forecast (above) and the run is not advanced while a preview steps the
+     * forecast, so a read at a box it already asked returns the same answer — a resting wallflyer's four
+     * `decideMotion` probes and its tile, every tick. OFF: the context itself, unchanged (byte-identical).
+     */
+    function corridorForecastCtx(sctx) {
+        if (!CONTACT_FIDELITY.corridorForecastMemo) return sctx;
+        // Keyed by number, nested (no string per read): size → x → y.
+        const at = (root, a, b, c) => {
+            let m1 = root.get(a);
+            if (m1 === undefined) { m1 = new Map(); root.set(a, m1); }
+            let m2 = m1.get(b);
+            if (m2 === undefined) { m2 = new Map(); m1.set(b, m2); }
+            return m2;
+        };
+        const hits = new Map();
+        const tiles = new Map();
+        return {
+            ...sctx,
+            collides: (rect) => {
+                const m = at(hits, rect.w * 4096 + rect.h, rect.x);
+                if (m.has(rect.y)) return m.get(rect.y);
+                const v = sctx.collides(rect);
+                m.set(rect.y, v);
+                return v;
+            },
+            tileTypeAt: (x, y) => {
+                const m = at(tiles, 0, x);
+                if (m.has(y)) return m.get(y);
+                const v = sctx.tileTypeAt(x, y);
+                m.set(y, v);
+                return v;
+            },
+            lineHits: corridorLineHits,
+        };
+    }
+    /**
+     * ⛓ fidelity CORRIDORFLIP D2 — `crusher.collideLineSolid`, with an EXACT early reject: every point that function
+     * samples lies inside the segment's truncated end points' bounding box (the major axis steps by 1 from the
+     * truncated start and stops before the truncated end; the minor axis moves monotonically by a fraction of its
+     * delta, never past it), so a box that misses that closed bounding box cannot be sampled. A box that meets it is
+     * asked by the function itself. Used only by the corridor forecast's wallflyer trigger ray, under the memo key.
+     */
+    function corridorLineHits(solids, fromX, fromY, toX, toY) {
+        const fx = Math.trunc(fromX);
+        const fy = Math.trunc(fromY);
+        const tx = Math.trunc(toX);
+        const ty = Math.trunc(toY);
+        const x0 = Math.min(fx, tx);
+        const x1 = Math.max(fx, tx);
+        const y0 = Math.min(fy, ty);
+        const y1 = Math.max(fy, ty);
+        if (!solids.some((s) => s.right > x0 && s.x <= x1 && s.bottom > y0 && s.y <= y1)) return null;
+        return collideLineBoxes(solids, fromX, fromY, toX, toY);
     }
     /**
      * ⛓ fidelity TIMEDPASS D2: the forecast's body, over its own state — so `fork()` hands out an independent copy (the
      * timed pass's search branches on it). The state's members are `corridorBodyForecastNow`'s former locals, unchanged.
      */
     function corridorBodyForecastFrom(S, { sctx, shieldOn, dark, worldRec, target }) {
-        let { fl, dr, iframe, fcam, fband, fshake, first } = S;
+        let { fl, dr, iframe, fcam, fband, fshake, fviewTime = null, first } = S;
         const advanceCamera = (player) => {
+            const viewTime = fviewTime;
+            if (fviewTime !== null) fviewTime += 1;
             if (fband === null && fshake === 0) {
                 fcam = stepCamera(fcam, player, worldRec, { cameraTarget: target });
+                return;
+            }
+            // ⛓ fidelity SHAKEEXACT D1: `stepCameraNow`'s exact arm, on the forecast's own camera.
+            const jiggleTime = fband === null ? exactJiggleTime(viewTime) : null;
+            if (jiggleTime !== null) {
+                const r = stepCameraSplit(fcam, player, worldRec, { shake: fshake, time: jiggleTime, cameraTarget: target });
+                fcam = { x: r.x, y: r.y };
+                fshake = r.shake;
                 return;
             }
             if (fband === null) fband = cameraBand(fcam);
@@ -12522,6 +14653,8 @@ export function createLevelRun({
                         collides: sctx.collides, probe: sctx.collides, tileTypeAt: sctx.tileTypeAt,
                         onScreen: onScreen(id), frozen: false, playerBox,
                         hitPlayer: (w) => { contact = true; return w; },
+                        // ⛓ fidelity CORRIDORFLIP D2: `undefined` OFF (the stepper's own `collideLineSolid`).
+                        lineHits: sctx.lineHits,
                     });
                     fl.set(id, stepWallFlyerGraphic(out.w));
                     seen.set(`${id}#contact`, contact);
@@ -12538,6 +14671,7 @@ export function createLevelRun({
                         lineBlocked: (x0, y0, x1, y1) => !!collideLineSolid(x0, y0, x1, y1,
                             { masks: CONTACT_FIDELITY.drillMixedRooms || CONTACT_FIDELITY.pixelMaskSightLines }),
                         collides: (rect) => sctx.collides(rect) || (enemyAt !== null && enemyAt(rect)),
+                        tileTypeAt: sctx.tileTypeAt,
                         hitPlayer: (d) => { contact = true; return d; },
                     });
                     dr.set(id, stepDrillGraphic(out.d));
@@ -12607,7 +14741,7 @@ export function createLevelRun({
                     dr: new Map(dr), iframe,
                     fcam: fcam ? { ...fcam } : null,
                     fband: fband ? { x: { ...fband.x }, y: { ...fband.y } } : null,
-                    fshake, first,
+                    fshake, fviewTime, first,
                 }, { sctx, shieldOn, dark, worldRec, target });
             },
             /** ⛓ fidelity TIMEDPASS D2: the forecast's drills as they stand (`{id, x, y, anim, sprite, hitsTimer, …}`). */
@@ -12665,7 +14799,8 @@ export function createLevelRun({
             if (r) out.push({ id: `${inst.tag}@${inst.x},${inst.y}`, rect: r });
         }
         for (const t of turretStateFor(level).values()) {
-            if (t.removed) continue;
+            // ⛓ fidelity MISCRES D1: a corpse removed THIS tick is still an "Enemy" to the chasers stepped after it.
+            if (t.removed && !removedThisTickStillBlocks(t)) continue;
             // ⛓ fidelity-bobsoldier: the `type == "Solid"` latch rides along — a mover whose list lacks "Enemy"
             // (the BobSoldier's) is stopped by the turret only once it is a Solid corpse.
             out.push({ id: t.id, rect: iceTurretRect(t), solidLatch: t.solid === true });
@@ -13505,8 +15640,95 @@ export function createLevelRun({
         pendingCeremonyLump = { level, what, due: ticksCompleted + 1, frames: CEREMONY_LUMP_SHOVE_FRAMES };
         ceremony.shoveLump = what;
     }
+    /**
+     * ⛓⛓ fidelity FROZENTICK D2 (`CONTACT_FIDELITY.frozenTickUngated`, ON only) — THE CHASERS' FROZEN UPDATE ON A FRAME
+     * WHOSE FREEZE IS NOT A CEREMONY. `stepChasersNow` reads `ceremony !== null` as `Game.freezeObjects` (the move,
+     * the chase blocks that test it, the sword, `applyPlayerHit`'s refusal); a dialogue frame, a button-dropped rock's
+     * frame and a rock's span hold no ceremony, so the freeze is held here for the one call, as the inventory hold
+     * and the seal lump hold theirs. What runs is what the game runs under the flag: `hitUpdate`, `Mobile.death`'s
+     * fade, the terrain switch and the pit descent, and `Jellyfish`'s and `Puncher`'s chase blocks (no freeze test).
+     */
+    const FROZEN_TICK_FREEZE = Object.freeze({ frozenTick: true });
+    function stepChasersFrozenNow() {
+        const held = ceremony;
+        if (held === null) ceremony = FROZEN_TICK_FREEZE;
+        try {
+            stepChasersNow();
+        } finally {
+            ceremony = held;
+        }
+    }
+    /**
+     * ⛓⛓ fidelity FROZENTICK D2 (ON only) — ONE DEAD FRAME OF THE PUSHABLE BLOCKS. `PushableBlock.update` and
+     * `PushableBlockFire.update` override `Mobile.update` without `mobileUpdate` (`PushableBlock.as:96-111`,
+     * `PushableBlockFire.as:125-142`): no freeze gate, so a gliding block keeps gliding through every dead frame. The
+     * main-tick slot steps them on a frozen TICK already; this is for the frames the model collapses.
+     */
+    function stepPushablesDeadFrameNow() {
+        if (!CONTACT_FIDELITY.frozenTickUngated || noclip) return;
+        const pushState = pushableStateFor(level);
+        if (pushState.byId.size > 0) stepPushables(pushState, pushableCtx());
+    }
+    /**
+     * ⛓⛓ fidelity CEREMONYTOWER D2 (`CONTACT_FIDELITY.freezeEdgeFrames`, ON only) — THE TURRETS THROUGH A ROCK'S SPAN,
+     * AND ON ITS RELEASE FRAME. The spits are runtime adds (they update ahead of every placed entity, the rock
+     * included); the turrets (`Game.as:2295`) update after the `FallRock` (`:2353`). So on every frozen frame of the span
+     * (and on a button-dropped rock's frame A) both are frozen — `Turret.update` returns on the flag, its anim runs
+     * (`Turret.as:48-51`) — and on the RELEASE frame, which the rock unfreezes first (`Scenery/FallRock.as:92-96`), the
+     * spits are still frozen and the turrets are NOT: their aim, `shootTimer`, fire gate and, with wave 50's slot,
+     * `hitPlayer` (`stepShooterReleaseFrameNow`, the text-less pickup's F+150 shape). The freeze is held for the call
+     * (`FROZEN_TICK_FREEZE`) and every outer reader's state is restored, `turretSlotContact` included (the frame is
+     * dead: no later slot of a tick answers its contact).
+     *
+     * @param {boolean} release the rock's release frame (else one frozen frame)
+     */
+    function stepRockSpanShootersNow(release) {
+        if (!CONTACT_FIDELITY.freezeEdgeFrames || noclip) return;
+        if (shooterStateFor(level).size === 0 && spitsFor(level).length === 0) return;
+        const held = ceremony;
+        const slot = turretSlotContact;
+        if (held === null) ceremony = FROZEN_TICK_FREEZE;
+        try {
+            if (release) stepShooterReleaseFrameNow();
+            else stepShootersThroughFreeze(1);
+        } finally {
+            ceremony = held;
+            turretSlotContact = slot;
+        }
+    }
+    /**
+     * ⛓⛓ fidelity CEREMONYTOWER D2 (ON only) — A ROCK'S RELEASE FRAME, BELOW THE TURRETS: the drills (`Game.as:2290`,
+     * when `drills`: `dropRock`'s release already steps them under `drillTimedPass`) and the chasers (`:2276-2301`), all
+     * after the rock, all UNFROZEN — the flag is held DOWN for the call (a wand's rocks fall inside its ceremony's
+     * finishing tick, `ceremony` still set) and restored. Their move, chase blocks and `hitPlayer` (`Player.hit` is no
+     * longer refused) run against the player as the span left it: the player updates after them
+     * (`pendingFreeSteps`). An ice turret (`:2296`) or a beam tower (`:2297`) would update there too: not transcribed,
+     * so a rock room holding one is REFUSED by name (no shipped rock room does).
+     *
+     * @param {string} what the rock's source, for the refusal
+     * @param {{drills: boolean}} opts
+     */
+    function stepRockReleaseBodiesNow(what, { drills }) {
+        if (!CONTACT_FIDELITY.freezeEdgeFrames || noclip) return;
+        if (turretStateFor(level).size > 0 || beamTowerStateFor(level).size > 0) {
+            throw new Error(`levelRun: ${what}'s release frame at tick ${ticksCompleted} in level ${level} meets `
+                + `${turretStateFor(level).size > 0 ? 'an IceTurret' : 'a BeamTower'}, which updates after the rock `
+                + '(`Game.as:2296-2297` vs `:2353`) and so takes one UNFROZEN update on that dead frame. Not '
+                + 'transcribed; refused by name (fidelity CEREMONYTOWER).');
+        }
+        const held = ceremony;
+        ceremony = null;
+        try {
+            if (drills && CONTACT_FIDELITY.drillTimedPass && CONTACT_FIDELITY.drillLive) stepDrillsNow();
+            stepChasersNow();
+        } finally {
+            ceremony = held;
+        }
+    }
     /** ONE dead frame: the chasers' frozen update, then the player's ungated lines (`Player.update`'s order). */
     function stepCeremonyDeadFrameNow() {
+        // ⛓ fidelity FROZENTICK D2 (ON only): the blocks first (`Game.as:2382-2384`, added after every chaser).
+        stepPushablesDeadFrameNow();
         stepChasersNow();
         shieldBumpNow();
         const d = stepPlayerDamage(damage);
@@ -13560,6 +15782,283 @@ export function createLevelRun({
     }
     const ceremonyLumps = [];
     /**
+     * ⛓⛓ fidelity RELEASETICK D2 (`CONTACT_FIDELITY.freezeReleaseTick`, ON only) — A TEXTED CEREMONY'S RELEASE FRAME R,
+     * FOR THE FOUR FAMILIES THAT UPDATE AFTER THE PICKUP. The finishing tick stands for two game frames: the close C
+     * (`NPC.talk()`'s last page lowers the flag through the `talking` setter, `NPCs/NPC.as:207-214,250-263`, and removes
+     * itself deferred; `Pickup.update` re-raises it, `Pickups/Pickup.as:57-60,95`, because `myText` is still set) and
+     * the release R (`NPC.removed()` has nulled `myText`, `:71-85`, so `pick_up`'s `!myText` arm lowers the flag and
+     * calls `removeSelf()`, `Pickup.as:106-112`). The pickups (`Game.as:2330-2351`) update before the beam tower
+     * (`:2297`), the ice turret (`:2296`), the turret (`:2295`) and the drill (`:2290`), so those four are FROZEN on C and
+     * UNFROZEN on R. The main slots step each once there, frozen (`ceremony` is still set): that is C's update. This is
+     * R's, at the ceremony branch's finishing arm (below the main slots and the chasers' C, above the chasers' and the
+     * player's R, which are the tick's own fall-through): the runtime adds first, frozen (the spits and the ice turret's
+     * blasts update ahead of the pickup), then — the flag held DOWN for the call and restored — the tower, the ice
+     * turret, the turrets (with wave 50's slot, `turretHitPlayerNow`: its `turretSlotContact` is the tick's own, and the
+     * static scan below reads it) and the drills, in the game's order. The pickup and dialogue predicates are not asked
+     * (R is not a pickup's T). R is a DEAD frame and C the observed one: `setTemp` raises `Game.talking` when the NPC
+     * is added (`NPC.as:95-100`), so `Game.update`'s `inventory.open = false` (`Game.as:1044-1051`) lowers the flag at
+     * the end of phase A's last frame and of every dialogue frame, but not at C's (the NPC has cleared `Game.talking`):
+     * phase A is 149 dead frames, R the 150th (the measured 150, `fixtures/dead-frame-observations.json`). The clock's
+     * phase-A spend of 150 counts R's frame, so `clock.now()` on the finishing tick is R's `Game.time`. ⚠ With a
+     * `Game.time` the tower's anim is unknown here anyway (phase A's frames are not stepped for it, so its `lastClock`
+     * test fails from T on: pre-existing), and R's step keeps it so. A text-less pickup has no C (no NPC): its R is
+     * F+150, which `pickupTickFreeze` models (the turrets) and T's step stands for (the lump-less three); a Seed's
+     * `removeSelf` keeps the flag up.
+     */
+    function stepCeremonyReleaseFamiliesNow() {
+        if (!CONTACT_FIDELITY.freezeReleaseTick || noclip || ceremony === null || !ceremony.dialogue) return;
+        stepBlastsNow();
+        stepSpitsNow();
+        const held = ceremony;
+        ceremony = null;
+        try {
+            // ⛓ fidelity RELEASEPICKUP D2 (`freezeSpanUpdates` ON only): C's step was the frame before R's.
+            relabelBeamTowerCloseFrameNow();
+            if (beamTowersStepped()) stepBeamTowersNow({ frozen: false });
+            stepIceTurretsNow({ mainSlot: false });
+            stepShootersNow(CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled
+                ? turretHitPlayerNow : undefined, { frozen: false });
+            if (CONTACT_FIDELITY.drillLive) stepDrillsNow();
+        } finally {
+            ceremony = held;
+        }
+    }
+    /**
+     * ⛓⛓ fidelity RELEASEPICKUP D2 (`CONTACT_FIDELITY.freezeSpanUpdates`, ON only) — EVERY BEAM TOWER THROUGH A TEXTED
+     * PICKUP'S PHASE A. `BeamTower.update` returns on the flag (`Puzzlements/BeamTower.as:54-57`) and `World.update`
+     * runs its graphic anyway (`net/flashpunk/World.as:58`), so each of the 149 dead frames is one frozen
+     * `stepBeamTowerFrame`: the Spritemap and `animEnd`'s turn, no drift, no beam test. Called at the contact, after the
+     * clock's phase-A spend, beside `stepShootersThroughFreeze`. The frames carry no trace row (they are dead).
+     * The anim is claimed KNOWN (`lastClock` set to the frame before the next stepped one) only where the rest of the
+     * ceremony steps the tower exactly once per frame — `pickupTickFreeze` (T's one frozen step, `runFrozenTick`'s),
+     * `freezeEdgeFrames` (one per dialogue frame) and `freezeReleaseTick` (R's) — and only from a continuous history
+     * (`lastClock` is T's frame or the one before it: under `pickupTickFreeze` T's step comes after the lump, and frozen
+     * anim steps commute; or none yet, the tower's first step being T's). Without the three the anim is marked UNKNOWN:
+     * the jump test alone cannot see phase A when the tower has no step before T (a ceremony on the room's first tick —
+     * OFF then claims an anim 150 frames stale), so the lump does not leave it to that test. A text-less pickup is not
+     * lumped (the key's doc). The game's T is `clock.now() - 150`; the lump is its frames T+1..T+149.
+     */
+    function stepBeamTowersThroughPhaseANow() {
+        if (!CONTACT_FIDELITY.freezeSpanUpdates || noclip || !beamTowersStepped()) return;
+        if (ceremony === null || !ceremony.dialogue) return;
+        const st = beamTowerStateFor(level);
+        if (st.size === 0) return;
+        const exact = CONTACT_FIDELITY.pickupTickFreeze && CONTACT_FIDELITY.freezeEdgeFrames
+            && CONTACT_FIDELITY.freezeReleaseTick;
+        const clockNow = clock.now();
+        const contact = clockNow === null ? null : clockNow - CEREMONY_DEAD_FRAMES.pickup;
+        for (const t of st.values()) {
+            for (let k = 1; k < CEREMONY_DEAD_FRAMES.pickup; k += 1) stepBeamTowerFrame(t, { time: null, frozen: true });
+            if (!exact) t.animKnown = false;
+            else if (contact !== null && (t.lastClock === null || t.lastClock === contact || t.lastClock === contact - 1)) {
+                t.lastClock = clockNow - 1;
+            }
+        }
+    }
+    /**
+     * ⛓ fidelity RELEASEPICKUP D2 (ON only): R's step follows C's in the same tick, at the same `clock.now()` (R's
+     * `Game.time`, the phase-A spend having counted R); C's frozen step was the frame before. Relabelled so the jump
+     * test sees the two frames it is. Only under `stepBeamTowersThroughPhaseANow`'s `exact` set, and only a tower whose
+     * C step read this very clock (a continuous history).
+     */
+    function relabelBeamTowerCloseFrameNow() {
+        if (!CONTACT_FIDELITY.freezeSpanUpdates || noclip || !beamTowersStepped()) return;
+        if (!(CONTACT_FIDELITY.pickupTickFreeze && CONTACT_FIDELITY.freezeEdgeFrames)) return;
+        const clockNow = clock.now();
+        if (clockNow === null) return;
+        for (const t of beamTowerStateFor(level).values()) if (t.lastClock === clockNow) t.lastClock = clockNow - 1;
+    }
+    /**
+     * ⛓⛓ fidelity RELEASEPICKUP D2 (`CONTACT_FIDELITY.freezeSpanUpdates`, ON only) — A PICKUP THE GAME COLLECTS INSIDE
+     * A ROCK'S SPAN: REFUSED BY NAME (the interim; the model does not hold a ceremony nested in a rock's freeze).
+     * `Pickup.update`'s `collide("Player")` is outside `Mobile`'s freeze gate (`Pickups/Pickup.as:63-84`,
+     * `Mobile.as:31-41`), so a pickup under the player on any span frame is collected on the first such frame, and
+     * `pick_up` then re-raises the flag after the rock every frame (`:95`) — the rock's release does not release. The
+     * player is still through the span, so the positions are the frame-A position (a button: the post-move box, which
+     * `Button.update` presses from, ahead of the pickups at `Game.as:2330-2340`) and a landing's snap
+     * (`Scenery/FallRock.as:54-60`, ahead of every pickup). `at` is the snapped position, or null for the run's own;
+     * `skip` is the ceremony's own pickup (the wand, whose finishing tick drops L43's rocks).
+     *
+     * @param {string} what the rock's source, for the refusal
+     * @param {{x: number, y: number}|null} at
+     */
+    function assertNoPickupInRockSpanNow(what, at = null) {
+        if (!CONTACT_FIDELITY.freezeSpanUpdates || noclip) return;
+        const skip = ceremony !== null && ceremony.pickup && !ceremony.pickup.runtime
+            ? pickupKey(level, ceremony.pickup) : null;
+        const hits = [];
+        pickupUnderfoot((p, box) => {
+            if (pickupKey(level, p) !== skip && rectsOverlap(box, p.rect)) hits.push(`${p.tag ?? 'pickup'}@${p.x},${p.y}`);
+        }, at);
+        if (at === null && ceremony === null) {
+            const start = predictPickupCeremonyStart();
+            if (start !== null && hits.length === 0) hits.push(`a runtime ${start.tag}`);
+        }
+        if (hits.length === 0) return;
+        throw new Error(`levelRun: ${what} at tick ${ticksCompleted} in level ${level} freezes the world with the player `
+            + `on ${hits.join(', ')}${at === null ? '' : ` (the landing's snap, y = ${at.y})`}. \`Pickup.update\`'s `
+            + 'collide has no freeze gate (`Pickups/Pickup.as:63-84`), so the game collects it INSIDE the rock\'s span '
+            + 'and its ceremony re-raises the flag past the rock\'s release: a ceremony nested in a rock\'s freeze is not '
+            + 'modelled. Refused by name (fidelity RELEASEPICKUP).');
+    }
+    /**
+     * ⛓⛓⛓ seedling-js-inventory-menu — THE V MENU'S HOLD: the frozen frames a menu session spends, which the TAPE
+     * never sees and the WORLD does (fidelity-15's W0 ACK, C1-C3).
+     *
+     * `Inventory.set open` IS `Game.freezeObjects = _open` (`Inventory.as:151-153`), so every frame the menu is up is
+     * a `Bot` DEAD frame — no tick, no dispatch — and still one `Game.update()`: `super.update()` runs every entity
+     * (`Game.as:880-883`, gated on `blackCover` only), `view()` runs (`:889`) and `time += timeRate` (`:890`). Only
+     * the classes that test the flag stop. So a hold is NOT a pause, and its frames are attributed to the NEXT tick's
+     * observation (they fall between two `Bot` observations), which is the tick `ticksCompleted` names here.
+     *
+     * The census (`inventoryHoldCensus`) classifies every family `advance` steps, by its AS3 update under the flag:
+     *   `stepped`  the hold steps it, frame by frame, as its frozen update (the lines below);
+     *   `inert`    it runs, but with the player frozen nothing it changes reaches gameplay (the reason says why);
+     *   `refuse`   it runs and moves tick-keyed state this hold does not step, so the menu REFUSES to open while
+     *              the room holds a live one (`inventoryHoldRefusalNow`): the residue is unreachable, not approximated.
+     * A FIRE / WAND / SWORD / SPEAR window still open is refused the same way: `runFrozenTick` shows a freeze BURNS
+     * those, keyed to tick numbers a hold does not advance.
+     */
+    const INVENTORY_FREEZE = Object.freeze({ inventoryHold: true });
+    /** The entries a per-level slot holds, whatever its shape: a list, a Map by id, `{byId}`, or one fight object. */
+    const entriesOf = (x) => {
+        if (x === null || x === undefined) return [];
+        if (Array.isArray(x)) return x;
+        if (x instanceof Map) return [...x.values()];
+        if (x.byId instanceof Map) return [...x.byId.values()];
+        return [x];
+    };
+    const notRemoved = (e) => Boolean(e) && !(e.removed || e.destroy || e.gone || e.dead || e.exploded);
+    /**
+     * `[family, map, treatment, why, live?]`; a `refuse` row refuses when one of the room's entries is `live` (by
+     * default: present and not removed). A FUNCTION, not a constant: two of its maps (`talkerStates`,
+     * `lightsFights`) are declared further down this closure.
+     */
+    const inventoryHoldCensus = () => [
+        ['chasers', chaserStates, 'stepped', 'Bob/BobSoldier: the Enemy chain (hitUpdate, fade, terrain) runs, the move is gated — `stepCeremonyDeadFrameNow`'],
+        ['shooters', shooterStates, 'stepped', 'Turret: the Enemy chain, then the gate; endAnim still spits — `stepShootersThroughFreeze`'],
+        ['spits', spitStates, 'stepped', 'TurretSpit: the move is gated, collision runs — `stepShootersThroughFreeze`'],
+        ['bombs', bombStates, 'stepped', 'Bomb: the fuse `t--` is ungated — `stepBombsThroughFreeze`'],
+        ['bombPushers', bombPusherStates, 'stepped', 'BombPusher: `shotTime--` is ungated — `stepBombsThroughFreeze`'],
+        ['beamTowers', beamTowerStates, 'stepped', 'BeamTower: update gated, its graphic still advances — `stepBeamTowersNow({frozen})`'],
+        ['activators', activatorStates, 'stepped', 'Activators extend Entity, ungated (a Button stays pressed, a Lock fade runs) — `stepActivators`'],
+        ['bossShots', bossShotStates, 'inert', 'BossTotemShot: the move is gated; a still shot cannot newly reach a still player'],
+        ['blasts', blastStates, 'inert', 'IceTurretBlast: the move is gated; an overlapping blast was removed on its first overlap'],
+        ['lavaChains', lavaChainStates, 'inert', 'LavaChain: phase is `Game.worldFrame`; the model resyncs it from the clock the hold spends'],
+        ['talkers', talkerStates, 'inert', 'NPC: Mobile gated, and `startTalking` requires `!Game.inventory.open` (NPC.as:225)'],
+        ['watchers', watcherStates, 'inert', 'Watcher: `hitsTimer--` only; the talk is blocked as for an NPC'],
+        ['finalDoors', finalDoorStates, 'inert', 'FinalDoor: reads a still player; its `open` anim is a freeze of its own (no menu then)'],
+        ['wandShots', wandShotStates, 'refuse', 'WandShot: `life--` and the MOVE are ungated (WandShot.as:82-110)'],
+        ['magicalLocks', magicalLockStates, 'refuse', 'MagicalLock: a struck lock\'s fade runs to its removal frame',
+            (l) => l.hitTick !== null && !l.removed],
+        ['spinners', spinnerStates, 'refuse', 'Spinner: `v` steering accumulates while the move is gated (Spinner.as:87-91)'],
+        ['wallFlyers', wallFlyerStates, 'refuse', 'WallFlyer: the Enemy chain (i-frames, fade) and `endAnim` run'],
+        ['drills', drillStates, 'refuse', 'Drill: update gated, but its graphic still runs `endAnim` (Drill.as:121-139)'],
+        ['shieldBosses', shieldBossStates, 'refuse', 'ShieldBoss: `swingTime++` and the stab are ungated (ShieldBoss.as:105-128)'],
+        ['pulsers', pulserStates, 'refuse', 'Pulser: `pulseTimer`/`radius` and `hit()` are ungated (Pulser.as:51-107)'],
+        ['pulls', pullsByLevel, 'refuse', 'Pull: MOVES an overlapping player (Pull.as:38-42)'],
+        ['arrowTraps', arrowTrapStates, 'refuse', 'ArrowTrap: `shootTimer--` and the volley are ungated (ArrowTrap.as:50-61)'],
+        ['staticBodies', staticBodyStates, 'refuse', 'SandTrap: the Enemy chain (i-frames, fade) runs'],
+        ['darkTraps', darkTrapStates, 'refuse', 'DarkTrap: a dying trap counts down to removal (DarkTrap.as:39-48)'],
+        ['crushers', crusherStates, 'refuse', 'Crusher: the charge moves, ungated (Crusher.as:81-82)'],
+        ['iceTurrets', turretStates, 'refuse', 'IceTurret: the Enemy chain, and `endAnim` spawns blasts (IceTurret.as:155-163)'],
+        // keyed on the room's placements: the per-level row is a counter, built only while its switch is ON
+        ['spinningAxes', new Map([[level, (world.combat?.hazards ?? []).filter((h) => h.tag === 'spinningaxe')]]), 'refuse',
+            'SpinningAxe: `angle += spinRate` every frame (SpinningAxe.as:52)'],
+        ['placedGrenades', placedGrenadeStates, 'refuse', 'Grenade: `explodeTime--` is ungated (Grenade.as:86-94)'],
+        ['owl', finalBossStates, 'refuse', 'FinalBoss/Orb/Pod/RockLock: mixed, the Orbs ride `Game.worldFrame`'],
+        ['lightsFight', lightsFights, 'refuse', 'LightBoss: the circle phase jumps with `Game.worldFrame`'],
+        ['lavaBoss', lavaBossFights, 'refuse', 'LavaBoss and its arena rock (FallRockLarge, ungated)'],
+        ['lavaArenaRocks', lavaArenaRocks, 'refuse', 'FallRockLarge: `waitToFallTimer`, the fall, `cameraTimer` (FallRockLarge.as:82-127)',
+            (r) => r.armed && !r.landed],
+        ['tentacleBeast', tentacleFights, 'refuse', 'TentacleBeast: update gated, `animEnd` still fires; the Whirlpool pulls the player',
+            (f) => !f.beast?.dead],
+    ];
+    function inventoryHoldRefusalNow() {
+        for (const w of [fireWindows, wandWindows]) {
+            if (w.some((x) => ticksCompleted <= x.endTick)) return 'a fire/wand window is open (a freeze burns it)';
+        }
+        if (swordWindow.pending || slashEndsAt > ticksCompleted || spearingAt(ticksCompleted)) {
+            return 'a sword/spear swing is in flight (a freeze burns it)';
+        }
+        if (pendingButtonFalls !== null) return 'a button-dropped rock is falling';
+        // The arena's rock is inert until armed, and a room with no `thirdBoss` rock reads `none` (`bobArenaNow`).
+        const a = bobArena?.level === level && !bobArena.none ? bobArena : null;
+        if (a && (a.boss || a.pending || (a.armed && !a.landed))) {
+            return 'the Bob Boss fight is up (BobBoss, or its FallRockLarge falling: FallRockLarge.as:82-127)';
+        }
+        for (const [family, map, treatment, why, isLive = notRemoved] of inventoryHoldCensus()) {
+            if (treatment !== 'refuse') continue;
+            const live = entriesOf(map.get(level)).filter((e) => e && isLive(e));
+            if (live.length > 0) {
+                return `the room holds a live ${family} (${live.length}); the hold does not step it — ${why}`;
+            }
+        }
+        for (const c of chestStates.get(level)?.values() ?? []) {
+            if (c.openTimer > 0 && !c.gone) return 'a chest is opening (Chest.as:95-102, ungated)';
+        }
+        return null;
+    }
+    /** ONE held frame: the stepped families' frozen update, in `Game.update`'s order. `frame` is 1-based. */
+    function inventoryHoldFrameNow(activators, frame) {
+        stepSpitsNow();
+        stepBombsNow({ frozen: true });
+        stepShootersNow();
+        if (!noclip && beamTowersStepped()) stepBeamTowersNow({ frozen: true });
+        if (!noclip) {
+            // ⛓ RESPONDERORDER (ON only): the frame before's deferred step (the tick's, on frame 1), then this one deferred.
+            if (CONTACT_FIDELITY.responderStepAfterReaders) {
+                runDeferredResponderStepNow();
+                deferResponderStep(activators, world);
+            } else {
+                applyLockEvents(stepActivators(activators, world, playerBoxAt(state.x, state.y),
+                    { inventory, keys, movingSolids: movingSolidsNow() }));
+            }
+            if (pendingButtonFalls === null) {
+                armButtonFallRocks(playerBoxAt(state.x, state.y));
+                if (pendingButtonFalls !== null) {
+                    throw new Error(`levelRun: a button is pressed DURING the inventory hold at tick ${ticksCompleted} `
+                        + `and drops [${pendingButtonFalls.join(', ')}]. A fall inside another freeze is not modelled.`);
+                }
+            }
+        }
+        // the chasers' frozen update, then the player's ungated lines (`shieldBump`, `hitUpdate`)
+        stepCeremonyDeadFrameNow();
+        syncSlotsAtTail();
+        stepCameraNow(state, world.world, viewTimeInSpan(frame));
+        if (!noclip) renderIgneousNow();
+        slashState = slashTimerTick(slashState);
+    }
+    const inventoryHolds = [];
+    /**
+     * Spend a hold of `frames` frozen frames at this tick boundary (the page core calls it on CLOSE, with the frames
+     * the menu was up). Refused by name when `inventoryRefusalNow` refuses: the core only opens where this holds.
+     * The clock spends them as a freeze (C2: `time += timeRate` runs every frozen frame), and the camera steps
+     * through them at each frame's own `Game.time` (C3).
+     */
+    function inventoryHoldNow(frames) {
+        if (!Number.isInteger(frames) || frames < 0) {
+            throw new Error(`levelRun.inventoryHold: ${frames} is not a frame count.`);
+        }
+        if (frames === 0) return;
+        const why = inventoryRefusalNow();
+        if (why !== null) {
+            throw new Error(`levelRun: an inventory hold of ${frames} frame(s) at tick ${ticksCompleted} in level `
+                + `${level}, but the menu cannot be open here: ${why}.`);
+        }
+        menuTouched = true;
+        const activators = activatorStateFor(level);
+        const held = ceremony;
+        ceremony = INVENTORY_FREEZE;
+        try {
+            for (let k = 1; k <= frames; k += 1) inventoryHoldFrameNow(activators, k);
+        } finally {
+            ceremony = held;
+        }
+        spendFrozen(frames, 'inventory');
+        inventoryHolds.push({ t: ticksCompleted, level, frames });
+    }
+    /**
      * ⛓ CEREMONYSHOVE D2 (ON) — THE CEREMONIES WHOSE DEAD FRAMES ARE STILL A LUMP: a text-less pickup (it finishes on
      * its start tick; a chest's seal piece is stepped instead, `armSealLumpNow`). Their frames
      * run `Player.shieldBump` exactly as a stepped ceremony's do, so a body the moving shield box touches would be
@@ -13586,8 +16085,12 @@ export function createLevelRun({
      * the ice turrets and above the player, the LAST placed first. It reads
      * the player as the previous tick left it. A spit its `endAnim` adds is
      * deferred to the frame's end: it first updates on the next tick.
+     *
+     * ⛓ fidelity TURRETSUIT D2: `onHitPlayer(id)`, when the caller passes one, is `Enemy.update`'s `hitPlayer()` —
+     * called at the top of each turret's turn, BELOW `hitUpdate` (`stepStaticBodiesNow`) and ABOVE the "die" return
+     * and the fire gate (`Turret.as:47-64`), so both read what the contact wrote. Absent, no statement runs.
      */
-    function stepShootersNow() {
+    function stepShootersNow(onHitPlayer, { frozen = ceremony !== null } = {}) {
         const st = shooterStateFor(level);
         if (st.size === 0) return;
         if (turretStateFor(level).size > 0) {
@@ -13596,6 +16099,7 @@ export function createLevelRun({
         }
         for (const id of [...st.keys()].reverse()) {
             const t = st.get(id);
+            if (onHitPlayer) onHitPlayer(id);
             /**
              * ⛓ hammer-phase C1 (`STATIC_SWORD_ARM` ON): the body's own damage state is F4's row, stepped above
              * (`stepStaticBodiesNow`: `hitUpdate` first, as `Enemy.update` runs it before the aim). A turret playing
@@ -13613,7 +16117,7 @@ export function createLevelRun({
                 }
                 if (row) t.hitsTimer = row.hitsTimer;
             }
-            stepTurret(t, { frozen: ceremony !== null, player: { x: state.x, y: state.y } });
+            stepTurret(t, { frozen, player: { x: state.x, y: state.y } });
             if (t.spawned) {
                 t.spawned.spawnedAt = ticksCompleted + 1;
                 spitsFor(level).unshift(t.spawned);
@@ -13635,6 +16139,28 @@ export function createLevelRun({
         for (let k = 0; k < frames; k += 1) {
             stepSpitsNow();
             stepShootersNow();
+        }
+    }
+
+    /**
+     * ⛓ fidelity PICKUPFREEZE D2 (`CONTACT_FIDELITY.pickupTickFreeze`, ON only): a TEXT-LESS pickup's last frame,
+     * F+150. The spits update before the pickup and still read the freeze; then `pick_up`'s `!myText` arm lowers it
+     * (`Pickups/Pickup.as:106-112`), so the turrets update UNFROZEN — their aim, `shootTimer` and fire gate, and, with
+     * wave 50's slot (`turretSuitRetaliation` + `STATIC_SWORD_ARM` ON), their `hitPlayer`, which `Player.hit` no longer
+     * refuses. The player has not moved since T's top, so every read is the box the touch was found at. `ceremony`
+     * stands for the flag in every reader (the fire gate, `turretHitPlayerNow`'s exit, `applyPlayerHit`'s `frozen`),
+     * so it is lowered for exactly the turrets' turn and restored.
+     */
+    function stepShooterReleaseFrameNow() {
+        if (shooterStateFor(level).size === 0 && spitsFor(level).length === 0) return;
+        stepSpitsNow();
+        const up = ceremony;
+        ceremony = null;
+        try {
+            stepShootersNow(CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled
+                ? turretHitPlayerNow : undefined, { frozen: false });
+        } finally {
+            ceremony = up;
         }
     }
 
@@ -13881,10 +16407,17 @@ export function createLevelRun({
         }
     }
 
-    function stepIceTurretsNow() {
+    /** ⛓ fidelity CORPSEBUMP D1: a puncher's reach in one update, px — `moveSpeed` 1 plus knockback headroom (a bound). */
+    const CORPSE_PUNCHER_PAD = 4;
+    function stepIceTurretsNow({ mainSlot = true } = {}) {
         const st = turretStateFor(level);
         if (st.size === 0) return;
         const ids = [...st.keys()].reverse();
+        // ⛓ fidelity PICKUPFREEZE D2 (ON only): a texted pickup touched this tick froze it first (`Game.as:2296`).
+        // ⛓ fidelity RELEASETICK D2: asked from the main slot only (a ceremony's release frame is not a pickup's T).
+        const frozenAhead = mainSlot && pickupFreezesFamilyNow('iceturret', { lump: false });
+        // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): a texted NPC's later frame froze it first (`Game.as:2296`).
+        const dialogueAhead = mainSlot && dialogueFreezeAheadNow('iceturret');
         for (const id of ids) {
             const t = st.get(id);
             if (t.removed) continue;
@@ -13892,7 +16425,7 @@ export function createLevelRun({
             const withoutSelf = opts.turrets === null ? null
                 : new Map([...opts.turrets].filter(([k]) => k !== id));
             stepIceTurret(t, {
-                frozen: ceremony !== null,
+                frozen: ceremony !== null || frozenAhead || dialogueAhead,
                 // ⛔⛔⛔ R5 SLICE 22: COMPUTED, NOT DECLARED — AND SLICE
                 // 20's DECLARATION IS WHAT THE RECORDING REFUTED.
                 //
@@ -13913,7 +16446,32 @@ export function createLevelRun({
                     // ⛓ R4-swim D2: a CORPSE's `solids` gains "Enemy"
                     // (`IceTurret.as:148`), so a chaser in its slide would stop
                     // it — an arm no witness has measured. Refused by name.
-                    if (t.dead && !noclip && !noDamage) {
+                    if (t.dead && CONTACT_FIDELITY.blockSweepBodies) {
+                        /**
+                         * ⛓ fidelity CORPSEBUMP D1 (ON): the corpse's `solids` carries "Enemy", so the bodies
+                         * stop it. A spinner updates FIRST (`Game.as:2416`) — this tick's position, which
+                         * `spinnerRectsNow` is here; a Bob / BobSoldier / Flyer / Bulb is added BEFORE the turret
+                         * (`:2276-2288` vs `:2296`) and so updates AFTER it — the previous tick's, which is what the
+                         * chaser record still holds. A `Puncher` (`:2301`) updates BEFORE it, a position this model
+                         * steps later: refused by name within `CORPSE_PUNCHER_PAD` px rather than read a tick late.
+                         */
+                        if ((spinnerRectsNow() ?? []).some((r) => rectsOverlap(b, r.rect))) return true;
+                        for (const c of blockSweepBodiesNow('corpse') ?? []) {
+                            if (c.tag === 'puncher') {
+                                const p = CORPSE_PUNCHER_PAD;
+                                if (rectsOverlap(b, { x: c.rect.x - p, y: c.rect.y - p,
+                                    right: c.rect.right + p, bottom: c.rect.bottom + p })) {
+                                    throw new Error(`levelRun: the IceTurret corpse ${t.id} slides within `
+                                        + `${p} px of the puncher ${c.id} at tick ${ticksCompleted + 1} in level `
+                                        + `${level} — a Puncher updates BEFORE the turret (\`Game.as:2301\` vs `
+                                        + '`:2296`) and this model steps it after, so whether it stops the slide this '
+                                        + 'tick is not derivable here. Refused by name (fidelity CORPSEBUMP).');
+                                }
+                                continue;
+                            }
+                            if (rectsOverlap(b, c.rect)) return true;
+                        }
+                    } else if (t.dead && !noclip && !noDamage) {
                         const c = chaserRectsNow()?.find((r) => rectsOverlap(b, r.rect));
                         if (c) {
                             throw new Error(`levelRun: the IceTurret corpse ${t.id} slides `
@@ -13981,6 +16539,8 @@ export function createLevelRun({
              * ⛓ KILLLOCK K4 — THE CORPSE'S REMOVAL MOVES `classCount(IceTurret)`, and the kill-lock ledger runs
              * here, at the removal, exactly as a chaser's does (`assertChaserRemovalIsDeclared`).
              */
+            // ⛓ fidelity MISCRES D1: the loop skips a body already removed, so a removal here is this tick's.
+            stampRemovedThisTick(t, false);
             if (KILLLOCK_BODIES.turretRemovalLedger && t.removed && !t.removalLedgered) {
                 t.removalLedgered = true;
                 assertChaserRemovalIsDeclared({ id }, t.fell ? 'a turret corpse fell' : 'a turret corpse drowned');
@@ -14037,6 +16597,10 @@ export function createLevelRun({
         // R5 slice 9 and nothing had a use for it.
         clock.spend(CEREMONY_DEAD_FRAMES.total, 'ceremony', `sealpiece ${sealPieceFrom}`,
             ticksCompleted);
+        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the responders, through the ceremony.
+        queueFreezeResponderFramesNow(CEREMONY_DEAD_FRAMES.total, `sealpiece ${sealPieceFrom}`);
+        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers, through the ceremony (it runs before this frame's Pulser).
+        queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.total, `sealpiece ${sealPieceFrom}`);
         sealCollections.push({
             t: ticksCompleted + 1,
             level,
@@ -14058,8 +16622,13 @@ export function createLevelRun({
      * carries it, and the predicate is the game's own — **the LAST SLOT,
      * not the count** — because the array is a collection log and the game
      * tests `Main.hasSealPart(SEALS - 1) != -1`.
+     *
+     * ⛓ seedling-js-item-live-delivery: AND NO LONGER A BUILD CONSTANT. `Chest.update` asks `checkBySeal()` every
+     * frame (`Chest.as:59-61`), so a sixteenth seal the host delivers mid-visit (`deliver`) removes the room's
+     * chests on the next frame. Nothing in the model writes `sealParts` but the boot and `deliver`, so a run no host
+     * delivers into reads exactly the constant this was.
      */
-    const HAS_ALL_SEAL_PARTS = sealParts[SAVE_SLOTS.seal_parts - 1] !== -1;
+    const hasAllSealPartsNow = () => sealParts[SAVE_SLOTS.seal_parts - 1] !== -1;
     /** One record per chest this run opened. */
     const chestOpens = [];
     /** One per tick a pulse's `hit()` ran, per pulser. */
@@ -14408,6 +16977,181 @@ export function createLevelRun({
      */
     let pendingSnapY = null;
     /**
+     * ⛓ fidelity RESPONDERORDER D2 (`CONTACT_FIDELITY.responderStepAfterReaders`, OFF never written): the step a tick
+     * ends on is DEFERRED to the next tick's top, after the readers and the Chest (`runDeferredResponderStepNow`), which
+     * is where the game's frame runs its responders. `{level, state, world}`.
+     */
+    let pendingResponderStep = null;
+    /** The Lock family's "Enemy" boxes (ON only): the live spinners and wallflyers. */
+    const responderEnemiesNow = () => (CONTACT_FIDELITY.responderStepAfterReaders && !noclip
+        ? [...spinnerRects(spinnerStateFor(level)).map((r) => r.rect), ...wallFlyerBodiesNow().map((w) => wallFlyerRect(w))]
+        : []);
+    const deferResponderStep = (activators, w) => {
+        if (pendingResponderStep !== null) {
+            throw new Error(`levelRun: tick ${ticksCompleted} defers a responder step over one still pending `
+                + `(level ${pendingResponderStep.level}) — two steps for one frame (responderStepAfterReaders).`);
+        }
+        pendingResponderStep = { level, state: activators, world: w };
+    };
+    /**
+     * Run the deferred step (ON only): the game's responder update of THIS frame, after its readers. The occupancy
+     * reads the player where the last tick left it and the readers where this tick left them. A touch lock's snap is
+     * the player's own position before it updates, so it lands at once. A press into a recursing group hangs the frame
+     * (`presserRecursionHang`): this tick does not complete. A step whose world was torn down since (a new `Game` in
+     * the level: a death reboot, `enterWorld`) is dropped — that world runs no later frame, as on a transition.
+     */
+    const runDeferredResponderStepNow = (extraSolids = []) => {
+        const p = pendingResponderStep;
+        if (p === null) return;
+        pendingResponderStep = null;
+        if (p.level !== level || activatorStateFor(level) !== p.state) return;
+        applyLockEvents(stepActivators(p.state, p.world, playerBoxAt(state.x, state.y),
+            { inventory, keys, movingSolids: [...movingSolidsNow(), ...extraSolids], enemies: responderEnemiesNow() }));
+        if (pendingSnapY !== null) {
+            state = { ...state, y: pendingSnapY };
+            pendingSnapY = null;
+        }
+        if (CONTACT_FIDELITY.presserRecursionHang && p.state.presserHang) {
+            throw new PresserRecursionHang(`levelRun: tick ${ticksCompleted} cannot run — ${p.state.presserHang.message}`,
+                p.state.presserHang);
+        }
+    };
+    /**
+     * ⛓ fidelity DEADFRAME D2 (`CONTACT_FIDELITY.deadFrameResponderStep`, OFF never written): the dead frames a site
+     * collapses, queued for the responders — `{level, state, world, box, frames: [solids per frame], enemies, why}`.
+     * `responderStepAfterReaders` OFF: run before the tick's own step (`flushDeadResponderFramesNow('end')`, the main
+     * tick's end and `runFrozenTick`), or at once when the site is past it (a rock span). ON: run at the top of the next
+     * advance, before its readers (`'top'`). See the key's doc.
+     */
+    let pendingDeadResponderFrames = null;
+    /** ⛓ fidelity DEADFRAME D2: every flushed queue, `{t, level, why, frames, changed}` (`changed`: the frames on which a responder's open or alpha moved). OFF: empty. */
+    const deadResponderFrames = [];
+    /** ⛓ fidelity DEADFRAME D2: every FallRock arm an enemy made, `{t, level, ids}`. OFF: empty. */
+    const enemyRockPresses = [];
+    const queueDeadResponderFramesNow = (n, why, solidsAt = null) => {
+        if (!CONTACT_FIDELITY.deadFrameResponderStep || noclip || n <= 0) return;
+        const w = worldFor(level);
+        if ((w.activators ?? []).length === 0 && (w.pressers ?? []).length === 0) return;
+        if (pendingDeadResponderFrames !== null) {
+            throw new Error(`levelRun: tick ${ticksCompleted} queues ${why}'s ${n} dead frames over ${pendingDeadResponderFrames.why}'s `
+                + `still pending (level ${pendingDeadResponderFrames.level}) — two dead spans in one tick (deadFrameResponderStep).`);
+        }
+        const solids = movingSolidsNow();
+        pendingDeadResponderFrames = { level, state: activatorStateFor(level), world: w, box: playerBoxAt(state.x, state.y),
+            frames: Array.from({ length: n }, (_, i) => (solidsAt ? [...solids, ...solidsAt(i)] : solids)),
+            enemies: responderEnemiesNow(), why };
+    };
+    /**
+     * ⛓ fidelity DEADFRAME2 D2 (`CONTACT_FIDELITY.freezeFramesStepResponders`, OFF never written): a seal piece's
+     * ceremony (`stepSealPieceNow`: 150 of phase A and 181 of `SealController`, all dead) queued for the responders on
+     * `deadFrameResponderStep`'s queue and flushed by its flushes — the same record, built here so that key's own gate is
+     * not read. Needs neither key ON; see the key's doc.
+     */
+    const queueFreezeResponderFramesNow = (n, why) => {
+        if (!CONTACT_FIDELITY.freezeFramesStepResponders || noclip || n <= 0) return;
+        const w = worldFor(level);
+        if ((w.activators ?? []).length === 0 && (w.pressers ?? []).length === 0) return;
+        if (pendingDeadResponderFrames !== null) {
+            throw new Error(`levelRun: tick ${ticksCompleted} queues ${why}'s ${n} dead frames over ${pendingDeadResponderFrames.why}'s `
+                + `still pending (level ${pendingDeadResponderFrames.level}) — two dead spans in one tick (freezeFramesStepResponders).`);
+        }
+        const solids = movingSolidsNow();
+        pendingDeadResponderFrames = { level, state: activatorStateFor(level), world: w, box: playerBoxAt(state.x, state.y),
+            frames: Array.from({ length: n }, () => solids), enemies: responderEnemiesNow(), why };
+    };
+    const flushDeadResponderFramesNow = (at) => {
+        const p = pendingDeadResponderFrames;
+        if (p === null || (at === 'end' && CONTACT_FIDELITY.responderStepAfterReaders)) return;
+        pendingDeadResponderFrames = null;
+        // A queue whose world a level change or a rebuild tore down: that world runs no later frame.
+        if (p.level !== level || activatorStateFor(level) !== p.state) return;
+        const look = () => [...p.state.byId.values()].map((r) => `${r.open ? 1 : 0}:${r.alpha}`).join();
+        let changed = 0;
+        for (const movingSolids of p.frames) {
+            const before = look();
+            applyLockEvents(stepActivators(p.state, p.world, p.box, { inventory, keys, movingSolids, enemies: p.enemies }));
+            if (look() !== before) changed += 1;
+        }
+        deadResponderFrames.push({ t: ticksCompleted, level, why: p.why, frames: p.frames.length, changed });
+    };
+    /**
+     * ⛓ fidelity DEADFRAME2 D2 (`CONTACT_FIDELITY.pulserDeadFrameUpdate`, OFF never written): the dead frames a site
+     * collapses, queued for the Pulsers — `{t, level, state, n, why}`, `t` the advance that queued them. They lie after
+     * that advance's own frame, so a queue made BEFORE this advance's live Pulser step (a seal piece) runs right after
+     * it (`'after'`), and one made after it (a pickup, a span) runs at the next advance, before its live step
+     * (`'before'`). A frozen tick (`runFrozenTick`) steps none (measured: a texted pickup's dialogue ticks run no Pulser
+     * update in the game, `p-health-x`). See the key's doc.
+     */
+    let pendingDeadPulserFrames = [];
+    /** ⛓ fidelity DEADFRAME2 D2: every flushed queue, `{t, level, why, frames, hits, changed}`. OFF: empty. */
+    const deadPulserFrames = [];
+    const queueDeadPulserFramesNow = (n, why) => {
+        if (!CONTACT_FIDELITY.pulserDeadFrameUpdate || noclip || n <= 0) return;
+        const st = pulserStateFor(level);
+        if (st.size === 0) return;
+        pendingDeadPulserFrames.push({ t: ticksCompleted, level, state: st, n, why });
+    };
+    /**
+     * `n` freeze frames of every Pulser of the level (`Pulser.update` carries no `Game.freezeObjects` test:
+     * `Puzzlements/Pulser.as:51-83`). Armed as the live step arms it (the player is frozen, so the press holds). A hit
+     * on the player or an enemy is inert (`Player.hit`'s and `Enemy.hit`'s `!Game.freezeObjects`, `Player.as:1382`,
+     * `Enemies/Enemy.as:147`); one that reaches a fire block is REFUSED by name (the block's glide through the dead
+     * frames is not interleaved per frame, `frozenTickUngated`).
+     */
+    const stepPulsersFrozenNow = (activators, n, why) => {
+        const st = pulserStateFor(level);
+        if (st.size === 0) return null;
+        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
+        const lag = CONTACT_FIDELITY.pulserPublishLag;
+        const order = CONTACT_FIDELITY.responderStepAfterReaders;
+        const read = order ? (activators.responderRead ?? { pressed: new Set(), latched: activators.latched }) : null;
+        const pushState = pushableStateFor(level);
+        let hits = 0;
+        let changed = 0;
+        for (let k = 0; k < n; k += 1) {
+            for (const [id, p] of st) {
+                const pressedNow = pressed.has(p.t);
+                const armed = order ? (read.pressed.has(p.t) || read.latched.get(p.t) === true)
+                    : ((lag ? p.pressedLast === true : pressedNow) || activators.latched.get(p.t) === true);
+                const r = stepPulser(p, armed);
+                const next = lag && !order ? { ...r.state, pressedLast: pressedNow } : r.state;
+                if (next.pulseTimer !== p.pulseTimer || next.radius !== p.radius || next.anim !== p.anim
+                    || next.animTick !== p.animTick) changed += 1;
+                st.set(id, next);
+                if (!r.hit) continue;
+                hits += 1;
+                const blocks = [];
+                for (const [bid, rect] of pushableRects(pushState)) {
+                    if (rect.removed) continue;
+                    const b = pushState.byId.get(bid);
+                    blocks.push({ id: bid, type: 'Solid', as3: b.as3 ?? 'PushableBlockFire', x: rect.rect.x + 8,
+                        y: rect.rect.y + 8, originX: 8, originY: 8, w: 16, h: 16 });
+                }
+                const reach = pulseReaches(r.state, blocks).filter((x) => x.arm === 'pushable');
+                if (reach.length > 0) {
+                    throw new Error(`levelRun: ${id}'s pulse reaches ${reach.map((x) => x.id).join(', ')} on a freeze frame `
+                        + `(${why}) at tick ${ticksCompleted} in level ${level}. The block's glide through the freeze is not `
+                        + 'interleaved per frame with the Pulser (`frozenTickUngated` steps it in its own loop). Refused by '
+                        + 'name (fidelity DEADFRAME2, `pulserDeadFrameUpdate`).');
+                }
+            }
+        }
+        return { hits, changed };
+    };
+    const flushDeadPulserFramesNow = (activators, which) => {
+        if (pendingDeadPulserFrames.length === 0) return;
+        const keep = [];
+        const due = [];
+        for (const q of pendingDeadPulserFrames) (which === 'before' && q.t >= ticksCompleted ? keep : due).push(q);
+        pendingDeadPulserFrames = keep;
+        for (const q of due) {
+            // A queue whose world a level change or a rebuild tore down: that world runs no later frame.
+            if (q.level !== level || pulserStateFor(level) !== q.state) continue;
+            const r = stepPulsersFrozenNow(activators, q.n, q.why);
+            deadPulserFrames.push({ t: ticksCompleted, level, why: q.why, frames: q.n, ...r });
+        }
+    };
+    /**
      * ── ⛓⛓⛓ SWIM T3: THE BUTTON THAT DROPS A ROCK ───────────────────────
      *
      * `Button.activateAll` publishes to every `Activators` sharing its `t`,
@@ -14446,16 +17190,49 @@ export function createLevelRun({
     let pendingButtonFalls = null;
     /** The rocks whose `fall()` frame A is being run — already published. */
     let buttonFallsInFlight = new Set();
-    const armButtonFallRocks = (box) => {
+    const armButtonFallRocks = (box, solids = movingSolidsNow()) => {
         if (pendingButtonFalls !== null) return;
         const rocks = fallRockStateFor(level);
         if (rocks.size === 0) return;
-        const armed = fallRocksArmedBy(world, box, movingSolidsNow())
+        const armed = fallRocksArmedBy(world, box, solids)
             .filter((r) => rocks.has(r.id) && !rocks.get(r.id).landed && !rocks.get(r.id).active
                 && !buttonFallsInFlight.has(r.id));
         if (armed.length > 0) pendingButtonFalls = armed.map((r) => r.id);
     };
-    const resolveButtonFalls = (ids) => {
+    /**
+     * ⛓ fidelity DEADFRAME D2 (`CONTACT_FIDELITY.enemyPressesFallRockButton`, OFF never called): a Spinner or a WallFlyer
+     * on a FallRock's Button. They update before the Button, so the press is read where THIS tick moved them and frame
+     * A is this tick (the player's press is armed at a tick's end and read the next). Asked after the readers stepped.
+     */
+    const ENEMY_PRESS_NO_BOX = Object.freeze({ x: -1e9, y: -1e9, w: 0, h: 0, right: -1e9, bottom: -1e9 });
+    const armButtonFallRocksByEnemiesNow = () => {
+        if (pendingButtonFalls !== null || fallRockStateFor(level).size === 0) return;
+        const enemies = [...(spinnerRectsNow() ?? []).map((r) => ({ id: r.id, rect: r.rect })),
+            ...wallFlyerBodiesNow().map((b, i) => ({ id: `wallflyer#${i}`, rect: wallFlyerRect(b) }))];
+        if (enemies.length === 0) return;
+        armButtonFallRocks(ENEMY_PRESS_NO_BOX, enemies);
+        if (pendingButtonFalls !== null) enemyRockPresses.push({ t: ticksCompleted, level, ids: [...pendingButtonFalls] });
+    };
+    /** ⛓ fidelity DEADFRAME2 D2: every FallRock arm a block made in its own frame, `{t, level, ids}`. OFF: empty. */
+    const blockRockPresses = [];
+    /**
+     * ⛓ fidelity DEADFRAME2 D2 (`CONTACT_FIDELITY.blockPressesFallRockButtonSameFrame`, OFF never called): a block on a
+     * FallRock's Button. A `PushableBlock*` updates before the Button (`stepPushables` runs with the readers, above the
+     * responders), so the Button sees the block where THIS frame moved it and `fall()` raises the freeze in that frame:
+     * frame A is this tick. Asked after the blocks stepped, beside the enemy arm. The player's press keeps its tick-end
+     * read (the Player updates after the Button).
+     */
+    const armButtonFallRocksByBlocksNow = () => {
+        if (pendingButtonFalls !== null || fallRockStateFor(level).size === 0) return;
+        const st = pushableStateFor(level);
+        if (st.byId.size === 0) return;
+        const blocks = [];
+        for (const [id, r] of pushableRects(st)) if (!r.removed) blocks.push({ id, rect: r.rect });
+        if (blocks.length === 0) return;
+        armButtonFallRocks(ENEMY_PRESS_NO_BOX, blocks);
+        if (pendingButtonFalls !== null) blockRockPresses.push({ t: ticksCompleted, level, ids: [...pendingButtonFalls] });
+    };
+    const resolveButtonFalls = (ids, { nested = false } = {}) => {
         const rocks = fallRockStateFor(level);
         const groups = new Set(ids.map((id) => rocks.get(id).t));
         const pulsing = [...pulserStateFor(level)].filter(([, p]) => groups.has(p.t));
@@ -14466,7 +17243,7 @@ export function createLevelRun({
                 + ' whose phase the freeze advances. The button arm models the rock and '
                 + 'the clock only; refused rather than approximated.');
         }
-        const dropped = dropRocksTogether(ids.map((id) => [id, rocks.get(id)]));
+        const dropped = dropRocksTogether(ids.map((id) => [id, rocks.get(id)]), { nested });
         for (const d of dropped.dropped) {
             rocks.set(d.id, d.state);
             if (!d.write) continue;
@@ -14481,7 +17258,93 @@ export function createLevelRun({
                 + 'pairs them (L29, L74), so a snap here is a stance nobody derived. '
                 + 'Move the stance.');
         }
+        return dropped;
     };
+    /**
+     * ⛓⛓ fidelity NESTEDFREEZE D2 (`CONTACT_FIDELITY.nestedRockCeremony`, ON only) — A BUTTON'S FRAME A THAT IS ALSO A
+     * PICKUP'S T. `Button.update` presses from the post-(A−1) box (`Puzzlements/Button.as:27-39`) and every pickup's
+     * collide tests that same box on frame A (`Pickups/Pickup.as:63-84`, no freeze gate), so a pickup under it is
+     * collected on A and its ceremony runs together with the rock's span (the key's doc). Asked at the top of the
+     * frame-A branch: with a ceremony predicted, the branch does not run — the tick falls through as that ceremony's
+     * contact tick, its own path (and lumps), and `startNestedRockSpanNow` resolves the rocks at the detection. The ids
+     * are held in flight so no activator step re-arms them before then. OFF (or no ceremony): false, nothing touched.
+     *
+     * @param {Array<string>} ids the rocks frame A drops (`pendingButtonFalls`)
+     * @returns {boolean} true when the branch is replaced by the union
+     */
+    function nestedRockCeremonyAtFrameANow(ids) {
+        if (!CONTACT_FIDELITY.nestedRockCeremony || noclip || ceremony !== null) return false;
+        const start = predictPickupCeremonyStart();
+        if (start === null) return false;
+        nestedRockFall = { t: ticksCompleted, level, ids, start };
+        pendingButtonFalls = null;
+        buttonFallsInFlight = new Set(ids);
+        return true;
+    }
+    /** ⛓ fidelity NESTEDFREEZE D2: the frame-A rocks awaiting their ceremony's detection (`{t, level, ids, start}`). */
+    let nestedRockFall = null;
+    /** ⛓ fidelity PLAINSPAN D2: the apitems the run took itself, `{id, level, tag, t, why, banked}` (OFF: empty). */
+    const plainFreezeTakes = [];
+    /** ⛓ fidelity PLAINSPAN D2: `"<visit>:<level>:<id>"` of every apitem this key took (a `tag -1` one banks nothing). */
+    const plainFreezeTaken = new Set();
+    /**
+     * ⛓⛓ fidelity PLAINSPAN D2 (`CONTACT_FIDELITY.plainPickupInFreeze`; OFF never called past its first line) — EVERY
+     * PLAIN PICKUP UNDER THE BOX THE GAME TESTS ON A FREEZE'S FRAME. `Pickup.update`'s collide has no freeze gate and an
+     * `APItem`'s `pick_up()` is `removeSelf()` (`Pickups/Pickup.as:63-84,120-123`), whose `removed()` writes the slot
+     * and the check report (`APItem.as:127-133`) — for every apitem under the box, on that frame (the key's doc). Banked
+     * as `takeApItem` banks a told take (`apItemFlags`, `pendingEarnedClears`), with `t` = the tick's end, the tick a
+     * solver report of this same tick carries; an apitem already banked (told or taken here) is skipped, so a later
+     * report is `takeApItem`'s own no-op. Every take is listed in `plainFreezeTakes` with the site (`why`).
+     *
+     * @param {{x:number, y:number, right:number, bottom:number}} box the player box the game's apitems test
+     * @param {string} why the frame (`frame A`, `the pull`, `a ceremony's T`, `the wand's snap`, `the deferred step`)
+     */
+    function takePlainPickupsInFreezeNow(box, why) {
+        if (!CONTACT_FIDELITY.plainPickupInFreeze || noclip) return;
+        for (const a of world.apItems ?? []) {
+            const visitKey = `${transitions.length}:${level}:${a.id}`;
+            if (plainFreezeTaken.has(visitKey)) continue;
+            if (a.tag >= 0 && apItemFlags.has(`${level}:${a.tag}`)) continue;
+            if (!rectsOverlap(box, a.rect)) continue;
+            plainFreezeTaken.add(visitKey);
+            const t = ticksCompleted + 1;
+            if (a.tag >= 0) {
+                apItemFlags.set(`${level}:${a.tag}`, { id: a.id, level, tag: a.tag, t });
+                if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
+                pendingEarnedClears.get(level).add(a.tag);
+            }
+            plainFreezeTakes.push({ id: a.id, level, tag: a.tag, t, why, banked: a.tag >= 0 });
+        }
+    }
+    /**
+     * ⛓⛓ fidelity NESTEDFREEZE D2 (ON only) — THE ROCKS OF A UNION, AT ITS CEREMONY'S DETECTION (below the runtime and
+     * placed starts, so the ceremony has spent its phase A and run its lumps). The rocks are stepped ALONE
+     * (`resolveButtonFalls`' refusals, then `dropRocksTogether`'s `nested`): their landing must fall inside phase A's
+     * dead frames (on L29 it is span frame 81 of 172), or the Solid would appear on an observed frame — refused by name.
+     * A detection that started no ceremony, or another one, is refused: the prediction at frame A is the premise. The
+     * union is read off `rockFalls` (`nestedIn`, `spanFrames`, `landedAt`, `deadFrames: 0`).
+     */
+    function startNestedRockSpanNow() {
+        if (nestedRockFall === null) return;
+        const nf = nestedRockFall;
+        nestedRockFall = null;
+        const started = ceremonyStarts.at(-1);
+        if (ceremony === null || nf.t !== ticksCompleted || nf.level !== level || !started
+            || started.t !== ticksCompleted || started.tag !== nf.start.tag) {
+            throw new Error(`levelRun: a button's frame A at tick ${nf.t} in level ${nf.level} predicted a `
+                + `${nf.start.tag} ceremony nested in [${nf.ids.join(', ')}]'s span, and tick ${ticksCompleted}'s `
+                + `detection ${ceremony === null ? 'started none' : `started ${started?.tag} at t${started?.t}`}. `
+                + 'Refused by name (fidelity NESTEDFREEZE).');
+        }
+        buttonFallsInFlight = new Set();
+        const dropped = resolveButtonFalls(nf.ids, { nested: started.tag });
+        if (dropped.landedAt === null || dropped.landedAt >= CEREMONY_DEAD_FRAMES.pickup) {
+            throw new Error(`levelRun: [${nf.ids.join(', ')}] nested in a ${started.tag} ceremony at tick `
+                + `${ticksCompleted} in level ${level} land on span frame ${dropped.landedAt}, outside phase A's `
+                + `${CEREMONY_DEAD_FRAMES.pickup - 1} dead frames: the Solid would appear on an observed frame. Not `
+                + 'modelled; refused by name (fidelity NESTEDFREEZE).');
+        }
+    }
 
     /**
      * Fold this tick's touch-responder events into the window state. The
@@ -14625,6 +17488,22 @@ export function createLevelRun({
                         value: w.value, which: w.which, t: ticksCompleted,
                         ...(unread ? { unread: true } : {}),
                     });
+                    // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): a TRUE write puts the slot back ON — the game's
+                    // readout drops it (measured, `btn-brx0-then-brx1`), so it leaves every cleared ledger.
+                    if (w.value === true && CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                        for (const r of roomWrites) {
+                            if (r.value === false && r.level === at && r.tag === w.tag && !r.restoredBy) r.restoredBy = ev.id;
+                        }
+                        pendingEarnedClears.get(at)?.delete(w.tag);
+                        const list = clearedByLevel.get(at);
+                        if (list && list.includes(w.tag)) {
+                            list.splice(list.indexOf(w.tag), 1);
+                            if (at !== level) { worlds.delete(at); activatorStates.delete(at); }
+                        }
+                        const u = unreadRoomWrites.findIndex((x) => x.level === at && x.tag === w.tag);
+                        if (u >= 0) unreadRoomWrites.splice(u, 1);
+                        continue;
+                    }
                     if (w.value !== false) continue;
                     if (unread) {
                         if (!unreadRoomWrites.some((u) => u.level === at && u.tag === w.tag)) {
@@ -14708,9 +17587,13 @@ export function createLevelRun({
      * covers 23..57, i.e. the pickup saw observation 23 and the advance that
      * would have produced 24 became phase B's first frame instead.
      */
-    function pickupUnderfoot() {
+    // ⛓ fidelity CEREMONY126 D1: `onTouch(p, box)` replaces the overlap test (default null: today's, byte-identical)
+    // — `freezeForecastNow` asks the same eligible pickups (the same skips) for their gap.
+    // ⛓ fidelity CEREMONYEXACT D1: `at` (`{x, y}`, default null = the run's own position, byte-identical) tests a
+    // position a forecast stepped to (`ceremonyStepNow`).
+    function pickupUnderfoot(onTouch = null, at = null) {
         if (!world.pickups) return null;
-        const box = playerBoxAt(state.x, state.y);
+        const box = at === null ? playerBoxAt(state.x, state.y) : playerBoxAt(at.x, at.y);
         for (const p of world.pickups) {
             if (collectedPickups.has(pickupKey(level, p))) continue;
             // ⛔⛔⛓ R5 SLICE 23: THE WAND'S GATE WRAPS THE CONTACT TEST, NOT
@@ -14753,9 +17636,172 @@ export function createLevelRun({
             // never collected from, and it would stop skipping the moment
             // anything reset the set.
             if (p.tag === 'seed' && cutscene[2]) continue;
+            if (onTouch !== null) { onTouch(p, box); continue; }
             if (rectsOverlap(box, p.rect)) return p;
         }
         return null;
+    }
+
+    /**
+     * ⛓⛓ fidelity PICKUPFREEZE D2 (`CONTACT_FIDELITY.pickupTickFreeze`) — WILL A PICKUP CEREMONY START THIS TICK?
+     *
+     * The detection below the families, asked above them as a pure read and in its own order: the runtime seed, the
+     * Witch's DarkSword, the BobBoss's Fire, then a placed pickup (`pickupUnderfoot`). `textless` is the ceremony's
+     * `text === ''` (`Pickup.pick_up`'s `!myText` arm lowers the freeze on frame F+150, before the families update).
+     * Every slot that asks is recorded; `assertPickupFreezeAheadHeld` re-checks the answer at the detection, and
+     * `runFrozenTick` refuses a predicted start that another freeze pre-empts. OFF: null, nothing recorded.
+     *
+     * @param {string} slot the family asking (for the refusal's text)
+     * @returns {null|{tag: string, textless: boolean}}
+     */
+    function pickupFreezeAheadNow(slot) {
+        if (!CONTACT_FIDELITY.pickupTickFreeze || noclip) return null;
+        const start = predictPickupCeremonyStart();
+        const prev = pickupFreezeAhead !== null && pickupFreezeAhead.t === ticksCompleted
+            && pickupFreezeAhead.level === level ? pickupFreezeAhead : null;
+        if (prev !== null && JSON.stringify(prev.start) !== JSON.stringify(start)) {
+            throw new Error(`levelRun: the pickup-freeze prediction moved inside tick ${ticksCompleted} in level `
+                + `${level}: ${prev.slots.join(', ')} read ${JSON.stringify(prev.start)}, ${slot} reads `
+                + `${JSON.stringify(start)} (the player's box moved between the two slots). Refused by name `
+                + '(fidelity PICKUPFREEZE).');
+        }
+        pickupFreezeAhead = prev ?? { t: ticksCompleted, level, start, slots: [] };
+        pickupFreezeAhead.slots.push(slot);
+        return start;
+    }
+    /** ⛓ fidelity CEREMONYTOWER D2: the tower slot's prediction for this tick (`{t, level, holds}`); null OFF. */
+    let ceremonyHoldAhead = null;
+    function predictPickupCeremonyStart() {
+        if (ceremony !== null) return null;
+        if (runtimeSeedUnderfoot()) return { tag: 'seed', textless: false };
+        if (witchSword && witchSword.level === level && witchSword.added && !witchSword.collected && !state.fall) {
+            const pb = playerBoxAt(state.x, state.y);
+            const sb = darkSwordBox(witchSword);
+            if (pb.right > sb.x && pb.x < sb.right && pb.bottom > sb.y && pb.y < sb.bottom) {
+                return { tag: 'darksword', textless: false };
+            }
+        }
+        if (bobFireUnderfoot()) return { tag: 'fire', textless: false };
+        const hit = pickupUnderfoot();
+        if (hit) return { tag: hit.tag ?? 'pickup', textless: ceremonyFor(hit).text === '' };
+        return null;
+    }
+    /** ⛓ fidelity PICKUPFREEZE D2: the slot answer — a turret freezes on T always, a lump-less family only if texted. */
+    function pickupFreezesFamilyNow(slot, { lump }) {
+        const start = pickupFreezeAheadNow(slot);
+        return start !== null && (lump || !start.textless);
+    }
+    /**
+     * ⛓⛓ fidelity CEREMONYTOWER D2 (`CONTACT_FIDELITY.freezeEdgeFrames`, ON only) — DOES A TEXTED CEREMONY HOLD THROUGH
+     * THIS TICK? On such a tick the ceremony branch returns through `runFrozenTick(…, 'a pickup ceremony')`, whose frozen
+     * tower step is the frame's one update (`Pickup.update` re-raises the flag before the tower every frame,
+     * `Pickups/Pickup.as:57-60,95`). Read off a CLONE of the ceremony's dialogue with the tick's own talk-key release
+     * (`stepDialogue`, the branch's step; `prevHeld` is not written between the slot and the branch on any path that
+     * reaches it). `assertCeremonyHoldAheadHeld` re-checks the answer at the branch. OFF: false, nothing recorded.
+     *
+     * @param {Set<string>} keysHeld the tick's held keys
+     * @returns {boolean}
+     */
+    function ceremonyHoldsThroughNow(keysHeld) {
+        if (!CONTACT_FIDELITY.freezeEdgeFrames || noclip || ceremony === null || !ceremony.dialogue) return false;
+        const c = structuredClone(ceremony.dialogue);
+        stepDialogue(c, releasedThisTick(keysHeld, TALK_KEY));
+        ceremonyHoldAhead = { t: ticksCompleted, level, holds: !c.done };
+        return !c.done;
+    }
+    /** ⛓ fidelity CEREMONYTOWER D2: the branch's answer against the slot's prediction; the record is spent. */
+    function assertCeremonyHoldAheadHeld(finishing) {
+        const rec = ceremonyHoldAhead;
+        if (rec === null || rec.t !== ticksCompleted || rec.level !== level) return;
+        ceremonyHoldAhead = null;
+        if (rec.holds === !finishing) return;
+        throw new Error(`levelRun: the beam tower's slot read tick ${ticksCompleted} in level ${level} as a ceremony `
+            + `frame that ${rec.holds ? 'holds through' : 'finishes'}, and the ceremony then `
+            + `${finishing ? 'finished' : 'held'}. Refused by name rather than stepped on a guess (fidelity CEREMONYTOWER).`);
+    }
+    /**
+     * ⛓ fidelity PICKUPFREEZE D2: the detection's answer against the slots' prediction. A slot that stepped its family
+     * frozen for a start that did not happen (or unfrozen for one that did) is refused by name; the record is spent.
+     */
+    function assertPickupFreezeAheadHeld() {
+        const rec = pickupFreezeAhead;
+        if (rec === null || rec.t !== ticksCompleted || rec.level !== level) return;
+        pickupFreezeAhead = null;
+        const last = ceremonyStarts.length > 0 ? ceremonyStarts[ceremonyStarts.length - 1] : null;
+        const started = last !== null && last.t === ticksCompleted && last.level === level && ceremony !== null;
+        const textless = started ? ceremony.dialogue === null : null;
+        const agree = rec.start === null ? !started
+            : started && rec.start.tag === (last.tag ?? 'pickup') && rec.start.textless === textless;
+        if (agree) return;
+        throw new Error(`levelRun: ${rec.slots.join(', ')} stepped tick ${ticksCompleted} in level ${level} for `
+            + `${rec.start === null ? 'no pickup ceremony' : `a ${rec.start.tag} ceremony`}, and the detection then `
+            + `${started ? `started a ${last.tag} ceremony (${textless ? 'text-less' : 'texted'})` : 'started none'}. `
+            + 'The families that update after a pickup read the freeze its first frame raises; refused by name rather '
+            + 'than stepped on a guess (fidelity PICKUPFREEZE).');
+    }
+
+    /**
+     * ⛓⛓ fidelity DIALOGUEFREEZE D2 (`CONTACT_FIDELITY.dialogueFrameFreeze`) — IS THIS TICK A DIALOGUE FRAME THAT
+     * FREEZES THE FAMILIES AFTER THE NPC?
+     *
+     * `NPC.talk()` (`NPCs/NPC.as:185-239`) raises `Game.freezeObjects` inside `if (talking)` and, on the frame the pages
+     * run out or the player is out of the circle, lowers it again through the `talking` setter (`:207-214`, `:230-236`,
+     * `:253-255`) before any family added ahead of the NPC updates. So the families are frozen on a frame iff an NPC was
+     * ALREADY talking at its `talk()` and does not close on it; the start frame (`startTalking()`, `:240-248`) is not
+     * one. Asked as a pure read of the two arms (`stepTalkersNow`, then `stepWatchersNow`, the same gates), the close
+     * read off a CLONE of the dialogue (`stepNpcDialogue`, the arms' own step). Every slot that asks is recorded;
+     * `assertDialogueFreezeAheadHeld` re-checks the answer at the arms, and `runFrozenTick` refuses a predicted dialogue
+     * frame that another freeze pre-empts. OFF: false, nothing recorded.
+     *
+     * @param {string} slot the family asking (for the refusal's text)
+     * @returns {boolean}
+     */
+    function dialogueFreezeAheadNow(slot) {
+        if (!CONTACT_FIDELITY.dialogueFrameFreeze || noclip) return false;
+        const frozen = predictDialogueFrameFrozen();
+        const prev = dialogueFreezeAhead !== null && dialogueFreezeAhead.t === ticksCompleted
+            && dialogueFreezeAhead.level === level ? dialogueFreezeAhead : null;
+        if (prev !== null && prev.frozen !== frozen) {
+            throw new Error(`levelRun: the dialogue-freeze prediction moved inside tick ${ticksCompleted} in level `
+                + `${level}: ${prev.slots.join(', ')} read ${prev.frozen}, ${slot} reads ${frozen} (the player moved `
+                + 'between the two slots, across a talk circle). Refused by name (fidelity DIALOGUEFREEZE).');
+        }
+        dialogueFreezeAhead = prev ?? { t: ticksCompleted, level, frozen, slots: [] };
+        dialogueFreezeAhead.slots.push(slot);
+        return frozen;
+    }
+    function predictDialogueFrameFrozen() {
+        const released = dialogueHeldNow !== null && releasedThisTick(dialogueHeldNow, TALK_KEY);
+        const player = { x: state.x, y: state.y };
+        const staysOpen = (d, inRange) => {
+            const c = structuredClone(d);
+            stepNpcDialogue(c, released, inRange);
+            return !c.done;
+        };
+        for (const w of talkerStateFor(level).values()) {
+            if (w.cleared || !w.text || !w.talking) continue;
+            return staysOpen(w.dialogue, inTalkRange({ x: w.ex, y: w.ey }, player, talkRangeOf(w.tag)));
+        }
+        for (const w of watcherStateFor(level).values()) {
+            if (w.cleared || w.persistTag < 0 || !w.text || !w.talking) continue;
+            if (staysOpen(w.dialogue, inTalkRange({ x: w.ex, y: w.ey }, player))) return true;
+        }
+        return false;
+    }
+    /**
+     * ⛓ fidelity DIALOGUEFREEZE D2: the arms' answer against the slots' prediction (`frozen`: the talker or watcher arm
+     * froze this tick). A slot that stepped its family frozen for a frame that then did not freeze (or unfrozen for one
+     * that did) is refused by name; the record is spent.
+     */
+    function assertDialogueFreezeAheadHeld(frozen) {
+        const rec = dialogueFreezeAhead;
+        if (rec === null || rec.t !== ticksCompleted || rec.level !== level) return;
+        dialogueFreezeAhead = null;
+        if (rec.frozen === frozen) return;
+        throw new Error(`levelRun: ${rec.slots.join(', ')} stepped tick ${ticksCompleted} in level ${level} `
+            + `${rec.frozen ? 'frozen for' : 'unfrozen, predicting no'} dialogue frame, and the talker/watcher arms then `
+            + `${frozen ? 'froze' : 'did not freeze'} it. The families that update after a texted NPC read the freeze its `
+            + '`talk()` raises; refused by name rather than stepped on a guess (fidelity DIALOGUEFREEZE).');
     }
 
     /**
@@ -14778,8 +17824,37 @@ export function createLevelRun({
      *
      * @param {object} activators the level's activator state, as of tick top
      * @param {string} what       what raised the freeze, for the messages
+     * @param {{chasers?: boolean}} [opts] ⛓ fidelity FROZENTICK D2: `chasers` — the caller's freeze is up when the
+     *   chasers update (its raiser updates before them), so `frozenTickUngated` ON runs their frozen update here.
      */
-    const runFrozenTick = (activators, what) => {
+    const runFrozenTick = (activators, what, { chasers = false } = {}) => {
+        // ⛓ fidelity NESTEDFREEZE D2 (ON only): a frame-A fall-through that froze before its ceremony's detection.
+        if (nestedRockFall !== null) {
+            throw new Error(`levelRun: a button's frame A at tick ${nestedRockFall.t} in level ${level} fell through for a `
+                + `${nestedRockFall.start.tag} ceremony, and the tick froze first for ${what}. Refused by name `
+                + '(fidelity NESTEDFREEZE).');
+        }
+        // ⛓ fidelity TURRETSUIT D2 (ON only): a freeze that starts AFTER a turret's contact was answered in its slot.
+        if (turretSlotContact !== null && turretSlotContact.t === ticksCompleted + 1) {
+            throw new Error(`levelRun: ${turretSlotContact.id}'s contact was answered in its own slot at tick `
+                + `${turretSlotContact.t} in level ${level}, and the same tick then froze (${what}). A pickup's or a `
+                + 'dialogue\'s update runs BEFORE the turret\'s in the game (`Game.loadlevel` adds them after it, and '
+                + '`addUpdate` prepends), so `Player.hit`\'s `!Game.freezeObjects` would have refused it; that order is '
+                + 'not transcribed. Refused by name (fidelity TURRETSUIT).');
+        }
+        // ⛓ fidelity PICKUPFREEZE D2 (ON only): a predicted pickup start that another freeze pre-empted.
+        if (pickupFreezeAhead !== null && pickupFreezeAhead.t === ticksCompleted && pickupFreezeAhead.start !== null) {
+            throw new Error(`levelRun: ${pickupFreezeAhead.slots.join(', ')} stepped tick ${ticksCompleted} in level `
+                + `${level} frozen for a ${pickupFreezeAhead.start.tag} ceremony, and the tick froze first for ${what}. `
+                + 'Refused by name (fidelity PICKUPFREEZE).');
+        }
+        // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): a predicted dialogue frame that another freeze pre-empted.
+        if (dialogueFreezeAhead !== null && dialogueFreezeAhead.t === ticksCompleted && dialogueFreezeAhead.level === level
+            && dialogueFreezeAhead.frozen) {
+            throw new Error(`levelRun: ${dialogueFreezeAhead.slots.join(', ')} stepped tick ${ticksCompleted} in level `
+                + `${level} frozen for a dialogue frame, and the tick froze first for ${what}. `
+                + 'Refused by name (fidelity DIALOGUEFREEZE).');
+        }
         // ⚠ A FROZEN TICK IS NOT A RENDERED FRAME AS FAR AS THIS MODEL IS
         // CONCERNED, and a bridge does not know that. `Tile.render` keeps
         // running, so the game would open one EARLIER than the tick count
@@ -14810,6 +17885,9 @@ export function createLevelRun({
         }
         // ⛓ fidelity BEAMTOWER D1: a tower's own update returns on the freeze, its graphic still updates.
         if (!noclip && beamTowersStepped()) stepBeamTowersNow({ frozen: true });
+        // ⛓ fidelity FROZENTICK D2 (ON only): and the chasers' frozen update — `hitUpdate`, the fade, the terrain
+        // switch, the pit descent, the Jellyfish's and the Puncher's chase — before the player's lines below.
+        if (chasers && CONTACT_FIDELITY.frozenTickUngated && !noclip) stepChasersFrozenNow();
         // ⛓ SLOTS: `Game.update`'s tail runs on a frozen frame too.
         flushPendingRemoved();
         syncSlotsAtTail();
@@ -14826,9 +17904,15 @@ export function createLevelRun({
         // slices.
         // ⛓ fidelity BEAMTOWER D1: a tower's own update returns on the freeze, its graphic still updates.
         if (!noclip) {
-            applyLockEvents(stepActivators(activators, world,
-                playerBoxAt(state.x, state.y),
-                { inventory, keys, movingSolids: movingSolidsNow() }));
+            // ⛓ RESPONDERORDER (ON only): deferred to the next tick's top, after its readers.
+            if (CONTACT_FIDELITY.responderStepAfterReaders) deferResponderStep(activators, world);
+            else {
+                // ⛓ fidelity DEADFRAME D2 (ON only): this tick's dead frames (a texted pickup's phase A), before its step.
+                if (pendingDeadResponderFrames !== null) flushDeadResponderFramesNow('end');
+                applyLockEvents(stepActivators(activators, world,
+                    playerBoxAt(state.x, state.y),
+                    { inventory, keys, movingSolids: movingSolidsNow() }));
+            }
             // ⛓ SWIM T3: a Button keeps updating through a freeze, so a press
             // here WOULD drop a rock — inside a span already frozen, which the
             // button arm does not nest. Refused by name.
@@ -14847,7 +17931,7 @@ export function createLevelRun({
         // frozen frame, which is what can bring an enemy on screen during a
         // ceremony. The same argument as `freezeStep` above, one frame higher
         // up.
-        stepCameraNow(state, world.world);
+        stepCameraNow(state, world.world, viewTimeAfterTick());
         // ⛓ fidelity IGNEOUS D2: and `render()` runs on a frozen frame — the tiles keep counting (OFF: returns at once).
         if (!noclip) renderIgneousNow();
         /**
@@ -15505,6 +18589,7 @@ export function createLevelRun({
             if (r.event === 'ceremony') {
                 const frames = sealControllerTicks();
                 spendFrozen(frames, `door-ceremony ${d.id}`);
+                queueDeadPulserFramesNow(frames, `door-ceremony ${d.id}`); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                 frozen = true;
                 doorCeremonies.push({
                     t: ticksCompleted, level, id: d.id, frames,
@@ -15675,9 +18760,11 @@ export function createLevelRun({
                     const d = stepPlayerDamage(damage);
                     damage = d.state;
                     if (damage.directionFace >= 0) state = { ...state, direction: damage.directionFace };
-                    stepCameraNow(state, world.world);
+                    // ⛓ SHAKEEXACT: frame `frames` of the span, before `spendFrozen` pays it.
+                    stepCameraNow(state, world.world, viewTimeInSpan(frames));
                 }
                 spendFrozen(frames, 'moonrock');
+                queueDeadPulserFramesNow(frames, 'moonrock'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                 // The swing's animation ran out inside the span: `slashEnd`.
                 if (slashEndsAt !== null) {
                     slashEndsAt = null;
@@ -15712,7 +18799,7 @@ export function createLevelRun({
                 }
                 state = freed;
                 damage = stepPlayerDamage(damage).state;
-                stepCameraNow(state, world.world);
+                stepCameraNow(state, world.world, viewTimeInSpan(frames));
                 moonrockEvents.push({ t: ticksCompleted, level, id, what: 'released',
                     deadFrames: frames });
             },
@@ -15751,6 +18838,49 @@ export function createLevelRun({
         }));
     };
     const openActivatorsNow = () => noclip ? null : openActivatorIds(activatorStateFor(level));
+    /** ⛓ G8 (⚖ fidelity-13, 2026-10-25): `get activatorsNow`'s body — copies only; read under `reading`. */
+    const activatorsNowRead = () => {
+        if (noclip) return null;
+        const st = activatorStateFor(level);
+        const box = playerBoxAt(state.x, state.y);
+        const moving = movingSolidsNow();
+        return {
+            responders: world.activators.filter((a) => st.byId.has(a.id)).map((a) => {
+                const s = st.byId.get(a.id);
+                return { id: a.id, tag: a.tag, alpha: s.alpha, open: s.open, held: s.held, touched: s.touched };
+            }),
+            pressers: (world.pressers ?? []).map((p) => {
+                const id = `${p.tag}@${p.x},${p.y}`;
+                const now = presserDown(p, box, moving);
+                return { id, tag: p.tag,
+                    down: p.tag === 'buttonroom' ? (now || st.latched.get(p.t) === true || st.roomWritten.has(id)) : now };
+            }),
+        };
+    };
+    /**
+     * ⛓ G9b (⚖ fidelity-14, 2026-10-26): `get machinesNow`'s body — the pulsers' and beam towers' stepped picture state,
+     * scalars only, read under `reading` (both `…StateFor` build lazily through `keptUnlessReading`, so a read stores nothing).
+     */
+    const machinesNowRead = () => {
+        if (noclip) return null;
+        return {
+            pulsers: [...pulserStateFor(level).values()].map((p) => ({ id: p.id, x: p.x, y: p.y, t: p.t, activate: p.activate,
+                radius: p.radius, pulseTimer: p.pulseTimer, anim: p.anim, animTick: p.animTick })),
+            beamTowers: [...beamTowerStateFor(level).values()].map((t) => ({ id: t.id, cx: t.cx, y: t.y, direction: t.direction,
+                anim: t.anim, index: t.index, frame: t.frame, animKnown: t.animKnown, yKnown: t.yKnown })),
+        };
+    };
+    /**
+     * ⛓ G11 (⚖ fidelity-15, 2026-10-27): `get owlProjectilesNow`'s body — the Owl's rocks and grenades the RENDER sees
+     * (the drained + filtered lists, never the pending ones: FlashPunk adds a queued entity at the next frame's
+     * `updateLists()`), scalars only. Reads the two closure lets and calls no builder, so a read stores nothing.
+     */
+    const owlProjectilesNowRead = () => ({
+        rocks: owlRocks.map((r) => ({ id: r.id, x: r.x, y: r.y, goto: r.goto, scale: r.scale, width: r.width, height: r.height,
+            originX: r.originX, originY: r.originY, landed: r.landed, anim: r.anim, animAge: r.animAge })),
+        grenades: owlGrenades.map((g) => ({ id: g.id, x: g.x, y: g.y, explodeTime: g.explodeTime, anim: g.anim, animAge: g.animAge,
+            exploded: g.exploded })),
+    });
     const openBridgesNow = () => noclip ? null : (openBridgeIdsNow() ?? new Set());
     const pushablesNow = () => noclip ? null : pushableRects(pushableStateFor(level));
     const brokenRocksNow = () => noclip ? null : (brokenRockIdsNow() ?? new Set());
@@ -15790,10 +18920,9 @@ export function createLevelRun({
     const bobArenaNow = () => {
         if (bobArena && bobArena.level === level) return bobArena;
         const rock = (world.fallRocks ?? []).find((r) => r.thirdBoss === true);
-        if (!rock) {
-            bobArena = { level, none: true };
-            return bobArena;
-        }
+        // ⛓ DIGESTREAD D2: a getter's ask (`bobBoss`) reads the arena it would build and keeps none (`player` digests it)
+        const kept = (a) => (readingDepth === 0 ? (bobArena = a) : a);
+        if (!rock) return kept({ level, none: true });
         // ⛓⛓⛓ R3-swim D3: the rock's flag is already false, so the ctor
         // builds it FALLEN (Solid) with `cameraTimer = 0`, and its first live
         // `update()` takes the `cameraTimer == 0` arm at once — see the rock
@@ -15802,7 +18931,7 @@ export function createLevelRun({
         // arrival after a death mid-fight, `levelWorld.arenaRockOf`): the same
         // ctor state, so the same arena.
         const fallen = bobRocksFallen.has(level) || rock.fallenAtBuild === true;
-        bobArena = {
+        return kept({
             level,
             rockId: rock.id,
             persistTag: rock.persistTag,
@@ -15815,8 +18944,7 @@ export function createLevelRun({
             fire: null,
             fireCollected: false,
             faceUp: false,
-        };
-        return bobArena;
+        });
     };
     const bobLedger = (row) => bobBossLedger.push({ t: ticksCompleted, level, ...row });
     /** `new BobBossNPC(72, 72, ...)` -> `NPC`'s `+ Tile/2`: the point the NPC occupies. */
@@ -15863,7 +18991,24 @@ export function createLevelRun({
         if (a.boss) {
             const b = a.boss;
             const solidOpts = normalizeLiveOpts(liveSolidOpts());
+            const billBob = (h) => {
+                const hit = applyPlayerHit({ source: 'bobBoss', id: `${b.id}:${h.arm}`,
+                    force: h.force, damage: h.damage, from: h.from,
+                    // ⛓ fidelity DARKSUITBOSSES D2: `p.hit(this, …)` (`Enemy.as:217`, `BobSoldier.as:169`).
+                    ...(suitInStep ? { retaliate: () => bobBossSuitRetaliation(b) } : {}) });
+                bobLedger({ what: 'player-hit', form: b.form, arm: h.arm, applied: hit.applied });
+                // ⛓⛓⛓ R3-swim D3: a death here is the ordinary hit death
+                // (`pendingDeath`, rebooted at end of tick). The new `Game`
+                // builds the rock fallen and re-adds the boss on its first
+                // live frame (`bobArenaNow`); the respawn is the rock's own
+                // `playerPosition` write, `ARENA.respawn`.
+            };
+            // ⛓ fidelity DARKSUITBOSSES D2 (`CONTACT_FIDELITY.darkSuitBossRetaliation`, ON, with the suit): the bill
+            // lands INSIDE the step, where `BobBoss.update` makes it, so a retaliation's writes (form 2's re-seed,
+            // `BobBoss.as:165-173`) precede `spin` and the later sword lines (`BobSoldier.as:72-84`).
+            const suitInStep = CONTACT_FIDELITY.darkSuitBossRetaliation && !!inventory.hasDarkSuit;
             const r = stepBobBossBody(b, {
+                ...(suitInStep ? { onPlayerHit: billBob } : {}),
                 player: { x: state.x, y: state.y },
                 playerBox: playerBoxAt(state.x, state.y),
                 frozen: false,
@@ -15880,16 +19025,7 @@ export function createLevelRun({
                         && box.bottom > ARENA_NPC_POINT.y)
                     || !!world.collidesSolid(box, solidOpts),
             });
-            for (const h of r.playerHits) {
-                const hit = applyPlayerHit({ source: 'bobBoss', id: `${b.id}:${h.arm}`,
-                    force: h.force, damage: h.damage, from: h.from });
-                bobLedger({ what: 'player-hit', form: b.form, arm: h.arm, applied: hit.applied });
-                // ⛓⛓⛓ R3-swim D3: a death here is the ordinary hit death
-                // (`pendingDeath`, rebooted at end of tick). The new `Game`
-                // builds the rock fallen and re-adds the boss on its first
-                // live frame (`bobArenaNow`); the respawn is the rock's own
-                // `playerPosition` write, `ARENA.respawn`.
-            }
+            if (!suitInStep) for (const h of r.playerHits) billBob(h);
             if (r.transition && !r.transition.done) {
                 bobNoInput = true;
                 a.faceUp = true;
@@ -15998,11 +19134,22 @@ export function createLevelRun({
             // `fall()` writes `setPersistence(tag, false)` on the arm frame.
             bobLedger({ what: 'rock-armed', y: state.y,
                 flag: { level, tag: a.persistTag, value: false } });
+            if (CONTACT_FIDELITY.bobArenaRockClear === true && a.persistTag >= 0) {
+                // ⛓ fidelity L32ROCK D1: …and the run BANKS that write, as L82's arena rock's arm does
+                // (`stepLavaArenaRockNow`): `rockFlags` (`earnedClears`, by `fallrocklarge`) + `pendingEarnedClears`.
+                // `FallRockLarge.as:137-143` @ccdf189776, on the arm frame (tick `ticksCompleted + 1`). OFF: unbanked.
+                const flag = outOfBandFlagFor(level, a.persistTag);
+                rockFlags.set(ledgerKey(flag), { ...flag, id: a.rockId, level, by: 'fallrocklarge',
+                    t: ticksCompleted + 1 });
+                if (!pendingEarnedClears.has(flag.level)) pendingEarnedClears.set(flag.level, new Set());
+                pendingEarnedClears.get(flag.level).add(flag.tag);
+            }
             return {
                 frozen: true,
                 why: 'the BobBoss rock\'s arm frame',
                 after: () => {
                     spendFrozen(BOB_BOSS_ROCK_DEAD_FRAMES, 'bobboss-rock');
+                    queueDeadPulserFramesNow(BOB_BOSS_ROCK_DEAD_FRAMES, 'bobboss-rock'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     // ⛔ THE RELEASE FRAME IS THE LAST DEAD FRAME AND IT MOVES
                     // THE PLAYER. The rock clears the freeze before the Player
                     // updates, so the player takes one step BEFORE the next
@@ -16091,6 +19238,7 @@ export function createLevelRun({
             after: () => {
                 const n = r.schedule.deadFrames;
                 spendFrozen(n, 'lavaboss-rock');
+                queueDeadPulserFramesNow(n, 'lavaboss-rock'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                 for (let i = 0; i < n; i += 1) {
                     slashState = slashTimerTick(slashState);
                     damage = stepPlayerDamage(damage).state;
@@ -16459,8 +19607,7 @@ export function createLevelRun({
             fight.totemGone = false;
             fight.pendingEnd = false;
         }
-        lightsFights.set(n, fight);
-        return fight;
+        return keptUnlessReading(lightsFights, n, fight);
     }
 
     /** `liveSolidOpts`' `lightTotems`: the totem's state by its solid's `lightTotemId` (only rooms with a fight). */
@@ -16683,6 +19830,24 @@ export function createLevelRun({
                 reach, why: verdict.refusedAt ?? null });
             hits.push({ as3: 'LightBoss', id: f.id, landed: verdict.landed, killed: verdict.killed === true });
         }
+    }
+
+    /**
+     * ⛓ fidelity DARKSUITBOSSES D2 — `BobBoss.hit(darkSuitForce, …, darkSuitDamage, "Suit")` (`Enemies/BobBoss.as:
+     * 163-175`): form 2's own-gate re-seed, then `Enemy.hit(0, null, d, "Suit")` — hits, i-frames, the latch, a kill's
+     * `destroy` (`bobBossHit`, the sword arm's function). A kill starts `death()`'s transition on the next step, as a
+     * sword kill does. The `boss-hit` ledger row carries `by: 'suit'`.
+     */
+    function bobBossSuitRetaliation(b) {
+        const v = bobBossHit(b, { d: DARK_SUIT_DAMAGE, t: 'Suit', frozen: ceremony !== null });
+        bobLedger({ what: 'boss-hit', by: 'suit', form: b.form, landed: v.landed, killed: v.killed, hits: b.hits,
+            hitsMax: b.hitsMax, hitsTimer: b.hitsTimer, why: v.refusedAt ?? null });
+        return {
+            id: b.id, as3: 'BobBoss', form: b.form, landed: v.landed, hits: b.hits, hitsTimer: b.hitsTimer,
+            hitByDarkStuff: b.hitByDarkStuff === true, swords: b.swords,
+            ...(v.killed ? { killed: true } : {}),
+            ...(v.landed ? {} : { why: v.refusedAt }),
+        };
     }
 
     function bobBossSlashNow({ rect: r, reachLimit, weapon, pressTick, hits, lineWaived = false }) {
@@ -16941,7 +20106,8 @@ export function createLevelRun({
             levelWidth: world.world.width,
             player: { x: state.x, y: state.y, fallFromCeiling: !!state.fall },
             setShake: () => { shake = applyShakeWriter(shake, 'tentacleRise'); },
-            streamRefusal: () => (f.stream === null ? 'has no declared seed for this room (or the room was built dead)'
+            streamRefusal: () => (f.stream?.pattern === true ? null
+                : f.stream === null ? 'has no declared seed for this room (or the room was built dead)'
                 : tentacleStreamRefusal(rng, { bootLevel: boot.level, level, worldEntries,
                     onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(level) })),
         });
@@ -17326,7 +20492,24 @@ export function createLevelRun({
     // landing needs `hitsTimer <= 0`) and `destroy` (the "die" anim's end) — for `solverBot.execDrillKill`.
     const drillBodiesNow = () => (noclip ? [] : [...drillStateFor(level).values()]
         .map((d) => ({ id: d.id, x: d.x, y: d.y, rect: drillRect(d), removed: d.removed, anim: d.anim, hits: d.hits,
-            hitsTimer: d.hitsTimer, destroy: d.destroy })));
+            hitsTimer: d.hitsTimer, destroy: d.destroy,
+            // ⛓ fidelity DRILLWATER D1: the pit latch and its end (ON only; OFF the row is unchanged)
+            ...(CONTACT_FIDELITY.drillTerrainSwitch ? { fallInPit: d.fallInPit === true, fell: d.fell === true, terrainDeath: d.terrainDeath ?? null } : {}) })));
+    /**
+     * ⛓ seedling-fidelity-wallflyerbodies: this level's wallflyers STILL IN THE WORLD, `{id, x, y, vx, vy, hits,
+     * hitsTimer, dieAnim, destroy, removed}` (`[]` under noclip) — the census-visible face of `run.wallFlyers.bodies`,
+     * which stays as it is (the debug getter: whole bodies, removed ones, and the events).
+     *
+     * A body leaves the list on the tick `removed` is set — `Mobile.death`'s fade ending (`wallFlyer.js:291-293`), the
+     * game's `FP.world.remove`. A DYING body stays and says so: the "die" anim on (`dieAnim !== null`, set by
+     * `hitWallFlyer`'s kill, `wallFlyer.js:358-361`), then `destroy` (the anim's `endAnim`, `wallFlyer.js:330-335`, or
+     * water/lava/pit, `:260-273`) while it fades. LIVE is `!destroy && dieAnim === null` — `stepWallFlyer`'s own tail
+     * gate (`wallFlyer.js:308`) and `hitWallFlyer`'s (`:347`). So `removed` reads false on every row; it is kept so a
+     * reader written against the getter's bodies reads the same field.
+     */
+    const wallFlyerBodiesNow = () => (noclip ? [] : [...wallFlyerStateFor(level).values()].filter((w) => !w.removed)
+        .map((w) => ({ id: w.id, x: w.x, y: w.y, vx: w.vx, vy: w.vy, hits: w.hits, hitsTimer: w.hitsTimer,
+            dieAnim: w.dieAnim && { ...w.dieAnim }, destroy: w.destroy, removed: w.removed })));
     const ENTITY_FAMILIES = Object.freeze({
         openActivators: openActivatorsNow,
         pushables: pushablesNow,
@@ -17363,6 +20546,7 @@ export function createLevelRun({
         lavaBossFight: lavaBossFightNow,
         tentacleBeastFight: tentacleBeastFightNow,
         drillBodies: drillBodiesNow,
+        wallFlyerBodies: wallFlyerBodiesNow,
     });
 
     /**
@@ -17479,11 +20663,66 @@ export function createLevelRun({
         }
         return blocked;
     };
+    /**
+     * ⛓⛓ fidelity SHIELDBUMP D1 (`CONTACT_FIDELITY.forecastShieldBump`, OFF) — ONE PLAIN SHIELD BUMP OF A FORECAST,
+     * `shieldBumpNow`'s spinner arm transcribed in order: each live body whose rect the shield box touches
+     * (`shieldBumpTouches`: the live `v` moving, the box `playerShieldRect` places), a dying one (`destroy`) not
+     * shoved, every other one `knockback(SHIELD_FORCE, p)` (`enemyKnockbackV`, the `Spinner`'s inherited arm). `q` is
+     * the player at the TOP of the tick (the run's `shieldRenderState`, and its live `state` absent a contact this
+     * tick); `slashing` the run's `slashState.slashing` there (above `slashTimerTick` and the press). Mutates `st.byId`
+     * and pushes one row per touch to `bumps` (the `shieldBumps` ledger's spinner shape). The DARK shield's hit is not
+     * this (its callers do not ask it there).
+     */
+    const forecastShieldBumpStep = (st, q, slashing, t, bumps) => {
+        for (const [id, s] of st.byId) {
+            if (s.removed) continue;
+            if (!shieldBumpTouches(q, slashing, spinnerRect(s), q)) continue;
+            if (s.destroy) {
+                bumps.push({ t, id, shoved: false, why: 'destroy' });
+                continue;
+            }
+            const v = enemyKnockbackV(s, { x: s.vx, y: s.vy }, SHIELD_FORCE, { x: q.x, y: q.y });
+            st.byId.set(id, { ...s, vx: v.x, vy: v.y });
+            bumps.push({ t, id, shoved: true, v });
+        }
+    };
+    /** ⛓ SHIELDBUMP D1: a point that is a player STATE (what the bump reads), or null. */
+    const forecastPlayerState = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.vx)
+        && Number.isFinite(p.vy) && Number.isInteger(p.direction) ? p : null);
+    /** ⛓ SHIELDBUMP D1: does a forecast step the plain shield bump now (the key ON, a shield carried, not the dark one)? */
+    const forecastStepsShieldBump = () => CONTACT_FIDELITY.forecastShieldBump === true && inventory?.hasShield === true
+        && inventory?.hasDarkShield !== true;
     const inputRefusedNow = () => lockSnap !== null || bobNoInput;
     const unfiredEquipTicksNow = () => [...equipsByTick.keys()];
     const unfiredGrantLevelsNow = () => [...grantsByLevel.keys()];
     const frozenTimerNow = () => frozenTimer;
     const inCeremonyNow = () => ceremony !== null;
+    /**
+     * ⛓⛓ seedling-js-inventory-menu — why the V menu cannot open at this tick boundary, or null.
+     *
+     * `Game.update` runs `inventory.update()` only while `canInventory()` — `!talking && p.receiveInput &&
+     * !p.destroy` (`Game.as:1549-1553`) — and the toggle only under `!Game.freezeObjects || open`
+     * (`Inventory.as:191`); `firstUse` gates it last (`:193`). Each clause is read off the run's own state at the END
+     * of the tick, which is where `inventory.update()` runs (the frame's tail). A freeze the model spends INSIDE a
+     * tick (a fade, a fall, a lump) is over by then; the ones still up at the boundary are named here.
+     */
+    const inventoryRefusalNow = () => {
+        if (ceremony !== null) return 'a pickup ceremony holds `Game.freezeObjects`';
+        if (pendingPickupHelp !== null) return 'a `Help` is up (it holds `Game.freezeObjects`)';
+        // `talkingNow`'s own reading of `Game.talking`.
+        const talks = (w) => w.talking && w.dialogue && !w.dialogue.done;
+        for (const w of talkerStates.get(level)?.values() ?? []) if (talks(w)) return '`Game.talking` (an NPC)';
+        for (const w of watcherStates.get(level)?.values() ?? []) if (talks(w)) return '`Game.talking` (the Watcher)';
+        if (bobArena?.level === level && bobArena.npc?.d && !bobArena.npc.d.done) return '`Game.talking` (the Bob Boss)';
+        if (lockSnap !== null || bobNoInput || cutsceneWalk !== null || cutscene[1] || cutscene[2]) {
+            return '`p.receiveInput` is false';
+        }
+        if (pendingDeath !== null) return 'the player is dying (`p.destroy`)';
+        if (slotOrder.length === 0) return 'the inventory holds no item';
+        if (!firstUse) return '`Main.firstUse` is false (the run has never held two items)';
+        return inventoryHoldRefusalNow();
+    };
+    const inventoryOpenableNow = () => inventoryRefusalNow() === null;
     const primaryNow = () => primary;
     const inventorySlotsNow = () => [...slotOrder];
     const saveStateNow = () => ({
@@ -17503,6 +20742,232 @@ export function createLevelRun({
             }
         }
         return keys;
+    };
+    /**
+     * ⛓ fidelity FROZENPRESS D1 (`CONTACT_FIDELITY.frozenPressForecast`) — **WILL `Player.input()` REFUSE THE NEXT
+     * TICK?** Asked at a tick boundary, before `advance`, of the state the previous tick left.
+     *
+     * The next tick runs, in the game's order: every `IceTurretBlast` first (`World.addUpdate` prepends; `stepBlastsNow`
+     * against the player's box at the tick's TOP), then the player's `freezeStep()` above `input()` (`Player.as:532`,
+     * `:591-601`, `:1521`). So the next tick refuses input iff a blast in flight touches the player this step
+     * (`IceTurretBlast.as:51-53`: `freeze(15)`, then the decrement: 14) or the timer the previous tick left is > 1.
+     * Both are stepped here on COPIES with `stepBlastsNow`'s own context — exact, nothing written (a blast a volley
+     * spawns this tick is added by its turret, below the blasts, and first steps the tick after: a contact on a
+     * later tick is caught when that tick is asked).
+     *
+     * `{ refusedNext, timerNext, contact }`: `timerNext` is `frozenTimer` after the next tick's `freezeStep`,
+     * `contact` the blast id that freezes the player on it (else null). ⚠ A pure read:
+     * `blastStates.get`, never `blastsFor` (DIGESTREAD — a getter read creates nothing).
+     */
+    const freezeForecastNow = () => {
+        let contact = null;
+        const list = noclip ? null : blastStates.get(level);
+        if (list && list.length > 0) {
+            const opts = normalizeLiveOpts(liveSolidOpts());
+            const box = playerBoxAt(state.x, state.y);
+            const shieldBox = CONTACT_FIDELITY.iceBlastShield && inventory?.hasShield
+                ? playerShieldRect(shieldRenderState ?? state, slashState.slashing) : null;
+            for (const b of list) {
+                const copy = { ...b, v: { ...b.v } };
+                const r = stepIceTurretBlast(copy, {
+                    frozen: ceremony !== null,
+                    playerBox: box,
+                    blockedAt: (bx) => !!world.collidesBlast(bx, opts),
+                    ...(shieldBox ? { shieldBox } : {}),
+                });
+                if (r.hitPlayer) { contact = b.id; break; }
+            }
+        }
+        const timerNext = contact !== null ? BLAST_FREEZE_TICKS - 1 : Math.max(frozenTimer - 1, 0);
+        if (!CONTACT_FIDELITY.ceremonyPressForecast) return { refusedNext: timerNext > 0, timerNext, contact };
+        /**
+         * ⛓ fidelity CEREMONY126 D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **HOW FAR IS THE NEAREST PICKUP
+         * THAT COULD START A CEREMONY?** A placed pickup is touched at a tick's TOP from where the previous tick left
+         * the player (`pickupUnderfoot`), and that tick is the ceremony's first `Game.freezeObjects` frame — a thrust
+         * scheduled onto it is lost (`runFrozenTick`). `pickupGap`: the least Chebyshev gap (px) from the player's box
+         * to an uncollected pickup `pickupUnderfoot` would test (its own skips), or null (none, a ceremony already up,
+         * noclip). The policy prices it against its own travel bound (`strikePolicy.ceremonyGuard`). A pure read.
+         */
+        let pickupGap = null;
+        if (!noclip && ceremony === null) {
+            pickupUnderfoot((p, box) => {
+                const g = Math.max(p.rect.x - box.right, box.x - p.rect.right, p.rect.y - box.bottom,
+                    box.y - p.rect.bottom, 0);
+                if (pickupGap === null || g < pickupGap) pickupGap = g;
+            });
+        }
+        const out = { refusedNext: timerNext > 0, timerNext, contact, pickupGap };
+        // ⛓ fidelity CEREMONYEXACT D1: and the exact one-tick question, NON-ENUMERABLE (so the forecast's data shape,
+        // its JSON, a structured clone and every `toEqual` are FROZENPRESS/CEREMONY126's). Asked lazily by
+        // `strikePolicy.ceremonyGuard` with the held sets it is about to send; absent with no pickup in reach.
+        if (pickupGap !== null) Object.defineProperty(out, 'ceremonyStep', { value: ceremonyStepNow, enumerable: false });
+        return out;
+    };
+    /**
+     * ⛓ fidelity CEREMONYEXACT D1: `previewStepper`'s body, verbatim, as a const — so `ceremonyStepNow` asks the run's
+     * own stepper without a name for the run object (the solver-surface census reads a literal `return { … }`).
+     */
+    const previewStepperNow = () => {
+        if (noclip) {
+            throw new Error('levelRun.previewStepper: this run is noclip — the '
+                + 'mechanics are not stepped, so a preview would walk a world no '
+                + 'tick of the run consults.');
+        }
+        const opts = stepOptsFor({
+            beforeTypeFlip: false,
+            openActivators: openActivatorIds(activatorStateFor(level)),
+            inputBlocked: frozenTimer > 0,
+            steerBlocked: !canSteer(damage),
+        });
+        /**
+         * ⛓⛓⛓ R9 SLICE 12c — **AND IT SPENDS A DASH IMPULSE, BECAUSE THE
+         * DRIVE DOES** (⚖ ruling 35).
+         *
+         * `advance` builds its options with `dashImpulse: slashPress
+         * ?.outcome === 'dash' ? slashPress.impulse : null` (`:13177`) and
+         * `stepV2` spends it as `useItemImpulse` — `useItem` is reached
+         * from inside `input()`, so the +2 knockback lands ABOVE this
+         * tick's sweep. A preview whose stepper could not carry it would
+         * price a corridor the drive walks 9 px further along (§23.11),
+         * which is exactly why `allowDash` was enforced OFF in 12b′ rather
+         * than acted on.
+         *
+         * ⛔ `stepOptsFor` STAYS THE ONE BUILDER AND STAYS ONE CALL. The
+         * spread overrides the single key that builder already declares
+         * and already defaults to `null`, so `{...opts, dashImpulse}` is
+         * field for field what `stepOptsFor({…, dashImpulse})` returns —
+         * asserted as a row rather than claimed here. It is a spread and
+         * not a second call because `stepOptsFor` re-runs `liveSolidOpts`
+         * on every invocation and the stance scan previews up to 289
+         * corridors of hundreds of ticks each.
+         *
+         * ⛓ THE NON-DASH ARM PASSES THE SAME OBJECT IT ALWAYS DID, so a
+         * tick that spends no impulse is field for field the tick 12b
+         * stepped.
+         *
+         * ⚠⚠ R9 SLICE 12i — **THIS PARAGRAPH USED TO SAY "the roster-wide
+         * default is `allowDash: false`, ⚖ ruling 42", AND THAT WENT FALSE
+         * AT ⚖ 41's FLIP** (12e′'s fourth run) without anything here
+         * moving. ⇒ it does not quote a state any more: the roster's dash
+         * permission is `solverBot.DEFAULT_DASH_MODE`, today `all`, and
+         * §42.7 counts 205 dashes on 16 committed tapes under it — so the
+         * dash arm below is LIVE on the roster and predicting "zero
+         * movers" from here would be exactly backwards. A comment that
+         * names a value instead of the name that holds it is a landmine
+         * under the next flip (kickoff §40.6).
+         */
+        /**
+         * ⛓⛓⛓ R4-swim D3 — **AND A PREVIEW STARTED INSIDE AN I-FRAME
+         * CARRIES IT**, the facing and the recovery both.
+         *
+         * The drive's own step passes `directionFace: damage.directionFace`
+         * (U11-swim D2) and `steerBlocked: !canSteer(damage)`, then runs
+         * `stepPlayerDamage` in the player's slot, which hands the parked
+         * facing back (`direction = directionFace`) on the recovery tick.
+         * A preview that froze both at the snapshot faced the way the
+         * knockback CARRIES the player for the whole window (measured on
+         * `u11-facing-knockback`'s staging: 18 of 18 ticks) and never
+         * steered again after it. The damage state rides the preview's own
+         * states on a SYMBOL key — `{...st}` copies it and `JSON.stringify`
+         * does not see it — and a caller's hand-built state falls back to
+         * the snapshot, which is exactly the old reading.
+         *
+         * ⛔ OUTSIDE AN I-FRAME NOTHING CHANGES: no hit has parked a facing
+         * and steering is open, so the closure is the one 12c built, field
+         * for field. No committed solve previews inside an i-frame.
+         */
+        const iFrame = damage.hitsTimer > 0 || damage.directionFace >= 0;
+        const damageAtStart = { ...damage };
+        /**
+         * ⛓ fidelity L105 D1 (`previewBeamTowerDrift`, OFF → null): a step told its PREVIEWED tick (`previewTick`,
+         * 1-based from the preview's start — `previewWalk` says it) sweeps against the towers' Solids as that
+         * frame's updates leave them (`beamTowerSolidForecast`). A step not told, or the forecast null: `opts`.
+         */
+        const towersAt = beamTowerSolidForecast();
+        const optsAt = (previewTick) => (towersAt && previewTick !== null
+            ? { ...opts, beamTowers: towersAt(previewTick) } : opts);
+        const step = (st, held, { dashImpulse = null, previewTick = null } = {}) => {
+            const opts = optsAt(previewTick);
+            if (!iFrame) {
+                const r = dashImpulse
+                    ? stepV2(st, held, { ...opts, dashImpulse })
+                    : stepV2(st, held, opts);
+                // ⛓ R3-swim: the RUN reboots a death; a PREVIEW has no world
+                // to reboot into, so it refuses with the words `step` used to
+                // throw — every planner caller already reads that refusal as a
+                // walk it cannot take.
+                if (r.death) throw deathRefusal(opts.level, st, r.death);
+                return r;
+            }
+            const d = st[PREVIEW_DAMAGE] ?? damageAtStart;
+            const r = stepV2(st, held, {
+                ...opts, dashImpulse, steerBlocked: !canSteer(d),
+                directionFace: d.directionFace,
+            });
+            if (r.death) throw deathRefusal(opts.level, st, r.death);
+            const nd = stepPlayerDamage(d);
+            return {
+                ...r,
+                ...(nd.recovered && nd.direction !== null ? { direction: nd.direction } : {}),
+                [PREVIEW_DAMAGE]: nd.state,
+            };
+        };
+        /**
+         * ⛓⛓ U12-swim D1: AND THE PULLS, AHEAD OF THE STEP, as `advance`
+         * runs them — a preview across a current rides it. A room with no
+         * pull gets the same closure it always did.
+         */
+        const pulls = pullsFor(level);
+        if (pulls.length === 0) return step;
+        return (st, held, o = {}) => {
+            const r = pushBody(pulls, st, playerBoxAt);
+            return step(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
+        };
+    };
+    /**
+     * ⛓ fidelity CEREMONYEXACT D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **ON WHICH TICK, IF ANY, WOULD A PICKUP'S
+     * CEREMONY START, GIVEN THE KEYS ABOUT TO BE SENT?** `heldSeq` is one held set per tick from this boundary
+     * (`[held]` for a press decided now; `[aimKeys, {primary}]` for an aim). A placed pickup is touched at a tick's TOP
+     * from where the PREVIOUS tick left the player (`pickupUnderfoot`), so: the box overlapping one NOW ⇒ the ceremony
+     * starts on the first tick (`at: 0`); the box after stepping `heldSeq[k]` overlapping one ⇒ it starts on tick
+     * `k + 1`. A thrust scheduled onto that tick is lost (`runFrozenTick`'s `FROZEN_TICK_PRESS`; `Pickup.as:95`,
+     * `Player.as:1075-1078`). Stepped with the run's OWN stepper (`previewStepper`, the drive's movement model), a
+     * press's dash impulse priced as `advance` prices it (`slashPressForecast` on `slashInfo`, the facing the tick
+     * starts with). `{ at, tag, x, y }` or null. ⚠ A PURE READ (DIGESTREAD): copies only, nothing written. A step the
+     * stepper refuses (a death) answers null — the walk's own guards own that tick. Outside it, as `pickupGap`'s:
+     * runtime pickups (the Bob Boss's Fire, the dark sword) and a hit's knockback on the stepped tick.
+     */
+    const ceremonyStepNow = (heldSeq) => {
+        if (noclip || ceremony !== null) return null;
+        const touchedAt = (at) => {
+            let hit = null;
+            pickupUnderfoot((p, box) => { if (hit === null && rectsOverlap(box, p.rect)) hit = p; }, at);
+            return hit;
+        };
+        const named = (p, at) => ({ at, tag: p.tag ?? 'pickup', x: p.x, y: p.y });
+        const now = touchedAt(null);
+        if (now) return named(now, 0);
+        const weapon = weaponForPress();
+        const swings = weapon === 'sword' || weapon === 'ghostsword';
+        let step;
+        let slash = null;
+        try { step = previewStepperNow(); } catch { return null; }
+        let st = state;
+        let was = prevHeld;
+        for (let k = 0; k < heldSeq.length; k += 1) {
+            const held = heldSeq[k] instanceof Set ? heldSeq[k] : new Set(heldSeq[k]);
+            let dashImpulse = null;
+            if (swings && held.has(TALK_KEY) && !was.has(TALK_KEY)) {
+                slash ??= slashInfoNow();
+                const r = slashPressForecast(slash, { tick: ticksCompleted, ticksAhead: k, direction: st.direction });
+                if (r.outcome === 'dash') dashImpulse = r.impulse;
+            }
+            try { st = step(st, held, { dashImpulse, previewTick: k + 1 }); } catch { return null; }
+            const hit = touchedAt(st);
+            if (hit) return named(hit, k + 1);
+            was = held;
+        }
+        return null;
     };
     const collectedNow = () => collected.map((c) => ({ ...c }));
     const sealCollectionsNow = () => sealCollections.map((c) => ({ ...c }));
@@ -17569,6 +21034,8 @@ export function createLevelRun({
         for (const r of roomWrites) {
             if (r.value !== false || r.tag < 0) continue;
             if (out.some((o) => o.level === r.level && o.tag === r.tag)) continue;
+            // ⛓ fidelity BUTTONROOMCLEAR D2 (only ever written ON): a later TRUE write put the slot back on.
+            if (r.restoredBy) continue;
             out.push({
                 level: r.level, tag: r.tag,
                 by: r.which === 'room' ? `${r.id} (L${r.from} -> L${r.level})` : r.id,
@@ -17746,6 +21213,8 @@ export function createLevelRun({
         inventorySlots: inventorySlotsNow,
         saveState: saveStateNow,
         takenPickups: takenPickupsNow,
+        // ⛓ fidelity FROZENPRESS D1: the next tick's input refusal (a pure read; the strike policy's freeze guard).
+        freezeForecast: freezeForecastNow,
     });
     const LEDGER_KINDS = Object.freeze({
         collected: collectedNow,
@@ -17853,6 +21322,14 @@ export function createLevelRun({
             return undefined;
         };
         const part = (v) => digestOfText(canonicalDigestText(v, hook));
+        /**
+         * ⛓ DIGEST CONDITIONAL (seedling-js-inventory-menu, C5): `secondary` and `firstUse` join `player` only once a
+         * C press, a menu write or a hold has touched them (`menuTouched`). Until then nothing reads either (the C
+         * press is the only reader of `secondary`, the menu the only reader of `firstUse`), and an unconditional key
+         * would move every committed digest: `canonicalDigestText` spells `undefined` 'u'. Spread from a binding so
+         * the part literal stays brace-free (`levelRunStateDigest.test.js`'s `digestCoverage` reads it as text).
+         */
+        const menuDigest = menuTouched ? { secondary, firstUse } : {};
         return {
             /** the parameters the reach reads (constant for the run; another run's may differ) */
             staging: part({ boot, noclip, noHazards, noDamage, grants, equips, roles, pins, save, seam }),
@@ -17862,7 +21339,7 @@ export function createLevelRun({
             clock: part({ now: clock.now(), clockRefusal }),
             /** the player: the body, the hit, the swing, the freeze, the items, the slots and the queued equips */
             player: part({ state, damage, frozenTimer, swordWindow, slashState, slashEndsAt, spearEndsAt, ceremony,
-                bobArena, bobNoInput, primary, slotOrder, inventory, grantsByLevel, equipsByTick }),
+                bobArena, bobNoInput, primary, slotOrder, inventory, grantsByLevel, equipsByTick, ...menuDigest }),
             /** the save-side state the builds and the activators read */
             persist: part({ clearedByLevel, pendingEarnedClears, despawnedByLevel, staticRemovedTags, unreadRoomWrites,
                 totemParts, keys, collectedPickups, lockSnap, moonrockSet, chestOpens, rockFalls }),
@@ -17891,6 +21368,8 @@ export function createLevelRun({
     // ⛓ fidelity BOSSFORK D2: and the boot's build, here because every binding the fight's build reads is now made.
     tentacleMouthAtBuild();
 
+    // ⛓ seedling-js-item-live-delivery: a staged delivery written before the first step (`t` 0).
+    applyStagedDeliveries();
     return {
         get level() { return level; },
         get world() { return world; },
@@ -18021,6 +21500,16 @@ export function createLevelRun({
          */
         get treeBurns() { return treeBurnsNow(); },
         get rockFalls() { return rockFalls.map((r) => ({ ...r, flag: r.flag && { ...r.flag } })); },
+        /** ⛓ fidelity DEADFRAME D2: the dead-frame responder queues run (`deadFrameResponderStep` ON; OFF empty). */
+        get deadResponderFrames() { return deadResponderFrames.map((r) => ({ ...r })); },
+        /** ⛓ fidelity DEADFRAME D2: the FallRock arms an enemy made (`enemyPressesFallRockButton` ON; OFF empty). */
+        get enemyRockPresses() { return enemyRockPresses.map((r) => ({ ...r, ids: [...r.ids] })); },
+        /** ⛓ fidelity DEADFRAME2 D2: the Pulsers' freeze frames run (`pulserDeadFrameUpdate` ON; OFF empty). */
+        get deadPulserFrames() { return deadPulserFrames.map((r) => ({ ...r })); },
+        /** ⛓ fidelity DEADFRAME2 D2: the FallRock arms a block made in its own frame (`blockPressesFallRockButtonSameFrame` ON; OFF empty). */
+        get blockRockPresses() { return blockRockPresses.map((r) => ({ ...r, ids: [...r.ids] })); },
+        /** ⛓ fidelity PLAINSPAN D2 (`plainPickupInFreeze` ON; OFF always empty): the apitems the run took itself. */
+        get plainFreezeTakes() { return plainFreezeTakes.map((r) => ({ ...r })); },
         /**
          * ⛓ U14-swim D1: the moonrock — `beam` and `rockSet` (the two save
          * statics, live), this room's rocks, and the events the run made
@@ -18034,6 +21523,8 @@ export function createLevelRun({
          */
         /** ⛓ fidelity DRILL D2: the entities fold's `drillBodies` (`run.entities('drillBodies')`). */
         get drillBodies() { return drillBodiesNow(); },
+        /** ⛓ seedling-fidelity-wallflyerbodies: the entities fold's `wallFlyerBodies` (`run.entities('wallFlyerBodies')`). */
+        get wallFlyerBodies() { return wallFlyerBodiesNow(); },
         /** ⛓ seedling-fidelity-terrain W3: the live drill(s) and their events (`hop`, `contact`, `struck`). */
         get drills() {
             return {
@@ -18055,7 +21546,7 @@ export function createLevelRun({
             return {
                 beam: moonrockBeam,
                 rockSet: moonrockSet,
-                rocks: noclip ? [] : [...moonrockStateFor(level).values()].map((r) => ({ ...r })),
+                rocks: noclip ? [] : [...reading(() => moonrockStateFor(level)).values()].map((r) => ({ ...r })),
                 events: moonrockEvents.map((e) => ({ ...e, ...(e.flag ? { flag: { ...e.flag } } : {}) })),
             };
         },
@@ -18099,7 +21590,7 @@ export function createLevelRun({
          * on. Reporting only the undying ones would make a press at a corpse
          * read as a press at nothing.
          */
-        get spinnerBodies() { return spinnerBodiesNow(); },
+        get spinnerBodies() { return reading(spinnerBodiesNow); },
         /**
          * ⛓⛓ R5 SLICE 13: WHERE THE SPINNERS WILL BE, for the next `n` ticks.
          *
@@ -18206,7 +21697,10 @@ export function createLevelRun({
                 && memo.firstTick === firstTickInWorld
                 && memo.ticks === ticksCompleted;
             if (usable && memo.rows.length >= need) return memo.rows.slice(0, need);
-            const shifted = usable || !PRESS_KILL_COST.enabled ? null : shiftedSpinnerForecast(live);
+            // ⛓ fidelity L39HIT D2 (`pulserForecastPulse`, OFF ⇒ null): the room's pulsers, stepped with the rows; a
+            // forecast that carries them is cut fresh (the shift's clauses compare the bodies, not the pulsers' rings)
+            const pulses = usable ? null : pulserForecastStepper();
+            const shifted = usable || !PRESS_KILL_COST.enabled || pulses !== null ? null : shiftedSpinnerForecast(live);
             if (!usable && PRESS_KILL_COST.enabled) {
                 if (shifted === null) PRESS_KILL_COST_COUNTS.forecastCut += 1;
                 else PRESS_KILL_COST_COUNTS.forecastShifted += 1;
@@ -18260,8 +21754,14 @@ export function createLevelRun({
                 // ⛓ hammer-phase P1: what rows 1… are stepped under, copied now (the shift's clause 4)
                 cur.key = PRESS_KILL_COST.enabled ? snapshotValue(cur.ctxAfter.inputs) : UNCACHEABLE;
             }
+            if (!usable && pulses !== null) {
+                cur.pulses = pulses;
+                cur.key = UNCACHEABLE; // ⛓ L39HIT D2: never the shift's `prev` (its rows carry the pulsers' rings)
+            }
             for (let i = cur.rows.length; i < need; i += 1) {
                 stepSpinners(cur.st, i === 0 ? cur.ctxNow : cur.ctxAfter);
+                // ⛓ fidelity L39HIT D2: the pulse lands after the bodies' step, as `advance` orders them
+                cur.pulses?.step(cur.st, (i === 0 ? cur.ctxNow : cur.ctxAfter).inputs?.frozen === true);
                 cur.rows.push(spinnerRects(cur.st).map((s) => s.rect));
                 // ⛓ hammer-phase P1: the bodies each row was cut from (`stepSpinner` never mutates one), for the shift
                 cur.states.push([...cur.st.byId.values()]);
@@ -18312,7 +21812,7 @@ export function createLevelRun({
          *   dash's deferred `{force}` (`slashSet`), for a preview to step the press tick with (`previewStepper`).  `bodies[i]` is row i's `{id, hits, hitsTimer, destroy}`, in
          *   `rows[i]`'s order (the i-frame a later strike has to wait out is read there).
          */
-        spinnerForecastWithPress(n, { pressAt, direction, id = null, positions } = {}) {
+        spinnerForecastWithPress(n, { pressAt, direction, id = null, positions, players = null } = {}) {
             const live = spinnerStateFor(level);
             const need = Number.isFinite(n) ? Math.max(0, Math.ceil(n)) : 0;
             if (!Number.isInteger(pressAt) || pressAt < ticksCompleted) {
@@ -18347,6 +21847,48 @@ export function createLevelRun({
             let win = swordWindow;
             const rows = [];
             const bodies = [];
+            /**
+             * ⛓⛓ fidelity SHIELDBUMP D1 (`forecastShieldBump`, OFF ⇒ `stepsBump` false and nothing below is read): the
+             * plain shield's bump, stepped on each row whose player STATE the forecast is told — `players(t)` (an
+             * optional source asked once per row, for the bump only), else the `positions(t)` the tests ask, but ONLY
+             * at a tick no later than the last test the window would ask (`lastAsk`, a dry pass of the same window)
+             * and never after a blocked line: a caller that reads WHICH ticks were asked (`deriveApproach`'s
+             * `windowEnd`) sees the same latest tick as OFF. `slashingAt(t)` is the run's `slashState.slashing` at the
+             * top of tick `t`: the run's own swing aged (`slashEndsAt` releases below the press), and from `pressAt + 1`
+             * the press's own swing when it opens one (the cursor's end clock).
+             */
+            const stepsBump = forecastStepsShieldBump() && live.byId.size > 0;
+            const shieldBumps = [];
+            let bumpRows = 0;
+            let bumpUncoveredFrom = null;
+            let lastAsk = -Infinity;
+            if (stepsBump && players === null) {
+                let w = swordWindow;
+                for (let i = 0; i < need; i += 1) {
+                    const t = ticksCompleted + i;
+                    const f = swordWindowStep(w, t);
+                    w = f.window;
+                    if (f.fires.some((th) => th.weapon === 'sword' || ghostSpinnerPressFor(th.weapon))) lastAsk = t;
+                    if (t === pressAt && thrust) w = swordWindowSchedule(swordWindowReplace(w), thrust);
+                }
+            }
+            const slashNow = stepsBump ? slashInfoNow() : null;
+            const pressEndsAt = stepsBump && thrust ? pressAt + (ghostSpinnerPressFor(weapon)
+                ? slashEndTicksFor(press.state.anim, weapon) : SLASH_ANIM_TICKS[press.state.anim]) : null;
+            const slashingAt = (t) => (t > pressAt && thrust ? t <= pressEndsAt
+                : slashNow.state.slashing === true && !(slashNow.endsAt !== null && slashNow.endsAt <= t - 1));
+            const sourceAt = (src, t) => (typeof src === 'function' ? src(t)
+                : (Array.isArray(src) ? src[t - ticksCompleted] : null));
+            const bumpRow = (t) => {
+                const q = forecastPlayerState(players !== null ? sourceAt(players, t)
+                    : (!lineBlocked && t <= lastAsk ? sourceAt(positions, t) : null));
+                if (q === null) {
+                    if (bumpUncoveredFrom === null) bumpUncoveredFrom = t;
+                    return;
+                }
+                bumpRows += 1;
+                forecastShieldBumpStep(st, q, slashingAt(t), t, shieldBumps);
+            };
             const fire = (th, t) => {
                 // ⛓ hammer-phase C2: a ghost thrust tests too, under `GHOST_SPINNER_PRESS` (ON by default; OFF: the sword's only)
                 if (th.weapon !== 'sword' && !ghostSpinnerPressFor(th.weapon)) return;
@@ -18357,9 +21899,14 @@ export function createLevelRun({
                 const blocked = forecastSwordTest(st, th, t, from, { own, damage, frozen, weapon }, tests);
                 lineBlocked = lineBlocked ?? blocked;
             };
+            // ⛓ fidelity L39HIT D2 (`pulserForecastPulse`, OFF ⇒ null): the room's pulsers, as `spinnerForecast` steps them
+            const pulses = live.byId.size > 0 ? pulserForecastStepper() : null;
             for (let i = 0; i < need; i += 1) {
                 const t = ticksCompleted + i;
                 if (live.byId.size > 0) stepSpinners(st, i === 0 ? ctxNow : ctxAfter);
+                pulses?.step(st, frozen);
+                // ⛓ SHIELDBUMP D1: `shieldBumpNow` runs after the bodies' update and above `slash()`'s tests
+                if (stepsBump) bumpRow(t);
                 if (!lineBlocked) {
                     const fired = swordWindowStep(win, t);
                     win = fired.window;
@@ -18384,10 +21931,17 @@ export function createLevelRun({
              * moves the body's `hits` and `v`, and the forecast taken BEFORE it is wrong from that row; taken at
              * the press (after it) it is exact. So a shield in the inventory is reported, never ignored.
              */
-            const unmodelled = inventory?.hasShield ? ['shield bump (`shieldBumpNow`)'] : [];
+            /**
+             * ⛓ SHIELDBUMP D1: ON, the bump is MODELLED (and not named) only when every row was stepped with the
+             * player's state — a zero-row probe stepped none, so it names it, in the same words.
+             */
+            const bumpModelled = stepsBump && need > 0 && bumpRows === need;
+            const unmodelled = inventory?.hasShield && !bumpModelled ? ['shield bump (`shieldBumpNow`)'] : [];
             return {
                 rows: live.byId.size > 0 ? rows : [], bodies: live.byId.size > 0 ? bodies : [],
                 tests, outcome: press.outcome, impulse: press.impulse ?? null, unmodelled,
+                ...(stepsBump ? { shieldBump: { bumps: shieldBumps, stepped: bumpRows,
+                    uncoveredFrom: bumpUncoveredFrom } } : {}),
                 landing: landing ? { t: landing.t, index: landing.t - ticksCompleted, id: landing.id,
                     killed: landing.killed } : null,
                 why, lineBlocked,
@@ -18448,14 +22002,29 @@ export function createLevelRun({
             const unmodelled = inventory?.hasShield ? ['shield bump (`shieldBumpNow`)'] : [];
             const hasBodies = live.byId.size > 0;
             /**
+             * ⛓⛓ fidelity SHIELDBUMP D1 (`forecastShieldBump`, OFF ⇒ false and the cursor is OFF's, field for field):
+             * `advance(point)` steps the plain shield's bump when `point` is the player's STATE (`x`, `y`, `vx`, `vy`,
+             * `direction`), after the bodies' step and above the window's tests, with `slashing` the cursor's own slash
+             * state aged to the top of the tick. A row advanced with a bare point or none (`ensure`) is not stepped.
+             * `unmodelled` is then a getter: the bump is named unless the cursor HAS rows and every one was stepped
+             * with a state (a fresh cursor has none, so it names it — the fight search's own reading at its root).
+             */
+            const stepsBump = forecastStepsShieldBump() && hasBodies;
+            /**
              * A cursor: `rows`/`bodies` are whole arrays from row 0 (a fork copies its parent's prefix by reference);
              * `snaps` (the bodies' map after each own row), `wins` and `slashes` are its own rows only, the earlier
              * ones its parent's.
              */
-            const cursor = ({ parent, from, st, win, slash, rows, bodies, tests, lineBlocked }) => {
+            const cursor = ({ parent, from, st, win, slash, rows, bodies, tests, lineBlocked, bumped = null,
+                shieldBumps = null, pulses = null }) => {
                 const snaps = [];
+                // ⛓ fidelity L39HIT D2: the pulsers' state after each own row (`pulserForecastPulse` ON; else all null)
+                const pulseSnaps = [];
                 const wins = [];
                 const slashes = [];
+                // ⛓ SHIELDBUMP D1: per row, was the bump stepped (a state given)? Whole arrays from row 0, as `rows`.
+                const covered = stepsBump ? (bumped ?? []) : null;
+                const bumps = stepsBump ? (shieldBumps ?? []) : null;
                 const c = {
                     n: n0, rows, bodies, tests, unmodelled,
                     get lineBlocked() { return lineBlocked; },
@@ -18467,6 +22036,18 @@ export function createLevelRun({
                         const i = rows.length;
                         const t = n0 + i;
                         if (hasBodies) stepSpinners(st, i === 0 ? ctxNow : ctxAfter);
+                        // ⛓ fidelity L39HIT D2: the pulse lands after the bodies' step and above the player's tests
+                        pulses?.step(st, frozen);
+                        if (stepsBump) {
+                            // ⛓ SHIELDBUMP D1: `shieldBumpNow`, the top-of-tick `slashing` (a swing ending ON t-1 is out)
+                            const q = forecastPlayerState(point);
+                            covered.push(q !== null);
+                            if (q !== null) {
+                                const slashing = slash.state.slashing === true
+                                    && !(slash.endsAt !== null && slash.endsAt <= t - 1);
+                                forecastShieldBumpStep(st, q, slashing, t, bumps);
+                            }
+                        }
                         if (!lineBlocked) {
                             const fired = swordWindowStep(win, t);
                             win = fired.window;
@@ -18515,6 +22096,7 @@ export function createLevelRun({
                         bodies.push(now.map((s) => ({ id: s.id, hits: s.spinner.hits, hitsTimer: s.spinner.hitsTimer,
                             destroy: s.spinner.destroy })));
                         snaps.push(new Map(st.byId));
+                        pulseSnaps.push(pulses?.copy() ?? null);
                         wins.push(win);
                         slashes.push(slash);
                         return out;
@@ -18526,7 +22108,10 @@ export function createLevelRun({
                     },
                     /** The state after row `j` (its own, or its parent's). */
                     snap(j) {
-                        if (j >= from) return { st: snaps[j - from], win: wins[j - from], slash: slashes[j - from] };
+                        if (j >= from) {
+                            return { st: snaps[j - from], win: wins[j - from], slash: slashes[j - from],
+                                pulses: pulseSnaps[j - from] };
+                        }
                         if (parent === null) throw new Error(`levelRun.spinnerFightForecast: no row ${j} to fork at`);
                         return parent.snap(j);
                     },
@@ -18535,17 +22120,27 @@ export function createLevelRun({
                         if (j >= rows.length) throw new Error(`levelRun.spinnerFightForecast: row ${j} not reached`);
                         const s = c.snap(j);
                         return cursor({ parent: c, from: j + 1, st: { byId: new Map(s.st), level },
-                            win: s.win, slash: s.slash, rows: rows.slice(0, j + 1), bodies: bodies.slice(0, j + 1),
+                            win: s.win, slash: s.slash, pulses: s.pulses?.copy() ?? null,
+                            rows: rows.slice(0, j + 1), bodies: bodies.slice(0, j + 1),
                             tests: tests.filter((x) => x.t <= n0 + j),
-                            lineBlocked: lineBlocked !== null && lineBlocked.t <= n0 + j ? lineBlocked : null });
+                            lineBlocked: lineBlocked !== null && lineBlocked.t <= n0 + j ? lineBlocked : null,
+                            ...(stepsBump ? { bumped: covered.slice(0, j + 1),
+                                shieldBumps: bumps.filter((b) => b.t <= n0 + j) } : {}) });
                     },
                 };
+                if (stepsBump) {
+                    Object.defineProperty(c, 'unmodelled', { enumerable: true,
+                        get: () => (covered.length > 0 && covered.every(Boolean) ? [] : unmodelled) });
+                    /** ⛓ SHIELDBUMP D1: the bumps this cursor's path stepped (the `shieldBumps` spinner shape). */
+                    c.shieldBumps = bumps;
+                }
                 return c;
             };
             return cursor({ parent: null, from: 0,
                 st: { byId: new Map([...live.byId].map(([k, v]) => [k, { ...v }])), level },
                 win: swordWindow, slash: { state: info.state, endsAt: info.endsAt, gate, tick: n0 },
-                rows: [], bodies: [], tests: [], lineBlocked: null });
+                rows: [], bodies: [], tests: [], lineBlocked: null,
+                pulses: hasBodies ? pulserForecastStepper() : null });
         },
         /**
          * ⛔⛔ R5 slice 13: `{t, level, id, flag, cause}` per `Spinner.removed()`.
@@ -18726,6 +22321,31 @@ export function createLevelRun({
         /** Select `Main.primary` at the tick the run has reached (R4). */
         equipNow,
         /**
+         * ⛓⛓ seedling-js-inventory-menu — THE V MENU'S FACE OF THE RUN (fidelity-15's W0 ACK; the menu's own state
+         * is `inventoryMenu.js`'s, held by the page core, because a menu session is zero tape ticks).
+         *
+         *   `secondary` / `firstUse`   `Main.secondary` / `Main.firstUse`, the run's own
+         *   `secondariesFired`         the run-local ledger of `secondaryNow` (no tape field yet)
+         *   `inventoryOpenable`        `canInventory()` and no freeze, at this tick boundary (`Game.as:1044-1051`,
+         *                              `:1549-1553`; `Inventory.as:191`)
+         *   `inventoryMenuWrite(w)`    one `{kind, slot}` write
+         *   `inventoryHold(frames)`    the frozen frames a hold spent, stepped and charged (C1-C3)
+         */
+        get secondary() { return secondary; },
+        get firstUse() { return firstUse; },
+        get secondariesFired() { return firedSecondaries.map((r) => ({ ...r })); },
+        /** The `equipsFired` rows a MENU write made (the fold adds them to the tape's `equips`). */
+        get inventoryMenuEquips() { return firedEquips.filter((r) => menuEquipRows.has(r)).map((r) => ({ ...r })); },
+        get inventoryOpenable() { return inventoryOpenableNow(); },
+        /** Why `inventoryOpenable` is false, by name, or null. */
+        get inventoryRefusal() { return inventoryRefusalNow(); },
+        secondaryNow,
+        inventoryMenuWrite: menuWriteNow,
+        inventoryHold: inventoryHoldNow,
+        get inventoryHolds() { return inventoryHolds.map((r) => ({ ...r })); },
+        /** The C1 census as data: `{family, treatment, why}` per family `advance` steps. */
+        get inventoryHoldCensus() { return inventoryHoldCensus().map(([family, , treatment, why]) => ({ family, treatment, why })); },
+        /**
          * The key types this run has collected — `Main.SAVE_FILE.data.hasKey`
          * as a set. A `BossLock` opens on exactly this.
          */
@@ -18805,6 +22425,8 @@ export function createLevelRun({
          * refuses; reading it off the run means the two cannot disagree.
          */
         get takenPickups() { return takenPickupsNow(); },
+        /** ⛓ fidelity FROZENPRESS D1: will input be refused on the next tick (`freezeForecastNow`). */
+        get freezeForecast() { return freezeForecastNow(); },
         /**
          * The `(level, tag)` clears this run EARNED — turned off by opening
          * something rather than by the tape declaring it.
@@ -19019,6 +22641,16 @@ export function createLevelRun({
          * anything as a dialogue waiting for a press.
          */
         /**
+         * ⛓ JS G5 (cleared by fidelity-12 through planning-10, 2026-10-24): this level's `LightPole`s as their
+         * `Light` sees them — `{id, x, y0, lit, hitsTimer, rect, activate}` (`darkTrapPolesFor`: `activate` XOR `invert`).
+         * ⚠ It reads through `poleStateFor`, which builds the visit's pole entries on a first read — the same pure
+         * boot value a tick builds (and `darkTrapsNow` already reads it lazily); `poleStates` is DIGEST_EXEMPT.
+         * COPIES only: the rows are fresh, and each `rect` is copied.
+         */
+        get lightPolesNow() {
+            return darkTrapPolesFor(level).map((p) => ({ ...p, rect: p.rect ? { ...p.rect } : null }));
+        },
+        /**
          * ⛓ JS G4b-dialogue: the NPC whose `Game.talk()` draws NOW (`Game.talking`), or null.
          * ⛔ READ-ONLY: `.get()` on the per-level maps as they stand — never the lazy
          * `talkerStateFor`/`watcherStateFor`/`bobArenaNow` builders; writes nothing, builds
@@ -19033,6 +22665,19 @@ export function createLevelRun({
             if (a?.npc?.d && !a.npc.d.done) return row('bobBoss', null, 'bobboss', a.npc.d, { form: a.npc.form });
             const intro = lightsFights.get(level)?.intro;
             if (intro?.talking && intro.d && !intro.d.done) return row('lightsIntro', null, 'lightboss', intro.d);
+            // ⛓ JS G6 (cleared by fidelity-12, 2026-10-24): the Owl's intro. `FinalBoss.update()` re-sets `Game.talking` /
+            // `talkingText = "EEEEP!"` / `talkingPic` every frame while `!started` (:87-91); the X release that ends it
+            // clears them in the same update, so no talk is drawn then.
+            // ⛔ READ-ONLY: `.get()` on `finalBossStates` (never `owlStateFor`), and a backwards scan of `owlTicks` — builds nothing.
+            for (const b of finalBossStates.get(level)?.values() ?? []) {
+                if (b.started || b.destroy) continue;
+                let n = 0; // this visit's intro frames so far: the trailing run of `owlTicks` rows on this level in phase 'intro'
+                for (let i = owlTicks.length - 1; i >= 0 && owlTicks[i].level === level && owlTicks[i].phase === 'intro'; i -= 1) n += 1;
+                if (n > 0) {
+                    return { source: 'owlIntro', id: b.id, tag: 'finalboss', page: 0, pages: 1, text: OWL_INTRO_TEXT,
+                        currentCharacter: owlIntroTyped(n) };
+                }
+            }
             return null;
         },
         get ceremonyNow() {
@@ -19074,6 +22719,21 @@ export function createLevelRun({
         get unfiredGrantLevels() { return unfiredGrantLevelsNow(); },
         get noDamage() { return noDamage; },
         /**
+         * ⛓ fidelity CORPSEBUMP D1: the ids of the census bodies a `mover`'s sweep (`'block'` | `'corpse'`) consults
+         * beyond the spinners (`blockSweepBodiesNow`, removed bodies included so a census row is answered either way),
+         * or `null` with `CONTACT_FIDELITY.blockSweepBodies` OFF. `runFire`'s enemy-room refusals read it.
+         */
+        blockSweepBodyIds(mover) {
+            if (!CONTACT_FIDELITY.blockSweepBodies) return null;
+            const ids = new Set();
+            if (!noclip && !noDamage) for (const id of chaserStateFor(level).keys()) ids.add(id);
+            if (mover === 'block') for (const id of turretStateFor(level).keys()) ids.add(id);
+            // A `BombPusher` is `type = "Solid"` (`BombPusher.as:31`), static and immortal (`hit` is empty): a census
+            // solid both sweeps already meet through `collidesSolid`.
+            for (const id of bombPusherStateFor(level).keys()) ids.add(id);
+            return ids;
+        },
+        /**
          * ⛓⛓⛓ R6 SLICE 3: THE DAMAGE LEDGERS.
          *
          * `playerHits` is one row per LANDED `Player.hit` — with its source,
@@ -19100,6 +22760,11 @@ export function createLevelRun({
         get stagedDamage() { return stagedDamage === null ? null : { ...stagedDamage }; },
         /** `Game.shake` right now — a static, so it outlives every world. */
         get shake() { return shake; },
+        /**
+         * ⛓ fidelity SHAKEEXACT: `{exactViews, bandOpens, split}` — shaking `view()`s the run stepped exactly (split,
+         * `shakeExactSplit` ON, a known `Game.time`), bands it opened, and whether its `rng` is split. A witness counter.
+         */
+        get shakeExactCounts() { return { exactViews: shakeExactViews, bandOpens: shakeBandOpens, split: rngSplit }; },
         /** ⛓ K2PREP D2: the camera the NEXT update's `onScreen` reads — exact `{x, y}`, or the shake band. */
         get cameraNow() {
             return { cam: cam ? { ...cam } : null,
@@ -19133,7 +22798,7 @@ export function createLevelRun({
          * ⛓ seedling-fidelity-bosskills D2 — the King of Fire's fight in this room (`lavaBoss.lavaBossView`: the body,
          * the balls in flight, the report), or null: the switch is off, or the room holds no fight. A copy.
          */
-        get lavaBossFight() { return lavaBossFightNow(); },
+        get lavaBossFight() { return reading(lavaBossFightNow); },
         /** ⛓ bosskills D3: the Tentacled Beast's fight (`tentacleBeast.tentacleBeastView`) or null. A copy. */
         get tentacleBeastFight() { return tentacleBeastFightNow(); },
         /** ⛓ bosskills D3: the Tentacled Beast's event rows, a copy. */
@@ -19143,12 +22808,12 @@ export function createLevelRun({
         get shakeWritersHere() {
             if (noclip) return [];
             const out = [];
-            if (bossStateFor(level).size > 0) out.push('totemLaser', 'totemDeath');
+            if (reading(() => bossStateFor(level)).size > 0) out.push('totemLaser', 'totemDeath');
             if (owlStateFor(level).bosses.size > 0) out.push('rockFallLanding');
             // ⛓ bosskills D2: the King of Fire's sweep (null OFF, so the list is unchanged there).
-            if (lavaBossFightFor(level)?.boss.destroy === false) out.push('lavaBossSweep');
+            if (reading(() => lavaBossFightFor(level))?.boss.destroy === false) out.push('lavaBossSweep');
             // ⛓ U14-swim D1: a rock still to land this visit.
-            if (moonrockBeam && !moonrockSet && moonrockStateFor(level).size > 0) {
+            if (moonrockBeam && !moonrockSet && reading(() => moonrockStateFor(level)).size > 0) {
                 out.push('moonrockLanding');
             }
             return out.filter((w) => BOSS_CLASS_SHAKE_WRITERS.includes(w));
@@ -19208,7 +22873,20 @@ export function createLevelRun({
          * the walkTo-divergence lesson, one mechanic later. Reading it off
          * the run means the two cannot disagree.
          */
-        get openActivators() { return openActivatorsNow(); },
+        get openActivators() { return reading(openActivatorsNow); },
+        /**
+         * ⛓ G8 — WHAT THE ACTIVATORS LOOK LIKE NOW, for the renderer (⚖ fidelity-13 cleared it, 2026-10-25): per
+         * responder its fade (`{id, tag, alpha, open, held, touched}`, `activatorStateFor(level).byId`), per presser
+         * `{id, tag, down}` — a Button's own overlap test (`activators.presserDown`, the one `pressedGroups` uses), a
+         * ButtonRoom's that OR its latch (`latched` for `room = -1`, `roomWritten` for a cross-room one: the setter
+         * cannot go back to false). Fresh copies; `null` under `noclip`. ⚠ Only a responder's OPEN TICK is
+         * game-witnessed; `alpha`/`held` frame by frame are the model's transcription, not yet compared to the game.
+         */
+        get activatorsNow() { return reading(activatorsNowRead); },
+        /** ⛓ G9b (⚖ fidelity-14): the pulsers' rings and the beam towers' frames, for the renderer — copies only. */
+        get machinesNow() { return reading(machinesNowRead); },
+        /** ⛓ G11 (⚖ fidelity-15): the Owl's rocks and grenades in flight, for the renderer — copies only. */
+        get owlProjectilesNow() { return reading(owlProjectilesNowRead); },
         /**
          * R4: the same thing for the two press families — the planner's only
          * legitimate view of an opened bridge and a moved block.
@@ -19220,8 +22898,8 @@ export function createLevelRun({
          * the push opened and then walk the executor into the block it did
          * not move — the `openActivators` lesson, one mechanic later.
          */
-        get openBridges() { return openBridgesNow(); },
-        get pushables() { return pushablesNow(); },
+        get openBridges() { return reading(openBridgesNow); },
+        get pushables() { return reading(pushablesNow); },
         /**
          * R5 slice 5: which of this level's BreakableRocks are GONE right
          * now — the planner's only legitimate view of a broken one.
@@ -19232,7 +22910,7 @@ export function createLevelRun({
          * wall it watched shatter. The `openBridges` lesson, one mechanic
          * later — which is now the fifth time this file has had to make it.
          */
-        get brokenRocks() { return brokenRocksNow(); },
+        get brokenRocks() { return reading(brokenRocksNow); },
         /**
          * ⛓⛓ R5 SLICE 14: which of this level's `BurnableTree`s are GONE
          * right now — the EIGHTH family's answer to the same question, and
@@ -19252,9 +22930,9 @@ export function createLevelRun({
          * `tag = -1` tree is rebuilt by the next `new Game` however this
          * reads, and a `tag >= 0` one is not rebuilt at all (`check()`).
          */
-        get burnedTrees() { return burnedTreesNow(); },
+        get burnedTrees() { return reading(burnedTreesNow); },
         /** ⛓ R5 slice 7: the ropes pulled in the CURRENT level, this visit. */
-        get pulledRopes() { return pulledRopesNow(); },
+        get pulledRopes() { return reading(pulledRopesNow); },
         /**
          * ⛓⛓⛓ R5 SLICE 15: WHERE EVERY CRUSHER IN THIS ROOM IS RIGHT NOW —
          * the NINTH family's answer to the question the other eight answer
@@ -19269,13 +22947,13 @@ export function createLevelRun({
          * makes the two-phase doctrine a rule and not a style —
          * `crusherIsParked` is the predicate a phase-2 plan has to check.
          */
-        get crushers() { return crushersNow(); },
+        get crushers() { return reading(crushersNow); },
         /**
          * ⛓ Is every crusher in this room at rest? The precondition a
          * phase-2 (static-world) plan has to hold, asked of the run rather
          * than assumed by it.
          */
-        get crushersParked() { return crushersParkedNow(); },
+        get crushersParked() { return reading(crushersParkedNow); },
         /**
          * ⛔⛔ Every tick a crusher's body overlapped the player. `Bot.noDamage`
          * is why the run continues; this list is why "the route stayed out of
@@ -19335,7 +23013,7 @@ export function createLevelRun({
          */
         get talkCircles() { return talkCirclesNow(); },
         /** ⛓ Swim U5: L32's encounter, by role — see `bobBossNow`. */
-        get bobBoss() { return bobBossNow(); },
+        get bobBoss() { return reading(bobBossNow); },
         get strikeBodies() { return strikeBodiesNow(); },
         get chasers() { return chasersNow(); },
         /**
@@ -19397,7 +23075,7 @@ export function createLevelRun({
          * after the press that shoved it, so a route flooded against it is
          * only sound once `turretsSettled` is true.
          */
-        get turrets() { return turretsNow(); },
+        get turrets() { return reading(turretsNow); },
         /**
          * ⛓⛓⛓ R5 SLICE 23 — the boss totems, as `collidesSolid` sees them.
          *
@@ -19407,11 +23085,11 @@ export function createLevelRun({
          * questions", and `liveRectOf` then falls through to `s.rect`, which
          * for an unwoken boss is the right answer anyway.
          */
-        get bosses() { return bossesNow(); },
+        get bosses() { return reading(bossesNow); },
         /** ⛓ Has the wand's publication woken the room's boss? */
         get bossesWoken() {
             if (noclip) return [];
-            return [...bossStateFor(level).values()]
+            return [...reading(() => bossStateFor(level)).values()]
                 .filter((b) => b.activated)
                 .map((b) => ({
                     x: b.x, y: b.y,
@@ -19460,14 +23138,14 @@ export function createLevelRun({
          * `iceTurretSettled`, which uses the FLOOR tile because the
          * two-cycle straddles `Math.round`'s boundary.
          */
-        get turretsSettled() { return turretsSettledNow(); },
+        get turretsSettled() { return reading(turretsSettledNow); },
         /**
          * ⛓ The kill ledger's other half: `IceTurret` writes NO persistence,
          * so the only witness that it died is this.
          */
         get turretsDead() {
             if (noclip) return [];
-            return [...turretStateFor(level).values()]
+            return [...reading(() => turretStateFor(level)).values()]
                 .filter((t) => t.dead)
                 .map((t) => ({ id: t.id, x: t.x, y: t.y, solid: t.solid, removed: t.removed }));
         },
@@ -19491,7 +23169,7 @@ export function createLevelRun({
          */
         get shieldBumps() { return shieldBumpsNow(); },
         /** ⛓ U12-swim D1: the room's pulls, in update order — see `pullsNow`. */
-        get pulls() { return pullsNow(); },
+        get pulls() { return reading(pullsNow); },
         /** ⛓ U15-swim D1: the room's turrets and their spits — see `shootersNow`. */
         get shooters() { return shootersNow(); },
         /** ⛓ F4: the static bodies an arrow has reached (see `staticBodiesNow`). */
@@ -19502,7 +23180,7 @@ export function createLevelRun({
         get bombPushers() { return bombPushersNow(); },
         get bombs() { return bombsNow(); },
         get igneousTiles() { return igneousTilesNow(); },
-        get lightsFight() { return lightsFightNow(); },
+        get lightsFight() { return reading(lightsFightNow); },
         /** ⛓ seedling-fidelity-bombpusher: the bomb ledger — see `stepBombsNow` / `drainBombBlastsNow`. */
         get bombEvents() { return bombEventsNow(); },
         /** ⛓ fidelity BEAMTOWER D1: the towers' stepped `y` per tick (`LEDGER_KINDS.beamTowerTrace`; empty OFF). */
@@ -19548,7 +23226,7 @@ export function createLevelRun({
          * that presses too fast can be told WHICH press was refused rather
          * than being told the enemy did not die.
          */
-        get turretDamage() { return turretDamageNow(); },
+        get turretDamage() { return reading(turretDamageNow); },
         /**
          * ⛓⛓⛓ R5 SLICE 16 — WHAT EVERY CRUSHER IN THIS ROOM CAN SEE RIGHT
          * NOW, ASKED OF THE RUN.
@@ -19578,8 +23256,8 @@ export function createLevelRun({
              * per-crusher rebuild was pure cost — and it is cost a live
              * sensing policy pays on every tick it polls this getter.
              */
-            const scanOpts = normalizeLiveOpts(liveSolidOpts());
-            for (const [id, c] of crusherStateFor(level)) {
+            const scanOpts = normalizeLiveOpts(reading(() => liveSolidOpts()));
+            for (const [id, c] of reading(() => crusherStateFor(level))) {
                 const ctx = crusherCtx(c, scanOpts);
                 out.set(id, {
                     ...scanCrusher({ x: c.x, y: c.y }, ctx.playerBox, ctx.playerPoint,
@@ -19592,9 +23270,16 @@ export function createLevelRun({
             return out;
         },
         // ── ⛔⛔ R5 slice 9: the chest, the pulse and the seal ──────────
-        get openChests() { return openChestsNow(); },
+        get openChests() { return reading(openChestsNow); },
         /** One record per chest OPENED, with the flag `open()` cleared. */
         get chestOpens() { return chestOpensNow(); },
+        /**
+         * ⛓ fidelity CHESTSEAL: TRUE when `checkBySeal()` has removed every chest of every level this run builds — the
+         * save holds all sixteen seal parts and `CONTACT_FIDELITY.chestSealRemoval` is ON (OFF: always false). Such a
+         * chest's location is CHECKED by the game itself (the constructor's `setPersistence(tag, false)`, banked in
+         * `bankedClears` on the visit's first tick), so a `collect-placement` at it is already satisfied.
+         */
+        get chestsSealRemoved() { return chestsSealRemoved(); },
 
         /**
          * ⛓⛓⛓ R9 SLICE 6 — **THE BANKED WRITES, AS A LEDGER** (trap 493, third
@@ -19644,7 +23329,7 @@ export function createLevelRun({
          * "the hold opened something" has to be asked of this instead, and
          * `runHold` does.
          */
-        get armedPulsers() { return armedPulsersNow(); },
+        get armedPulsers() { return reading(armedPulsersNow); },
         /**
          * ⛓⛓⛓ THE ARROW TRAPS WHOSE GROUP IS PUBLISHED RIGHT NOW.
          *
@@ -19659,7 +23344,7 @@ export function createLevelRun({
          * the flag — a set built from the flag alone would report L16 and
          * L67 backwards, and would report them backwards SILENTLY.
          */
-        get armedArrowTraps() { return armedArrowTrapsNow(); },
+        get armedArrowTraps() { return reading(armedArrowTrapsNow); },
         /**
          * ⛓⛓⛓ R9 SLICE L16 — THE GROUPS A PUBLICATION HAS LATCHED, THIS VISIT.
          *
@@ -19669,7 +23354,7 @@ export function createLevelRun({
          * — the live run's own map, never a flag the verb set itself. `null`
          * under `noclip`, like its neighbours.
          */
-        get latchedGroups() { return latchedGroupsNow(); },
+        get latchedGroups() { return reading(latchedGroupsNow); },
         /** One per volley an arrow trap fired — `{t, level, id, arrows}`. */
         get arrowVolleys() { return arrowVolleysNow(); },
         /**
@@ -19716,112 +23401,7 @@ export function createLevelRun({
          * ⛔ REFUSED under `noclip`, for `liveGeometryOpts`' own reason.
          */
         previewStepper() {
-            if (noclip) {
-                throw new Error('levelRun.previewStepper: this run is noclip — the '
-                    + 'mechanics are not stepped, so a preview would walk a world no '
-                    + 'tick of the run consults.');
-            }
-            const opts = stepOptsFor({
-                beforeTypeFlip: false,
-                openActivators: openActivatorIds(activatorStateFor(level)),
-                inputBlocked: frozenTimer > 0,
-                steerBlocked: !canSteer(damage),
-            });
-            /**
-             * ⛓⛓⛓ R9 SLICE 12c — **AND IT SPENDS A DASH IMPULSE, BECAUSE THE
-             * DRIVE DOES** (⚖ ruling 35).
-             *
-             * `advance` builds its options with `dashImpulse: slashPress
-             * ?.outcome === 'dash' ? slashPress.impulse : null` (`:13177`) and
-             * `stepV2` spends it as `useItemImpulse` — `useItem` is reached
-             * from inside `input()`, so the +2 knockback lands ABOVE this
-             * tick's sweep. A preview whose stepper could not carry it would
-             * price a corridor the drive walks 9 px further along (§23.11),
-             * which is exactly why `allowDash` was enforced OFF in 12b′ rather
-             * than acted on.
-             *
-             * ⛔ `stepOptsFor` STAYS THE ONE BUILDER AND STAYS ONE CALL. The
-             * spread overrides the single key that builder already declares
-             * and already defaults to `null`, so `{...opts, dashImpulse}` is
-             * field for field what `stepOptsFor({…, dashImpulse})` returns —
-             * asserted as a row rather than claimed here. It is a spread and
-             * not a second call because `stepOptsFor` re-runs `liveSolidOpts`
-             * on every invocation and the stance scan previews up to 289
-             * corridors of hundreds of ticks each.
-             *
-             * ⛓ THE NON-DASH ARM PASSES THE SAME OBJECT IT ALWAYS DID, so a
-             * tick that spends no impulse is field for field the tick 12b
-             * stepped.
-             *
-             * ⚠⚠ R9 SLICE 12i — **THIS PARAGRAPH USED TO SAY "the roster-wide
-             * default is `allowDash: false`, ⚖ ruling 42", AND THAT WENT FALSE
-             * AT ⚖ 41's FLIP** (12e′'s fourth run) without anything here
-             * moving. ⇒ it does not quote a state any more: the roster's dash
-             * permission is `solverBot.DEFAULT_DASH_MODE`, today `all`, and
-             * §42.7 counts 205 dashes on 16 committed tapes under it — so the
-             * dash arm below is LIVE on the roster and predicting "zero
-             * movers" from here would be exactly backwards. A comment that
-             * names a value instead of the name that holds it is a landmine
-             * under the next flip (kickoff §40.6).
-             */
-            /**
-             * ⛓⛓⛓ R4-swim D3 — **AND A PREVIEW STARTED INSIDE AN I-FRAME
-             * CARRIES IT**, the facing and the recovery both.
-             *
-             * The drive's own step passes `directionFace: damage.directionFace`
-             * (U11-swim D2) and `steerBlocked: !canSteer(damage)`, then runs
-             * `stepPlayerDamage` in the player's slot, which hands the parked
-             * facing back (`direction = directionFace`) on the recovery tick.
-             * A preview that froze both at the snapshot faced the way the
-             * knockback CARRIES the player for the whole window (measured on
-             * `u11-facing-knockback`'s staging: 18 of 18 ticks) and never
-             * steered again after it. The damage state rides the preview's own
-             * states on a SYMBOL key — `{...st}` copies it and `JSON.stringify`
-             * does not see it — and a caller's hand-built state falls back to
-             * the snapshot, which is exactly the old reading.
-             *
-             * ⛔ OUTSIDE AN I-FRAME NOTHING CHANGES: no hit has parked a facing
-             * and steering is open, so the closure is the one 12c built, field
-             * for field. No committed solve previews inside an i-frame.
-             */
-            const iFrame = damage.hitsTimer > 0 || damage.directionFace >= 0;
-            const damageAtStart = { ...damage };
-            const step = (st, held, { dashImpulse = null } = {}) => {
-                if (!iFrame) {
-                    const r = dashImpulse
-                        ? stepV2(st, held, { ...opts, dashImpulse })
-                        : stepV2(st, held, opts);
-                    // ⛓ R3-swim: the RUN reboots a death; a PREVIEW has no world
-                    // to reboot into, so it refuses with the words `step` used to
-                    // throw — every planner caller already reads that refusal as a
-                    // walk it cannot take.
-                    if (r.death) throw deathRefusal(opts.level, st, r.death);
-                    return r;
-                }
-                const d = st[PREVIEW_DAMAGE] ?? damageAtStart;
-                const r = stepV2(st, held, {
-                    ...opts, dashImpulse, steerBlocked: !canSteer(d),
-                    directionFace: d.directionFace,
-                });
-                if (r.death) throw deathRefusal(opts.level, st, r.death);
-                const nd = stepPlayerDamage(d);
-                return {
-                    ...r,
-                    ...(nd.recovered && nd.direction !== null ? { direction: nd.direction } : {}),
-                    [PREVIEW_DAMAGE]: nd.state,
-                };
-            };
-            /**
-             * ⛓⛓ U12-swim D1: AND THE PULLS, AHEAD OF THE STEP, as `advance`
-             * runs them — a preview across a current rides it. A room with no
-             * pull gets the same closure it always did.
-             */
-            const pulls = pullsFor(level);
-            if (pulls.length === 0) return step;
-            return (st, held, o = {}) => {
-                const r = pushBody(pulls, st, playerBoxAt);
-                return step(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
-            };
+            return previewStepperNow();
         },
         /**
          * ⛓ THE ARROW SUBSYSTEM, FORECAST — see `arrowForecastNow`. `null`
@@ -19857,8 +23437,13 @@ export function createLevelRun({
                 || !!world.collidesSolid(box, solidOpts);
             const clone = (b) => ({ ...b, v: { ...b.v }, swordSpin: [...b.swordSpin],
                 swordSpinBegin: [...b.swordSpinBegin] });
+            // ⛓ fidelity L32BOB D1 (`CONTACT_FIDELITY.encounterSwingInFlight`): the swing already in flight — the run's
+            // own window (immutable: `swordWindowStep` returns a new one), and `slash` at a thrust's own `scale` (a dash's
+            // remaining tests are the dash's rect and reach). OFF: no `window`, and `slash` is called at the normal scale.
+            const inFlight = CONTACT_FIDELITY.encounterSwingInFlight ? { window: swordWindow } : {};
             return {
                 body: clone(a.boss),
+                ...inFlight,
                 clone,
                 box: (b) => bobBossBox(b),
                 // ⛓ R1-swim D3: the dark arm too — the live bump's own function.
@@ -19869,10 +23454,10 @@ export function createLevelRun({
                     player: { x: p.x, y: p.y }, playerBox: playerBoxAt(p.x, p.y),
                     frozen: false, blocked,
                 }),
-                slash: (b, p, direction) => {
+                slash: (b, p, direction, scale = SLASH_SCALE_NORMAL) => {
                     const geo = bobBossSlashGeometry(b, p.x, p.y,
-                        slashRect(p.x, p.y, direction, SLASH_SCALE_NORMAL),
-                        slashReachFor(SLASH_SCALE_NORMAL));
+                        slashRect(p.x, p.y, direction, scale),
+                        slashReachFor(scale));
                     if (!geo || geo.gate) return { landed: false, killed: false, reached: !!geo };
                     return { ...bobBossHit(b, { d: inventory?.hasDarkSword
                         ? DARK_SWORD_DAMAGE : SWORD_DAMAGE, t: 'Sword', frozen: false }),
@@ -19949,7 +23534,7 @@ export function createLevelRun({
          */
         get arrowCoverAt() {
             if (noclip) return null;
-            const solidOpts = normalizeLiveOpts(liveSolidOpts());
+            const solidOpts = normalizeLiveOpts(reading(() => liveSolidOpts()));
             const w = world;
             return (box) => w.collidesArrowCover(box, solidOpts);
         },
@@ -19980,9 +23565,9 @@ export function createLevelRun({
             return out;
         },
         /** Which blocks are no longer where the level built them, this visit. */
-        get pushedBlocks() { return noclip ? [] : movedPushables(pushableStateFor(level)); },
+        get pushedBlocks() { return noclip ? [] : movedPushables(reading(() => pushableStateFor(level))); },
         /** Is every block at rest? The `spear` leg's "the push has landed" test. */
-        get pushesSettled() { return pushesSettledNow(); },
+        get pushesSettled() { return reading(pushesSettledNow); },
         /**
          * One record per press that FIRED its rect: `{t, fired, level,
          * weapon, direction, rect, hits}`.
@@ -20062,6 +23647,27 @@ export function createLevelRun({
         get wandShots() { return wandShotsFired.map((s) => ({ ...s })); },
         /** One record per contact a shot made, including the ones that paid nothing. */
         get wandShotHits() { return wandShotHits.map((h) => ({ ...h })); },
+        /** ⛓ fidelity WANDENEMYBODIES: one record per covered body a shot met, with the body's verdict (empty OFF). */
+        get wandEnemyBodyHits() { return wandEnemyBodyHits.map((h) => ({ ...h })); },
+        /** ⛓ fidelity WANDCHASERHIT: one record per bridged chaser a shot met, with its verdict (empty OFF). */
+        get wandChaserHits() { return wandChaserHits.map((h) => ({ ...h, knockback: h.knockback && { ...h.knockback } })); },
+        /** ⛓ fidelity WANDKILL: one row per wand kill, and one per wand-kill Explosion drained (both empty OFF). */
+        get wandKills() { return wandKills.map((k) => ({ ...k, blast: k.blast ? { ...k.blast } : null })); },
+        get wandKillBlasts() { return wandKillBlasts.map((b) => ({ ...b })); },
+        /** ⛓ fidelity WANDKILLBLAST: every second body a wand-kill Explosion hit (empty OFF). */
+        get wandKillBlastBodyHits() { return wandKillBlastBodyHits.map((h) => ({ ...h })); },
+        /** ⛓ fidelity WANDKILL: the current level's LavaTrap wand rows with their death (`dying`, `removed`). */
+        get wandKillLavaTraps() {
+            return [...(wandLavaTrapStates.get(level)?.values() ?? [])].map((b) => ({
+                id: b.id, hits: b.hits, hitsTimer: b.hitsTimer, dying: b.dying === true, removed: b.removed,
+            }));
+        },
+        /** ⛓ fidelity WANDENEMYBODIES: the current level's LavaTrap wand damage rows (empty until a shot hits one). */
+        get wandLavaTraps() {
+            return [...(wandLavaTrapStates.get(level)?.values() ?? [])].map((b) => ({
+                id: b.id, hits: b.hits, hitsTimer: b.hitsTimer, removed: b.removed,
+            }));
+        },
         /**
          * ⛓ SEEDLING FIDELITY WAND — the shots in flight (or dying) in the
          * CURRENT level, `{id, x, y, anim, life, destroy}`: what the game's
@@ -20131,7 +23737,7 @@ export function createLevelRun({
         get shieldBossFlags() { return [...shieldBossFlags.values()].map((f) => ({ ...f })); },
         /** The live bodies, for a stance that has to plan around the wall. */
         get shieldBosses() {
-            const st = shieldBossStateFor(level);
+            const st = reading(() => shieldBossStateFor(level));
             return [...st.values()].map((b) => ({
                 id: b.id,
                 x: b.x,
@@ -20358,7 +23964,7 @@ export function createLevelRun({
         get finalDoorGate() { return finalDoorGateNow(); },
         /** The live door(s), for a stance that has to plan around the wall. */
         get finalDoors() {
-            const st = finalDoorStateFor(level);
+            const st = reading(() => finalDoorStateFor(level));
             return [...st.values()].map((d) => ({
                 id: d.id,
                 x: d.ex,
@@ -20451,7 +24057,23 @@ export function createLevelRun({
          * rather than swallowed, because a caller that wants to ignore them
          * can, and one that wants them cannot get them back.
          */
+        /** ⛓ seedling-js-item-live-delivery — a host delivery, applied live at a tick boundary (`deliver`). */
+        deliver(change) { return deliver(change); },
+        /** ⛓ seedling-js-item-live-delivery — one row per delivery that CHANGED the run: `{t, level, kind, …}`. */
+        get deliveries() { return deliveries.map((d) => ({ ...d })); },
         advance(held) {
+            // ⛓ seedling-js-item-live-delivery: `deliver` refuses while this is on the stack (a write is never mid-frame).
+            advancing = true;
+            try {
+            // ⛓ fidelity FENCEPOST D1: the tick's body, unchanged, as one arrow — `settleSpinnerRemovalsNow` is its `updateLists()` tail.
+            spinnersSteppedThisTick = null; // a tick that threw below its spinner step leaves no survivor
+            const advanced = (() => {
+            // ⛓ fidelity PRESSERLOOP D2 (`presserRecursionHang`, OFF never read): the game hung in the frame that
+            // recorded the previous observation (a publish into a recursing group), and it runs no later frame.
+            if (CONTACT_FIDELITY.presserRecursionHang && activatorStates.get(level)?.presserHang) {
+                const hang = activatorStates.get(level).presserHang;
+                throw new PresserRecursionHang(`levelRun: tick ${ticksCompleted} cannot run — ${hang.message}`, hang);
+            }
             // ⛓⛓ ARC 3 SLICE 2d: THE FORECAST MEMO DIES FIRST, above every
             // line that can move a body, a block or a world. Its key would
             // catch this tick anyway (`ticksCompleted` moves below); this is
@@ -20460,6 +24082,8 @@ export function createLevelRun({
             // caller that catches. See `spinnerForecast`.
             spinnerForecastPrev = PRESS_KILL_COST.enabled ? spinnerForecastMemo : null;
             spinnerForecastMemo = null;
+            // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): the tick's keys, for the slots' talk-key release.
+            if (CONTACT_FIDELITY.dialogueFrameFreeze) dialogueHeldNow = held;
             // ⛓ U9-swim: the shield box's player, as the last frame rendered it.
             // ⛔ Its `direction` is the GAME's, which `sprites()` pins to
             // `directionFace` while a hit has parked it (`Player.hit` arms
@@ -20478,6 +24102,9 @@ export function createLevelRun({
             };
             // ⛓ CEREMONYSHOVE D2: a ceremony's dead frames, before this tick's own frame (`stepCeremonyLumpNow`).
             if (pendingCeremonyLump !== null) stepCeremonyLumpNow();
+            // ⛓ fidelity DEADFRAME D2 (`deadFrameResponderStep`, ON only): the dead frames the last tick queued, before this
+            // tick's readers (`responderStepAfterReaders` ON; OFF they ran before that tick's own step).
+            if (pendingDeadResponderFrames !== null) flushDeadResponderFramesNow('top');
             // ⛓ R7 slice 6d: the witnessed mid-run clears, BEFORE anything
             // reads geometry this tick — the flag is already false when the
             // tick numbered `at` begins, which is what "the game cleared it
@@ -20585,6 +24212,9 @@ export function createLevelRun({
                  * an empty `earnedClears` and a full `spinnerDeaths`, and the
                  * ledger claim is phrased over the writes.
                  */
+                // ⛓ fidelity FENCEPOST D1: the loop is one arrow so the tick's settle can run it again, at the tick's END, for a
+                // body it has just flipped (`settleSpinnerRemovalsNow`); here it runs exactly as it always did.
+                const bankSpinnerRemovals = () => {
                 for (const s of spinState.byId.values()) {
                     if (!s.removed || spinnerWritten.has(s.id)) continue;
                     spinnerWritten.add(s.id);
@@ -20658,6 +24288,9 @@ export function createLevelRun({
                     });
                     assertSpinnerRemovalIsDeclared(s);
                 }
+                };
+                bankSpinnerRemovals();
+                spinnersSteppedThisTick = { st: spinState, level, bank: bankSpinnerRemovals };
             }
             // ── ⛓⛓⛓ R6 SLICE 5: THE SHIELDSPIRE, BETWEEN THEM ────────
             // `Game.loadlevel` adds the spinners at `:2250`, the shieldboss
@@ -20671,7 +24304,7 @@ export function createLevelRun({
             // ── ⛓⛓⛓ R2-swim D1: THE WALLFLYERS, directly below the spinners
             // (`Game.as:2392` adds them one line above `:2393`'s spinners).
             if (!noclip) stepWallFlyersNow();
-            if (!noclip && CONTACT_FIDELITY.drillLive) stepDrillsNow();
+            if (!noclip && CONTACT_FIDELITY.drillLive) stepDrillsNow({ mainTick: true });
             if (!noclip) stepShieldBossesNow();
             const pushState = pushableStateFor(level);
             if (!noclip && pushState.byId.size > 0) stepPushables(pushState, pushableCtx());
@@ -20718,7 +24351,13 @@ export function createLevelRun({
             // Frame A of `pendingButtonFalls`' docblock: live to the tape,
             // frozen to the player. The dead span behind it is resolved after
             // the frozen tick so the clock spends it in the game's order.
-            if (pendingButtonFalls !== null && !noclip) {
+            // ⛓ fidelity DEADFRAME D2 (`enemyPressesFallRockButton`, ON only): an enemy on a FallRock's Button — read where
+            // this tick's readers left it, so frame A is this tick.
+            if (CONTACT_FIDELITY.enemyPressesFallRockButton && !noclip) armButtonFallRocksByEnemiesNow();
+            // ⛓ fidelity DEADFRAME2 D2 (`blockPressesFallRockButtonSameFrame`, ON only): a block on one, read the same way.
+            if (CONTACT_FIDELITY.blockPressesFallRockButtonSameFrame && !noclip) armButtonFallRocksByBlocksNow();
+            // ⛓ fidelity NESTEDFREEZE D2 (ON only): …unless frame A is also a pickup's T — then the tick is its contact tick.
+            if (pendingButtonFalls !== null && !noclip && !nestedRockCeremonyAtFrameANow(pendingButtonFalls)) {
                 // ⛔ U12-swim D1: this frozen tick returns above the pulls' slot,
                 // and `Pull` has no freeze gate — refused rather than skipped.
                 if (pullsFor(level).length > 0) {
@@ -20727,10 +24366,18 @@ export function createLevelRun({
                         + 'this path returns above `stepPullsNow`. Refused by name (U12-swim D1).');
                 }
                 const ids = pendingButtonFalls;
+                // ⛓ fidelity PLAINSPAN D2 (ON only): frame A's apitems, all of them, under the post-(A−1) box.
+                takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'frame A');
+                // ⛓ fidelity RELEASEPICKUP D2 (ON only): frame A's position, which the pickups ask inside the span.
+                assertNoPickupInRockSpanNow('a button-dropped fallrock');
                 pendingButtonFalls = null;
                 prevHeld = new Set(held);
                 buttonFallsInFlight = new Set(ids);
-                const tick = runFrozenTick(activators, 'a button-dropped fallrock');
+                // ⛓ fidelity CEREMONYTOWER D2 (ON only): frame A is frozen to the turrets too (`:2295` vs the Button's `:2341`).
+                stepRockSpanShootersNow(false);
+                // ⛓ RESPONDERORDER (ON only): this frame's responders, after its readers (the frozen tick defers its own).
+                runDeferredResponderStepNow();
+                const tick = runFrozenTick(activators, 'a button-dropped fallrock', { chasers: true });
                 buttonFallsInFlight = new Set();
                 resolveButtonFalls(ids);
                 // ── ⛓ fidelity SMALLGAPS D1 (`CONTACT_FIDELITY.buttonFallReleaseStep`): THE RELEASE STEP, IN THIS TICK ──
@@ -20788,9 +24435,28 @@ export function createLevelRun({
             //    which is what the game's chest sees, so this needs no
             //    special case; it needs the note, because "open the cover
             //    and the chest opens" is off by one.
+            //    ⛓ fidelity CHESTCOVER (wave 61) — THAT NOTE IS THE OFF
+            //    BRANCH, AND IT IS ONE STEP SHORT. `activators` here is the
+            //    state the END of the previous tick's `stepActivators` left,
+            //    and that step IS the game's responder update of THIS frame
+            //    (`activators.stepActivators`' labelling): the state "after
+            //    this frame's Cover update" — the Player's and the APChest's
+            //    read, not the chest's. The vanilla chest updates before the
+            //    cover, so it sees the state BEFORE that step. Measured on
+            //    the game (wave 60, staged L38 on the vanilla set): the cover
+            //    turns at the end of advance 11, the game's chest opens on
+            //    13, OFF opens it on 12. ON (`chestCoverFencepost`), the
+            //    chest's `solidOver` reads `openActivatorIdsBeforeStep`.
             if (!noclip) stepSealPieceNow();
             if (!noclip) stepChestsNow(activators);
+            // ⛓ fidelity RESPONDERORDER D2 (ON only): the responders, after the readers and the Chest (`Game.as:2377`)
+            // and before the Pulser (`:2357`) and the player — the step the last tick deferred.
+            if (!noclip) runDeferredResponderStepNow();
+            // ⛓ fidelity DEADFRAME2 D2 (ON only): the dead frames after an earlier advance, before this frame's Pulser.
+            if (pendingDeadPulserFrames.length > 0) flushDeadPulserFramesNow(activators, 'before');
             if (!noclip) stepPulsersNow(activators, pushState);
+            // ⛓ fidelity DEADFRAME2 D2 (ON only): …and the ones a site earlier in THIS advance queued (a seal piece), after it.
+            if (pendingDeadPulserFrames.length > 0) flushDeadPulserFramesNow(activators, 'after');
             // ⛓⛓⛓ U12-swim D1: THE PULLS, in their own slot. `loadlevel` adds
             // `pull` at `:2329` — BELOW `pulser` (`:2334`) and `lock` (`:2333`),
             // ABOVE `arrowtrap` (`:2323`), the crusher, the ice turret, every
@@ -20808,6 +24474,10 @@ export function createLevelRun({
             if (!noclip) stepStaticBodiesNow();
             // ⛓ STATICLADDER D2: the darktraps' light death, in the same band of slots (above the player).
             if (!noclip) stepDarkTrapsNow();
+            // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF): the LavaTraps' i-frames, once a shot has hit one.
+            if (!noclip && CONTACT_FIDELITY.wandShotEnemyBodies) stepWandLavaTrapsNow();
+            // ⛓ fidelity WANDKILL (`wandShotKill`, OFF): and a wand-killed LavaTrap's "die" anim, after its i-frames.
+            if (!noclip && CONTACT_FIDELITY.wandShotKill) stepWandKillLavaTrapsNow();
             // ── ⛓⛓⛓ R5 SLICE 15: THE CRUSHER, IN ITS OWN SLOT ────────
             //
             // `Game.loadlevel` adds it at `:2142` and `World.addUpdate`
@@ -20854,12 +24524,37 @@ export function createLevelRun({
             // ⛓ fidelity BEAMTOWER D1: the towers (`Game.as:2297`, added after the ice turrets and before the
             // lobbers), so they update before every chaser and the player — both sweep against where THIS call
             // left the tower. A ceremony's `Game.freezeObjects` skips the drift (the anim still runs).
-            if (!noclip && beamTowersStepped()) stepBeamTowersNow({ frozen: ceremony !== null });
+            // ⛓ fidelity PICKUPFREEZE D2 (ON only): a texted pickup touched this tick has already frozen them (`Game.as:2297`).
+            // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): on a texted NPC's later frame the main slot does NOT step them:
+            // `runFrozenTick`'s frozen step is the frame's one update, after the NPC as `Game.as:2297` orders it.
+            // ⛓ fidelity FROZENTICK D2 (`pickupTickFreeze` ON only): and on a TEXTED pickup's T likewise — that tick
+            // returns through `runFrozenTick`, whose frozen step is the frame's one update (wave 51 stepped it twice).
+            if (!noclip && beamTowersStepped() && !(CONTACT_FIDELITY.dialogueFrameFreeze
+                && beamTowerStateFor(level).size > 0 && dialogueFreezeAheadNow('beamtower'))) {
+                if (!(CONTACT_FIDELITY.pickupTickFreeze && beamTowerStateFor(level).size > 0
+                    && pickupFreezesFamilyNow('beamtower', { lump: false }))
+                    // ⛓ fidelity CEREMONYTOWER D2 (`freezeEdgeFrames` ON only): and on a texted ceremony's later tick that
+                    // holds through — it returns through `runFrozenTick`, whose frozen step is the frame's one update.
+                    && !(CONTACT_FIDELITY.freezeEdgeFrames && beamTowerStateFor(level).size > 0
+                        && ceremonyHoldsThroughNow(held))) {
+                    stepBeamTowersNow({ frozen: ceremony !== null });
+                }
+            }
             if (!noclip) stepIceTurretsNow();
             // ── ⛓⛓⛓ U15-swim D1: THE TURRETS, BELOW THE ICE TURRETS ──────
             // `Game.as:2272` adds them just before the `iceturret`
             // (`:2273`), and `addUpdate` prepends.
-            if (!noclip) stepShootersNow();
+            // ⛓ fidelity TURRETSUIT D2 (ON only): each turret's `hitPlayer`, in its own turn (`turretHitPlayerNow`).
+            // ⛓ fidelity PICKUPFREEZE D2 (ON only): a pickup touched this tick updated first and froze them — no aim, no
+            // `shootTimer`, no shot, and no `hitPlayer` bill (`Player.hit`'s `!Game.freezeObjects`).
+            // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): and so did a texted NPC's later frame (`Game.as:2295` vs `:2389+`).
+            if (!noclip && shooterStateFor(level).size > 0 && [pickupFreezesFamilyNow('turret', { lump: true }),
+                dialogueFreezeAheadNow('turret')].some(Boolean)) {
+                stepShootersNow(undefined, { frozen: true });
+            } else if (!noclip) {
+                stepShootersNow(CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled
+                    ? turretHitPlayerNow : undefined);
+            }
 
             // ── ⛓⛓⛓ R5 SLICE 22: `Player.update`'s `freezeStep()` ────
             //
@@ -21100,13 +24795,16 @@ export function createLevelRun({
                             + 'frame is a TICK, a ceremony\'s phase A is a DEAD frame. '
                             + 'Refused rather than approximated.');
                     }
+                    assertDialogueFreezeAheadHeld(true);
                     prevHeld = new Set(held);
-                    return runFrozenTick(activators, 'a placed NPC\'s dialogue');
+                    return runFrozenTick(activators, 'a placed NPC\'s dialogue', { chasers: true });
                 }
             }
             if (!noclip) {
                 const watcherRelease = releasedThisTick(held, TALK_KEY);
                 const wr = stepWatchersNow(watcherRelease);
+                // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): the slots' prediction, against the two arms' answer.
+                assertDialogueFreezeAheadHeld(wr.frozen);
                 if (wr.frozen) {
                     if (ceremony !== null) {
                         throw new Error('levelRun: a Watcher\'s dialogue and a pickup '
@@ -21117,7 +24815,7 @@ export function createLevelRun({
                             + 'Refused rather than approximated.');
                     }
                     prevHeld = new Set(held);
-                    return runFrozenTick(activators, 'a Watcher\'s dialogue');
+                    return runFrozenTick(activators, 'a Watcher\'s dialogue', { chasers: true });
                 }
             }
 
@@ -21295,7 +24993,10 @@ export function createLevelRun({
                     wandFadeSpent = true;
                     const fade = wandFadeFreezeTicks();
                     spendFrozen(fade, 'wand-approach-fade');
+                    queueDeadPulserFramesNow(fade, 'wand-approach-fade'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     wandFades.push({ t: ticksCompleted, level, deadFrames: fade });
+                    // ⛓ fidelity FROZENTICK D2 (ON only): the blocks glide through the fade's dead frames.
+                    for (let k = 0; CONTACT_FIDELITY.frozenTickUngated && k < fade; k += 1) stepPushablesDeadFrameNow();
                 }
             }
             // ── ⛓⛓⛓ R6 SLICE 6d: THE RUNTIME SEED, BEFORE THE PLACED ──
@@ -21317,6 +25018,7 @@ export function createLevelRun({
                         t: ticksCompleted, level, tag: 'seed', runtime: true,
                     });
                     spendCeremonyPhaseA('seed');
+                    queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the seed\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     ceremony = {
                         pickup: { tag: 'seed', x: seed.ex, y: seed.ey, runtime: true },
                         level,
@@ -21329,6 +25031,8 @@ export function createLevelRun({
                         seed: { id: seed.id, arm: seed.arm },
                         dialogue: beginDialogue(seed.text, { framesThisCharacter }),
                     };
+                    // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
+                    stepBeamTowersThroughPhaseANow();
                 }
             }
             // ⛓⛓ ENCOUNTERS D3: the runtime `DarkSword` `Witch.doneTalking()`
@@ -21362,6 +25066,11 @@ export function createLevelRun({
                             dialogue: beginDialogue(DARK_SWORD.text, { framesThisCharacter }),
                         };
                         armCeremonyLumpNow('darksword');
+                        // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
+                        stepBeamTowersThroughPhaseANow();
+                        // ⛓ fidelity DEADFRAME D2 (ON only): the responders through phase A's dead frames (texted: 149).
+                        queueDeadResponderFramesNow(CEREMONY_LUMP_SHOVE_FRAMES, 'the darksword\'s phase A');
+                        queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the darksword\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     }
                 }
             }
@@ -21384,6 +25093,11 @@ export function createLevelRun({
                         totemPart: null,
                         dialogue: beginDialogue(BOB_BOSS_FIRE.text, { framesThisCharacter }),
                     };
+                    // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
+                    stepBeamTowersThroughPhaseANow();
+                    // ⛓ fidelity DEADFRAME D2 (ON only): the responders through phase A's dead frames (texted: 149).
+                    queueDeadResponderFramesNow(CEREMONY_LUMP_SHOVE_FRAMES, 'the fire\'s phase A');
+                    queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the fire\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                 }
             }
             if (ceremony === null) {
@@ -21434,16 +25148,44 @@ export function createLevelRun({
                     // ⛓ CEREMONYSHOVE D2: and, ON, the chasers' and the player's — one tick later (see the arm).
                     if (ceremony.dialogue !== null) armCeremonyLumpNow(hit.tag ?? 'pickup');
                     // ⛓ U15-swim D1: phase A's dead frames, frozen, for the turrets.
-                    if (!noclip) stepShootersThroughFreeze(CEREMONY_DEAD_FRAMES.pickup);
+                    // ⛓ fidelity PICKUPFREEZE D2 (ON): a text-less pickup's F+150 is the turrets' release frame.
+                    if (!noclip && CONTACT_FIDELITY.pickupTickFreeze && ceremony.dialogue === null) {
+                        stepShootersThroughFreeze(CEREMONY_DEAD_FRAMES.pickup - 1);
+                        stepShooterReleaseFrameNow();
+                    } else if (!noclip) stepShootersThroughFreeze(CEREMONY_DEAD_FRAMES.pickup);
+                    // ⛓ fidelity RELEASEPICKUP D2 (ON only): and the beam towers' graphic, for a texted pickup.
+                    stepBeamTowersThroughPhaseANow();
                     // ⛓ seedling-fidelity-bombpusher: and for the lobber and its bombs.
                     if (!noclip) stepBombsThroughFreeze(CEREMONY_DEAD_FRAMES.pickup);
+                    // ⛓ fidelity FROZENTICK D2 (ON only): and the blocks, which no freeze gates, through phase A's dead
+                    // frames when no stepped lump carries them (a text-less pickup: 149 frames and F+150).
+                    if (CONTACT_FIDELITY.frozenTickUngated && !(CONTACT_FIDELITY.ceremonyShove && ceremony.dialogue !== null)) {
+                        for (let k = 0; k < CEREMONY_DEAD_FRAMES.pickup; k += 1) stepPushablesDeadFrameNow();
+                    }
+                    // ⛓ fidelity DEADFRAME D2 (ON only): and the responders, through phase A's dead frames (texted: 149).
+                    queueDeadResponderFramesNow(ceremony.dialogue === null ? CEREMONY_DEAD_FRAMES.pickup : CEREMONY_LUMP_SHOVE_FRAMES,
+                        `${hit.tag ?? 'pickup'}'s phase A`);
+                    // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers — 150 frames, texted or not (measured: `p-key`,
+                    // `p-health-x`; a texted lump's 149 is off by one tick, and the dialogue's frozen ticks run none).
+                    queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, `${hit.tag ?? 'pickup'}'s phase A`);
                 }
             }
+            // ⛓ fidelity PLAINSPAN D2 (ON only): a ceremony's T — its apitems, all of them, under the box its start tested.
+            if (CONTACT_FIDELITY.plainPickupInFreeze && ceremonyStarts.at(-1)?.t === ticksCompleted
+                && ceremonyStarts.at(-1).level === level) {
+                takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'a ceremony\'s T');
+            }
+            // ⛓ fidelity NESTEDFREEZE D2 (ON only): a union's rocks, once its ceremony has started.
+            if (nestedRockFall !== null) startNestedRockSpanNow();
+            // ⛓ fidelity PICKUPFREEZE D2 (ON only): the slots' prediction against what the detection found.
+            if (pickupFreezeAhead !== null) assertPickupFreezeAheadHeld();
             if (ceremony !== null) {
                 const released = releasedThisTick(held, TALK_KEY);
                 prevHeld = new Set(held);
                 if (ceremony.dialogue) stepDialogue(ceremony.dialogue, released);
                 const finishing = ceremony.dialogue === null || ceremony.dialogue.done;
+                // ⛓ fidelity CEREMONYTOWER D2 (ON only): the tower slot's prediction against the branch.
+                if (ceremonyHoldAhead !== null) assertCeremonyHoldAheadHeld(finishing);
                 // ⛓ CEREMONYSHOVE D2: ON, the last dead frame, before the release (`stepCeremonyReleaseFrameNow`).
                 if (finishing && ceremony.shoveLump) stepCeremonyReleaseFrameNow();
                 if (finishing && ceremony.seed) {
@@ -21477,6 +25219,7 @@ export function createLevelRun({
                      */
                     const fade = coverFadeFrames();
                     spendFrozen(fade, `seed-cover-fade ${ceremony.seed.id}`);
+                    queueDeadPulserFramesNow(fade, `seed-cover-fade ${ceremony.seed.id}`); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     seedFades.push({
                         t: ticksCompleted, level, id: ceremony.seed.id,
                         arm: ceremony.seed.arm, fadeFrames: fade,
@@ -21571,6 +25314,8 @@ export function createLevelRun({
                     // taken rather than skipped so that the two completions
                     // do not become two models of one frame.
                 } else if (finishing) {
+                    // ⛓ fidelity RELEASETICK D2 (ON only): the release frame's one UNFROZEN update of the four families.
+                    stepCeremonyReleaseFamiliesNow();
                     // `removeSelf()` -> `removed()`: the property write and
                     // `Game.setPersistence`. The item lands HERE and not on
                     // contact, which is the whole difference between a real
@@ -21720,7 +25465,17 @@ export function createLevelRun({
                     if (ceremony.pickup.tag === 'wand' && !noclip) {
                         wandLeftTheWorld = true;
                         const group = WAND_PICKUP.tset;
-                        activatorStateFor(level).latched.set(group, true);
+                        // ⛓ fidelity PRESSERLOOP D2 (OFF never read): the sweep's `n.activate = true` into a recursing
+                        // group hangs the game (`Pickups/Wand.as:55-70`); the run refuses its next tick.
+                        if (CONTACT_FIDELITY.presserRecursionHang) {
+                            markPresserHang(activatorStateFor(level), worldFor(level), group, true, 'the wand (Wand.removed)');
+                        }
+                        // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): the sweep runs the group's ButtonRooms'
+                        // setters (`Wand.as:63-68`, `n.activate = true`); a flip-1 one's false answer unlatches it.
+                        if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                            queuePublishedTrue(activatorStateFor(level), group, 'the wand (Wand.removed)');
+                            if (!flipAnswerGroups(worldFor(level)).has(group)) activatorStateFor(level).latched.set(group, true);
+                        } else activatorStateFor(level).latched.set(group, true);
                         const rocks = fallRockStateFor(level);
                         const together = [...rocks].filter(
                             ([, r]) => r.t === group && !r.landed,
@@ -21741,6 +25496,12 @@ export function createLevelRun({
                         // is frozen, so the LAST snap is where the next live
                         // tick starts from.
                         if (dropped.snapY !== null) state.y = dropped.snapY;
+                        // ⛓ fidelity PLAINSPAN D2 (ON only): the landing frame's apitems, under the snapped box.
+                        if (dropped.snapY !== null) takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'the wand\'s snap');
+                        // ⛓ fidelity RELEASEPICKUP D2 (ON only): the snapped position, which the pickups ask too.
+                        if (dropped.snapY !== null) {
+                            assertNoPickupInRockSpanNow('the wand\'s fallrocks', { x: state.x, y: state.y });
+                        }
                     }
                     collected.push({
                         t: ticksCompleted + 1,
@@ -21915,6 +25676,13 @@ export function createLevelRun({
                             force: BOSS_TOTEM_BODY.force,
                             damage: BOSS_TOTEM_BODY.damage,
                             from: { x: b.x, y: b.y },
+                            // ⛓ fidelity DARKSUITBOSSES D2 (ON only): `Enemy.hitPlayer` passes the totem as `e`
+                            // (`BossTotem.as:301`), and its "Suit" hit writes nothing.
+                            ...(CONTACT_FIDELITY.darkSuitBossRetaliation ? { retaliate: () => ({
+                                id: b.id ?? 'bosstotem', as3: 'BossTotem', landed: false, effect: 'none',
+                                why: '`BossTotem.hit` → `Enemy.hit` (Enemies/BossTotem.as:719-725): `onlyHitBy = "Wand"` '
+                                    + '(:262) and `justKnock` false (Enemies/Enemy.as:42, :149-180); `knockback` is empty (:727)',
+                            }) } : {}),
                         });
                     }
                     // 4. THE CAMERA OVERRIDE, which runs on every frame he
@@ -22106,7 +25874,36 @@ export function createLevelRun({
              * runs after `super.update()`).
              */
             const pressKeys = (CONTACT_FIDELITY.fallBurnsPress && state.fall) ? NO_KEYS : acting;
-            const pressed = pressKeys.has(TALK_KEY) && !wasHeld.has(TALK_KEY);
+            /**
+             * ⛓⛓ seedling-js-inventory-menu C4 (`CONTACT_FIDELITY.secondaryUse`): `input()` is
+             * `if (Input.pressed(keys[4])) useItem(Main.primary); if (Input.pressed(keys[5])) useItem(Main.secondary);`
+             * (`Player.as:1561-1568`). ON, a C edge is a press through the same arms against `secondary`'s slot
+             * (`useSlot`). OFF, `useSlot` is `primary` and C is read by nothing.
+             *
+             * ⛓⛓⛓ seedling-js-xc-model: X and C on ONE tick are the two calls IN THAT ORDER (`pressSlots`), both
+             * inside `input()`, so both above the move. The FIRST is exactly the X press it would be alone; the
+             * SECOND meets the flags the first just wrote, through each setter's own gate (`xcSecondAdmitted`):
+             *   · Sword-family twice (`useItem` cases 0/4, `Player.as:1579-1585`): the first `set slashing` takes
+             *     `slashTimer = slashTimerMax` (`:796`), so the second finds `slashTimer > 0 && _s &&
+             *     !slashDashed` (`:784`) and DASHES — `knockback(2, Point(x - v.x, y - v.y))` (`:788`), above the
+             *     move. A first DASH leaves the second swallowed (`slashDashed` and `slashing` both up). This is
+             *     `slashSet` run twice, nothing new.
+             *   · two different verbs: the first's flag closes the second's gate — `set slashing` needs `!wanding &&
+             *     !firing && !spearing` (`:782`), `set spearing` `!wanding && !firing && !slashing` (`:815`), `set
+             *     wanding` `!slashing && (!firing || hasFireWand) && !spearing` (`:834`), `set firing` `!slashing &&
+             *     (!wanding || hasFireWand) && !spearing` (`:858`) — and the tick is the first verb's.
+             *   · Fire⇄Wand under `hasFireWand`: those two gates carry the `|| hasFireWand` exception, so BOTH run
+             *     (unreachable through slots today — see `xcSecondCallAdmitted`).
+             *   · the same non-sword verb twice: `useItem`'s own `if (!firing)` / `if (!wanding)` / `if
+             *     (!spearing)` (`:1587`, `:1593`, `:1609`) — the second is a silent no-op.
+             * OFF (`secondaryUse` false) `cPressed` is false and `pressSlots` is the one X press: byte-identical.
+             */
+            const xPressed = pressKeys.has(TALK_KEY) && !wasHeld.has(TALK_KEY);
+            const cPressed = CONTACT_FIDELITY.secondaryUse && pressKeys.has(SECONDARY_KEY) && !wasHeld.has(SECONDARY_KEY);
+            const pressed = xPressed || cPressed;
+            const useSlot = cPressed && !xPressed ? secondary : primary;
+            const pressSlots = !pressed ? [] : (xPressed && cPressed ? [primary, secondary] : [useSlot]);
+            if (cPressed) menuTouched = true;
             // ⛔⛔⛔ R5 SLICE 22: A FREEZE FRAME BURNS A PRESS, LOUDLY.
             //
             // The line above already models the loss — `acting` is
@@ -22117,7 +25914,8 @@ export function createLevelRun({
             // other gate on the same `if`, and it is a REFUSAL rather than
             // a warning because the cure is arithmetic the planner owns:
             // the freeze span is derivable from the volley clock.
-            if (frozenTimer > 0 && held.has(TALK_KEY) && !wasHeld.has(TALK_KEY) && !noclip) {
+            if (frozenTimer > 0 && !noclip && ((held.has(TALK_KEY) && !wasHeld.has(TALK_KEY))
+                || (CONTACT_FIDELITY.secondaryUse && held.has(SECONDARY_KEY) && !wasHeld.has(SECONDARY_KEY)))) {
                 throw Object.assign(new Error(`levelRun: a \`primary\` press at tick ${ticksCompleted} `
                     + `lands on a FROZEN tick (frozenTimer ${frozenTimer} after this `
                     + 'tick\'s `freezeStep`). `Player.input()` returns at its first line '
@@ -22147,10 +25945,24 @@ export function createLevelRun({
              * keys before `input()` ever reads them, and the loud refusal for
              * that case is the throw above.
              */
-            let slashPress = null;
-            if (pressKeys.has(TALK_KEY) && !wasHeld.has(TALK_KEY) && !noclip
-                && (weaponForPress() === 'sword' || weaponForPress() === 'ghostsword')) {
-                slashPress = slashSet(slashState, {
+            /**
+             * ⛓⛓⛓ seedling-js-xc-model: one entry per `useItem` call, in call order — `{slot, weapon, slashPress,
+             * admitted}`. A lone press is one entry and walks this block exactly as before; an X+C tick is two, and
+             * `admitted` is false for a second call its setter's gate refuses (see `pressSlots`).
+             */
+            const pressCalls = [];
+            for (const callSlot of (noclip ? [] : pressSlots)) {
+                const weapon = weaponForPress(callSlot);
+                // the flags an EARLIER call of this tick raised (none for a lone press, or for the first call)
+                const earlier = xcFlagsRaisedBy(pressCalls, ticksCompleted);
+                if (!(weapon === 'sword' || weapon === 'ghostsword')) {
+                    pressCalls.push({ slot: callSlot, weapon, slashPress: null,
+                        admitted: pressCalls.length === 0
+                            ? !itemPressHeldBySlashNow(weapon)
+                            : xcSecondAdmitted(weapon, earlier, ticksCompleted) });
+                    continue;
+                }
+                const slashPress = slashSet(slashState, {
                     pressed: true,
                     hasSword: inventory?.hasSword ?? false,
                     hasGhostSword: inventory?.hasGhostSword ?? false,
@@ -22159,12 +25971,13 @@ export function createLevelRun({
                     // writer, so it is FALSE by construction rather than by
                     // assumption — a rung that models the death ray owes this
                     // line the flag.
-                    wanding: wandWindows.some((w) => ticksCompleted <= w.endTick),
-                    firing: fireWindows.some((w) => ticksCompleted <= w.endTick),
+                    wanding: wandWindows.some((w) => ticksCompleted <= w.endTick) || earlier.wanding,
+                    firing: fireWindows.some((w) => ticksCompleted <= w.endTick) || earlier.firing,
                     deathRaying: false,
-                    spearing: spearingAt(ticksCompleted),
+                    spearing: spearingAt(ticksCompleted) || earlier.spearing,
                     direction: pressFacing,
                 });
+                pressCalls.push({ slot: callSlot, weapon, slashPress, admitted: true });
                 slashState = slashPress.state;
                 slashPresses.push({
                     t: ticksCompleted,
@@ -22196,7 +26009,7 @@ export function createLevelRun({
                      * on 18 sweep legs the game swallowed (`ghostSword.
                      * slashEndTicksFor`, behind `GHOSTSWORD_MOTION`).
                      */
-                    slashEndsAt = ticksCompleted + slashEndTicksFor(slashState.anim, weaponForPress());
+                    slashEndsAt = ticksCompleted + slashEndTicksFor(slashState.anim, weapon);
                     /**
                      * ⛓⛓⛓ R9 SLICE 12c — **AND THE PENDING HIT TICKS ARE
                      * REPLACED, NOT APPENDED.** §23.15 named this and left it;
@@ -22234,7 +26047,8 @@ export function createLevelRun({
                 openActivators: noclip ? null : openActivatorIds(activators),
                 inputBlocked: frozenTimer > 0,
                 steerBlocked: !canSteer(damage),
-                dashImpulse: slashPress?.outcome === 'dash' ? slashPress.impulse : null,
+                // ⛓ seedling-js-xc-model: the tick's ONE dash, whichever call took it (`slashDashed` allows one)
+                dashImpulse: pressCalls.find((c) => c.slashPress?.outcome === 'dash')?.slashPress.impulse ?? null,
                 // ⛓ U11-swim D2 — this tick's hits have landed above (the
                 // enemies update first), so this is the facing `sprites()` pins.
                 directionFace: damage.directionFace,
@@ -22291,6 +26105,8 @@ export function createLevelRun({
                         + (unobserved.death ? ` (It was a DEATH, \`${unobserved.death.source}\`.)` : ''));
                 }
                 state = unobserved;
+                // ⛓ fidelity PLAINSPAN D2 (ON only): R+1's apitems test the post-R box, this deferred step's.
+                takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'the deferred step');
             }
             pendingFreeSteps = 0;
             // ── ⛓⛓⛓ R6 SLICE 3: `if (!dying) super.update()` ─────────
@@ -22305,7 +26121,17 @@ export function createLevelRun({
             // ⚠ THE OPPOSITE OF A TELEPORT, whose old player DOES take a last
             // (never observed) step. Two deferred `FP.world =` writes, two
             // different final ticks, and the difference is one `if`.
-            let next = pendingDeath ? state : stepV2(state, acting, stepOpts);
+            //
+            // ⛓⛓ seedling-fidelity-p4hfix: ...BUT THE MIXER STILL TAKES ITS FRAME. `Music.pinStep()` is `Bot.update`'s,
+            // above the armed check, on EVERY frame (`Bot.as:3089-3094`), and `Player.update`'s `dying` skips only the
+            // player's own move. `stepV2` is where the model steps the Swim channel (`playerPhysicsV2`), so a death tick
+            // that skips it dropped one frame of the channel the reboot carries — measured on the p4h witnesses
+            // (`tb-solve-s2` t406 and three more: the stroke boost, `moveSpeeds[state] + 0.25 * (Swim position < 0.1)`
+            // (`Player.as:548`), one tick late after the rebuild). The frame is owed on p4g too, so it runs on every
+            // build (the interim `bossDraws` gate came off at the p4h harvest, ⚖ Robert "Lift both at harvest").
+            let next = pendingDeath
+                ? (state.swim ? { ...state, swim: stepChannel({ ...state.swim }) } : state)
+                : stepV2(state, acting, stepOpts);
             // ── ⛓⛓⛓ R3-swim: A DEATH FROM INSIDE `Player.update` ────────
             //
             // The pit (`checkFallingInPit`'s `else die()`) and the drown
@@ -22357,8 +26183,10 @@ export function createLevelRun({
             // fires on the next one. Recorded after the step because the
             // ordering within `input()` is invisible: nothing this schedules
             // is read again before the next tick.
-            if (pressed && !noclip) {
-                const weapon = weaponForPress();
+            // ⛓ seedling-js-xc-model: one pass per `useItem` call (`pressCalls`, empty under noclip), in call order;
+            // a second call its setter's gate refused does nothing at all.
+            for (const { weapon, slashPress, admitted } of pressCalls) {
+                if (!admitted) continue;
                 // A slot holding nothing is a SILENT no-op in the game
                 // (`getItem` returns `undefined` and the switch matches
                 // nothing), so it is a silent no-op here — the loud version
@@ -22559,13 +26387,22 @@ export function createLevelRun({
             // reconstruction.
             // ⛓ R6 slice 6f booked `view()`'s two jiggle draws here; since p4f
             // (seedling-wasm-leak L4 3′c) the split jiggle takes none.
-            if (!next.transition) stepCameraNow(next, world.world);
+            if (!next.transition) stepCameraNow(next, world.world, viewTimeAfterTick());
             // ...and THEN Button.update and Lock.update run, against where
             // the player ended up.
             if (!noclip) {
-                applyLockEvents(stepActivators(activators, world,
-                    playerBoxAt(next.x, next.y),
-                    { inventory, keys, movingSolids: movingSolidsNow() }));
+                // ⛓ RESPONDERORDER (ON only): deferred to the next tick's top, after its readers. A transition tick's
+                // is not run at all: the level being left runs no later frame (game-witnessed, `w-leave-*`: a Lock
+                // whose Button the player walks off into the teleporter never re-closes; OFF writes the close).
+                if (CONTACT_FIDELITY.responderStepAfterReaders) {
+                    if (!next.transition) deferResponderStep(activators, world);
+                } else {
+                    // ⛓ fidelity DEADFRAME D2 (ON only): this tick's dead frames, before its own step (the next frame's).
+                    if (pendingDeadResponderFrames !== null) flushDeadResponderFramesNow('end');
+                    applyLockEvents(stepActivators(activators, world,
+                        playerBoxAt(next.x, next.y),
+                        { inventory, keys, movingSolids: movingSolidsNow(), enemies: responderEnemiesNow() }));
+                }
                 // ⛓ SWIM T3: and a Button's publication reaches a rock of its
                 // group — set here, resolved at the top of the next tick.
                 if (!next.transition) armButtonFallRocks(playerBoxAt(next.x, next.y));
@@ -22595,6 +26432,11 @@ export function createLevelRun({
                     for (const b of pendingBlasts.splice(0, pendingBlasts.length)) {
                         applyExplosion(b);
                     }
+                    next = state;
+                }
+                // ⛓ fidelity WANDKILL (`wandShotKill`, OFF): and a wand kill's Explosion, in the same `updateLists()`.
+                if (pendingWandKillBlasts.length > 0) {
+                    drainWandKillBlastsNow();
                     next = state;
                 }
                 // ⛓ seedling-fidelity-bombpusher D2: and the bombs' Explosions, in the same `updateLists()`.
@@ -22641,7 +26483,7 @@ export function createLevelRun({
                 // FlashPunk's Lehmer generator, a graphic's angle). L112's
                 // build draws `OWL_LEVEL_BUILD_SITES` on the SEEDED stream
                 // `owlStream` counts, after the respawn — not modelled.
-                if (owlStream !== null && level === owlStreamLevel) {
+                if (!bossDraws && owlStream !== null && level === owlStreamLevel) {
                     throw new Error(`levelRun: the player died (${pendingDeath.source}) at tick `
                         + `${pendingDeath.t} in level ${level}, the Owl's room. \`restartLevel()\` `
                         + 'rebuilds it, and the build\'s ctor draws land on the seeded stream '
@@ -22766,6 +26608,15 @@ export function createLevelRun({
                     },
             });
             return { transition: record, grant, ...hits };
+            })();
+            settleSpinnerRemovalsNow();
+            advancing = false;
+            // ⛓ seedling-js-item-live-delivery: the next boundary's staged deliveries (`t` = this tick's end).
+            applyStagedDeliveries();
+            return advanced;
+            } finally {
+                advancing = false;
+            }
         },
     };
 }

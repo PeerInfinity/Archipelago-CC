@@ -48,6 +48,7 @@ centralRegistry.registerEventBusPublisher('core', 'uiHostRegistry:hostStatusChan
 centralRegistry.registerEventBusPublisher('core', 'ui:activatePanel');
 centralRegistry.registerEventBusPublisher('core', 'settings:changed');
 centralRegistry.registerEventBusPublisher('panelManager', 'ui:panelManuallyClosed');
+centralRegistry.registerEventBusPublisher('panelManager', 'ui:panelReady');
 
 // Import layout libraries
 import { GoldenLayout } from './libs/golden-layout/js/esm/golden-layout.js';
@@ -64,9 +65,11 @@ import { incrementFileCounter, addFileError } from './app/initialization/fileLoa
 // ============================================================================
 import * as modulesModule from './modules/modules/index.js';
 import * as quickLaunchModule from './modules/quickLaunch/index.js';
+import * as mobileLayoutModule from './modules/mobileLayout/index.js';
 import * as miniPanelsModule from './modules/miniPanels/index.js';
 import * as checksPanelModule from './modules/checksPanel/index.js';
 import * as tutorialsModule from './modules/tutorials/index.js';
+import * as welcomeModule from './modules/welcome/index.js';
 import * as jsonModule from './modules/json/index.js';
 import * as storagePanelModule from './modules/storagePanel/index.js';
 import * as eventsModule from './modules/events/index.js';
@@ -88,6 +91,7 @@ import * as regionsModule from './modules/regions/index.js';
 import * as helpersModule from './modules/helpers/index.js';
 import * as dungeonsModule from './modules/dungeons/index.js';
 import * as regionGraphModule from './modules/regionGraph/index.js';
+import * as regionMapModule from './modules/regionMap/index.js';
 import * as discoveryModule from './modules/discovery/index.js';
 import * as discoveryPanelModule from './modules/discoveryPanel/index.js';
 import * as gameStateModule from './modules/gameState/index.js';
@@ -122,6 +126,7 @@ import * as proofGraphModule from './modules/proofGraph/index.js';
 import * as jtaQueueEngineModule from './modules/jtaQueueEngine/index.js';
 import * as jtaActionQueueModule from './modules/jtaActionQueue/index.js';
 import * as jtaArchipelagoModule from './modules/jtaArchipelago/index.js';
+import * as mysteryArchipelagoModule from './modules/mysteryArchipelago/index.js';
 import * as vibeCodingSimModule from './modules/vibeCodingSim/index.js';
 import * as apcalcModule from './modules/apcalc/index.js';
 import * as apcalcGeneratorModule from './modules/apcalcGenerator/index.js';
@@ -134,12 +139,13 @@ import * as procgenPlayerModule from './modules/procgenPlayer/index.js';
 import * as menuPanelModule from './modules/menuPanel/index.js';
 import * as resourceChannelsModule from './modules/resourceChannels/index.js';
 import * as textAdventureSubstrateWrapperModule from './modules/textAdventureSubstrateWrapper/index.js';
+import * as actionNodesModule from './modules/actionNodes/index.js';
 import * as jtaSubstrateWrapperModule from './modules/jtaSubstrateWrapper/index.js';
 import * as omsiSubstrateWrapperModule from './modules/omsiSubstrateWrapper/index.js';
 import * as jtaBalanceModule from './modules/jtaBalance/index.js';
 import * as flashSubstrateModule from './modules/flashSubstrate/index.js';
 import * as bounceDemoModule from './modules/bounceDemo/index.js';
-import * as runnerDemoModule from './modules/runnerDemo/index.js';
+import * as cloudberryDemoModule from './modules/cloudberryDemo/index.js';
 import * as noiz2saSubstrateModule from './modules/noiz2saSubstrate/index.js';
 import * as bounceRegionEditorModule from './modules/bounceRegionEditor/index.js';
 import * as playbackBotModule from './modules/playbackBot/index.js';
@@ -154,6 +160,7 @@ import './modules/tests/testCases/locationPanelTests.js';
 import './modules/tests/testCases/exitPanelTests.js';
 import './modules/tests/testCases/regionPanelTests.js';
 import './modules/tests/testCases/regionGraphPanelTests.js';
+import './modules/tests/testCases/regionMapTests.js';
 import './modules/tests/testCases/loopsPanelTests.js';
 import './modules/tests/testCases/eventsPanelTests.js';
 import './modules/tests/testCases/pathAnalyzerTests.js';
@@ -170,9 +177,11 @@ import './modules/tests/testCases/playbackBotTests.js';
 import './modules/tests/testCases/discoveryModeTests.js';
 import './modules/tests/testCases/textAdventureWrapperTests.js';
 import './modules/tests/testCases/flashSubstrateTests.js';
-import './modules/tests/testCases/runnerDemoTests.js';
-import './modules/tests/testCases/runnerBlockModeTests.js';
+import './modules/tests/testCases/cloudberrySubstrateTests.js';
+import './modules/tests/testCases/cloudberryLoopModeTests.js';
+import './modules/tests/testCases/cloudberryBuildTests.js';
 import './modules/tests/testCases/noiz2saSubstrateTests.js';
+import './modules/tests/testCases/nesMazePanelTests.js';
 import './modules/tests/testCases/jtaSubstrateWrapperTests.js';
 import './modules/tests/testCases/omsiSubstrateWrapperTests.js';
 import './modules/tests/testCases/jtaBalanceTests.js';
@@ -182,18 +191,40 @@ import './modules/tests/testCases/omsiScheduleTests.js';
 import './modules/tests/testCases/omsiUnlockTests.js';
 import './modules/tests/testCases/omsiRegionSplitTests.js';
 import './modules/tests/testCases/mazeConsumableTileTests.js';
+import './modules/tests/testCases/mazeTileArtTests.js';
+import './modules/tests/testCases/mazeRoomPanelTests.js';
+import './modules/tests/testCases/mazeThingTests.js';
 import './modules/tests/testCases/mazeBlockModeTests.js';
+import './modules/tests/testCases/manaDepletionFlagTests.js';
 import './modules/tests/testCases/seedlingAtlasMazeTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
+import './modules/tests/testCases/actionNodesTests.js';
+import './modules/tests/testCases/actionNodesMysteryTests.js';
 import './modules/tests/testCases/apworldEditorTests.js';
 import './modules/tests/testCases/substrateRegistryPanelTests.js';
 import './modules/tests/testCases/procgenPipelineTests.js';
 import './modules/tests/testCases/quickLaunchTests.js';
+import './modules/tests/testCases/panelOpenOnDemandTests.js';
+import './modules/tests/testCases/welcomeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';
 import './modules/tests/testCases/ruleConverterTests.js';
+import './modules/tests/testCases/mysteryBridgeTests.js';
+import './modules/tests/testCases/mysteryPlaybackBotTests.js';
+import './modules/tests/testCases/documentLibraryTests.js';
+import './modules/tests/testCases/labApworldDoorTests.js';
+import './modules/tests/testCases/labLibraryPlayTests.js';
+import './modules/tests/testCases/labSetsListTests.js';
+import './modules/tests/testCases/labSelfContainedTests.js';
+import './modules/tests/testCases/labEditorFoldTests.js';
+import './modules/tests/testCases/labMazeLibraryTests.js';
+import './modules/tests/testCases/labMazeHandRuleTests.js';
+import './modules/tests/testCases/labEditPlayItTests.js';
+import './modules/tests/testCases/labEditVersionLineageTests.js';
+import './modules/tests/testCases/labEditLevelPickerTests.js';
+import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported
 window.__BUNDLED_TEST_CASES__ = true;
@@ -202,9 +233,11 @@ window.__BUNDLED_TEST_CASES__ = true;
 const BUNDLED_MODULES = {
   modules: modulesModule,
   quickLaunch: quickLaunchModule,
+  mobileLayout: mobileLayoutModule,
   miniPanels: miniPanelsModule,
   checksPanel: checksPanelModule,
   tutorials: tutorialsModule,
+  welcome: welcomeModule,
   json: jsonModule,
   storagePanel: storagePanelModule,
   events: eventsModule,
@@ -226,6 +259,7 @@ const BUNDLED_MODULES = {
   helpers: helpersModule,
   dungeons: dungeonsModule,
   regionGraph: regionGraphModule,
+  regionMap: regionMapModule,
   discovery: discoveryModule,
   discoveryPanel: discoveryPanelModule,
   gameState: gameStateModule,
@@ -260,6 +294,7 @@ const BUNDLED_MODULES = {
   jtaQueueEngine: jtaQueueEngineModule,
   jtaActionQueue: jtaActionQueueModule,
   jtaArchipelago: jtaArchipelagoModule,
+  mysteryArchipelago: mysteryArchipelagoModule,
   vibeCodingSim: vibeCodingSimModule,
   apcalc: apcalcModule,
   apcalcGenerator: apcalcGeneratorModule,
@@ -272,12 +307,13 @@ const BUNDLED_MODULES = {
   menuPanel: menuPanelModule,
   resourceChannels: resourceChannelsModule,
   textAdventureSubstrateWrapper: textAdventureSubstrateWrapperModule,
+  actionNodes: actionNodesModule,
   jtaSubstrateWrapper: jtaSubstrateWrapperModule,
   omsiSubstrateWrapper: omsiSubstrateWrapperModule,
   jtaBalance: jtaBalanceModule,
   flashSubstrate: flashSubstrateModule,
   bounceDemo: bounceDemoModule,
-  runnerDemo: runnerDemoModule,
+  cloudberryDemo: cloudberryDemoModule,
   noiz2saSubstrate: noiz2saSubstrateModule,
   bounceRegionEditor: bounceRegionEditorModule,
   playbackBot: playbackBotModule,

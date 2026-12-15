@@ -24,19 +24,31 @@ export const REGISTRY = frz({
     "columnOrder": "`getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them",
     "columns": [
         {
+            "fields": 17,
+            "id": "action_nodes",
+            "label": "Action Nodes",
+            "registeredBy": "frontend/modules/actionNodes/actionNodesLibrary.js"
+        },
+        {
             "fields": 44,
             "id": "bounce",
             "label": "Bounce Demo",
             "registeredBy": "frontend/modules/bounceDemo/bounceDemoLibrary.js"
         },
         {
-            "fields": 33,
+            "fields": 36,
+            "id": "cloudberry",
+            "label": "Cloudberry Kingdom",
+            "registeredBy": "frontend/modules/cloudberryDemo/cloudberryLibrary.js"
+        },
+        {
+            "fields": 36,
             "id": "flash_seedling",
             "label": "Seedling (region atlas)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingLibrary.js"
         },
         {
-            "fields": 34,
+            "fields": 38,
             "id": "flash_seedling_gen",
             "label": "Seedling (generated room)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingGenBuild.js"
@@ -48,10 +60,16 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 35,
+            "fields": 41,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
+        },
+        {
+            "fields": 26,
+            "id": "mystery",
+            "label": "Mystery case",
+            "registeredBy": "frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js"
         },
         {
             "fields": 26,
@@ -66,13 +84,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 38,
-            "id": "runner",
-            "label": "Runner Demo",
-            "registeredBy": "frontend/modules/runnerDemo/runnerDemoLibrary.js"
-        },
-        {
-            "fields": 24,
+            "fields": 26,
             "id": "text_adventure",
             "label": "Text Adventure",
             "registeredBy": "frontend/modules/textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js"
@@ -118,25 +130,42 @@ export const REGISTRY = frz({
         {
             "rows": [
                 "compositeMap",
-                "compositeMap.drawRegion"
+                "compositeMap.alwaysBoxed",
+                "compositeMap.artwork",
+                "compositeMap.displayRegionOf",
+                "compositeMap.drawRegion",
+                "compositeMap.drawRoute",
+                "compositeMap.layoutGraph",
+                "compositeMap.locationTiles",
+                "compositeMap.regionExtent",
+                "compositeMap.remoteLocationTiles",
+                "compositeMap.solverRoutes"
             ],
             "title": "Composite map"
         },
         {
             "rows": [
+                "loopBot",
                 "loopSupport",
+                "loopSupport.actionGate",
+                "loopSupport.authoredCosts",
                 "loopSupport.botActsAtOnce",
+                "loopSupport.clockLine",
                 "loopSupport.customQueues",
                 "loopSupport.executeVia",
                 "loopSupport.instant",
                 "loopSupport.manual",
+                "loopSupport.placeLine",
                 "loopSupport.playClock",
                 "loopSupport.playback",
+                "loopSupport.pool",
                 "loopSupport.queueActions",
                 "loopSupport.record",
                 "loopSupport.requiresLoopMode",
+                "loopSupport.strictQueueActions",
                 "loopSupport.summaryRecording",
                 "priceRegions",
+                "settlePlayClock",
                 "takeLastRecording"
             ],
             "title": "Loop mode"
@@ -145,7 +174,9 @@ export const REGISTRY = frz({
             "rows": [
                 "sharing.items",
                 "sharing.mana",
-                "sharing.mana.loopActionDelegation"
+                "sharing.mana.loopActionDelegation",
+                "sharing.resources",
+                "sharing.stats"
             ],
             "title": "Cross-substrate sharing"
         },
@@ -162,17 +193,40 @@ export const REGISTRY = frz({
             "rows": [
                 "applyContentModules",
                 "conceptRealisations",
+                "contentRoles",
+                "defaultContentPack",
                 "extractPathsAndObstacles",
+                "featureRealisations",
+                "fillRules",
                 "generateRegionCore",
                 "placeFromItems",
-                "placeFromRules"
+                "placeFromRules",
+                "recordedRegionParams",
+                "regionBiomeOf"
             ],
             "title": "Build-time — procedural substrates"
         },
         {
             "rows": [
+                "itemIntroduction",
+                "itemIntroduction.exhaustedRefusal",
+                "itemIntroduction.introducibleItems",
+                "itemIntroduction.replayableItems"
+            ],
+            "title": "Build-time — item introduction"
+        },
+        {
+            "rows": [
+                "goalContainer",
+                "goalContainer.noteOf"
+            ],
+            "title": "Build-time — goal containers"
+        },
+        {
+            "rows": [
                 "applyPipelineConfig",
                 "emitsSpiralContent",
+                "entranceShuffle",
                 "extractZoneRules",
                 "fillerItem",
                 "getSpiralContent",
@@ -240,13 +294,14 @@ export const REGISTRY = frz({
                 "generateZoneForSpecsGen",
                 "hostsSurplusExitsNatively",
                 "libraryItems",
+                "ownContentOnly",
                 "prepareSphereGrowth",
                 "procgenParamsFromPayload",
                 "renderLibraryProcgenParams",
                 "renderProcgenParams",
                 "startingInventory"
             ],
-            "title": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)"
+            "title": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)"
         }
     ],
     "libraries": [
@@ -268,10 +323,10 @@ export const REGISTRY = frz({
         },
         {
             "error": null,
-            "file": "frontend/modules/runnerDemo/runnerDemoLibrary.js",
+            "file": "frontend/modules/cloudberryDemo/cloudberryLibrary.js",
             "loadable": true,
             "registered": [
-                "runner"
+                "cloudberry"
             ]
         },
         {
@@ -321,23 +376,55 @@ export const REGISTRY = frz({
             "registered": [
                 "noiz2sa"
             ]
+        },
+        {
+            "error": null,
+            "file": "frontend/modules/actionNodes/actionNodesLibrary.js",
+            "loadable": true,
+            "registered": [
+                "action_nodes"
+            ]
+        },
+        {
+            "error": null,
+            "file": "frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js",
+            "loadable": true,
+            "registered": [
+                "mystery"
+            ]
         }
     ],
     "rows": [
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -372,6 +459,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -380,13 +474,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -406,18 +493,34 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -452,6 +555,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -460,13 +570,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -490,7 +593,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -525,6 +642,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -533,13 +657,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -561,11 +678,26 @@ export const REGISTRY = frz({
             "carriedBy": [
                 "flash_seedling",
                 "jta",
+                "mystery",
                 "omsi"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -600,6 +732,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -611,13 +750,6 @@ export const REGISTRY = frz({
                     "present": true,
                     "short": "fn",
                     "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
                     "value": null
                 },
                 {
@@ -635,13 +767,27 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
-                "flash_seedling_gen",
-                "runner"
+                "flash_seedling_gen"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -676,6 +822,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -690,13 +843,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -705,7 +851,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "backPortalGated"
         },
         {
@@ -714,7 +860,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -749,6 +909,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -763,13 +930,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -778,20 +938,33 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "buildLibraryRegionParams"
         },
         {
             "carriedBy": [
-                "bounce",
-                "runner"
+                "bounce"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "fn",
                     "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
                     "value": null
                 },
                 {
@@ -823,6 +996,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -837,13 +1017,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -852,19 +1025,34 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "buildRegionContract"
         },
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
-                "runner"
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -893,6 +1081,13 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -913,13 +1108,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -928,18 +1116,32 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "buildRegionParams"
         },
         {
             "carriedBy": [
                 "bounce",
-                "flash_seedling",
-                "runner"
+                "cloudberry",
+                "flash_seedling"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -974,6 +1176,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -988,13 +1197,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -1003,19 +1205,33 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "buildZoneSpecs"
         },
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
-                "flash_seedling_gen",
-                "runner"
+                "flash_seedling_gen"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -1050,6 +1266,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1064,13 +1287,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -1079,7 +1295,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "canHostExitGates"
         },
         {
@@ -1088,10 +1304,24 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "fn",
                     "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
                     "value": null
                 },
                 {
@@ -1123,6 +1353,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1131,13 +1368,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1152,18 +1382,32 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "canHostExitGatesBraid"
         },
         {
             "carriedBy": [
                 "bounce",
-                "maze",
-                "runner"
+                "cloudberry",
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -1198,6 +1442,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1209,13 +1460,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -1232,10 +1476,23 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
+                "flash_seedling",
+                "flash_seedling_gen",
                 "maze",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{alwaysBoxed, displayRegionOf}",
+                    "type": "object",
+                    "value": [
+                        "alwaysBoxed",
+                        "displayRegionOf"
+                    ]
+                },
                 {
                     "id": "bounce",
                     "present": false,
@@ -1244,18 +1501,45 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "flash_seedling",
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
                     "value": null
                 },
                 {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "9 keys",
+                    "type": "object",
+                    "value": [
+                        "artwork",
+                        "displayRegionOf",
+                        "drawRegion",
+                        "drawRoute",
+                        "layoutGraph",
+                        "locationTiles",
+                        "regionExtent",
+                        "remoteLocationTiles",
+                        "solverRoutes"
+                    ]
+                },
+                {
                     "id": "flash_seedling_gen",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
+                    "present": true,
+                    "short": "9 keys",
+                    "type": "object",
+                    "value": [
+                        "artwork",
+                        "displayRegionOf",
+                        "drawRegion",
+                        "drawRoute",
+                        "layoutGraph",
+                        "locationTiles",
+                        "regionExtent",
+                        "remoteLocationTiles",
+                        "solverRoutes"
+                    ]
                 },
                 {
                     "id": "jta",
@@ -1267,11 +1551,22 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "{drawRegion}",
+                    "short": "5 keys",
                     "type": "object",
                     "value": [
-                        "drawRegion"
+                        "displayRegionOf",
+                        "drawRegion",
+                        "layoutGraph",
+                        "locationTiles",
+                        "regionExtent"
                     ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "noiz2sa",
@@ -1282,13 +1577,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1310,12 +1598,25 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "maze",
-                "text_adventure"
+                "action_nodes"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1344,9 +1645,16 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "maze",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
                     "value": null
                 },
                 {
@@ -1364,7 +1672,268 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.alwaysBoxed"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.artwork"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.displayRegionOf"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze",
+                "text_adventure"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1384,12 +1953,565 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.drawRoute"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.layoutGraph"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.locationTiles"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.regionExtent"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.remoteLocationTiles"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "{event, tap, want}",
+                    "type": "object",
+                    "value": [
+                        "event",
+                        "tap",
+                        "want"
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "{event, tap, want}",
+                    "type": "object",
+                    "value": [
+                        "event",
+                        "tap",
+                        "want"
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.solverRoutes"
+        },
+        {
+            "carriedBy": [
                 "maze",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1429,6 +2551,13 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1437,13 +2566,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1468,14 +2590,210 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "maze",
+                "text_adventure"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "{character, gate, info, item, object}",
+                    "type": "object",
+                    "value": [
+                        "character",
+                        "gate",
+                        "info",
+                        "item",
+                        "object"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": true,
+                    "short": "{character, gate, info, item, object, place}",
+                    "type": "object",
+                    "value": [
+                        "character",
+                        "gate",
+                        "info",
+                        "item",
+                        "object",
+                        "place"
+                    ]
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "contentRoles"
+        },
+        {
+            "carriedBy": [
+                "maze",
+                "text_adventure"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "maze",
+                    "type": "string",
+                    "value": "maze"
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": true,
+                    "short": "text-adventure",
+                    "type": "string",
+                    "value": "text-adventure"
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "defaultContentPack"
+        },
+        {
+            "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
-                "noiz2sa",
-                "runner"
+                "noiz2sa"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
@@ -1492,6 +2810,40 @@ export const REGISTRY = frz({
                         "bouncePhysicsProfile",
                         "bouncePlatformRows",
                         "bounceSpringChance"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "26 keys",
+                    "type": "object",
+                    "value": [
+                        "cloudberryChecksPerPiece",
+                        "cloudberryDifficulty",
+                        "cloudberryDoubleJumpChance",
+                        "cloudberryHazardKinds",
+                        "cloudberryHazardLevel",
+                        "cloudberryHazards",
+                        "cloudberryHeroAccel",
+                        "cloudberryHeroFriction",
+                        "cloudberryHeroGravity",
+                        "cloudberryHeroJetpackAccel",
+                        "cloudberryHeroJetpackFuel",
+                        "cloudberryHeroJumpAccel",
+                        "cloudberryHeroJumpAccel2",
+                        "cloudberryHeroJumpLength",
+                        "cloudberryHeroJumpLength2",
+                        "cloudberryHeroMaxFall",
+                        "cloudberryHeroMaxSpeed",
+                        "cloudberryHeroNumJumps",
+                        "cloudberryHeroSize",
+                        "cloudberryHeroVariation",
+                        "cloudberryJetpackChance",
+                        "cloudberryJumpLevel",
+                        "cloudberryMinPieces",
+                        "cloudberryPieceLength",
+                        "cloudberryRetries",
+                        "cloudberryTileset"
                     ]
                 },
                 {
@@ -1531,17 +2883,22 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "5 keys",
                     "type": "object",
                     "value": [
-                        "enableHazards",
                         "hazardCount",
                         "hazardMaxConsecutiveFails",
-                        "hazardWallOverlapAllowed",
                         "mazeArrival",
                         "mazeRequireSameWall",
                         "mazeRequireTileAlign"
                     ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "noiz2sa",
@@ -1561,22 +2918,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "8 keys",
-                    "type": "object",
-                    "value": [
-                        "runnerCeilingDensity",
-                        "runnerCeilingMargin",
-                        "runnerGapMargin",
-                        "runnerHazardDensity",
-                        "runnerJitter",
-                        "runnerLengthSteps",
-                        "runnerPhysicsProfile",
-                        "runnerSplitChance"
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -1585,7 +2926,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "defaultProcgenParams"
         },
         {
@@ -1596,7 +2937,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1631,6 +2986,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1642,13 +3004,6 @@ export const REGISTRY = frz({
                     "present": true,
                     "short": "fn",
                     "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
                     "value": null
                 },
                 {
@@ -1665,19 +3020,35 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -1712,6 +3083,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -1720,13 +3098,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -1750,6 +3121,13 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "Left arrow, Right arrow",
@@ -1758,6 +3136,13 @@ export const REGISTRY = frz({
                         "Left arrow",
                         "Right arrow"
                     ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "flash_seedling",
@@ -1788,6 +3173,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1802,13 +3194,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -1817,7 +3202,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "driftItems"
         },
         {
@@ -1826,7 +3211,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1861,6 +3260,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1869,13 +3275,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -1895,14 +3294,118 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "bounce",
-                "flash_seedling",
-                "flash_seedling_gen",
-                "runner"
+                "flash_seedling"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "{atlasIds, loadHooks}",
+                    "type": "object",
+                    "value": [
+                        "atlasIds",
+                        "loadHooks"
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — content sources (zone-based substrates)",
+            "name": "entranceShuffle"
+        },
+        {
+            "carriedBy": [
+                "bounce",
+                "cloudberry",
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -1937,6 +3440,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -1948,13 +3458,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -1966,23 +3469,45 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "exitGateVeto"
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{keys, relabel}",
+                    "type": "object",
+                    "value": [
+                        "keys",
+                        "relabel"
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "{keys, relabel}",
+                    "type": "object",
+                    "value": [
+                        "keys",
+                        "relabel"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "{keys, relabel}",
                     "type": "object",
@@ -2029,6 +3554,16 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "{keys, relabel}",
+                    "type": "object",
+                    "value": [
+                        "keys",
+                        "relabel"
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "{keys, relabel}",
@@ -2040,16 +3575,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "{keys, relabel}",
-                    "type": "object",
-                    "value": [
-                        "keys",
-                        "relabel"
-                    ]
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "{keys, relabel}",
                     "type": "object",
@@ -2081,7 +3606,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2116,6 +3655,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2124,13 +3670,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2153,16 +3692,30 @@ export const REGISTRY = frz({
                 "bounce",
                 "flash_seedling",
                 "jta",
+                "mystery",
                 "noiz2sa",
-                "omsi",
-                "runner"
+                "omsi"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "fn",
                     "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
                     "value": null
                 },
                 {
@@ -2194,6 +3747,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -2202,13 +3762,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2228,11 +3781,25 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "noiz2sa"
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2261,6 +3828,216 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "maze",
+                    "present": true,
+                    "short": "17 keys",
+                    "type": "object",
+                    "value": [
+                        "arrow_trap",
+                        "block_kind",
+                        "block_sink",
+                        "breakable_rock",
+                        "button",
+                        "entry_gate",
+                        "held_door",
+                        "interior_exit",
+                        "latching_button",
+                        "lava_pull",
+                        "light_pole",
+                        "moving_hazard",
+                        "one_sided_lock",
+                        "pulser",
+                        "rope",
+                        "rule_gate",
+                        "strike_action"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "featureRealisations"
+        },
+        {
+            "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "10 items",
+                    "type": "array",
+                    "value": [
+                        "P1",
+                        "T1",
+                        "L1",
+                        "L2",
+                        "W1",
+                        "B1",
+                        "R4",
+                        "AN1",
+                        "AN2",
+                        "AN-flat"
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "fillRules"
+        },
+        {
+            "carriedBy": [
+                "noiz2sa"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2281,13 +4058,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2302,11 +4072,25 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
-                "runner"
+                "cloudberry"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2341,6 +4125,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2355,13 +4146,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2370,15 +4154,22 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "gateHostingHint"
         },
         {
             "carriedBy": [
                 "bounce",
-                "runner"
+                "cloudberry"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
@@ -2387,6 +4178,25 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "11 items",
+                    "type": "array",
+                    "value": [
+                        "Moving Blocks",
+                        "Falling Blocks",
+                        "Bouncy Blocks",
+                        "Ghost Blocks",
+                        "Clouds",
+                        "Elevators",
+                        "Pendulums",
+                        "Conveyors",
+                        "Fly Blobs",
+                        "Jetpack",
+                        "Double Jump"
+                    ]
+                },
+                {
                     "id": "flash_seedling",
                     "present": false,
                     "short": "—",
@@ -2415,6 +4225,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2429,19 +4246,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "5 items",
-                    "type": "array",
-                    "value": [
-                        "Double Jump",
-                        "Blue Platforms",
-                        "Springs",
-                        "Glide",
-                        "Shield"
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2450,7 +4254,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "gateableItems"
         },
         {
@@ -2461,7 +4265,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2496,6 +4314,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2504,13 +4329,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2531,14 +4349,29 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "jta",
-                "noiz2sa",
-                "runner"
+                "mystery",
+                "noiz2sa"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2573,6 +4406,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -2587,13 +4427,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2602,17 +4435,31 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "generateZoneForSpecs"
         },
         {
             "carriedBy": [
                 "bounce",
-                "runner"
+                "cloudberry"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2647,6 +4494,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2661,13 +4515,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2676,21 +4523,35 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "generateZoneForSpecsGen"
         },
         {
             "carriedBy": [
-                "flash_seedling_gen",
-                "runner"
+                "cloudberry",
+                "flash_seedling_gen"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": false,
                     "short": "—",
                     "type": "absent",
                     "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "heavy",
+                    "type": "string",
+                    "value": "heavy"
                 },
                 {
                     "id": "flash_seedling",
@@ -2721,6 +4582,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2733,13 +4601,6 @@ export const REGISTRY = frz({
                     "short": "—",
                     "type": "absent",
                     "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "heavy",
-                    "type": "string",
-                    "value": "heavy"
                 },
                 {
                     "id": "text_adventure",
@@ -2756,18 +4617,33 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2802,6 +4678,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -2810,13 +4693,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2840,7 +4716,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2875,6 +4765,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2883,13 +4780,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -2909,12 +4799,202 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "bounce",
-                "runner"
+                "flash_seedling_gen"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "{noteOf}",
+                    "type": "object",
+                    "value": [
+                        "noteOf"
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "prose",
+            "group": "Build-time — goal containers",
+            "name": "goalContainer"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "bullet",
+            "group": "Build-time — goal containers",
+            "name": "goalContainer.noteOf"
+        },
+        {
+            "carriedBy": [
+                "bounce",
+                "cloudberry"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -2949,6 +5029,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -2963,13 +5050,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -2978,28 +5058,44 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "hostsSurplusExitsNatively"
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "action_nodes",
+                    "type": "string",
+                    "value": "action_nodes"
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "bounce",
                     "type": "string",
                     "value": "bounce"
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "cloudberry",
+                    "type": "string",
+                    "value": "cloudberry"
                 },
                 {
                     "id": "flash_seedling",
@@ -3030,6 +5126,13 @@ export const REGISTRY = frz({
                     "value": "maze"
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "mystery",
+                    "type": "string",
+                    "value": "mystery"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "noiz2sa",
@@ -3042,13 +5145,6 @@ export const REGISTRY = frz({
                     "short": "omsi",
                     "type": "string",
                     "value": "omsi"
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "runner",
-                    "type": "string",
-                    "value": "runner"
                 },
                 {
                     "id": "text_adventure",
@@ -3065,19 +5161,34 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "jta",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "bounceDemo",
                     "type": "string",
                     "value": "bounceDemo"
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "cloudberryDemo",
+                    "type": "string",
+                    "value": "cloudberryDemo"
                 },
                 {
                     "id": "flash_seedling",
@@ -3108,6 +5219,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "mystery",
+                    "type": "string",
+                    "value": "mystery"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "noiz2saSubstrate",
@@ -3120,13 +5238,6 @@ export const REGISTRY = frz({
                     "short": "omsiSubstrateWrapper",
                     "type": "string",
                     "value": "omsiSubstrateWrapper"
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "runnerDemo",
-                    "type": "string",
-                    "value": "runnerDemo"
                 },
                 {
                     "id": "text_adventure",
@@ -3146,7 +5257,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -3181,6 +5306,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -3189,13 +5321,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -3216,12 +5341,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
-                "maze",
-                "runner"
+                "cloudberry",
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -3256,6 +5395,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -3267,13 +5413,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -3291,12 +5430,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
-                "maze",
-                "runner"
+                "cloudberry",
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -3331,6 +5484,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -3342,13 +5502,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -3365,23 +5518,391 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "3 keys",
+                    "type": "object",
+                    "value": [
+                        "exhaustedRefusal",
+                        "introducibleItems",
+                        "replayableItems"
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "prose",
+            "group": "Build-time — item introduction",
+            "name": "itemIntroduction"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — item introduction",
+            "name": "itemIntroduction.exhaustedRefusal"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — item introduction",
+            "name": "itemIntroduction.introducibleItems"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — item introduction",
+            "name": "itemIntroduction.replayableItems"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "Action Nodes",
+                    "type": "string",
+                    "value": "Action Nodes"
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "Bounce Demo",
                     "type": "string",
                     "value": "Bounce Demo"
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "Cloudberry Kingdom",
+                    "type": "string",
+                    "value": "Cloudberry Kingdom"
                 },
                 {
                     "id": "flash_seedling",
@@ -3412,6 +5933,13 @@ export const REGISTRY = frz({
                     "value": "Maze"
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "Mystery case",
+                    "type": "string",
+                    "value": "Mystery case"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "Noiz2sa",
@@ -3424,13 +5952,6 @@ export const REGISTRY = frz({
                     "short": "Idle Loops",
                     "type": "string",
                     "value": "Idle Loops"
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "Runner Demo",
-                    "type": "string",
-                    "value": "Runner Demo"
                 },
                 {
                     "id": "text_adventure",
@@ -3447,11 +5968,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -3486,6 +6022,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -3494,13 +6037,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -3521,13 +6057,21 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling_gen",
                 "jta",
+                "mystery",
                 "noiz2sa",
-                "omsi",
-                "runner"
+                "omsi"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
@@ -3540,6 +6084,27 @@ export const REGISTRY = frz({
                         "Left arrow",
                         "Right arrow",
                         "Springs",
+                        "Victory"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "13 keys",
+                    "type": "object",
+                    "value": [
+                        "Bouncy Blocks",
+                        "Cloudberry Gem",
+                        "Clouds",
+                        "Conveyors",
+                        "Double Jump",
+                        "Elevators",
+                        "Falling Blocks",
+                        "Fly Blobs",
+                        "Ghost Blocks",
+                        "Jetpack",
+                        "Moving Blocks",
+                        "Pendulums",
                         "Victory"
                     ]
                 },
@@ -3625,6 +6190,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "{}",
+                    "type": "object",
+                    "value": []
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "{Noiz2sa Star, Victory}",
@@ -3644,20 +6216,6 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "6 keys",
-                    "type": "object",
-                    "value": [
-                        "Blue Platforms",
-                        "Double Jump",
-                        "Glide",
-                        "Shield",
-                        "Springs",
-                        "Victory"
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -3666,28 +6224,44 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "libraryItems"
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "actionNodes:loadRegion",
+                    "type": "string",
+                    "value": "actionNodes:loadRegion"
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "bounce:loadRegion",
                     "type": "string",
                     "value": "bounce:loadRegion"
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "cloudberry:loadRegion",
+                    "type": "string",
+                    "value": "cloudberry:loadRegion"
                 },
                 {
                     "id": "flash_seedling",
@@ -3718,6 +6292,13 @@ export const REGISTRY = frz({
                     "value": "maze:loadRegion"
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "mystery:loadRegion",
+                    "type": "string",
+                    "value": "mystery:loadRegion"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "noiz2sa:loadRegion",
@@ -3730,13 +6311,6 @@ export const REGISTRY = frz({
                     "short": "omsi:loadRegion",
                     "type": "string",
                     "value": "omsi:loadRegion"
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "runner:loadRegion",
-                    "type": "string",
-                    "value": "runner:loadRegion"
                 },
                 {
                     "id": "text_adventure",
@@ -3758,7 +6332,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -3799,6 +6387,13 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -3807,13 +6402,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -3835,17 +6423,125 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{onStop, planLoop}",
+                    "type": "object",
+                    "value": [
+                        "onStop",
+                        "planLoop"
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopBot"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "8 keys",
+                    "type": "object",
+                    "value": [
+                        "actionGate",
+                        "authoredCosts",
+                        "clockLine",
+                        "manual",
+                        "placeLine",
+                        "pool",
+                        "queueActions",
+                        "strictQueueActions"
+                    ]
+                },
                 {
                     "id": "bounce",
                     "present": true,
@@ -3856,6 +6552,23 @@ export const REGISTRY = frz({
                         "executeVia",
                         "instant",
                         "manual",
+                        "playback",
+                        "queueActions",
+                        "record",
+                        "summaryRecording"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "9 keys",
+                    "type": "object",
+                    "value": [
+                        "customQueues",
+                        "executeVia",
+                        "instant",
+                        "manual",
+                        "playClock",
                         "playback",
                         "queueActions",
                         "record",
@@ -3911,6 +6624,22 @@ export const REGISTRY = frz({
                     "type": "object",
                     "value": [
                         "customQueues",
+                        "instant",
+                        "manual",
+                        "playback",
+                        "queueActions",
+                        "record"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "8 keys",
+                    "type": "object",
+                    "value": [
+                        "botActsAtOnce",
+                        "customQueues",
+                        "executeVia",
                         "instant",
                         "manual",
                         "playback",
@@ -3952,22 +6681,6 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "8 keys",
-                    "type": "object",
-                    "value": [
-                        "customQueues",
-                        "executeVia",
-                        "instant",
-                        "manual",
-                        "playback",
-                        "queueActions",
-                        "record",
-                        "summaryRecording"
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "present": true,
                     "short": "8 keys",
@@ -3990,11 +6703,25 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "text_adventure"
+                "action_nodes"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4029,6 +6756,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -4043,7 +6777,175 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.actionGate"
+        },
+        {
+            "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.authoredCosts"
+        },
+        {
+            "carriedBy": [
+                "mystery",
+                "text_adventure"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4063,19 +6965,121 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.clockLine"
+        },
+        {
+            "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "no",
+                    "type": "boolean",
+                    "value": false
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "no",
                     "type": "boolean",
@@ -4110,6 +7114,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "no",
+                    "type": "boolean",
+                    "value": false
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "no",
@@ -4118,13 +7129,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "no",
                     "type": "boolean",
@@ -4145,17 +7149,32 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "solver",
+                    "type": "string",
+                    "value": "solver"
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "solver",
                     "type": "string",
@@ -4190,6 +7209,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "solver",
+                    "type": "string",
+                    "value": "solver"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "solver",
@@ -4198,13 +7224,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "solver",
-                    "type": "string",
-                    "value": "solver"
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "solver",
                     "type": "string",
@@ -4225,16 +7244,31 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4269,6 +7303,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4277,13 +7318,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4303,19 +7337,35 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "no",
+                    "type": "boolean",
+                    "value": false
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4350,6 +7400,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4358,13 +7415,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4384,17 +7434,119 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "flash_seedling",
-                "flash_seedling_gen",
-                "noiz2sa"
+                "action_nodes"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": false,
                     "short": "—",
                     "type": "absent",
                     "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.placeLine"
+        },
+        {
+            "carriedBy": [
+                "cloudberry",
+                "flash_seedling",
+                "flash_seedling_gen",
+                "noiz2sa"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
                 },
                 {
                     "id": "flash_seedling",
@@ -4425,6 +7577,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4433,13 +7592,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4460,16 +7612,31 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4504,6 +7671,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4512,13 +7686,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4538,19 +7705,129 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.pool"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "regionMove, act, wait",
+                    "type": "array",
+                    "value": [
+                        "regionMove",
+                        "act",
+                        "wait"
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "regionMove, locationCheck",
+                    "type": "array",
+                    "value": [
+                        "regionMove",
+                        "locationCheck"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "regionMove, locationCheck",
                     "type": "array",
@@ -4600,6 +7877,16 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "regionMove, locationCheck",
+                    "type": "array",
+                    "value": [
+                        "regionMove",
+                        "locationCheck"
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "regionMove, locationCheck",
@@ -4616,16 +7903,6 @@ export const REGISTRY = frz({
                     "type": "array",
                     "value": [
                         "regionMove"
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "regionMove, locationCheck",
-                    "type": "array",
-                    "value": [
-                        "regionMove",
-                        "locationCheck"
                     ]
                 },
                 {
@@ -4647,16 +7924,31 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4691,6 +7983,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4699,13 +7998,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4730,7 +8022,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4765,6 +8071,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -4777,13 +8090,6 @@ export const REGISTRY = frz({
                     "short": "yes",
                     "type": "boolean",
                     "value": true
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
                 },
                 {
                     "id": "text_adventure",
@@ -4799,13 +8105,114 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "bounce",
-                "noiz2sa",
-                "runner"
+                "action_nodes"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.strictQueueActions"
+        },
+        {
+            "carriedBy": [
+                "bounce",
+                "cloudberry",
+                "noiz2sa"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "yes",
                     "type": "boolean",
@@ -4840,6 +8247,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "yes",
@@ -4852,13 +8266,6 @@ export const REGISTRY = frz({
                     "short": "—",
                     "type": "absent",
                     "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
                 },
                 {
                     "id": "text_adventure",
@@ -4878,7 +8285,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4913,6 +8334,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -4921,13 +8349,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -4947,23 +8368,126 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "mystery"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "bullet",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
+            "name": "ownContentOnly"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "actionNodesPanel",
+                    "type": "string",
+                    "value": "actionNodesPanel"
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "bounceDemoPanel",
                     "type": "string",
                     "value": "bounceDemoPanel"
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "cloudberryDemoPanel",
+                    "type": "string",
+                    "value": "cloudberryDemoPanel"
                 },
                 {
                     "id": "flash_seedling",
@@ -4994,6 +8518,13 @@ export const REGISTRY = frz({
                     "value": "mazeRoomPanel"
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "mysteryPanel",
+                    "type": "string",
+                    "value": "mysteryPanel"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "noiz2saSubstratePanel",
@@ -5006,13 +8537,6 @@ export const REGISTRY = frz({
                     "short": "omsiSubstrateWrapperPanel",
                     "type": "string",
                     "value": "omsiSubstrateWrapperPanel"
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "runnerDemoPanel",
-                    "type": "string",
-                    "value": "runnerDemoPanel"
                 },
                 {
                     "id": "text_adventure",
@@ -5033,7 +8557,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5068,6 +8606,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5076,13 +8621,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5104,11 +8642,26 @@ export const REGISTRY = frz({
             "carriedBy": [
                 "flash_seedling",
                 "jta",
+                "mystery",
                 "omsi"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5154,6 +8707,17 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "caseDoc, caseWorld, lock",
+                    "type": "array",
+                    "value": [
+                        "caseDoc",
+                        "caseWorld",
+                        "lock"
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5172,13 +8736,6 @@ export const REGISTRY = frz({
                         "unlockScale",
                         "regionSplit"
                     ]
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
                 },
                 {
                     "id": "text_adventure",
@@ -5200,7 +8757,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5235,6 +8806,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5243,13 +8821,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5275,7 +8846,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5310,6 +8895,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5318,13 +8910,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5349,7 +8934,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5384,6 +8983,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5392,13 +8998,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5423,10 +9022,24 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "fn",
                     "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
                     "value": null
                 },
                 {
@@ -5458,6 +9071,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5466,13 +9086,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5487,7 +9100,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "prepareSphereGrowth"
         },
         {
@@ -5496,7 +9109,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5531,6 +9158,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -5539,13 +9173,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5566,12 +9193,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
-                "flash_seedling_gen",
-                "runner"
+                "cloudberry",
+                "flash_seedling_gen"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -5606,6 +9247,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5617,13 +9265,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -5635,17 +9276,32 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "procgenParamsFromPayload"
         },
         {
             "carriedBy": [
                 "jta",
+                "mystery",
                 "omsi"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5680,6 +9336,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5691,13 +9354,6 @@ export const REGISTRY = frz({
                     "present": true,
                     "short": "fn",
                     "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
                     "value": null
                 },
                 {
@@ -5714,11 +9370,204 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "4 items",
+                    "type": "array",
+                    "value": [
+                        "mazeBiome",
+                        "mazeBiomeSeed",
+                        "tileKinds",
+                        "hazards"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "recordedRegionParams"
+        },
+        {
+            "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "regionBiomeOf"
+        },
+        {
+            "carriedBy": [
                 "flash_seedling_gen"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5753,6 +9602,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -5761,13 +9617,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5787,18 +9636,34 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "sides",
+                    "type": "string",
+                    "value": "sides"
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "sides",
+                    "type": "string",
+                    "value": "sides"
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "sides",
                     "type": "string",
@@ -5833,6 +9698,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "sides",
+                    "type": "string",
+                    "value": "sides"
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "sides",
@@ -5841,13 +9713,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "sides",
-                    "type": "string",
-                    "value": "sides"
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "sides",
                     "type": "string",
@@ -5875,6 +9740,13 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "{open, save}",
@@ -5883,6 +9755,13 @@ export const REGISTRY = frz({
                         "open",
                         "save"
                     ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "flash_seedling",
@@ -5913,12 +9792,20 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "{open, save}",
+                    "short": "{open, save, savePayload}",
                     "type": "object",
                     "value": [
                         "open",
-                        "save"
+                        "save",
+                        "savePayload"
                     ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "noiz2sa",
@@ -5929,13 +9816,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5963,7 +9843,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -5998,6 +9892,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6006,13 +9907,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6036,7 +9930,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6071,6 +9979,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6085,13 +10000,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -6100,22 +10008,36 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "renderLibraryProcgenParams"
         },
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
-                "noiz2sa",
-                "runner"
+                "noiz2sa"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -6150,6 +10072,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -6164,13 +10093,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -6179,7 +10101,7 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "bullet",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "renderProcgenParams"
         },
         {
@@ -6189,7 +10111,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6232,6 +10168,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6240,13 +10183,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6273,6 +10209,13 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "{kind, module, open}",
@@ -6282,6 +10225,13 @@ export const REGISTRY = frz({
                         "module",
                         "open"
                     ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "flash_seedling",
@@ -6324,6 +10274,13 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6332,13 +10289,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6363,7 +10313,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6398,6 +10362,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6406,13 +10377,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6432,19 +10396,35 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -6479,6 +10459,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -6487,13 +10474,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -6513,6 +10493,95 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "settlePlayClock"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "jta",
                 "maze",
                 "omsi",
@@ -6520,7 +10589,26 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{items, mana, resources, stats}",
+                    "type": "object",
+                    "value": [
+                        "items",
+                        "mana",
+                        "resources",
+                        "stats"
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6560,6 +10648,13 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6577,13 +10672,6 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": true,
                     "short": "{mana}",
@@ -6599,12 +10687,29 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "jta",
                 "omsi"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{getTypes}",
+                    "type": "object",
+                    "value": [
+                        "getTypes"
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6641,6 +10746,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6657,13 +10769,6 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -6677,6 +10782,7 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "jta",
                 "maze",
                 "omsi",
@@ -6684,7 +10790,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{}",
+                    "type": "object",
+                    "value": []
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6721,6 +10841,13 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6733,13 +10860,6 @@ export const REGISTRY = frz({
                     "short": "{}",
                     "type": "object",
                     "value": []
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
                 },
                 {
                     "id": "text_adventure",
@@ -6759,7 +10879,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6794,6 +10928,13 @@ export const REGISTRY = frz({
                     "value": true
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -6802,13 +10943,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -6828,19 +10962,242 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{getTypes}",
+                    "type": "object",
+                    "value": [
+                        "getTypes"
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Cross-substrate sharing",
+            "name": "sharing.resources"
+        },
+        {
+            "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "{getTypes}",
+                    "type": "object",
+                    "value": [
+                        "getTypes"
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Cross-substrate sharing",
+            "name": "sharing.stats"
+        },
+        {
+            "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "20 keys",
+                    "type": "object",
+                    "value": [
+                        "after",
+                        "exits",
+                        "from",
+                        "kind",
+                        "limit",
+                        "location",
+                        "name",
+                        "node_id",
+                        "position",
+                        "questions",
+                        "region",
+                        "region_name",
+                        "requires",
+                        "results",
+                        "shuts",
+                        "story",
+                        "time",
+                        "to",
+                        "to_name",
+                        "window"
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "7 keys",
+                    "type": "object",
+                    "value": [
+                        "ap_locations",
+                        "exits",
+                        "flashCapabilities",
+                        "fogEnabled",
+                        "gameId",
+                        "gate_rules",
+                        "params"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "7 keys",
                     "type": "object",
@@ -6907,18 +11264,21 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "26 keys",
+                    "short": "33 keys",
                     "type": "object",
                     "value": [
                         "action_lib",
                         "arrival",
                         "atlas_region",
                         "atlas_sub_region",
+                        "block_lib",
+                        "block_sinks",
                         "blocks",
                         "buttonLib",
                         "buttons",
                         "consumableTiles",
                         "entrance",
+                        "entry_gates",
                         "exits",
                         "hazards",
                         "height",
@@ -6930,12 +11290,33 @@ export const REGISTRY = frz({
                         "obstacleLib",
                         "obstacles",
                         "origin",
+                        "pulls",
+                        "pulsers",
                         "shared_world",
+                        "things",
+                        "tileKinds",
                         "tile_size",
                         "tiles",
                         "trapLib",
                         "traps",
                         "width"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "9 keys",
+                    "type": "object",
+                    "value": [
+                        "answers",
+                        "ap_locations",
+                        "case",
+                        "exits",
+                        "goal",
+                        "lock",
+                        "papers",
+                        "story",
+                        "version"
                     ]
                 },
                 {
@@ -6975,31 +11356,17 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "present": true,
-                    "short": "7 keys",
-                    "type": "object",
-                    "value": [
-                        "ap_locations",
-                        "exits",
-                        "flashCapabilities",
-                        "fogEnabled",
-                        "gameId",
-                        "gate_rules",
-                        "params"
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "present": true,
-                    "short": "5 keys",
+                    "short": "6 keys",
                     "type": "object",
                     "value": [
                         "exitGates",
                         "exits",
                         "fogEnabled",
                         "locations",
-                        "prose"
+                        "prose",
+                        "things"
                     ]
                 }
             ],
@@ -7013,7 +11380,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7048,6 +11429,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7056,13 +11444,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7083,11 +11464,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "jta",
+                "mystery",
                 "noiz2sa"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7122,6 +11518,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "fn",
@@ -7130,13 +11533,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7160,6 +11556,13 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
                     "present": true,
                     "short": "{needs}",
@@ -7167,6 +11570,13 @@ export const REGISTRY = frz({
                     "value": [
                         "needs"
                     ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "flash_seedling",
@@ -7197,6 +11607,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7211,13 +11628,6 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
                     "id": "text_adventure",
                     "present": false,
                     "short": "—",
@@ -7226,22 +11636,31 @@ export const REGISTRY = frz({
                 }
             ],
             "documentedHow": "table",
-            "group": "Build-time — driver-facing adapter hooks (bounce, runner, jta, noiz2sa, and the maze's panel subset)",
+            "group": "Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)",
             "name": "startingInventory"
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "bounce",
+                "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "jta",
                 "maze",
+                "mystery",
                 "noiz2sa",
                 "omsi",
-                "runner",
                 "text_adventure"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "[]",
+                    "type": "array",
+                    "value": []
+                },
                 {
                     "id": "bounce",
                     "present": true,
@@ -7250,6 +11669,16 @@ export const REGISTRY = frz({
                     "value": [
                         "arbitrary_ap_locations",
                         "bounce_abilities"
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "arbitrary_ap_locations, cloudberry_items",
+                    "type": "array",
+                    "value": [
+                        "arbitrary_ap_locations",
+                        "cloudberry_items"
                     ]
                 },
                 {
@@ -7297,6 +11726,15 @@ export const REGISTRY = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "arbitrary_ap_locations",
+                    "type": "array",
+                    "value": [
+                        "arbitrary_ap_locations"
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "arbitrary_ap_locations",
@@ -7313,16 +11751,6 @@ export const REGISTRY = frz({
                     "value": [
                         "region_topology_from_source",
                         "arbitrary_ap_locations"
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "arbitrary_ap_locations, runner_abilities",
-                    "type": "array",
-                    "value": [
-                        "arbitrary_ap_locations",
-                        "runner_abilities"
                     ]
                 },
                 {
@@ -7352,7 +11780,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7387,6 +11829,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7398,13 +11847,6 @@ export const REGISTRY = frz({
                     "present": true,
                     "short": "fn",
                     "type": "function",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
                     "value": null
                 },
                 {
@@ -7422,12 +11864,26 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
-                "maze",
-                "runner"
+                "cloudberry",
+                "maze"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "fn",
                     "type": "function",
@@ -7462,6 +11918,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7473,13 +11936,6 @@ export const REGISTRY = frz({
                     "present": false,
                     "short": "—",
                     "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "fn",
-                    "type": "function",
                     "value": null
                 },
                 {
@@ -7497,14 +11953,28 @@ export const REGISTRY = frz({
         {
             "carriedBy": [
                 "bounce",
+                "cloudberry",
                 "jta",
                 "noiz2sa",
-                "omsi",
-                "runner"
+                "omsi"
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": true,
+                    "short": "Victory",
+                    "type": "string",
+                    "value": "Victory"
+                },
+                {
+                    "id": "cloudberry",
                     "present": true,
                     "short": "Victory",
                     "type": "string",
@@ -7539,6 +12009,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "Victory",
@@ -7547,13 +12024,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": true,
-                    "short": "Victory",
-                    "type": "string",
-                    "value": "Victory"
-                },
-                {
-                    "id": "runner",
                     "present": true,
                     "short": "Victory",
                     "type": "string",
@@ -7578,7 +12048,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7613,6 +12097,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7621,13 +12112,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7650,17 +12134,31 @@ export const REGISTRY = frz({
                 "bounce",
                 "flash_seedling",
                 "jta",
+                "mystery",
                 "noiz2sa",
-                "omsi",
-                "runner"
+                "omsi"
             ],
             "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
                 {
                     "id": "bounce",
                     "present": true,
                     "short": "5",
                     "type": "number",
                     "value": 5
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
                 },
                 {
                     "id": "flash_seedling",
@@ -7691,6 +12189,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": true,
+                    "short": "0",
+                    "type": "number",
+                    "value": 0
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "3",
@@ -7703,13 +12208,6 @@ export const REGISTRY = frz({
                     "short": "1",
                     "type": "number",
                     "value": 1
-                },
-                {
-                    "id": "runner",
-                    "present": true,
-                    "short": "6",
-                    "type": "number",
-                    "value": 6
                 },
                 {
                     "id": "text_adventure",
@@ -7730,7 +12228,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7765,6 +12277,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": false,
                     "short": "—",
@@ -7773,13 +12292,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7804,7 +12316,21 @@ export const REGISTRY = frz({
             ],
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
                     "present": false,
                     "short": "—",
                     "type": "absent",
@@ -7839,6 +12365,13 @@ export const REGISTRY = frz({
                     "value": null
                 },
                 {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
                     "id": "noiz2sa",
                     "present": true,
                     "short": "Noiz2sa segment",
@@ -7847,13 +12380,6 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "runner",
                     "present": false,
                     "short": "—",
                     "type": "absent",

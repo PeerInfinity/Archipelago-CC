@@ -82,7 +82,13 @@ describe('the families — one NON-default fact each, that a neighbour\'s copy w
         const maze = substrateRegistry.get('maze');
         expect(ta.sidecarFields).not.toBe(maze.sidecarFields);
         const f = fieldsOf('text_adventure');
-        const tileKeys = Object.entries(fieldsOf('maze')).filter(([, d]) => d.owner === 'substrate').map(([k]) => k);
+        // ⛓ CONTENT SETS S2 — `things` is declared by both, each in its own shape (a maze thing has a cell, a
+        //   room's does not): it is not a tile key.
+        const shared = Object.keys(fieldsOf('maze')).filter((k) => k in f && fieldsOf('maze')[k].owner === 'substrate');
+        expect(shared).toEqual(['things']);
+        expect(f.things).not.toEqual(fieldsOf('maze').things);
+        const tileKeys = Object.entries(fieldsOf('maze'))
+            .filter(([k, d]) => d.owner === 'substrate' && !shared.includes(k)).map(([k]) => k);
         expect(tileKeys).toEqual(expect.arrayContaining(['tiles', 'width', 'height']));
         const payload = { exits: [], fogEnabled: true, exitGates: {}, locations: [] };
         expect(sidecarPayloadErrors(f, payload)).toEqual([]);
@@ -100,14 +106,17 @@ describe('the families — one NON-default fact each, that a neighbour\'s copy w
     });
 
     it('flash-zone: `ap_locations` is DERIVED, and each game requires its OWN level key', () => {
+        // (The neighbour was runner until the runner substrate was deleted, Cloudberry P4b;
+        //  cloudberry is the other flash-zone game.)
         const bounce = fieldsOf('bounce');
-        const runner = fieldsOf('runner');
+        const cloudberry = fieldsOf('cloudberry');
         expect(bounce.ap_locations.derived).toBe(true);
+        expect(cloudberry.ap_locations.derived).toBe(true);
         expect(bounce.params.schema.required).toContain('bounceLevel');
-        expect(bounce.params.schema.required).not.toContain('runnerLevel');
-        expect(runner.params.schema.required).toEqual(expect.arrayContaining(['runnerLevel', 'physics']));
-        expect(bounce.params.schema.required).not.toContain('physics');
-        expect(bounce.gameId.enum).not.toEqual(runner.gameId.enum);
+        expect(bounce.params.schema.required).not.toContain('payload');
+        expect(cloudberry.params.schema.required).toEqual(expect.arrayContaining(['payload', 'generate']));
+        expect(cloudberry.params.schema.required).not.toContain('bounceLevel');
+        expect(bounce.gameId.enum).not.toEqual(cloudberry.gameId.enum);
     });
 
     it('jta: `jtaZone` is the one required field, and it is DERIVED; `manaEnabled` stays the '
@@ -210,7 +219,10 @@ describe('⛓ G0 — the `regionGeometry` slot', () => {
      * room: `exits_placed` carry no `tile_position`). Both sets are DERIVED —
      * the second by DRIVING every entry's own `generateRegionCore` once — never
      * typed; the law is not the field under test, so a mutant that drops or
-     * adds a declaration cannot filter itself out.
+     * adds a declaration cannot filter itself out. ⛓ Cloudberry P2a: a third
+     * population, the CONTENT library substrates — regions only from a library
+     * (`instantiateLibraryEntry`, no `generateRegionCore`), assembled by
+     * `assembleZoneRegion` on synthetic side exits (cloudberry has no zone table).
      */
     it('the entries that declare sides are exactly the zone games (`extractZoneRules`) and the '
         + 'procedural cores that place no exit on a tile; every other entry reads tiles', () => {
@@ -224,9 +236,26 @@ describe('⛓ G0 — the `regionGeometry` slot', () => {
             });
             return core.exits_placed.length === 2 && core.exits_placed.every((p) => !p.tile_position);
         }).map((e) => e.id);
+        const contentLibraries = ENTRIES.filter((e) => typeof e.instantiateLibraryEntry === 'function'
+            && typeof e.generateRegionCore !== 'function').map((e) => e.id);
         expect(zoneGames.length).toBeGreaterThan(0);
         expect(tileFreeCores.length).toBeGreaterThan(0);
-        expect(sides.sort()).toEqual([...zoneGames, ...tileFreeCores].sort());
+        expect(contentLibraries.filter((id) => !zoneGames.includes(id)).length).toBeGreaterThan(0);
+        // ⛓ ActionNodes AN-1: a fourth population, the COMPILED substrates — no realiser hook at all, because
+        // a standalone compiler writes their regions (`actionNodes/actionGraphCompiler.js`): a node has no
+        // tiles, so its exits are sides only.
+        const REALISER_HOOKS = ['extractZoneRules', 'generateRegionCore', 'instantiateLibraryEntry', 'generateZoneForSpecs'];
+        const compiled = ENTRIES.filter((e) => REALISER_HOOKS.every((k) => typeof e[k] !== 'function')).map((e) => e.id);
+        expect(compiled.length).toBeGreaterThan(0);
+        // ⛓ Mystery substrate: it was a fifth population of its own (spec-only: `generateZoneForSpecs` and no zone
+        // table) until it gained `extractZoneRules` (the office placed whole by the shuffled spiral); it is a zone
+        // game now, and no entry is spec-only.
+        const specOnly = ENTRIES.filter((e) => typeof e.generateZoneForSpecs === 'function'
+            && ['extractZoneRules', 'generateRegionCore', 'instantiateLibraryEntry'].every((k) => typeof e[k] !== 'function'))
+            .map((e) => e.id);
+        expect(specOnly).toEqual([]);
+        expect(zoneGames).toContain('mystery');
+        expect(sides.sort()).toEqual([...new Set([...zoneGames, ...tileFreeCores, ...contentLibraries, ...compiled])].sort());
         expect(geometryOf(substrateRegistry.get('maze'))).toBe(REGION_GEOMETRY.TILES);
     });
 });
@@ -309,8 +338,12 @@ describe('⛓ M3 — the `exitSides` slot', () => {
             expect(geometryOf(entry), entry.id).toBe(REGION_GEOMETRY.SIDES);
             expect(exitSidesOf(entry).decl.keys.includes('params.sidePortals'), entry.id).toBe(declaresPortalMap(entry));
         }
-        // a declaration that keys nothing relabels nothing: its relabel is the identity, and a clone
-        for (const entry of withoutMap) {
+        // a declaration that keys nothing relabels nothing: its relabel is the identity, and a clone.
+        // ⛓ Cloudberry P2a: a map-less declaration MAY key something else (cloudberry keys its
+        // back-exit side and its authored portal locks), so the law is read off the keys.
+        const keyingNothing = withoutMap.filter((e) => exitSidesOf(e).decl.keys.length === 0);
+        expect(keyingNothing.length).toBeGreaterThan(0);
+        for (const entry of keyingNothing) {
             const { decl } = exitSidesOf(entry);
             expect(decl.keys, entry.id).toEqual([]);
             const payload = { exits: [{ exit_id: 'a', side: 'N' }], nested: { side: 'N' } };

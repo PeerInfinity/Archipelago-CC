@@ -37,6 +37,10 @@
  *                        carry `stagedFlags` (the requested set), so a staged row is never read as the natural leg.
  *                        An unknown key or a malformed flag fails the run (the CI plan) by name. ⛔ Production never
  *                        stages: this is the harness's instrument, as the event staging is.
+ *   (route carry)        a leg list built with `seedling-divergence-legs.mjs --carry-route-flags` (OPT-IN; the workflow's
+ *                        `carry_route_flags`, default false) holds legs whose `stagedEvents` ALSO carry the flags the AP
+ *                        route cleared before them; they stage through this same channel (a page of their own), and every
+ *                        row of such a leg is stamped `carriedFlags` (`stamp`), the run naming the count in a ROUTE-CARRY line.
  *   SWEEP_STAGE_MUTANT=skip-write  TEST-ONLY (env; INERT when unset): the staging is requested but never written —
  *                        the read-back must end the leg `stage-failed` by name. ⛔ Never in a real sweep.
  * A leg the list marks `skip` (a gate that maps to no flag, or a goal that IS its gating event) is emitted as
@@ -46,7 +50,7 @@
  *                        its clock is never touched. ⛔ Never in a real sweep.
  *   --shard=i/n          only shard i of n (`partitionLegs`: price-balanced, longest first — CI's matrix)
  *   --shard-plan=n [--json]  print the partition (no browser, no box) — the CI plan job
- *   --page=<build>       drive another staged build (also SEEDLING_PAGE), e.g. seedling_bot_ap_p4g
+ *   --page=<build>       drive another staged build (also SEEDLING_PAGE), e.g. seedling_bot_ap_p4h
  *   --out=<jsonl>        append rows here (default stdout only)
  *   --producer=walker    §3: the same engine built with the walker INSTRUMENT (`producer: 'walker'`): the J2 WALKER's tape, shipped to the game
  *   --dump=<json>        write the page's delivered set + name map (the node bare pass stages from it)
@@ -74,6 +78,10 @@
  *                        item-only `queueItems` pushes dropped), `run-arrival=<s>` / `hold-arrival=<s>` (the
  *                        arrival room run unheld, then frozen, before the serve), `live-objects` (the runtime's per-frame
  *                        live AVM2 counts, kept by a one-token rewrite of the served glue JS; the wasm is untouched).
+ *   --arrival-trace-ms=<ms>  ⛓ ARRIVAL TRACE (slice `seedling-js-l82-arrival-race`, default OFF — nothing wrapped, no row
+ *                        field). MEASUREMENT ONLY: from each leg's host jump to its serve's end, the game frame's non-empty
+ *                        `getItemQueue` drains, its `botLoadTape`/`botStart`/`botHold` calls, the jump marks, and the
+ *                        checkpoint + live player sampled every <ms> (kept when either moved): `row.arrivalTrace`.
  *   --capture-requests=<jsonl>  ⛓ REQUEST CAPTURE (default OFF): append every solve request each leg made, in order, AS THE
  *                        WORKER RECEIVED IT (`seedlingSolveRequestCodec.captureRequest`: no `levelSource`; Map/Set tagged), with
  *                        its pass rows and work units — one line per leg `{id, key, requests}`. The rows are unchanged
@@ -98,6 +106,13 @@
  *                        the engine makes off-default carries the `dashShape` stamp, each plan the shape its worker READ
  *                        (`dashShapeRead`), every row and the plan `dashShape` (the canonical spec), and the merge refuses
  *                        a mixed merge by name.
+ *   --solver-env=<spec>  ⛓ CPWIT, MEASUREMENT ONLY: set the solver's OFF switches by their env names in the page's
+ *                        solve WORKER (`NAME=VALUE;…`, e.g. `SEEDLING_CHOOSER_PAIR=1;SEEDLING_CHOOSER_PAIR_SIZE=3`; the
+ *                        names are `solverEnvChannel.SOLVER_ENV_NAMES`, an unknown one fails before a browser starts).
+ *                        Rides the page URL as `?seedlingSolverEnv=` (never a setting, never persisted); read back as a
+ *                        `SOLVER_ENV:` line (a mismatch fails the boot); every plan the worker solved carries its
+ *                        `solverEnv` stamp (a leg whose plan does not is a probe-error by name); every row and the plan
+ *                        are stamped `solverEnv` (the canonical spec), and the merge refuses a mixed merge by name.
  *
  * ⛓ THE HANG BOUND (H1: sweep-4 shard 9, CI run 38110831520, sat ~5 h after its 18th page and named nothing). Every
  * harness step between legs — a page's teardown, the browser's close, the launch, the new page, a boot attempt and a
@@ -115,7 +130,7 @@
  *
  * Prereqs: a dev server at the repo root (`--host=`, default http://localhost:8000); the wasm build.
  *
- * Run: node scripts/procgen/probe-seedling-divergence-sweep.mjs --legs=<jsonl> [--mode=bare|inv] [--shard=i/n|--shard-plan=n [--json]] [--page=<build>] [--producer=solver|walker] [--host=…] [--from=N] [--limit=N] [--page-legs=N] [--ids=…|--keys=…] [--no-stage-events] [--stage-flags=…] [--contact-fidelity=<keys>|all|none] [--axe-dodge=on|off] [--upgrade-window-work=<units>] [--dash-only-window=on|off] [--dash-shape=<spec>] [--leg-budget-ms=<ms>] [--capture-requests=<jsonl>] [--memory-probe-ms=<ms> [--memory-out=<jsonl>]] [--out=…] [--wait-for-box=<sec>]
+ * Run: node scripts/procgen/probe-seedling-divergence-sweep.mjs --legs=<jsonl> [--mode=bare|inv] [--shard=i/n|--shard-plan=n [--json]] [--page=<build>] [--producer=solver|walker] [--host=…] [--from=N] [--limit=N] [--page-legs=N] [--ids=…|--keys=…] [--no-stage-events] [--stage-flags=…] [--contact-fidelity=<keys>|all|none] [--axe-dodge=on|off] [--upgrade-window-work=<units>] [--dash-only-window=on|off] [--dash-shape=<spec>] [--solver-env=<spec>] [--leg-budget-ms=<ms>] [--capture-requests=<jsonl>] [--arrival-trace-ms=<ms>] [--memory-probe-ms=<ms> [--memory-out=<jsonl>]] [--out=…] [--wait-for-box=<sec>]
  */
 import { chromium } from 'playwright';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -125,8 +140,10 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { canonicalSolverEnv, SOLVER_ENV_PARAM } from '../../frontend/modules/seedlingDemo/solverEnvChannel.js';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf, withSlotBlock } from './seedlingRoomPlay.js';
 import { legSelectors, pickLegs } from './seedling-divergence-legs.mjs';
+import { compactArrivalTrace, installArrivalTraceInPage, takeArrivalTraceInPage } from './seedlingArrivalTrace.js';
 import { callDelta, createMemorySampler, formatMemorySample, memoryArmStamp, parseMemoryProbe, readGameMemoryInPage, summarizeMemory,
     withLiveObjects } from './seedlingMemoryProbe.js';
 
@@ -240,7 +257,7 @@ export function stampBudget(row, legBudgetMs) {
  * settings a sweep may move. Empty = absent (today's run: nothing is set, nothing is stamped). Unlike the leg budget
  * these reach the SOLVE: the panel setting is written before the boot, so the engine's every request carries it.
  */
-export const SOLVER_KNOB_KEYS = Object.freeze(['upgradeWindowWork', 'dashOnlyWindow', 'dashShape']);
+export const SOLVER_KNOB_KEYS = Object.freeze(['upgradeWindowWork', 'dashOnlyWindow', 'dashShape', 'solverEnv']);
 
 /** `--upgrade-window-work` → units (empty = null, the engine's own). Not a whole number ≥ 0 → throws by name. */
 export function parseUpgradeWindowWorkArg(spec) {
@@ -267,6 +284,14 @@ export async function parseDashShapeArg(spec) {
     if (!s) return null;
     const { parseDashShape, formatDashShape } = await import('../../frontend/modules/seedlingDemo/dashShapeHook.js');
     return formatDashShape(parseDashShape(s, '--dash-shape')) || null;
+}
+
+/**
+ * ⛓ CPWIT — `--solver-env` → the canonical spec (`solverEnvChannel.canonicalSolverEnv`: names sorted; empty = null, the
+ * switches' own defaults). An unknown name, a repeated one or a bare word throws by name.
+ */
+export function parseSolverEnvArg(spec) {
+    return canonicalSolverEnv(spec, '--solver-env');
 }
 
 /** A row (or the plan) stamped with the knobs that were set: the row itself when none was (byte-identical). */
@@ -387,9 +412,13 @@ export function withStageFlags(legs, plan) {
     });
 }
 
-/** A `--stage-flags` leg's row stamp (`{}` for a natural leg): every row of it, whatever its end, says so. */
+/**
+ * A staged-beyond-nature leg's row stamp (`{}` for a natural leg): every row of it, whatever its end, says so —
+ * `stagedFlags` (a `--stage-flags` witness) and `carriedFlags` (the leg list's opt-in `--carry-route-flags`: the
+ * flags the AP route cleared before the leg, hammer DOOR-CARRY).
+ */
 export function stamp(leg) {
-    return leg.stagedFlags ? { stagedFlags: leg.stagedFlags } : {};
+    return { ...(leg.stagedFlags ? { stagedFlags: leg.stagedFlags } : {}), ...(leg.carriedFlags ? { carriedFlags: leg.carriedFlags } : {}) };
 }
 
 /** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
@@ -411,7 +440,7 @@ async function main() {
         // ⛓ THE SOLVER KNOBS — on the plan too, so the merge holds every row to the plan's
         const knobs = { upgradeWindowWork: parseUpgradeWindowWorkArg(arg('upgrade-window-work', '')),
             dashOnlyWindow: parseDashOnlyWindowArg(arg('dash-only-window', '')),
-            dashShape: await parseDashShapeArg(arg('dash-shape', '')) };
+            dashShape: await parseDashShapeArg(arg('dash-shape', '')), solverEnv: parseSolverEnvArg(arg('solver-env', '')) };
         const staging = new Set(legs0.filter((l) => l.stagedEvents?.length).map((l) => l.id));
         const pagesOf = new Map();
         for (const x of shards) {
@@ -451,6 +480,9 @@ async function main() {
     const MEM = parseMemoryProbe(arg('memory-probe-ms', ''));
     const { ms: MEM_PROBE, hitSampleMs: HIT_SAMPLE } = MEM;
     const MEM_OUT = arg('memory-out', '');
+    // ⛓ ARRIVAL TRACE — 0 = off (today's run: nothing wrapped, no row field); MEASUREMENT ONLY
+    const ARRIVAL_TRACE = Number(arg('arrival-trace-ms', '0')) || 0;
+    if (ARRIVAL_TRACE && !(ARRIVAL_TRACE >= 10)) throw new Error(`--arrival-trace-ms=${ARRIVAL_TRACE}: the sample interval is >= 10 ms`);
     const FROM = Number(arg('from', '0'));
     const LIMIT = Number(arg('limit', '100000'));
     const PAGE_LEGS = Number(arg('page-legs', '60'));
@@ -477,7 +509,7 @@ async function main() {
     // ⛓ THE SOLVER KNOBS — checked here so a bad value fails before a browser starts
     const KNOBS = { upgradeWindowWork: parseUpgradeWindowWorkArg(arg('upgrade-window-work', '')),
         dashOnlyWindow: parseDashOnlyWindowArg(arg('dash-only-window', '')),
-        dashShape: await parseDashShapeArg(arg('dash-shape', '')) };
+        dashShape: await parseDashShapeArg(arg('dash-shape', '')), solverEnv: parseSolverEnvArg(arg('solver-env', '')) };
     const { DASH_ONLY_WINDOW_SETTING_KEY } = await import('../../frontend/modules/flashPanel/seedlingDashOnlyWindowSettings.js');
     // ⛓ DASH-SHAPE STAMP — the spec's keys as the three panel settings (`on` / `off`; a key the spec omits stays untouched)
     const { DASH_SHAPE_SETTING_KEYS, dashShapeSpec } = await import('../../frontend/modules/flashPanel/seedlingDashShapeSettings.js');
@@ -488,7 +520,7 @@ async function main() {
     const GAME = 'seedling_playthrough';
     const RULES = `frontend/presets/${GAME}/AP_1/AP_1_rules.json`;
     const PRESET = JSON.parse(readFileSync(join(REPO, RULES), 'utf8'));
-    // ⛓ --page=<build> (e.g. seedling_bot_ap_p4g) drives another staged build: the rules the page fetches name it
+    // ⛓ --page=<build> (e.g. seedling_bot_ap_p4h) drives another staged build: the rules the page fetches name it
     const BUILD = arg('page', '') || process.env.SEEDLING_PAGE || '';
     const WASM_PAGE = BUILD ? `${BUILD}/game.html` : (slotBlockOf(PRESET, 'flash_panel')?.wasm ?? '');
     if (!WASM_PAGE || !existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', WASM_PAGE))) {
@@ -508,6 +540,9 @@ async function main() {
     let n = 0;
     const windowed = pages.map((p) => p.filter(() => { const keep = n >= FROM && n < FROM + LIMIT; n += 1; return keep; })).filter((p) => p.length);
     if (STAGE_FLAGS.size) console.log(`STAGE-FLAGS: ${[...STAGE_FLAGS].map(([k, f]) => `${k} => ${f.map((x) => x.eventId).join(',')}`).join(' | ')} (measurement only)`);
+    // ⛓ ROUTE CARRY (the leg list's opt-in `--carry-route-flags`): named once, so a carried run never reads as a natural one
+    const carried = all.filter((l) => l.carriedFlags?.length);
+    if (carried.length) console.log(`ROUTE-CARRY: ${carried.length} leg(s) carry the flag(s) the route cleared before them (rows stamped carriedFlags; measurement only)`);
     if (STAGE_MUTANT) console.log(`TEST-ONLY: SWEEP_STAGE_MUTANT=${STAGE_MUTANT} (the staging is requested, never written)`);
     if (INJECT.length || !BOUND_ON) console.log(`TEST-ONLY: SWEEP_INJECT_HANG=${JSON.stringify(INJECT)} SWEEP_HANG_BOUND=${BOUND_ON ? 'on' : 'off'}`);
     if (LEG_BUDGET !== LEG_BUDGET_MS_DEFAULT) {
@@ -614,7 +649,9 @@ async function main() {
         let bootErr = null;
         for (let attempt = 1; attempt <= 2 && !booted; attempt++) try { await step('boot', async () => {
             if (attempt > 1) await page.goto('about:blank');
-            await page.goto(`${HOST}/frontend/?rules=./presets/${GAME}/AP_1/AP_1_rules.json`, { waitUntil: 'domcontentloaded' });
+            // ⛓ CPWIT — the solver-env channel rides the page URL (absent = today's URL exactly)
+            const envQuery = KNOBS.solverEnv ? `&${SOLVER_ENV_PARAM}=${encodeURIComponent(KNOBS.solverEnv)}` : '';
+            await page.goto(`${HOST}/frontend/?rules=./presets/${GAME}/AP_1/AP_1_rules.json${envQuery}`, { waitUntil: 'domcontentloaded' });
             await rp.waitFor('rules loaded', () => page.evaluate(() => window.stateManagerProxy?.getStaticData?.()?.regions?.size > 0));
             if (CONTACT) {
                 await page.evaluate(async (writes) => {
@@ -698,6 +735,15 @@ async function main() {
                 + `${KNOBS.dashShape ? ' (--dash-shape)' : ''}`);
             if ((KNOBS.dashShape ?? '') !== (shapeNow ?? '') || shapeNow === null) {
                 throw new Error(`--dash-shape asked ${KNOBS.dashShape ?? 'default'}; the panel holds ${shapeNow ?? 'nothing (unread)'}`);
+            }
+            // ⛓ CPWIT — the spec the page hands its solve worker (`solverEnvFromSearch` of its own URL), read back
+            const envNow = await page.evaluate(async () => {
+                const { solverEnvFromSearch } = await import('./modules/seedlingDemo/solverEnvChannel.js');
+                return solverEnvFromSearch(window.location.search);
+            });
+            console.log(`SOLVER_ENV: page ${pageNo}: ${envNow ?? 'default'}${KNOBS.solverEnv ? ' (--solver-env)' : ''}`);
+            if ((KNOBS.solverEnv ?? null) !== envNow) {
+                throw new Error(`--solver-env asked ${KNOBS.solverEnv ?? 'default'}; the page holds ${envNow ?? 'default'}`);
             }
             await page.evaluate(async () => {
                 const { createLab } = await import('/scripts/procgen/seedlingDivergenceLab.js');
@@ -830,6 +876,9 @@ async function main() {
                         }
                     }
                 }
+                // ⛓ ARRIVAL TRACE — the game frame's drains, tape calls, checkpoint + live player, jump → serve end
+                // eslint-disable-next-line no-await-in-loop
+                if (ARRIVAL_TRACE) await rp.gameFrame().evaluate(installArrivalTraceInPage, ARRIVAL_TRACE);
                 // eslint-disable-next-line no-await-in-loop
                 const landed = await rp.jumpSettled(leg.level, leg.arrive.x, leg.arrive.y);
                 if (leg.stagedEvents?.length) {
@@ -852,6 +901,17 @@ async function main() {
                 const { requests, ...served } = r;
                 if (CAPTURE) appendFileSync(CAPTURE, `${JSON.stringify({ id: leg.id, key: leg.key ?? null, requests: requests ?? [] })}\n`);
                 Object.assign(row, served);
+                // ⛓ CPWIT — a plan the worker answered says which switches it solved under: one that says another, or a
+                // SOLVED plan with no stamp under `--solver-env`, is not this run's, so the leg is a probe-error BY NAME
+                // (a page-side settle — `cancelled`, a worker that failed — carries no stamp and is not asked)
+                const envOff = (row.plans ?? []).filter((x) => (typeof x.solverEnv === 'string' && x.solverEnv !== KNOBS.solverEnv)
+                    || (KNOBS.solverEnv && x.ok === true && x.solverEnv !== KNOBS.solverEnv));
+                if (envOff.length) {
+                    throw new Error(`--solver-env asked ${KNOBS.solverEnv ?? 'default'}; ${envOff.length} of ${row.plans.length} plan(s) `
+                        + `were solved under ${[...new Set(envOff.map((x) => x.solverEnv ?? 'default'))].join(', ')}`);
+                }
+                // eslint-disable-next-line no-await-in-loop
+                if (ARRIVAL_TRACE) row.arrivalTrace = compactArrivalTrace(await rp.gameFrame().evaluate(takeArrivalTraceInPage));
                 swaps += (r.history ?? []).length;
             }); } catch (e) {
                 if (e instanceof SweepHang) throw e;

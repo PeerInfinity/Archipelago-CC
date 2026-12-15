@@ -27,7 +27,8 @@ The step chips are **1 Layout** (the source's regions placed on a grid), **2 Rea
 ## Watch it played
 
 1. Open the **Playback Bot** tab. It says "Sphere log loaded" — it has the world's solution path, sphere by sphere.
-2. Press **▶** (Play), then open the **Maze Room** tab to watch the bot walk the world, collect each sphere's items and finish.
+2. Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.
+3. Press **▶** (Play) in the bot's mini row, then open the **Maze Room** tab to watch the bot walk the world, collect each sphere's items and finish.
 
 ## Tidy up
 

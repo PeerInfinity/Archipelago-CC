@@ -286,9 +286,6 @@
    "unknown": {
     "capability": "pure"
    },
-   "unknown_capability": {
-    "capability": "helpers"
-   },
    "value": {
     "capability": "pure"
    },
@@ -444,9 +441,6 @@
    },
    "AST_unknown": {
     "capability": "pure"
-   },
-   "AST_unknown_capability": {
-    "capability": "helpers"
    },
    "AST_weighted_count_true": {
     "capability": "pure"
@@ -613,8 +607,7 @@
    "game_specific_check",
    "generic_rule",
    "setting_in",
-   "unknown",
-   "unknown_capability"
+   "unknown"
   ],
   "js.rb": [
    "AST_enemy_requirement",
@@ -622,8 +615,7 @@
    "AST_game_specific_check",
    "AST_generic_rule",
    "AST_setting_in",
-   "AST_unknown",
-   "AST_unknown_capability"
+   "AST_unknown"
   ],
   "world_generator.rb": [
    "ASTRule",
@@ -652,7 +644,6 @@
    "AST_sum",
    "AST_sum_of",
    "AST_unknown",
-   "AST_unknown_capability",
    "Attribute",
    "CountCheck",
    "CountGroup",
@@ -669,7 +660,6 @@
   "world_generator.rb_map_without_handler": [],
   "helper_codegen.ast": [
    "capability",
-   "count_true",
    "counts",
    "enemy_requirement",
    "error",
@@ -683,8 +673,7 @@
    "setting_in",
    "slice",
    "starred",
-   "unknown",
-   "unknown_capability"
+   "unknown"
   ],
   "helper_codegen.rb": [
    "ASTRule",
@@ -701,7 +690,6 @@
    "AST_slice",
    "AST_starred",
    "AST_unknown",
-   "AST_unknown_capability",
    "AtLeast",
    "Attribute",
    "CountCheck",
@@ -750,5 +738,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 129
+ "gap_ceiling": 123
 }

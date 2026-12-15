@@ -311,6 +311,12 @@ export const R8_NORMALIZE_LIVE_BATCH = Object.freeze({
                 + 'boss step and its player-hit tests, normalised at the site (swim U5).',
         }),
         Object.freeze({
+            file: 'levelRun.js', builder: 'liveSolidOpts', at: 'freezeForecast getter',
+            addedBy: 'fidelity FROZENPRESS D1', action: 'already',
+            why: '`freezeForecastNow` steps copies of the blasts in flight one tick with `stepBlastsNow`\'s own '
+                + 'context, so it builds the same bag the same way, normalised at the site.',
+        }),
+        Object.freeze({
             file: 'levelRun.js', builder: 'liveSolidOpts', at: 'liveGeometryOpts getter',
             addedBy: 'R8 slice 2', action: 'brand',
             why: 'the solver hoists it once per PLAN (the cadence the per-visit state '
@@ -1478,6 +1484,49 @@ export const R8_ENEMY_BRIDGE = Object.freeze({
             why: 'route step 134\'s walk round `bosslock@416,240` (east shaft, the tree burned, the row-48 swim, north '
                 + 'to `teleporter@0,352`): 1268 ticks in L12 at >= 150 px from `puncher@416,256`, which stays behind '
                 + 'the shut lock — never inside its reach. Recorded on the game with `hits` 0.',
+        }),
+        /**
+         * ⛓⛓⛓ seedling-fidelity-l40rerec — the two L40BUTTON witnesses RETIRE `noDamage` (re-recorded at the shipped
+         * defaults, the lobber's hold paced), so the guard names them; declared in the re-record's own commit.
+         */
+        Object.freeze({
+            name: 'l40button-l41-part0', levels: Object.freeze([40]), bobs: 14, ticks: 1601,
+            addedBy: 'Seedling fidelity L40REREC D1 (L40 from L41 to Totem Part 64,144, damage on, on the game)',
+            why: 'sweep leg 378\'s arrival: brave, the `puncher@816,128` kill, the PACED hold on `buttonroom@272,208` '
+                + 'out of `bombpusher@112,128`\'s blasts, the NW cluster\'s rocks, the t1 latch, the part — 1601 ticks '
+                + 'in L40 with its chasers stepped. Recorded on the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        Object.freeze({
+            name: 'l40button-l42-part0', levels: Object.freeze([40]), bobs: 14, ticks: 1665,
+            addedBy: 'Seedling fidelity L40REREC D1 (L40 from L42 to Totem Part 64,144, damage on, on the game); '
+                + 're-recorded by Seedling fidelity L42REREC D1 at the defaults (`dashSpinnerForecast` ON)',
+            why: 'sweep leg 381\'s arrival: brave, the PACED hold, the `spinner@192,128` kill, the rocks, the t1 latch, '
+                + 'the part — 1665 ticks in L40 with its chasers stepped (1663 before L42REREC; the walk parts at '
+                + 't1310, on the approach to the rock break). Recorded on the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-l100 — the rock door's 8 px stance, booted in the sliver (four jellyfish, a flyer). */
+        Object.freeze({
+            name: 'l100-sliver-rock', levels: Object.freeze([100, 101]), bobs: 5, ticks: 185,
+            addedBy: 'Seedling fidelity L100 D1 (the swing stance on the 8 px lattice, `fineSwingStance` ON)',
+            why: 'the step-219 staging booted in the 8 px sliver at (124,60): down x 124 beside the CliffSide masks, the '
+                + 'swing at `breakablerock@128,144` from (124,141), the door and `teleporter@288,96` — the jellyfish '
+                + 'cannot enter the 8 px sliver (12x12 bodies), and the walk past the rock outruns them. Recorded on '
+                + 'the game (p4g) with `hits` 0, model = game at 0 px.',
+        }),
+        /** ⛓⛓⛓ seedling-fidelity-lightpole — L101's in-room pole lit through the wall from [7,4] (three flyers). */
+        Object.freeze({
+            name: 'lightpole-l101-ghost', levels: Object.freeze([101]), bobs: 3, ticks: 307,
+            addedBy: 'Seedling fidelity LIGHTPOLE D2 (the in-room pole verb, `inRoomPoleThrust` ON — the ghost arm)',
+            why: 'the survey\'s step-226 staging (L101 from (288,240), the route\'s bag with the Ghost Sword): the walk past '
+                + 'the flyers to [7,4] and ONE ghost swing facing N at `lightpole@144,64`. Recorded on the game (p4g) with '
+                + '`hits` 0, model = game at 0 px.',
+        }),
+        Object.freeze({
+            name: 'lightpole-l101-spear', levels: Object.freeze([101]), bobs: 3, ticks: 281,
+            addedBy: 'Seedling fidelity LIGHTPOLE D2 (the in-room pole verb, `inRoomPoleThrust` ON — the Spear arm)',
+            why: 'the survey\'s step-226 staging without the Ghost Sword: the walk past the flyers to [7,4], flush against '
+                + 'the wall above, and ONE Spear thrust facing E through the wall [8,4] at `lightpole@144,64`. Recorded on '
+                + 'the game (p4g) with `hits` 0, model = game at 0 px.',
         }),
     ]),
 
@@ -3567,7 +3616,10 @@ export const R8_D2_SHIELD = Object.freeze({
                 addedBy: 'Seedling fidelity L40BUTTON D3 (L40 from L42 to Totem Part 64,144, on the game)',
                 why: 'sweep-4 leg 381\'s arrival, the solver\'s own plan with `STANCE_ROCKS` on: on its way to the NW '
                     + 'cluster\'s rocks the walk kills `spinner@192,128` (a `kill` order), then latches t1 and collects. '
-                    + 'Recorded on p4f (noDamage), model = game at 0 px. Named by this assertion driving the roster.',
+                    + 'Recorded on p4f (noDamage), model = game at 0 px; ⛓ re-recorded at L40REREC on p4g with damage '
+                    + 'on (the hold paced out of the lobber\'s blasts), 0 hits, 0 px; ⛓ re-recorded again at L42REREC '
+                    + 'at the defaults (`dashSpinnerForecast` ON, 1665 t), p4g, damage on, 0 hits, 0 px. Named by '
+                    + 'this assertion driving the roster.',
             }),
         ]),
     }),

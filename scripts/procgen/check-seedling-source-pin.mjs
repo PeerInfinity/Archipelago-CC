@@ -13,25 +13,43 @@
  * build runs — so this gate holds them together:
  *
  *   (i)   the gitlink of `vendor/seedling` at HEAD EQUALS the `source.commit`
- *         of the build whose `role` is `default` (the build the host drives) —
- *         ⛓ or, when the manifest pins a `candidate` beside it (R9 slice P4E,
- *         the next default), THAT build's: the pinned tree must contain every
- *         build's source (row iii), and the candidate's is the newest;
+ *         of the build whose `role` is `default` (the build the host drives),
+ *         ALWAYS. ⛓ Until 2026-11-22 a pinned `candidate` took this row over
+ *         (R9 slice P4E: "the candidate's is the newest"). Now a candidate's
+ *         source is checked by DESCENT, not equality (⚖ js-22 2026-11-22, P1
+ *         p4h-beside: the vendor tree follows the build everything runs by
+ *         default) — row (iii-c);
  *   (ii)  the checked-out submodule IS at that gitlink (a checkout that drifted
  *         feeds every extractor a different tree than the one pinned);
- *   (iii) every OTHER build compiled from the fork has a `source.commit` that
- *         is an ANCESTOR of the gitlink — the pinned tree contains each
- *         build's source, so one submodule serves them all;
- *   (iv)  ⚖ js-6's pin ruling (slice seedling-tut-F2b-2, 2026-10-14): the
- *         in-browser recompiler the app ships (`swfrecomp-browser`, the
- *         submodule at BROWSER_SUBMODULE) was built from the SAME SWFRecomp-CC
- *         commit as the build row (i) selects — its `release.json`
- *         `source.commit` EQUALS that build's `source.recompiler`, FULL SHAs on
- *         both sides. So the S1 tutorial can say truthfully that the page
- *         recompiles with the recompiler that built the game the reader plays.
- *         A release present but UNSTAMPED is a named FAIL; an uninitialised
- *         submodule (or no `release.json`) is a `SKIP:` by name.
- *         ⛓ Its OFFLINE SUB-ROW (iv-b): a page-only release records
+ *   (iii) every OTHER non-candidate build compiled from the fork has a
+ *         `source.commit` that is an ANCESTOR of the gitlink — the pinned tree
+ *         contains each build's source, so one submodule serves them all;
+ *   (iii-c) every `candidate` compiled from the fork has a `source.commit`
+ *         that DESCENDS from the gitlink (`merge-base --is-ancestor <gitlink>
+ *         <candidate>`): the pinned tree is its ancestor, so the candidate is
+ *         the default's source plus commits. Unrelated, or not in the
+ *         submodule's history at all, is a named FAIL. A source object the
+ *         checkout lacks is first fetched ONCE by its SHA: a candidate's source
+ *         can sit on a non-default Seedling branch (p4h: `p4h-as3`) until the
+ *         default flip merges it into Seedling main (P2 fast-forwards it), and
+ *         no checkout of the gitlink carries such a branch. The fetch is
+ *         read-only: it adds objects, never moves the vendor gitlink or the
+ *         checkout;
+ *   (iv)  the in-browser recompiler the app ships (`swfrecomp-browser`, the
+ *         submodule at BROWSER_SUBMODULE) is STAMPED: its `release.json`
+ *         `source.commit` names, as a FULL SHA, the SWFRecomp-CC commit its
+ *         built files came from. A release present but UNSTAMPED is a named
+ *         FAIL; an uninitialised submodule (or no `release.json`) is a `SKIP:`
+ *         by name. ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): "what matters
+ *         is knowing which commit of SWFRecomp-CC was used for the wasm build"
+ *         — "Drop the match, keep the records". So the release's commit need
+ *         NOT equal any build's `source.recompiler`, and moving the wasm build
+ *         no longer forces a swfrecomp-browser re-release. ⛓ Until then
+ *         (⚖ js-6, slice seedling-tut-F2b-2, 2026-10-14) this row held the two
+ *         EQUAL, so the S1 tutorial could say the page recompiles with the
+ *         commit that built the game; the tutorial no longer says so.
+ *         ⛓ Its OFFLINE SUB-ROW (iv-b), UNCHANGED by that ruling because it
+ *         keeps the release's own record true: a page-only release records
  *         `source.buildInputsUnchanged` (`from`, `to`, `diff`): the build
  *         inputs did not move between the commit the binaries came from and
  *         the commit the page came from. `from` must equal `source.commit`,
@@ -40,14 +58,20 @@
  *         informational only, so a release cannot vouch for itself. The field
  *         absent = PASS (the page and the binaries share one commit). No git
  *         diff is run: CI has no SWFRecomp-CC history.
+ *   (iv-r) the other half of "keep the records": EVERY build in `builds.json`
+ *         names the SWFRecomp-CC commit it was built with — `source.recompiler`
+ *         a FULL SHA. A row without one is a FAIL naming it. It needs only the
+ *         manifest, so it answers with the browser submodule uninitialised.
  *
  * ⛓ The builds are selected by DATA (`role`, `source.repo`), never by name,
  * so a renamed or added build needs no edit here.
  *
- * ⛔ AN UNINITIALISED SUBMODULE IS A REFUSAL, NOT A FAILURE (`SKIP:`, exit 0,
- * `ALL PASS — REFUSED`): "the question could not be put" is not "the pins
- * disagree" — the model is `check-seedling-full-tier-owed.mjs`. The same holds
- * for an uninitialised wasm submodule (no `builds.json` to read).
+ * ⛔ AN UNINITIALISED SUBMODULE IS A REFUSAL, NOT A FAILURE (`SKIP:`, exit 0):
+ * "the question could not be put" is not "the pins disagree" — the model is
+ * `check-seedling-full-tier-owed.mjs`. Each row SKIPs by name when its own
+ * input is absent (no `builds.json` = the wasm submodule uninitialised: rows
+ * (i)–(iii) and (iv-r)); the whole run is `ALL PASS — REFUSED` only when every
+ * row did.
  *
  * ⛔ AND ROW (iii) CANNOT BE ASKED OF A SHALLOW CLONE. CI checks submodules
  * out at depth 1, where no ancestor of the gitlink exists, so (iii) is
@@ -104,7 +128,7 @@ export const BUILD_INPUT_ALLOWLIST = Object.freeze({
         'the licence text beside the font; CMake embeds only assets/NotoSans.ttf (--embed-file of that one file)',
 });
 const FULL_SHA = /^[0-9a-f]{40}$/;
-const RERELEASE = 're-release swfrecomp-browser from the default build\'s recompiler commit, or a re-pin (user-gated)';
+const RERELEASE = 're-release swfrecomp-browser (make_release.py re-stamps it), so the release names the commit its built files came from';
 
 const git = (cwd, args) => execFileSync('git', args,
     { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -125,19 +149,20 @@ export function checkSourcePin({ repo }) {
     const pinning = builds ? pinningBuilds(builds) : null;
 
     sourceRows({ repo, builds, pinning, row });
-    recompilerRows({ repo, builds, pinning, row });
+    recompilerRows({ repo, builds, row });
     // ⛔ REFUSED = no pin was compared at all (every row a SKIP).
     return { rows, refused: rows.every((r) => r.kind === 'SKIP') };
 }
 
 /**
- * ⛓ P4E: a candidate, when there is one, is the build the submodule pins;
- * otherwise the default is. Two is a FAIL by name in row (i).
+ * ⛓ The DEFAULT is the build the submodule pins, always (⚖ js-22 2026-11-22, P1 p4h-beside; until then a candidate
+ * took it over — R9 slice P4E). Zero or two defaults is a FAIL by name in row (i). Candidates are row (iii-c)'s.
  */
 function pinningBuilds(builds) {
     const fromFork = builds.filter((b) => b.source?.repo === SEEDLING_REPO);
-    const pinRole = fromFork.some((b) => b.role === 'candidate') ? 'candidate' : 'default';
-    return { fromFork, pinRole, defaults: fromFork.filter((b) => b.role === pinRole) };
+    const pinRole = 'default';
+    return { fromFork, pinRole, defaults: fromFork.filter((b) => b.role === pinRole),
+        candidates: fromFork.filter((b) => b.role === 'candidate') };
 }
 
 /** Rows (i)–(iii): the `vendor/seedling` gitlink against the builds' AS3 sources. */
@@ -159,7 +184,7 @@ function sourceRows({ repo, builds, pinning, row }) {
         return;
     }
     const gitlink = m[1];
-    const { fromFork, pinRole, defaults } = pinning;
+    const { fromFork, pinRole, defaults, candidates } = pinning;
 
     // (i) the gitlink is the pinning build's source
     if (defaults.length !== 1) {
@@ -182,7 +207,7 @@ function sourceRows({ repo, builds, pinning, row }) {
 
     // (iii) every other fork build's source is contained in the pinned tree
     const shallow = git(sub, ['rev-parse', '--is-shallow-repository']) === 'true';
-    for (const b of fromFork.filter((x) => !defaults.includes(x))) {
+    for (const b of fromFork.filter((x) => !defaults.includes(x) && !candidates.includes(x))) {
         const c = b.source.commit;
         if (shallow) {
             row('SKIP', `(iii) ${b.name}'s source.commit ${short(c)}: the submodule is a SHALLOW clone, `
@@ -194,18 +219,57 @@ function sourceRows({ repo, builds, pinning, row }) {
             `(iii) ${b.name}'s source.commit ${short(c)} ${ancestor ? 'IS' : 'is NOT'} an ancestor of the gitlink `
             + `${short(gitlink)}` + (ancestor ? '' : ' (or is not in the submodule\'s history at all)'));
     }
+
+    // (iii-c) every candidate DESCENDS from the pinned tree (⚖ js-22 2026-11-22: descent, not equality)
+    for (const b of candidates) {
+        const c = b.source.commit;
+        if (shallow) {
+            row('SKIP', `(iii-c) the candidate ${b.name}'s source.commit ${short(c)}: the submodule is a SHALLOW clone, `
+                + 'which carries no history to measure descent in — the question cannot be put here');
+            continue;
+        }
+        // A candidate's source lives on a side branch of the fork (p4h: `p4h-as3`), which a checkout of the
+        // gitlink — CI's `fetch --unshallow` included — never fetches. So an ABSENT object is fetched ONCE, by
+        // its SHA, before the question is put; one that still cannot be had stays the FAIL below, by name.
+        let fetched = '';
+        if (!gitOk(sub, ['cat-file', '-e', `${c}^{commit}`])) {
+            const ok = gitOk(sub, ['fetch', '--quiet', 'origin', c]);
+            fetched = ok ? ' (fetched by SHA — it is on no branch the checkout carries)' : ' (absent, and fetching it by SHA failed)';
+        }
+        const descends = gitOk(sub, ['merge-base', '--is-ancestor', gitlink, c]);
+        row(descends ? 'PASS' : 'FAIL',
+            `(iii-c) the candidate ${b.name}'s source.commit ${short(c)} ${descends ? 'DESCENDS' : 'does NOT descend'} `
+            + `from the gitlink ${short(gitlink)}${fetched}` + (descends ? '' : ' (unrelated, or not in the submodule\'s history '
+                + 'at all — fetch it into the submodule, or rebuild the candidate on the default\'s source)'));
+    }
 }
 
-/** Row (iv) and its offline sub-row (iv-b): the in-browser recompiler release against the pinning build. */
-function recompilerRows({ repo, builds, pinning, row }) {
+/**
+ * Row (iv) and its offline sub-row (iv-b): the in-browser recompiler release names its own SWFRecomp-CC commit; and
+ * row (iv-r): every build names its recompiler. ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): the two records are
+ * KEPT, the equality between them is DROPPED.
+ */
+function recompilerRows({ repo, builds, row }) {
+    releaseRows({ repo, row });
+    if (!builds) {
+        row('SKIP', `(iv-r) no ${BUILDS_JSON} — the wasm submodule is not initialised, so no build names a recompiler`);
+        return;
+    }
+    const unnamed = builds.filter((b) => typeof b.source?.recompiler !== 'string' || !FULL_SHA.test(b.source.recompiler));
+    row(unnamed.length ? 'FAIL' : 'PASS', unnamed.length
+        ? `(iv-r) ${unnamed.length} of ${builds.length} build(s) in ${BUILDS_JSON} name no full-SHA source.recompiler: `
+            + unnamed.map((b) => `${b.name} (${JSON.stringify(b.source?.recompiler ?? null)})`).join(', ')
+            + ' — the manifest must name the SWFRecomp-CC commit each build was built with'
+        : `(iv-r) every build in ${BUILDS_JSON} names its SWFRecomp-CC commit: `
+            + builds.map((b) => `${b.name} ${short(b.source.recompiler)}`).join(', '));
+}
+
+/** Rows (iv) and (iv-b): the release's own stamp. It is compared with no build (⚖ pin-row-iv-relax). */
+function releaseRows({ repo, row }) {
     const releasePath = join(repo, RELEASE_JSON);
     if (!existsSync(join(repo, BROWSER_SUBMODULE, '.git')) || !existsSync(releasePath)) {
         row('SKIP', `(iv) the ${BROWSER_SUBMODULE} submodule is not initialised (no ${RELEASE_JSON}), so (iv) and `
             + `its sub-row cannot be asked — git submodule update --init ${BROWSER_SUBMODULE}`);
-        return;
-    }
-    if (!builds) {
-        row('SKIP', `(iv) no ${BUILDS_JSON} — the wasm submodule is not initialised, so no build names a recompiler`);
         return;
     }
     let release;
@@ -221,23 +285,8 @@ function recompilerRows({ repo, builds, pinning, row }) {
             + 'SHA — the release must name the SWFRecomp-CC commit its built files came from');
         return;
     }
-    const { pinRole, defaults } = pinning;
-    if (defaults.length !== 1) {
-        row('FAIL', `(iv) ${BUILDS_JSON} names ${defaults.length} build(s) with role "${pinRole}" compiled from `
-            + `${SEEDLING_REPO}, so no one recompiler is pinned`);
-    } else {
-        const [d] = defaults;
-        const recompiler = d.source?.recompiler;
-        if (typeof recompiler !== 'string' || !FULL_SHA.test(recompiler)) {
-            row('FAIL', `(iv) the ${pinRole} build ${d.name} records source.recompiler ${JSON.stringify(recompiler ?? null)}, `
-                + 'not a full SHA — the manifest must name the SWFRecomp-CC commit it was built with');
-        } else {
-            const equal = commit === recompiler;
-            row(equal ? 'PASS' : 'FAIL',
-                `(iv) swfrecomp-browser's source.commit ${commit} ${equal ? 'EQUALS' : 'is NOT'} the ${pinRole} build `
-                + `${d.name}'s source.recompiler ${recompiler}` + (equal ? '' : ` — ${RERELEASE}`));
-        }
-    }
+    row('PASS', `(iv) swfrecomp-browser's ${RELEASE_JSON} is STAMPED: built from SWFRecomp-CC ${commit} `
+        + '(held equal to no build\'s source.recompiler — ⚖ pin-row-iv-relax)');
 
     // (iv-b) a page-only release: its build inputs did not move
     const unchanged = release.source.buildInputsUnchanged;

@@ -14,7 +14,7 @@ import { worldInputs, useInput, standsInArmedLane } from '../mazeRoomEngine.js';
 import {
     itemActionPicture, ROCK_CORRIDOR, arrowTrapPicture, ARROW_ROPE, ARROW_BUTTON, ROPE_EVENT,
 } from '../mazeItemActions.fixtures.js';
-import { scriptedStep, scriptedStandsInArmedLane } from './tileStep.js';
+import { scriptedStep, scriptedStandsInArmedLane, _stateEffectiveInventory, MAZE_TILE_LIB } from './tileStep.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
 
 const DOOR_A = { name: 'Door A', id: 'door_A', clear_set_type: 'combo_list', clear_set: [['sw_A']] };
@@ -331,5 +331,30 @@ describe('tile-primitives — scripted step ≡ engine step with ARROW TRAPS + R
         it('(control) the unmutated helpers find nothing on every trap fixture', () => {
             for (const name of Object.keys(TRAP_FIXTURES)) expect(findings(HELPERS, name)).toBe(0);
         });
+    });
+});
+
+// ⛓ ONE EFFECTIVE INVENTORY PER STATE (tile-k-bprime-main, ⚖ design-14): the memo is keyed by the state OBJECT, re-validated
+// by content, and its copies are LOCKED — a caller that mutates the shared value is refused by name (enforced, not assumed).
+describe('the per-state effective inventory memo', () => {
+    const world = picture(FIXTURES['a door held by the PLAYER (one-way ticket)']);
+    it('one value per state; a MUTATING caller is refused by name (the mutant goes red, the state is untouched)', () => {
+        const s = createState(world);
+        const inv = _stateEffectiveInventory(world, s, MAZE_TILE_LIB, HELPERS);
+        expect(inv).not.toBe(s.inventory); // a copy: the world has a button
+        expect(_stateEffectiveInventory(world, s, MAZE_TILE_LIB, HELPERS)).toBe(inv);
+        expect(() => inv.add('sw_A')).toThrow(/memoised value is shared — add refused/);
+        expect(() => inv.delete('sw_A')).toThrow(/delete refused/);
+        expect(() => inv.clear()).toThrow(/clear refused/);
+        expect(inv.has('sw_A')).toBe(false);
+        expect(s.inventory.has('sw_A')).toBe(false);
+    });
+    it('a state mutated in place between asks gets a FRESH answer (content-validated, never stale)', () => {
+        const s = createState(world);
+        const off = _stateEffectiveInventory(world, s, MAZE_TILE_LIB, HELPERS);
+        s.player_pos = { x: 3, y: 1 }; // onto the button: it holds sw_A
+        const on = _stateEffectiveInventory(world, s, MAZE_TILE_LIB, HELPERS);
+        expect(on).not.toBe(off);
+        expect([off.has('sw_A'), on.has('sw_A')]).toEqual([false, true]);
     });
 });

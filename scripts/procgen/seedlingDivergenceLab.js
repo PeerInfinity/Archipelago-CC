@@ -32,6 +32,7 @@ import { isArrival, stagingFromWasmArrival } from '/frontend/modules/seedlingDem
 import { createRunForStaging } from '/frontend/modules/seedlingDemo/tapeRunner.js';
 import { createWorkerSolveService, stampHooks } from '/frontend/modules/seedlingDemo/jsRuntimeSolveService.js';
 import { resolveSeedlingAtlasGoal } from '/frontend/modules/flashPanel/seedlingPlaybackController.js';
+import { pitSiblingsField } from '/frontend/modules/seedlingDemo/pitLandingPick.js';
 import { parsePendingCheck } from '/frontend/modules/flashPanel/seedlingCheckBinding.js';
 import { mountedRecordsOf } from '/frontend/modules/seedlingDemo/wasmWalkTape.js';
 import { createHitRecorder } from '/scripts/procgen/seedlingHitTicks.js';
@@ -139,7 +140,9 @@ export async function createLab() {
 
     /** The location / exit goal as the controller resolves it (the panel's own name → cell map). */
     function resolveGoal(leg) {
-        if (leg.goal.kind === 'exit') return { goal: { kind: 'exit', level: leg.goal.level, tiles: leg.goal.tiles, name: leg.goal.name } };
+        // ⛓ PIT PIN SOURCE GUARD: the controller's own field (`atlas.pitExits` exists only with PIT_LANDING_PICK ON).
+        if (leg.goal.kind === 'exit') return { goal: { kind: 'exit', level: leg.goal.level, tiles: leg.goal.tiles, name: leg.goal.name,
+            ...pitSiblingsField(surface().atlas?.pitExits, leg.goal.name) } };
         return resolveSeedlingAtlasGoal({ kind: 'location', name: leg.goal.name }, surface().atlas);
     }
 
@@ -291,6 +294,8 @@ export async function createLab() {
             ...(typeof s.res?.dashOnlyWindow === 'boolean' ? { dashOnlyWindow: s.res.dashOnlyWindow } : {}),
             // ⛓ DASH-SHAPE STAMP — the dash shape the WORKER's switches read (all three keys), when it was stamped
             ...(s.res?.dashShape ? { dashShapeRead: plain(s.res.dashShape) } : {}),
+            // ⛓ CPWIT — the solver-env spec the WORKER installed (`solverEnvChannel.js`), when the page set one (its stamp)
+            ...(typeof s.res?.solverEnv === 'string' ? { solverEnv: s.res.solverEnv } : {}),
             // ⛓ FORCED-HIT CONSUMER — the crossings the plan BILLED and the damage it ends on (absent = none billed):
             // a forced-hit leg's `roomHits.max` is measured against them
             ...(s.res?.plan?.forcedHits ? { forcedHits: plain(s.res.plan.forcedHits), damage: plain(s.res.plan.damage) } : {}),

@@ -13,24 +13,28 @@
  * a row that asserts a guard has a driven mutant recorded in the plan's §7.
  */
 
+import { realisesOwnContent } from '../procgenCore/substratePredicates.js';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { OPPOSITE_SIDE, SIDES } from '../shared/procgen/spatialPrimitives.js';
 import { createRng } from '../shared/rng.js';
 import {
-    DEFAULT_REGION_SIZE, generateRegion, getRegionExits, linkIsAdjacentOnSide,
+    DEFAULT_REGION_SIZE, collectPendingGenerations, generateRegion, getRegionExits, linkIsAdjacentOnSide,
 } from '../procgenPipeline/procgenPipelineEngine.js';
 import {
     REGENERATE_NARROWED_BY_START, REGENERATE_RULES_UNCHANGED, REGENERATE_SATISFIED_BY_START,
     REGENERATE_SIDES_REASSIGNED, REGENERATE_STRANDED, applyRulesDocOp,
 } from './rulesDocOps.js';
 import { ruleWithOwned } from '../procgenCore/ruleWithOwned.js';
+import { installCloudberryGenerator } from '../cloudberryDemo/cloudberryGeneration.js';
+import { cloudberryTestGenerator } from '../cloudberryDemo/cloudberryTestGenerator.js';
+import { regenerateAwaitingGeneration } from './regionGenerationRun.js';
 import { sidecarIssues } from './sidecarIssues.js';
 import { slotLayout } from './regionLayout.js';
 import {
@@ -58,7 +62,9 @@ const PAIRS = [
     ['four', '3', 'region_1_0', 'maze'],
     ['four', '1', 'region_1_0', 'bounce'],
     ['four', '1', 'region_1_0', 'text_adventure'],
-    ['four', '3', 'region_2_0', 'runner'],
+    // (slot 3 region_2_0 → runner until the runner substrate was deleted, Cloudberry
+    //  P4b; bounce is the pure-JS zone target in its place.)
+    ['four', '3', 'region_2_0', 'bounce'],
     ['ap10', '1', 'Overworld', 'text_adventure'],
     ['ap10', '1', 'YellowCastle', 'maze'],
     ['ap10', '1', 'WhiteCastle', 'maze'],
@@ -87,7 +93,10 @@ describe('which registered entries can rebuild a region (regionRealiserKind)', (
                     entrances: [], exits: [], locations: [], params: {}, useSourceLocationName: true,
                 });
             } catch (err) { msg = String(err?.message ?? err); }
-            const engineRefuses = /has neither generateRegionCore nor generateZoneForSpecs/.test(msg);
+            // ⛓ Mystery substrate: an entry that realises only its OWN content has a zone generator the
+            // engine dispatches to, and that generator refuses this made-up region itself, by its own name.
+            const engineRefuses = /has neither generateRegionCore nor generateZoneForSpecs/.test(msg)
+                || (realisesOwnContent(e) && msg !== '');
             expect(engineRefuses, `${e.id}: kind ${regionRealiserKind(e)}, engine said "${msg}"`)
                 .toBe(regionRealiserKind(e) === null);
         }
@@ -287,7 +296,10 @@ describe('one exit per side for a KEYED target (found by the R0 corpus control)'
     const keyed = () => substrateRegistry.getAll().filter((e) => regionRealiserKind(e) && oneExitPerSide(e));
     const sharing = () => substrateRegistry.getAll().filter((e) => regionRealiserKind(e) && !oneExitPerSide(e));
 
-    it('⛓⛓ two exits on one side: the ADJACENT link keeps it, the other is reassigned, and the op builds', () => {
+    beforeAll(() => installCloudberryGenerator(cloudberryTestGenerator(), { store: null }));
+    afterAll(() => installCloudberryGenerator(null, { store: null }));
+
+    it('⛓⛓ two exits on one side: the ADJACENT link keeps it, the other is reassigned, and the op builds', async () => {
         const doc = read(SPLIT_PATH);
         const p = '1';
         const { grid, cells } = slotLayout(doc, p);
@@ -311,7 +323,14 @@ describe('one exit per side for a KEYED target (found by the R0 corpus control)'
                         `${e.id}: ${x.exit_id} kept ${x.side} but is not the adjacent link`).toBe(true);
                 }
             }
-            const res = applyRulesDocOp(doc, regenOp(p, region, e.id));
+            // ⛓ P5c — ONE press: a realiser whose generator runs outside JS (cloudberry's game
+            //   page; here a stand-in) yields its work; the press awaits exactly that and asks once more.
+            let waited = 0;
+            // eslint-disable-next-line no-await-in-loop
+            const res = await regenerateAwaitingGeneration(() => applyRulesDocOp(doc, regenOp(p, region, e.id)), {
+                collect: collectPendingGenerations, onPending: () => { waited += 1; },
+            });
+            if (e.id === 'cloudberry') expect(waited, 'the premise: cloudberry generates asynchronously').toBe(1);
             expect(res.ok, `${e.id}: ${res.error}`).toBe(true);
             expect(res.description).toContain(`${REGENERATE_SIDES_REASSIGNED} ${spec.sidesReassigned.join(', ')}`);
         }

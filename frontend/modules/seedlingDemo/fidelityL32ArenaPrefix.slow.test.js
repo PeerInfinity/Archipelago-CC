@@ -20,7 +20,7 @@ import { solveAnytime } from './jsRuntimeSolver.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const EVIDENCE = join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports', 'seedling-fidelity-l32arena-evidence');
+const EVIDENCE = join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'l32arena-evidence');
 
 const LEGS = gunzipSync(readFileSync(join(EVIDENCE, 'legs-349-350-requests.jsonl.gz'))).toString('utf8')
     .split('\n').filter(Boolean).map((l) => JSON.parse(l));

@@ -10,7 +10,11 @@
  *    the sweep saw); ON the candidates whose preview meets the band are refused by name, and no strike is returned
  *    (the kill then waits, re-deriving each tick).
  *  - HO2 (`PRESS_KILL_REBOOT_GUARD`): `solveSegment` from the boot, its `advance` capped at t1300. OFF the kill
- *    carries on past the first death (t1202) and meets the cap; ON it is refused by name on the death's tick.
+ *    carries on past the first death (t788) and meets the cap; ON it is refused by name on the death's tick.
+ * ⛓ hammer-phase SFF (2026-10-23) flipped `STRIKE_ETA_FLOOR` ON. HO1's keys are the floor-OFF base's solve, and the
+ * shake-band state at t2439 is that walk's, so HO1 pins the floor OFF. HO2 solves from the boot at the shipped
+ * defaults, so it follows the floor: its first death moved t1202 → t788 (SF3 measured the same), and both answers keep
+ * their shape.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -21,12 +25,14 @@ import { fileURLToPath } from 'node:url';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
-import { SolverRefusal, deriveStrike, solveSegment } from './solverBot.js';
+import { SolverRefusal, deriveStrike, solveSegment, withStrikeEtaFloor } from './solverBot.js';
 import { progressKind } from './solveProgress.js';
+import { withPressKillChasers } from './pressKillCost.js';
 import {
     PRESS_KILL_REBOOT_GUARD, PRESS_KILL_REBOOT_GUARD_DEFAULT, PRESS_KILL_SHAKE_GUARD, PRESS_KILL_SHAKE_GUARD_DEFAULT,
     isShakeBandThrow, withPressKillRebootGuard, withPressKillShakeGuard,
 } from './pressKillGuards.js';
+import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures', 'hammer-lb-hx');
@@ -40,11 +46,15 @@ function stagingOf() {
     return staging;
 }
 
-/** The run at t2439: the base's press kill, key for key. */
-function runAtHo1() {
+/**
+ * The run at `n` (default the fixture's t2439): the base's press kill, key for key.
+ * ⛓ HO1's witness tick is t2437 since the BOBIFRAME flip (`chaserSpinnerWalls` ON, ⚖ user 2026-11-11): the walled bob
+ * stands elsewhere, so t2439's preview no longer meets the shake band; t2437's does (scanned t2396..t2439: the only one).
+ */
+function runAtHo1(n) {
     const { keys, ticks } = JSON.parse(readFileSync(join(FIX, 'ho1-keys-t2439.json'), 'utf8'));
     const run = createRunForStaging(stagingOf(), atlasLevelSource());
-    for (let t = 0; t < ticks; t += 1) run.advance(new Set(keys[t]));
+    for (let t = 0; t < (n ?? ticks); t += 1) run.advance(new Set(keys[t]));
     return run;
 }
 
@@ -69,11 +79,13 @@ describe('hammer-phase LB — the press kill guards', () => {
         expect(isShakeBandThrow(forecast.message)).toBe(false);
     });
 
-    it('HO1: at t2439 the strike preview throws OFF; ON the band\'s candidates are refused by name', () => {
-        const run = runAtHo1();
+    it('HO1: at t2437 the strike preview throws OFF; ON the band\'s candidates are refused by name (the strike floor '
+        + 'OFF: the keys\' own)', () => withStrikeEtaFloor(false, () => {
+        const run = runAtHo1(2437);
         // ⛔ the precondition, so a drifted fixture fails by name rather than by a missing throw
-        expect(run.ticksCompleted).toBe(2439);
-        expect(run.ledger('playerDeaths').map((d) => d.t)).toEqual([1202, 2395]);
+        expect(run.ticksCompleted).toBe(2437);
+        // ⛓ chaserSpinnerWalls ON (fidelity BOBIFRAME flip, ⚖ user 2026-11-11): spinner@816,848 walls bob@736,752's first step (t544), so the second death is t2394 (t2395 before).
+        expect(run.ledger('playerDeaths').map((d) => d.t)).toEqual([1202, 2394]);
         const body = run.entities('spinnerBodies').find((b) => b.id === TARGET);
         expect(body.hitsTimer).toBe(0);
         let off = null;
@@ -93,10 +105,11 @@ describe('hammer-phase LB — the press kill guards', () => {
         // scan goes on past it to a strike whose own preview the band does not touch (measured at the base)
         const cont = withPressKillShakeGuard(true, () => deriveStrike(run, TARGET, new Set(), 0, { continuation: true }));
         expect({ cell: cont.cell, pressAt: cont.pressAt, fromContinuation: cont.fromContinuation })
-            .toEqual({ cell: { x: 664, y: 680 }, pressAt: 3276, fromContinuation: true });
+            // ⛓ at t2437 under the BOBIFRAME flip: (648,680) pressed at t3297 ((664,680) at t3276 from t2439 before).
+            .toEqual({ cell: { x: 648, y: 680 }, pressAt: 3297, fromContinuation: true });
         // ⛔ the run is not touched by the derivation, either way
-        expect(run.ticksCompleted).toBe(2439);
-    }, 120_000);
+        expect(run.ticksCompleted).toBe(2437);
+    }), 120_000);
 
     /** One bounded solve: OFF ⇒ the sentinel's tick; ON ⇒ the refusal. */
     const capped = (on) => {
@@ -108,30 +121,33 @@ describe('hammer-phase LB — the press kill guards', () => {
             return advance(k);
         };
         try {
-            withPressKillRebootGuard(on, () => solveSegment({ run, goals: [{ kind: 'collect-placement',
-                placement: { x: 880, y: 816 } }], name: 'lb-ho2', boot: staging.boot, dashMode: 'all' }));
+            // PRESS_KILL_CHASERS held OFF: ON by default since the PKC flip (2026-11-20), it steps the kill clear of the chaser,
+            // so the death this row needs as its witness never happens (L40-PAIR §5). The row keeps pinning its own switch.
+            withPressKillChasers(false, () => withPressKillRebootGuard(on, () => solveSegment({ run, goals: [{ kind: 'collect-placement',
+                placement: { x: 880, y: 816 } }], name: 'lb-ho2', boot: staging.boot, dashMode: 'all' })));
         } catch (e) {
             return { e, t: run.ticksCompleted, deaths: run.ledger('playerDeaths').map((d) => d.t) };
         }
         return { e: null, t: run.ticksCompleted, deaths: [] };
     };
 
-    it('HO2 OFF: the press kill carries on past the death at t1202', () => {
+    it('HO2 OFF: the press kill carries on past the death at t787', () => withL40Flip(false, () => {
         const r = capped(false);
         expect(r.e?.sentinel).toBe(true);
         expect(r.t).toBe(1300);
-        expect(r.deaths).toEqual([1202]);
-    }, 600_000);
+        // ⛓ chaserSpinnerWalls ON (fidelity BOBIFRAME flip, ⚖ user 2026-11-11): spinner@816,848 walls bob@736,752's first step (t544), so the death is t787 (t788 before).
+        expect(r.deaths).toEqual([787]); // t1202 with the strike floor OFF (SFF)
+    }), 600_000);
 
-    it('HO2 ON: the press kill is refused by name on the tick of the first death', () => {
+    it('HO2 ON: the press kill is refused by name on the tick of the first death', () => withL40Flip(false, () => {
         const r = capped(true);
         expect(r.e).toBeInstanceOf(SolverRefusal);
-        expect(r.t).toBe(1202);
-        expect(r.deaths).toEqual([1202]);
+        expect(r.t).toBe(787);
+        expect(r.deaths).toEqual([787]); // t1202 with the strike floor OFF (SFF)
         // ⚠ fields, never the whole error (a failing match on a refusal can OOM the pretty-printer)
         expect(r.e.obstacle).toEqual({ kind: 'danger', id: 'bob@736,752' });
-        expect(r.e.perTick.length).toBe(1202);
-        expect(String(r.e.message)).toMatch(/the player died at t1202 \(chaser bob@736,752\) while pressing spinner@880,848, after 1 landing\(s\)/);
+        expect(r.e.perTick.length).toBe(787);
+        expect(String(r.e.message)).toMatch(/the player died at t787 \(chaser bob@736,752\) while pressing spinner@880,848, after 1 landing\(s\)/);
         expect(progressKind(r.e)).toBe('danger');
-    }, 600_000);
+    }), 600_000);
 });

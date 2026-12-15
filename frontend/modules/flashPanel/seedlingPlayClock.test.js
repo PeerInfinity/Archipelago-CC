@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     PLAY_CLOCK_EVENT, PLAY_CLOCK_POLL_MS, PLAY_CLOCK_SAMPLE_EVENTS, PLAY_CLOCK_TRANSPORTS, PlayClockReporter, SEEDLING_FRAMES_PER_GAME_SECOND,
-    SeedlingPlayClock, gameFramesOf,
+    SeedlingPlayClock, gameFramesOf, settleSeedlingPlayClock,
 } from './seedlingPlayClock.js';
 import { TICKS_PER_SECOND } from '../seedlingDemo/jsRuntimePage.js';
 import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
@@ -187,5 +187,48 @@ describe('⛓ PLAY CLOCK — the wiring', () => {
         published = [];
         handler({ active: true });
         expect(published.map((p) => p.data)).toEqual([{ region: 'A', running: false, stats: { gameSeconds: 0 } }]);
+    });
+
+    it('⛓ TAIL — settle(region) reads the game for the visit still open, and only that one', () => {
+        make();
+        clock.sampleNow(); // the visit to A starts at frame 0
+        frames = 45; // 1.5 game s since, none of it polled yet
+        expect(clock.settle('A')).toEqual({ region: 'A', running: true, stats: { gameSeconds: 1.5 } });
+        // The crossing: gameState is in B; the change's own read starts B's visit at the same frame (no double count).
+        region = 'B';
+        expect(clock.sampleNow()).toEqual({ region: 'B', running: false, stats: { gameSeconds: 0 } });
+        // A's visit is closed: settling it reads nothing and never starts a visit.
+        const reads = clock.stats.reads;
+        expect(clock.settle('A')).toBeNull();
+        expect(clock.stats.reads).toBe(reads);
+        // B's own visit is read (a stopped clock that stays stopped says nothing, as on a poll).
+        expect(clock.settle('B')).toBeNull();
+        expect(clock.stats.reads).toBe(reads + 1);
+        frames = 75;
+        expect(clock.settle('B')).toEqual({ region: 'B', running: true, stats: { gameSeconds: 1 } });
+    });
+
+    it('⛓ TAIL — settle reads nothing outside Loop mode, on Flash, parked, or on a new page', () => {
+        make();
+        clock.sampleNow();
+        frames = 30;
+        for (const set of [() => { loopOn = false; }, () => { transport = 'flash'; }, () => { parked = true; }]) {
+            loopOn = true; transport = 'js'; parked = false;
+            set();
+            expect(clock.settle('A')).toBeNull();
+        }
+        loopOn = true; transport = 'js'; parked = false;
+        game = { botStatus: () => JSON.stringify({ game_time: 999 }) }; // a reload: a new count, not this visit's
+        expect(clock.settle('A')).toBeNull();
+    });
+
+    it('⛓ TAIL — settleSeedlingPlayClock reaches the started clock, and nothing once it stopped', () => {
+        make();
+        clock.sampleNow();
+        frames = 60;
+        expect(settleSeedlingPlayClock('A')).toEqual({ region: 'A', running: true, stats: { gameSeconds: 2 } });
+        clock.stop();
+        frames = 90;
+        expect(settleSeedlingPlayClock('A')).toBeNull();
     });
 });

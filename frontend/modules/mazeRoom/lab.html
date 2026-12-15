@@ -130,8 +130,8 @@
   ?biome=    the PALETTE — `maze-v1` today. ⚠ The same KEY watch.html uses for
              its boot inventory, because one grammar across two pages is worth
              more than a second word for "which set of templates". ⛔ The maze's
-             own biome vocabulary (the wall backends) arrives as `?skeleton=` in
-             slice 5, NOT here.
+             own biome vocabulary (the wall backends) is `?skeleton=` (slice 5)
+             and `?wallmaze=` (below), NOT here.
   ?count=N   obstacle target   ?tries=N per step   ?k=N saturation
   ?anchortries=N  how many of the model's LEGAL anchors one candidate may be
              SOLVED at before it is given up on. ⚠ Not `?anchors=`.
@@ -217,7 +217,17 @@
              against a later palette with many items, and
              `?expansions=1` is how BUDGET_EXHAUSTED is reached on purpose.
 
-  ⛔ THERE IS NO `?skeleton=` YET. Slice 5 lands it in BOTH pages together.
+  ?skeleton=<kind>[;k=v]  the room the LADDER starts from — the wall biomes as
+             `carveSkeleton` carves them (goal from the room stream, no gate, no
+             budgets). Landed in slice 5, on BOTH pages.
+  ?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]  (maze panel redesign S2)
+             THE PANEL'S WALL GENERATOR: `mazeRoomEngine.generateMaze` with the
+             panel's arguments (+ `?seed= ?width= ?height=`), byte for byte the
+             room its Generate press builds — gate, key, corner entrance/exit.
+             Opens in EDIT (implied when `?source=` is absent), UNCERTIFIED until
+             SOLVE. ⛔ No `?gen=`: no ladder built it, so the URL IS its
+             reproduction; it REFUSES beside `?gen=`/`?preset=`, and an unknown
+             biome or knob refuses by name, listing the table.
 
   ── SAVE / LOAD ─────────────────────────────────────────────────────────
 
@@ -381,7 +391,7 @@
   /* ⛔ The strip is positioned so `editorView`'s overlay — which it appends to
      the TARGET'S PARENT and sizes FROM the target — lands on top of it and not
      against the viewport (§23.11 #5 cost two runs to learn on the other page). */
-  #editSetOverviewWrap { position: relative; overflow-x: auto; max-width: 100%; }
+  #editSetOverviewWrap { position: relative; overflow: auto; max-width: 100%; max-height: 640px; }
   #labSetPalette, #labSetTools { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
   #labSetRoomBox { flex-direction: column; align-items: flex-start; }
   /* ⛓ EDITOR INTEGRATION W4 — the hosted editor's frame. Sized big enough that
@@ -439,12 +449,37 @@
   <!-- ⛓ IS THIS PAGE RUNNING THE CODE THAT IS ON DISK? See mazeLabView.stamp. -->
   <div id="sourceStamp" class="note"></div>
   <div id="identity"></div>
+  <!-- ⛓ MAZE SEEDLING LINK: a room converted from a Seedling level opens that level in the Seedling editor (new tab);
+       hidden for every other room, and a converted room that cannot link says why. See mazeSeedlingLink.js. -->
+  <div id="labSeedlingLine" hidden><a id="labSeedlingOpen" target="_blank" rel="noopener"></a>
+    <span id="labSeedlingNote" class="note"></span></div>
   <div id="status">loading…</div>
   <div id="detail"></div>
 </header>
 <main>
   <div id="stage">
+    <!-- ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q4, 2026-12-07): over an open SET room that is Seedling-derived
+         (VIEW-ONLY: the Seedling link and "Make an editable copy") or an editable copy of one (the link only); hidden
+         for every other room. See mazeDerivedCopy.derivedBannerOf. -->
+    <div id="labDerivedBanner" class="line" hidden><span id="labDerivedText"></span>
+      <a id="labDerivedLink" target="_blank" rel="noopener"></a><span id="labDerivedLinkNote" class="note"></span>
+      <button id="labDerivedCopy" type="button" hidden>Make an editable copy</button></div>
     <canvas id="canvas" width="220" height="220"></canvas>
+    <!-- ⛓⛓ MAZE LINK WIRES (step 3): the room's button → door/trap/pulser wires, drawn over the room by the editor
+         tool's overlay (EDIT, or an open SET room). Default ON, as the Seedling editor's links toggle. A highlighted X
+         marks a DANGLING member (a button wired to nothing in this room); the note names each one. Viewing only: the
+         toggle writes nothing. Not drawn: block ↔ button and key ↔ door (rules, not wires). -->
+    <div id="labLinkLine" class="line" hidden>
+      <label title="draw each token wire (presser → responder) over the room"><input id="labShowLinks" type="checkbox" checked> links</label>
+      <span id="labLinkNote" class="note"></span>
+    </div>
+    <!-- ⛓⛓ CONTENT SETS TILE-3: the TILE KIND palette entry's kind — one the packs named by `?packs=` declare (a concept
+         row with a tile `base`; a wall-based kind is not offered: a placed kind is walkable). Shown only with `?packs=`.
+         ⛔ Not in `#labPalette`/`#labSetPalette`: those boxes are ENUMERATED, one button per palette entry. -->
+    <div id="labTileKindLine" class="line" hidden>
+      <label>tile kind <select id="labTileKind"></select></label>
+      <span id="labTileKindNote" class="note"></span>
+    </div>
     <!-- ⛓⛓⛓ WHERE THE LEVEL WOULD BE. A refused area graph — or a refused
          `requires` directive — prints the module's OWN reason here, VERBATIM,
          and a refused DIRECTIVE draws no level at all: a run that did not
@@ -480,6 +515,17 @@
         <!-- ⛓⛓ ITS PARAMETERS (slice 7) — mounted from the catalogue's schema,
              re-mounted at their defaults on a kind change, read at the press. -->
         <span id="labSkeletonParams"></span>
+      </div>
+      <!-- ⛓⛓ S2 — THE WALL MAZE: the maze panel's Generator, hosted here. It uses
+           the seed / w / h above, and its biome + knobs below (mounted from
+           `mazeLab.WALL_MAZE_KNOBS` and the biome table; an empty box is the
+           generator's own default). The room opens in EDIT, UNCERTIFIED until
+           SOLVE. ⛔ It is NOT the skeleton: that one is the ladder's room. -->
+      <div class="line">
+        <label for="labWallBiome">wall maze biome</label>
+        <select id="labWallBiome"></select>
+        <span id="labWallKnobs"></span>
+        <button id="labWallMaze">WALL MAZE — the panel's generator</button>
       </div>
       <!-- ⛓⛓⛓ THE AREA GRAPH (PROCGEN ELEMENTS arc 1). `keys` is the HEAD of
            the one area spec; `requires` is the RULE-DIRECTED directive, whose
@@ -548,8 +594,12 @@
       <div class="line">
         <b>palette</b> <span class="note">— pick one, then click a tile (or DRAG: one stroke is ONE undo)</span>
         <button id="labUndo">UNDO one edit</button>
+        <button id="labRedo" title="Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y">REDO</button>
       </div>
       <div id="labPalette"></div>
+      <!-- ⛓ F3 lab-maze-exits-entry-gates — the exit and entry-gate tools (`mazeLabFeatureTools`), in their OWN box:
+           `#labPalette` is enumerated one button per PALETTE_ENTRIES row. -->
+      <div id="labFeatureTools"></div>
       <!-- ⛓⛓ EDITOR v3 SLICE A2 — the tools `procgenCore/editCore` proved in A1,
            given a control. ⛔ THEY ARE NOT IN `#labPalette`: the browser row
            ENUMERATES that box (one button per PALETTE_ENTRIES row) and a knob
@@ -557,9 +607,14 @@
            are rendered from `editorView`'s own COMMAND TABLE, so the label and
            the key here cannot drift from the key that actually fires. -->
       <div class="line">
-        <b>tool</b> <span class="note">— Escape clears it; Ctrl/Cmd+Z undoes</span>
+        <b>tool</b> <span class="note">— Escape clears it; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes</span>
       </div>
       <div id="labTools"></div>
+      <!-- ⛓ Maze editor tools (B2): CLEAR's scope — every field, or one; the options
+           are the cell descriptor's own fields, filled by `editorView`. -->
+      <div class="line">
+        <label>CLEAR <select id="labClearWhat"></select></label>
+      </div>
       <div class="line">
         <label><input id="labPasteTiles" type="checkbox"> paste tiles only</label>
         <label><input id="labPasteEntities" type="checkbox"> paste entities only</label>
@@ -716,6 +771,17 @@
       <textarea id="labSetText" class="box" rows="6" spellcheck="false"
         placeholder="paste a region library, an overlay, or press a served pack above"></textarea>
       <div id="labSetLoadNote" class="note"></div>
+      <!--
+        ⛓⛓ DOCUMENT LIBRARY B4 — "RECENT SETS". The SET arm saves its library or world into the browser's
+        document library by itself (a room CLOSE, a REPORT, a download and the hand-over to the app are numbered
+        versions; an edit is the tab's rolling DRAFT). Nothing is read until this is pressed, and a fresh page
+        restores nothing. Open reads a version BY ITS FINGERPRINT and loads it through the same doors as a bundle.
+      -->
+      <div class="line">
+        <button id="labSetRecent" type="button">Recent sets…</button>
+        <span id="labSetRecentNote" class="note"></span>
+      </div>
+      <div id="labSetRecentList"></div>
 
       <!--
         ⛓⛓⛓ EDITOR v3 E2c — **THE OPEN ROOM'S OWN PALETTE.** ⛔ It is NOT
@@ -732,6 +798,10 @@
         <b>open room</b>
         <span id="labSetRoomNote" class="note"></span>
         <div id="labSetPalette"></div>
+        <div id="labSetFeatureTools"></div>
+        <!-- ⛓ F7 lab-maze-hand-rules — the Hand rule tool (`mazeHandRuleTool`), in its OWN box: F3's rows enumerate
+             `#labSetFeatureTools`. -->
+        <div id="labSetHandRuleTool" hidden></div>
         <div id="labSetTools"></div>
       </div>
       <!-- ⛓⛓⛓ EDITOR INTEGRATION W4 — THE OTHER SUBSTRATE'S EDITOR, HOSTED.
@@ -784,9 +854,30 @@
         <span id="editSetIdentity" class="note"></span>
       </div>
       <div id="editSetRooms"></div>
+      <!--
+        ⛓ MAZE WORLD MAP (step A) — the same canvas shows the STRIP (one cell per room, in index order: the adapter's
+        own grid, and what RECT/PASTE between sets addresses) or the MAP (a 2D layout DERIVED from the overlay's links
+        and each exit's side; nothing about it is stored). The strip is this page's default; `?setView=map` opens on
+        the map. A WORLD session has no map yet and says so in `#labSetMapWhy`. Pan: drag the map. Zoom: + / − (about
+        the view's centre) on the focused map or the buttons, Ctrl+wheel at the cursor; 0 / fit shows every room;
+        "centre on start" puts the start room in the middle (lab-map-camera).
+      -->
+      <div class="line">
+        <label for="editSetMapView">map view</label>
+        <input type="checkbox" id="editSetMapView">
+        <button id="editSetZoomOut">−</button>
+        <button id="editSetZoomIn">+</button>
+        <button id="editSetZoomFit">fit</button>
+        <button id="editSetCentreStart" title="put the start room at the centre of the map">centre on start</button>
+        <button id="editSetMapRelayout">RE-LAYOUT</button>
+        <button id="editSetDisconnectTool">DISCONNECT on the map (d)</button>
+        <span id="labSetMapWhy" class="note">on the map: click a room to select it, double-click to open it</span>
+      </div>
       <div class="line" id="editSetOverviewWrap">
         <canvas id="editSetOverview" tabindex="0" width="1" height="1"></canvas>
       </div>
+      <div class="line"><span id="editSetMapNote" class="note" style="display:block;min-height:1.4em"></span></div>
+      <div class="line"><span id="editSetMapUnreachable" class="note" style="display:block"></span></div>
       <div class="line">
         <button id="editSetGesture" disabled>CONNECT — click the SOURCE room, then the TARGET</button>
         <label for="editSetExitList">the selected room's exits</label>
@@ -892,6 +983,12 @@
         <span id="editSetReportNote" class="note"></span>
       </div>
       <div class="line"><span id="editSetNote" class="note"></span></div>
+      <!-- ⛓ F7 lab-maze-hand-rules — S15, after a rules download whose hand rules are looser or unverified. -->
+      <div class="line"><span id="labHandRuleDownloadNote" class="note bad"></span></div>
+      <!-- ⛓ F7 — the Hand rules list (S16): every hand rule in the set, its verdict, a Full check. -->
+      <div id="labHandRules" hidden></div>
+      <!-- ⛓ DOCUMENT LIBRARY B4: what the last library save said ("Saved: version N of …", "Draft saved", "NOT saved — …"). -->
+      <div class="line"><span id="editLibraryStatus" class="note"></span></div>
       <div id="editSetReportOut"></div>
     </div>
 
@@ -902,6 +999,15 @@
         <button id="labDownload">Download</button>
         <button id="labLoad">Load from box</button>
         <label>Upload <input id="labUpload" type="file" accept=".json,application/json"></label>
+      </div>
+      <!-- ⛓ MAZE CONVERTED LINK — the URL's own route (`?preset=` + `?region=`), typed: a committed preset's
+           maze room by name. A region of a shared level world opens the room that lists it. -->
+      <div class="line">
+        <label for="labPresetName">open a preset room: preset</label>
+        <input id="labPresetName" size="26" placeholder="preset id" spellcheck="false">
+        <label for="labPresetRegion">region</label>
+        <input id="labPresetRegion" size="18" placeholder="region name" spellcheck="false">
+        <button id="labPresetOpen">Open</button>
       </div>
       <textarea id="labText" class="box" rows="10" spellcheck="false"></textarea>
     </details>

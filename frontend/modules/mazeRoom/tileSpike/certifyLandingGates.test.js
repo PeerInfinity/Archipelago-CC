@@ -36,9 +36,10 @@ const withLocationRule = (rules, region, name, rule) => {
 describe('landing gates in the maze preset (L49 + L50)', () => {
     const RULES = JSON.parse(buildPlaythroughMaze({ levels: LEVELS }).text);
 
+    // ⛓ rules-certifier-tail: L49's door now carries the Swim in the ATLAS (every way onto it is water), so its landing
+    // gate is not written twice; the AP rule below is the same Swim.
     it('landingGatesFor keeps exactly the gates whose crossing is wired inside the levels', () => {
         expect(landingGatesFor(ATLAS, LEVELS)).toEqual([
-            { region_id: 'level_49', exit_id: 'out_teleporter_32_128', rule: SWIM },
             { region_id: 'level_50', exit_id: 'out_teleporter_32_0', rule: SWIM },
         ]);
     });
@@ -59,11 +60,18 @@ describe('landing gates in the maze preset (L49 + L50)', () => {
             .toEqual(['level_49 → level_50 holding []: derived false, atlas true']);
     }, 120_000);
 
-    it('a stricter row is ACCEPTED when every AP route into its source needs the missing item — and named', () => {
-        // L50 → L49 ungated: the world still needs the Swim, but no AP state stands in L50 without it.
-        const out = certifyPlaythroughMaze(withExitRule(RULES, 'level_50', 'level_49', { rule: 'True_' }), HELPERS, { native: true, atlas: ATLAS });
+    // ⛓ session tile-primitives-lightpoles: a LANDING is priced only at the inventories an AP crossing that lands there admits. L50's
+    // landing (2,1) is entered only by L49 → L50, which costs the Swim, so the row holding [] is no AP state and is skipped — before,
+    // the stricter-but-implied rule (⚖ "Accept if implied") accepted it by name; that rule still names the rows no landing skips
+    // (L0 r2c13 → r1c6, the slow tier).
+    it('a stricter row at a landing no AP crossing admits is skipped; admit it (L49 → L50 free) and it is a problem', () => {
+        const free = withExitRule(RULES, 'level_50', 'level_49', { rule: 'True_' });
+        const out = certifyPlaythroughMaze(free, HELPERS, { native: true, atlas: ATLAS });
         expect(out.problems).toEqual([]);
-        expect(out.accepted).toEqual([{ label: 'level_50 → level_49', source: 'level_50', by: 'Progressive Swim' }]);
+        expect(out.accepted).toEqual([]);
+        const both = withExitRule(free, 'level_49', 'level_50', { rule: 'True_' });
+        expect(certifyPlaythroughMaze(both, HELPERS, { native: true, atlas: ATLAS }).problems)
+            .toContain('level_50 → level_49 (landing 2,1) holding []: derived false, atlas true');
     }, 120_000);
 
     it('a LOOSER row is never accepted, even where the source needs the item', () => {
@@ -74,6 +82,6 @@ describe('landing gates in the maze preset (L49 + L50)', () => {
         // L50's exit asks the Swim AND a key the world never needs: looser at [Swim], in a source that needs the Swim.
         const key = { rule: 'And', children: [SWIM, { rule: 'Has', args: { item_name: 'Green Key' } }] };
         const out = certifyPlaythroughMaze(withExitRule(RULES, 'level_50', 'level_49', key), HELPERS, { native: true, atlas: ATLAS });
-        expect(out.problems).toEqual(['level_50 → level_49 holding [Progressive Swim]: derived true, atlas false']);
+        expect(out.problems).toEqual(['level_50 → level_49 (landing 2,1) holding [Progressive Swim]: derived true, atlas false']);
     }, 120_000);
 });

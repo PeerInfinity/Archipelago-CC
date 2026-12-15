@@ -284,7 +284,67 @@ describe('⛓ the links the render emits', () => {
         //   362 → 364: Noiz2sa measured final span — noiz2sa.md § Pricing → the cloud measurement report, twice.
         //   364 → 366: generic `flash` entry removed — architecture.md's substrate table → noiz2sa.md, flash.md.
         //   366 → 367: shared level worlds — maze.md's persistence bullet → its own § Shared level worlds.
-        expect(checked).toBe(367);
+        //   367 → 377: cloudberry substrate — the new cloudberry.md's eight sibling/README links and two same-doc ones.
+        //   377 → 381: cloudberry P2b — two links into cloudberry.md § Build-time generation, two same-doc ones.
+        //   381 → 387: cloudberry P3b — cloudberry.md § Loop mode ↔ loop-recording.md (3 doc) + its own 3 same-doc.
+        //   387 → 389: cloudberry P4a — cloudberry.md → flash.md § The __swfBridge contract (1 doc), net +1 same-doc.
+        //   389 → 383: cloudberry P4b — runner deleted: its README row and every link into runner.md gone, the
+        //              pointers that named it re-aimed (net −6 doc).
+        //   383 → 384: cloudberry P4c — cloudberry.md § Items → its own § Fill slack for tiny worlds (1 same-doc).
+        //   384 → 385: cloudberry P5a — cloudberry.md § Items' Double Jump note → its own § Generating it (1 same-doc).
+        //   385 → 387: keygate colours — substrate-registry.md § Build-time — item introduction → sphere-growth.md and
+        //              → flash.md § Declarations (G9) (2 doc).
+        //   387 → 388: cloudberry P5c — cloudberry.md § Generating it → modules/apworldEditor.md (1 repo).
+        //   388 → 389: goal-chest pipeline — substrate-registry.md § Build-time — goal containers → flash.md
+        //              § Declarations (G9) (1 doc).
+        //   389 → 390: cloudberry P5d — cloudberry.md § the back exit → modules/apworldEditor.md (1 repo).
+        //   390 → 396: cloudberry P7a — the status strip: cloudberry.md ↔ flash.md (3 doc), and 3 same-doc.
+        //   396 → 397: content sets C2 — substrate-registry.md's `contentRoles` paragraph → concepts.md § Content roles (1 doc).
+        //   397 → 399: content sets C3 — concepts.md § A world's content stack ↔ substrate-registry.md's
+        //   `defaultContentPack` paragraph (2 doc).
+        //   399 → 402: content sets R1 — concepts.md (role sentence) → text-adventure.md § Content roles, that §
+        //   → concepts.md § Content roles (2 doc), and text-adventure.md's realisations → its own § (1 same-doc).
+        //   402 → 404: content sets R2 — concepts.md (the maze's realisations) → maze.md § Content roles, that §
+        //   → concepts.md § Content roles (2 doc).
+        //   404 → 407: maze editor tools B2 — maze-lab.md § The edit tools ↔ editing-core.md (2 doc), and
+        //   maze-lab.md's `edit` row → that § (1 same-doc).
+        //   407 → 409: content sets R2b — concepts.md § A world's content stack and maze-lab.md's `tileArt` row →
+        //   maze.md § Tile art from a content pack (2 doc).
+        //   409 → 410: content sets R2b part 2 — maze.md § Tile art → frontend/modules/artLibrary/README.md § Shapes (1 repo).
+        //   410 → 412: content sets R3 — pipeline-presets.md → concepts.md § The theme trial world and § Selecting a
+        //   content set (2 doc).
+        //   412 → 414: content sets R4 — concepts.md § The theme trial world → maze.md § Tile art (1 doc), and that §
+        //   → frontend/packs/meta/art/manifest.json, the worked example (1 repo).
+        //   412 → 413: hammer PANEL-ROUTE — seedling-bot.md's solve-progress line → seedling-solve-progress.md § 7 (1 doc).
+        //   415 → 416: content sets S1 — text-adventure.md's `things` field → its own § Things that are not AP checks (1 same-doc).
+        //   416 → 418: content sets S2 — maze.md § Things ⇄ concepts.md § Content roles (2 doc).
+        //   416 → 419: region-map step 3a — region-layout.md (its index row, its registry link, the registry's row to it)
+        //   421 → 428: ActionNodes AN-1 — action-nodes.md (its index row, 5 links out, the registry's annotation row to it)
+        //   428 → 429: content packs PL-1 — concepts.md § Content roles → its own § What exists, the numbers and the bindings (1 same-doc).
+        //   429 → 430: content packs PL-2 — concepts.md § The resolver, the fill rules and the gap report → action-nodes.md (1 doc).
+        //   430 → 435: ActionNodes AN-2 — action-nodes.md § The runtime (2 same-doc links to it), its link to
+        //   loop-recording.md § The start gate and back, and the registry's `loopSupport.actionGate` row → it (3 doc).
+        //   435 → 437: ActionNodes AN-1b — the registry's `fillRules` row → concepts.md and its `strictQueueActions` row →
+        //   action-nodes.md § No explore (2 doc).
+        //   437 → 440: ActionNodes AN-3a — the registry's `loopBot` row → action-nodes.md § The bot planner, that § ⇄
+        //   playback-and-debugging.md § The playback bot (3 doc).
+        //   440 → 446: rule-table-doc-command — seedling-derived-rules.md: its index row, 2 links out, its
+        //   § Staleness self-link, and maze.md's and pipeline-presets.md's links to it (5 doc, 1 same-doc).
+        //   446 → 448: ActionNodes AN-3b — action-nodes.md's opening paragraph → its own § The node states and the node
+        //   card and § The bot planner (2 same-doc).
+        //   448 → 450: content sets GEN-1 — maze.md → its own § Region biomes, and substrate-registry.md's
+        //   `regionBiomeOf` row → it (1 same-doc, 1 doc).
+        //   450 → 452: document library B3 — editing-core.md ↔ seedling-editor.md § Saving to the library (2 doc).
+        //   452 → 453: ActionNodes AN-OMSI-2 — action-nodes.md → its own § The omsi town (1 same-doc).
+        //   453 → 456: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
+        //   456 → 459: AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+        //   459 → 462: document library B5 — editing-core.md § The app reads the library (1 doc in, 2 same-doc).
+        //   459 → 461: AN-MYST-2 (2026-11-28): action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
+        //   465 → 466: AN-REC-3 (2026-12-03): mystery.md's `record` bullet → action-nodes.md#the-mystery-link (1 doc).
+        //   466 → 468: loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (2 doc).
+        //   468 → 469: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
+        //   469 → 471: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc), and that section → § Selection (1 same-doc).
+        expect(checked).toBe(471);
     });
 
     it('tags each link with the kind that produced it', () => {

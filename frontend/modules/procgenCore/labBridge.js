@@ -123,7 +123,13 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
     client.subscribeEventBus(LAB_EVENTS.load, async (data) => {
         if (!mine(data)) return;
         assertLoad(data);
-        await page.load(data.payload);
+        // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
+        //   no second argument, the maze lab's, gets the same one-argument call as before)
+        // ⛓ F2 — and the optional `original` the same way, ONLY when sent
+        const beside = {
+            ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
+        };
+        await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
         /**
          * ⚠ FORCED, for `requestState`'s reason (MEASURED 2026-10-19,
          * region-editor-launch): a host that loads the SAME document again — a
@@ -199,11 +205,17 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
      * a second answer to *"what does this page hold"* on the far side of a
      * postMessage boundary, where the two answers could never be compared.
      *
+     * ⛓ lab-apworld-door-map — `atlases` (default `[]`): the region atlas(es) the page compiled `rules` from, carried
+     * the same way, so the host can file them in its `atlasCache` under the id the rules name.
+     * ⛓ lab-apworld-door-play — `levelSets` (default `[]`): the level-set document(s) the rules name
+     * (`region_atlas[p].level_set`), carried the same way, so the host can hold them for the player as the bundle
+     * door does. The HOST checks each one's content hash against the rules before it holds it.
+     *
      * @returns {boolean} whether the message went out (`false` = disposed).
      */
-    function openInApworldEditor(rules, source) {
+    function openInApworldEditor(rules, source, atlases = [], levelSets = []) {
         return Boolean(publish(LAB_EVENTS.openInApworldEditor,
-            { ...address(), rules, source }, assertOpenInApworldEditor));
+            { ...address(), rules, source, atlases, levelSets }, assertOpenInApworldEditor));
     }
 
     /* ── 3 + 4. READY ─────────────────────────────────────────────────── */

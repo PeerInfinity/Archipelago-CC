@@ -252,3 +252,82 @@ export function stagedRng(rng, shipped) {
     if (rng === null || rng === undefined || rng.split === shipped.split) return rng ?? null;
     return { ...rng, split: shipped.split, cosmetic: rng.split ? rng.cosmetic : shipped.cosmetic };
 }
+
+/** The four boot-block fields the staged cross-check compares (`stagedBlockCheck`). */
+export const STAGED_BLOCK_FIELDS = Object.freeze(['boot', 'save', 'rng', 'seam']);
+
+/**
+ * ⛓ RULES survey-cleanup — **THE STAGED CROSS-CHECK COMPARES THE CONSTRUCTION, NOT THE GRANTED BLOCK.** Where a
+ * staged room also has a committed tape (`r8-solve-18` at L18@16,32), the block the survey builds from `STAGED_BASE`
+ * must be that tape's: the claim "the staged policy is R8's, not this script's". `construction` is the block as
+ * re-pointed (`boot` = the arrival, `rng` through `stagedRng`) BEFORE the route's own grants. Those grants are the
+ * walk's, which no committed tape carries. From b9641cfb2d (survey-save-arrays) the check compared the GRANTED
+ * block and read `ok:false` on every route holding a Seal before L18 (`save.seal_parts`), so nothing could read it.
+ * `tape.rng` goes through the same `stagedRng` the construction did.
+ *
+ * @returns {{ok: boolean, differs: string[]}} `differs` names each field of `STAGED_BLOCK_FIELDS` that disagrees
+ */
+export function stagedBlockCheck(construction, tape, shipped) {
+    const want = { boot: tape.boot ?? null, save: tape.save ?? null, rng: stagedRng(tape.rng ?? null, shipped),
+        seam: tape.seam ?? null };
+    const differs = STAGED_BLOCK_FIELDS.filter((f) => JSON.stringify(construction[f] ?? null) !== JSON.stringify(want[f]));
+    return { ok: differs.length === 0, differs };
+}
+
+/**
+ * ⛓⛓ ER E6 — **THE STAGING OF A ROUTE THAT COMES BACK.** Three rules the playthrough's route never exercised (every
+ * room before its Sword has a committed tape; the latch's opened rooms are all behind it; it crosses few rooms
+ * often), and a world whose stairs lead elsewhere does. Each is pure (unit rows: `surveyGrants.test.js`), and
+ * each is inert where the playthrough stands (measured when they landed: its `route.json` is byte-identical in the
+ * default survey and through 4.2 and `end`, both routes).
+ */
+
+/**
+ * The campaign's PRE-SWORD state: the first of `names` whose tape block carries a seam holding no item, else null.
+ * A staged row the walk enters before its Sword is constructed from it, not from the post-sword latch.
+ *
+ * @param {string[]} names campaign tape names, in campaign order
+ * @param {(name: string) => object} tapeOf name → the tape's raw document
+ */
+export function preSwordBaseOf(names, tapeOf) {
+    return names.find((name) => {
+        const items = tapeOf(name)?.seam?.items;
+        return items && typeof items === 'object' && !Object.values(items).some(Boolean);
+    }) ?? null;
+}
+
+/**
+ * A latch's own `persistence` rows are the rooms the CAMPAIGN had opened by that latch. A staged row keeps one only
+ * for a level the walk visited at an EARLIER step: `{kept, dropped}`.
+ *
+ * @param {Array<{level:number, tag:number}>} persistence the latch's rows
+ * @param {Iterable<number>} visitedLevels the levels of the route's earlier steps
+ */
+export function inheritedFlagsFor(persistence, visitedLevels) {
+    const visited = new Set(visitedLevels);
+    const rows = persistence ?? [];
+    return { kept: rows.filter((r) => visited.has(r.level)), dropped: rows.filter((r) => !visited.has(r.level)) };
+}
+
+/**
+ * `--carry-earned`: the flags the EARLIER rows of a prior survey earned in `step`'s level (`replay.earnedClears`,
+ * spelled `{level,tag}`), from the rows that SOLVED, less what `already` stages: `[{level, tag, text}]`.
+ *
+ * @param {Array<{step:*, verdict:string, replay:?{earnedClears:?string[]}}>} rows the prior survey's rows
+ * @param {{step:number, level:number}} step
+ * @param {Array<{level:number, tag:number}>} [already]
+ */
+export function carriedEarnedFor(rows, step, already = []) {
+    const out = [];
+    for (const row of rows ?? []) {
+        if (typeof row.step !== 'number' || row.step >= step.step || row.verdict !== 'SOLVED') continue;
+        for (const text of row.replay?.earnedClears ?? []) {
+            const m = /^\{(-?\d+),(-?\d+)\}$/.exec(text);
+            if (!m || Number(m[1]) !== step.level) continue;
+            const flag = { level: Number(m[1]), tag: Number(m[2]) };
+            if ([...already, ...out].some((f) => f.level === flag.level && f.tag === flag.tag)) continue;
+            out.push({ ...flag, text });
+        }
+    }
+    return out;
+}

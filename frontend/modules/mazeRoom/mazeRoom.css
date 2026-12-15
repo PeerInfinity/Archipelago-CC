@@ -8,8 +8,8 @@
     font-size: 13px;
     color: #e0e0e0;
     background: #1e1e1e;
-    /* Whole panel scrolls as a single column: params/actions/stats at
-       top, canvas at natural size, rules below. This is simpler than
+    /* Whole panel scrolls as a single column: the canvas first at natural
+       size, the folding sections below. This is simpler than
        giving each section its own scroll behavior and avoids the
        expanded-details-eats-canvas problem. */
     overflow-y: auto;
@@ -23,26 +23,6 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
     padding: 6px 0 4px;
-}
-
-/* Phase 8: top toolbar with the Show-generator-controls toggle. */
-.maze-room-top-toolbar {
-    display: flex;
-    align-items: center;
-    padding: 6px 8px;
-    border-bottom: 1px solid #2a2a2a;
-    background: #1a1a1a;
-    flex-shrink: 0;
-}
-
-.maze-room-top-toolbar-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: #bbb;
-    cursor: pointer;
-    user-select: none;
 }
 
 /* Phase 8: collapsible accordion sections. Header is clickable; body
@@ -191,14 +171,14 @@
 }
 
 .maze-room-inventory {
-    margin-top: 2px;
+    margin-top: 0;
     color: #e6a817;
 }
 
 /* Canvas */
 .maze-room-canvas-wrap {
     flex: 0 0 auto;
-    padding: 8px;
+    padding: 8px 8px 6px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -208,7 +188,52 @@
 .maze-room-view-toggles {
     display: flex;
     gap: 12px;
-    margin-bottom: 6px;
+    padding: 0 8px 4px;
+    color: #ccc;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+/* The status line under the map (maze-panel-s1-relayout): message, item
+ * buttons + facing, inventory. */
+.maze-room-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 2px 8px 6px;
+    border-bottom: 1px solid #333;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.maze-room-status .maze-room-item-actions {
+    margin-top: 0;
+}
+
+/* "Play this room": Explore + the Playback Bot link, above the bar. */
+.maze-room-play-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 2px;
+}
+
+.maze-room-bot-link {
+    background: none;
+    border: none;
+    color: #6aa7e0;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0;
+}
+
+.maze-room-bot-link:hover {
+    text-decoration: underline;
+}
+
+.maze-room-edit > .maze-room-view-toggle {
+    padding: 6px 8px 2px;
     color: #ccc;
     font-size: 12px;
 }
@@ -736,3 +761,41 @@
     background: #2c3a50;
     border-color: #4a5a80;
 }
+
+/* ⛓ CONTENT SETS S2 — the reading of a region's thing (a character, object or sign that is not an AP check),
+   shown under the canvas while the player stands on its cell. */
+.maze-room-thing {
+    margin: 6px 0;
+    padding: 6px 8px;
+    border-left: 3px solid #b89868;
+    background: rgba(184, 152, 104, 0.12);
+    font-size: 13px;
+}
+.maze-room-thing-name {
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+.maze-room-thing-line {
+    margin: 2px 0;
+}
+
+/* ⛓ nes-maze-rom S5: the panel's NES view (nesMaze/nesMazeView.js), shown in place of the canvas when the view setting is 'nes'. */
+.nes-maze-view { display: flex; flex-direction: column; gap: 6px; padding: 6px; box-sizing: border-box; outline: none; }
+.nes-maze-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nes-maze-bar button, .nes-maze-bar a.nes-maze-download { font-size: 12px; padding: 2px 8px; }
+.nes-maze-bar a.nes-maze-download { color: inherit; border: 1px solid currentColor; border-radius: 3px; text-decoration: none; }
+.nes-maze-bar a.nes-maze-download[hidden] { display: none; }
+.nes-maze-screen { width: 512px; max-width: 100%; aspect-ratio: 256 / 240; image-rendering: pixelated; background: #000; }
+.nes-maze-status { font-size: 12px; font-family: monospace; white-space: pre-wrap; }
+.nes-maze-message { font-size: 12px; white-space: pre-wrap; }
+.nes-maze-message.nes-maze-refusal { color: #e06060; }
+.nes-maze-keys { font-size: 11px; opacity: 0.8; }
+.maze-room-nes-fallback { font-size: 12px; padding: 2px 6px; margin-bottom: 4px; border-left: 3px solid #c9a24a; }
+/* ⛓ nes-maze-rom S6b: the Runtime chooser (both views), the pending-view notice and the NES view's section bodies. */
+.maze-room-runtime { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #aaa; font-size: 12px; }
+.maze-room-runtime-select { background: #333; color: #e0e0e0; border: 1px solid #555; padding: 2px 4px; border-radius: 3px; max-width: 100%; }
+.maze-room-view-pending { font-size: 12px; padding: 2px 6px; margin: 2px 0 4px; border-left: 3px solid #4a8cc9; }
+.nes-maze-controls { display: flex; flex-direction: column; gap: 6px; }
+.maze-room-collapsible-body > .nes-maze-controls,
+.maze-room-collapsible-body > .nes-maze-keys,
+.maze-room-collapsible-body > .maze-room-runtime { padding: 6px 8px; }

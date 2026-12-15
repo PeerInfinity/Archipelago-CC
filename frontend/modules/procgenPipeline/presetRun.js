@@ -42,6 +42,8 @@ import { growMazeAsync, buildRulesJson, discoveryModeConfig } from './procgenPip
 import { newEnvelope as newSphereEnvelope, runToStep as runSphereToStep } from './sphereSteps.js';
 import { newSpiralEnvelope, runSpiralToStep } from './spiralSteps.js';
 import { buildTopDownEnvelope, runTopDownToStep } from './topDownSteps.js';
+import { newEntranceEnvelope, runEntranceToStep, entranceShuffleHooksFor } from './entranceShuffleSteps.js';
+import { assertWorldNumbers, effectiveContentStack, loadContentSet, recordedContentOf } from './worldContent.js';
 
 export const DEFAULT_PARAMS = {
     seed: 1,
@@ -101,6 +103,14 @@ export const DEFAULT_PARAMS = {
     // Reaches each region's `placeFromRules` as `params.concepts`
     // (`sphereConfigHooks.assembleRegionParams`).
     concepts: [],
+    // ⛓ CONTENT SETS C3 — the world's own content stack: pack ids (`frontend/packs/`)
+    // laid AFTER the default packs of the substrates in its mix
+    // (`worldContent.effectiveContentStack`). EMPTY by default; with no substrate
+    // declaring a `defaultContentPack`, an empty list loads nothing and adds no
+    // key, so every world is byte-identical to one built before the knob. Loaded
+    // once before generation (`prepareRunFromState`), recorded as
+    // `procgen_metadata[p].content` only when non-empty.
+    content: [],
     // Substrate-specific params (e.g. bounce's fall behavior / physics
     // profile / braid layout, the maze's hazards and its library's connection
     // strictness) are
@@ -228,23 +238,6 @@ export function effectiveSubstrateQuotas(substrateQuotas) {
 }
 
 /**
- * The hazardOpts payload for growMaze / topDownFromRulesJson / the step
- * runners. Null when hazards are disabled — every engine entry treats null as
- * "no hazards."
- */
-export function effectiveHazardOpts(params) {
-    if (!params.enableHazards) return null;
-    const count = Math.max(0, Math.floor(params.hazardCount ?? 0));
-    if (count === 0) return null;
-    return {
-        enabled: true,
-        count,
-        maxConsecutiveFails: Math.max(1, Math.floor(params.hazardMaxConsecutiveFails ?? 10)),
-        wallOverlapAllowed: !!params.hazardWallOverlapAllowed,
-    };
-}
-
-/**
  * The currently-active substrate dictionary — the quotas dict in the modes that
  * count regions (shuffled spiral, sphere growth, grid growth in quotas mode),
  * otherwise the mix dict (grid growth in mix mode, top-down). Returns the
@@ -260,10 +253,9 @@ export function activeSubstrateDict({ mode, substrateMode, substrateQuotas, subs
  * The shared item library plus any `libraryItems` declared by the selected
  * substrates (registry-declared so the shared library needn't carry them).
  */
-export function mergedItemLib(state) {
+export function mergedItemLib(state, { librarySubstrateIds = [] } = {}) {
     const merged = { ...DEFAULT_ITEMS };
-    for (const [id, count] of Object.entries(activeSubstrateDict(state))) {
-        if (!(Number(count) > 0)) continue;
+    for (const id of selectedItemSubstrates(state, librarySubstrateIds)) {
         const extra = substrateRegistry.get(id)?.libraryItems;
         if (extra) Object.assign(merged, extra);
     }
@@ -289,17 +281,29 @@ export function mergedItemLib(state) {
  * the scenario pool). Null when neither contributes — buildRulesJson then keeps
  * the scaffold's constant-true default.
  */
-export function resolveVictoryItemId(state) {
-    const lib = mergedItemLib(state);
+export function resolveVictoryItemId(state, { librarySubstrateIds = [] } = {}) {
+    const lib = mergedItemLib(state, { librarySubstrateIds });
     const fromScenario = Object.entries(state.scenario.items)
         .find(([id, count]) => count > 0 && lib[id]?.is_victory)?.[0];
     if (fromScenario) return fromScenario;
-    for (const [id, count] of Object.entries(activeSubstrateDict(state))) {
-        if (!(Number(count) > 0)) continue;
+    for (const id of selectedItemSubstrates(state, librarySubstrateIds)) {
         const victoryItem = substrateRegistry.get(id)?.victoryItem;
         if (victoryItem) return victoryItem;
     }
     return null;
+}
+
+/**
+ * The substrates whose `libraryItems` / `victoryItem` a world takes: the in-quota ones,
+ * then (cloudberry P3a) the substrates the selected SPHERE libraries' entries realise
+ * (`sphereLibrarySubstrateIds`) — a library-only sphere world names no substrate in its
+ * quotas, so before this it had no goal and its scenario's Victory was no item at all
+ * (measured on the demo Cloudberry pack: Victory never placed). Empty list = as before.
+ */
+function selectedItemSubstrates(state, librarySubstrateIds = []) {
+    const ids = Object.entries(activeSubstrateDict(state)).filter(([, n]) => Number(n) > 0).map(([id]) => id);
+    for (const id of librarySubstrateIds) if (!ids.includes(id)) ids.push(id);
+    return ids;
 }
 
 /**
@@ -309,8 +313,8 @@ export function resolveVictoryItemId(state) {
  * a `victoryItem` gives the world one too. Null: no goal. Grid growth keeps
  * `resolveVictoryItemId`'s own item.
  */
-export function resolveGoalItem(state) {
-    return resolveVictoryItemId(state) ? GOAL_ITEM : null;
+export function resolveGoalItem(state, opts = {}) {
+    return resolveVictoryItemId(state, opts) ? GOAL_ITEM : null;
 }
 
 /**
@@ -380,8 +384,9 @@ export function buildSphereConfig(state, resolvedLibraries = []) {
     }
     // One goal item: the scenario's victory becomes `Victory`, and a goal only a
     // substrate declares joins the pool, so the plan pins it to the final sphere.
-    const goal = resolveGoalItem(state);
-    const lib = mergedItemLib(state);
+    const libOpts = { librarySubstrateIds: sphereLibrarySubstrateIds(resolvedLibraries) };
+    const goal = resolveGoalItem(state, libOpts);
+    const lib = mergedItemLib(state, libOpts);
     return {
         seed,
         regionWidth, regionHeight,
@@ -400,7 +405,6 @@ export function buildSphereConfig(state, resolvedLibraries = []) {
         enableLoopMode: !!params.enableLoopMode,
         regionXpEffect: params.regionXpEffect ?? 'cost',
         ...discoveryModeConfig(params.discoveryMode),
-        hazardOpts: effectiveHazardOpts(params),
     };
 }
 
@@ -408,7 +412,7 @@ export function buildSphereConfig(state, resolvedLibraries = []) {
  * cfg + prep → the sphere runner's flat resolved config. `itemPool` is the
  * POST-prep pool the plan is built from (prep may have removed items).
  */
-export function sphereRunConfig(cfg, prep, itemPool, { params, resolvedLibraries = [] }) {
+export function sphereRunConfig(cfg, prep, itemPool, { params, resolvedLibraries = [], contentSet = null }) {
     // A selected library's substrates contribute the regionParams their library
     // entries read (the maze's connection strictness flags, region-library F6c)
     // — ONLY when such a library is selected, so a world without one takes no
@@ -424,9 +428,8 @@ export function sphereRunConfig(cfg, prep, itemPool, { params, resolvedLibraries
         regionSize: { width: cfg.regionWidth, height: cfg.regionHeight },
         itemLib: cfg.itemLib,
         regionParams: assembleRegionParams({
-            activeIds: cfg.activeIds, mode: 'sphere', params, extra: regionParamsExtra,
+            activeIds: cfg.activeIds, mode: 'sphere', params, extra: regionParamsExtra, contentSet,
         }),
-        hazardOpts: cfg.hazardOpts,
         maxItemsPerRegion: cfg.maxItemsPerRegion,
         fillerCount: cfg.fillerCount,
         revisitRatio: cfg.revisitPercent / 100,
@@ -466,7 +469,7 @@ export function buildSphereRun(state, { resolvedLibraries = [] } = {}) {
         startSubstrate: cfg.startSub, seed: cfg.seed, params: state.params,
     });
     const config = sphereRunConfig(cfg, prep, itemPool,
-        { params: state.params, resolvedLibraries });
+        { params: state.params, resolvedLibraries, contentSet: state.contentSet ?? null });
     return { cfg, prep, itemPool, config };
 }
 
@@ -512,7 +515,9 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
         //   so a per-region knob reaches the core here too. Measured byte-inert for
         //   every digest, shipped preset and committed spiral preset (the hooks'
         //   defaults build what `{}` built).
-        regionParams: assembleRegionParams({ activeIds: Object.keys(substrateQuotas), mode: 'sphere', params }),
+        regionParams: assembleRegionParams({
+            activeIds: Object.keys(substrateQuotas), mode: 'sphere', params, contentSet: state.contentSet ?? null,
+        }),
         growthParams: {
             substrateQuotas,
             maxItemsPerRegion,
@@ -521,7 +526,6 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
             ...(Object.keys(substrateConfig).length
                 ? { substrateConfig } : {}),
         },
-        hazardOpts: effectiveHazardOpts(params),
     };
     const compileIn = {
         seed,
@@ -542,8 +546,8 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
 
 /**
  * The `buildTopDownEnvelope` input: the source rules.json plus the mix,
- * regionParams (the in-mix substrates' `buildRegionParams` hooks), hazardOpts
- * and sphere log. `sphereLog` null = the source's own embedded log, if any.
+ * regionParams (the in-mix substrates' `buildRegionParams` hooks) and sphere
+ * log. `sphereLog` null = the source's own embedded log, if any.
  * The grid is `state.params.gridWidth/gridHeight` VERBATIM (the panel passes
  * its grid inputs); sizing the grid to the source is `sourceSizedParams`'s job,
  * done before this is called (`buildRunFromState`, the panel's apply/adoption).
@@ -563,8 +567,7 @@ export function buildTopDownRun(state, { topDownSource = null, sphereLog = null 
         gridDims: { width: gridWidth, height: gridHeight },
         regionSizeBase: { width: regionWidth, height: regionHeight },
         substrateMix: mix,
-        regionParams: assembleRegionParams({ activeIds, mode: 'topDown', params }),
-        hazardOpts: effectiveHazardOpts(params),
+        regionParams: assembleRegionParams({ activeIds, mode: 'topDown', params, contentSet: state.contentSet ?? null }),
         sphereLog,
         enableLoopMode: !!params.enableLoopMode,
         regionXpEffect: params.regionXpEffect ?? 'cost',
@@ -595,7 +598,9 @@ export function buildGridRun(state) {
             obstaclePool: { ...state.scenario.obstacles },
             seed,
             // ⛓ seedling generated G3 — the spiral's pass-through, for the grid.
-            regionParams: assembleRegionParams({ activeIds: Object.keys(quotas ?? mix ?? {}), mode: 'sphere', params }),
+            regionParams: assembleRegionParams({
+                activeIds: Object.keys(quotas ?? mix ?? {}), mode: 'sphere', params, contentSet: state.contentSet ?? null,
+            }),
             growthParams: {
                 maxItemsPerRegion,
                 maxRegions: maxRegions ?? null,
@@ -606,7 +611,6 @@ export function buildGridRun(state) {
                 ...(startSubstrate && startSubstrate !== 'auto'
                     ? { startSubstrate } : {}),
             },
-            hazardOpts: effectiveHazardOpts(params),
         },
         compile: {
             seed,
@@ -626,6 +630,8 @@ export function compileGridRun(run, { grid, stats, startCell }) {
         procgenMetadata: {
             driver: 'grid-growth',
             stop_reason: stats.stopReason,
+            // ⛓ CONTENT SETS C4 — the world's own content stack (omitted when it names none).
+            ...recordedContentOf(run.grow?.regionParams),
         },
     });
 }
@@ -686,6 +692,8 @@ export function heavySubstrateIds(bundle) {
  *                    sized to `topDownSource` on every axis the bundle's
  *                    params do not pin (`sourceSizedParams`, `pinnedGridKeys`)
  *   gridGrowth     → buildGridRun     ({ grow, compile })
+ *   entranceShuffle → buildEntranceRun ({ atlasId, seed, maxAttempts?, sweep? }) — no substrate mix or library: the
+ *                    content source is the atlas the bundle names (`params.atlasId`), its hooks the registry's
  *
  * `ctx.defaults` defaults to panelDefaultParams() (the registry must be
  * populated first). A bundle naming no valid mode is REFUSED — a headless run
@@ -693,24 +701,14 @@ export function heavySubstrateIds(bundle) {
  */
 export function buildRunFromState(bundle, {
     defaults = panelDefaultParams(), resolvedLibraries = [],
-    topDownSource = null, sphereLog = null,
+    topDownSource = null, sphereLog = null, contentSet = null,
 } = {}) {
-    if (!VALID_MODES.includes(bundle?.mode)) {
-        throw new Error(`buildRunFromState: the bundle's mode ${JSON.stringify(bundle?.mode)} `
-            + `is not one of ${VALID_MODES.join(', ')}, so there is no pipeline to assemble a run for`);
-    }
-    const state = applyPresetState(bundle, {
-        defaults,
-        hasSubstrate: (id) => substrateRegistry.has(id),
-        current: {
-            params: defaults,
-            scenario: { items: {}, obstacles: {} },
-            substrateMode: 'quotas',
-            mode: bundle.mode,
-            libraries: [],
-        },
-    });
+    const state = normalisedRunState(bundle, defaults);
+    // ⛓ CONTENT SETS C3 — the loaded set rides on the state the builders read
+    // (`state.contentSet`, as the panel's own `this.contentSet`); null = none loaded.
+    state.contentSet = contentSet;
     const { mode } = state;
+    if (mode === 'entranceShuffle') return { mode, run: buildEntranceRun(bundle) };
     if (mode === 'sphereGrowth') return { mode, run: buildSphereRun(state, { resolvedLibraries }) };
     if (mode === 'shuffledSpiral') return { mode, run: buildSpiralRun(state, { resolvedLibraries }) };
     if (mode === 'topDown') {
@@ -721,6 +719,82 @@ export function buildRunFromState(bundle, {
         return { mode, run: buildTopDownRun({ ...state, params }, { topDownSource, sphereLog }) };
     }
     return { mode, run: buildGridRun(state) };
+}
+
+/** The bundle, normalised as `buildRunFromState` reads it (`applyPresetState`). A bundle naming no valid mode is refused. */
+function normalisedRunState(bundle, defaults) {
+    if (!VALID_MODES.includes(bundle?.mode)) {
+        throw new Error(`buildRunFromState: the bundle's mode ${JSON.stringify(bundle?.mode)} `
+            + `is not one of ${VALID_MODES.join(', ')}, so there is no pipeline to assemble a run for`);
+    }
+    return applyPresetState(bundle, {
+        defaults,
+        hasSubstrate: (id) => substrateRegistry.has(id),
+        current: {
+            params: defaults,
+            scenario: { items: {}, obstacles: {} },
+            substrateMode: 'quotas',
+            mode: bundle.mode,
+            libraries: [],
+        },
+    });
+}
+
+/**
+ * ⛓ CONTENT SETS C3 — the substrates whose default packs a world's content stack
+ * opens with: the positive entries of the mode's own dict (`activeSubstrateDict`),
+ * the start substrate, and the substrates the selected sphere libraries realise.
+ * A superset of every builder's `activeIds`, so the set loaded from it holds
+ * every pack `assembleRegionParams` asks for.
+ */
+export function worldContentSubstrateIds(state, { resolvedLibraries = [] } = {}) {
+    const ids = selectedItemSubstrates(state, sphereLibrarySubstrateIds(resolvedLibraries ?? []));
+    const start = state?.params?.startSubstrate;
+    if (start && start !== 'auto' && !ids.includes(start)) ids.push(start);
+    return ids;
+}
+
+/** The world's effective content stack (`worldContent.effectiveContentStack` over `worldContentSubstrateIds`). */
+export function worldContentStackOf(state, opts = {}) {
+    return effectiveContentStack({
+        substrateIds: worldContentSubstrateIds(state, opts), exists: state?.params?.exists ?? [],
+        content: state?.params?.content ?? [],
+    });
+}
+
+/**
+ * ⛓ CONTENT SETS C3 — **THE ASYNC ENTRY: LOAD THE WORLD'S CONTENT, THEN BUILD ITS
+ * RUN.** `buildRunFromState` with the world's content set loaded first
+ * (`worldContent.loadContentSet` over `worldContentStackOf`). `io` is
+ * `{ base, readJson }` (the browser's `fetch` by default; node passes
+ * `contentPacks/nodePackIo.js`). An empty stack loads nothing and builds exactly
+ * the run `buildRunFromState` builds.
+ */
+export async function prepareRunFromState(bundle, { io = {}, ...opts } = {}) {
+    const defaults = opts.defaults ?? panelDefaultParams();
+    const state = normalisedRunState(bundle, defaults);
+    // ⛓ CONTENT SETS PL-1 — a `params.numbers` pack for another substrate or another `exists` is refused by name
+    //   before anything is built (Z.5). Names none ⇒ reads nothing.
+    await assertWorldNumbers(state?.params, { substrateIds: worldContentSubstrateIds(state, opts), ...io });
+    const contentSet = await loadContentSet(worldContentStackOf(state, opts), { ...io, exists: state?.params?.exists ?? [] });
+    return buildRunFromState(bundle, { ...opts, defaults, contentSet });
+}
+
+/**
+ * ⛓ ER E4b — an `entranceShuffle` bundle → its run: `{atlasId, seed, maxAttempts?, sweep?, gameName?}` read off `bundle.params`
+ * (`seed` defaults to 1). A bundle naming no atlas is refused: the mode has no default content source.
+ */
+export function buildEntranceRun(bundle) {
+    const p = bundle?.params ?? {};
+    if (typeof p.atlasId !== 'string' || !p.atlasId) {
+        throw new Error('buildRunFromState: an entranceShuffle bundle names its content source as params.atlasId');
+    }
+    return {
+        atlasId: p.atlasId, seed: Number.isInteger(p.seed) ? p.seed : 1,
+        ...(Number.isInteger(p.maxAttempts) ? { maxAttempts: p.maxAttempts } : {}),
+        ...(typeof p.sweep === 'string' ? { sweep: p.sweep } : {}),
+        ...(typeof p.gameName === 'string' && p.gameName ? { gameName: p.gameName } : {}),
+    };
 }
 
 /**
@@ -748,6 +822,12 @@ export async function runPresetHeadless({ mode, run }, { onProgress = null } = {
         const env = await runTopDownToStep(buildTopDownEnvelope(run), 'compile', opts);
         ({ rulesJson } = env.compile);
         ({ stats } = env.finalize);
+    } else if (mode === 'entranceShuffle') {
+        // ⛓ ER E4b: the hooks are the registry's (the entry whose `entranceShuffle.atlasIds` holds the atlas) — node-side.
+        const hooks = await entranceShuffleHooksFor(run.atlasId).load();
+        const env = await runEntranceToStep(newEntranceEnvelope(run), 'compile', { ...opts, hooks });
+        ({ rulesJson } = env.compile);
+        stats = { attempts: env.compile.attempts, moved: env.compile.moved.length, spheres: env.compile.spheres };
     } else if (mode === 'gridGrowth') {
         const grown = await growMazeAsync(run.grow, onProgress);
         rulesJson = compileGridRun(run, grown);

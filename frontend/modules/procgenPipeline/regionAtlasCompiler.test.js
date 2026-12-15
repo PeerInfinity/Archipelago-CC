@@ -355,7 +355,7 @@ describe('projection 3 — play-time sidecars (Phase 4)', () => {
 
     it('stamps the flashPanel wiring so a regeneration can no longer drop it', () => {
         expect(rules.flash_panel['1']).toEqual({
-            config: 'seedling.json', wasm: 'seedling_bot_ap_p4g/game.html',
+            config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html',
         });
         // The flavour is named now that there are two of them (Phase 5b).
         expect(formatCompileReport(report).join('\n'))
@@ -499,7 +499,7 @@ describe('per-region substrate dispatch (EDITOR INTEGRATION W1)', () => {
         const mixed = compileRegionAtlas(twoRegionAtlas(MAZE_SUBSTRATE), {
             mapDoc: MAP_DOC, mazeProjection: mazeDeps(),
         });
-        expect(mixed.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4g/game.html' });
+        expect(mixed.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html' });
 
         const allMaze = compileRegionAtlas(twoRegionAtlas(undefined), {
             mapDoc: MAP_DOC, sidecarFlavor: 'maze', mazeProjection: mazeDeps(),
@@ -519,7 +519,7 @@ describe('per-region substrate dispatch (EDITOR INTEGRATION W1)', () => {
             mapDoc: MAP_DOC, sidecarFlavor: 'maze', mazeProjection: mazeDeps(),
         });
         expect(reverse.report.substrates).toEqual({ flash_seedling: 1, [MAZE_SUBSTRATE]: 1 });
-        expect(reverse.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4g/game.html' });
+        expect(reverse.rules.flash_panel['1']).toEqual({ config: 'seedling.json', wasm: 'seedling_bot_ap_p4h/game.html' });
     });
 
     it('the SAME atlas compiled --maze yields two maze sidecars — the field agrees with the default', () => {
@@ -1104,5 +1104,32 @@ describe('compileRegionAtlas — internal exit rules', () => {
             .toThrow(/names no one-way internal exit/);
         expect(() => compileFixture({ internalExitRules: [{ ...oneWay, expect: null, rule: has('E') }, { ...oneWay, expect: null, rule: has('F') }] }))
             .toThrow(/two internal exit rules/);
+    });
+});
+
+/**
+ * ⛓ RULES l63-pole-crossings — `options.internalExitGates`: ONE DIRECTION of an internal crossing (either direction of a
+ * bidirectional row) carries `And(<its rule>, gate)` — a struck block's crossing that one side pays more for.
+ */
+describe('compileRegionAtlas — internal exit gates', () => {
+    const has = (n) => ({ rule: 'Has', args: { item_name: n } });
+    const name = (sub) => apRegionName('overworld_south', sub);
+
+    it('gates exactly the named direction of a bidirectional row; the other direction and the atlas are untouched', () => {
+        const atlas = clone(FIXTURE);
+        const before = JSON.stringify(atlas);
+        const plain = compileRegionAtlas(clone(FIXTURE)).rules;
+        const gated = compileRegionAtlas(atlas, { internalExitGates: [{ region_id: 'overworld_south', from: 'island', to: 'shore', rule: has('E') }] }).rules;
+        expect(JSON.stringify(atlas)).toBe(before);
+        const own = exitTo(plain, name('island'), name('shore')).access_rule;
+        expect(exitTo(gated, name('island'), name('shore')).access_rule).toEqual({ rule: 'And', children: [own, has('E')] });
+        expect(exitTo(gated, name('shore'), name('island')).access_rule).toEqual(exitTo(plain, name('shore'), name('island')).access_rule);
+    });
+
+    it('refuses by name: a gate naming no crossing, a second gate for one crossing', () => {
+        expect(() => compileFixture({ internalExitGates: [{ region_id: 'overworld_south', from: 'shore', to: 'nowhere', rule: has('E') }] }))
+            .toThrow(/names no internal crossing/);
+        const g = { region_id: 'overworld_south', from: 'island', to: 'shore', rule: has('E') };
+        expect(() => compileFixture({ internalExitGates: [g, g] })).toThrow(/two internal exit gates/);
     });
 });

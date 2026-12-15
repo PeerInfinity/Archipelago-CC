@@ -28,9 +28,11 @@
 
 import { createRng } from '../shared/rng.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { startingInventoryNeeds } from '../procgenCore/startingInventory.js';
 import {
     layoutTopDown,
     realiseTopDownGen,
+    yieldedWait,
     finalizeTopDown,
     buildRulesJson,
     discoveryModeConfig,
@@ -42,6 +44,7 @@ import {
     serializeGrid,
     deserializeGrid,
 } from './procgenPipelineEngine.js';
+import { recordedContentOf } from './worldContent.js';
 // Generic stepped-pipeline machinery — the driver/resume/serde skeleton shared
 // with sphere (and spiral). This module supplies the top-down DESCRIPTOR; the
 // harness drives it. See steppedPipeline.js for the descriptor + codec contract.
@@ -90,7 +93,7 @@ async function stepRealise(env, { onProgress = null } = {}) {
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
     env.realise = { grid: env.layout.grid };
@@ -113,11 +116,20 @@ function stepFinalize(env, { onProgress = null } = {}) {
 // _runTopDown compile tail exactly.
 function stepCompile(env, { onProgress = null } = {}) {
     onProgress?.({ type: 'phase', name: 'compile rules.json' });
-    const c = env.compileIn;
     const {
         grid, startCell, stats, sphereTree, spherePlan, attributionWarnings,
         menuRegion, menuWarnings,
     } = env.finalize;
+    // ⛓ P5d — grant only the free items the realise drifted onto (`grantsUsedBy`).
+    const granted = grantsUsedBy({
+        sourceStarting: (env.compileIn.startingItems ?? [])
+            .filter((n) => !(env.compileIn.grantedItems ?? []).includes(n)),
+        grantedItems: env.compileIn.grantedItems ?? [],
+        startingItems: env.compileIn.startingItems ?? [],
+    }, env.layout?.stats?.freeItemsUsed ?? null, {
+        substrateIds: [...new Set(grid.allRegions().map((r) => r.substrate))],
+    });
+    const c = { ...env.compileIn, startingItems: granted.startingItems, grantedItems: granted.grantedItems };
     const enriched = !!(c.sphereLog && sphereTree && spherePlan);
     const rulesJson = buildRulesJson(grid, {
         startCell,
@@ -152,6 +164,8 @@ function stepCompile(env, { onProgress = null } = {}) {
             ...(enriched ? { sphere_tree: sphereTree, sphere_plan: spherePlan } : {}),
             // ⛓ T0b — the world's concept list (omitted when it names none).
             ...recordedConceptsOf(env.opts?.regionParams),
+            // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
+            ...recordedContentOf(env.opts?.regionParams),
         },
     });
     env.compile = {
@@ -258,8 +272,45 @@ export function grantedLibraryItems(source, playerId, substrateIds, { avoidIds =
 }
 
 /**
+ * ⛓⛓ P5d (⚖ Robert 2026-11-05: *"Only what was used"*, scope *"Both"*) — **THE
+ * GRANT NARROWED TO WHAT THE BUILT ROOMS LEAN ON.** `grantedLibraryItems` is the
+ * CANDIDATE list: what the realiser is handed free (unchanged, so the geometry is
+ * unchanged). Two things lean on a candidate, and only those candidates are granted:
+ *   - the engine's surplus-exit drift (`used`, from `collectUsedFreeItems`): a
+ *     drifted exit's geometry needs the item, its logic does not;
+ *   - a substrate's declared `startingInventory` need (bounce: an arrow to move at
+ *     all — its braid puts every portal on a free arrow), for each realised
+ *     substrate in `substrateIds` whose need the source's own starting items do not
+ *     already meet: every candidate the need names.
+ * `used` null = unknown (a hand-edited room may lean on any candidate): the full
+ * candidate grant, the pre-P5d answer. A source starting item is never dropped.
+ *
+ * @param {{sourceStarting: string[], grantedItems: string[]}} grant `grantedLibraryItems`' answer
+ * @param {string[]|null} used the realise's `freeItemsUsed`
+ * @param {{substrateIds?: string[], avoidIds?: Set<number>|null}} [opts]
+ * @returns {object} the same shape, `grantedItems` / `startingItems` / `defs` narrowed
+ */
+export function grantsUsedBy(grant, used, { substrateIds = [], avoidIds = null } = {}) {
+    if (!Array.isArray(used)) return grant;
+    const lean = new Set(used);
+    for (const id of substrateIds ?? []) {
+        const entry = substrateRegistry.get(id);
+        for (const need of startingInventoryNeeds(entry, grant.sourceStarting)) {
+            if (!need.met) for (const item of need.anyOf) lean.add(item);
+        }
+    }
+    const grantedItems = grant.grantedItems.filter((n) => lean.has(n));
+    return {
+        ...grant,
+        grantedItems,
+        startingItems: [...grant.sourceStarting, ...grantedItems],
+        defs: grantedItemDefs(grantedItems, { avoidIds }),
+    };
+}
+
+/**
  * Build a top-down envelope from a source rules.json + already-assembled inputs
- * (substrate mix, regionParams, hazardOpts, consumableTileOpts, sphereLog). Shared by the panel
+ * (substrate mix, regionParams, consumableTileOpts, sphereLog). Shared by the panel
  * (_buildTDEnvelope) and the CLI so the preamble — granting each in-mix
  * substrate's ability items as FREE starting items, and packing the engine opts
  * + compile inputs — lives in ONE place. `regionParams` is wrapped with the
@@ -267,7 +318,7 @@ export function grantedLibraryItems(source, playerId, substrateIds, { avoidIds =
  */
 export function buildTopDownEnvelope({
     source, seed = 1, gridDims, regionSizeBase,
-    substrateMix = null, regionParams = null, hazardOpts = null, consumableTileOpts = null,
+    substrateMix = null, regionParams = null, consumableTileOpts = null,
     sphereLog = null, enableLoopMode = false, regionXpEffect = 'cost', discoveryMode = 'follow',
 }) {
     const inMix = Object.entries(substrateMix ?? {}).filter(([, w]) => Number(w) > 0).map(([id]) => id);
@@ -283,7 +334,6 @@ export function buildTopDownEnvelope({
             seed,
             ...(substrateMix ? { substrateMix } : {}),
             ...(resolvedLog ? { sphereLog: resolvedLog } : {}),
-            hazardOpts,
             consumableTileOpts,
             freeItems: startingItems,
             regionParams: { maxIterations: 0, ...(regionParams ?? {}) },

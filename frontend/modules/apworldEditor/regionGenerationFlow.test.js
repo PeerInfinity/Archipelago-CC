@@ -19,6 +19,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { bagFromPayload } from '../procgenCore/regionGenerationForm.js';
 import { assembleRegionParams } from '../procgenPipeline/sphereConfigHooks.js';
+import { DEFER_CONTENT_SET } from '../procgenPipeline/worldContent.js';
 import {
     GRANTED_AS_STARTING, REGENERATE_RIDING_FREE, REGENERATE_RODE_FREE, REGENERATE_RULES_UNCHANGED, applyRulesDocOp,
     describeRegeneration, grantsClause, regenerateOpRefusal,
@@ -109,8 +110,10 @@ describe('composeRegenerateArgs — the bag → the op, as top-down composes it'
         for (const target of [...tilesIds(), ...sidesIds()]) {
             const plan = regionGenerationPlan(FOUR, '3', 'region_1_0', target, { seed: 4 });
             const args = composeRegenerateArgs(FOUR, '3', 'region_1_0', target, { ...plan.defaults });
+            // ⛓ CONTENT SETS R1 — the composed args DEFER the set (C4): a target with a default pack would
+            // otherwise carry the cached set, which cannot cross the worker's postMessage.
             expect(args.regionParams, target).toEqual(assembleRegionParams({
-                activeIds: [target], mode: 'topDown', params: plan.defaults,
+                activeIds: [target], mode: 'topDown', params: plan.defaults, contentSet: DEFER_CONTENT_SET,
             }));
             expect(args.seed).toBe(4);
             expect(args.freeItems).toEqual(freeItemsFor(FOUR, '3', substrateRegistry.get(target)));
@@ -218,7 +221,7 @@ describe('the free-item clause follows hostsSurplusExitsNatively (§7.7 ⚖ #5, 
 });
 
 describe('regenerationAnswer / regenerationProvenance', () => {
-    const args = { region: 'C', substrate: 'z', seed: 5, regionParams: { a: 1 }, hazardOpts: null, freeItems: ['F'] };
+    const args = { region: 'C', substrate: 'z', seed: 5, regionParams: { a: 1 }, freeItems: ['F'] };
 
     it('⛓ each outcome answers in the op\'s or the worker\'s own words; only a result lands', () => {
         expect(regenerationAnswer(args, { ok: false, timedOut: true }, 9))
@@ -235,7 +238,7 @@ describe('regenerationAnswer / regenerationProvenance', () => {
     it('⛓ the provenance is the pure op\'s arguments + the realiser\'s ms, and names the op', () => {
         expect(regenerationProvenance(args, { ms: 1234.6 })).toEqual({
             op: 'regenerate-region-sidecar', substrate: 'z', seed: 5, regionParams: { a: 1 },
-            hazardOpts: null, freeItems: ['F'], ms: 1235,
+            freeItems: ['F'], ms: 1235,
         });
         expect(regenerationProvenance({ ...args, size: { width: 3, height: 4 } }, { ms: 1 }).size)
             .toEqual({ width: 3, height: 4 });
@@ -436,7 +439,7 @@ describe('S1 — the per-region Generate declares the grants in the SAME op', ()
 
     it('⛓ the form and the answer say it; a pipeline slot that already defines them grants nothing', () => {
         const { grants } = landing(HUB, NEEDER);
-        expect(grantsSentence(grants)).toContain(`will be ${GRANTED_AS_STARTING}`);
+        expect(grantsSentence(grants)).toContain(`may be ${GRANTED_AS_STARTING}`);
         for (const n of grants.starting) expect(grantsSentence(grants)).toContain(n);
         expect(grantsSentence(null)).toBeNull();
         expect(withGrantsAnswer('said', grants)).toBe(`said — ${grantsClause(grants.starting)}`);

@@ -313,6 +313,23 @@ export function withItemFlag(staging, id, value) {
 }
 
 /**
+ * The same block with EVERY boolean item flag toggled together — the boot
+ * form's "toggle all" button (user, 2026-10-25).
+ *
+ * ⚠ ONE RULE FOR A THREE-STATE SET: if every flag is declared `true`, all
+ * become `false`; otherwise (any false or undeclared) all become `true`. So a
+ * press always leaves every flag DECLARED, which is what pressing it means.
+ * ⛔ `health` is an int and is left exactly as it was — there is no "toggled"
+ * hit count, and a button that wrote one would be the page inventing state.
+ */
+export function withAllItemFlagsToggled(staging) {
+    const flags = itemFlagsOf(staging);
+    const ids = ITEM_FORM_FIELDS.filter((f) => f.type === 'boolean').map((f) => f.id);
+    const next = !ids.every((id) => flags[id] === true);
+    return ids.reduce((st, id) => withItemFlag(st, id, next), staging);
+}
+
+/**
  * Everything in a built world that the solver's goal vocabulary can name.
  *
  * ⚠ A DEACTIVATED teleporter is LISTED, not dropped. "This level has one
@@ -498,6 +515,8 @@ export function solveForPage({
      * addition byte-inert for the page, the battery and the acceptance row.
      */
     dashMode,
+    /** ⛓ STRATEGY SWITCH r1 — `disable:` forwarded to `solveSegment` only when given (absent: today's call). */
+    disable,
 }) {
     const honest = solveStaging(staging);
     const t0 = now();
@@ -505,7 +524,8 @@ export function solveForPage({
     // ⛓⛓ CRUSHER — `forkRun`: a fresh run built exactly as `run` was (`bait` tries a choreography there first).
     // A solve the fight fallback rewound ends on a fresh run (`out.liveRun`).
     const out = solveSegment({ run: built, goals, name, boot: honest.boot, maxTicksPerTarget,
-        dashMode, forkRun: () => createRunForStaging(honest, levelSource, { scratchPersistence }) });
+        dashMode, forkRun: () => createRunForStaging(honest, levelSource, { scratchPersistence }),
+        ...(disable === undefined ? {} : { disable }) });
     const run = out.liveRun ?? built;
     const ms = now() - t0;
     const despawns = checkSolveDespawns(staging, run);

@@ -48,7 +48,8 @@
  * see the `l71-button-lock` oracle fixture.
  */
 
-import { rectsOverlap } from './levelWorld.js';
+import { presserRecursionGroups, presserRecursionHangsOn, presserRecursionMessage, rectsOverlap } from './levelWorld.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 
 export class ActivatorError extends Error {
     constructor(message) {
@@ -58,6 +59,93 @@ export class ActivatorError extends Error {
 }
 
 const fail = (message) => { throw new ActivatorError(message); };
+
+/**
+ * ⛓ fidelity PRESSERLOOP D2 (`CONTACT_FIDELITY.presserRecursionHang`): the run asked for a frame after the game hung —
+ * a publish landed in a group whose setters recurse (`levelWorld.presserRecursionGroups`), and the game runs no later
+ * frame. Thrown by `levelRun.advance`; `hang` is the activator state's `presserHang`.
+ */
+export class PresserRecursionHang extends ActivatorError {
+    constructor(message, hang) {
+        super(message);
+        this.name = 'PresserRecursionHang';
+        this.hang = hang;
+    }
+}
+
+/** The world's recursion groups by `t` (`presserRecursionGroups`), once per built world. */
+const RECURSION_GROUPS = new WeakMap();
+export function presserRecursionGroupOf(world, t) {
+    if (!RECURSION_GROUPS.has(world)) {
+        RECURSION_GROUPS.set(world, new Map(presserRecursionGroups(world).map((g) => [g.t, g])));
+    }
+    return RECURSION_GROUPS.get(world).get(t) ?? null;
+}
+
+/**
+ * ⛓ fidelity PRESSERLOOP D2: a publish of `value` into group `t` by `by` — does the game hang on it? If so the state
+ * is marked (`state.presserHang`, the first one kept) and the answer is true; the caller then does nothing the
+ * throwing setter's frame would not have reached. ON only (the callers test the key).
+ */
+export function markPresserHang(state, world, t, value, by) {
+    const g = presserRecursionGroupOf(world, t);
+    if (!presserRecursionHangsOn(g, value)) return false;
+    state.presserHang ??= {
+        level: world.level, group: t, by, value,
+        message: presserRecursionMessage(`level ${world.level}`, g, `${by} publishes ${value} into it`),
+    };
+    return true;
+}
+
+/**
+ * ⛓ fidelity BUTTONROOMCLEAR D2 (`CONTACT_FIDELITY.publishedButtonRoomSetter`, ON only): the groups holding a
+ * `room == -1`, flip-1 ButtonRoom — the ones whose setter answers a published TRUE with a FALSE to every other
+ * `Activators` of `t` (`ButtonRoom.as:75-90`). Every responder class is added after every ButtonRoom
+ * (`Game.as:2341-2419`, by type) and `World.addUpdate` prepends, so in `getClass` order each responder takes the true
+ * and then the false: it ends the frame false, and reads false at its own update (it updates before the pressers). A
+ * `FallRock`'s setter acts on the true itself (`fall()`), so it still falls. Once per built world.
+ */
+const FLIP_ANSWER_GROUPS = new WeakMap();
+export function flipAnswerGroups(world) {
+    let s = FLIP_ANSWER_GROUPS.get(world);
+    if (s) return s;
+    s = new Set();
+    for (const p of world.pressers ?? []) if (p.tag === 'buttonroom' && !(p.room >= 0) && p.flip) s.add(p.t);
+    FLIP_ANSWER_GROUPS.set(world, s);
+    return s;
+}
+
+/** ⛓ BUTTONROOMCLEAR (ON only): does presser `p` publish TRUE into its group (a Button, a local flip-0 ButtonRoom)? */
+const publishesTrue = (p) => p.tag === 'button' || (p.tag === 'buttonroom' && !(p.room >= 0) && !p.flip);
+
+/**
+ * ⛓ BUTTONROOMCLEAR (ON only): a TRUE published into `group` by a caller the step does not see (a rope pull, the
+ * wand's sweep, a build's `check()`), queued for the level's next `stepActivators`, which runs the reached
+ * ButtonRooms' setters (`publishedButtonRoomWrites`). `by` names the publisher (its id, or the sweep).
+ */
+export function queuePublishedTrue(state, group, by) {
+    (state.publishedTrue ??= []).push({ group, by });
+}
+
+/**
+ * ⛓ BUTTONROOMCLEAR (ON only): the ButtonRooms of `group` a TRUE published by `by` reaches, run as their own press
+ * runs (`ButtonRoom.as:67-98`, the whole body inside `if (a)`): the cross-room write (`room >= 0`, `:91-94`) and the
+ * own-tag clear (`:96`), as one `roomwrite` each, ONCE PER VISIT (`state.roomWritten`, the press's own ledger). The
+ * order is `getClass`'s — the REVERSE of the XML order within the `buttonroom` loop — so two writes to one slot land
+ * as the game's (measured, `btn-brx0-then-brx1`). A local flip-0 one is not run: its true answer recurses (the
+ * `presserRecursionHang` family, refused there by name). A flip-1 one's false answer is the `flipAnswerGroups` half.
+ */
+export function publishedButtonRoomWrites(state, world, group, by, events) {
+    const brs = (world.pressers ?? []).filter((p) => p.tag === 'buttonroom' && p.t === group);
+    for (let i = brs.length - 1; i >= 0; i--) {
+        const p = brs[i];
+        const id = `${p.tag}@${p.x},${p.y}`;
+        if (id === by || state.roomWritten.has(id)) continue;
+        if (!(p.room >= 0) && !p.flip) continue;
+        state.roomWritten.add(id);
+        events.push({ kind: 'roomwrite', id, presser: p, writes: crossRoomWrites(p), publish: localPublish(p), publishedBy: by });
+    }
+}
 
 /**
  * How each responder class answers `activate`.
@@ -280,6 +368,30 @@ const clampAlpha = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
  * float question and reading it off `1 / fade` gives 100 for the lock and
  * 10 for the cover — one of which is wrong.
  */
+/**
+ * ⛓⛓ seedling-fidelity-p4hfix — `RockLock.update`'s fade (`Puzzlements/RockLock.as:56-67`), for the one publisher that
+ * reaches a RockLock: the Owl's death arm, `Button.activateAll(null, 0, true)` (`Enemies/FinalBoss.as:224 (p4h; :218 at p4g)`).
+ *
+ *     if (activate) { if (alpha > 0) { alpha -= 0.01; if (alpha <= 0) { type = ""; alpha = 0; setPersistence(tag, false); } } }
+ *
+ * Decrement THEN test, in the same update (unlike `Lock`'s `activationStep`, whose zero is seen one update later), and
+ * through `Image.alpha`'s clamp. `s` is the activator-state row (`{alpha, open, held}`); returns true on the update that
+ * turns it off. There is no occupancy guard and no re-close while `activate` holds: the `else if` (`:69-74`) is the
+ * inactive arm.
+ */
+export const ROCK_LOCK_FADE = 0.01;
+export function rockLockFadeStep(s) {
+    if (s.open || !(s.alpha > 0)) return false;
+    s.alpha = clampAlpha(s.alpha - ROCK_LOCK_FADE);
+    s.held += 1;
+    if (s.alpha <= 0) {
+        s.alpha = 0;
+        s.open = true;
+        return true;
+    }
+    return false;
+}
+
 export function opensOnTick(fade) {
     let alpha = 1;
     if (fade === 0.1) {
@@ -654,6 +766,12 @@ function bootPress(state, p, world) {
  * @returns {boolean} true when this call latched the group
  */
 export function latchAtBuild(state, group, world) {
+    // ⛓ BUTTONROOMCLEAR (OFF never read): the build's true reaches the group's ButtonRooms (their setters run at the
+    // first step); a flip-1 one answers false, so nothing latches and no fade starts.
+    if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+        queuePublishedTrue(state, group, 'check()');
+        if (flipAnswerGroups(world).has(group)) return false;
+    }
     if (state.latched.get(group) === true) return false;
     state.latched.set(group, true);
     for (const a of world.activators) {
@@ -707,16 +825,28 @@ export function latchAtBuild(state, group, world) {
  */
 export function pressedGroups(world, playerBox, movingSolids = []) {
     const groups = new Set();
+    // ⛓ BUTTONROOMCLEAR (OFF never read): a Button's / flip-0 ButtonRoom's true into a group with a flip-1 ButtonRoom
+    // is answered false before any responder reads it (`flipAnswerGroups`).
+    const answered = CONTACT_FIDELITY.publishedButtonRoomSetter ? flipAnswerGroups(world) : null;
     for (const p of world.pressers) {
-        if (rectsOverlap(playerBox, p.rect)) {
-            groups.add(p.t);
-            continue;
-        }
-        for (const s of movingSolids) {
-            if (rectsOverlap(s.rect, p.rect)) { groups.add(p.t); break; }
-        }
+        if (!presserDown(p, playerBox, movingSolids)) continue;
+        if (answered && answered.has(p.t) && publishesTrue(p)) continue;
+        groups.add(p.t);
     }
     return groups;
+}
+
+/**
+ * ONE presser's half of `pressedGroups`: is the player's box, or a moving
+ * solid's, on it? (`Button.update` / `ButtonRoom.update`'s `collideTypesInto`;
+ * a `Cover` is never in `movingSolids`.) Exported for `levelRun.activatorsNow`
+ * (G8, ⚖ fidelity-13 2026-10-25) — the same test, so the drawn frame and the
+ * press cannot disagree.
+ */
+export function presserDown(p, playerBox, movingSolids = []) {
+    if (rectsOverlap(playerBox, p.rect)) return true;
+    for (const s of movingSolids) if (rectsOverlap(s.rect, p.rect)) return true;
+    return false;
 }
 
 /**
@@ -759,8 +889,45 @@ export function pressedGroups(world, playerBox, movingSolids = []) {
  * that yet" is how the statue got its offset wrong for two slices.
  */
 export function stepActivators(state, world, playerBox, opts = {}) {
-    const { inventory = null, keys = null, movingSolids = [] } = opts;
-    const pressed = pressedGroups(world, playerBox, movingSolids);
+    const { inventory = null, keys = null, movingSolids = [], enemies = [] } = opts;
+    // ⛓ RESPONDERORDER (ON only; OFF `enemies` is empty, so this is `movingSolids`): a Button and a ButtonRoom press on
+    // "Enemy" too (`Button.as:15`, `ButtonRoom.as:17`) — the presser half's solids carry the spinner / wallflyer boxes.
+    const pressers = enemies.length ? [...movingSolids, ...enemies.map((rect, i) => ({ id: `enemy#${i}`, rect }))] : movingSolids;
+    // ⛓ fidelity CHESTCOVER (`chestCoverFencepost`, OFF never written): the open set BEFORE this step, for a body that
+    // updates before the responders (the vanilla `Chest`) — see `openActivatorIdsBeforeStep`.
+    if (CONTACT_FIDELITY.chestCoverFencepost) state.openBefore = openActivatorIds(state);
+    // ⛓ fidelity PRESSERLOOP D2 (`presserRecursionHang`, OFF never read): a press that publishes into a group whose
+    // setters recurse throws in the game's frame and NO later frame runs — so this step does nothing (the run's next
+    // `advance` refuses, `PresserRecursionHang`). A Button publishes its overlap (true here: a false loop is refused
+    // at build); a `room == -1` ButtonRoom publishes `!flip`; a cross-room one publishes nothing in this level.
+    if (CONTACT_FIDELITY.presserRecursionHang) {
+        if (state.presserHang) return [];
+        for (const p of world.pressers ?? []) {
+            if (p.tag === 'buttonroom' && p.room >= 0) continue;
+            if (!presserDown(p, playerBox, pressers)) continue;
+            const value = p.tag === 'buttonroom' ? !p.flip : true;
+            if (markPresserHang(state, world, p.t, value, `${p.tag}@${p.x},${p.y} (pressed)`)) return [];
+        }
+    }
+    // ⛓ fidelity RESPONDERORDER D2 (`responderStepAfterReaders`, OFF never read): the game's frame runs the responders
+    // BEFORE its ButtonRoom and Button (`Game.as:2341-2342` < `:2355-2367`, `World.addUpdate` prepends), so they read
+    // the publish the PREVIOUS step made (`state.published`) and the presser half below runs after them. A world's
+    // first step seeds the publish first, from this step's box (the boot press, OFF's reading).
+    const afterReaders = CONTACT_FIDELITY.responderStepAfterReaders;
+    let presserHalfDone = false;
+    const events = [];
+    let pressed;
+    if (!afterReaders) pressed = pressedGroups(world, playerBox, movingSolids);
+    else {
+        if (state.published === undefined) {
+            presserHalf(state, world, playerBox, pressers, events);
+            presserHalfDone = true;
+            state.published = pressedGroups(world, playerBox, pressers);
+        }
+        pressed = state.published;
+        // What the responders read this step, for the one that is stepped outside this pass (`levelRun`'s Pulser).
+        state.responderRead = { pressed, latched: new Map(state.latched) };
+    }
     /**
      * ⛓ R5 SLICE 6: THE OCCUPANCY GUARD COUNTS BLOCKS TOO, and it is the
      * half that makes L39 solvable at all.
@@ -772,9 +939,12 @@ export function stepActivators(state, world, playerBox, opts = {}) {
      * three-simultaneous-holds §18.5 read it as: a block latches its own
      * cover by standing on it.
      */
-    const occupied = (r) => {
+    const occupied = (r, lockFamily = false) => {
         if (rectsOverlap(playerBox, r)) return true;
         for (const s of movingSolids) if (rectsOverlap(s.rect, r)) return true;
+        // ⛓ RESPONDERORDER (ON only; OFF `enemies` is empty): `Lock.hitables` holds "Enemy" (`Lock.as:23`), so a
+        // spinner or wallflyer in the box holds a Lock-family responder open; `Cover.hitables` does not (`Cover.as:21`).
+        if (lockFamily) for (const e of enemies) if (rectsOverlap(e, r)) return true;
         return false;
     };
     /**
@@ -785,41 +955,13 @@ export function stepActivators(state, world, playerBox, opts = {}) {
      * player's position and a module that reached across to write it would
      * be the second copy of the world swap all over again.
      */
-    const events = [];
-    // ── R5 slice 5 step 2: the CROSS-ROOM arm of `ButtonRoom.set activate`
-    // ⚠ IT IS NOT AN `activators` MEMBER, so it cannot live in the loop
-    // below: a `ButtonRoom` is a PRESSER, its `room >= 0` arm publishes to
-    // nothing in this level, and the thing it changes is what ANOTHER level
-    // builds. Emitted once per visit — `set activate` re-writes on every
-    // held tick and both writes are idempotent, so a second entry would be
-    // a ledger the game does not have.
-    if (!state.roomWritten || !state.latched) {
-        fail('stepActivators: this activator state predates the cross-room writes '
-            + '(no `roomWritten`). Rebuild it with `createActivatorState` — a state '
-            + 'object that silently skipped the writes would drop a ledger entry and '
-            + 'leave the next level built with a plug the game has removed.');
-    }
-    for (const p of world.pressers ?? []) {
-        if (p.tag !== 'buttonroom') continue;
-        const id = `${p.tag}@${p.x},${p.y}`;
-        if (state.roomWritten.has(id)) continue;
-        // ⚠ A `ButtonRoom` presses on the same `hitables` a `Button` does,
-        // so a BLOCK standing on one presses it too. Not a hypothetical:
-        // L40's `buttonroom@272,208` sits in a room with two fire blocks.
-        const byPlayer = rectsOverlap(playerBox, p.rect);
-        const byBlock = movingSolids.some((s) => rectsOverlap(s.rect, p.rect));
-        if (!byPlayer && !byBlock) continue;
-        state.roomWritten.add(id);
-        const publish = localPublish(p);
-        if (publish && publish.value) state.latched.set(publish.group, true);
-        events.push({
-            kind: 'roomwrite', id, presser: p, writes: crossRoomWrites(p), publish,
-        });
-    }
+    if (!afterReaders) presserHalf(state, world, playerBox, movingSolids, events);
     for (const a of world.activators) {
         const s = state.byId.get(a.id);
         if (!s) fail(`activator ${a.id} has no state — was createActivatorState called `
             + `for level ${world.level}?`);
+        // ⛓ fidelity DETERM (c) F2: the lag re-open's mark lives one step (only ever written with `lockRecloseLag` ON)
+        if (s.lagReopen) delete s.lagReopen;
         const responder = RESPONDERS[a.tag];
         // `p` in the AS3: re-collided EVERY tick, which is what makes the
         // `turnOff` guard below a live question rather than a formality.
@@ -939,6 +1081,9 @@ export function stepActivators(state, world, playerBox, opts = {}) {
                 if (!s.open && writesPersistence) {
                     events.push({ kind: 'lockopen', id: a.id, persistTag: a.persistTag });
                 }
+                // ⛓ fidelity DETERM (c) F2: a turnOff on the step after a lag re-close (alpha still 0) — not the
+                // 101st active step, so `openActivatorIdsBeforeLatestStep` is told by name.
+                if (!s.open && s.held === 0 && CONTACT_FIDELITY.lockRecloseLag) s.lagReopen = true;
                 s.open = true;   // Lock.turnOff()
                 // ⚠ AND IT KEEPS BEING CALLED. `activate` is still true and
                 // `alpha` is pinned at 0, so this branch runs on EVERY
@@ -954,22 +1099,85 @@ export function stepActivators(state, world, playerBox, opts = {}) {
             s.held += 1;
         } else {
             s.held = 0;
-            if (!s.open) s.alpha = 1;   // `if (type == normType) alpha = 1`
+            // ⛓ fidelity DETERM (c) F1: `Cover.update` has no `alpha = 1` line of its own — an occupied cover keeps
+            // type AND alpha (`Cover.as:49-67`); only its `reset()` below restores them.
+            const coverHeld = responder.fade === 0.1 && CONTACT_FIDELITY.coverHeldFade;
+            if (!s.open && !coverHeld) s.alpha = 1;   // `if (type == normType) alpha = 1`
             // returnToNormal / reset — BOTH are guarded by occupancy, and
             // the guard is why a crossing is possible at all.
-            if (!occupied(a.rect)) {
+            if (!occupied(a.rect, responder.guard === 'occupancy')) {
                 // `returnToNormal`'s `if (type == "")` — the write happens
                 // only for a lock that really was open, which is why this
                 // reads `s.open` BEFORE clearing it.
                 if (s.open && writesPersistence) {
                     events.push({ kind: 'lockclose', id: a.id, persistTag: a.persistTag });
                 }
+                // ⛓ fidelity DETERM (c) F2: `returnToNormal()` restores the TYPE only; the alpha line ran first,
+                // under `type == ""`, so a re-closed lock's alpha is still 0 until the next step's `alpha = 1`.
+                const lag = s.open && writesPersistence && responder.fade !== 0.1 && CONTACT_FIDELITY.lockRecloseLag;
                 s.open = false;
-                s.alpha = 1;
+                if (!lag) s.alpha = 1;
             }
         }
     }
+    // ⛓ RESPONDERORDER (ON only): the ButtonRoom's and the Button's update, after every responder's — the presser
+    // half on this step's box, then the publish the NEXT step's responders read.
+    if (afterReaders && !presserHalfDone) {
+        presserHalf(state, world, playerBox, pressers, events);
+        state.published = pressedGroups(world, playerBox, pressers);
+    }
     return events;
+}
+
+/**
+ * The PRESSER half of `stepActivators`: the cross-room writes and the latch of a pressed `ButtonRoom`, and (wave 63's
+ * `publishedButtonRoomSetter`) the setters a published true runs. OFF it runs before the responders, as it always did;
+ * with `responderStepAfterReaders` ON it runs after them (the game's update order). Appends to `events`.
+ */
+function presserHalf(state, world, playerBox, movingSolids, events) {
+    // ── R5 slice 5 step 2: the CROSS-ROOM arm of `ButtonRoom.set activate`
+    // ⚠ IT IS NOT AN `activators` MEMBER, so it cannot live in the loop
+    // below: a `ButtonRoom` is a PRESSER, its `room >= 0` arm publishes to
+    // nothing in this level, and the thing it changes is what ANOTHER level
+    // builds. Emitted once per visit — `set activate` re-writes on every
+    // held tick and both writes are idempotent, so a second entry would be
+    // a ledger the game does not have.
+    if (!state.roomWritten || !state.latched) {
+        fail('stepActivators: this activator state predates the cross-room writes '
+            + '(no `roomWritten`). Rebuild it with `createActivatorState` — a state '
+            + 'object that silently skipped the writes would drop a ledger entry and '
+            + 'leave the next level built with a plug the game has removed.');
+    }
+    for (const p of world.pressers ?? []) {
+        if (p.tag !== 'buttonroom') continue;
+        const id = `${p.tag}@${p.x},${p.y}`;
+        if (state.roomWritten.has(id)) continue;
+        // ⚠ A `ButtonRoom` presses on the same `hitables` a `Button` does,
+        // so a BLOCK standing on one presses it too. Not a hypothetical:
+        // L40's `buttonroom@272,208` sits in a room with two fire blocks.
+        const byPlayer = rectsOverlap(playerBox, p.rect);
+        const byBlock = movingSolids.some((s) => rectsOverlap(s.rect, p.rect));
+        if (!byPlayer && !byBlock) continue;
+        state.roomWritten.add(id);
+        const publish = localPublish(p);
+        if (publish && publish.value && !(CONTACT_FIDELITY.publishedButtonRoomSetter
+            && flipAnswerGroups(world).has(publish.group))) state.latched.set(publish.group, true);
+        events.push({
+            kind: 'roomwrite', id, presser: p, writes: crossRoomWrites(p), publish,
+        });
+    }
+    // ⛓ fidelity BUTTONROOMCLEAR D2 (`publishedButtonRoomSetter`, OFF never read): a TRUE published into a group runs
+    // every OTHER ButtonRoom of it through its whole setter (`ButtonRoom.as:67-98`) — this step's presses (a Button,
+    // a local flip-0 ButtonRoom) and the queued publishes (a rope pull, the wand's sweep, a build's `check()`).
+    if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+        for (const p of world.pressers ?? []) {
+            if (!publishesTrue(p) || !presserDown(p, playerBox, movingSolids)) continue;
+            publishedButtonRoomWrites(state, world, p.t, `${p.tag}@${p.x},${p.y}`, events);
+        }
+        const queued = state.publishedTrue ?? [];
+        state.publishedTrue = [];
+        for (const q of queued) publishedButtonRoomWrites(state, world, q.group, q.by, events);
+    }
 }
 
 /** The ids that are currently NOT solid. */
@@ -978,6 +1186,53 @@ export function openActivatorIds(state) {
     for (const [id, s] of state.byId) if (s.open) open.add(id);
     return open;
 }
+
+/**
+ * ⛓ fidelity L40RES — THE IDS A BODY THAT UPDATES **BEFORE** THE RESPONDERS SEES OPEN: `openActivatorIds` minus a
+ * fade responder that turned off on the LATEST `stepActivators` (`CONTACT_FIDELITY.spinnerLockLag`).
+ *
+ * `Game.loadlevel` adds `lock`/`rocklock`/`cover`/`grasslock`/`wandlock` (`Game.as:2355-2364`) before `spinner`
+ * (`:2416`), and `World.addUpdate` PREPENDS, so a Spinner moves BEFORE them in a frame: on a responder's `turnOff`
+ * frame the spinner has already swept against it Solid. The model steps spinners at the top of a tick and the
+ * responders at its end, so without this a spinner reads the turn-off one tick early. MEASURED on the game (p4g,
+ * `l40res-368-s5290`): `spinner@192,160` reflects off `wandlock@208,160` at t1172; the model's passed it.
+ *
+ * "Turned off on the latest step" is read off the state the step left, with no field of its own: a fade responder's
+ * `held` counts its active steps, and the step that opens it is step `opensOnTick(fade)`. Touch and key responders are
+ * not fade responders here (their opens are their own events) and are returned as `openActivatorIds` does.
+ */
+export function openActivatorIdsBeforeLatestStep(state, world) {
+    const open = openActivatorIds(state);
+    for (const a of (world.activators ?? [])) {
+        const s = state.byId.get(a.id);
+        const responder = RESPONDERS[a.tag];
+        if (!s?.open || !responder || TOUCH_RESPONDERS[a.tag] || KEY_RESPONDERS[a.tag]) continue;
+        if (s.held === opensOnTickOnce(responder.fade) || s.lagReopen) open.delete(a.id);
+    }
+    return open;
+}
+
+/**
+ * ⛓ fidelity CHESTCOVER — THE IDS A VANILLA `Chest` SEES OPEN: the open set as it stood BEFORE the latest
+ * `stepActivators` (`state.openBefore`, written only with `CONTACT_FIDELITY.chestCoverFencepost` ON).
+ *
+ * `Game.loadlevel` adds `chest` (`Game.as:2377`) after every responder (`:2355-2367`), and `World.addUpdate` PREPENDS,
+ * so the chest updates BEFORE them in a frame and its `collide("Solid")` reads the type the PREVIOUS frame's responder
+ * update left. The latest `stepActivators` IS this frame's responder update (its docblock's labelling), so the chest
+ * reads the step before it — both directions: a cover that turned off on the latest step is still Solid to it, and
+ * one that reset on the latest step is still open. Unlike `openActivatorIdsBeforeLatestStep` (the spinner's, opens
+ * only, read off `held`), this is the snapshot itself. A state no step has run on yet answers its current set.
+ */
+export function openActivatorIdsBeforeStep(state) {
+    return state.openBefore ?? openActivatorIds(state);
+}
+
+const OPENS_ON_TICK = new Map();
+/** `opensOnTick`, memoised per fade (it runs the fade; this is asked every spinner tick). */
+const opensOnTickOnce = (fade) => {
+    if (!OPENS_ON_TICK.has(fade)) OPENS_ON_TICK.set(fade, opensOnTick(fade));
+    return OPENS_ON_TICK.get(fade);
+};
 
 /**
  * ⚠ THE GUARD THIS MODEL NEEDS AND CANNOT DERIVE.

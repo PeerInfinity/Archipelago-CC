@@ -88,7 +88,7 @@ Every site that dispatches on a kind follows the rule for its class:
   or `'True'` for a kind they cannot translate.
 - **Display and editing** (rule-tree renderers, editors): render the node as **unknown** and still
   recurse into its children.
-- **Closed-vocabulary oracles** (`bounceDemo` / `runnerDemo` `verifyObstacles.js`, which evaluate a
+- **Closed-vocabulary oracles** (`bounceDemo`'s `verifyObstacles.js`, which evaluate a
   substrate's own fixed set): keep **throwing**. That throw is their drift guard.
 
 The known gaps above are where today's code breaks this policy. Fixing them is the follow-up work.
@@ -107,8 +107,9 @@ The known gaps above are where today's code breaks this policy. Fixing them is t
   expression generator) raise `UnknownRuleKindError`, naming the kind
   (`world_generator/_unknown_kind.py`). `--lossy` (or `WorldGenerator(lossy=True)` /
   `build_apworld(lossy=True)`) is the opt-in way to keep the always-true placeholder; it lists each
-  one by `<site>:<kind>`. Committed presets that still need `--lossy`: kh1 (`if_statement`), kh2
-  (`AST_comparison`), and smz3 (`Attribute`, `AST_lambda`). The unknown-helper-NAME fallback
+  one by `<site>:<kind>`. Committed presets that needed `--lossy` then: kh1 (`if_statement`), kh2
+  (`AST_comparison`), and smz3 (`Attribute`, `AST_lambda`); none does now (see the note after F1).
+  The unknown-helper-NAME fallback
   (`LOSSY FALLBACK: Unknown helper …`) was a separate sink then; F1 (below) routed it here too.
 - **rule_builder `ASTRule`** raises `NotImplementedError` naming the AST type, instead of answering
   `True`.
@@ -152,6 +153,19 @@ yachtdice and yugioh06 (smz3 needed it already). All but raft keep the helper bo
 `gameLogic` module. raft is an exporter gap: a LogicMixin's `self.has(item, player)` exports as a
 helper named `has`. Each one is on `worldgen_test_exclude_list` with that reason.
 
+⚠ **Superseded (js-helpers-removal, 2026-11-29).** raft strict-generates since 2026-10-24 (the exporter now reads a
+LogicMixin's `self.has(item, player)` as an item check). The other eight games were dropped with their presets, JS
+modules and exporters. Measured in that slice, the `raft`, `kh1` and `kh2` presets all strict-build at rc=0, so the
+kind list above (kh1, kh2, smz3) is stale too.
+
+**No committed preset needs `--lossy` (re-measured 2026-11-30, jh-leftovers, at main `ca489c80b2`).**
+`python -m world_generator <rules> --dry-run` (strict, the default) over every tracked
+`frontend/presets/**/*_rules.json` (222 files) exits 0 for all of them. What holds the strict/lossy split now is a
+made-up document, `frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json`: strict exits 1
+naming its helper and game, `--lossy` exits 0. The in-app row `apworld-build-lossy-toggle` and its pytest twin in
+`test/test_world_generator_apworld.py` build it. To re-measure the corpus, loop the command above over
+`git ls-files 'frontend/presets/*_rules.json'` and list the non-zero exits.
+
 **As built (F4, 2026-10-23): an `if_statement` with an undetermined test is undetermined.** It used
 to run neither branch and carry on, so the function answered with whatever its later statements
 said. Now the enclosing function's answer is undetermined (the `if` returns `undefined` as a
@@ -186,8 +200,10 @@ The rule-tree display (`commonUI.js`) never evaluates statements. It now reads t
   starting item) becomes `False_()`. That is exact, not a placeholder, because the generated world
   can never hold the item. So it never raises. It used to be a stderr print only; now it is recorded
   by name in both modes as `WorldGenerator.unobtainable_items` (`Has:<item>`), with an
-  `UNOBTAINABLE:` warning. Committed hits: `Progressive Swim` in seedling_atlas (8),
-  seedling_atlas_maze (8) and seedling_playthrough_maze (4).
+  `UNOBTAINABLE:` warning. Committed hits: `Progressive Swim` in seedling_atlas (8) and
+  seedling_atlas_maze (8); seedling_playthrough_maze `Fire` (5), `Dark Suit` (2), `Ghost Spear` (2) and
+  `Wand` (1) — the Sword left its list when L10 joined, the Swim when L89's Feather did, the Green Key when
+  L29's Boss Key 1 did (measured `--dry-run --lossy` 2026-10-27 after session tile-primitives-sphere-order-3).
 - **raft's exporter gap is fixed in the generic analyzer.** Inside a LogicMixin method, `self` is the
   CollectionState (AutoLogicRegister merges the mixin's methods onto it). So `self.<CollectionState
   method>(...)` is now a state method (`self.has("Smelter", player)` → `item_check`), while the

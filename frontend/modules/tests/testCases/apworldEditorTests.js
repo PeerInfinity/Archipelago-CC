@@ -121,7 +121,7 @@ import { COLORS, TILE_PX } from '../../procgenCore/compositeMapRenderer.js';
  * tile geometry. The zone row asserts the drawn canvas is that size; typing 8
  * and 6 here would make it agree with a copy of the constant.
  */
-import { DEFAULT_REGION_SIZE } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { DEFAULT_REGION_SIZE, collectUsedFreeItems } from '../../procgenPipeline/procgenPipelineEngine.js';
 /**
  * ⛓ S0 — the indent the hub's JSON widget pretty-prints with, so the row that
  * asserts a sidecar block's text is byte-equal to its entry uses the widget's
@@ -233,22 +233,18 @@ const PRESET_PATH = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const NO_GRID_PRESET_PATH =
     './presets/jta_substrate_test/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /**
- * ⛓ H2b — **the document H2's textarea REFUSED**: `stardew_valley` at 2,620,221
- * pretty bytes, over the retired `RAW_VIEW_LIMIT_BYTES = 2_000_000`. It is a
- * committed preset rather than a padded fixture because the claim is about the
- * corpus. (It is the FOURTH-largest, under the three alttp top-down worlds; the
- * largest, `procgen_topdown/AP_8` at 3,264,523 B, is the instrument's `--all`
- * arm's business — this row wants the document whose refusal a person
- * actually saw.)
- *
- * ⚠ **2,620,221, not the 2,620,225 the plan's §12.3 table says.** H2's pretty
- * column for this one preset came from `json.dumps(indent=2)`, whose default
- * `ensure_ascii` spells four non-ASCII bytes as escape sequences; the raw
- * view's units are `JSON.stringify`'s. Here the two agree with the file on
- * disk, because stardew is one of the 192 written pretty already.
+ * ⛓ H2b — **a document H2's textarea would have REFUSED**: over the retired
+ * `RAW_VIEW_LIMIT_BYTES = 2_000_000`. It is a committed preset rather than a
+ * padded fixture because the claim is about the corpus. The row's document was
+ * `stardew_valley` (2,620,221 pretty bytes, the one whose refusal a person
+ * actually saw) until its preset was removed (js-helpers-removal, 2026-11-29).
+ * Measured then, the only committed documents over the limit are
+ * `procgen_topdown` AP_7–9 (≈3,263,500 B each) and `seedling_playthrough_maze`
+ * AP_1 (3,063,527 B). The row now opens `procgen_topdown/AP_7`, which the hub
+ * already opens in the I2 row. The byte count is read off the document at run
+ * time, and the premise (> 2,000,000) is asserted, not assumed.
  */
-const REFUSED_PRESET_PATH =
-    './presets/stardew_valley/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const REFUSED_PRESET_PATH = './presets/procgen_topdown/AP_7/AP_7_rules.json';
 /**
  * ⛓⛓ **H4a — THE FOUR-PLAYER FIXTURE**, and the only committed document whose
  * `preset_sidecars` carry more than one slot. Measured over the presets tree
@@ -1153,9 +1149,10 @@ export async function apworldRawViewUndoInsideTheEditorIsTheEditors(testControll
 /**
  * ⛓⛓⛓ **THE DOCUMENT THE TEXTAREA REFUSED.**
  *
- * `stardew_valley` is 2,620,221 pretty bytes — above H2's measured
+ * `stardew_valley` was 2,620,221 pretty bytes — above H2's measured
  * `RAW_VIEW_LIMIT_BYTES = 2_000_000`, so at H2 the raw tab showed it a refusal
- * screen and a download button instead of the document. H2b's whole claim is
+ * screen and a download button instead of the document. Its preset is gone
+ * (2026-11-29); `REFUSED_PRESET_PATH` is now a document over the same limit. H2b's whole claim is
  * that this is no longer true, and the way to test a claim about a specific
  * document is to open that document.
  *
@@ -1238,11 +1235,14 @@ export async function apworldRawViewOpensTheRefusedPreset(testController) {
 function expectedMapFromDocument(doc, playerId) {
     const entries = Object.entries(doc?.preset_sidecars?.[playerId] ?? {})
         .filter(([, sc]) => sc && sc.grid_cell);
-    let gw = 0; let gh = 0;
+    // ⛓ unbounded grid S1: cells are signed; the drawn box always includes (0,0).
+    let x0 = 0; let y0 = 0; let x1 = 0; let y1 = 0;
     for (const [, sc] of entries) {
-        gw = Math.max(gw, sc.grid_cell.gx + 1);
-        gh = Math.max(gh, sc.grid_cell.gy + 1);
+        x0 = Math.min(x0, sc.grid_cell.gx); x1 = Math.max(x1, sc.grid_cell.gx);
+        y0 = Math.min(y0, sc.grid_cell.gy); y1 = Math.max(y1, sc.grid_cell.gy);
     }
+    const gw = entries.length ? x1 - x0 + 1 : 0;
+    const gh = entries.length ? y1 - y0 + 1 : 0;
     return { regions: entries.length, gridW: gw, gridH: gh, names: entries.map(([n]) => n) };
 }
 
@@ -1873,8 +1873,8 @@ registerTest({
 
 registerTest({
     id: 'apworld-raw-view-opens-the-preset-the-textarea-refused',
-    name: 'APWorld hub: the raw view opens the 2.6 MB preset H2\'s limit refused, whole',
-    description: 'Opens stardew_valley (2,620,221 pretty bytes, over H2\'s retired '
+    name: 'APWorld hub: the raw view opens a preset over H2\'s retired 2 MB limit, whole',
+    description: 'Opens procgen_topdown/AP_7 (over H2\'s retired '
                + 'RAW_VIEW_LIMIT_BYTES), asserts that premise off the document itself, and '
                + 'then that the tab mounts with no refusal screen and the view holds the WHOLE '
                + 'document to the character — a virtualised editor draws only the visible '
@@ -2019,9 +2019,12 @@ function sidecarRegions(doc, slot) {
  *    payload. H6b made the assembler read the level's own portal ids, and the
  *    bounce door went 15/25 → **25/25** over the committed corpus — which left
  *    this claim with no bounce subject at all. The ten `seedling_atlas_maze`
- *    rooms are the refusal that remains, so the press-then-refuse arm drives
+ *    rooms were the refusal that remained, so the press-then-refuse arm drove
  *    one of those and slot 3 now asserts the OPPOSITE: every bounce region of
- *    the slot offers its room, `exit_up` regions included.
+ *    the slot offers its room, `exit_up` regions included. ⛓ **F1 (interior
+ *    exits) took that last subject too:** the atlas rooms now open view-only,
+ *    so the atlas arm asserts that the press OPENS `starting_house` VIEW-ONLY:
+ *    an edited close refused by name, an unedited one byte-equal.
  */
 export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testController) {
     try {
@@ -2082,31 +2085,137 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
             '⛓ every bounce region of slot 3 offers its room (H6b: was 3 of 5)',
             String(bounceRegions.length), String(bounceEnabled));
 
-        /* ── the check-(1) refusal, on the document that still fails it ──── */
+        /* ── the atlas room: F1 OPENS it VIEW-ONLY, it is no longer refused ──── */
+        // ⛓ F1 (lab-maze-interior-exits) — the ten `seedling_atlas_maze` rooms carry
+        //   interior (side-null) exits; the lab now opens them VIEW-ONLY and an
+        //   unedited close hands back the original payload byte-equal, so check (1)
+        //   no longer refuses them. No committed document fails check (1) any more
+        //   (the door sweep opens 1,192 of 1,192), so this arm asserts the opposite
+        //   of what it used to, as H6b did for slot 3: the press OPENS the room —
+        //   and it is VIEW-ONLY (⚖ design-13 b1; js-35): an EDITED close is refused
+        //   by name and moves nothing, an UNEDITED close returns the payload
+        //   byte-equal. ⛓ The lab host is the same panel-shaped stub
+        //   `apworldEditOpensTheLabDoorAndItsSaveIsOneOp` uses, so the row is the
+        //   only author of the close (see that row's note).
         const atlasPanel = await openHub(testController, ATLAS_MAZE_PRESET_PATH);
         if (atlasPanel) {
-            selectTab(atlasPanel, 'regions');
-            const refusedRegion = 'starting_house';
-            const before = await testController.pollForValue(
-                () => editButtonFor(refusedRegion), `the atlas room "${refusedRegion}"'s button`,
-                8000, 50);
-            testController.reportCondition(
-                '⛓ it starts ENABLED — the cheap half of the check cannot see the payload',
-                !!before && !before.disabled);
-            if (before) before.click();
-            const named = await testController.pollForValue(
-                () => {
-                    const b = editButtonFor(refusedRegion);
-                    return b && b.disabled && b.title ? b : null;
-                },
-                'the pressed button is disabled and names its reason', 8000, 50);
-            testController.reportCondition(
-                '⛔ …and after the press it is DISABLED with the reason in its title',
-                !!named && named.title.includes('UNCHANGED would already rewrite'));
-            testController.reportCondition(
-                'the status line says the same thing',
-                !!atlasPanel.statusLabel
-                    && atlasPanel.statusLabel.textContent.includes('Edit refused'));
+            const displaced = labPanelInstances().filter((p) => p.substrate === 'maze');
+            for (const p of displaced) unregisterLabPanelInstance(p);
+            const sent = { load: null, navigate: null, beside: null };
+            const host = {
+                substrate: 'maze',
+                iframeId: 'apworld-f1-atlas-stub',
+                // ⛓ F2 — the second argument is what travels BESIDE the document (`original` for a view-only room)
+                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; return true; },
+                navigate: (search) => { sent.navigate = search; return true; },
+                raise: () => true,
+                _note: () => {},
+            };
+            registerLabPanelInstance(host);
+            appEventBus.registerPublisher('procgenLab:levelChanged', 'tests');
+            const alerts = [];
+            const originalAlert = window.alert;
+            window.alert = (m) => { alerts.push(String(m)); };
+            try {
+                selectTab(atlasPanel, 'regions');
+                const atlasRegion = 'starting_house';
+                const player = atlasPanel.playerId;
+                const payloadNow = () => JSON.stringify(
+                    atlasPanel.rulesDoc.preset_sidecars[player][atlasRegion].playable_payload);
+                const payloadBefore = payloadNow();
+                const opsBefore = atlasPanel.session.ops().length;
+                const envelope = (room, record) => ({
+                    substrate: 'maze', iframeId: host.iframeId,
+                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+                });
+                /** press Edit ▸, walk the door to "room 0 open", return the held record */
+                const pressAndOpen = async (label) => {
+                    sent.load = null; sent.navigate = null; sent.beside = null;
+                    const btn = await testController.pollForValue(
+                        () => editButtonFor(atlasRegion),
+                        `${label}: the atlas room "${atlasRegion}"'s button`, 8000, 50);
+                    testController.reportCondition(
+                        `${label}: the atlas room's Edit ▸ is ENABLED`, !!btn && !btn.disabled);
+                    if (!btn) return null;
+                    btn.click();
+                    const library = await testController.pollForValue(
+                        () => sent.load ?? null, `${label}: the maze lab was handed the room`, 30000, 50);
+                    testController.reportCondition(
+                        `${label}: the press OPENS the room — "Editing", never "Edit refused" (F1)`,
+                        !!library && String(atlasPanel._opMessage ?? '').startsWith(`Editing "${atlasRegion}"`));
+                    if (!library) return null;
+                    // ⛓ F2 (⚖ js-35 (a)) — a VIEW-ONLY room's ORIGINAL travels beside the document: the room's own
+                    //   committed payload, by id, with the map the document declares
+                    const orig = sent.beside?.original ?? null;
+                    testController.reportCondition(
+                        `${label}: the room's ORIGINAL travels beside the document (F2), not inside it`,
+                        !!orig && orig.region_id === atlasRegion && JSON.stringify(orig.playable_payload) === payloadNow()
+                            && orig.map_document === atlasPanel.rulesDoc.region_atlas?.[player]?.map_document
+                            && !JSON.stringify(library).includes('"original"'));
+                    const held = { library, overlay: {} };
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, held), 'tests');
+                    await testController.pollForValue(
+                        () => sent.navigate ?? null, `${label}: the door asked for room 0`, 8000, 50);
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(0, held), 'tests');
+                    return held;
+                };
+
+                // ── 1: an EDITED close is REFUSED by name, and nothing moves ──
+                const held1 = await pressAndOpen('edited close');
+                if (held1) {
+                    const entry = held1.library.entries[0];
+                    testController.reportCondition(
+                        '⛓ the room the door hands over declares its interior exits',
+                        entry.interior_exits > 0
+                            && entry.payload.exits.some((e) => e.side === null));
+                    const edited = JSON.parse(JSON.stringify(held1));
+                    const t = edited.library.entries[0].payload.tiles;
+                    const at = t.findIndex((v) => v === 0);
+                    t[at] = 1;                                   // one floor cell painted wall
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, edited), 'tests');
+                    const refused = await testController.pollForCondition(
+                        () => String(atlasPanel._opMessage ?? '').startsWith('Save refused'),
+                        'the edited close answered', 8000, 50);
+                    const said = String(atlasPanel._opMessage ?? '');
+                    testController.reportCondition(
+                        `⛔ an EDITED close is REFUSED by name, VIEW-ONLY (${said.slice(0, 160)})`,
+                        refused && /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)/.test(said)
+                            && /The save carries an edit, so it is REFUSED/.test(said));
+                    testController.assertEqual('…the refused edit added no op', String(opsBefore),
+                        String(atlasPanel.session.ops().length));
+                    testController.assertEqual('…and the room\'s payload is byte-equal',
+                        payloadBefore, payloadNow());
+                }
+
+                // ── 2: an UNEDITED close hands back the original payload byte-equal ──
+                const held2 = await pressAndOpen('unedited close');
+                if (held2) {
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, held2), 'tests');
+                    // ⛓ MEASURED: the hub answers an unedited close "No change (…)" and
+                    //   records NO op — the save handed back the original payload.
+                    const answered = await testController.pollForCondition(
+                        () => /^(No change|Save refused)/.test(String(atlasPanel._opMessage ?? '')),
+                        'the unedited close answered', 8000, 50);
+                    const said = String(atlasPanel._opMessage ?? '');
+                    testController.reportCondition(
+                        `the unedited close is accepted as NO CHANGE (${said.slice(0, 120)})`,
+                        answered && said.startsWith('No change'));
+                    testController.assertEqual('…it added no op', String(opsBefore),
+                        String(atlasPanel.session.ops().length));
+                    testController.assertEqual(
+                        '⛓ b1: after the unedited close the room\'s playable_payload is BYTE-EQUAL',
+                        payloadBefore, payloadNow());
+                }
+            } finally {
+                window.alert = originalAlert;
+                atlasPanel._closeRoomEditor?.();
+                unregisterLabPanelInstance(host);
+                for (const p of displaced) registerLabPanelInstance(p);
+            }
         }
 
         /* ── the jta control: no room editor at all ──────────────────────── */
@@ -2471,7 +2580,9 @@ registerTest({
                + 'bounce region whose payload does not round-trip starts enabled (the cheap '
                + 'half of the check cannot see a payload), and after the press is DISABLED '
                + 'with its own reason in the title while a sibling in the same slot stays '
-               + 'open; and a jta region — a substrate with no roomEditor — is disabled '
+               + 'open; an atlas-maze room (interior exits) OPENS on the press VIEW-ONLY (F1): an '
+               + 'edited close is refused by name and an unedited close leaves its payload byte-equal; '
+               + 'and a jta region — a substrate with no roomEditor — is disabled '
                + 'without being pressed at all; and a Seedling region — a substrate that '
                + 'HAS a room editor and declares `regionRoundTrip: {refused}` — is disabled '
                + 'with the substrate\'s OWN sentence about its payload, which is the one case '
@@ -5793,13 +5904,16 @@ const PROGRESSION_PRESET_PATH =
 const ADDITIVE_PRESET_PATH =
     './presets/messenger/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /**
- * ⛓⛓ smz3 — the corpus's stale-member document, as committed: 12 of its
- * members name resolved forms slot 1's `items` does not hold, and 13 carry
- * `provides`. Nothing is hand-edited into it; this state is what the exporter
- * wrote.
+ * ⛓⛓ procgen_topdown AP_7 — the corpus's stale-member document, as committed:
+ * 10 of its members (over five progressive entries, every one in a card with
+ * another member) name resolved forms slot 1's `items` does not hold
+ * (`Progressive Sword` → `Fighter Sword`…). Nothing is hand-edited into it;
+ * this state is what the pipeline wrote. It replaced smz3 when the smz3 preset
+ * was removed (user ruling 2026-11-01: an unsupported game) — the same shape,
+ * so the same editor path.
  */
 const STALE_PROGRESSION_PRESET_PATH =
-    './presets/smz3/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+    './presets/procgen_topdown/AP_7/AP_7_rules.json';
 /**
  * ⛓⛓ The four-player multiworld export whose slot 2 is the ALTTP world: slots
  * 1, 3 and 4 carry NO mappings and slot 2 carries five. That 0-vs-5 is the
@@ -6081,7 +6195,7 @@ export async function apworldAddingAProgressionMappingOnAnEmptySlot(testControll
  * ⛓⛓⛓ **A MEMBER NAMING AN ITEM THE SLOT DOES NOT HOLD IS SHOWN, MARKED AND
  * REMOVABLE — AND THE OP IS THE GUARD** (I2, task 4 (d); mutant (A)'s row).
  *
- * ⛓ smz3 is in this state AS COMMITTED — nothing is hand-edited in — because
+ * ⛓ procgen_topdown AP_7 is in this state AS COMMITTED — nothing is hand-edited in — because
  * `genericLogic.has` resolves a name THROUGH a mapping, so a level's name need
  * not be an item anyone receives.
  *
@@ -6297,7 +6411,7 @@ registerTest({
 registerTest({
     id: 'apworld-a-stale-progression-member-is-shown-and-removable',
     name: 'APWorld hub: a progression member the slot no longer holds is shown, marked and removable',
-    description: 'smz3 is in this state AS COMMITTED — 12 of its members name resolved forms '
+    description: 'procgen_topdown AP_7 is in this state AS COMMITTED — 10 of its members name resolved forms '
                + 'slot 1\'s items do not hold, because `genericLogic.has` resolves a name THROUGH '
                + 'the mapping. Asserts every one is drawn and marked against an expectation '
                + 'DERIVED from the document, that removing one is one op and drops the section\'s '
@@ -9020,12 +9134,17 @@ async function m2Modules() {
     return { ...ops, ...layout, ...engine, ...doc };
 }
 
-/** ⛓ Every empty cell of a slot's map, row-major, off the op's own layout. */
+/**
+ * ⛓ Every empty cell of a slot's map, row-major, off the op's own layout. ⛓ Unbounded grid S2: the scan runs from
+ * the grid's origin (`grid.minX/minY`, (0,0) for every committed document, so the same cells in the same order).
+ */
 function m2EmptyCells(slotLayout, doc, slot) {
     const { grid } = slotLayout(doc, slot);
+    const x0 = grid.minX ?? 0;
+    const y0 = grid.minY ?? 0;
     const out = [];
-    for (let gy = 0; gy < grid.height; gy += 1) {
-        for (let gx = 0; gx < grid.width; gx += 1) {
+    for (let gy = y0; gy < y0 + grid.height; gy += 1) {
+        for (let gx = x0; gx < x0 + grid.width; gx += 1) {
             if (!grid.hasRegion({ gx, gy })) out.push({ gx, gy });
         }
     }
@@ -10216,7 +10335,7 @@ export async function apworldGenerateOnAMazeTargetLandsOneOpWithProvenance(testC
         testController.assertEqual('⛓ 0 sidecar issues on the block', '0', String(sidecarBlockFor(region)?.dataset.sidecarIssues));
         const pure = applyRulesDocOp(docObj, {
             op: 'regenerate-region-sidecar', player: '3', region, substrate: target, seed,
-            regionParams: prov.regionParams, hazardOpts: prov.hazardOpts, size: prov.size, freeItems: prov.freeItems,
+            regionParams: prov.regionParams, size: prov.size, freeItems: prov.freeItems,
         });
         testController.reportCondition('the pure op on the same arguments builds', pure.ok);
         testController.assertEqual('⛓⛓ the worker\'s entry is the pure op\'s, byte for byte',
@@ -10683,15 +10802,15 @@ export async function apworldAGenerateAfterAStartingGrantLandsWithTheSatisfiedCl
         testController.assertEqual('…a set-region-sidecar', 'set-region-sidecar', String(op?.op));
         testController.assertEqual(`…whose entry is \`${own}\``, own, String(panel.rulesDoc.preset_sidecars['1'][region]?.substrate));
         const prov = op?.provenance ?? {};
-        const pure = applyRulesDocOp(docObj, {
+        const { value: pure, used } = collectUsedFreeItems(() => applyRulesDocOp(docObj, {
             op: 'regenerate-region-sidecar', player: '1', region, substrate: own, seed: prov.seed,
-            regionParams: prov.regionParams, hazardOpts: prov.hazardOpts, size: prov.size, freeItems: prov.freeItems,
-        });
+            regionParams: prov.regionParams, size: prov.size, freeItems: prov.freeItems,
+        }));
         testController.reportCondition('the pure op on the same arguments builds', pure.ok);
-        // ⛓ S1 (⚖ Q1b) — plus the grants the same op declares, derived (bounce_worldgen
-        //   defines five of bounce's six library items, so the sixth is granted).
+        // ⛓ S1 (⚖ Q1b) — plus the grants the same op declares, derived; P5d (⚖ "Only what was
+        //   used") — only the candidates the realise leaned on (what the pure op drifted onto).
         testController.assertEqual('⛓⛓ the answer is the regenerate op\'s own description (+ the grants it declared)',
-            String(withGrantsAnswer(pure.description, regenerationGrants(docObj, '1', own))), String(answer));
+            String(withGrantsAnswer(pure.description, regenerationGrants(docObj, '1', own, { used }))), String(answer));
         testController.reportCondition(`⛓⛓ …which names the rules ${REGENERATE_SATISFIED_BY_START} [${item}]`,
             String(answer).includes(`${REGENERATE_SATISFIED_BY_START} [${item}]`));
         testController.assertEqual('⛓ the document\'s rules are untouched', JSON.stringify(docObj.regions),
@@ -12117,6 +12236,12 @@ registerTest({
  * fastest observed 64 build (≤ 3.8 s) becomes ≈ 10 s, ≈5× the budget. Both
  * rows STOP the build (Cancel ≈2 s in; the 2 s timeout), so the side costs
  * them no wall time.
+ * ⛓ The slow document is now `kdl3` (400 regions, 399 to build), the largest
+ * committed seed-1 document since `pokemon_rb`'s preset was removed
+ * (js-helpers-removal, 2026-11-29). In node at `8a374e7dec` (load ≈1) its 96×96
+ * build took 34.8 s, against pokemon_rb's 29.1–29.9 s. At 2 s it read
+ * *region 23 / 399*, so the ticker still moves well before both rows stop it.
+ * The pokemon_rb figures above are kept as the measurements they were.
  * ══════════════════════════════════════════════════════════════════════ */
 
 // eslint-disable-next-line import/first
@@ -12132,7 +12257,7 @@ import { INITIALISE_RETURN_EXITS_ADDED, INITIALISE_RETURN_EXITS_OFF } from '../.
 
 const INIT_ADVENTURE_PATH = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const INIT_APCALC_PATH = './presets/apcalc/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const INIT_SLOW_PATH = './presets/pokemon_rb/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const INIT_SLOW_PATH = './presets/kdl3/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /** ⛓ The region side the slow rows set in the form's bag (see the section note). */
 const INIT_SLOW_REGION_SIDE = 96;
 
@@ -12691,8 +12816,9 @@ export async function apworldInitialiseAsANonGrantingTargetMovesNoItem(testContr
  * ⛓⛓⛓ **(iii) A PER-REGION GENERATE ON A HUB-INITIALISED SLOT DECLARES ITS
  * GRANTS IN ITS ONE OP** (⚖ Q1b; task 0's (a)): Adventure initialised as the
  * non-granting target → Regions tab → the first placed region → pick the
- * need-declaring target: the form says the items "will be granted"; Generate
- * lands ONE `set-region-sidecar` whose `grants` define and start every one,
+ * need-declaring target: the form says the items "may be granted"; Generate
+ * lands ONE `set-region-sidecar` whose `grants` define and start the ones the room
+ * leans on (P5d: the target's declared need names them),
  * the answer names them, the Items tab's need reads met.
  */
 export async function apworldARegionGenerateOnAnInitialisedSlotDeclaresItsGrants(testController) {
@@ -12705,8 +12831,9 @@ export async function apworldARegionGenerateOnAnInitialisedSlotDeclaresItsGrants
         testController.reportCondition(`slot ${p} selected`, await onRegionsTabFor(testController, panel, p));
         if (!await pickSubstrateAndOpenForm(testController, panel, region, needer)) return testController.getOverallResult();
         const free = regionGenSection(region)?.querySelector('.apworld-region-generation-free')?.textContent ?? '';
-        testController.reportCondition(`⛓ the form says the items "will be ${GRANTED_AS_STARTING}"`,
-            free.includes(`will be ${GRANTED_AS_STARTING}`));
+        // ⛓ P5d — before the run the form names the CANDIDATES ("may be"); the op grants what was leaned on.
+        testController.reportCondition(`⛓ the form says the items "may be ${GRANTED_AS_STARTING}"`,
+            free.includes(`may be ${GRANTED_AS_STARTING}`));
         const before = JSON.parse(JSON.stringify(panel.rulesDoc));
         const opsBefore = panel.session.ops().length;
         const said = sidecarMessageFor(region)?.textContent ?? null;
@@ -12769,8 +12896,6 @@ import { PROCGEN_PARAMS_ATTR, bagFromPayload } from '../../procgenCore/regionGen
 // eslint-disable-next-line import/first
 import { assembleRegionParams as s2Assemble } from '../../procgenPipeline/sphereConfigHooks.js';
 // eslint-disable-next-line import/first
-import { effectiveHazardOpts as s2Hazards } from '../../procgenPipeline/presetRun.js';
-// eslint-disable-next-line import/first
 import { regionSizeFor as s2RegionSizeFor } from '../../apworldEditor/regionRegenerate.js';
 // eslint-disable-next-line import/first
 import {
@@ -12791,8 +12916,8 @@ const s2Defaults = (id) => ({ ...(substrateRegistry.get(id)?.defaultProcgenParam
 /** ⛓ The first key of a target's defaults whose value is a number or a boolean — never typed. */
 const s2FirstKnob = (id) => Object.keys(s2Defaults(id))
     .find((k) => typeof s2Defaults(id)[k] === 'number' || typeof s2Defaults(id)[k] === 'boolean') ?? null;
-const s2Oracle = (id, bag) => JSON.stringify([s2Assemble({ activeIds: [id], mode: 'topDown', params: bag }), s2Hazards(bag)]);
-/** ⛓ Does moving `id`'s first knob reach its realiser (assembleRegionParams / effectiveHazardOpts the oracle)? */
+const s2Oracle = (id, bag) => JSON.stringify(s2Assemble({ activeIds: [id], mode: 'topDown', params: bag }));
+/** ⛓ Does moving `id`'s first knob reach its realiser (assembleRegionParams the oracle)? */
 const s2KnobReaches = (id) => {
     const k = s2FirstKnob(id);
     if (!k) return false;
@@ -14053,14 +14178,36 @@ registerTest({
 // ── .APWORLD BUILD: THE LOSSY TOGGLE (rule-node R2c) ──────────────────────
 import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, lossyBuildOn } from '../../apworldEditor/lossyBuild.js';
 
-/** yachtdice's helper bodies live only in its JS gameLogic module, so world_generator strict-fails on it. */
-const LOSSY_ROW_PRESET = './presets/yachtdice/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const LOSSY_ROW_HELPER = 'dice_simulation_state_change';
+/**
+ * ⛓ A made-up one-slot document with one helper call that has no body, so
+ * world_generator strict-fails on it by name. It replaced the yachtdice preset
+ * (removed 2026-11-29, js-helpers-removal; ⚖ Robert 2026-11-29T21:49:47Z
+ * "Small test fixture"). No committed preset strict-fails on a helper name any
+ * more (raft, kh1 and kh2 measured then). test/test_world_generator_apworld.py
+ * builds the same file. The helper and the game are read off the document,
+ * never typed here.
+ */
+const LOSSY_ROW_FIXTURE = './modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json';
+
+/** ⛓ The helper names `doc` calls (`_original_ast_type: 'helper'`) with no body in `helpers`. */
+function bodilessHelperNames(doc) {
+    const called = new Set();
+    const walk = (node) => {
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (!node || typeof node !== 'object') return;
+        if (node._original_ast_type === 'helper') called.add(node.rule);
+        Object.values(node).forEach(walk);
+    };
+    walk(doc?.regions);
+    const bodies = new Set(Object.values(doc?.helpers ?? {}).flatMap((perPlayer) => Object.keys(perPlayer ?? {})));
+    return [...called].filter((name) => !bodies.has(name));
+}
 
 /**
- * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On yachtdice (one
- * of the presets `world_generator` strict-fails on, by name), through the real
- * toolbar checkbox and the real Pyodide build:
+ * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On the fixture
+ * (`LOSSY_ROW_FIXTURE`: one helper call with no body, so `world_generator`
+ * strict-fails on it by name), through the real toolbar checkbox and the real
+ * Pyodide build:
  *   OFF (the default) → the build fails, the status names the helper and the
  *   game and points at the toggle; no record is shown.
  *   ON (a click, which writes the setting) → the build succeeds, the status says
@@ -14074,8 +14221,14 @@ export async function apworldBuildLossyToggle(testController) {
     const before = lossyBuildOn(await settingsManager.getSetting(LOSSY_BUILD_SETTING));
     try {
         await settingsManager.updateModuleSetting('apworldEditor', LOSSY_BUILD_KEY, false);
-        const panel = await openHub(testController, LOSSY_ROW_PRESET, 20000);
+        const panel = await openHub(testController, LOSSY_ROW_FIXTURE, 20000);
         if (!panel) return testController.getOverallResult();
+        const bodiless = bodilessHelperNames(panel.rulesDoc);
+        const gameName = String(panel.rulesDoc?.game_name ?? '');
+        testController.reportCondition(`⛓ premise: the document calls exactly one helper with no body (${bodiless.join(', ')})`,
+            bodiless.length === 1 && gameName !== '');
+        if (bodiless.length !== 1) return testController.getOverallResult();
+        const [helperName] = bodiless;
         let captured = null;
         URL.createObjectURL = function intercept(blob) {
             captured = blob;
@@ -14093,8 +14246,8 @@ export async function apworldBuildLossyToggle(testController) {
         const status = String(panel.statusLabel.textContent);
         testController.log(`strict status: ${status}`);
         testController.reportCondition('OFF: the build fails', strict === null && captured === null);
-        testController.reportCondition(`…naming the helper \`${LOSSY_ROW_HELPER}\` and the game`,
-            status.includes(LOSSY_ROW_HELPER) && status.includes('Yacht Dice'));
+        testController.reportCondition(`…naming the helper \`${helperName}\` and the game (${gameName})`,
+            status.includes(helperName) && status.includes(gameName));
         testController.reportCondition('…and pointing at the lossy toggle', status.includes('tick "lossy"'));
         testController.reportCondition('…with no lossy record shown', record?.hidden === true);
 
@@ -14111,7 +14264,7 @@ export async function apworldBuildLossyToggle(testController) {
         testController.reportCondition('ON: the build succeeds', !!built && !!captured);
         if (!built) return testController.getOverallResult();
         const placeholders = built.lossyPlaceholders ?? {};
-        const name = `rule_builder helper:helper ${LOSSY_ROW_HELPER}`;
+        const name = `rule_builder helper:helper ${helperName}`;
         const count = placeholders[name];
         testController.reportCondition(`…its record carries \`${name}\` (×${count})`,
             Number.isInteger(count) && count > 0);
@@ -14142,7 +14295,7 @@ export async function apworldBuildLossyToggle(testController) {
 registerTest({
     id: 'apworld-build-lossy-toggle',
     name: 'APWorld hub: the .apworld build is strict by default (errors by name) and lossy only through the toggle, which shows its record',
-    description: 'rule-node R2c. yachtdice: OFF fails naming the helper + game and points at the toggle; '
+    description: 'rule-node R2c. A fixture with one bodiless helper call: OFF fails naming the helper + game and points at the toggle; '
                + 'ON (the real checkbox, saved as a setting) builds, says LOSSY, and lists every placeholder with its count.',
     testFunction: apworldBuildLossyToggle,
     category: 'apworldEditor',

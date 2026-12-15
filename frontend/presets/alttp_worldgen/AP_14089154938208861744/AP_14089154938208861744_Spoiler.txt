@@ -4,7 +4,7 @@ Filling Algorithm:               balanced
 Players:                         1
 Plando Options:                  connections, texts, bosses
 Game:                            A Link to the Past WorldGen
-Location Count:                  249
+Location Count:                  250
 Progression Balancing:           50
 Accessibility:                   Items
 Local Items:                     
@@ -18,6 +18,7 @@ Item Links:
 Plando Items:                    
 Randomize Items:                 No
 Use Canonical Options:           Yes
+Rules In Slot Data Max KB:       1024
 Allow Collection of checks for other players:Yes
 Beemizer Total Chance:           0
 Beemizer Trap Chance:            60

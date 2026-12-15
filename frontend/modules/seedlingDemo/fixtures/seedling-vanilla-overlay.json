@@ -61,7 +61,10 @@
           "vanilla_item": "Seal"
         }
       ],
-      "rules": { "loc:Shieldspire": { "rule": "Has", "args": { "item_name": "Progressive Sword" } } }
+      "rules": {
+        "loc:Boss Key 0": { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+        "loc:Shieldspire": { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
+      }
     },
     "20": {
       "locations": [
@@ -133,24 +136,7 @@
         "exit:out_pit_15_5": { "rule": "Has", "args": { "item_name": "Fire" } }
       }
     },
-    "34": {
-      "rules": {
-        "exit:out_teleporter_128_0": {
-          "rule": "Or",
-          "children": [
-            { "rule": "Has", "args": { "item_name": "Wand" } },
-            {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Fire Wand Fusion" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Fire" } }
-              ]
-            }
-          ]
-        }
-      }
-    },
+    "34": { "rules": { "exit:out_teleporter_128_0": { "rule": "Has", "args": { "item_name": "Wand" } } } },
     "36": {
       "locations": [
         { "entity": { "type": "chest", "x": 64, "y": 48 }, "name": "Chest", "vanilla_item": "Seal" }
@@ -273,7 +259,10 @@
           "name": "Conch",
           "vanilla_item": "Progressive Swim"
         }
-      ]
+      ],
+      "rules": {
+        "exit:out_teleporter_32_128": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
     },
     "55": {
       "locations": [
@@ -282,10 +271,14 @@
           "name": "Boss Key 3",
           "vanilla_item": "Blue Key"
         }
-      ]
+      ],
+      "rules": {
+        "exit:out_teleporter_80_48": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
     },
     "56": {
       "rules": {
+        "exit:out_teleporter_0_112": { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
         "exit:out_pit_6_10": {
           "rule": "And",
           "children": [
@@ -336,7 +329,8 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ]
+      ],
+      "rules": { "loc:Chest": { "rule": "Has", "args": { "item_name": "Dark Suit" } } }
     },
     "64": {
       "locations": [
@@ -438,7 +432,24 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ]
+      ],
+      "rules": {
+        "loc:Chest": {
+          "rule": "And",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+            {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          ]
+        }
+      }
     },
     "82": {
       "locations": [
@@ -483,12 +494,18 @@
           "name": "Feather",
           "vanilla_item": "Progressive Swim"
         }
-      ]
+      ],
+      "rules": { "loc:Feather": { "rule": "Has", "args": { "item_name": "Progressive Swim" } } }
     },
     "90": {
       "locations": [
         { "entity": { "type": "chest", "x": 48, "y": 32 }, "name": "Chest", "vanilla_item": "Seal" }
       ]
+    },
+    "91": {
+      "rules": {
+        "exit:out_teleporter_16_144": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+      }
     },
     "96": {
       "rules": {
@@ -514,18 +531,7 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ],
-      "rules": {
-        "exit:out_stairsup_112_112": {
-          "rule": "Or",
-          "children": [
-            { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
-          ]
-        }
-      }
+      ]
     },
     "106": {
       "locations": [
@@ -579,6 +585,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "ce861fd8" },
-  "overlay_id": "seedling-vanilla-overlay-ce861fd8"
+  "provenance": { "content_hash": "1a3b0e59" },
+  "overlay_id": "seedling-vanilla-overlay-1a3b0e59"
 }

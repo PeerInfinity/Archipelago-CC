@@ -28,6 +28,7 @@ import {
 } from '../../../scripts/procgen/reference/capabilities.mjs';
 import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
 import { declaredStartingNeeds } from './startingInventory.js';
+import { contentRolesOf } from './contentRoles.js';
 import {
     CAPABILITY_GROUPS, CAPABILITY_STATEMENTS, CELL_KINDS, CELL_MARKS, CELL_WORDING, FEATURE_WORDING,
     ITEM_NAME_LIMIT, LIST_PREVIEW, LIVE_ANSWERS, REQUIRES_LOOP_MODE_FIELD,
@@ -47,9 +48,9 @@ const NAMES = fieldNamesOf(ENTRIES, snapshotExpandable(REGISTRY));
 const rowOf = (id) => ROWS.find((r) => r.id === id);
 const cellOf = (rowId, entryId) => rowOf(rowId).cells.find((c) => c.id === entryId);
 
-/** ⛓ The statement ids §1 names (P4 split into P4 + P5 by S3; P6 added by concept library T0b), in group order — the vocabulary's shape. */
-const PLAN_IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11',
-    'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'E1', 'E2', 'E3', 'E4'];
+/** ⛓ The statement ids §1 names (P4 split into P4 + P5 by S3; P6 added by concept library T0b; P7 by content sets R5; L12/L13 by ActionNodes AN-2, the host ledger's two categories), in group order — the vocabulary's shape. */
+const PLAN_IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11',
+    'L12', 'L13', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'E1', 'E2', 'E3', 'E4'];
 
 describe('the vocabulary', () => {
     it('the population is every registered entry', () => {
@@ -220,7 +221,8 @@ describe('P4 / P5 — the split DERIVED from the items\' own feature tags (S3, �
     const W0_TAGS = {
         maze: ['colored_doors_and_keys'],
         bounce: ['bounce_abilities'],
-        runner: ['runner_abilities'],
+        // (runner: ['runner_abilities'] until the runner substrate was deleted, Cloudberry P4b.)
+        cloudberry: ['cloudberry_items'],
         // ⛓ Re-pinned by name at the swim T1 merge (2026-09-29): the generated
         // Seedling entry declares its gate items (`itemLabels.SEEDLING_LIBRARY_ITEMS`,
         // tagged `seedling_items`) so `seedling_generated_swim` may name
@@ -330,6 +332,37 @@ describe('P6 — "It can show the library\'s concepts in its own way" (concept l
     });
 });
 
+describe('P7 — "Themeable: <roles>" (content sets R5, ⚖ the user 2026-11-14)', () => {
+    it('the statement is the user\'s word, in the play group, reading contentRoles', () => {
+        const s = CAPABILITY_STATEMENTS.find((x) => x.id === 'P7');
+        expect(s).toMatchObject({ group: 'play', statement: 'Themeable', fields: ['contentRoles'] });
+        expect(s.universal).toBeUndefined();
+    });
+
+    it('an entry that declares roles answers ✓ with its role ids, in declared order, joined by ", " (derived)', () => {
+        const declaring = ENTRIES.filter((e) => Object.keys(contentRolesOf(e)).length);
+        expect(declaring.length).toBeGreaterThan(0);
+        for (const e of declaring) {
+            expect(cellOf('P7', e.id), e.id).toMatchObject({ kind: CELL_KINDS.YES, text: Object.keys(e.contentRoles).join(', ') });
+        }
+    });
+
+    it('every other entry answers ✗ with no text, and its card has no Themeable line', () => {
+        const others = ENTRIES.filter((e) => !Object.keys(contentRolesOf(e)).length);
+        expect(others.length).toBeGreaterThan(0);
+        for (const e of others) {
+            expect(cellOf('P7', e.id), e.id).toMatchObject({ kind: CELL_KINDS.NO, text: null });
+            expect(cardText(cardOf(e, ROWS)), e.id).not.toMatch(/Themeable/);
+        }
+    });
+
+    it('a card reads "Themeable: <roles>" after its group label', () => {
+        const e = ENTRIES.find((x) => Object.keys(contentRolesOf(x)).length);
+        const label = CAPABILITY_GROUPS.find((g) => g.id === 'play').label;
+        expect(cardText(cardOf(e, ROWS)).split('\n')).toContain(`${label} — Themeable: ${Object.keys(e.contentRoles).join(', ')}`);
+    });
+});
+
 describe('L10 on the real entries: a static `types` list is the count, a preview and the whole list', () => {
     it('every entry declaring `sharing.items.types` shows ≤ LIST_PREVIEW names and carries the whole list', () => {
         const typed = ENTRIES.filter((e) => Array.isArray(e.sharing?.items?.types));
@@ -397,12 +430,14 @@ describe('the n/a cells that are the ANSWER\'s, not a prerequisite\'s (S3, ⚖ p
                 expect(c.text.startsWith(String(e.zoneCount)), e.id).toBe(true);
             } else {
                 expect(c.kind, e.id).toBe(CELL_KINDS.NO);
-                expect(e.zoneCount, e.id).toBeUndefined();
+                // No zone table, or a table that is empty until content is installed (mystery: `zoneCount` reads
+                // its installed case, 0 with none).
+                expect(e.zoneCount ?? 0, e.id).toBe(0);
             }
         }
-        // ⛓ No real entry is ✗ since the generic `flash` entry went (2026-10-18), so the
-        //   ✗ arm is held on the flash factory's bare shape, which declares no zoneCount.
-        expect([...kinds].sort()).toEqual([CELL_KINDS.NA, CELL_KINDS.YES].sort());
+        // ⛓ The ✗ arm is held by `cloudberry` (P2a: levels only from a region-library
+        //   pack, no zone table) and on the flash factory's bare shape, which declares no zoneCount.
+        expect([...kinds].sort()).toEqual([CELL_KINDS.NA, CELL_KINDS.NO, CELL_KINDS.YES].sort());
         const bare = createFlashSubstrateEntry({ id: 'flash_factory_probe' });
         expect(bare.zoneCount).toBeUndefined();
         expect(CAPABILITY_STATEMENTS.find((s) => s.id === 'G2').answer(bare).kind).toBe(CELL_KINDS.NO);
@@ -430,11 +465,16 @@ describe('the n/a cells that are the ANSWER\'s, not a prerequisite\'s (S3, ⚖ p
         expect(rowOf('L7').cells.some((c) => c.kind === CELL_KINDS.YES)).toBe(true);
     });
 
-    it('L6: every real entry answers ✓ (declared universal); the ✗ arm holds on the flash factory\'s bare shape', () => {
-        for (const e of ENTRIES) expect(cellOf('L6', e.id).kind, e.id).toBe(CELL_KINDS.YES);
+    it('L6: every entry with a Bot block answers ✓, the rest ✗; the ✗ arm holds on the flash factory\'s bare shape', () => {
+        // ⛓ Not universal while an entry has no Bot block (ActionNodes until slice AN-3): the cell
+        // follows the declaration, so an entry that declares `executeVia` or delegation answers ✓.
+        for (const e of ENTRIES) {
+            const hasBot = e.loopSupport?.executeVia === 'solver' || e.sharing?.mana?.loopActionDelegation === true;
+            expect(cellOf('L6', e.id).kind, e.id).toBe(hasBot ? CELL_KINDS.YES : CELL_KINDS.NO);
+        }
+        expect(ENTRIES.filter((e) => cellOf('L6', e.id).kind === CELL_KINDS.YES).length).toBeGreaterThan(0);
         const bare = createFlashSubstrateEntry({ id: 'flash_factory_probe' });
         const s = CAPABILITY_STATEMENTS.find((x) => x.id === 'L6');
-        expect(s.universal).toBe(true);
         expect(s.answer(bare).kind).toBe(CELL_KINDS.NO);
     });
 });

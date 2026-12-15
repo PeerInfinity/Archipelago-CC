@@ -26,7 +26,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { bagFromPayload } from '../procgenCore/regionGenerationForm.js';
 import { assembleLibraryRegionParams, assembleRegionParams } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts } from '../procgenPipeline/presetRun.js';
+import { DEFER_CONTENT_SET } from '../procgenPipeline/worldContent.js';
 import {
     REGENERATE_BASE_REGION_PARAMS, REGION_SOURCE_KINDS, freeItemsFor, hostsSurplusExitsNatively,
     librarySourceSummary, offersLibrarySource, regionSizeFor,
@@ -34,14 +34,15 @@ import {
 import {
     GRANTED_AS_STARTING, describeRegeneration, grantsClause, regenerateOpRefusal, regenerateRealiserRefusal,
 } from './rulesDocOps.js';
-import { grantedLibraryItems } from '../procgenPipeline/topDownSteps.js';
+import { grantedLibraryItems, grantsUsedBy } from '../procgenPipeline/topDownSteps.js';
 import { itemIdsOf } from './slotInitialise.js';
 import {
     REPLACE_REGION_CONTENT_OP, zoneOptions, zoneSourceFacts, zoneSourceLabelOf, zoneSourceRefusal,
 } from './regionContent.js';
 import { payloadBuiltBy } from './sidecarIssues.js';
 import {
-    REGION_GENERATION_CANCELLED, regionGenerationLoadTimeoutSentence, regionGenerationTimeoutSentence,
+    REGION_GENERATION_CANCELLED, REGION_GENERATION_CANCELLED_ON_PAGE, regionGenerationLoadTimeoutSentence,
+    regionGenerationPageTimeoutSentence, regionGenerationTimeoutSentence,
 } from './regionGenerationRun.js';
 
 /** ⛓ The bag key the form's seed row binds. */
@@ -176,7 +177,7 @@ export function zonePickerFor(doc, player, region, target, { fetched = {} } = {}
 /**
  * ⛓⛓ **THE BAG → THE OP'S ARGUMENTS** — exactly as the pipeline's top-down run
  * composes them (`presetRun.buildTopDownRun`): `assembleRegionParams` over the
- * one target in `topDown` mode, `effectiveHazardOpts`; plus the size for a tiles
+ * one target in `topDown` mode; plus the size for a tiles
  * target and top-down's free-item rule, made EXPLICIT so the provenance records
  * what the realiser was handed.
  */
@@ -208,8 +209,12 @@ export function composeRegenerateArgs(doc, player, region, target, bag, { source
         region,
         substrate: target,
         seed: bag[REGION_GENERATION_SEED_KEY],
-        regionParams: assembleRegionParams({ activeIds: [target], mode: 'topDown', params: bag }),
-        hazardOpts: effectiveHazardOpts(bag),
+        // ⛓ CONTENT SETS C4 — the args are posted to the worker and recorded in a provenance, so they carry
+        //   no loaded set (its readers cannot be cloned): the job attaches it where it runs
+        //   (`regionGenerationRun.attachJobContent`; a default-only stack from that process's preload cache).
+        regionParams: assembleRegionParams({
+            activeIds: [target], mode: 'topDown', params: bag, contentSet: DEFER_CONTENT_SET,
+        }),
         ...(tiles ? { size: { width: bag.regionWidth, height: bag.regionHeight } } : {}),
         freeItems: freeItemsFor(doc, player, entry),
     };
@@ -239,18 +244,22 @@ export function regenerateArgsRefusal(args, { fetched = {} } = {}) {
  * is nothing to grant, and for a LIBRARY or ZONE source (nothing drifts, no
  * free items are handed).
  */
-export function regenerationGrants(doc, player, target, { source } = {}) {
+export function regenerationGrants(doc, player, target, { source, used } = {}) {
     if (source?.kind === REGION_SOURCE_KINDS.LIBRARY || source?.kind === REGION_SOURCE_KINDS.ZONE) return null;
-    const g = grantedLibraryItems(doc, player, [target], { avoidIds: itemIdsOf(doc, player) });
+    const avoidIds = itemIdsOf(doc, player);
+    // ⛓ P5d — `used` (the realise's `freeItemsUsed`): only the candidates it drifted onto.
+    //   Absent (before the run: the form's sentence) = every candidate.
+    const g = grantsUsedBy(grantedLibraryItems(doc, player, [target], { avoidIds }), used ?? null,
+        { substrateIds: [target], avoidIds });
     return g.grantedItems.length ? { items: g.defs, starting: g.grantedItems } : null;
 }
 
-/** ⛓ The form's grant sentence — `null` when nothing is granted. */
+/** ⛓ The form's grant sentence (before the run: the CANDIDATES) — `null` when there are none. */
 export function grantsSentence(grants) {
     if (!grants) return null;
     const n = grants.starting.length;
-    return `${n} library item${n === 1 ? '' : 's'} [${grants.starting.join(', ')}] will be ${GRANTED_AS_STARTING} — `
-        + 'the slot does not define them and the realiser is handed them free, so the same edit declares them.';
+    return `${n} library item${n === 1 ? '' : 's'} [${grants.starting.join(', ')}] may be ${GRANTED_AS_STARTING} — `
+        + 'the realiser is handed them free, and the same edit declares only those a surplus exit drifts onto.';
 }
 
 /** ⛓ The landed Generate's answer, with the grants named. */
@@ -307,7 +316,6 @@ export function regenerationProvenance(args, res) {
         substrate: args.substrate,
         seed: args.seed,
         regionParams: args.regionParams,
-        hazardOpts: args.hazardOpts ?? null,
         ...(args.size ? { size: args.size } : {}),
         freeItems: args.freeItems,
         ms: Math.round(res.ms ?? 0),
@@ -332,6 +340,9 @@ export function regenerationAnswer(args, res, budgetS) {
     if (res.timedOut && res.phase === 'loading') {
         return { landed: false, text: regionGenerationLoadTimeoutSentence(res.budgetMs) };
     }
+    // ⛓ P5c — a run finished on the page stopped no worker: its own sentences.
+    if (res.timedOut && res.onPage) return { landed: false, text: regionGenerationPageTimeoutSentence(budgetS, substrate, region) };
+    if (res.cancelled && res.onPage) return { landed: false, text: `apworld: ${REGION_GENERATION_CANCELLED_ON_PAGE}.` };
     if (res.timedOut) return { landed: false, text: regionGenerationTimeoutSentence(budgetS, substrate, region) };
     if (res.cancelled) return { landed: false, text: `apworld: ${REGION_GENERATION_CANCELLED}.` };
     if (res.unavailable || res.workerFailed) return { landed: false, text: `apworld: ${res.threw}` };

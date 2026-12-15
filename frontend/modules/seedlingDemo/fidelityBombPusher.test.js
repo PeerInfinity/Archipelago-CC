@@ -176,9 +176,13 @@ describe('BOMBPUSHER D3 — the hold inside the lobber\'s reach is refused by na
     // row pins the STILL hold's refusal, so it names the pair OFF.
     it('ON (movingWait, bombBlastBody OFF): the cluster boot\'s plan stops at buttonroom@272,208\'s hold, naming the lobber and the blast', async () => {
         let refusal = null;
-        await withContactFidelity({ bombPusherLive: true, movingWait: false, bombBlastBody: false }, async () => {
+        // ⛓ `holdWaitPriced` named OFF (planning-14's wave-32 flip: ON the still hold is priced at its stance walk and
+        // the ladder is EXHAUSTED on the tail's bomb — the same obstacle, new text); this row pins the executor's refusal.
+        // ⛓ LHM FLIP (⚖ the user 2026-11-26): LATCHED_HOLD_MOVE held OFF — this row witnesses the hold's refusal in a non-default model config; LHM ON moves past it.
+        const { withLatchedHoldMove } = await import('./solverBot.js');
+        await withLatchedHoldMove(false, () => withContactFidelity({ bombPusherLive: true, movingWait: false, bombBlastBody: false, holdWaitPriced: false }, async () => {
             try { await solveFromCluster(); } catch (e) { refusal = e; }
-        });
+        }));
         expect(refusal).toBeInstanceOf(SolverRefusal);
         expect(refusal.message).toMatch(/-> hold: the hold stands still .* inside bombpusher@112,128's 256 px reach — a Bomb's Explosion at/);
         expect(refusal.obstacle).toMatchObject({ kind: 'danger', id: 'bombpusher@112,128' });

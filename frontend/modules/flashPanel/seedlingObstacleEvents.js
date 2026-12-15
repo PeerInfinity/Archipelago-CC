@@ -59,6 +59,41 @@ export function parseObstacleEventId(id) {
     return m ? { level: Number(m[1]), tag: Number(m[2]) } : null;
 }
 
+/**
+ * ⛓ rules-spinner-alias-guards (b) — **NO EVENT ON A TAG −1 ALIAS SLOT.** A writer carrying tag −1 in level N+1 writes
+ * `levelPersistence[30(N+1) − 1]` = `{N, 29}` (`Main.as:222`, no bounds check; `Game.as:1902-1904`), so an event minted
+ * there would be collected by that writer's kill or break, an action its rule never prices. Refused BY NAME, with the
+ * writer(s) named.
+ *
+ * Pure like the rest of this module: `writers` is `seedlingDemo/outOfBandAliases.aliasWritersOf(map)` — `[{level, tag,
+ * from, id, as3}]`, `level`/`tag` the alias address — handed in by the producer.
+ *
+ * @param {object[]} events every event the producer will compile (`fields.event_id` = `flag:L<level>:<tag>`)
+ * @param {object[]} writers the map's tag −1 writers and the address each lands on
+ * @returns {object[]} `events`, unchanged, when none sits on an alias slot
+ */
+export function refuseAliasedEvents(events, writers) {
+    if (!Array.isArray(writers)) throw new Error('alias events: `writers` must be the map\'s tag -1 writers (an array)');
+    const at = new Map();
+    for (const w of writers) {
+        const k = obstacleEventId(w);
+        if (!at.has(k)) at.set(k, []);
+        at.get(k).push(`${w.id} (L${w.from}, ${w.as3})`);
+    }
+    const refused = [];
+    for (const e of events ?? []) {
+        const id = e?.fields?.event_id;
+        if (at.has(id)) {
+            refused.push(`"${e.name}" (${id}) sits on the slot the tag -1 write of ${at.get(id).join(', ')} clears — `
+                + 'Main.as:222 indexes level * 30 + tag with no bounds check, so -1 in level N+1 is {N,29}');
+        }
+    }
+    if (refused.length > 0) {
+        throw new Error(`alias events: ${refused.length} event(s) on a tag -1 alias slot refused —\n  ${refused.join('\n  ')}`);
+    }
+    return events;
+}
+
 /** The event's display name (also its event item's name). */
 export const obstacleEventName = ({ level, tag, cls, x, y }) => `L${level} flag ${tag}: ${cls}@${x},${y} cleared`;
 
@@ -94,19 +129,12 @@ export function rowVerdict(row) {
 }
 
 /**
- * Census rows → the compiler's `events` + `exitGates`.
- *
- * @param {object[]} rows `arrivalSolidCensus` rows
- * @param {object} ctx
- * @param {(landing:object) => {region_id:string, exit_id:string}} ctx.departure the atlas endpoint the
- *   landing's door departs from
- * @param {(row:object, solid:{cls,x,y}) => {region_id:string, sub_region?:string, side:string, across?:string[]}} ctx.place
- *   where the event sits (the obstacle's open side); throws by name when it cannot say
- * @param {(row:object, solid:{cls,x,y}) => object|null} ctx.rule the obstacle's own crossing cost as a
- *   rules.json rule, null when the transcription prices none
- * @returns {{events:object[], exitGates:object[], skipped:string[], refused:string[]}}
+ * ⛓ The SELECTION pass of `deriveObstacleEvents` — which census rows become events (`rowVerdict`, one solid per flag),
+ * keyed by flag, and the landings they gate. It depends on the rows alone (no atlas), so a reader that needs only the
+ * NAMES the producer will mint (`obstacleEventNames`) asks the same pass the events are made from (session
+ * tile-fire-breaks-rocks: a rock's own cleared event is credited only where it is minted). Throws by name on a refusal.
  */
-export function deriveObstacleEvents(rows, ctx) {
+export function selectObstacleEvents(rows) {
     const byFlag = new Map();
     const byLanding = new Map();
     const skipped = [];
@@ -130,6 +158,31 @@ export function deriveObstacleEvents(rows, ctx) {
     if (refused.length > 0) {
         throw new Error(`obstacle events: ${refused.length} census row(s) refused —\n  ${refused.join('\n  ')}`);
     }
+    return { byFlag, byLanding, skipped, refused };
+}
+
+/** The names of the obstacle events `deriveObstacleEvents(rows, …)` mints, in its order. */
+export function obstacleEventNames(rows) {
+    return [...selectObstacleEvents(rows).byFlag].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+        .map(([, { row, solid }]) => obstacleEventName({ ...row.flag, ...solid }));
+}
+
+/**
+ * Census rows → the compiler's `events` + `exitGates`.
+ *
+ * @param {object[]} rows `arrivalSolidCensus` rows
+ * @param {object} ctx
+ * @param {(landing:object) => {region_id:string, exit_id:string}|Array<{region_id:string, exit_id:string}>} ctx.departure
+ *   the atlas endpoint(s) whose connection lands on the landing (⛓ ER E4a: under a shuffled layout, the doc's
+ *   connections that end at its arrival exit — each gets the gate)
+ * @param {(row:object, solid:{cls,x,y}) => {region_id:string, sub_region?:string, side:string, across?:string[]}} ctx.place
+ *   where the event sits (the obstacle's open side); throws by name when it cannot say
+ * @param {(row:object, solid:{cls,x,y}) => object|null} ctx.rule the obstacle's own crossing cost as a
+ *   rules.json rule, null when the transcription prices none
+ * @returns {{events:object[], exitGates:object[], skipped:string[], refused:string[]}}
+ */
+export function deriveObstacleEvents(rows, ctx) {
+    const { byFlag, byLanding, skipped, refused } = selectObstacleEvents(rows);
 
     const events = [];
     const nameOf = new Map();
@@ -155,9 +208,10 @@ export function deriveObstacleEvents(rows, ctx) {
 
     const exitGates = [];
     for (const { landing, ids } of [...byLanding.values()]) {
-        const dep = ctx.departure(landing);
         const has = ids.map((id) => ({ rule: 'Has', args: { item_name: nameOf.get(id) } }));
-        exitGates.push({ ...dep, rule: has.length === 1 ? has[0] : { rule: 'And', children: has } });
+        for (const dep of [].concat(ctx.departure(landing))) {
+            exitGates.push({ ...dep, rule: has.length === 1 ? has[0] : { rule: 'And', children: has } });
+        }
     }
     exitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
         || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
@@ -249,6 +303,150 @@ export function deriveLockEvents(projection, ctx) {
 }
 
 /**
+ * ⛓⛓ RULES rocklock-pocket — **AN ENCOUNTER LOCK THAT ONE SIDE CANNOT CLEAR IS THAT SIDE'S EVENT, NOT ITS WEAPON.**
+ * A `tSet == -1` lock (`Lock.checkEnemies`, `Puzzlements/Lock.as:111`; `RockLock.update`, `RockLock.as:52`) opens
+ * when `Game.totalEnemies() == 0`, and the kill-lock census (`seedlingPlaythroughOverlay.killLockRoomRuling`) prices
+ * crossing it as the conjunction of its counted bodies' kill arms — from EITHER side. That holds only on a side the
+ * player can reach those bodies from. While the lock is shut it is `Solid` (`RockLock.as:19,27`, `Lock.as:34`), so it
+ * CUTS the room. A body is reached from a side when:
+ *   - it stands in that side's own component, every kill-lock of the room shut (the player walks up to it); or
+ *   - it can be hit ACROSS the cut. The slash is `collideLine("Solid", …)`-tested EXCEPT with the Ghost Sword or on a
+ *     Flyer (`Player.as:917`); the Spear's thrust is NOT line-tested at all (`Player.as:966-985`: a 32x5
+ *     `collideRectInto`); a `WandShot` stops at `Solid` (`WandShot.as:69`, its `solids`). So a body the farther of
+ *     those two rects could reach from the side's tiles (`a.reach` / the body's `reach`), or a chaser that comes within
+ *     its own `runRange` of them (`combat.ENEMY_CLASSES[tag].aggro`, e.g. `Puncher.as:22`) and parks against the
+ *     Solid between them, is reached ACROSS: by those two arms and no other.
+ * A side with a body reached by NEITHER cannot clear the room with any inventory: it `cannot`.
+ *
+ * ⛓ RULES l60-l71-killlock — **`across` IS THE GAME'S VERDICT, NOT A DOUBT.** This grade was `undecided` (today's
+ * weapon rule kept) until the game was asked (`probe-seedling-killlock-arms.mjs`, wasm, one arm at a time, the player
+ * kept to the side's own tiles):
+ *   - L60's L61 pocket: `jellyfish@120,112` floats over the pit to the pocket's edge, where any arm kills it;
+ *     `jellyfish@56,64` (`runRange` 160, `Jellyfish.as:22`) runs at the player and parks on the far face of
+ *     `lock@128,80`. The sword, the dark sword, the wand and the dark shield never hurt it there; the Spear's thrust and
+ *     the Ghost Sword's slash each kill it through the shut lock, and the game then writes the flag and opens the lock.
+ *   - L71's `lock@112,192`: the five lavarunners (`runRange` 80, `Bob.as:21`) stand on floor in a walled 3x3 chamber
+ *     neither side walks into. From the L85 pocket and from the button cell alike they run at the player and park on
+ *     the far face of the WALL, where the same two arms kill them and no other does.
+ * So a side graded `across` clears the room with an arm that passes a `Solid`, and with nothing else.
+ *
+ * A side that cannot clear crosses only once the lock is OPEN, which the game records when its tag is >= 0
+ * (`RockLock.check`, `RockLock.as:34-37`; `Lock.check`, `Lock.as:42`: removed on every later build): the caller makes
+ * the cell a LATCH entered from that side, and the analyzer prices the crossing as the lock's event, collected on the
+ * side that clears it (`deriveLockEvents`). A tag < 0 records nothing: that entry is then walled. An `across` side
+ * crosses on the same event OR its own across-the-cut arm.
+ *
+ * Pure geometry over the grid: the caller supplies passability and the bodies.
+ *
+ * @param {object} a
+ * @param {number} a.width
+ * @param {number} a.height
+ * @param {number} a.tile the tile size in pixels
+ * @param {(x:number, y:number) => boolean} a.passable a cell the flood may walk (permissive: any cell that is not
+ *   wall or sink — gated material counts, which can only make a side clear MORE rooms, the old rule's direction)
+ * @param {number[][]} a.lockTiles this lock's tiles
+ * @param {Set<string>} a.closed every `"x,y"` the room's shut kill-locks claim (never walked)
+ * @param {{at:string, centre:number[], runRange:number|null, reach?:number, through?:boolean}[]} a.bodies the counted
+ *   bodies that do not die on their own; `runRange` = the distance under which it runs at the player (null = it never
+ *   does); `reach` = the farthest an across-the-cut arm reaches it from (default `a.reach`); `through: false` = no
+ *   arm that passes a `Solid` hurts this body (it is then reached only by standing in the side)
+ * @param {number} [a.reach] the farthest an across-the-cut arm reaches from the player's centre
+ * @param {(start:number[], tiles:Set<string>) => number[][]} [a.reachable] ⛓⛓ RULES l99-sided-killlock: the player's
+ *   reachable CENTRES (pixels) from the cell `start`, never leaving `tiles` (the side's tile flood). When given, a side
+ *   is one component of those points, not of tiles — a tile side the model's own solids cut in two (L99: a cliffside's
+ *   pixel mask) is two sides — and a body's distance is measured from those points, the way a chaser measures its
+ *   `runRange` (`Bob.as:58`: to the player's position), not from the nearest corner of a tile no centre reaches. Without
+ *   it, the tile reading stands (every caller before this one).
+ * @returns {{steps:{tile:number[], dir:string}[], size:number, verdict:'clears'|'cannot'|'across',
+ *   beyond:string[], across:string[], nearest?:object}[]} per side: the steps INTO the lock from it, and why
+ *   (`nearest`, with `reachable`: per body not standing in the side, its distance from the side's nearest centre)
+ */
+export const ENCOUNTER_DIRS = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+export function encounterLockSides({ width, height, tile, passable, lockTiles, closed, bodies, reach, reachable }) {
+    const inGrid = (x, y) => x >= 0 && y >= 0 && x < width && y < height;
+    const walk = (x, y) => inGrid(x, y) && !closed.has(`${x},${y}`) && passable(x, y);
+    const flood = (sx, sy) => {
+        const seen = new Set([`${sx},${sy}`]);
+        const queue = [[sx, sy]];
+        while (queue.length > 0) {
+            const [x, y] = queue.pop();
+            for (const [dx, dy] of Object.values(ENCOUNTER_DIRS)) {
+                const k = `${x + dx},${y + dy}`;
+                if (seen.has(k) || !walk(x + dx, y + dy)) continue;
+                seen.add(k);
+                queue.push([x + dx, y + dy]);
+            }
+        }
+        return seen;
+    };
+    const sides = [];
+    for (const [tx, ty] of lockTiles) {
+        for (const [dir, [dx, dy]] of Object.entries(ENCOUNTER_DIRS)) {
+            // The step INTO the lock moving `dir` starts on the cell behind it.
+            const [nx, ny] = [tx - dx, ty - dy];
+            if (!walk(nx, ny)) continue;
+            if (reachable) {
+                // ⛓⛓ RULES l99-sided-killlock: the start cell's reachable centres, inside its tile side.
+                const tileSide = sides.find((s) => s.tileSide.has(`${nx},${ny}`))?.tileSide ?? flood(nx, ny);
+                const points = reachable([nx, ny], tileSide);
+                // A cell the tile flood walks but where the player's box has no free position is no step into the lock.
+                if (points.length === 0) continue;
+                let side = sides.find((s) => s.tileSide === tileSide && points.some(([x, y]) => s.keys.has(`${x},${y}`)));
+                if (!side) {
+                    const keys = new Set(points.map(([x, y]) => `${x},${y}`));
+                    const tiles = new Set(points.map(([x, y]) => `${Math.floor(x / tile)},${Math.floor(y / tile)}`));
+                    side = { tiles, tileSide, points, keys, steps: [] };
+                    sides.push(side);
+                }
+                side.steps.push({ tile: [tx, ty], dir });
+                continue;
+            }
+            let side = sides.find((s) => s.tiles.has(`${nx},${ny}`));
+            if (!side) {
+                side = { tiles: flood(nx, ny), steps: [] };
+                sides.push(side);
+            }
+            side.steps.push({ tile: [tx, ty], dir });
+        }
+    }
+    // The nearest a point of the side's tiles comes to a body's centre (⛓⛓ RULES l99-sided-killlock: with `reachable`,
+    // the nearest reachable centre).
+    const distance = (side, [cx, cy]) => {
+        let best = Infinity;
+        if (side.points) {
+            for (const [x, y] of side.points) best = Math.min(best, Math.hypot(x - cx, y - cy));
+            return best;
+        }
+        for (const k of side.tiles) {
+            const [x, y] = k.split(',').map(Number);
+            const px = Math.max(x * tile, Math.min(cx, (x + 1) * tile));
+            const py = Math.max(y * tile, Math.min(cy, (y + 1) * tile));
+            best = Math.min(best, Math.hypot(px - cx, py - cy));
+        }
+        return best;
+    };
+    // A body stands in a side when its centre's tile, or (a body whose own solid fills its tile) a 4-neighbour of it, is there.
+    const standsIn = (side, [cx, cy]) => {
+        const [x, y] = [Math.floor(cx / tile), Math.floor(cy / tile)];
+        return [[0, 0], ...Object.values(ENCOUNTER_DIRS)].some(([dx, dy]) => side.tiles.has(`${x + dx},${y + dy}`));
+    };
+    return sides.map((side) => {
+        const beyond = [];
+        const across = [];
+        const nearest = {};
+        for (const b of bodies) {
+            if (standsIn(side, b.centre)) continue;
+            const d = distance(side, b.centre);
+            if (side.points) nearest[b.at] = Math.round(d * 10) / 10;
+            if (b.through !== false && (d <= (b.reach ?? reach) || (b.runRange !== null && d <= b.runRange))) across.push(b.at);
+            else beyond.push(b.at);
+        }
+        const verdict = beyond.length > 0 ? 'cannot' : across.length > 0 ? 'across' : 'clears';
+        return { steps: side.steps, size: side.tiles.size, verdict, beyond, across, ...(side.points ? { nearest } : {}) };
+    });
+}
+
+/**
  * ⛓⛓ RULES l38-button-event — **A CROSS-ROOM BUTTON PRESS AS AN AP EVENT.** A `ButtonRoom` whose `room >= 0`
  * writes `Game.setPersistence(t, persist, room)` (`ButtonRoom.as:93`): its TSET, as a tag, in ANOTHER level, with
  * `persist = !flip` — `flip` = a CLEAR. L38's `buttonroom@32,48 {t 8, flip 1, room 39}` clears `{39,8}`, and
@@ -270,7 +468,8 @@ export function deriveLockEvents(projection, ctx) {
  *     barrier is those bodies, and the event is still the TARGET's flag (the flag the press writes; the solver's
  *     `execCrossRoomPress` checks `presser.room === flag.level && presser.t === flag.tag`). When the target's own
  *     level has a second way to clear it (`ctx.inRoom`: a pole is also lit by a Spear thrust), every gate is
- *     `Or(Has(<event>), <that way>)`;
+ *     `Or(Has(<event>), <that way>)` — ⛓ RULES l63-darktrap: except a door `ctx.gates` marks `arm: false` (its side
+ *     holds no STANCE for that way, `poleThrustStances`), which costs `Has(<event>)` alone;
  *   - a clear that ADDS the target's solid (a FallRock's `arm`), a target that is solid in neither state and kills
  *     nothing, or one the rules already price without the button → `skipped`, by name;
  *   - a SET (`flip` 0) of a target the clear would open → REFUSED by name (it would need `Not(event)`).
@@ -283,19 +482,23 @@ export function deriveLockEvents(projection, ctx) {
  *   only because of the button
  * @param {(presser:object) => {region_id, sub_region?, side}} ctx.place the presser's AP region
  * @param {(presser:object) => object|null} ctx.reach standing on the presser within `side` (null = True_)
- * @param {(target:object, eventName:string) => {region_id:string, exit_id:string}[]} ctx.gates the crossings
- *   through the target, as departures (throws by name when it cannot say)
+ * @param {(target:object, eventName:string) => {region_id:string, exit_id:string, arm?:boolean}[]} ctx.gates the
+ *   crossings through the target, as departures (throws by name when it cannot say); `arm: false` = the in-room way
+ *   cannot be taken from that door's side; ⛓ RULES l20-button-latch: a row `{region_id, from, to}` names an
+ *   INTERNAL crossing instead (returned as `internalExitGates`); an empty list skips a cross-room target by name, and an
+ *   in-room one still mints its event, with no gate (session tile-lay-l40-latches)
  * @param {(target:object) => {bodies:string[], why:string}|null} [ctx.kills] the bodies a clear of a target that is
  *   solid in neither state removes (none = the target is cosmetic)
  * @param {(target:object) => object|null} [ctx.inRoom] another way, in the target's own level, to clear it (a
  *   rules.json rule), or null
  * @param {object[]} [ctx.existing] events already minted
- * @returns {{events:object[], exitGates:object[], skipped:string[], reused:string[]}}
+ * @returns {{events:object[], exitGates:object[], internalExitGates:object[], skipped:string[], reused:string[]}}
  */
 export function deriveButtonEvents(rows, ctx) {
     const existing = new Map((ctx.existing ?? []).map((e) => [e.fields?.event_id, e]));
     const events = new Map();
     const exitGates = [];
+    const internalExitGates = [];
     const skipped = [];
     const refused = [];
     const reused = new Set();
@@ -318,10 +521,29 @@ export function deriveButtonEvents(rows, ctx) {
             if (!priced.free) { skipped.push(`${what}: the rules do not price it free on the button's account (${priced.why})`); continue; }
             const id = obstacleEventId({ level: t.level, tag: t.tag });
             const name = obstacleEventName({ level: t.level, tag: t.tag, cls: t.type, x: t.x, y: t.y });
-            if (events.has(id)) { refused.push(`${what}: ${id} is already this slice's event for another button`); continue; }
+            // ⛓ ONE PRESS, ONE EVENT (session tile-lay-l40-latches): an in-room row's id is the BUTTON's flag, so every
+            // target of one press shares it — a later target of the SAME presser reuses the event its first target minted
+            // (named after that first target, in map order) and adds its own gates. Two different pressers on one id refuse.
+            const mine = events.get(id);
+            const samePresser = mine && ['level', 'x', 'y'].every((k) => mine.fields.action.presser[k] === p[k]);
+            if (mine && !samePresser) { refused.push(`${what}: ${id} is already this slice's event for another button`); continue; }
+            const eventName = mine ? mine.name : name;
+            // ⛓ RULES l20-button-latch: the gates are asked BEFORE the event is minted. A CROSS-ROOM row's `ctx.gates`
+            // throws when it cannot say, so its rows are unchanged. ⛓ An IN-ROOM press whose target no crossing passes
+            // through (session tile-lay-l40-latches, ⚖ Robert 2026-11-03 "B: Prune, then lay") still MINTS its event, with
+            // no gate: the game writes the button's flag (`ButtonRoom.as:96`), and the maze world lays the press as a latch
+            // location (`seedlingAtlasAnalysis.seedlingLevelEntities`), which the AP layer must hold.
+            const deps = ctx.gates(t, eventName);
+            if (deps.length === 0 && !t.inRoom) { skipped.push(`${what}: no crossing passes through it`); continue; }
             const place = ctx.place(p);
             const prior = existing.get(id);
-            if (prior) {
+            if (mine) {
+                // The presser's event is already minted here. Its record names EVERY target the press opens (`targets`,
+                // written only when there are several, so a one-target press's record is unchanged): the name's single
+                // target never hides another (rules-4, 2026-11-03).
+                const row = { level: t.level, tag: t.tag, class: t.type, x: t.x, y: t.y };
+                mine.fields.targets = [...(mine.fields.targets ?? [mine.fields.obstacle]), row];
+            } else if (prior) {
                 if (prior.name !== name || prior.fields.side !== place.side) {
                     refused.push(`${what}: ${id} is already the event "${prior.name}" @ ${prior.fields.side}; `
                         + `the button would make "${name}" @ ${place.side}`);
@@ -344,10 +566,22 @@ export function deriveButtonEvents(rows, ctx) {
                     },
                 });
             }
-            const has = { rule: 'Has', args: { item_name: name } };
+            const has = { rule: 'Has', args: { item_name: eventName } };
             const other = ctx.inRoom?.(t) ?? null;
             const rule = other ? { rule: 'Or', children: [has, other] } : has;
-            for (const dep of ctx.gates(t, name)) exitGates.push({ ...dep, rule });
+            // ⛓ RULES l63-darktrap: a door whose side holds no stance for the in-room way (`arm: false`) costs the
+            // event alone.
+            // ⛓ RULES l63-pole-crossings: a door whose side holds only a SECOND arm's stances (`armRule`) costs that.
+            for (const dep of deps) {
+                const gateRule = dep.arm === false ? has : dep.armRule ? { rule: 'Or', children: [has, dep.armRule] } : rule;
+                // ⛓ RULES l20-button-latch: a gate naming an INTERNAL crossing (`from`/`to`, an in-room latch's lock
+                // between two sub-regions) is the compiler's `internalExitGates` row, ANDed onto that one direction.
+                if (dep.from !== undefined) {
+                    internalExitGates.push({ region_id: dep.region_id, from: dep.from, to: dep.to, kind: IN_ROOM_PRESS_GATE_KIND, rule: gateRule });
+                } else {
+                    exitGates.push({ region_id: dep.region_id, exit_id: dep.exit_id, kind: BUTTON_GATE_KIND, rule: gateRule });
+                }
+            }
         }
     }
     if (refused.length > 0) {
@@ -356,7 +590,9 @@ export function deriveButtonEvents(rows, ctx) {
     const byId = (a, b) => a.fields.event_id.localeCompare(b.fields.event_id, 'en', { numeric: true });
     exitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
         || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
-    return { events: [...events.values()].sort(byId), exitGates, skipped, reused: [...reused].sort() };
+    internalExitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
+        || a.from.localeCompare(b.from, 'en', { numeric: true }) || a.to.localeCompare(b.to, 'en', { numeric: true }));
+    return { events: [...events.values()].sort(byId), exitGates, internalExitGates, skipped, reused: [...reused].sort() };
 }
 
 /**
@@ -420,10 +656,219 @@ export function poleKillsOf(level, target, model) {
  * cross-room press does, from the pole's own room. Nothing derives the inventory flag: the model states the arm in
  * prose (`levelWorld`'s press-responder `arm`) and `solverBot.deriveLightPole` tests `hasSpear` by name. Witnessed
  * on the game (rules-darktrap-events W0): the Spear alone crosses L62's and L63's darktraps both ways.
- * ⚠ The ghost sword's swing also passes `"Spear"`; it is NOT an arm here (no stance is authored for it, nothing
- * witnessed it), which only makes the rule stricter than the game.
+ * ⛓ RULES l63-pole-crossings: the Ghost Sword's swing passes `"Spear"` too — `POLE_GHOST_ARM`, from its own stances
+ * (`poleSwingStances`).
  */
-export const POLE_LIGHT_ARM = Object.freeze({ item: 'hasSpear', cite: 'Player.as:1083-1088 + Scenery/LightPole.as:45' });
+export const POLE_LIGHT_ARM = Object.freeze({
+    item: 'hasSpear', verb: 'lit by a Spear thrust', cite: 'Player.as:1083-1088 + Scenery/LightPole.as:45',
+});
+
+/**
+ * ⛓⛓ RULES l63-pole-crossings — **THE GHOST SWORD SWING AS A SECOND POLE ARM.** `Player.slash` with `hasGhostSword`
+ * (`Player.as:892-929`) hits as `"Spear"` (:924) with a 24 x 48 rect (`h = width·2`, :934), a 24 px reach gate (:915)
+ * and NO line test (`|| hasGhostSword`, :917), so it lights a pole as the thrust does — from other tiles: L63's two
+ * L65 landing pockets light lightpole@48,272 and @112,272 from their arrivals [2,18] and [8,18] facing N, which no
+ * thrust reaches (`census-seedling-weapon-reach.mjs`, witnessed 8x by `probe-seedling-weapon-reach.mjs`). The item is
+ * the fusion flag (`hasGhostSword` = the Fusion with the Spear and a Sword). A side whose doors hold a thrust stance
+ * keeps the thrust's arm (the Ghost Sword implies the Spear, so nothing is lost); a side with only swing stances gets
+ * this one.
+ */
+export const POLE_GHOST_ARM = Object.freeze({
+    item: 'hasGhostSword', verb: 'lit by a Ghost Sword swing', cite: 'Player.as:892-929,934 + Scenery/LightPole.as:45',
+});
+
+/**
+ * ⛓ RULES l63-darktrap — the KIND each derivation stamps on its `exitGates` rows, so a consumer that keeps some of a
+ * layer's gates (the maze producer) selects them by what made them, never by level. The compiler reads only
+ * `region_id`, `exit_id` and `rule`, so the tag changes no rules output.
+ */
+export const BUTTON_GATE_KIND = 'cross-room-press';
+/** ⛓ RULES l20-button-latch — an in-room latching press's gate on an INTERNAL crossing (`internalExitGates`). */
+export const IN_ROOM_PRESS_GATE_KIND = 'in-room-press';
+export const IN_ROOM_POLE_GATE_KIND = 'in-room-pole';
+
+/**
+ * ⛓⛓ RULES l63-darktrap — **WHERE A SPEAR THRUST REACHES A POLE FROM.** The in-room arm (`POLE_LIGHT_ARM`) is not
+ * free on every side of the bodies the pole kills: the thrust is a 32 x 5 rect (`presses.spearHitRect`,
+ * `Player.as:955-990`) and the pole's press box is its bob envelope (`levelWorld.LIGHTPOLE_PRESS_BOX`), so from some
+ * tiles no facing touches it. Witnessed on the game (`probe-seedling-l63-darktrap.mjs`, `probe-seedling-inroom-darktraps.mjs`):
+ * L63's poles over its two L65 landings are lit only from the trap's NORTH side, L101's only from its landing.
+ *
+ * A STANCE is a tile the caller says can be stood on (`walkable`), not overlapping any `avoid` rect (the killed
+ * bodies: a stance inside the trap is a hit), whose centre — where a player standing on the tile is, as the game
+ * lands one (the L65 landing (128,288) puts the player at (136,296)) — thrusts a rect that touches `box` in at least
+ * one facing. Pure: the press geometry is injected (`spearHitRect`, `pressRectTouches`), so the model's switches
+ * decide it.
+ *
+ * @param {{x:number, y:number, right:number, bottom:number}} box the pole's press rect (its `pressResponders` row)
+ * @param {{width:number, height:number, origin?:{x:number,y:number}, tile:number, walkable:(tx:number, ty:number) => boolean,
+ *   avoid?:object[], spearHitRect:Function, pressRectTouches:Function, rectsOverlap:Function}} g
+ * @returns {{tile:number[], dirs:number[]}[]} the stances, row-major
+ */
+export function poleThrustStances(box, g) {
+    const ox = g.origin?.x ?? 0;
+    const oy = g.origin?.y ?? 0;
+    const out = [];
+    for (let gy = 0; gy < g.height; gy++) {
+        for (let gx = 0; gx < g.width; gx++) {
+            const tx = gx + ox;
+            const ty = gy + oy;
+            if (!g.walkable(tx, ty)) continue;
+            const r = { x: tx * g.tile, y: ty * g.tile, w: g.tile, h: g.tile, right: (tx + 1) * g.tile, bottom: (ty + 1) * g.tile };
+            if ((g.avoid ?? []).some((a) => g.rectsOverlap(r, a))) continue;
+            const cx = tx * g.tile + g.tile / 2;
+            const cy = ty * g.tile + g.tile / 2;
+            const dirs = [0, 1, 2, 3].filter((d) => g.pressRectTouches(g.spearHitRect(cx, cy, d), box));
+            if (dirs.length) out.push({ tile: [tx, ty], dirs });
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓ RULES l63-pole-crossings — **WHERE A GHOST SWORD SWING REACHES A POLE FROM**, the `POLE_GHOST_ARM` analogue of
+ * `poleThrustStances`, on the same convention: a tile the caller says can be stood on, clear of every `avoid` rect,
+ * whose CENTRE swings (`swingHits` with `sword: 'ghostsword'`, the game's slash: reach gate, no line test) into `box`
+ * in at least one facing. The centre is a stance the game allows, so this is never looser than the game; a holder
+ * off-centre reaches more (the fine lattice of `census-seedling-weapon-reach.mjs`), which only makes it stricter.
+ * Pure: the swing is injected.
+ *
+ * @param {{x:number, y:number, right:number, bottom:number}} box the pole's press rect
+ * @param {{width:number, height:number, origin?:{x:number,y:number}, tile:number, walkable:(tx:number, ty:number) => boolean,
+ *   avoid?:object[], swingHits:Function, rectsOverlap:Function}} g
+ * @returns {{tile:number[], dirs:number[]}[]} the stances, row-major
+ */
+export function poleSwingStances(box, g) {
+    const ox = g.origin?.x ?? 0;
+    const oy = g.origin?.y ?? 0;
+    const target = { id: 'pole', box, type: 'LightPole', cx: (box.x + box.right) / 2, cy: (box.y + box.bottom) / 2 };
+    const out = [];
+    for (let gy = 0; gy < g.height; gy++) {
+        for (let gx = 0; gx < g.width; gx++) {
+            const tx = gx + ox;
+            const ty = gy + oy;
+            if (!g.walkable(tx, ty)) continue;
+            const r = { x: tx * g.tile, y: ty * g.tile, w: g.tile, h: g.tile, right: (tx + 1) * g.tile, bottom: (ty + 1) * g.tile };
+            if ((g.avoid ?? []).some((a) => g.rectsOverlap(r, a))) continue;
+            const p = { x: tx * g.tile + g.tile / 2, y: ty * g.tile + g.tile / 2 };
+            const dirs = [0, 1, 2, 3].filter((d) => g.swingHits(p, d, [target], { sword: 'ghostsword' }).length > 0);
+            if (dirs.length) out.push({ tile: [tx, ty], dirs });
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓ WHERE A TALK IS STARTED FROM (session tile-primitives-sphere-order-8, ⚖ 2026-10-29 "Talk location + portal door"). A
+ * placed NPC centres itself on its tile (`NPCs/NPC.as:47`, `super(_x + Tile.w / 2, _y + Tile.h / 2)`) and opens its dialogue
+ * while `FP.distance(x, y, p.x, p.y) <= talkRange` (`NPC.as:190`; 24, `NPC.as:27`, the Statue's 32): a circle on ENTITY
+ * positions. A stance is a tile whose centre — where a player standing on it is, the convention `poleThrustStances` keeps —
+ * lies inside that circle. Pure: the range is injected (the class's own, `endingChain.talkRangeOf`).
+ *
+ * @param {{x:number, y:number}} npc the NPC's placement (its `.oel` x/y, the tile's top-left)
+ * @param {{range:number, tile:number}} g
+ * @returns {number[][]} the stance tiles, nearest first, then row-major
+ */
+export function talkStances(npc, g) {
+    const cx = npc.x + g.tile / 2;
+    const cy = npc.y + g.tile / 2;
+    const reach = Math.ceil(g.range / g.tile) + 1;
+    const out = [];
+    for (let ty = Math.floor(cy / g.tile) - reach; ty <= Math.floor(cy / g.tile) + reach; ty++) {
+        for (let tx = Math.floor(cx / g.tile) - reach; tx <= Math.floor(cx / g.tile) + reach; tx++) {
+            if (tx < 0 || ty < 0) continue;
+            const d = Math.hypot(tx * g.tile + g.tile / 2 - cx, ty * g.tile + g.tile / 2 - cy);
+            if (d <= g.range) out.push({ tile: [tx, ty], d });
+        }
+    }
+    return out.sort((a, b) => (a.d - b.d) || (a.tile[1] - b.tile[1]) || (a.tile[0] - b.tile[0])).map((s) => s.tile);
+}
+
+/**
+ * ⛓⛓ RULES l63-darktrap — every `LightPole` of a map extract that NO cross-room `ButtonRoom` writes (its tag is in
+ * no `crossRoomButtonsOf` write): the poles only the in-room arm lights. `{level, type, x, y, tag}`; an untagged
+ * pole (tag < 0) writes nothing and is left out.
+ */
+export function inRoomPolesOf(map) {
+    const written = new Set(crossRoomButtonsOf(map).map((b) => `${b.write.level}|${b.write.tag}`));
+    return map.levels.flatMap((l) => (l.entities ?? []).filter((e) => e.type === 'lightpole').map((e) => ({
+        level: l.level, type: e.type, x: e.x, y: e.y, tag: Number(e.attrs?.tag),
+    }))).filter((p) => Number.isInteger(p.tag) && p.tag >= 0 && !written.has(`${p.level}|${p.tag}`));
+}
+
+/**
+ * ⛓⛓ RULES l63-darktrap — **AN IN-ROOM POLE'S LIGHT AS AN AP EVENT.** darktrap-events made the cross-room press that
+ * lights a pole an event and left the four darktraps only the room's own Spear can kill "moot": they cut landing
+ * pockets, but every region they touch needs the Ghost Spear, so `Or(<event>, Has(Ghost Spear))` was `True_`. That
+ * assumed the thrust works from either side. It does not (`poleThrustStances`): L63's landings from L65 are sealed
+ * until the pole is lit from the NORTH, and the rules let L65's doors in for free.
+ *
+ * The rows are `inRoomPolesOf(map)`, never a list. Per pole:
+ *   - its light kills no body (`ctx.kills` null) → `skipped`, by name;
+ *   - else ONE event, the cross-room shape: `obstacle` = the pole `{level, tag, class, x, y}` (the flag its hit writes,
+ *     `LightPole.as:94-97`), `action {verb, item}` = `ctx.action`, `across` = [], placed and priced by `ctx.cut`
+ *     (`{place: {region_id, sub_region?, side}, reach, gates}`: where a stance stands and what reaching it costs, and
+ *     the barrier's doors with their `arm`), and each gate `Has(<event>)`, or `Or(Has(<event>), ctx.arm)` on a door
+ *     whose side holds a stance;
+ *   - an `event_id` another derivation already minted → REFUSED by name (one flag, two meanings).
+ *
+ * @param {object[]} poles `inRoomPolesOf(map)`
+ * @param {object} ctx
+ * @param {(pole:object) => {bodies:string[], why:string}|null} ctx.kills
+ * @param {(pole:object, eventName:string) => {place:{region_id, sub_region?, side}, reach:object|null,
+ *   gates:{region_id:string, exit_id:string, arm:boolean, armRule?:object}[]}} ctx.cut (throws by name when it cannot
+ *   say; `armRule` = a door whose side holds only a second arm's stances, `Or(Has(<event>), armRule)`)
+ * @param {object} ctx.arm the in-room way, a rules.json rule
+ * @param {{verb:string, item:string}} ctx.action
+ * @param {object[]} [ctx.existing] events already minted
+ * @returns {{events:object[], exitGates:object[], skipped:string[]}}
+ */
+export function deriveInRoomPoleEvents(poles, ctx) {
+    const existing = new Set((ctx.existing ?? []).map((e) => e.fields?.event_id));
+    const events = [];
+    const exitGates = [];
+    const skipped = [];
+    const refused = [];
+    for (const p of poles) {
+        const what = `L${p.level} ${p.type}@${p.x},${p.y} {${p.level},${p.tag}}`;
+        const kills = ctx.kills(p);
+        if (!kills?.bodies?.length) { skipped.push(`${what}: its light kills no body`); continue; }
+        const id = obstacleEventId({ level: p.level, tag: p.tag });
+        if (existing.has(id) || events.some((e) => e.fields.event_id === id)) {
+            refused.push(`${what}: ${id} is already another event`);
+            continue;
+        }
+        const name = obstacleEventName({ level: p.level, tag: p.tag, cls: p.type, x: p.x, y: p.y });
+        const cut = ctx.cut(p, name);
+        events.push({
+            region_id: cut.place.region_id,
+            ...(cut.place.sub_region === undefined ? {} : { sub_region: cut.place.sub_region }),
+            name,
+            access_rule: cut.reach ?? null,
+            fields: {
+                event_id: id,
+                event_kind: OBSTACLE_EVENT_KIND,
+                obstacle: { level: p.level, tag: p.tag, class: p.type, x: p.x, y: p.y },
+                action: { verb: ctx.action.verb, item: ctx.action.item },
+                side: cut.place.side,
+                across: [],
+            },
+        });
+        const has = { rule: 'Has', args: { item_name: name } };
+        const or = { rule: 'Or', children: [has, ctx.arm] };
+        // ⛓ RULES l63-pole-crossings: a door whose side holds only a second arm's stances (`armRule`) costs that.
+        for (const g of cut.gates) {
+            const rule = !g.arm ? has : g.armRule ? { rule: 'Or', children: [has, g.armRule] } : or;
+            exitGates.push({ region_id: g.region_id, exit_id: g.exit_id, kind: IN_ROOM_POLE_GATE_KIND, rule });
+        }
+    }
+    if (refused.length > 0) {
+        throw new Error(`in-room pole events: ${refused.length} pole(s) refused —\n  ${refused.join('\n  ')}`);
+    }
+    exitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
+        || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
+    return { events, exitGates, skipped };
+}
 
 /**
  * Every cross-room `ButtonRoom` of a map extract (`room >= 0`) and what its write reaches: `{presser: {level, x, y,
@@ -444,6 +889,34 @@ export function crossRoomButtonsOf(map) {
             targets: (levelOf(room)?.entities ?? []).filter((x) => Number(x.attrs?.tag) === t).map((x) => ({
                 level: room, type: x.type, x: x.x, y: x.y, tset: Number(x.attrs?.tset), tag: t,
             })),
+        };
+    }));
+}
+
+/**
+ * ⛓⛓ RULES l20-button-latch — every IN-ROOM latching `ButtonRoom` of a map extract (`room == -1`, `tset >= 0`, its own
+ * `tag >= 0`), in `crossRoomButtonsOf`'s row shape so `deriveButtonEvents` prices it the same way. Such a button
+ * publishes its group in its OWN level (`ButtonRoom.as:79-89`: every other `Activators` with `t == tset` gets
+ * `activate = persist`), then writes its own slot `setPersistence(tag, !activate)` (`:96`) — under `if (a)`, so the
+ * write is always a CLEAR, whatever `flip` says. Its `check()` reads that slot back on every build
+ * (`:43-44`, `_active = !checkPersistence(tag); activate = _active`) and so re-publishes the group: the press LATCHES,
+ * and the flag the game keeps is the BUTTON's own `{level, tag}` (the target's own tag is inert — law 2 of
+ * `seedlingPlaythroughOverlay`). So `write` = `{level, tag: <the button's tag>, value: false}` and every target carries
+ * that tag (the event's `obstacle` is the target, its flag the one the game writes, as for a cross-room row);
+ * `targets` = the level's other entities whose `tset` is the button's (`inRoom: true`, `publish` = the `activate` the
+ * press hands them: `!flip`, `ButtonRoom.as:74-78`).
+ */
+export function inRoomLatchButtonsOf(map) {
+    return map.levels.flatMap((l) => (l.entities ?? []).filter((e) => e.type === 'buttonroom'
+        && Number(e.attrs?.room) === -1 && Number(e.attrs?.tset) >= 0 && Number(e.attrs?.tag) >= 0).map((e) => {
+        const t = Number(e.attrs.tset);
+        const tag = Number(e.attrs.tag);
+        const flip = Number(e.attrs.flip) === 1;
+        return {
+            presser: { level: l.level, x: e.x, y: e.y, t, tag, flip, room: -1 },
+            write: { level: l.level, tag, value: false },
+            targets: (l.entities ?? []).filter((x) => x !== e && x.attrs?.tset !== undefined && Number(x.attrs.tset) === t)
+                .map((x) => ({ level: l.level, type: x.type, x: x.x, y: x.y, tset: t, tag, inRoom: true, publish: !flip })),
         };
     }));
 }

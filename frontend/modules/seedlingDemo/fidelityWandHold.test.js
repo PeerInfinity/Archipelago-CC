@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
-import { SolverRefusal } from './solverBot.js';
+import { SolverRefusal, withLatchedHoldMove, withStrikeEtaFloor } from './solverBot.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -36,7 +36,7 @@ const { l40buttonStaging, L40BUTTON_GOAL } = await import('../../../scripts/proc
 const L40_ON = Object.freeze({ movingWait: true, bombBlastBody: true });
 const L40_LEGS = [
     { name: 'wandhold-l41-368-paced', leg: 368, key: 'level_40__r0c53 <- in_L41_0_160 -> location:Level 040 - Totem Part 64,144',
-        boot: { level: 40, x: 928, y: 96 }, still: '(279.41302761753104,215.58073362346732)', ticks: 1601, blasts: 15, bodyHits: 0,
+        boot: { level: 40, x: 928, y: 96 }, still: '(279.41302761753104,215.58073362346732)', ticks: 1600, blasts: 15, bodyHits: 0, // ⛓ WALLSFLIP: 1601 t before chaserSpinnerWalls ON (one opportunistic press at t1430; re-recorded on p4g)
         verbs: ['brave', 'kill', 'hold', 'break', 'hold', 'collect'] },
     { name: 'wandhold-l42-371-paced', leg: 371, key: 'level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144',
         boot: { level: 40, x: 848, y: 16 }, still: '(280.68648150954834,215.81733159973635)', ticks: 1667, blasts: 18, bodyHits: 1,
@@ -132,7 +132,8 @@ describe('WANDHOLD L39 — a cover held by a plain Button does not outlive the w
     });
 
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY)('OFF (coverWeighRefine OFF): the hold stance is hypothesised behind the cover and the walk grinds 400 ticks against it', async () => {
-        const e = await withContactFidelity({ coverWeighRefine: false }, () => caught(solveL39()));
+        // ⛓ planning-13's wave-31 flip: `l39ShaftPress` ON solves L39 (fidelityL39Shaft's rows) — pinned OFF here.
+        const e = await withContactFidelity({ coverWeighRefine: false, l39ShaftPress: false }, () => caught(solveL39()));
         expect(e).toBeInstanceOf(SolverRefusal);
         expect(e.message).toContain('hold stance (wandlock@144,64): the re-planned corridor failed too');
         expect(e.message).toContain('waypoint 1 (120,152): not reached within 400 ticks; stalled at (119.37585598070463,162.0184411286208)');
@@ -140,7 +141,11 @@ describe('WANDHOLD L39 — a cover held by a plain Button does not outlive the w
     }, 120_000);
 
     it('ON: refused by name with no 400-tick grind — the cover is a wall guard (iii) cannot redeem durably', async () => {
-        const e = await withContactFidelity({ coverWeighRefine: true }, () => caught(solveL39()));
+        // ⛓ fireBlockRoute named OFF (planning-12's w29b flip): ON a fire block reaches button@112,144 and the refusal
+        // moves three links deeper (button@144,112, fidelityFireMove); this row pins coverWeighRefine's own refusal.
+        // ⛓ and `l39ShaftPress` named OFF (planning-13's wave-31 flip: ON the shaft SOLVES, fidelityL39Shaft).
+        const e = await withContactFidelity({ coverWeighRefine: true, fireBlockRoute: false, l39ShaftPress: false },
+            () => caught(solveL39()));
         expect(e).toBeInstanceOf(SolverRefusal);
         expect(e.message).toContain('no REACHABLE stance inside button@112,144 in level 39');
         expect(e.message).toContain('cover@112,144 — its group t=2 publishes only while a Solid sits on button@160,144, '
@@ -152,14 +157,21 @@ describe('WANDHOLD L39 — a cover held by a plain Button does not outlive the w
 
 describe.each(L40_LEGS)('WANDHOLD L40 — leg $leg', (row) => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY)('OFF (movingWait, bombBlastBody OFF): the sweep\'s refusal — a still hold inside the lobber\'s reach', async () => {
-        const e = await withContactFidelity({ movingWait: false, bombBlastBody: false }, () => caught(solveL40(row.boot)));
+        // ⛓ `holdWaitPriced` named OFF (planning-14's wave-32 flip: ON the still hold is priced at its stance walk and
+        // the ladder is EXHAUSTED on the tail's bomb — the same obstacle, new text); this row pins the executor's refusal.
+        // ⛓ LHM FLIP (⚖ the user 2026-11-26): LATCHED_HOLD_MOVE held OFF — this row witnesses the hold's refusal in a non-default model config; LHM ON moves past it.
+        const e = await withLatchedHoldMove(false, () => withContactFidelity({ movingWait: false, bombBlastBody: false, holdWaitPriced: false },
+            () => caught(solveL40(row.boot))));
         expect(e).toBeInstanceOf(SolverRefusal);
         expect(e.message).toContain(`hold stance (wandlock@176,80) -> hold: the hold stands still for up to 131 tick(s) at ${row.still}, `
             + 'inside bombpusher@112,128\'s 256 px reach');
     }, 120_000);
 
+    // ⚖ THE STRIKE FLOOR IS PINNED OFF (hammer-phase PDS, 2026-10-24): the witness tapes are walks the game played under
+    // the floor OFF (fidelity wave 28, on main's default). `STRIKE_ETA_FLOOR` ships ON since SFF, and ON leg 371's solve
+    // is 1663 ticks, so the plan is no longer the witness (hammer-phase SFF's witness-pin rule).
     it('ON (movingWait + bombBlastBody): SOLVED, two paced holds, and the plan is the witness tape key for key', async () => {
-        const solved = await withContactFidelity(L40_ON, () => solveL40(row.boot));
+        const solved = await withStrikeEtaFloor(false, () => withContactFidelity(L40_ON, () => solveL40(row.boot)));
         expect(solved.out.records.map((r) => r.strategy)).toEqual(row.verbs);
         expect(solved.out.records.filter((r) => r.paced).length).toBe(2);
         expect(solved.out.perTick.length).toBe(row.ticks);

@@ -17,7 +17,11 @@
  *     `screenOps(view, art, { skin, cam, font })` — PURE: the screen-anchored
  *     overlays, in `Game.render()`'s order (`Game.as:1071-1083`): `talk()`, the
  *     cover (`newCoverDraw`), `drawHealth()`, `cover()` (the black fade). ⚖ In
- *     room mode they are drawn over the MODEL's camera rect (user, 2026-10-21).
+ *     room mode they are drawn over the MODEL's camera rect (user, 2026-10-21),
+ *     ⚖ EXCEPT the hearts, which stay at the CANVAS's top right (user,
+ *     2026-11-30: "I don't want the health meter to move along with the
+ *     player"): `hudTo`, `hudRect` — at the original's size, flush with the
+ *     canvas's corner (⚖ user, 2026-12-03, option D: `canvas`).
  *
  * ⛔⛔ THE GETTERS. Every member read here is a ledger copy or a state copy:
  * `bossBlasts`, `bombEvents`, `chaserKills`, `spinnerPressKills`, `playerHits`,
@@ -41,12 +45,11 @@
  * every `nightBmp` copy (`Light.render` draws ONLY to `nightBmp` unless
  * `darkLight`: G5); the intro's dust (`Game.cutscene[0]` only, a clock the
  * model refuses); the Wand's kill explosion on a chaser and the LavaBall's
- * (no ledger row carries one); the FinalBoss owl's portrait (`FinalBoss.as:91`
- * sets `Game.talkingPic` itself; the model holds no owl dialogue).
+ * (no ledger row carries one).
  *
  * THE NPC DIALOGUES (G4b-dialogue): the run's read-only `talkingNow` names the
  * placed / temporary NPC whose `talk()` draws (a talker, the Watcher, the Bob
- * Boss's NPC, the lights intro). Its portrait (`NPC.myPic`, `NPC_TALK_LOOK`)
+ * Boss's NPC, the lights intro, ⛓ G6 the Owl's intro). Its portrait (`NPC.myPic`, `NPC_TALK_LOOK`)
  * and its `ALIGN` are the CLASS's, from the AS3, not the model's. A run with
  * no `talkingNow` is the named path `NO_TALKING_NPC_STATE`: only the
  * ceremony's dialogue is drawn, as before.
@@ -63,11 +66,12 @@
  * unclear): a 4 × 8 cell, so advance 4 and line height 8 (04B_03's ascent +
  * descent at size 8). `PLACEHOLDER_FONT` remains for a stack without it.
  */
-import { cosmeticRand } from './seedlingSkinRenderer.js';
+import { cosmeticRand, viewFit } from './seedlingSkinRenderer.js';
 import { ANIMS, ENEMY_COLOUR, familyOf, freshSprite, hashId, play, rectOp, spriteOp, updateSprite } from './seedlingEnemySkin.js';
 import { ENEMY_ART } from './seedlingEnemyArt.js';
 import { BOSS_TOTEM_DEATH_BLAST } from './bossTotemFight.js';
 import { PLACED_NPC_TALK } from './dialogue.js';
+import { inventoryOps } from './seedlingInventorySkin.js';
 
 export const KEYS = Object.freeze({
     explosion: 'seedling:fx/explosion',
@@ -85,17 +89,20 @@ export const KEYS = Object.freeze({
 export const EFFECT_COVERAGE = Object.freeze({
     drawn: Object.freeze(['Explosion (totem shot, totem death, bomb)', 'SlashHit (press kills: chasers, spinners)', 'Droplet (rain)',
         'BossTotem white-out cover', 'hearts (drawHealth)', 'blackCover (load fade)', 'talk() bars + typed text (pickup ceremonies; the authored SeedlingFont, G4b)',
-        'NPC dialogues + portraits + ALIGN (talkingNow: talkers, the Watcher, the Bob Boss NPC, the lights intro; G4b-dialogue)']),
+        'NPC dialogues + portraits + ALIGN (talkingNow: talkers, the Watcher, the Bob Boss NPC, the lights intro; G4b-dialogue)',
+        "the Owl's intro + its portrait (talkingNow 'owlIntro'; G6)"]),
     modelled: Object.freeze([]),
     remaining: Object.freeze(['Coin (dead code: never spawned)', 'the grenade light + every Light / nightBmp copy (G5)',
         'DustParticle (intro cutscene only)', 'the Wand-kill and LavaBall explosions (no ledger row)',
-        'the FinalBoss owl portrait (no run state)', 'the fire / seed / death covers (no run state)']),
+        'the fire / seed / death covers (no run state)']),
 });
 
 // ── constants, each from the AS3 ────────────────────────────────────────
 
 /** `Main.as:36` `super(160, 160)`: `FP.screen`. */
 const SCREEN = 160;
+/** `Main.as:54` `FP.screen.scale = 3` (`Preloader.as:12` `[SWF(width = "480", height = "480")]`): the original's screen on the page. */
+const ORIGINAL_CANVAS = Object.freeze({ width: SCREEN * 3, height: SCREEN * 3 });
 /** `Explosion.as:26` `_r` by the model's blast source: `BossTotemShot.as:71` 24, the totem's own (its `max(width,height)`), `Bomb.as:62` 24. */
 export const EXPLOSION_R = Object.freeze({ bossShotBlast: 24, bossDeathBlast: BOSS_TOTEM_DEATH_BLAST.visualRadius, bomb: 24 });
 const EXPLOSION_FW = 128;
@@ -131,7 +138,13 @@ export const NPC_TALK_LOOK = Object.freeze({
     center: Object.freeze(['Statue', 'LightBossController']),
 });
 /** `talkingNow.tag` → the AS3 class that speaks (a talker's by `PLACED_NPC_TALK`). */
-const SPEAKER_CLASS = Object.freeze({ watcher: 'Watcher', bobboss: 'BobBossNPC', lightboss: 'LightBossController' });
+const SPEAKER_CLASS = Object.freeze({ watcher: 'Watcher', bobboss: 'BobBossNPC', lightboss: 'LightBossController', finalboss: 'FinalBoss' });
+/**
+ * ⛓ G6 — THE OWL'S LOOK: `FinalBoss.update()` sets `Game.talkingPic = sprOwlPic` (`FinalBoss.as:24,91`: `OwlPic.png`,
+ * a 16 × 16 Spritemap that never plays, so frame 0) and never writes `Game.ALIGN`, which is "LEFT" (`Game.as:512`;
+ * every talker and pickup restores it on its end, `NPC.as:260`, `Pickup.as:110`) — ⚠ a named band, as the speed.
+ */
+const OWL_TALK_LOOK = Object.freeze({ portrait: 'Owl', align: 'LEFT' });
 
 /** The named path for a run that exposes no `talkingNow`: the NPC dialogues are not drawn (the ceremony's still are). */
 export const NO_TALKING_NPC_STATE = 'no talking-NPC state';
@@ -229,11 +242,12 @@ function npcDialogueOf(run) {
     if (!now) return null;
     const cls = SPEAKER_CLASS[now.tag] ?? PLACED_NPC_TALK[now.tag]?.as3 ?? null;
     const who = cls === 'BobBossNPC' ? `BobBoss${now.form ?? 0}` : cls;
+    const owl = cls === 'FinalBoss';
     return {
         text: now.text ?? '', currentCharacter: now.currentCharacter,
         speaker: { source: now.source, tag: now.tag, cls },
-        align: NPC_TALK_LOOK.center.includes(cls) ? 'CENTER' : 'LEFT',
-        portrait: NPC_TALK_LOOK.portraits.includes(cls) ? KEYS.portrait(who) : null,
+        align: owl ? OWL_TALK_LOOK.align : NPC_TALK_LOOK.center.includes(cls) ? 'CENTER' : 'LEFT',
+        portrait: owl ? KEYS.portrait(OWL_TALK_LOOK.portrait) : NPC_TALK_LOOK.portraits.includes(cls) ? KEYS.portrait(who) : null,
     };
 }
 
@@ -393,7 +407,7 @@ export const EFFECT_RULES = Object.freeze({
  * `World.update`) is drawn at its first frame on that tick's render and
  * updates from the next tick, as G3c's shots.
  */
-export function stepEffectSkin(prev, view, tick, { rules = EFFECT_RULES, live = true } = {}) {
+export function stepEffectSkin(prev, view, tick, { rules = EFFECT_RULES, live = true, rain = true } = {}) {
     if (!view) return prev;
     const R = rules === EFFECT_RULES ? rules : { ...EFFECT_RULES, ...rules };
     const sameRun = !!prev && prev.epoch.run === view.epoch.run;
@@ -430,8 +444,10 @@ export function stepEffectSkin(prev, view, tick, { rules = EFFECT_RULES, live = 
     // the rain: the drops alive update (they are prepended — before the player), then this frame's spawn
     // (`frame` counts every frame the renderer has seen in this run, live and held: the rain's cosmetic key)
     const frame = (sameRun ? prev.frame : 0) + (live ? 1 : 0);
-    const droplets = live ? (same ? prev.droplets : []).map(R.dropletStep).filter(Boolean) : [];
-    const spawn = live ? R.rainSpawn(view.rain, cam, view.level, frame) : null;
+    // ⛓ G6 — the effects switch OFF (`rain: false`): no drop lives or spawns; `frame` still counts, so the rain
+    // switched back on spawns as an ON run would from that frame
+    const droplets = live && rain ? (same ? prev.droplets : []).map(R.dropletStep).filter(Boolean) : [];
+    const spawn = live && rain ? R.rainSpawn(view.rain, cam, view.level, frame) : null;
     const drop = spawn ? R.makeDroplet(spawn, view.rain, view.world) : null;
     if (drop) droplets.push(drop);
     // the fade: a build's dead frames (the run spends them; it never ticks them) are owed to the page's hold
@@ -463,16 +479,64 @@ export const primeEffectSkin = (view, opts = {}) => stepEffectSkin(null, view, 0
  * the skin with the next cover value showing, or the same skin when nothing
  * is owed. `holdOwed(skin)` says whether the page should hold.
  */
-export function holdEffectSkin(skin, view, { rules = EFFECT_RULES } = {}) {
+export function holdEffectSkin(skin, view, { rules = EFFECT_RULES, rain = true } = {}) {
     if (!skin?.fadeQueue?.length) return skin;
     const R = rules === EFFECT_RULES ? rules : { ...EFFECT_RULES, ...rules };
     const [cover, ...rest] = skin.fadeQueue;
     const frame = skin.frame + 1;
-    const spawn = view ? R.rainSpawn(view.rain, skin.cam, view.level, frame) : null;
+    const spawn = view && rain ? R.rainSpawn(view.rain, skin.cam, view.level, frame) : null;
     const drop = spawn ? R.makeDroplet(spawn, view.rain, view.world) : null;
-    return { ...skin, frame, fadeQueue: rest, cover, droplets: drop ? [...skin.droplets, drop] : skin.droplets };
+    return { ...skin, frame, fadeQueue: rest, cover, droplets: !rain ? [] : drop ? [...skin.droplets, drop] : skin.droplets };
 }
 export const holdOwed = (skin) => !!skin?.fadeQueue?.length;
+
+/**
+ * ⛓ G7 — THE SKIN FOR A RUN IT HAS NOT SEEN. A fresh run (`fresh`: no tick yet) owes its build's fade; a stack
+ * switched on mid-run owes nothing. ⚖ A REBOOT IN PLACE (`inPlace`: the JS runtime rebuilt its run in place —
+ * `jsRuntimeCore.IN_PLACE_REBOOT_WHY`; since seedling-js-item-live-delivery only the RE2 restore does, an item flag,
+ * a key or a seal part being written into the live run) owes NOTHING NEW: the game builds no new world for either,
+ * so `blackCover` is not reset. What the previous run still owed carries over (a
+ * fade the delivery interrupted plays on). Before G7 the reboot started a second full fade from black.
+ */
+export function adoptRunEffectSkin(prev, view, { fresh = false, inPlace = false } = {}) {
+    // ⛓ ONE FADE PER TRANSITION — a fresh run met while the previous one's fade is still OWED is a `new Game` the
+    // page took on a dead frame it held (`jsRuntimeCore.drainItems`): the host's arrival teleport answering the door
+    // it just crossed lands a frame or two into that door's fade. The game restarts `blackCover` there, on a screen
+    // that is still black; on the JS page the fade already showing PLAYS ON instead (what was owed carries over), so
+    // the crossing shows ONE ramp, as on the wasm page. Before this the teleport waited out the whole hold and then
+    // faded in from black a second time on every crossing.
+    if (prev && (inPlace || (fresh && holdOwed(prev)))) {
+        const s = primeEffectSkin({ ...view, loadSpans: [] });
+        s.seen.loadSpans = view.loadSpans.length;
+        return { ...s, fadeQueue: prev.fadeQueue.slice(), cover: prev.cover };
+    }
+    const s = primeEffectSkin(fresh ? view : { ...view, loadSpans: [] });
+    if (!fresh) s.seen.loadSpans = view.loadSpans.length;
+    return s;
+}
+
+/**
+ * ⛓ G7 — AFTER A TICK: a reboot in place happens INSIDE `tick()` (the item is drained at its top), so the step that
+ * follows meets a new run; carried here first (`adoptRunEffectSkin`, `inPlace`), that step sees the same run and
+ * queues no fade. Any other new run is left to the step (a `new Game`'s fade is queued there, as before G7).
+ * `inPlace` is asked only on a new run, so it may be a function.
+ */
+export function carryThroughReboot(skin, view, { run, inPlace = false } = {}) {
+    if (!skin || !view || skin.epoch.run === run) return skin;
+    return (typeof inPlace === 'function' ? inPlace() : inPlace) ? adoptRunEffectSkin(skin, view, { inPlace: true }) : skin;
+}
+
+/**
+ * ⛓ G7 — ONE SLOT OF THE PAGE'S CLOCK, for the fade: the skin adopts a run it has not seen
+ * (`adoptRunEffectSkin`; `inPlace` is asked only then, so it may be a function), then, when a load's dead frame is
+ * owed, shows it (`holdEffectSkin`) in place of a tick. Returns `{ skin, held }`; `held` = do not tick the run.
+ */
+export function fadeSlot(skin, view, { run, fresh = false, inPlace = false, rain = true, rules = EFFECT_RULES } = {}) {
+    let s = skin;
+    if (s?.epoch.run !== run) s = adoptRunEffectSkin(s, view, { fresh, inPlace: typeof inPlace === 'function' ? inPlace() : inPlace });
+    if (holdOwed(s)) return { skin: holdEffectSkin(s, view, { rain, rules }), held: true };
+    return { skin: s, held: false };
+}
 
 // ── the ops ─────────────────────────────────────────────────────────────
 
@@ -481,9 +545,9 @@ const boxAt = (x, y, w, h) => ({ x: x - w / 2, y: y - h / 2, w, h, right: x + w 
 /**
  * THE WORLD-SPACE OPS at the tick `skin` was stepped to, Y-sorted with the
  * room by `layer`. FlashPunk turns counter-clockwise: an AS3 `angle` is the
- * canvas's `-angle`.
+ * canvas's `-angle`. ⛓ G6: `rain: false` (the effects switch OFF) draws no drop.
  */
-export function effectOps(view, art, { skin } = {}) {
+export function effectOps(view, art, { skin, rain = true } = {}) {
     if (!view || !art || !skin) return [];
     const ops = [];
     const push = (key, frame, at, box, extra) => {
@@ -504,7 +568,7 @@ export function effectOps(view, art, { skin } = {}) {
     }
     // `Droplet.render` (`:92-101`): alpha (y − startY)/(endY − startY), × the player's fall-off once it has updated
     // (its `player` is set in `update`); frame = int(frame); tinted by its colour. `layer = -startY`.
-    for (const d of skin.droplets) {
+    for (const d of rain ? skin.droplets : []) {
         let alpha = (d.y - d.startY) / (d.endY - d.startY);
         if (d.updated) alpha *= Math.max(1 - Math.hypot(d.x - view.player.x, d.y - view.player.y) / DROP.maxDist, 0);
         if (!(alpha > 0)) continue;
@@ -612,9 +676,35 @@ function talkOps(view, art, cam, font, R) {
  * and the black fade (`cover()`). `cam` is the camera rect's top-left in room
  * pixels (⚖ the model's camera in room mode too).
  */
-export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null } = {}) {
-    const ops = screenOpsAt(view, art, { skin, cam, font, rules });
-    return fitTo && cam ? fitOverlayOps(ops, cam, overlayRect(cam, fitTo)) : ops;
+export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null, inventory = null, hudTo = null,
+    canvas = ORIGINAL_CANVAS } = {}) {
+    // ⚖ seedling-js-hud-fixed (user, 2026-11-30): with `hudTo` (the room, in room mode) the hearts are drawn on a
+    // screen whose top right is the CANVAS's top right, not the model camera's: they do not move with the player.
+    const hudCam = hudTo && cam ? { x: hudTo.width - SCREEN, y: 0 } : cam;
+    const parts = screenOpsAt(view, art, { skin, cam, hudCam, font, rules, inventory });
+    if (!parts) return [];
+    if (!fitTo && !hudTo) return [...parts.before, ...parts.hearts, ...parts.after];
+    const camRect = overlayRect(cam, fitTo ?? hudTo);
+    const f = (ops) => (fitTo ? fitOverlayOps(ops, cam, camRect) : ops);
+    // ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D): the original's size at the canvas's corner; flagged so
+    // the renderer draws them in a letterbox margin, outside the view (`paintOps`' cull).
+    const hearts = hudTo ? fitOverlayOps(parts.hearts, hudCam, hudRect(hudTo, canvas)).map((o) => ({ ...o, canvasAnchored: true })) : f(parts.hearts);
+    return [...f(parts.before), ...hearts, ...f(parts.after)];
+}
+
+/**
+ * ⚖ seedling-js-hud-fixed + ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D: "36 px, at the canvas's top-right
+ * corner, exactly as Flash and the follow camera show them"): the rect, in ROOM pixels, that the hearts' 160 × 160
+ * screen is fitted into in room mode — the rect that `paintOps` (`viewFit`, the whole room as the view) puts on the
+ * canvas as a square of min(canvas.width, height) px, flush with the CANVAS's top right. `drawHealth`'s 12 px hearts
+ * (`Game.as:1537-1546`) are then 12 · min / 160 canvas px — 36 on the 480 px canvas, the original's
+ * `FP.screen.scale = 3` — whatever the room's scale. In a letterboxed room the rect reaches into the margin, outside
+ * the room (the ops are `canvasAnchored`, so the renderer does not cull them).
+ */
+export function hudRect(room, canvas = ORIGINAL_CANVAS) {
+    const { scale, offX, offY } = viewFit({ w: room.width, h: room.height }, canvas);
+    const side = Math.min(canvas.width, canvas.height) / scale;
+    return { x: (canvas.width - offX) / scale - side, y: -offY / scale, w: side, h: side };
 }
 
 /**
@@ -651,26 +741,33 @@ export function fitOverlayOps(ops, cam, rect) {
     });
 }
 
-function screenOpsAt(view, art, { skin, cam, font, rules }) {
-    if (!view || !skin || !cam) return [];
+function screenOpsAt(view, art, { skin, cam, hudCam = cam, font, rules, inventory = null }) {
+    if (!view || !skin || !cam) return null;
     const R = rules === EFFECT_RULES ? rules : { ...EFFECT_RULES, ...rules };
     const ops = [...talkOps(view, art, cam, font, R)];
     const full = (colour, alpha) => ({ rect: { x: cam.x, y: cam.y, w: SCREEN, h: SCREEN, right: cam.x + SCREEN, bottom: cam.y + SCREEN }, colour, alpha, layer: 0 });
     if (view.whiteOut) ops.push(full('#ffffff', R.whiteOutAlpha(view.whiteOut)));
+    // ⛓ seedling-js-inventory-menu: `inventory.render()` (`Game.as:1078-1081`), between the cover and the hearts. Absent
+    // (`inventory` null, every caller before this slice), the ops are the ones they were.
+    if (inventory) {
+        ops.push(...inventoryOps(inventory, art, { cam,
+            textOps: (text, x, y, colour) => textOps(text, x, y, font, art, colour, R) }));
+    }
     // `drawHealth` (`Game.as:1537-1546`): heart i at (160 − 12 − (i % 2)·11, int(i / 2)·11), frame int(i > healthc).
     const { hits, hitsMax } = skin.hearts;
     const healthc = hitsMax - hits - 1;
+    const hearts = [];
     for (let i = 0; i < hitsMax; i += 1) {
-        const at = { x: cam.x + SCREEN - HEART.w - (i % HEART.cols) * (HEART.w - 1), y: cam.y + Math.trunc(i / 2) * (HEART.h - 1) };
+        const at = { x: hudCam.x + SCREEN - HEART.w - (i % HEART.cols) * (HEART.w - 1), y: hudCam.y + Math.trunc(i / 2) * (HEART.h - 1) };
         const frame = i > healthc ? 1 : 0;
         const fallback = { rect: { x: at.x, y: at.y, w: HEART.w, h: HEART.h, right: at.x + HEART.w, bottom: at.y + HEART.h },
             colour: frame ? '#402020' : ENEMY_COLOUR, alpha: 1, layer: 0 };
-        ops.push(art?.has(KEYS.heart) ? spriteOp(art, KEYS.heart, frame, at, { layer: 0, fallback }) : fallback);
+        hearts.push(art?.has(KEYS.heart) ? spriteOp(art, KEYS.heart, frame, at, { layer: 0, fallback }) : fallback);
     }
     // A swapped (or booted) world whose dead frames are still owed has not rendered yet: `new Game` sets `blackCover = 1`.
     const cover = skin.fadeQueue?.length && !skin.cover ? 1 : skin.cover;
-    if (cover > 0) ops.push(full('#000000', cover));
-    return ops.filter(Boolean);
+    const after = cover > 0 ? [full('#000000', cover)] : [];
+    return { before: ops.filter(Boolean), hearts: hearts.filter(Boolean), after };
 }
 
 /** One op as a golden line: `formatOp`'s shape plus the overlay fields (an alpha on a rect, a glyph code). */

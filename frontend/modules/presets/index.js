@@ -1,4 +1,4 @@
-import { PresetUI } from './presetUI.js';
+import { PresetUI, labOriginOf, loadLabVersion } from './presetUI.js';
 import eventBus from '../../app/core/eventBus.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
@@ -54,6 +54,10 @@ export function register(registrationApi) {
 
   // Register the panel component, providing the class constructor
   registrationApi.registerPanelComponent('presetsPanel', PresetUI);
+  // ⛓ B7 — the Flash panel's "Play it" (an Edit ▸ close's version) loads through the Lab sets list's own Load
+  registrationApi.registerPublicFunction(moduleInfo.name, 'loadLabVersion', loadLabVersion);
+  // ⛓ F3 — which Lab sets version the loaded rules are (the Flash panel's Edit ▸ continues its lineage)
+  registrationApi.registerPublicFunction(moduleInfo.name, 'labOriginOf', labOriginOf);
 
   // Declare events published by PresetUI on the EventBus
   registrationApi.registerEventBusPublisher('editor:loadJsonData');

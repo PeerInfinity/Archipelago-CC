@@ -19,11 +19,12 @@
 import {
     ResolvedItemConfig, ResolvedStackItemConfig, SizeUnitEnum,
 } from '../../libs/golden-layout/js/esm/golden-layout.js';
+import mobileLayoutManager from '../../app/core/mobileLayoutManager.js';
 
 /** The id of the stack the split creates; the merge looks for it. */
 export const TUTORIAL_STACK_ID = 'tutorial-stack';
-/** The share of the column the tutorial's stack takes, in percent. */
-export const TUTORIAL_STACK_SIZE = 40;
+/** The share of the column the tutorial's stack takes, in percent: HALF (⚖ the maintainer 2026-12-14, slice tutorial-split-roomier; it was 40). */
+export const TUTORIAL_STACK_SIZE = 50;
 
 function layout() {
     return typeof window !== 'undefined' ? window.goldenLayoutInstance ?? null : null;
@@ -31,9 +32,44 @@ function layout() {
 
 /** The layout's component items for `componentType` (and `title`, when given). */
 export function componentItems(componentType, title) {
-    const items = layout()?.getAllContentItems?.() ?? [];
+    const lm = layout();
+    if (!lm) return mobileItems(componentType);
+    const items = lm.getAllContentItems?.() ?? [];
     return items.filter((it) => it.isComponent && it.componentType === componentType
         && (title === undefined || it.title === title));
+}
+
+/**
+ * The MOBILE layout's panel for `componentType`, as an item shaped like the
+ * Golden Layout component items the executor reads (tutorialExecutor.js): the
+ * panel's element as `container.element`, its tab (when the current column
+ * shows one), and a `parentItem` standing in for the stack — its active item
+ * is the panel mobileLayoutManager shows, and activating it is `showPanel`.
+ * Without this every panel lookup is null on the mobile layout, so no step
+ * that opens a panel or presses a control in one can be performed (slice
+ * seedling-tutorial-bot-refresh, 2026-10-25: the Seedling bot tutorial stuck
+ * at the Flash panel's ▶ Start on the phone layout).
+ *
+ * The mobile layout has ONE instance per panel type, so `title` (which tells
+ * several tabs of one type apart on the desktop) is not matched here.
+ */
+function mobileItems(componentType) {
+    if (typeof document === 'undefined' || !document.querySelector('.mobile-layout-container')) return [];
+    const panel = mobileLayoutManager.panels.get(componentType);
+    // A panel with no tab is not there, as on the desktop (frontend-mobile-basics): the executor opens it.
+    if (!panel?.element || panel.open === false) return [];
+    const item = {
+        isComponent: true,
+        componentType,
+        title: panel.title,
+        container: { element: panel.element },
+        tab: panel.tabElement?.isConnected ? { element: panel.tabElement } : null,
+        parentItem: {
+            getActiveComponentItem: () => (mobileLayoutManager.activePanel === componentType ? item : null),
+            setActiveComponentItem: () => mobileLayoutManager.showPanel(componentType),
+        },
+    };
+    return [item];
 }
 
 /** True on the desktop (Golden Layout) layout; the mobile layout has no instance. */

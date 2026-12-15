@@ -31,6 +31,9 @@ import { fileURLToPath } from 'node:url';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { withContactFidelity, CONTACT_FIDELITY } from './contactFidelity.js';
 import { animTicks } from './chasers.js';
 import { SeedlingRng } from './rng.js';
@@ -122,7 +125,7 @@ function modelSamples(tape) {
     const out = [];
     withContactFidelity({ tentacleBeastFight: true }, () => {
         let run = null;
-        const st = createTapeStepper(tape, { levelSource: SRC, onTick: (t, s, h, rn) => { run = rn; } });
+        const st = createTapeStepper(tape, { levelSource: SRC, capabilities: P4G_CAPABILITIES, onTick: (t, s, h, rn) => { run = rn; } });
         let r = st.next();
         while (!r.done) {
             const o = r.value.observation;
@@ -202,9 +205,9 @@ describe('bosskills D3 — the solver (`solid:tentaclebeast` → `tentaclebeast`
     it.each([[true, 'tb-hitless-s2'], [false, 'tb-solve-s2']])('ON (tentacleHitlessFirst %s): the verb opens the mouth with no death, {57,0} is earned, and the walk leaves into L58 — the plan is %s', (hitless, plan) => {
         const staging = stagingFromTape(tapeOf({}));
         withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: hitless }, () => {
-            const run = createRunForStaging(staging, SRC);
+            const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
             const out = solveSegment({ run, goals, name: 'tb-solve-s2', boot: staging.boot,
-                forkRun: () => createRunForStaging(staging, SRC) });
+                forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
             expect(run.level).toBe(58);
             expect(run.earnedClears.map((c) => `${c.level}:${c.tag}`)).toContain('57:0');
             expect(run.playerDeaths.length).toBe(0);
@@ -220,7 +223,7 @@ describe('bosskills D3 — the solver (`solid:tentaclebeast` → `tentaclebeast`
         const staging = stagingFromTape(tapeOf({}));
         let e = null;
         withContactFidelity({ tentacleBeastFight: false }, () => {
-            const run = createRunForStaging(staging, SRC);
+            const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
             try { solveSegment({ run, goals: goals.slice(0, 1), name: 'tb-off', boot: staging.boot }); } catch (x) { e = x; }
         });
         expect(e).toBeInstanceOf(SolverRefusal);
@@ -231,7 +234,7 @@ describe('bosskills D3 — the solver (`solid:tentaclebeast` → `tentaclebeast`
         const staging = stagingFromTape(tapeOf({ split: false }));
         let e = null;
         withContactFidelity({ tentacleBeastFight: true }, () => {
-            const run = createRunForStaging(staging, SRC);
+            const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
             try { solveSegment({ run, goals: goals.slice(0, 1), name: 'tb-nosplit', boot: staging.boot }); } catch (x) { e = x; }
         });
         expect(e).toBeInstanceOf(SolverRefusal);
@@ -264,23 +267,23 @@ describe('bossfork D2 — a cleared L57 holds its mouth at the build (`tentacleM
 
     it('ON, at the build (no advance): the mouth (96,64) → L58 (56,96) stands', () => {
         withContactFidelity({ tentacleBeastFight: true }, () => {
-            expect(mouths(createRunForStaging(stagingOf(revisit), SRC))).toEqual(['96,64->L58@56,96']);
+            expect(mouths(createRunForStaging(stagingOf(revisit), SRC, { capabilities: P4G_CAPABILITIES }))).toEqual(['96,64->L58@56,96']);
         });
     });
 
     // ⛓ planning-10's flip: `tentacleBeastFight` is ON by default, so the OFF arm is named.
     it('OFF, and ON with the beast alive: no mouth at the build', () => {
         withContactFidelity({ tentacleBeastFight: false }, () => {
-            expect(mouths(createRunForStaging(stagingOf(revisit), SRC))).toEqual([]);
+            expect(mouths(createRunForStaging(stagingOf(revisit), SRC, { capabilities: P4G_CAPABILITIES }))).toEqual([]);
         });
         withContactFidelity({ tentacleBeastFight: true }, () => {
-            expect(mouths(createRunForStaging(stagingOf(base), SRC))).toEqual([]);
+            expect(mouths(createRunForStaging(stagingOf(base), SRC, { capabilities: P4G_CAPABILITIES }))).toEqual([]);
         });
     });
 
     it('ON, the revisit walk: into L58 at t162 at (64,104), as the game', () => {
         withContactFidelity({ tentacleBeastFight: true }, () => {
-            const st = createTapeStepper(parseTape(JSON.stringify(revisit)), { levelSource: SRC });
+            const st = createTapeStepper(parseTape(JSON.stringify(revisit)), { levelSource: SRC, capabilities: P4G_CAPABILITIES });
             let first = null;
             let r = st.next();
             while (!r.done) {
@@ -310,7 +313,7 @@ describe('bossfork D1b — a reach-exit at the mouth waits out "dying" (`awaitTe
         const per = Array.from({ length: w.tape.tick_count }, () => new Set());
         for (const i of w.tape.inputs) for (let t = i.from; t < i.to; t += 1) per[t].add(i.key);
         withContactFidelity({ tentacleBeastFight: true }, () => {
-            const run = createRunForStaging(staging, SRC);
+            const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
             for (let t = 0; t < 789; t += 1) run.advance(per[t]);
             const f = run.entities('tentacleBeastFight');
             expect([f.beast.anim, f.mouth, f.report]).toEqual(['dying', null, { tag: 0 }]);
@@ -350,9 +353,9 @@ describe('fidelity HITLESS — the Tentacled Beast\'s fork prefers a variant tha
     const solveAt = (seed, on) => withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: on }, () => {
         const staging = stagingFromTape(parseTape(JSON.stringify({ ...w.tape, rng: { ...w.tape.rng, seed }, inputs: [],
             tick_count: 0 })));
-        const run = createRunForStaging(staging, SRC);
+        const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
         const out = solveSegment({ run, goals, name: `hitless-s${seed}`, boot: staging.boot,
-            forkRun: () => createRunForStaging(staging, SRC) });
+            forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
         const rec = out.records.find((r) => r.verb === 'tentaclebeast');
         return { run, out, rec, hits: (run.ledger('playerHits') ?? []).map((h) => `${h.t}:${h.source}`) };
     });
@@ -403,9 +406,9 @@ describe('fidelity HITLESS — the Tentacled Beast\'s fork prefers a variant tha
         const on = withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: true }, () => {
             const staging = stagingFromTape(parseTape(JSON.stringify({ ...d.tape, rng: { ...d.tape.rng, seed: 35 },
                 inputs: [], tick_count: 0 })));
-            const run = createRunForStaging(staging, SRC);
+            const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
             const out = solveSegment({ run, goals, name: 'hitless-door-s35', boot: staging.boot,
-                forkRun: () => createRunForStaging(staging, SRC) });
+                forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
             return { run, out, rec: out.records.find((r) => r.verb === 'tentaclebeast') };
         });
         expect(on.rec.choice).toEqual({ rule: 'fewest-hits', variant: 3, hits: 1, tried: 5, hitless: 0 });
@@ -441,9 +444,9 @@ describe('fidelity HITLESS D2 — the hitless solves, witnessed on the game at 0
     };
     const replanOf = (tape) => withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: true }, () => {
         const staging = stagingFromTape(parseTape(JSON.stringify({ ...tape, inputs: [], tick_count: 0 })));
-        const run = createRunForStaging(staging, SRC);
+        const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
         const out = solveSegment({ run, goals, name: tape.name, boot: staging.boot,
-            forkRun: () => createRunForStaging(staging, SRC) });
+            forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
         return { out, run, rec: out.records.find((r) => r.verb === 'tentaclebeast') };
     });
     const expected = {

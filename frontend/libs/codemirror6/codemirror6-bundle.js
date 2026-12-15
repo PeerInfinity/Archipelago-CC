@@ -18905,6 +18905,9 @@ function clearTouchedFolds(folded, from, to = from) {
     filter: (a, b) => a >= to || b <= from
   });
 }
+function foldedRanges(state) {
+  return state.field(foldState, false) || RangeSet.empty;
+}
 function findFold(state, from, to) {
   var _a2;
   let found = null;
@@ -24092,8 +24095,10 @@ export {
   dropCursor,
   foldAll,
   foldCode,
+  foldEffect,
   foldGutter,
   foldKeymap,
+  foldedRanges,
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSelectionMatches,

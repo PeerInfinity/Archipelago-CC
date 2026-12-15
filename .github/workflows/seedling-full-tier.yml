@@ -58,7 +58,7 @@ on:
         default: 10
       page:
         description: >-
-          The wasm build to drive (SEEDLING_PAGE), e.g. seedling_bot_ap_p4g for the
+          The wasm build to drive (SEEDLING_PAGE), e.g. seedling_bot_ap_p4h for the
           candidate. Empty = the differential's own default (the lab's build).
         type: string
         default: ''
@@ -183,8 +183,7 @@ jobs:
     needs: plan
     # ⛓ RULE 3 — skipped when the plan found a green run with the same key.
     if: needs.plan.outputs.reuse == ''
-    # Pinned, not ubuntu-latest: Playwright refuses chromium on ubuntu-26.04 (2026-10-22). Un-pin once Playwright supports 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
     strategy:
       # ⛓ every shard reports; one red shard must not cancel the others' evidence.
@@ -228,7 +227,7 @@ jobs:
           echo "MEASURED-CACHE: cache-hit=${{ steps.pwcache.outputs.cache-hit }}"
 
       # ⛓ The page comes from the repo root on :8000 — the differential's
-      # default SEEDLING_PORT. It reads no --host= flag.
+      # default (`--host=`, else SEEDLING_PORT, else :8000); this step passes neither.
       - name: 'Run shard ${{ matrix.shard }}/${{ inputs.shards }} (--tier=${{ inputs.tier }})'
         id: tier
         env:
@@ -291,8 +290,7 @@ jobs:
     # ⛓ ALWAYS, so a failed or missing shard is NAMED here rather than the run
     # ending with a skipped merge that says nothing.
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.reuse == ''
-    # Pinned, not ubuntu-latest: Playwright refuses chromium on ubuntu-26.04 (2026-10-22). Un-pin once Playwright supports 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # ⛓ Derived like a shard's: a merge that must replay a failed shard's tapes
     # is bounded by one shard's price.
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}

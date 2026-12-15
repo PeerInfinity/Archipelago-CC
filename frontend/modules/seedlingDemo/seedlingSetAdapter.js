@@ -79,6 +79,7 @@
  * come to disagree.
  */
 
+import { saveRefusal } from './entityLinks.js';
 import {
     canonicalJson, createEditSession, foldEdits, group,
 } from '../procgenCore/editCore.js';
@@ -1542,7 +1543,7 @@ export function setRecord(set, overlay = emptyOverlay()) {
  *
  * @returns {{set, overlay, apMapping, report}}
  */
-const stampedSetOf = (record) => stampLevelSetIdentity({
+export const stampedSetOf = (record) => stampLevelSetIdentity({
     ...record.set,
     schema_version: LEVEL_SET_SCHEMA_VERSION,
     provenance: { ...(record.set.provenance ?? {}) },
@@ -1624,7 +1625,13 @@ export function rulesJsonOf(session, deps, { compileRegionAtlas, gameName = 'See
     const record = session.record();
     const derived = deriveAtlasOf(record, deps);
     const mapDoc = { levels: roomsOfSet(record.set, deps.parseOel) };
-    const { rules, report } = compileRegionAtlas(derived.atlas, { mapDoc, gameName });
+    /**
+     * ⛓ S3 — `levelSet` is the STAMPED set the download would write (`stampedSetOf`, the one spelling), so a
+     * compile that names the set (the lab's, `watchSetIdentity.js`) names the id the bundle's `level-set` member
+     * carries. The plain `compileRegionAtlas` reads no such option.
+     */
+    const { rules, report } = compileRegionAtlas(derived.atlas,
+        { mapDoc, gameName, levelSet: stampedSetOf(record) });
     return { rules, report, atlas: derived.atlas, stats: derived.stats, dropped: derived.dropped };
 }
 
@@ -1682,6 +1689,9 @@ export function setSessionRoomSource(session) {
  * @param {number} room         the room index the room session was opened on
  */
 export function closeRoomSession(setSession, roomSession, room) {
+    // ⛓ E2 — a set holding a room the game's loader dies on is not a set anyone can play.
+    const unloadable = saveRefusal(roomSession.record(), { schema: null });
+    if (unloadable) fail(`seedlingSetAdapter: room ${room} — ${unloadable}`);
     const result = setSession.apply({ op: 'replace-room', room, record: roomSession.record() });
     if (!result.ok) {
         fail(`seedlingSetAdapter: closing room ${room} into the set session was REFUSED — `

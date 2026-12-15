@@ -1,6 +1,6 @@
 /**
- * mazeRoom UI panel — generator controls + canvas renderer + keyboard
- * play for the walls-only maze. The engine (mazeRoomEngine.js) is
+ * mazeRoom UI panel — canvas renderer + keyboard play for the maze
+ * room. The engine (mazeRoomEngine.js) is
  * headless; this file is the thin DOM wrapper over it.
  */
 
@@ -9,7 +9,6 @@ import {
     createState,
     getItem,
     detectStepEvents,
-    generateMaze,
     extractPathsAndObstacles,
     isExit,
     hasItemActions,
@@ -33,7 +32,6 @@ import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES } from './mazeRoomEditor.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
-import { BIOMES, DEFAULT_BIOME_ID } from './mazeRoomBiomeLibrary.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
@@ -45,6 +43,7 @@ import {
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { findPath, stepsToActions, planItemActions, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -80,8 +79,28 @@ import {
 // size and the palette left this file so `mazeRoom/lab.html` can draw the
 // same worlds with the same pixels. `_drawWorld` is now an adapter that
 // builds `drawWorld`'s `view` out of this panel's own state.
-import { TILE_PX, drawWorld } from './mazeRoomRender.js';
-import { resolveMazeArrival } from './mazeArrival.js';
+import { TILE_PX, drawWorld, livePulsers } from './mazeRoomRender.js';
+import {
+    SEEDLING_CELL_PX, bakeSeedlingLayer, loadSeedlingArt, seedlingLayerKey, seedlingSkinFor, spritePainter,
+} from './mazeSeedlingSkin.js';
+import { createTinter } from '../seedlingDemo/seedlingSkinRenderer.js';
+import { seedlingSprites } from './mazeSeedlingSprites.js';
+import { landingPlayerDraw, offGridDoorBoxes } from './mazeOffGridDisplay.js';
+import { levelRecordFor } from '../seedlingDemo/seedlingLevelBake.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
+import {
+    mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
+} from '../flashPanel/mapDocumentPath.js';
+import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
+import { loadMazeTileArt } from './mazeTileArt.js';
+import settingsManager from '../../app/core/settingsManager.js';
+import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { placedTileKindDrift, placedTileKindRefusals } from './mazeTileKinds.js';
+import { drawMazeThings, mazeThingLines, thingAt } from './mazeThingOverlay.js';
+import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
+import {
+    RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentWorldSettingsOf, effectiveContentStack,
+} from '../procgenPipeline/worldContent.js';
 /**
  * ⛓ DEDUP M6 — the ONE pixel→tile conversion, DOM-free and unit-tested. The
  * lab page's canvas has used it since editor v3; the panel divided by the
@@ -126,20 +145,84 @@ function checkedLocationsFromSnapshot(snapshot) {
     return new Set();
 }
 
-const LS_KEY = 'mazeRoom_params';
-// Display / view settings stored separately from generation params,
-// so existing saved params don't need a shape migration. Currently
-// just the fog-of-war toggle.
-const LS_VIEW_KEY = 'mazeRoom_view';
+/**
+ * ⛓ maze-panel-s3-remove-generator — the panel's retired Generator section kept
+ * its params (Save Params) under this key. Nothing reads it now; the panel's
+ * load removes it, as S1's load dropped `genControlsVisible`.
+ */
+const RETIRED_PARAMS_KEY = 'mazeRoom_params';
 
-const DEFAULT_PARAMS = {
-    seed: 1,
-    width: 16,
-    height: 12,
-    maxIterations: 2000,
-    stallLimit: 200,
-    biomeId: DEFAULT_BIOME_ID,
-};
+/**
+ * sdc-maze-cover-input: the refusal every game-input path gives while this slot's rules are pending (the notice's
+ * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
+ */
+export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
+/**
+ * ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's VIEW setting.
+ * 'js' (the default) is the maze's own canvas and engine; 'nes' plays the loaded world as an NES ROM
+ * (`nesMaze/nesMazeView.js`) in place of the canvas. Read at each region load, so a switch takes effect at the
+ * next load with no panel restart. A world the NES feature check refuses falls back to 'js' with a notice naming
+ * the room and the feature (`MAZE_NES_FALLBACK_CLASS`).
+ */
+export const MAZE_VIEW_SETTING = 'moduleSettings.mazeRoom.view';
+export const MAZE_VIEWS = Object.freeze(['js', 'nes']);
+export const MAZE_NES_FALLBACK_CLASS = 'maze-room-nes-fallback';
+/** The one-line fallback notice for a refused NES build (`NesRomRefusal`, whose `missing` names room + feature). */
+export function nesFallbackNotice(refusal) {
+    const missing = Array.isArray(refusal?.missing) ? refusal.missing : [];
+    if (!missing.length) return `NES view unavailable (${refusal?.message ?? 'the ROM did not build'}); showing the JS view.`;
+    const first = missing[0];
+    const rooms = new Set(missing.map((m) => `${m.room}/${m.feature}`)).size;
+    return `NES view unavailable: room ${first.room} uses ${first.feature}`
+        + `${rooms > 1 ? ` (and ${rooms - 1} more room/feature pair${rooms > 2 ? 's' : ''})` : ''}; showing the JS view.`;
+}
+/**
+ * ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 f8763ea4 Q2 "Next load + notice", dba091b1 Q1): the panel's
+ * "Runtime" chooser writes MAZE_VIEW_SETTING, and a change still takes effect at the NEXT region load. Meanwhile
+ * one line says what will happen. `setting` = the setting's value now (however it changed: the chooser, the Settings
+ * panel, a tutorial), `showing` = the view on screen ('nes' while the NES view is up, else 'js'). null when they
+ * agree, while a region load is switching (`syncing`), and when the setting says nes but the last NES build was
+ * refused (`fallback`: the fallback notice already says why the JS view shows).
+ */
+export const MAZE_VIEW_PENDING_CLASS = 'maze-room-view-pending';
+export const MAZE_VIEW_LABELS = Object.freeze({ js: 'JS', nes: 'NES' });
+export function mazeViewNotice({ setting, showing, syncing = false, fallback = false }) {
+    const want = setting === 'nes' ? 'nes' : 'js';
+    if (syncing || want === showing) return null;
+    if (want === 'nes' && fallback) return null;
+    return want === 'nes' ? 'NES view starts at the next region' : 'NES view ends at the next region';
+}
+// Display / view settings: the view row's toggles, Edit mode and the
+// sections' folds.
+const LS_VIEW_KEY = 'mazeRoom_view';
+/** The Playback Bot's module id and component type: what the "Whole world: Playback Bot ▸" link opens. */
+export const PLAYBACK_BOT_MODULE = 'playbackBot';
+export const PLAYBACK_BOT_COMPONENT = 'playbackBotPanel';
+
+/**
+ * ⛓ maze-panel-s1-relayout — the panel's folding sections, in order, and
+ * whether each is OPEN when the user has never touched it. An id missing
+ * here is folded by default. The user's own choice persists in
+ * `mazeRoom_view`: `collapsedSections` (folded) and `expandedSections`
+ * (opened); an id in neither is at its default.
+ */
+export const MAZE_SECTION_DEFAULT_OPEN = Object.freeze({
+    // ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 dba091b1 Q2/Q3): "Runtime" in both views, folded; in the NES
+    // view "NES ROM" open and "Keys" folded.
+    runtime: false,
+    nesRom: true,
+    nesKeys: false,
+    mana: true,
+    actionQueue: true,
+    play: false,
+    edit: false,
+    rules: false,
+});
+/** ⛓ S6b: the NES view's sections under its screen, in order (the JS view's are `_renderNow`'s). */
+export const MAZE_NES_SECTIONS = Object.freeze(['nesRom', 'nesKeys', 'runtime']);
+/** ⚖ open question B (S1): the maze's markers over the Seedling art. */
+const SEEDLING_MARKER_ALPHA = 0.8;
+
 
 
 
@@ -159,8 +242,13 @@ export class MazeRoomUI {
          * existed with nothing calling it; the container's own 'show' does now.
          */
         this.container?.on?.('show', () => this.onPanelShow());
-        this.params = { ...DEFAULT_PARAMS };
         this.world = null;
+        // Rules readout (_renderRules): computed only while a block is open.
+        this._rulesReadout = null;
+        this._openRulesBlocks = new Set();
+        // _batchRenders: renders asked for inside one keypress fold into one.
+        this._renderBatchDepth = 0;
+        this._renderPending = false;
         /**
          * ⛓ T4 (finding 3) — where the current visit came in, as TWO facts.
          * `arrivedFromExitId` is the saved-queue STORE's key: the recording's
@@ -172,17 +260,28 @@ export class MazeRoomUI {
          */
         this.arrivedFromExitId = null;
         this.arrivalDoorId = null;
+        /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
+         *  sub-region's entrance); the hazard teleport's target and, in a shared world, Reset Player's. */
+        this.arrivalSpawn = null;
         this.state = null;
-        this.stats = null;
-        this.isGenerating = false;
         this.message = '';
 
         // Inventory truth in playback mode (after a maze:loadRegion).
-        // null means we're in the standalone "Generate" dev flow and
+        // null means no playback inventory (a world set directly, as the
+        // retired Generator did and a bare test panel does) and
         // the panel should fall back to state.inventory — which step()
         // continues to maintain in that mode (see mazeRoomEngine.js
         // step's inventoryOverride contract).
         this.externalInventory = null;
+        // ⛓ nes-maze-rom S5: the NES view while the `view` setting is 'nes' (null = the JS view), and the
+        // fallback notice when the NES build was refused.
+        this._nesView = null;
+        this._nesNotice = null;
+        this._viewSync = null;
+        // ⛓ S6b: the view setting's value now (the chooser and the pending notice read it); kept by
+        // `_subscribeToViewSetting`, re-read at each syncView.
+        this._viewSetting = 'js';
+        this._unsubViewSetting = null;
         // Per-location pickup truth in playback mode. Tracks which
         // AP-canonical location names have been checked, so the
         // renderer can hide the item sprite for THIS tile when it's
@@ -192,7 +291,7 @@ export class MazeRoomUI {
         // disappear after the first pickup.)
         this.externalCheckedLocations = null;
         // AP-canonical region name for the currently-loaded region.
-        // Set in playback mode; null in Generate dev flow. Used as
+        // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
         this.currentRegionId = null;
         this._unsubSnapshot = null;
@@ -236,6 +335,7 @@ export class MazeRoomUI {
         // for the saved-queue store. Refreshed on
         // stateManager:rawJsonDataLoaded.
         this._cachedRulesData = null;
+        this._cachedRulesPlayer = null;
         this._unsubRulesLoaded = null;
 
         // Phase 6: substrate-handled completion. Non-null while the
@@ -333,6 +433,26 @@ export class MazeRoomUI {
         // earlier this session). Session-only — not persisted across
         // page reloads in v1; the toggle itself IS persisted.
         this.fogEnabled = false; // overridden by _loadFromLocalStorage
+        // ⛓ SEEDLING ART (maze-seedling-art-1, ⚖ 2026-10-28): on by default for a
+        // Seedling-atlas world (derived from the data, `seedlingSkinFor`); the
+        // "Seedling art" checkbox turns it off. Persisted in LS_VIEW_KEY.
+        this.seedlingArtEnabled = true;
+        // The art + map load: null (not asked), {status:'loading'|'ready'|'failed', …}.
+        this._seedlingArt = null;
+        // world object → its baked room (kept while `seedlingLayerKey` is
+        // unchanged); the stats the in-app row reads.
+        this._seedlingLayers = new WeakMap();
+        // world object → its tiles before its FIRST edit (maze-seedling-art-2):
+        // the art cannot show an edited wall, so the bake paints those cells.
+        this._seedlingBaseTiles = new WeakMap();
+        // ⛓ CONTENT SETS R2b — the maze's tiles from the world's content stack: null (not asked), or
+        // {status:'loading'|'ready'|'failed', key (the stack, joined), tileArt, keyed, failed, error}.
+        this._tileArt = null;
+        // The pack io the load uses: null = the browser's (`browserPackIo` + `browserDecoder`); the in-app row
+        // sets a fixture (`setTileArtSourceForTests`).
+        this._tileArtIo = null;
+        this._tileArtContentOverride = null;
+        this._seedlingLayerStats = { builds: 0, hits: 0 };
         this.seenTilesByRegion = new Map(); // regionId -> Set<posKey>
         // Direct-explore button state: set true while a user-initiated
         // explore is walking, false otherwise. Mutually exclusive with
@@ -342,14 +462,13 @@ export class MazeRoomUI {
         // sticks (`_reportBotWalk`).
         this._botWalkTarget = null;
 
-        // Phase 8 panel cleanup. genControlsVisible hides the
-        // generation-only sections (Parameters, Generate / Reset
-        // Player, Stats, Editor, Playback log, Rules) so the panel
-        // can act as a playback-only view during loop-mode play.
-        // collapsedSections holds the IDs of sections the user has
-        // collapsed. Both persisted via LS_VIEW_KEY.
-        this.genControlsVisible = true; // overridden by _loadFromLocalStorage
+        // Section folds (maze-panel-s1-relayout). collapsedSections: ids the
+        // user folded; expandedSections: ids the user opened. An id in
+        // neither is at MAZE_SECTION_DEFAULT_OPEN. Both persisted via
+        // LS_VIEW_KEY. (The old "Show generator controls" toggle,
+        // genControlsVisible, is gone: folding does its job.)
         this.collapsedSections = new Set();
+        this.expandedSections = new Set();
 
         // Guard DOM creation so the panel constructs cleanly in
         // headless test environments (vitest runs under 'node').
@@ -372,6 +491,9 @@ export class MazeRoomUI {
             this.rootElement.className = 'maze-room-panel';
             this.rootElement.tabIndex = 0;
             this.rootElement.addEventListener('keydown', (e) => this._handleKeydown(e));
+            // ⛓ S5: the NES view's pad needs releases too; the JS engine has no keyup.
+            this.rootElement.addEventListener('keyup', (e) => { if (this._nesView) this._nesView.handleKey(e, false); });
+            this.rootElement.addEventListener('blur', () => this._nesView?.releaseKeys());
             this.outerWrapper.appendChild(this.rootElement);
 
             this._inactiveOverlay = new SubstrateInactiveOverlay({
@@ -401,17 +523,20 @@ export class MazeRoomUI {
         this._subscribeToLoopsQueue();
         this._subscribeToActiveSubstrate();
         this._subscribeToRulesData();
+        this._subscribeToRulesPending();
+        this._subscribeToViewSetting();
 
         // If a maze:loadRegion event was published before this panel
         // mounted, the index.js handler buffered the payload. Pick it
         // up here so the panel comes up showing the loaded region
-        // instead of the empty "click Generate" hint.
+        // instead of the empty "Load a world" hint.
         const pending = consumePendingLoadRegion();
         if (pending) {
             this._adoptLoadedRegion(pending, { skipRender: true });
         }
 
         this.render();
+        if (pending) this.syncView();
     }
 
     _subscribeToSnapshotUpdates() {
@@ -421,7 +546,7 @@ export class MazeRoomUI {
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
             // Only the playback flow cares about the snapshot's inventory;
-            // the Generate dev flow keeps using state.inventory directly.
+            // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
             this.externalInventory = inventoryFromSnapshot(data?.snapshot);
             this.externalCheckedLocations = checkedLocationsFromSnapshot(data?.snapshot);
@@ -557,6 +682,41 @@ export class MazeRoomUI {
     }
 
     /**
+     * "Whole world: Playback Bot ▸" — bring the Playback Bot forward, reopening
+     * it if its tab is closed (⚖ Robert 2026-12-04, "Reopen it").
+     *
+     * Open tab: `ui:activatePanel` only, as before (the panel manager focuses it).
+     * Closed tab or disabled module, desktop (a Golden Layout instance exists):
+     * `moduleManagerApi.enableModule('playbackBot')` first — Quick Launch's call
+     * (quickLaunchUI.js `activate`) — which recreates the panel in its column or
+     * loads the module, then the same `ui:activatePanel` to focus it.
+     * Mobile (no Golden Layout): `ui:activatePanel` only, as Quick Launch does
+     * there; the mobile layout manager shows the tab it built at boot.
+     *
+     * The manager is reached through `window.moduleManagerApi` (the object
+     * Quick Launch's `getModuleManager()` returns, set by app/initialization), so
+     * this adds no import edge — and works with Quick Launch itself disabled.
+     */
+    async _activatePlaybackBotPanel() {
+        const layout = typeof window !== 'undefined' ? window.goldenLayoutInstance : null;
+        const manager = typeof window !== 'undefined' ? window.moduleManagerApi : null;
+        if (layout && typeof manager?.enableModule === 'function') {
+            const open = (layout.getAllContentItems?.() ?? [])
+                .some((item) => item.isComponent && item.container?.componentType === PLAYBACK_BOT_COMPONENT);
+            if (!open) {
+                try {
+                    await manager.enableModule(PLAYBACK_BOT_MODULE);
+                } catch (err) {
+                    console.warn('[mazeRoom] reopening the Playback Bot failed:', err);
+                }
+            }
+        }
+        if (eventBus?.publish) {
+            eventBus.publish('ui:activatePanel', { panelId: PLAYBACK_BOT_COMPONENT }, 'mazeRoom');
+        }
+    }
+
+    /**
      * Compute and apply overlay state from the cached active-substrate
      * and loop-mode values. Idempotent.
      */
@@ -598,15 +758,158 @@ export class MazeRoomUI {
     }
 
     /**
+     * ⛓ CONTENT SETS GEN-2 — **A NEW DOCUMENT WITHOUT THE PANEL'S ROOM UNBINDS THAT ROOM.** In playback the panel (and
+     * its playthrough visualizer) stay bound to the region `_adoptLoadedRegion` gave them until another region is
+     * adopted. A document that has no sidecar for that region (a plain preset: Adventure) adopts none, so the old
+     * room stayed bound, and the Playback Bot — whose controller for a non-procgen preset is the maze's whenever the
+     * panel is mounted — walked the NEW world's targets on the OLD room: tiles resolved by name in it, its `reset`
+     * (the visualizer's `freshStart()`) re-armed its playthrough and `instant` played it, publishing
+     * `system:locationCheck` for the old room's locations into the new world. Measured: `playback-bot-tile-kinds-demo`
+     * (top-down over Adventure: its rooms carry Adventure's region and location names) then `playback-bot-walk-order`
+     * (plain Adventure) — Chalice Home checked behind the bot's back, its own last check never sent, and every walk
+     * order STUCK. Unbinding returns the panel to its state before any region was adopted (no world, no region: what
+     * walk-order meets on main), where a walk the maze cannot take falls to the bot's direct play. A document that
+     * still has the region (a reload of the same world, the APWorld editor's regenerate) keeps it, and a standalone
+     * world (no region) is never touched.
+     */
+    _unbindStaleRegion(rulesJson, player) {
+        const region = this.currentRegionId ?? this._visualizer?.regionId ?? null;
+        if (!region) return;
+        if (rulesJson?.preset_sidecars?.[String(player ?? '1')]?.[region]) return;
+        this._visualizer?.stop();
+        this._visualizer?.setWorld(null, null);
+        this.world = null;
+        this.state = null;
+        this.currentRegionId = null;
+        this.arrivalDoorId = null;
+        this.arrivalSpawn = null;
+        this.externalInventory = null;
+        this.externalCheckedLocations = null;
+        this.message = '';
+    }
+
+    /**
      * Cache the raw rules.json content so the savedQueueStore can key
      * its buckets by a stable content-hash. Subscribes to
      * stateManager:rawJsonDataLoaded so the cache stays in sync when
      * a new rules file is loaded mid-session.
      */
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the maze canvas is covered (visibility: it keeps its
+     * box) under the rules-pending notice, placed over the panel (the outer wrapper is positioned); cleared, it shows
+     * again. The canvas is REBUILT on every render, so `_renderNow` re-applies it to the new one: the cover follows the
+     * live canvas, and a clear restores every canvas it ever covered. The inactive-substrate overlay (display on the
+     * root) is a separate switch and is left alone.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'mazeRoom');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'mazeRoom');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        if (getSlotRulesPending()) this._haltInputDrivers();
+        else this._forgetRulesPendingRefusal();
+        const host = this.outerWrapper;
+        if (!host) return;
+        if (getSlotRulesPending()) {
+            const canvas = this.rootElement?.querySelector?.('.maze-room-canvas') ?? null;
+            showRulesPendingNotice(host, { cover: [canvas], overlay: true });
+        } else {
+            clearRulesPendingNotice(host);
+        }
+    }
+
+    /**
+     * sdc-maze-cover-input: while this slot's rules are pending the covered maze takes NO game input — no key, no
+     * on-screen control, no bot or loops walk — so the hidden maze cannot be walked and nothing is picked up (and held
+     * as a game check). Read LIVE at every entry point (the flag is module state), so a panel mounted mid-wait is
+     * blocked too, and the first input after the clear works with no reload. `_executeQueueAction` is the backstop.
+     */
+    _inputBlockedByRulesPending() {
+        return getSlotRulesPending() != null;
+    }
+
+    /**
+     * The visualizer's walking commands (`play` / `step` / `instant`), shared by the panel's Playback bar and the
+     * Playback Bot's controller: refused while this slot's rules are pending.
+     */
+    _visualizerWalk(cmd, ...args) {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return undefined; }
+        return this._visualizer?.[cmd]?.(...args);
+    }
+
+    /** Say why an input did nothing: under the queue's icon row, and on the message line. */
+    _refuseForRulesPending() {
+        const changed = this._queueRefusal !== RULES_PENDING_REFUSAL || this.message !== RULES_PENDING_REFUSAL;
+        this._queueRefusal = RULES_PENDING_REFUSAL;
+        this.message = RULES_PENDING_REFUSAL;
+        if (changed) this.render?.();
+    }
+
+    /** At the clear: the refusal text goes (only ours). Nothing resumes — the next input starts afresh. */
+    _forgetRulesPendingRefusal() {
+        if (this._queueRefusal === RULES_PENDING_REFUSAL) this._queueRefusal = null;
+        if (this.message === RULES_PENDING_REFUSAL) this.message = '';
+    }
+
+    /**
+     * At SET (and idempotently on each render while pending): stop whatever was moving the player when the wait
+     * began, so a walk started a tick earlier does not go on stepping and picking up under the cover. A replay
+     * driver stops; a direct Explore ends; the visualizer's clock stops; a loops-driven walk answers
+     * `completed: false` (the loop queue stops at that action — it is not advanced); a Playback Bot walk is
+     * reported failed, by name. Nothing auto-resumes after the clear: the rules that load may be another world's.
+     */
+    _haltInputDrivers() {
+        let halted = false;
+        if (this._replayDriver) {
+            this._stopReplay();
+            halted = true;
+        }
+        if (this._directExploreActive) {
+            this._directExploreActive = false;
+            halted = true;
+        }
+        const v = this._visualizer;
+        if (typeof v?.isRunning === 'function' && v.isRunning()) {
+            v.stop();
+            halted = true;
+        }
+        if (this._loopsDrivenAction) {
+            this._clearPendingEntries();
+            this._clearLoopsDrivenTracking();
+            this._publishLoopsCompleted(false);
+            halted = true;
+        }
+        if (this._botWalkTarget) {
+            const target = this._botWalkTarget;
+            this._botWalkTarget = null;
+            eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, {
+                substrate: 'maze', target, reason: RULES_PENDING_REFUSAL,
+            }, 'mazeRoom');
+            halted = true;
+        }
+        if (halted) {
+            this._queueRefusal = RULES_PENDING_REFUSAL;
+            this.message = RULES_PENDING_REFUSAL;
+        }
+    }
+
     _subscribeToRulesData() {
         if (!eventBus?.subscribe) return;
         const handler = (payload) => {
             this._cachedRulesData = payload?.rawJsonData ?? null;
+            // ⛓ SEEDLING ART: the slot whose `region_atlas` the art reads. The
+            // in-app runner publishes this event WITHOUT going through
+            // stateManager's own cache (`getLastRawJsonData` would still answer
+            // the boot rules), so the panel keeps its own copy.
+            this._cachedRulesPlayer = playerOfRawPayload(payload);
+            if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
+            this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
         };
         eventBus.subscribe('stateManager:rawJsonDataLoaded', handler, 'mazeRoom');
         this._unsubRulesLoaded =
@@ -835,6 +1138,13 @@ export class MazeRoomUI {
         // Only the panel currently showing the action's region handles
         // it. Other instances ignore.
         if (action.sourceRegion !== this.currentRegionId) return;
+        // sdc-maze-cover-input: no walk under the cover. `completed: false` stops the loop queue AT this action (not
+        // advanced; loopState._handleSubstrateActionCompleted), the same answer as an unresolvable target below.
+        if (this._inputBlockedByRulesPending()) {
+            this._refuseForRulesPending();
+            this._publishLoopsCompleted(false);
+            return;
+        }
 
         const target = this._resolveLoopsActionTarget(action);
         if (!target) {
@@ -876,6 +1186,17 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
             this._loopsDrivenAction = null;
             return;
+        }
+        // ⛓ cloudberry P4c: the visualizer plans with its OWN item set, which only
+        // in-region pickups fill. Seed it from the latest snapshot, as walkTo does
+        // (below), or a gate on an item received ELSEWHERE — a Cloudberry level's
+        // Clouds gating this maze's exit — reads as locked, the plan is `stuck`,
+        // and the queue stops with completed:false (a silent loop-mode stall).
+        const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
+        if (snap) {
+            this.externalInventory = inventoryFromSnapshot(snap);
+            this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
+            visualizer.setInventory?.(this.externalInventory);
         }
         // Populate the maze queue with the planned action sequence
         // so the user sees the substrate's expansion of this loops
@@ -1406,12 +1727,10 @@ export class MazeRoomUI {
 
     /**
      * Key used to store the seen-tile set for the currently-loaded
-     * world. Falls back to a sentinel string in dev/Generate mode
+     * world. Falls back to a sentinel string when no region is loaded
      * (where there's no procgen region context — currentRegionId is
      * null) so fog of war and the Explore button work uniformly
-     * across both flows. The Generate handler clears the sentinel
-     * entry before running so seen-sets from a prior Generate don't
-     * leak into a new one.
+     * across both flows.
      */
     _seenSetKey() {
         return this.currentRegionId ?? '__local__';
@@ -1517,8 +1836,8 @@ export class MazeRoomUI {
         return this.state?.inventory ?? new Set();
     }
 
-    // Per-location pickup tracking for playback mode. The Generate
-    // dev flow doesn't use locationName at all (state.inventory keys
+    // Per-location pickup tracking for playback mode. A world set
+    // without playback doesn't use locationName at all (state.inventory keys
     // by item id), so the local-collected check there continues to
     // use _currentInventory.has(itemId).
     _currentCheckedLocations() {
@@ -1559,12 +1878,130 @@ export class MazeRoomUI {
     }
 
     /**
+     * ⛓ S6b: follow MAZE_VIEW_SETTING however it changes (the Runtime chooser, the Settings panel, a tutorial's
+     * setSetting / restoreSettings, a session override cleared): the chooser shows it and the pending notice
+     * compares it with the view on screen. It never switches the view: that is the next region load's (syncView).
+     */
+    _subscribeToViewSetting() {
+        if (!eventBus?.subscribe) return;
+        const handler = (data) => {
+            if (data?.key !== MAZE_VIEW_SETTING && data?.key !== '*') return;
+            this._refreshViewSetting();
+        };
+        eventBus.subscribe('settings:changed', handler, 'mazeRoom');
+        this._unsubViewSetting = () => eventBus.unsubscribe?.('settings:changed', handler, 'mazeRoom');
+        this._refreshViewSetting();
+    }
+
+    /** Re-read the effective view setting; re-render when it moved. Resolves when done (the in-app rows await it). */
+    async _refreshViewSetting() {
+        let v = 'js';
+        try { v = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+        v = v === 'nes' ? 'nes' : 'js';
+        if (this._destroyed || v === this._viewSetting) return;
+        this._viewSetting = v;
+        this.render();
+    }
+
+    /** The pending notice for what is on screen now (mazeViewNotice). */
+    _viewPendingNotice() {
+        return mazeViewNotice({
+            setting: this._viewSetting,
+            showing: this._nesView ? 'nes' : 'js',
+            syncing: !!this._viewSync,
+            fallback: !!this._nesNotice,
+        });
+    }
+
+    /**
+     * ⛓ S6b: the "Runtime" section's content: a JS / NES select bound to MAZE_VIEW_SETTING (saved, like the Settings
+     * panel's entry; the Seedling panel's Runtime row is the look). Picking one writes the setting and nothing else.
+     */
+    _renderRuntimeChooser() {
+        const row = document.createElement('label');
+        row.className = 'maze-room-runtime';
+        const name = document.createElement('span');
+        name.textContent = 'Runtime';
+        const select = document.createElement('select');
+        select.className = 'maze-room-runtime-select';
+        for (const v of MAZE_VIEWS) {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = MAZE_VIEW_LABELS[v];
+            select.appendChild(opt);
+        }
+        select.value = this._viewSetting;
+        select.addEventListener('change', () => this._chooseView(select.value));
+        row.appendChild(name);
+        row.appendChild(select);
+        return row;
+    }
+
+    /** Write the chosen view (saved). A persistent write clears a session override of the same value without an
+     *  event, so the effective value is re-read here too. */
+    async _chooseView(view) {
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view === 'nes' ? 'nes' : 'js'); } catch { /* keep */ }
+        await this._refreshViewSetting();
+    }
+
+    /**
      * Apply a region payload published via maze:loadRegion. Called by
      * the module-level handler when this panel is already mounted, and
      * (via constructor) on initial mount with any buffered payload.
      */
     applyLoadedRegion(payload) {
         this._adoptLoadedRegion(payload);
+        this.syncView();
+    }
+
+    /**
+     * ⛓ S5: apply the `view` setting at a region load. 'nes': open the NES view (once; a region load the ROM's own
+     * exit caused keeps it) and build the loaded world's ROM if it has none; a refused build closes it again and
+     * leaves the fallback notice. 'js': close the NES view if open. Renders only when the view changed.
+     * Returns a promise (the in-app rows await it); concurrent calls share one run.
+     */
+    syncView() {
+        if (this._viewSync) return this._viewSync;
+        this._viewSync = (async () => {
+            let want = 'js';
+            try { want = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+            this._viewSetting = want === 'nes' ? 'nes' : 'js';
+            if (want !== 'nes') {
+                if (this._nesView || this._nesNotice) {
+                    this._closeNesView();
+                    this._nesNotice = null;
+                    this.render();
+                }
+                return;
+            }
+            if (!this._nesView) {
+                // loaded on first use: the JS view (and every node importer of this file) never pulls the emulator in
+                const { NesMazeView } = await import('../nesMaze/nesMazeView.js');
+                if (this._nesView || this._destroyed) return;
+                this._nesView = new NesMazeView({ getDispatcher: () => this.apis?.dispatcher ?? null, ownKeys: false });
+                this._nesNotice = null;
+                this.render();
+            }
+            const v = this._nesView;
+            if (v.session || v.building) return;
+            const session = await v.buildRom();
+            if (!session && v.lastRefusal && this._nesView === v) {
+                this._nesNotice = nesFallbackNotice(v.lastRefusal);
+                this._closeNesView();
+                this.render();
+            }
+        })().finally(() => {
+            this._viewSync = null;
+            // ⛓ S6b: the pending notice is hidden while a load switches; show what holds now.
+            if (!this._destroyed && this._viewPendingNotice()) this.render();
+        });
+        return this._viewSync;
+    }
+
+    _closeNesView() {
+        if (!this._nesView) return;
+        this._nesView.destroy();
+        this._nesView = null;
     }
 
     _adoptLoadedRegion(payload, { skipRender = false } = {}) {
@@ -1623,28 +2060,30 @@ export class MazeRoomUI {
         // the clear it gates is idempotent, so the only thing a dropped
         // memo can cost is a redundant no-op.
         this._lastConsumableResetCount = null;
+        // An ordinary entry may hand back the same world object, changed.
+        this._invalidateRulesReadout();
         this.world = payload.world;
         this.state = createState(this.world);
+        this._thingReading = null;
         // ⛓ T2b F1 — `exit_id`, else the exit leading back to
         // `arrivedFrom.source_region` (a world with no reverse links, e.g. a
         // return from a placed Seedling room), else the entrance.
-        const arrival = resolveMazeArrival(this.world, payload.arrivedFrom);
+        // ⛓ tile-arrival-fix: first the game's own landing (`arrival_tile`), and in a
+        // shared world the exit back the ENTERED sub-region owns (hence `region`).
+        const { arrival, spawnAt } = mazeSpawn(this.world, payload.arrivedFrom, payload?.region_id ?? null);
         this.arrivedFromExitId = payload?.arrivedFrom?.exit_id ?? null;
         this.arrivalDoorId = arrival?.exitId ?? null;
-        let spawnAt = null;
         // ⛓ A fresh entry into a shared level world with no arrival exit lands
         // on the ENTERED region's own entrance (the world's `entrance` is its
-        // carrier's).
-        const ownEntrance = arrival ? null
-            : this.world?.sharedWorld?.entrances?.[payload?.region_id] ?? null;
-        if (arrival) {
-            spawnAt = { x: arrival.x, y: arrival.y };
-            this.state.player_pos = spawnAt;
-        } else if (ownEntrance) {
-            spawnAt = { x: ownEntrance.x, y: ownEntrance.y };
-            this.state.player_pos = spawnAt;
-        }
-        this.stats = null;
+        // carrier's) — `mazeSpawn`'s second arm.
+        if (spawnAt) this.state.player_pos = { ...spawnAt };
+        this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
+        // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
+        //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
+        //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
+        this._landingDraw = arrival?.by === 'arrival_tile' && spawnAt
+            ? { state: this.state, cell: { ...spawnAt } }
+            : null;
         this.message = payload.region_id
             ? `Loaded region: ${payload.region_id}`
             : 'Loaded region';
@@ -1705,6 +2144,9 @@ export class MazeRoomUI {
 
     getRootElement() { return this.outerWrapper ?? this.rootElement; }
     destroy() {
+        this._destroyed = true;
+        this._closeNesView();
+        if (this._unsubViewSetting) { this._unsubViewSetting(); this._unsubViewSetting = null; }
         if (this._unsubSnapshot) { this._unsubSnapshot(); this._unsubSnapshot = null; }
         if (this._unsubPlaybackSnapshot) { this._unsubPlaybackSnapshot(); this._unsubPlaybackSnapshot = null; }
         if (this._unsubDiscoveryMode) { this._unsubDiscoveryMode(); this._unsubDiscoveryMode = null; }
@@ -1716,6 +2158,9 @@ export class MazeRoomUI {
         if (this._unsubLoopsBegan) { this._unsubLoopsBegan(); this._unsubLoopsBegan = null; }
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubRulesLoaded) { this._unsubRulesLoaded(); this._unsubRulesLoaded = null; }
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        // A torn-down mount leaves nothing covered behind it.
+        if (this.outerWrapper) clearRulesPendingNotice(this.outerWrapper);
         if (this._playbackBar) { this._playbackBar.destroy(); this._playbackBar = null; }
         if (this._visualizer) { this._visualizer.stop(); this._visualizer = null; }
         this._stopReplay();
@@ -1737,6 +2182,10 @@ export class MazeRoomUI {
             this._focusTimer = null;
             const el = this.rootElement;
             if (!el) return;
+            // Already focused (keyboard play): nothing to do, and the probe
+            // below forces a synchronous page layout — measured ~80 ms of a
+            // region-crossing keypress in the Seedling playthrough.
+            if (typeof document !== 'undefined' && document.activeElement === el) return;
             const shown = typeof el.getClientRects !== 'function' || el.getClientRects().length > 0;
             if (shown) { el.focus?.(); return; }
             if (i + 1 < delays.length) {
@@ -1748,85 +2197,131 @@ export class MazeRoomUI {
     onPanelResize() {}
 
     render() {
-        if (!this.rootElement) return;
-        this.rootElement.innerHTML = '';
-        // Top toolbar: "Show generator controls" toggle. Always visible
-        // so the user can re-enable the generator sections after
-        // hiding them. Renders before any conditionally-hidden section.
-        this.rootElement.appendChild(this._renderTopToolbar());
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'parameters', 'Generator', this._renderParams(),
-            ));
-            this.rootElement.appendChild(this._renderActions());
-        }
-        this.rootElement.appendChild(this._renderCollapsibleSection(
-            'playback', 'Playback controls', this._renderPlaybackBar(),
-        ));
-        // Maze action queue lives directly under Playback controls.
-        // Always rendered (not gated on genControlsVisible) since
-        // it's part of normal play, not a generator dev tool.
-        this.rootElement.appendChild(this._renderCollapsibleSection(
-            'actionQueue', 'Action queue', this._renderActionQueue(),
-        ));
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderStats());
-        }
-        const manaEl = this._renderManaDisplay();
-        if (manaEl) {
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'mana', 'Mana', manaEl,
-            ));
-        }
-        this.rootElement.appendChild(this._renderMaze());
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderPlaybackLogSection());
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'editor', 'Edit mode', this._renderEditor(),
-            ));
-            this.rootElement.appendChild(this._renderRules());
-        }
+        // Inside _batchRenders (one keypress) only the LAST render matters:
+        // a press that crosses regions asked for four, each a full rebuild.
+        if (this._renderBatchDepth > 0) { this._renderPending = true; return; }
+        this._renderNow();
     }
 
     /**
-     * Top toolbar with the "Show generator controls" checkbox.
-     * Always rendered (regardless of genControlsVisible) so the user
-     * can flip the toggle back on. Persists to LS_VIEW_KEY via
-     * _saveViewSettings.
+     * Run `fn`, folding every render() it asks for into ONE at its end,
+     * still synchronously (so the DOM is current when the caller returns).
      */
-    _renderTopToolbar() {
-        const bar = document.createElement('div');
-        bar.className = 'maze-room-top-toolbar';
+    _batchRenders(fn) {
+        this._renderBatchDepth = (this._renderBatchDepth ?? 0) + 1;
+        try {
+            return fn();
+        } finally {
+            this._renderBatchDepth -= 1;
+            if (this._renderBatchDepth === 0 && this._renderPending) {
+                this._renderPending = false;
+                this._renderNow();
+            }
+        }
+    }
 
-        const label = document.createElement('label');
-        label.className = 'maze-room-top-toolbar-toggle';
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.checked = !!this.genControlsVisible;
-        input.addEventListener('change', () => {
-            this.genControlsVisible = input.checked;
-            this._saveViewSettings();
-            this.render();
-        });
-        label.appendChild(input);
-        label.appendChild(document.createTextNode(' Show generator controls'));
-        bar.appendChild(label);
-        return bar;
+    _renderNow() {
+        if (!this.rootElement) return;
+        this.rootElement.innerHTML = '';
+        const pending = this._viewPendingNotice();
+        const pendingEl = () => {
+            const el = document.createElement('div');
+            el.className = MAZE_VIEW_PENDING_CLASS;
+            el.textContent = pending;
+            return el;
+        };
+        // ⛓ S5: the NES view replaces the map and the JS engine's controls (one view at a time).
+        // ⛓ S6b (⚖ the maintainer 2026-12-14 f8763ea4, dba091b1 Q2): the NES screen first; under it the pending notice
+        // and the sections MAZE_NES_SECTIONS: "NES ROM" (the bar, status and message lines), "Keys", "Runtime".
+        if (this._nesView) {
+            const v = this._nesView;
+            this.rootElement.appendChild(v.rootElement);
+            if (pending) this.rootElement.appendChild(pendingEl());
+            const content = {
+                nesRom: ['NES ROM', v.controlsElement],
+                nesKeys: ['Keys', v.keysElement],
+                runtime: ['Runtime', () => this._renderRuntimeChooser()],
+            };
+            for (const id of MAZE_NES_SECTIONS) {
+                this.rootElement.appendChild(this._renderCollapsibleSection(id, content[id][0], content[id][1]));
+            }
+            return;
+        }
+        if (this._nesNotice) {
+            const notice = document.createElement('div');
+            notice.className = MAZE_NES_FALLBACK_CLASS;
+            notice.textContent = this._nesNotice;
+            this.rootElement.appendChild(notice);
+        }
+        // ⛓ maze-panel-s1-relayout — the map first, never folded; under it
+        // the view row, the status line, the thing reading and Mana; then
+        // the folding sections. A folded section's content is NOT built
+        // (its builder runs only when open): render() runs on every
+        // keypress, so the default view builds only what it shows.
+        this.rootElement.appendChild(this._renderMaze());
+        this.rootElement.appendChild(this._renderViewToggles());
+        this.rootElement.appendChild(this._renderStatusLine());
+        // ⛓ S6b (⚖ dba091b1 Q3): the pending notice, then "Runtime", the first section, right under the status line.
+        if (pending) this.rootElement.appendChild(pendingEl());
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'runtime', 'Runtime', () => this._renderRuntimeChooser(),
+        ));
+        const thingEl = this._renderThingReading();
+        if (thingEl) this.rootElement.appendChild(thingEl);
+        const manaEl = this._renderManaDisplay();
+        if (manaEl) {
+            this.rootElement.appendChild(this._renderCollapsibleSection('mana', 'Mana', manaEl));
+        }
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'actionQueue', 'Action queue', () => this._renderActionQueue(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'play', 'Play this room', () => this._renderPlaySection(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'edit', this.editMode ? 'Edit this room (editing)' : 'Edit this room', () => this._renderEditSection(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'rules', 'Rules as data', () => this._renderRules(),
+        ));
+        // The canvas above is a new element: the pending cover follows it.
+        this._applyRulesPending();
+    }
+
+    /** Is section `sectionId` folded? The user's choice, else its default. */
+    _isSectionCollapsed(sectionId) {
+        if (this.collapsedSections.has(sectionId)) return true;
+        if (this.expandedSections.has(sectionId)) return false;
+        return MAZE_SECTION_DEFAULT_OPEN[sectionId] !== true;
+    }
+
+    /** Fold or open `sectionId`, remembering it (as an explicit choice). */
+    _toggleSection(sectionId) {
+        if (this._isSectionCollapsed(sectionId)) {
+            this.collapsedSections.delete(sectionId);
+            this.expandedSections.add(sectionId);
+        } else {
+            this.expandedSections.delete(sectionId);
+            this.collapsedSections.add(sectionId);
+        }
+        this._saveViewSettings();
+        this.render();
     }
 
     /**
      * Wrap content in an accordion-style section with a clickable
-     * header that toggles between expanded and collapsed. Per-section
-     * collapse state lives in this.collapsedSections (a Set of IDs)
-     * and persists via _saveViewSettings.
+     * header that toggles between expanded and collapsed. Whether it is
+     * folded is `_isSectionCollapsed` (the user's choice, else
+     * MAZE_SECTION_DEFAULT_OPEN), persisted via _saveViewSettings.
      *
-     * @param {string} sectionId - Stable ID for persistence (e.g. 'parameters').
+     * @param {string} sectionId - Stable ID for persistence (e.g. 'generator').
      * @param {string} titleText - Header label.
-     * @param {HTMLElement} contentEl - The section's content node.
+     * @param {HTMLElement|(() => HTMLElement)} content - The section's content
+     *   node, or a builder called ONLY when the section is open.
      * @returns {HTMLElement} The wrapper.
      */
-    _renderCollapsibleSection(sectionId, titleText, contentEl) {
-        const isCollapsed = this.collapsedSections.has(sectionId);
+    _renderCollapsibleSection(sectionId, titleText, content) {
+        const isCollapsed = this._isSectionCollapsed(sectionId);
         const wrap = document.createElement('div');
         wrap.className = `maze-room-collapsible ${isCollapsed ? 'is-collapsed' : 'is-expanded'}`;
         wrap.dataset.sectionId = sectionId;
@@ -1841,23 +2336,149 @@ export class MazeRoomUI {
         title.textContent = titleText;
         header.appendChild(indicator);
         header.appendChild(title);
-        header.addEventListener('click', () => {
-            if (this.collapsedSections.has(sectionId)) {
-                this.collapsedSections.delete(sectionId);
-            } else {
-                this.collapsedSections.add(sectionId);
-            }
-            this._saveViewSettings();
-            this.render();
-        });
+        header.addEventListener('click', () => this._toggleSection(sectionId));
         wrap.appendChild(header);
 
-        if (!isCollapsed && contentEl) {
-            const body = document.createElement('div');
-            body.className = 'maze-room-collapsible-body';
-            body.appendChild(contentEl);
-            wrap.appendChild(body);
+        if (!isCollapsed) {
+            const contentEl = typeof content === 'function' ? content() : content;
+            if (contentEl) {
+                const body = document.createElement('div');
+                body.className = 'maze-room-collapsible-body';
+                body.appendChild(contentEl);
+                wrap.appendChild(body);
+            }
         }
+        return wrap;
+    }
+
+    /**
+     * The status line under the map: the panel's message ("Loaded region:
+     * …"), the item-action buttons with the facing, and the inventory.
+     * Always shown (not folded).
+     */
+    _renderStatusLine() {
+        const line = document.createElement('div');
+        line.className = 'maze-room-status';
+        if (this.message) {
+            const msg = document.createElement('span');
+            msg.className = 'maze-room-message';
+            msg.textContent = this.message;
+            line.appendChild(msg);
+        }
+        // Read-only while the loops queue drives the walk (as the queue).
+        const itemRow = this._renderItemActionButtons(!!this._loopsDrivenAction);
+        if (itemRow) line.appendChild(itemRow);
+        const inv = this._renderInventory();
+        if (inv) line.appendChild(inv);
+        return line;
+    }
+
+    /** "inventory: …" for the current inventory, or null when empty. */
+    _renderInventory() {
+        const currentInv = this._currentInventory();
+        if (!this.state || currentInv.size === 0) return null;
+        const inv = document.createElement('span');
+        inv.className = 'maze-room-inventory';
+        const itemNames = [...currentInv.keys()].map((id) => {
+            const item = (this.world?.itemLib ?? DEFAULT_ITEMS)[id];
+            return item?.name ?? id;
+        });
+        inv.textContent = `inventory: ${itemNames.join(', ')}`;
+        return inv;
+    }
+
+    /**
+     * "Play this room": Explore, the room-only walker bar, its step log,
+     * and a link to the Playback Bot (whole world).
+     */
+    _renderPlaySection() {
+        const wrap = document.createElement('div');
+        wrap.className = 'maze-room-play';
+
+        const row = document.createElement('div');
+        row.className = 'maze-room-play-row';
+        // Direct Explore button — sidesteps the loops queue and the
+        // substrate-handled-completion protocol so the explore mechanic
+        // itself can be tested in isolation. Clicking kicks off the
+        // same _resolveExploreTarget + walkToTile chain the queue would
+        // drive, but completion just clears the local flag instead of
+        // publishing loops:substrateActionCompleted. Disabled when no
+        // world is loaded or when an explore is already running.
+        const exploreBtn = document.createElement('button');
+        exploreBtn.className = 'maze-room-explore-btn';
+        exploreBtn.type = 'button';
+        exploreBtn.textContent = 'Explore';
+        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction;
+        exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
+        row.appendChild(exploreBtn);
+
+        // ⛓ maze-panel-s3-remove-generator — Reset Player moved here from
+        // the retired Generator section, unchanged: it restarts THIS room.
+        if (this.world) {
+            const resetPlayerBtn = document.createElement('button');
+            resetPlayerBtn.className = 'maze-room-btn maze-room-reset-player-btn';
+            resetPlayerBtn.type = 'button';
+            resetPlayerBtn.textContent = 'Reset Player';
+            resetPlayerBtn.title = 'Start this visit to the room again, from its entrance';
+            resetPlayerBtn.addEventListener('click', () => this._onResetPlayerClick());
+            row.appendChild(resetPlayerBtn);
+        }
+
+        const botLink = document.createElement('button');
+        botLink.className = 'maze-room-bot-link';
+        botLink.type = 'button';
+        botLink.textContent = 'Whole world: Playback Bot ▸';
+        botLink.title = 'Open the Playback Bot, which plays the whole world from region to region';
+        botLink.addEventListener('click', () => { void this._activatePlaybackBotPanel(); });
+        row.appendChild(botLink);
+        wrap.appendChild(row);
+
+        wrap.appendChild(this._renderPlaybackBar());
+        wrap.appendChild(this._renderPlaybackLogSection());
+        return wrap;
+    }
+
+    /**
+     * Reset Player: a fresh `createState` of the room on screen — the player
+     * at `world.entrance`, and the visit's pushed blocks, struck obstacles and
+     * latched buttons back as the room starts. Refused while the rules are pending.
+     */
+    _onResetPlayerClick() {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
+        this.state = createState(this.world);
+        // ⛓ tile-arrival-fix: in a SHARED level world, back to the part of the level the player is in (this visit's
+        // arrival when the current sub-region owns it, else that sub-region's entrance) — not the carrier's entrance.
+        // A plain world keeps `world.entrance`.
+        const cell = sharedWorldResetCell(this.world, this.currentRegionId, this.arrivalSpawn);
+        if (cell) this.state.player_pos = { x: cell.x, y: cell.y };
+        this.message = '';
+        this.render();
+        this.rootElement.focus();
+    }
+
+    /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
+    _renderEditSection() {
+        const wrap = document.createElement('div');
+        wrap.className = 'maze-room-edit';
+        const editLabel = document.createElement('label');
+        editLabel.className = 'maze-room-view-toggle';
+        const editInput = document.createElement('input');
+        editInput.type = 'checkbox';
+        editInput.checked = this.editMode;
+        editInput.addEventListener('change', () => {
+            this.editMode = editInput.checked;
+            this._saveViewSettings();
+            if (this.editMode && this.world) {
+                // Auto-run the verifier on entering edit mode so the
+                // initial state is visible without requiring an edit.
+                this._runVerifier();
+            }
+            this.render();
+        });
+        editLabel.appendChild(editInput);
+        editLabel.appendChild(document.createTextNode(' Edit mode'));
+        wrap.appendChild(editLabel);
+        wrap.appendChild(this._renderEditor());
         return wrap;
     }
 
@@ -1906,6 +2527,17 @@ export class MazeRoomUI {
     _handleWalkToCommand(target) {
         if (!this._visualizer) return;
         if (!target || typeof target !== 'object') return;
+        if (this._inputBlockedByRulesPending()) {
+            // sdc-maze-cover-input: refused LATE (the controller contract's `playback:walkFailed`), not by `false`:
+            // a `false` from a plain region sends the bot to play the region itself (`_directAct`). Published after
+            // this call returns, so the bot's own post-dispatch status does not overwrite the named error.
+            this._refuseForRulesPending();
+            const refused = { ...target };
+            Promise.resolve().then(() => eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, {
+                substrate: 'maze', target: refused, reason: RULES_PENDING_REFUSAL,
+            }, 'mazeRoom'));
+            return true;
+        }
         const world = this.world;
         if (!world) {
             console.warn('[mazeRoom] walkTo received before world loaded; ignoring');
@@ -1969,10 +2601,11 @@ export class MazeRoomUI {
     getPlaybackController() {
         if (!this._playbackController) {
             this._playbackController = {
-                play:    (rateHz) => this._visualizer?.play(rateHz),
+                // sdc-maze-cover-input: the clock commands move the player, so they do nothing while pending.
+                play:    (rateHz) => this._visualizerWalk('play', rateHz),
                 stop:    () => this._visualizer?.stop(),
-                step:    () => this._visualizer?.step(),
-                instant: () => this._visualizer?.instant(),
+                step:    () => this._visualizerWalk('step'),
+                instant: () => this._visualizerWalk('instant'),
                 reset:   () => this._visualizer?.freshStart(),
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
@@ -2023,6 +2656,8 @@ export class MazeRoomUI {
         const hasActions = Array.isArray(actions) && actions.length > 0;
         // Nothing to replay AND no exit to cross — genuinely a no-op.
         if (!hasActions && !departureExitId) return false;
+        // sdc-maze-cover-input: "not started" — the loops block stays PARKED (the R-b shape), with the reason shown.
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return false; }
         // ⛓ R-b: the RECORDING (loops passes the whole envelope) is asked before
         // anything is queued. A caller that passes only actions — a pre-R-b
         // recording, or a test — is unaffected: absent fields answer `null`.
@@ -2185,6 +2820,7 @@ export class MazeRoomUI {
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
     _onVisualizerRegionCross(crossing) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         this.currentRegionId = crossing.targetRegion;
         const fromLoop = this._loopsDrivenAction != null;
         this.apis?.dispatcher?.publish?.('user:regionMove', {
@@ -2196,6 +2832,7 @@ export class MazeRoomUI {
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         if (!exit?.targetRegion) return;
@@ -2244,6 +2881,7 @@ export class MazeRoomUI {
      * benign no-op.
      */
     _onVisualizerLocationCheck(locationName, itemId, regionId) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         if (!locationName) return;
@@ -2430,6 +3068,9 @@ export class MazeRoomUI {
             const oldPos = this.state.player_pos;
             newPos = { ...vState.player_pos };
             stepHappened = !!oldPos && (oldPos.x !== newPos.x || oldPos.y !== newPos.y);
+            // ⛓ tile-offgrid-display: the visualizer moves the player IN this state object, so a step ends the landing
+            //   draw here (the sprite snaps to the cell), not by the state's identity.
+            if (stepHappened) this._landingDraw = null;
             /**
              * ⛓⛓⛓ D5 — **THE TURN IS COPIED BESIDE THE POSITION**, in the one
              * statement, because they are one fact about one tick. Before this
@@ -2453,6 +3094,8 @@ export class MazeRoomUI {
                 // the broken set without moving — same one-fact-per-tick copy.
                 ...(vState.facing !== undefined ? { facing: vState.facing } : {}),
                 ...(Array.isArray(vState.broken) ? { broken: vState.broken.slice() } : {}),
+                // ⛓ LATCHING BUTTONS: the visit's latched presses, the same copy (session tile-mechanisms-m4-latch).
+                ...(Array.isArray(vState.latched) ? { latched: vState.latched.slice() } : {}),
             });
         }
         // Tick detection: the visualizer's turn counter strictly
@@ -2671,9 +3314,11 @@ export class MazeRoomUI {
             this._playbackBar = new PlaybackControlBar({
                 label: 'Playback',
                 actions: {
-                    instant: () => this._visualizer?.instant(),
-                    step:    () => this._visualizer?.step(),
-                    play:    (rateHz) => this._visualizer?.play(rateHz),
+                    // sdc-maze-cover-input: the bar's walk buttons are refused while pending (the visualizer walks
+                    // the region and picks things up).
+                    instant: () => this._visualizerWalk('instant'),
+                    step:    () => this._visualizerWalk('step'),
+                    play:    (rateHz) => this._visualizerWalk('play', rateHz),
                     stop:    () => this._visualizer?.stop(),
                     reset:   () => this._visualizer?.reset(),
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
@@ -2801,8 +3446,7 @@ export class MazeRoomUI {
             controls.appendChild(stopBtn);
         }
         wrap.appendChild(controls);
-        const itemRow = this._renderItemActionButtons(readOnly);
-        if (itemRow) wrap.appendChild(itemRow);
+        // The item-action buttons live on the status line (_renderStatusLine).
 
         // Replay buttons for each saved best-queue matching the current
         // (region, arrivedFromExitId). Hidden when nothing's saved or
@@ -3002,191 +3646,6 @@ export class MazeRoomUI {
         return wrap;
     }
 
-    // --- Parameter UI ---
-
-    _renderParams() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-params';
-        // Title is supplied by the collapsible wrapper ("Generator")
-        // in render(); no inline section-title here.
-
-        const grid = document.createElement('div');
-        grid.className = 'maze-room-grid';
-
-        // Biome dropdown — feeds config.biome.id on the next generate.
-        const biomeRow = document.createElement('div');
-        biomeRow.className = 'maze-room-field';
-        const biomeLabel = document.createElement('label');
-        biomeLabel.textContent = 'Biome';
-        biomeLabel.htmlFor = 'maze-room-biome';
-        const biomeSelect = document.createElement('select');
-        biomeSelect.id = 'maze-room-biome';
-        for (const [id, entry] of Object.entries(BIOMES)) {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = entry.name;
-            opt.title = entry.description;
-            if (id === (this.params.biomeId ?? DEFAULT_BIOME_ID)) {
-                opt.selected = true;
-            }
-            biomeSelect.appendChild(opt);
-        }
-        biomeSelect.addEventListener('change', () => {
-            this.params.biomeId = biomeSelect.value;
-        });
-        biomeRow.appendChild(biomeLabel);
-        biomeRow.appendChild(biomeSelect);
-        grid.appendChild(biomeRow);
-
-        const fields = [
-            { key: 'seed',             label: 'Seed',              min: 0 },
-            { key: 'width',            label: 'Width',             min: 2,   max: 80 },
-            { key: 'height',           label: 'Height',            min: 2,   max: 80 },
-            { key: 'maxIterations',    label: 'Max iterations',    min: 1,   max: 100000 },
-            { key: 'stallLimit',       label: 'Stall limit',       min: 1,   max: 10000 },
-        ];
-
-        for (const f of fields) {
-            const row = document.createElement('div');
-            row.className = 'maze-room-field';
-
-            const label = document.createElement('label');
-            label.textContent = f.label;
-            label.htmlFor = `maze-room-${f.key}`;
-
-            const input = document.createElement('input');
-            input.type = 'number';
-            input.id = `maze-room-${f.key}`;
-            const currentValue = this.params[f.key];
-            input.value = currentValue == null ? '' : currentValue;
-            if (f.min !== undefined) input.min = f.min;
-            if (f.max !== undefined) input.max = f.max;
-            if (f.placeholder) input.placeholder = f.placeholder;
-            input.addEventListener('change', () => {
-                if (input.value === '' && f.nullable) {
-                    this.params[f.key] = null;
-                    return;
-                }
-                const v = parseInt(input.value, 10);
-                if (Number.isFinite(v)) this.params[f.key] = v;
-            });
-
-            row.appendChild(label);
-            row.appendChild(input);
-            grid.appendChild(row);
-        }
-
-        section.appendChild(grid);
-
-        const btnRow = document.createElement('div');
-        btnRow.className = 'maze-room-btn-row';
-
-        const saveBtn = document.createElement('button');
-        saveBtn.className = 'maze-room-btn';
-        saveBtn.textContent = 'Save Params';
-        saveBtn.addEventListener('click', () => this._saveToLocalStorage());
-
-        const loadBtn = document.createElement('button');
-        loadBtn.className = 'maze-room-btn';
-        loadBtn.textContent = 'Load Params';
-        loadBtn.addEventListener('click', () => {
-            this._loadFromLocalStorage();
-            this.render();
-        });
-
-        const resetBtn = document.createElement('button');
-        resetBtn.className = 'maze-room-btn';
-        resetBtn.textContent = 'Reset Defaults';
-        resetBtn.addEventListener('click', () => {
-            this.params = { ...DEFAULT_PARAMS };
-            this.render();
-        });
-
-        btnRow.appendChild(saveBtn);
-        btnRow.appendChild(loadBtn);
-        btnRow.appendChild(resetBtn);
-        section.appendChild(btnRow);
-
-        return section;
-    }
-
-    // --- Actions ---
-
-    _renderActions() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-actions';
-
-        const genBtn = document.createElement('button');
-        genBtn.className = 'maze-room-btn maze-room-btn-primary';
-        genBtn.textContent = this.isGenerating ? 'Generating…' : 'Generate';
-        genBtn.disabled = this.isGenerating;
-        genBtn.addEventListener('click', () => this._runGeneration());
-        section.appendChild(genBtn);
-
-        if (this.world) {
-            const resetPlayerBtn = document.createElement('button');
-            resetPlayerBtn.className = 'maze-room-btn';
-            resetPlayerBtn.textContent = 'Reset Player';
-            resetPlayerBtn.addEventListener('click', () => {
-                this.state = createState(this.world);
-                this.message = '';
-                this.render();
-                this.rootElement.focus();
-            });
-            section.appendChild(resetPlayerBtn);
-        }
-
-        if (this.message) {
-            const msg = document.createElement('span');
-            msg.className = 'maze-room-message';
-            msg.textContent = this.message;
-            section.appendChild(msg);
-        }
-
-        return section;
-    }
-
-    // --- Stats ---
-
-    _renderStats() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-stats';
-        if (!this.stats) return section;
-
-        const parts = [];
-        if (this.stats.biome) parts.push(`biome ${this.stats.biome}`);
-        if (this.stats.usedFallback) parts.push('fallback');
-        parts.push(
-            `iter ${this.stats.iterations}`,
-            `accepted ${this.stats.accepted}`,
-            `rej ${this.stats.rejected}`,
-            `path ${this.stats.shortestPath ?? '—'}`,
-        );
-        if (this.stats.gateKeyPlaced) {
-            parts.push('gate+key');
-        } else if (this.stats.gateKeyReason && this.stats.gateKeyReason !== 'disabled') {
-            parts.push(`no-gate (${this.stats.gateKeyReason})`);
-        }
-        parts.push(this.stats.stalled ? 'stalled' : 'complete');
-
-        const line = document.createElement('div');
-        line.textContent = parts.join(' · ');
-        section.appendChild(line);
-
-        const currentInv = this._currentInventory();
-        if (this.state && currentInv.size > 0) {
-            const inv = document.createElement('div');
-            inv.className = 'maze-room-inventory';
-            const itemNames = [...currentInv.keys()].map((id) => {
-                const item = (this.world?.itemLib ?? DEFAULT_ITEMS)[id];
-                return item?.name ?? id;
-            });
-            inv.textContent = `inventory: ${itemNames.join(', ')}`;
-            section.appendChild(inv);
-        }
-        return section;
-    }
-
     // --- Rules (paths-and-obstacles) ---
 
     _renderRules() {
@@ -3197,23 +3656,52 @@ export class MazeRoomUI {
             return container;
         }
 
-        const extracted = extractPathsAndObstacles(this.world);
-        const compiled = compileRegion(extracted, {
-            obstacleLib: this.world.obstacleLib ?? DEFAULT_OBSTACLES,
-        });
-
+        // ⛓ maze-keypress-latency — the readout is computed only while a
+        // block is OPEN, once per world (see _rulesReadoutData). It used to
+        // run the whole extraction + compile on every render, i.e. every
+        // keypress, for JSON inside a closed <details>: measured ~97% of a
+        // Seedling-room press (hundreds of ms).
         container.appendChild(this._renderJsonBlock(
+            'extracted',
             'Paths & obstacles (extracted)',
-            extracted,
+            () => this._rulesReadoutData().extracted,
         ));
         container.appendChild(this._renderJsonBlock(
+            'compiled',
             'Compiled rules (Rule Builder JSON)',
-            compiled,
+            () => this._rulesReadoutData().compiled,
         ));
         return container;
     }
 
-    _renderJsonBlock(title, data) {
+    /**
+     * The rules readout for the current world, computed on first use and
+     * kept until the world object changes or `_invalidateRulesReadout()`
+     * (an edit mutates the world in place, so identity alone cannot see it).
+     */
+    _rulesReadoutData() {
+        const cached = this._rulesReadout;
+        if (cached && cached.world === this.world) return cached;
+        this._rulesReadout = { world: this.world, ...this._computeRulesReadout() };
+        return this._rulesReadout;
+    }
+
+    _computeRulesReadout() {
+        const extracted = extractPathsAndObstacles(this.world);
+        const compiled = compileRegion(extracted, {
+            obstacleLib: this.world.obstacleLib ?? DEFAULT_OBSTACLES,
+        });
+        return { extracted, compiled };
+    }
+
+    _invalidateRulesReadout() { this._rulesReadout = null; }
+
+    /**
+     * One collapsible JSON block. `getData` runs only while the block is
+     * open; which blocks are open is kept on the panel, so a re-render
+     * (every keypress) no longer closes an opened one.
+     */
+    _renderJsonBlock(key, title, getData) {
         const section = document.createElement('details');
         section.className = 'maze-room-rules';
 
@@ -3221,39 +3709,56 @@ export class MazeRoomUI {
         summary.textContent = title;
         section.appendChild(summary);
 
-        const json = JSON.stringify(data, null, 2);
+        let json = null;
+        const fill = () => {
+            if (json !== null) return;
+            json = JSON.stringify(getData(), null, 2);
 
-        const btnRow = document.createElement('div');
-        btnRow.className = 'maze-room-btn-row';
-        const copyBtn = document.createElement('button');
-        copyBtn.className = 'maze-room-btn';
-        copyBtn.textContent = 'Copy JSON';
-        copyBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            // Fall back to the legacy execCommand path if clipboard API
-            // isn't available — some embedded contexts (iframes without
-            // focus, older browsers) don't expose navigator.clipboard.
-            if (navigator.clipboard?.writeText) {
-                navigator.clipboard.writeText(json)
-                    .then(() => { copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy JSON'; }, 1200); })
-                    .catch(() => { copyBtn.textContent = 'Copy failed'; });
+            const btnRow = document.createElement('div');
+            btnRow.className = 'maze-room-btn-row';
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'maze-room-btn';
+            copyBtn.textContent = 'Copy JSON';
+            copyBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                // Fall back to the legacy execCommand path if clipboard API
+                // isn't available — some embedded contexts (iframes without
+                // focus, older browsers) don't expose navigator.clipboard.
+                if (navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(json)
+                        .then(() => { copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy JSON'; }, 1200); })
+                        .catch(() => { copyBtn.textContent = 'Copy failed'; });
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = json;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy JSON'; }, 1200); }
+                    catch (err) { copyBtn.textContent = 'Copy failed'; }
+                    document.body.removeChild(ta);
+                }
+            });
+            btnRow.appendChild(copyBtn);
+            section.appendChild(btnRow);
+
+            const pre = document.createElement('pre');
+            pre.className = 'maze-room-rules-json';
+            pre.textContent = json;
+            section.appendChild(pre);
+        };
+
+        if (this._openRulesBlocks.has(key)) {
+            section.open = true;
+            fill();
+        }
+        section.addEventListener('toggle', () => {
+            if (section.open) {
+                this._openRulesBlocks.add(key);
+                fill();
             } else {
-                const ta = document.createElement('textarea');
-                ta.value = json;
-                document.body.appendChild(ta);
-                ta.select();
-                try { document.execCommand('copy'); copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy JSON'; }, 1200); }
-                catch (err) { copyBtn.textContent = 'Copy failed'; }
-                document.body.removeChild(ta);
+                this._openRulesBlocks.delete(key);
             }
         });
-        btnRow.appendChild(copyBtn);
-        section.appendChild(btnRow);
-
-        const pre = document.createElement('pre');
-        pre.className = 'maze-room-rules-json';
-        pre.textContent = json;
-        section.appendChild(pre);
         return section;
     }
 
@@ -3263,27 +3768,26 @@ export class MazeRoomUI {
         const section = document.createElement('div');
         section.className = 'maze-room-canvas-wrap';
 
-        // Display toggles row — small controls above the canvas that
-        // change rendering without re-running generation.
-        section.appendChild(this._renderViewToggles());
-
+        // The view row (_renderViewToggles) sits UNDER the map, in _renderNow.
         if (!this.world) {
             const hint = document.createElement('div');
             hint.className = 'maze-room-hint';
-            hint.textContent = 'Click Generate to build a maze. Use arrow keys or WASD to play.';
+            hint.textContent = 'Load a world. Use arrow keys or WASD to play.';
             section.appendChild(hint);
             return section;
         }
 
         const canvas = document.createElement('canvas');
         canvas.className = 'maze-room-canvas';
-        canvas.width = this.world.width * TILE_PX;
-        canvas.height = this.world.height * TILE_PX;
+        const seedlingSkin = this._seedlingSkinView();
+        const tilePx = seedlingSkin ? SEEDLING_CELL_PX : TILE_PX;
+        canvas.width = this.world.width * tilePx;
+        canvas.height = this.world.height * tilePx;
         if (this.editMode) {
             canvas.classList.add('maze-room-canvas-editing');
             canvas.addEventListener('click', (e) => this._handleCanvasClick(e, canvas));
         }
-        this._drawWorld(canvas);
+        this._drawWorld(canvas, seedlingSkin);
         section.appendChild(canvas);
         return section;
     }
@@ -3337,13 +3841,56 @@ export class MazeRoomUI {
             return;
         }
 
+        this._applyEditAt(x, y);
+    }
+
+    /** Apply the editor's selected op at tile (x, y) and re-verify. */
+    _applyEditAt(x, y) {
         const editor = this._ensureEditor();
+        this._noteSeedlingBaseTiles(this.world);
         const result = editor.applyAt(this.world, x, y);
         this._editorMessage = result.description;
-        if (result.ok && result.type !== 'noop') {
-            this._runVerifier();
-        }
+        if (result.ok && result.type !== 'noop') this._afterRoomEdit();
         this.render();
+    }
+
+    /** Before a room's first edit: keep its unedited tiles for the Seedling art. */
+    _noteSeedlingBaseTiles(world) {
+        if (world?.tiles && !this._seedlingBaseTiles.has(world)) {
+            this._seedlingBaseTiles.set(world, Int8Array.from(world.tiles));
+        }
+    }
+
+    /** After an edit mutated this.world in place: the cached readout is stale, and the Verifier re-runs. */
+    _afterRoomEdit() {
+        this._invalidateRulesReadout();
+        this._runVerifier();
+    }
+
+    /**
+     * ⛓ maze panel redesign S4 — the room the Maze Lab door (`mazeLoadedRoomDoor.js`) opens: the world being played, its
+     * region, and the loaded rules and slot. Null with no world or no region (a stand-alone generated maze).
+     */
+    loadedRoomForLab() {
+        if (!this.world || !this.currentRegionId) return null;
+        return { world: this.world, regionId: this.currentRegionId, ...this._loadedRules() };
+    }
+
+    /**
+     * ⛓ maze panel redesign S4 — the Maze Lab door's save, adopted the way `_applyEditAt` adopts an edit: `world` (the
+     * warehouse's object the door opened) takes `next`'s fields IN PLACE, so the room keeps its identity and the player,
+     * fog and inventory (`this.state`) are untouched. The readout and Verifier refresh when it is the room on screen.
+     */
+    adoptRoomFromLab(world, next) {
+        if (!world || typeof world !== 'object' || !next || typeof next !== 'object') return false;
+        this._noteSeedlingBaseTiles(world);
+        for (const key of Object.keys(world)) if (!(key in next)) delete world[key];
+        Object.assign(world, next);
+        if (world === this.world) {
+            this._afterRoomEdit();
+            this.render();
+        }
+        return true;
     }
 
     _ensureEditor() {
@@ -3388,7 +3935,9 @@ export class MazeRoomUI {
 
         const swatches = document.createElement('div');
         swatches.className = 'maze-room-editor-swatches';
-        for (const entry of PALETTE_ENTRIES) {
+        // ⛓ CONTENT SETS TILE-3 — the TILE KIND entry is the maze LAB's (it needs a kind picker over the loaded packs'
+        //   declared kinds); the panel's editor does not offer it.
+        for (const entry of PALETTE_ENTRIES.filter((e) => e.type !== PALETTE_TYPES.TILE_KIND)) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'maze-room-editor-swatch';
@@ -3453,10 +4002,7 @@ export class MazeRoomUI {
             return;
         }
         try {
-            const extracted = extractPathsAndObstacles(this.world);
-            const compiled = compileRegion(extracted, {
-                obstacleLib: this.world.obstacleLib ?? DEFAULT_OBSTACLES,
-            });
+            const { compiled } = this._rulesReadoutData();
             const falseRules = countFalseRules(compiled);
             this._verifierResult = {
                 compiled,
@@ -3596,41 +4142,133 @@ export class MazeRoomUI {
         fogLabel.appendChild(document.createTextNode(' Fog of war'));
         row.appendChild(fogLabel);
 
-        const editLabel = document.createElement('label');
-        editLabel.className = 'maze-room-view-toggle';
-        const editInput = document.createElement('input');
-        editInput.type = 'checkbox';
-        editInput.checked = this.editMode;
-        editInput.addEventListener('change', () => {
-            this.editMode = editInput.checked;
-            this._saveViewSettings();
-            if (this.editMode && this.world) {
-                // Auto-run the verifier on entering edit mode so the
-                // initial state is visible without requiring an edit.
-                this._runVerifier();
-            }
-            this.render();
-        });
-        editLabel.appendChild(editInput);
-        editLabel.appendChild(document.createTextNode(' Edit mode'));
-        row.appendChild(editLabel);
+        // Edit mode lives in "Edit this room", Explore in "Play this room".
 
-        // Direct Explore button — sidesteps the loops queue and the
-        // substrate-handled-completion protocol so the explore mechanic
-        // itself can be tested in isolation. Clicking kicks off the
-        // same _resolveExploreTarget + walkToTile chain the queue would
-        // drive, but completion just clears the local flag instead of
-        // publishing loops:substrateActionCompleted. Disabled when no
-        // world is loaded or when an explore is already running.
-        const exploreBtn = document.createElement('button');
-        exploreBtn.className = 'maze-room-explore-btn';
-        exploreBtn.type = 'button';
-        exploreBtn.textContent = 'Explore';
-        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction;
-        exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
-        row.appendChild(exploreBtn);
+        // ⛓ SEEDLING ART — shown only for a Seedling-atlas world; every other
+        // world's row is unchanged.
+        if (this._seedlingSkin()) {
+            const artLabel = document.createElement('label');
+            artLabel.className = 'maze-room-view-toggle';
+            artLabel.dataset.toggle = 'seedling-art';
+            const art = this._seedlingArt;
+            artLabel.title = art?.status === 'failed'
+                ? `The Seedling art did not load: ${art.error}`
+                : (art?.credit || 'The level drawn in the Seedling graphics');
+            const artInput = document.createElement('input');
+            artInput.type = 'checkbox';
+            artInput.checked = this.seedlingArtEnabled;
+            artInput.addEventListener('change', () => {
+                this.seedlingArtEnabled = artInput.checked;
+                this._saveViewSettings();
+                this.render();
+            });
+            artLabel.appendChild(artInput);
+            artLabel.appendChild(document.createTextNode(
+                art?.status === 'failed' ? ' Seedling art (failed)' : ' Seedling art'));
+            row.appendChild(artLabel);
+        }
 
         return row;
+    }
+
+    /**
+     * ⚖ RULING 1 — `{level}` when the loaded world is a Seedling-atlas world:
+     * the loaded slot's `region_atlas.game` is `seedling` and the world carries
+     * its atlas `level` (`world.atlas`). Never by preset name. Null otherwise,
+     * including when no rules are loaded.
+     */
+    _seedlingSkin() {
+        if (!this.world?.atlas) return null;
+        try {
+            const { rules, player } = this._loadedRules();
+            return seedlingSkinFor(this.world, regionAtlasOf(rules, player));
+        } catch (err) {
+            return null;
+        }
+    }
+
+    /** The loaded rules and slot: the panel's own copy of the last load, else stateManager's catch-up. */
+    _loadedRules() {
+        if (this._cachedRulesData) return { rules: this._cachedRulesData, player: this._cachedRulesPlayer ?? null };
+        const payload = getLastRawJsonData?.();
+        return { rules: rulesOfRawPayload(payload), player: playerOfRawPayload(payload) };
+    }
+
+    /**
+     * The `seedlingSkin` view field: null (draw as today) unless the world is
+     * a Seedling world, the toggle is on, and the art and map have loaded. The
+     * first ask starts the load and re-renders once when it lands. The room is
+     * baked once per world object AND `seedlingLayerKey` (play never changes
+     * it: what the maze models is drawn by the maze; an in-place EDIT does, and
+     * rebakes — maze-seedling-art-2), so a render costs one blit.
+     */
+    _seedlingSkinView() {
+        if (!this.seedlingArtEnabled) return null;
+        const skin = this._seedlingSkin();
+        if (!skin) return null;
+        if (!this._seedlingArt) this._startSeedlingArtLoad();
+        const loaded = this._seedlingArt;
+        if (loaded?.status !== 'ready') return null;
+        const baseTiles = this._seedlingBaseTiles.get(this.world) ?? null;
+        const key = seedlingLayerKey(this.world, skin.level, baseTiles);
+        const hit = this._seedlingLayers.get(this.world);
+        if (hit && hit.art === loaded.art && hit.key === key) {
+            this._seedlingLayerStats.hits += 1;
+            return hit.view;
+        }
+        let baked;
+        try {
+            baked = bakeSeedlingLayer({
+                newCanvas: (w, h) => {
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    return c;
+                },
+                mapDoc: loaded.mapDoc, level: skin.level, mazeWorld: this.world,
+                art: loaded.art, images: loaded.images, cellPx: SEEDLING_CELL_PX, baseTiles,
+            });
+        } catch (err) {
+            console.error(`[mazeRoom] Seedling art: level ${skin.level} not drawn — ${err.message}`);
+            this._seedlingLayers.set(this.world, { art: loaded.art, key, view: null, error: err.message });
+            return null;
+        }
+        const view = Object.freeze({ layer: baked.canvas, markerAlpha: SEEDLING_MARKER_ALPHA });
+        this._seedlingLayers.set(this.world, { art: loaded.art, key, view, counts: baked.counts, census: baked.census });
+        this._seedlingLayerStats.builds += 1;
+        this._seedlingLayerStats.last = { level: skin.level, ops: baked.ops, edits: baked.edits, ...baked.counts };
+        return view;
+    }
+
+    _startSeedlingArtLoad() {
+        this._seedlingArt = { status: 'loading' };
+        const { rules, player } = this._loadedRules();
+        const { path } = mapDocumentPath(rules, player);
+        const mapUrl = new URL(path, document.baseURI).href;
+        const map = fetch(mapUrl, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: HTTP ${r.status}`))));
+        Promise.all([loadSeedlingArt(), map]).then(([{ art, images, failed, credit }, mapDoc]) => {
+            if (failed.length) console.warn(`[mazeRoom] Seedling art: ${failed.length} sheet(s) failed (drawn as rectangles): ${failed.join('; ')}`);
+            this._seedlingArt = { status: 'ready', art, images, failed, credit, mapDoc, mapPath: path };
+        }, (err) => {
+            console.error(`[mazeRoom] Seedling art did not load: ${err.message}`);
+            this._seedlingArt = { status: 'failed', error: err.message };
+        }).then(() => this.render());
+    }
+
+    /** What the in-app row reads: the load, the sheets decoded and the baked layer's builds/hits. */
+    getSeedlingArtStatus() {
+        const a = this._seedlingArt;
+        return {
+            skin: this._seedlingSkin(),
+            enabled: this.seedlingArtEnabled,
+            status: a?.status ?? 'idle',
+            error: a?.error ?? null,
+            sheets: a?.images?.size ?? 0,
+            failedSheets: a?.failed?.length ?? 0,
+            mapPath: a?.mapPath ?? null,
+            ...this._seedlingLayerStats,
+        };
     }
 
     /**
@@ -3642,11 +4280,12 @@ export class MazeRoomUI {
      */
     _onExploreButtonClick() {
         if (!this.world) return;
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         // Don't double-fire on top of an in-progress explore (direct or
         // queue-driven).
         if (this._directExploreActive || this._loopsDrivenAction) return;
         // Need a state with a player position. createState() seeds
-        // state.player_pos on Generate; _adoptLoadedRegion seeds it
+        // state.player_pos; _adoptLoadedRegion seeds it
         // for procgen playback. Bail with a message in the unlikely
         // case neither has run.
         if (!this.state?.player_pos) return;
@@ -3700,10 +4339,100 @@ export class MazeRoomUI {
      * captured from THIS method before the extraction, compared against both
      * this adapter and a direct `drawWorld` call.
      */
-    _drawWorld(canvas) {
+    /**
+     * ⛓ CONTENT SETS R2b — the world's effective content stack for the maze's ART: the maze entry's default pack (if
+     * it declares one) then the loaded slot's recorded `procgen_metadata[p].content` (⚠ a per-player map), through
+     * `worldContent.effectiveContentStack` — the one stack rule, so a later pack wins per key by `mergeKeyed`. The
+     * substrate set is the maze alone, as the region job's `attachJobContent` reads it (`[args.substrate]`).
+     * ⛓ GEN-2 — and the slot's recorded "what exists" packs (`procgen_metadata[p].exists`), under the content, as the
+     * one stack rule orders them: a tile kind the generator placed from such a pack draws from its art.
+     */
+    _tileArtStack() {
+        let content = [];
+        let exists = [];
+        if (Array.isArray(this._tileArtContentOverride)) {
+            return effectiveContentStack({ substrateIds: [substrateRegistryEntry.id], content: this._tileArtContentOverride });
+        }
+        try {
+            const { rules, player } = this._loadedRules();
+            if (rules && player !== null && player !== undefined) {
+                content = documentContentOf(rules, player);
+                exists = documentWorldSettingsOf(rules, player)[RECORDED_EXISTS_KEY];
+            }
+        } catch (err) {
+            console.warn(`[mazeRoom] tile art: the world's content list is unreadable (${err.message}); drawing without it`);
+        }
+        return effectiveContentStack({ substrateIds: [substrateRegistryEntry.id], exists, content });
+    }
+
+    /**
+     * The `tileArt` view field: `{art, images}` once the world's stack has art for a maze key, else null (draw as
+     * today). ⛔ Never for a Seedling-atlas world (`_seedlingSkin()` answers a level): the Seedling skin draws there,
+     * with its toggle on or off, and this seam is not used. An empty stack resolves at once and reads nothing; a
+     * non-empty one loads once per stack and re-renders when it lands (only if it brought art).
+     */
+    _tileArtView() {
+        if (this._seedlingSkin()) return null;
+        const stack = this._tileArtStack();
+        const key = stack.join(',');
+        if (this._tileArt?.key !== key) {
+            if (stack.length === 0) {
+                this._tileArt = { status: 'ready', key, tileArt: null, keyed: {}, failed: [] };
+            } else {
+                this._startTileArtLoad(stack, key);
+            }
+        }
+        return this._tileArt.status === 'ready' ? this._tileArt.tileArt : null;
+    }
+
+    _startTileArtLoad(stack, key) {
+        this._tileArt = { status: 'loading', key, tileArt: null, keyed: {}, failed: [] };
+        const io = this._tileArtIo ?? { ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser() };
+        // R5: the maze's roles, so the load also resolves each concept gate's and item's art key.
+        loadMazeTileArt(stack, { contentRoles: substrateRegistryEntry.contentRoles ?? null, ...io }).then((loaded) => {
+            if (this._tileArt?.key !== key) return;
+            if (loaded.failed.length) console.warn(`[mazeRoom] tile art: ${loaded.failed.length} sheet(s) failed (drawn in the maze's own colours): ${loaded.failed.join('; ')}`);
+            this._tileArt = { status: 'ready', key, ...loaded };
+            // ⛓ TILE-3: a world with placed tile kinds redraws once the stack's declared kinds are known, art or not.
+            if (loaded.tileArt || this._tileKindsShown()) this.render();
+        }, (err) => {
+            if (this._tileArt?.key !== key) return;
+            console.error(`[mazeRoom] tile art did not load (drawn in the maze's own colours): ${err.message}`);
+            this._tileArt = { status: 'failed', key, tileArt: null, keyed: {}, failed: [], error: err.message };
+        });
+    }
+
+    /** What the in-app row reads: the stack, the load, which things the art keys and from which pack. */
+    getTileArtStatus() {
+        const a = this._tileArt;
+        return {
+            stack: a?.key ? a.key.split(',') : [],
+            status: a?.status ?? 'idle',
+            error: a?.error ?? null,
+            keyed: { ...(a?.keyed ?? {}) },
+            sheets: a?.tileArt?.images?.size ?? 0,
+            failedSheets: a?.failed?.length ?? 0,
+            // R5: role → mechanic → { key, concept, pack } — the art key a concept gate or item draws, if it resolves.
+            conceptArt: JSON.parse(JSON.stringify(a?.conceptArt ?? {})),
+        };
+    }
+
+    /**
+     * TEST SEAM (the in-app row): load the tile art through `io` (`{ base, readJson, decode, rasterise? }`) instead of the
+     * browser's, and forget what was loaded; `null` restores the browser's. `content` (optional) replaces the world's
+     * recorded content list for the load (`content`) — a fixture theme with no committed world that names it.
+     */
+    setTileArtSourceForTests(io, { content = null } = {}) {
+        this._tileArtIo = io;
+        this._tileArt = null;
+        this._tileArtContentOverride = content;
+        this.render();
+    }
+
+    _drawWorld(canvas, seedlingSkin = this._seedlingSkinView()) {
         const ctx = canvas.getContext('2d');
-        drawWorld(ctx, this.world, {
-            tilePx: TILE_PX,
+        const view = {
+            tilePx: seedlingSkin ? SEEDLING_CELL_PX : TILE_PX,
             playerPos: this.state ? this.state.player_pos : null,
             inventory: this._currentInventory(),
             isPlayback: this.externalInventory !== null,
@@ -3719,70 +4448,182 @@ export class MazeRoomUI {
             broken: this.state?.broken ?? null,
             facing: this.state?.facing ?? null,
             armedTraps: this.state ? armedTraps(this.world, this.state, this.externalInventory ?? undefined) : null,
-        });
+            seedlingSkin: null,
+            blocks: this.state?.blocks ?? null,
+            blockKinds: this.state?.blockKinds ?? null,
+            livePulsers: this.state ? livePulsers(this.world, this.state, this.externalInventory ?? undefined) : null,
+            latched: this.state?.latched ?? null,
+            tileArt: seedlingSkin ? null : this._tileArtView(),
+        };
+        view.seedlingSkin = seedlingSkin ? this._withSeedlingSprites(seedlingSkin, view, canvas) : null;
+        drawWorld(ctx, this.world, view);
+        // ⛓ CONTENT SETS TILE-3 — the region's placed tile kinds, beside drawWorld (`mazeTileKindOverlay.js`), once the
+        //   world's stack has resolved (its declared kinds say each one's base): before that, nothing, rather than a
+        //   placeholder that the load would replace. Never on a Seedling-atlas world.
+        this._tileKindDraws = this._tileKindsShown() && this._tileKindsReady()
+            ? drawMazeTileKinds(ctx, this.world, {
+                tilePx: view.tilePx, playerPos: view.playerPos, fogEnabled: view.fogEnabled,
+                isTileVisible: view.isTileVisible, tileArt: view.tileArt, tileKinds: this._tileArt?.tileKinds ?? null,
+            })
+            : [];
+        // ⛓ CONTENT SETS PASS-1 — a placed kind's baked pass that the loaded packs now declare differently is DRIFT:
+        //   warned once per world and stack, by name, and listed by `getTileKindStatus`. Never re-lowered.
+        if (this._tileKindDraws.length) this._warnTileKindDrift();
+        // ⛓ CONTENT SETS S2 — the region's thing, beside drawWorld (`mazeThingOverlay.js`). Never on a Seedling-atlas
+        //   world (the Seedling skin draws there), as the tile art is not.
+        this._thingDraws = this._thingsShown()
+            ? drawMazeThings(ctx, this.world, {
+                tilePx: view.tilePx, playerPos: view.playerPos, fogEnabled: view.fogEnabled,
+                isTileVisible: view.isTileVisible, tileArt: view.tileArt,
+            })
+            : [];
     }
 
-    // --- Generation ---
+    /** ⛓ TILE-3 — whether this world's placed tile kinds are drawn: it has some, and it is not a Seedling-atlas world. */
+    _tileKindsShown() {
+        return this.world?.tileKinds instanceof Map && this.world.tileKinds.size > 0 && !this._seedlingSkin();
+    }
 
-    _runGeneration() {
-        if (this.isGenerating) return;
-        this.isGenerating = true;
-        this.message = '';
-        this.render();
+    /** ⛓ TILE-3 — the world's stack has resolved (loaded, failed, or empty), so its declared kinds are known. */
+    _tileKindsReady() {
+        if (this._tileArt?.key !== this._tileArtStack().join(',')) return false;
+        return this._tileArt.status === 'ready' || this._tileArt.status === 'failed';
+    }
 
-        try {
-            const { world, stats } = generateMaze({
-                width: this.params.width,
-                height: this.params.height,
-                seed: this.params.seed,
-                biome: { id: this.params.biomeId ?? DEFAULT_BIOME_ID },
-                params: {
-                    maxIterations: this.params.maxIterations,
-                    stallLimit: this.params.stallLimit,
-                },
-            });
-            this.world = world;
-            this.state = createState(world);
-            this.stats = stats;
-            // A generated world is entered at its entrance, from nowhere.
-            this.arrivedFromExitId = null;
-            this.arrivalDoorId = null;
-            // Generate dev flow uses state.inventory directly — drop
-            // any external inventory left over from a prior LoadRegion
-            // session in this panel.
-            this.externalInventory = null;
-            this.externalCheckedLocations = null;
-            this.currentRegionId = null;
-            // Reset the local-flow seen-set so a fresh Generate doesn't
-            // inherit fog state from the prior maze. Then seed the
-            // spawn's 4-coord-adjacent visibility so the player isn't
-            // blacked into a single tile when fog is on. (Procgen
-            // playback's _adoptLoadedRegion does the same thing keyed
-            // by the loaded region id.)
-            this.seenTilesByRegion.delete('__local__');
-            if (this.fogEnabled) {
-                this._expandFogVisibility(this._computeVisibleAt(this.state.player_pos));
-            }
-            // Re-point the visualizer at the freshly-generated world so
-            // its step log starts clean and pathfinding sees the new
-            // tile layout. Pass freshStart: true to clear any
-            // inventory carried over from a prior playback session
-            // (e.g., if the user was running through preset regions
-            // before clicking Generate).
-            this._visualizer?.setWorld(world, null, { freshStart: true });
-        } catch (e) {
-            this.message = `ERROR: ${e.message}`;
+    /**
+     * ⛓ TILE-3 — what the in-app row reads: the placed kinds, how each was last drawn (the chain's step), and the
+     * placed kinds the world's loaded packs refuse (`mazeTileKinds.placedTileKindRefusals`: undeclared, or a lying look;
+     * each still DRAWS — the placeholder or its base — and never throws).
+     */
+    getTileKindStatus() {
+        const ready = this._tileKindsShown() && this._tileKindsReady();
+        return {
+            shown: this._tileKindsShown(),
+            ready,
+            draws: JSON.parse(JSON.stringify(this._tileKindDraws ?? [])),
+            refusals: ready ? placedTileKindRefusals(this.world, this._tileArt?.tileKinds ?? {}) : [],
+            // ⛓ PASS-1 — the placed kinds whose baked pass the loaded packs now declare differently (by name; kept).
+            drift: ready ? placedTileKindDrift(this.world, this._tileArt?.tileKinds ?? {}) : [],
+        };
+    }
+
+    /** ⛓ PASS-1 — the drift `getTileKindStatus` lists, warned on the console once per (world, stack). */
+    _warnTileKindDrift() {
+        const drift = placedTileKindDrift(this.world, this._tileArt?.tileKinds ?? {});
+        const key = drift.length ? `${this._tileArt?.key}|${JSON.stringify(drift)}` : null;
+        if (key && key !== this._tileKindDriftWarned) {
+            for (const d of drift) console.warn(`[mazeRoomUI] ${d.description}`);
         }
+        this._tileKindDriftWarned = key;
+    }
 
-        this.isGenerating = false;
-        this.render();
-        this.rootElement.focus();
+    /** ⛓ S2 — whether this world's things are drawn and read: it has some, and it is not a Seedling-atlas world. */
+    _thingsShown() {
+        return Array.isArray(this.world?.things) && this.world.things.length > 0 && !this._seedlingSkin();
+    }
+
+    /**
+     * ⛓⛓ CONTENT SETS S2 — **READ A THING BY STANDING ON ITS CELL.** Called after every move the panel executes: on a
+     * thing's cell its name and lines are shown in the panel and `content:thingExamined` is published (the text
+     * adventure's shape, S1); off one, the reading is cleared. It does not block, nothing is picked up, no location is
+     * checked, and walking back onto the cell reads it again. The autopather and the bots know nothing of it.
+     */
+    _readThingAt(pos) {
+        const thing = pos && this._thingsShown() ? thingAt(this.world, pos.x, pos.y) : null;
+        if (!thing) { this._thingReading = null; return; }
+        this._thingReading = { region: this.currentRegionId, thing, lines: mazeThingLines(thing) };
+        eventBus.publish('content:thingExamined', {
+            region: this.currentRegionId,
+            thing: thing.id,
+            kind: thing.kind,
+            concept: thing.concept,
+            info: thing.info?.concept ?? null,
+            originator: 'mazeRoom',
+        }, 'mazeRoom');
+    }
+
+    /** The reading under the canvas: the thing's name, then its lines. */
+    _renderThingReading() {
+        const r = this._thingReading;
+        if (!r) return null;
+        const section = document.createElement('div');
+        section.className = 'maze-room-thing';
+        section.dataset.thing = r.thing.id;
+        section.dataset.concept = r.thing.concept;
+        const title = document.createElement('div');
+        title.className = 'maze-room-thing-name';
+        title.textContent = r.thing.name;
+        section.appendChild(title);
+        for (const line of r.lines) {
+            const p = document.createElement('p');
+            p.className = 'maze-room-thing-line';
+            p.textContent = line;
+            section.appendChild(p);
+        }
+        return section;
+    }
+
+    /** What the in-app row reads: the world's things, how each was last drawn, and the reading shown. */
+    getThingStatus() {
+        return {
+            region: this.currentRegionId ?? null,
+            shown: this._thingsShown(),
+            things: JSON.parse(JSON.stringify(this.world?.things ?? [])),
+            drawn: [...(this._thingDraws ?? [])],
+            reading: this._thingReading
+                ? { region: this._thingReading.region, thing: this._thingReading.thing.id, lines: [...this._thingReading.lines] }
+                : null,
+        };
+    }
+
+    /**
+     * ⛓ S2 (maze-seedling-art-2) — the baked room plus this render's LIVE sprites
+     * (`mazeSeedlingSprites.seedlingSprites`), read off the very `view` the draw
+     * gets, so a sprite and the marker it replaces cannot disagree about the
+     * state. Per press: the census is the bake's (cached with the layer), the
+     * ops are a few dozen.
+     */
+    _withSeedlingSprites(skin, view, canvas) {
+        const entry = this._seedlingLayers.get(this.world);
+        const loaded = this._seedlingArt;
+        if (!entry?.census || loaded?.status !== 'ready') return skin;
+        const { rules, player } = this._loadedRules();
+        const items = rules?.items?.[player] ?? null;
+        // ⛓ tile-offgrid-display: the game's spots for what sits off the grid, from the map already loaded. Display only.
+        const level = this.world?.atlas?.level;
+        if (!entry.exitBoxes) entry.exitBoxes = offGridDoorBoxes(levelRecordFor(loaded.mapDoc, level).record);
+        const { landing, drawAt: playerDrawAt } = landingPlayerDraw(this._landingDraw, this.state, loaded.mapDoc, level);
+        this._landingDraw = landing;
+        const sprites = seedlingSprites(entry.census, loaded.art, {
+            mazeWorld: this.world,
+            view: playerDrawAt ? { ...view, playerDrawAt } : view,
+            blocks: this.state?.blocks ?? null,
+            blockKinds: this.state?.blockKinds ?? null,
+            isEvent: (name) => items?.[name]?.event === true,
+        });
+        this._seedlingTinter ??= createTinter(document);
+        const paint = spritePainter({ canvas, mazeWorld: this.world, images: loaded.images, tinted: this._seedlingTinter });
+        this._seedlingLayerStats.sprites = sprites.ops.length;
+        this._seedlingLayerStats.playerSprite = !!sprites.player;
+        this._seedlingLayerStats.censusRefusals = entry.census.refusals.length;
+        return { ...skin, sprites: { ...sprites, paint }, exitBoxes: entry.exitBoxes };
     }
 
     // --- Play ---
 
     _handleKeydown(e) {
+        // ⛓ S5: in the NES view every key is the pad's; the JS engine takes none (one view active at a time).
+        if (this._nesView) { this._nesView.handleKey(e, true); return; }
         if (!this.world || !this.state) return;
+        // sdc-maze-cover-input: the covered maze takes no key. The GAME keys are still swallowed (the root has focus
+        // here by construction), so an arrow does not scroll the panel under the notice instead.
+        if (this._inputBlockedByRulesPending()) {
+            if (e.key === 'Backspace' || keyToMazeEntry(e, this.world.actionLib)) {
+                e.preventDefault?.();
+                this._refuseForRulesPending();
+            }
+            return;
+        }
         // While loops is driving, the queue mirrors the visualizer.
         // Direct input would race the visualizer's execution. Swallow
         // the keystroke so default browser behavior (e.g. spacebar
@@ -3819,6 +4660,11 @@ export class MazeRoomUI {
      */
     _pressEntry(spec) {
         if (!this.world || !this.state || this._loopsDrivenAction) return;
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
+        this._batchRenders(() => this._pressEntryNow(spec));
+    }
+
+    _pressEntryNow(spec) {
         // Cancel an active replay so direct input takes over. Pressed
         // key still routes through the queue as normal — replay's
         // pending tail is preserved, but the user is now in control.
@@ -3888,6 +4734,7 @@ export class MazeRoomUI {
      *   timestamp, used as the picker's stable identity per visit.
      */
     _replayBestPath(recordedAtKey) {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         const queue = this._lookupSavedQueueByRecordedAt(recordedAtKey);
         if (!queue || !Array.isArray(queue.actions) || queue.actions.length === 0) return;
         // ⛓ R-b: the picker offers a stale recording LABELLED rather than hidden
@@ -4076,6 +4923,9 @@ export class MazeRoomUI {
      * reason, or null when the entry ran.
      */
     _executeQueueAction(entry) {
+        // sdc-maze-cover-input BACKSTOP: whatever drives the queue (a replay tick, a press), no entry runs while this
+        // slot's rules are pending. A replay driver stops here by name (`_abortReplay`).
+        if (this._inputBlockedByRulesPending()) return RULES_PENDING_REFUSAL;
         if (entry?.actionType === ACTION_MOVE) {
             // ⛓ SHARED LEVEL WORLD: a move whose arrival cell another AP region
             // owns IS a crossing. It is PROMOTED in place to the `cross` entry
@@ -4205,8 +5055,8 @@ export class MazeRoomUI {
         const dir = entry?.actionId;
         if (!this.world || !this.state) return 'no world or state loaded';
         // In playback mode (externalInventory non-null) the snapshot is
-        // truth and step() must not mutate state.inventory; in Generate
-        // dev mode the override is undefined and step keeps its
+        // truth and step() must not mutate state.inventory; with no
+        // playback inventory the override is undefined and step keeps its
         // historical pickup-into-state.inventory behavior.
         const oldPos = { x: this.state.player_pos.x, y: this.state.player_pos.y };
 
@@ -4272,6 +5122,8 @@ export class MazeRoomUI {
                 if (isExit(this.world, this.state.player_pos.x, this.state.player_pos.y)) {
                     this.message = `Reached exit in ${this.state.turn} steps.`;
                 }
+                // ⛓ S2 — standing on a region's thing reads it (after the fog grew, so it is seen).
+                this._readThingAt(this.state.player_pos);
             }
         }
         // Whether the move executed or not, the turn passed — tick
@@ -4473,11 +5325,13 @@ export class MazeRoomUI {
     }
 
     _resolveHazardEntranceTile() {
-        // Prefer the exit tile the player arrived through (the door
+        // ⛓ tile-arrival-fix: the cell this visit's arrival placed the player on
+        // (`arrivalSpawn`: the game's landing tile, or the exit back).
+        if (this.arrivalSpawn) return { x: this.arrivalSpawn.x, y: this.arrivalSpawn.y };
+        // Else the exit tile the player arrived through (the door
         // they came in by) — the exit _adoptLoadedRegion's
         // resolveMazeArrival placed them on (`arrivalDoorId`, T4). Falls
-        // back to world.entrance for the initial spawn / standalone
-        // Generate flow.
+        // back to world.entrance for the initial spawn.
         if (this.arrivalDoorId && this.world?.exits?.has(this.arrivalDoorId)) {
             const exit = this.world.exits.get(this.arrivalDoorId);
             return { x: exit.x, y: exit.y };
@@ -4496,6 +5350,7 @@ export class MazeRoomUI {
      * No-ops outside playback mode (no AP snapshot to claim against).
      */
     _executeLocationCheckAction(locationName) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         if (!locationName) return;
         if (this.externalInventory === null) return;
         const dispatcher = this.apis?.dispatcher;
@@ -4515,6 +5370,7 @@ export class MazeRoomUI {
      * them, e.g. unstitched grid-edge exits).
      */
     _publishPlaybackEvents(oldPos, newPos) {
+        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         const events = detectStepEvents(this.world, oldPos, newPos, this.externalInventory);
@@ -4590,24 +5446,10 @@ export class MazeRoomUI {
 
     // --- localStorage ---
 
-    _saveToLocalStorage() {
-        try {
-            localStorage.setItem(LS_KEY, JSON.stringify(this.params));
-            this.message = 'Parameters saved.';
-            this.render();
-        } catch (e) {
-            this.message = `ERROR saving params: ${e.message}`;
-            this.render();
-        }
-    }
-
     _loadFromLocalStorage() {
         try {
-            const stored = localStorage.getItem(LS_KEY);
-            if (stored) {
-                const parsed = JSON.parse(stored);
-                this.params = { ...DEFAULT_PARAMS, ...parsed };
-            }
+            // The retired Generator's saved params: dropped, never read.
+            localStorage.removeItem(RETIRED_PARAMS_KEY);
         } catch (e) {
             // ignore
         }
@@ -4617,12 +5459,16 @@ export class MazeRoomUI {
                 const parsed = JSON.parse(view);
                 this.fogEnabled = !!parsed?.fogEnabled;
                 this.editMode = !!parsed?.editMode;
-                if (typeof parsed?.genControlsVisible === 'boolean') {
-                    this.genControlsVisible = parsed.genControlsVisible;
-                }
-                if (Array.isArray(parsed?.collapsedSections)) {
-                    this.collapsedSections = new Set(parsed.collapsedSections);
-                }
+                if (typeof parsed?.seedlingArt === 'boolean') this.seedlingArtEnabled = parsed.seedlingArt;
+                // A stored genControlsVisible (the retired toggle) is ignored
+                // and dropped by the next save. Stored section ids this panel
+                // no longer has (the old 'parameters', 'playback', 'editor')
+                // are dropped: those sections start at their defaults.
+                const known = (ids) => (Array.isArray(ids) ? ids : [])
+                    .filter((id) => Object.hasOwn(MAZE_SECTION_DEFAULT_OPEN, id));
+                this.collapsedSections = new Set(known(parsed?.collapsedSections));
+                this.expandedSections = new Set(known(parsed?.expandedSections)
+                    .filter((id) => !this.collapsedSections.has(id)));
             }
         } catch (e) {
             // ignore
@@ -4634,8 +5480,9 @@ export class MazeRoomUI {
             localStorage.setItem(LS_VIEW_KEY, JSON.stringify({
                 fogEnabled: this.fogEnabled,
                 editMode: this.editMode,
-                genControlsVisible: this.genControlsVisible,
+                seedlingArt: this.seedlingArtEnabled,
                 collapsedSections: Array.from(this.collapsedSections),
+                expandedSections: Array.from(this.expandedSections),
             }));
         } catch (e) {
             // ignore

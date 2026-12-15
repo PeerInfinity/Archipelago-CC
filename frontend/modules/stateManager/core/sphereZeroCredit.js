@@ -2,10 +2,10 @@
  * Sphere-0 crediting for the spoiler test (worker and main-thread paths).
  *
  * A sphere log's sphere 0 inventory is the state BEFORE any location is checked: the
- * starting items, plus whatever the world COMPUTED from them into prog_items (e.g.
- * jakanddaxter's "Reachable Orbs", set by its collect() to the orbs in reachable regions).
- * The spoiler test adds the starting items itself at init, and game logic hooks may
- * derive some computed items from them (Stardew's "Received Progression Item"). What the
+ * starting items, plus whatever the world COMPUTED from them into prog_items (e.g. a count
+ * of the orbs in reachable regions, set by the world's collect(); the made-up
+ * fixtures/sphereZeroCredit/ has one). The spoiler test adds the starting items itself at
+ * init, and a logic module's hooks may derive some computed items from them. What the
  * live state still lacks after that has to be credited from the log, or every later
  * sphere's delta is applied on top of a short base.
  *

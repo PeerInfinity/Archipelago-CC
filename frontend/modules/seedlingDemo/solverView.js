@@ -45,8 +45,9 @@ export {
 } from './activators.js';
 // arrowTrap.js — dangerMap, solverBot · seedling 6
 export { ARROW, arrowLaneForPlacement, arrowLaneRect, arrowRect, arrowTrapFires, stepArrow } from './arrowTrap.js';
-// bobBossFight.js — solverBot · seedling 1 (hammer-phase B2: the fight forbids a shield bump)
-export { bobBossRockArms, shieldBumpTouches } from './bobBossFight.js';
+// bobBossFight.js — solverBot, pressKillGuards · seedling 2 (hammer-phase B2: the fight forbids a shield bump; SPIN: the
+// escape's shield envelope; BULB KNOCKBACK REACH: bulbPlacement steps the shield's shove)
+export { bobBossRockArms, enemyKnockbackV, playerShieldRect, SHIELD_FORCE, shieldBumpTouches } from './bobBossFight.js';
 // breakableRocks.js — botDriverV2, solverBot · seedling 3
 export { assertWaitCovers, rockBreaksUnder, WAIT_AFTER_PRESS_TICKS } from './breakableRocks.js';
 // bridges.js — botDriverV2 · seedling 1
@@ -61,6 +62,8 @@ export { SCREEN_H, SCREEN_W } from './camera.js';
 export { DRILL } from './drill.js';
 // chasers.js — dangerMap, solverBot · seedling 4
 export { bridgedChaserTags, chaserBoxAt, chaserHasSword, deathTicks, isBridgedChaser, killWindowTicks, CHASERS } from './chasers.js';
+// ⛓ fidelity RULESREF D1: a class with a timed attack row (the walk gate's puncher arm, `solverBot.punchTickAt`).
+export { chaserHasAttack } from './chasers.js';
 // ⛓ CEREMONYSHOVE D3: which class a shield's bump moves (`ceremonyBesideLiveBody`'s priced question).
 export { chaserKnocksBack } from './chasers.js';
 // ⛓ fidelity LAPSECOST D2: the Flyer's drop, for `dangerMap.chaserDanger`.
@@ -85,8 +88,10 @@ export {
 // combatVerbs.js — botDriverV2, solverBot, strikePolicy · seedling 11
 export {
     DASH_CHAIN, DASH_DISPLACEMENT, KILL_PRESS_CADENCE, ORDINARY_SWING_PERIOD, SLASH_ANIM_TICKS, SLASH_DASH_FORCE,
-    SLASH_SCALE_NORMAL, slashPressForecast, slashScaleFor, slashSet, slashTimerTick,
+    SLASH_SCALE_NORMAL, slashPressForecast, slashScaleFor, slashSet, slashTimerTick, SPEAR_ANIM_TICKS,
 } from './combatVerbs.js';
+// ⛓ hammer-phase SLASHRECT: the ghost sword's rect throw, recognised by `pressNoFacing.refuseNoFacing`.
+export { CombatVerbError } from './combatVerbs.js';
 // crusher.js — botDriverV2, crusherBait · seedling 5
 export { collideLineSolid, CRUSHER, crusherRect, DIRECTIONS, scanCrusher } from './crusher.js';
 // endingChain.js — strikePolicy · seedling 1
@@ -108,6 +113,10 @@ export {
     GHOSTSWORD_PRESS, ghostSwingRefusal,
     // ⛓ seedling-fidelity-ghostmotion: the ghost swing's own release clock and dash chain.
     GHOST_DASH_CHAIN, ghostClockFor, slashEndTicksFor,
+    // ⛓ fidelity LIGHTPOLE D2: the ghost swing's rect and reach, for the pole verb's ghost arm.
+    GHOST_SWORD_REACH, ghostSlashRect,
+    // ⛓⛓⛓ hammer-phase GHOSTROPE: the ghost swing's tests and its per-class arms, for `ghostRopeCut`'s rope swing.
+    GHOST_PRESS_ARMS, GHOST_SLASH_ANIM_TICKS,
 } from './ghostSword.js';
 // ghostSpinnerPress.js — solverBot · seedling 3
 // ⛓⛓⛓ hammer-phase C2: the spinner press kill's per-weapon press (its switch, the sword's row, the chooser).
@@ -126,9 +135,17 @@ export {
     STRIKE_SCAN_COST, STRIKE_SCAN_COST_COUNTS, cellRowsOf, cellsInBox,
     // ⛓⛓⛓ hammer-phase BW: the press kill's waits see the lobber's bombs (its switch and instrument, OFF).
     PRESS_KILL_BOMBS, PRESS_KILL_BOMBS_COUNTS,
+    // ⛓⛓⛓ hammer-phase PKC: the press kill's step sees the chasers (its switch and instrument, OFF).
+    PRESS_KILL_CHASERS, PRESS_KILL_CHASERS_COUNTS,
+    // ⛓⛓⛓ hammer-phase OPP: opportunistic strikes in the press kill (its switch and instrument, OFF).
+    OPPORTUNISTIC_STRIKE, OPPORTUNISTIC_STRIKE_COUNTS, OPPORTUNISTIC_STRIKE_TRACE,
+    // ⛓⛓⛓ hammer-phase AXIS: strikes on axis-aligned walks, aimed along the walk's axis (its switch and instrument, OFF).
+    AXIS_STRIKE, AXIS_STRIKE_COUNTS,
     // ⛓⛓⛓ hammer-phase RE: the refuge's best-ETA cut (its switch, the cut and its instrument; ON by default since the user's flip).
     REFUGE_ETA_CUT, REFUGE_ETA_CUT_COUNTS, refugeEtaCut,
 } from './pressKillCost.js';
+// iceTurret.js — dangerMap · seedling 1 (fidelity TURRETSNAP: the boxes a live turret's contact is tested on)
+export { iceTurretLiveContactCycle } from './iceTurret.js';
 // igneousLava.js — dangerMap · seedling 3 (fidelity IGNEOUS: the type-31 tile's render clock)
 export { igneousInRange, igneousRendersToLava, stepIgneousRender } from './igneousLava.js';
 // iceTurret.js — botDriverV2 · seedling 2
@@ -139,6 +156,8 @@ export { TURRET_SPIT } from './turret.js';
 export { stepTurret } from './turret.js';
 // levelRun.js — botDriverV2, solverBot · physics 1, seedling 1
 export { canonicalDigestText, createLevelRun } from './levelRun.js';
+// modelLimit.js — solverBot · ⛓ hammer-phase MODEL-LIMIT REFUSAL: the class `levelRun`'s honest limits throw.
+export { ModelLimit } from './modelLimit.js';
 
 // ⛓ K2PREP: `Game.worldFrame`, the Spritemap step and the lava chain — simulation since `levelRun` steps the chain
 // (`lavaChain.js`); `hazards.js` imports them here and re-exports them (the beam, the axe, the danger map).
@@ -184,6 +203,10 @@ export {
 export { pressRectTouches, spearHitRect } from './presses.js';
 // ⛓ SEEDLING FIDELITY PUSHBLOCK: the spear push's stance audit (a thrust that reaches anything but the block).
 export { auditPress, PRESS_ARM_POLICY } from './presses.js';
+// ⛓ fidelity FIREMOVE: the fire route's flame audit (what else a Fire press reaches, by its arm's policy).
+export { FIRE_ARM_POLICY } from './presses.js';
+// ⛓ hammer-phase SLASHRECT: the sword/spear rect throw, recognised by `pressNoFacing.refuseNoFacing`.
+export { PressError } from './presses.js';
 // pull.js — solverBot · seedling 2
 export { pullModelled, pullsDrainingInto } from './pull.js';
 // pulser.js — solverBot · seedling 3
@@ -193,12 +216,17 @@ export { PULSER, pulsePushes, pulserCycle } from './pulser.js';
 export { PLACED_GRENADE, blastReaches, createPlacedGrenade, stepPlacedGrenade } from './placedGrenade.js';
 // pushables.js — solverBot · seedling 2
 export { DESTROYING_TILE_TYPES, newPushable } from './pushables.js';
+// ⛓ fidelity FIREMOVE: the Fire press's push (the absolute arm, `Player.as:1125`).
+export { hitPushableFromPoint } from './pushables.js';
 // shieldBossFight.js — solverBot · seedling 4
 export { SHIELD_BOSS, shieldBossBandRect, shieldBossBodyRect, shieldBossDeathSchedule } from './shieldBossFight.js';
 // ⛓⛓⛓ seedling-fidelity-wand D2: the `wand` verb's own transcriptions — the switch, the window, the spawn, the
 // shot's step (the preview) and the MagicalLock's open offset.
 export { WAND_VERB, WAND_WINDOW, wandShotSpawn, wandShotVelocity, withWandVerb } from './wandVerb.js';
 export { createWandShot, stepWandShot, wandShotRect } from './wandShot.js';
+// ⛓ hammer-phase WAND-CHASER (`wandChaserWindow.js`): the shot's four facings, its box and its reach — the rung's candidates.
+export { WAND_DIRECTIONS } from './wandVerb.js';
+export { WAND_SHOT, wandShotLifeMax } from './wandShot.js';
 export { MAGICAL_LOCK_OPEN_TICK_OFFSET } from './magicalLock.js';
 // ⛓ seedling-fidelity-bosskills D3: the tentacle's body and its swipe, for `tentacleBeastPolicy`.
 export { tentacleRect, tentacleSwipeRect } from './tentacleBeast.js';

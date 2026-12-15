@@ -25,6 +25,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set (fidelity-18's request)
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
@@ -44,7 +45,7 @@ import { strikeCandidates } from './strikePolicy.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const EVIDENCE = join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports', 'seedling-fidelity-lapsecost-evidence');
+const EVIDENCE = join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'lapsecost-evidence');
 
 const leg403 = () => {
     const line = JSON.parse(gunzipSync(readFileSync(join(EVIDENCE, 'd1', 'leg-403-requests.jsonl.gz')))
@@ -107,7 +108,9 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         expect(keysOf(on)).toEqual(keysOf(off));
     }, 60000);
 
-    it('ON: a corridor the cheap rungs cross is not shadowed — leg 265 (L22) solves with or without the rung (116 t)', () => {
+    // ⛓ CORRIDORFLIP (⚖ user 2026-11-12): measured before `corridorBodyPricing` shipped ON; this row names that pre-pricing
+    // world (the live wallflyer/drill forecast reroutes the walk). The shipped default's answer is in the CORRIDORFLIP report.
+    it('ON: a corridor the cheap rungs cross is not shadowed — leg 265 (L22) solves with or without the rung (116 t)', () => withContactFidelity({ corridorBodyPricing: false, corridorForecastMemo: false }, () => {
         const req = leg265();
         const on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req));
         LAPSE_NARROW_RETRY.enabled = false;
@@ -120,9 +123,9 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         expect(on.ok).toBe(true);
         expect(on.plan.solution.length).toBe(116);
         expect(keysOf(on)).toEqual(keysOf(base));
-    }, 60000);
+    }), 60000);
 
-    it('MUTANT (the companion off): ON, the same request is refused at the DETOUR rung\'s budget', () => {
+    it('MUTANT (the companion off): ON, the same request is refused at the DETOUR rung\'s budget', () => withL40Flip(false, () => {
         const req = leg403();
         LAPSE_NARROW_RETRY.enabled = false;
         try {
@@ -132,6 +135,30 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         } finally {
             LAPSE_NARROW_RETRY.enabled = true;
         }
+    }), 60000);
+
+    // ⛓⛓ seedling-fidelity-afterrows (wave 41): the row above is a BEFORE pin (`withL40Flip(false)`). At the SHIPPED
+    // defaults the mutant still refuses at budget 160 and the companion still solves the same request (776 t, as before
+    // the flip) — but the dashless pass now refuses on its own at work 113, at the `bait` rung (`runDwell`'s
+    // ALREADY-TRUE refusal: bob@208,448 has already left the world), not at the DETOUR rung's budget; the full pass then
+    // spends the rest at `kill-chaser`. No single flip switch taken out restores the DETOUR refusal (measured: each of
+    // the twelve OFF alone; CHOOSER_CUT OFF moves it to the ladder's EXHAUSTED at work 19, the rest keep the bait).
+    it('AFTER (the shipped defaults) of the MUTANT: still refused at 160 (the companion still solves it, 776 t) — but by the dashless pass\'s `bait` refusal at work 113, then the full pass\'s budget at `kill-chaser`', () => {
+        const req = leg403();
+        LAPSE_NARROW_RETRY.enabled = false;
+        let on;
+        try {
+            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 160 }));
+        } finally {
+            LAPSE_NARROW_RETRY.enabled = true;
+        }
+        expect(on.ok).toBe(false);
+        expect(on.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 113 });
+        expect(on.passes[0].deadline).toBeUndefined();
+        expect(on.passes[1]).toMatchObject({ pass: 'full', ok: false, deadline: 'kill-chaser', limit: 'budget' });
+        expect(on.message).toContain('-> bait (bob@208,448): the dwell\'s condition (bob@208,448 has left the world');
+        const companion = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 160 }));
+        expect([companion.ok, companion.plan.solution.length]).toEqual([true, 776]);
     }, 60000);
 });
 
@@ -253,7 +280,8 @@ describe('LAPSECOST D2 — the Flyer, stepped (`flyerLive`)', () => {
     // `beamtower@48,40`, whose Solid drifts in y — `BeamTower.update`'s `y += 0.3 sin(…)`, not modelled; the report's D2).
     // ⛓ fidelity BEAMTOWER D2: with the defaults flipped the drift is ON too, and the 381-t plan is the one the risen
     // tower blocks at t205 on the game — the solve now takes 426 t (the model row; the game check is the keyed sweep).
-    it('ON: leg 773\'s request (its live digest re-derived ON, as a page with the switch sends it) solves in 426 t with no hit', () => {
+    // ⛓ fidelity L105 (W37b flip): with `previewBeamTowerDrift` ON the preview steps that drift — 426 → 423 t (L105's D2).
+    it('ON: leg 773\'s request (its live digest re-derived ON, as a page with the switch sends it) solves in 423 t with no hit', () => {
         const req = leg773();
         const out = withContactFidelity({ flyerLive: true, strikeIframeLapse: true }, () => {
             const { passes = ANYTIME_PASSES, source, ...tape } = req;
@@ -262,6 +290,6 @@ describe('LAPSECOST D2 — the Flyer, stepped (`flyerLive`)', () => {
             return solveAnytime({ ...tape, live, source, levelSource }, { passes });
         });
         expect(out.ok).toBe(true);
-        expect(out.plan.solution.length).toBe(426);
+        expect(out.plan.solution.length).toBe(423);
     }, 60000);
 });

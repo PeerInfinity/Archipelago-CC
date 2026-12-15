@@ -52,18 +52,20 @@
  */
 
 import {
-    DEFAULT_SUBSTRATE_ID, buildPresetSidecars, computeSourceCounts, finalizeTopDown, getRegionExits, layoutTopDown,
-    realiseTopDownGen, resolveTopDownStart, topDownRoomSizes,
+    DEFAULT_SUBSTRATE_ID, buildPresetSidecars, computeSourceCounts, entranceRandomizedFacts, finalizeTopDown, getRegionExits,
+    layoutTopDown, realiseTopDownGen, resolveTopDownStart, topDownRoomSizes,
 } from '../procgenPipeline/procgenPipelineEngine.js';
 import { assembleRegionParams, mergeSubstrateItemLib } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts, topDownGridSide } from '../procgenPipeline/presetRun.js';
+import { CONTENT_SET_KEY, DEFER_CONTENT_SET, RECORDED_EXISTS_KEY } from '../procgenPipeline/worldContent.js';
+import { topDownGridSide } from '../procgenPipeline/presetRun.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { makeTrueRule } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
 import { regionsOf, startRegionsOf } from '../procgenCore/rulesGraph.js';
+import { recordedGridBox } from '../procgenCore/cellExtent.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
-import { grantedLibraryItems } from '../procgenPipeline/topDownSteps.js';
+import { grantedLibraryItems, grantsUsedBy } from '../procgenPipeline/topDownSteps.js';
 import {
     DEFAULT_REGION_XP_EFFECT, VALID_REGION_XP_EFFECTS, generateLoopCosts,
 } from '../shared/procgen/loopCostGenerator.js';
@@ -121,6 +123,9 @@ export const INITIALISE_BLOCKERS = Object.freeze({
     // ⛓ M3 — more than one declared start: the layout takes one (it throws
     // `TOPDOWN_START_REFUSALS.multiStart`); the op refuses first, by name.
     MULTI_START: 'multi-start',
+    // ⛓ ER E4b — an entrance-randomized slot: the layout rebuilds every exit, which would drop its `er` and orphan
+    // the block's placements (`procgenPipelineEngine.entranceRandomizedFacts`); refused by name, not re-derived.
+    ENTRANCE_RANDOMIZED: 'entrance-randomized',
 });
 
 /** ⛓ The slot's sidecar entries (an object; `{}` when the slot has none). */
@@ -164,8 +169,10 @@ export function initialiseFacts(doc, player) {
     else if (declaredStarts.length > 1) blocker = INITIALISE_BLOCKERS.MULTI_START;
     else if (!start) blocker = INITIALISE_BLOCKERS.NO_START;
     else if (doc?.procgen_metadata?.[p] !== undefined) blocker = INITIALISE_BLOCKERS.HAS_METADATA;
+    else if (entranceRandomizedFacts(doc, p).randomized) blocker = INITIALISE_BLOCKERS.ENTRANCE_RANDOMIZED;
     return {
         player: p, regions: n, entries, declaredStart: declared, declaredStarts, start, menu, bare: entries === 0, blocker,
+        entranceRandomized: entranceRandomizedFacts(doc, p),
     };
 }
 
@@ -219,17 +226,18 @@ export const INITIALISE_SIZE_KEYS = Object.freeze({ width: 'regionWidth', height
  * ⛓ The knobs a target is realised with — the R2 composition over the BAG (S2:
  * the form's; absent = the target's own `defaultProcgenParams`, the pre-S2
  * answer): `regionParams` through its `buildRegionParams` (top-down mode) over
- * top-down's `{maxIterations: 0}`, `hazardOpts` through `effectiveHazardOpts`.
+ * top-down's `{maxIterations: 0}`. (⛓ CONTENT SETS HAZ-2/HAZ-3: no hazard option bag any more — a maze room's hazards
+ * come from the hazards pack under "what exists", which rides in regionParams; `contentSet` is the set the job
+ * loaded for those packs, `regionGenerationRun.attachJobContent`.)
  */
-export function initialiseKnobs(substrate, bag) {
+export function initialiseKnobs(substrate, bag, contentSet = null) {
     const entry = substrateRegistry.get(substrate);
     if (bag === undefined) bag = { ...(entry?.defaultProcgenParams ?? {}) };
     return {
         regionParams: {
             ...REGENERATE_BASE_REGION_PARAMS,
-            ...assembleRegionParams({ activeIds: [substrate], mode: 'topDown', params: bag }),
+            ...assembleRegionParams({ activeIds: [substrate], mode: 'topDown', params: bag, contentSet }),
         },
-        hazardOpts: effectiveHazardOpts(bag),
     };
 }
 
@@ -256,14 +264,19 @@ const isEntries = (v) => Array.isArray(v) && v.length > 0;
  * beside it, which the hub cannot fetch — it does not know the document's path),
  * else the document's EMBEDDED `sphere_log`, else none. A log is usable only if
  * one of its entries carries `player_data[player]` (a log for another document
- * would price nothing). `{entries, source, forPlayer}`; `entries` null when
- * neither is a non-empty list.
+ * would price nothing). A log whose metadata names `filtered_to_player` (a
+ * per-player sphere log, or the room's spoiler data) is for that player only:
+ * its other worlds' entries are senders, a few locations each, not their logs.
+ * `{entries, source, forPlayer}`; `entries` null when neither is a non-empty list.
  */
 export function initialiseSphereLog(doc, player, pageLog = null) {
     const p = String(player);
     const [entries, source] = isEntries(pageLog) ? [pageLog, SPHERE_LOG_SOURCE.PAGE]
         : isEntries(doc?.sphere_log) ? [doc.sphere_log, SPHERE_LOG_SOURCE.EMBEDDED] : [null, null];
-    const forPlayer = !!entries && entries.some((e) => e?.player_data && Object.hasOwn(e.player_data, p));
+    const filteredTo = entries?.find((e) => e?.type === 'metadata')?.filtered_to_player;
+    const forPlayer = !!entries && (filteredTo !== undefined && filteredTo !== null
+        ? String(filteredTo) === p
+        : entries.some((e) => e?.player_data && Object.hasOwn(e.player_data, p)));
     return { entries, source, forPlayer };
 }
 
@@ -485,7 +498,9 @@ export function planInitialise(doc, player, opts = {}) {
         menuExits: menuFedOf(regionsOf(doc, a.player), layout.menuName).size,
         menuRoots: layout.menuRoots.map((r) => ({ ...r })),
         regionSize: { ...layout.uniformSize },
-        ...roomSizesOf(layout, initialiseKnobs(a.substrate, a.bag).regionParams),
+        // ⛓ HAZ-2 — the preview loads no set: a bag naming "what exists" packs composes without one (the build loads it).
+        ...roomSizesOf(layout, initialiseKnobs(a.substrate, a.bag,
+            a.bag?.[RECORDED_EXISTS_KEY]?.length ? DEFER_CONTENT_SET : null).regionParams),
     };
 }
 
@@ -522,17 +537,10 @@ export function itemIdsOf(doc, player) {
     return new Set(Object.values(doc?.items?.[player] ?? {}).map((d) => d?.id).filter(Number.isInteger));
 }
 
-/** ⛓ The extent of the cells, as `buildRulesJson` records `grid_dims`. */
-function cellExtent(entries) {
-    let w = 0;
-    let h = 0;
-    for (const e of Object.values(entries)) {
-        const c = e?.grid_cell;
-        if (!c) continue;
-        w = Math.max(w, c.gx + 1);
-        h = Math.max(h, c.gy + 1);
-    }
-    return { width: w, height: h };
+/** ⛓ `{grid_dims[, grid_origin]}` for the slot's `procgen_metadata`, from the entries' `grid_cell`s. */
+function gridRecordOf(entries) {
+    const { grid_dims, grid_origin } = recordedGridBox(Object.values(entries).map((e) => e?.grid_cell));
+    return grid_origin ? { grid_dims, grid_origin } : { grid_dims };
 }
 
 /**
@@ -570,9 +578,9 @@ export function initialiseSlot(args) {
     // ⛓ S1 — the pipeline's grant rule (`grantedLibraryItems`): the realiser is
     //   handed `startingItems` FREE, so the op must DECLARE the grants it built
     //   with (defs in `items[p]`, names in `starting_items[p]`).
-    const grant = grantedLibraryItems(doc, a.player, [a.substrate], { avoidIds: itemIdsOf(doc, a.player) });
-    const freeItems = grant.startingItems;
-    const { regionParams, hazardOpts } = initialiseKnobs(a.substrate, a.bag);
+    const candidates = grantedLibraryItems(doc, a.player, [a.substrate], { avoidIds: itemIdsOf(doc, a.player) });
+    const freeItems = candidates.startingItems;
+    const { regionParams } = initialiseKnobs(a.substrate, a.bag, args[CONTENT_SET_KEY] ?? null);
     let layout;
     let building = null;
     try {
@@ -581,7 +589,6 @@ export function initialiseSlot(args) {
             itemLib: mergeSubstrateItemLib(DEFAULT_ITEMS, [a.substrate]),
             obstacleLib: DEFAULT_OBSTACLES,
             regionParams,
-            hazardOpts,
             consumableTileOpts: null,
             freeItems,
         });
@@ -594,6 +601,10 @@ export function initialiseSlot(args) {
     } catch (e) {
         return { ok: false, why: String(e?.message ?? e), ...(building ? { region: building } : {}) };
     }
+    // ⛓ P5d — the grant is narrowed to the free items the realise drifted onto.
+    const grant = grantsUsedBy(candidates, layout.stats.freeItemsUsed ?? null, {
+        substrateIds: [a.substrate], avoidIds: itemIdsOf(doc, a.player),
+    });
     const sidecars = buildPresetSidecars(layout.grid, {
         playerId: a.player,
         baseObstacleLib: DEFAULT_OBSTACLES,
@@ -620,8 +631,13 @@ export function initialiseSlot(args) {
         source_counts: computeSourceCounts(doc, a.player),
         stop_reason: layout.stats.stopReason,
         region_count: Object.keys(entries).length,
-        grid_dims: cellExtent(entries),
+        // ⛓ S2: the shared writer (`procgenCore/cellExtent.recordedGridBox`), as `buildRulesJson` records it: the
+        //   cells' box widened to (0,0) — `max + 1` for cells ≥ 0, as before — and `grid_origin` only when negative.
+        ...gridRecordOf(entries),
         ...(configs ? { [SUBSTRATE_CONFIGS_KEY]: configs } : {}),
+        // ⛓ HAZ-2 — the world's "what exists" packs, recorded as the pipeline records them (only when named), so a
+        //   later regenerate keeps them (`existsForRebuild`).
+        ...(regionParams[RECORDED_EXISTS_KEY] ? { [RECORDED_EXISTS_KEY]: [...regionParams[RECORDED_EXISTS_KEY]] } : {}),
     };
     return {
         ok: true,

@@ -18,13 +18,18 @@ import { substrateRegistryEntry as atlasEntry, SEEDLING_ATLAS_PLAYBACK_SCOPE } f
 import { parsePendingCheck } from './seedlingCheckBinding.js';
 import { parsePendingExit } from './seedlingRegionBinding.js';
 import { createJsRuntime } from '../seedlingDemo/jsRuntimeCore.js';
-import { createInPlaceSolveService, SOLVER_BUDGET_WORK } from '../seedlingDemo/jsRuntimeSolver.js';
+import { createInPlaceSolveService, SOLVE_BACKSTOP_MS, SOLVE_STOPPED_BY_PLAYER, SOLVER_BUDGET_WORK } from '../seedlingDemo/jsRuntimeSolver.js';
 import { assembleGeneratedSeedlingSet } from '../seedlingDemo/seedlingGeneratedSet.js';
 import { planLevelSetChunks } from '../seedlingDemo/levelSetValidator.js';
 import { CAPABILITY_STATEMENTS, CELL_KINDS } from '../procgenCore/substrateCapabilities.js';
 
-/** ⛓ DETERMINISTIC BUDGET — the walker's status while a solve is in flight names the WORK budget. */
-const SOLVING_NOTE = `solving… (budget ${SOLVER_BUDGET_WORK} work units)`;
+/**
+ * ⛓ DETERMINISTIC BUDGET — the walker's status while a solve is in flight names the WORK budget.
+ * ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 640 work units)`): the elapsed time (0:00 — two synchronous ticks)
+ * and the limit (the default backstop) lead it; the note carries `hold` too.
+ */
+const SOLVING_NOTE = `solving… 0:00 · limit 5:00 · budget ${SOLVER_BUDGET_WORK} work units`;
+const SOLVING_HOLD = { elapsedMs: expect.any(Number), limitMs: SOLVE_BACKSTOP_MS, budgetWork: SOLVER_BUDGET_WORK };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const GAME_CONFIG = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));
@@ -375,13 +380,44 @@ describe('SeedlingPlaybackController — the solver mode (solver-walk S1)', () =
         expect(rt.tick(new Set())).toEqual({ stepped: false, solving: true });
         expect(rt.run.ticksCompleted).toBe(ticks);
         expect(notes).toEqual([{ substrate: SEEDLING_ATLAS_PLAYBACK_SUBSTRATE, target: { kind: 'location', name: 'Starting House - Chest' },
-            note: SOLVING_NOTE }]);
+            note: SOLVING_NOTE, hold: SOLVING_HOLD }]);
         expect(c.lastNote).toBe(SOLVING_NOTE);
+        expect(c.lastHold).toEqual(SOLVING_HOLD);
         release();
         expect(rt.tick(new Set()).stepped).toBe(true);
         expect(rt.run.ticksCompleted).toBe(ticks + 1);
         expect(notes.map((n) => n.note)).toEqual([SOLVING_NOTE, null]);
+        expect(notes[1].hold).toBeUndefined();
         expect(c.lastNote).toBeNull();
+        expect(c.lastHold).toBeNull();
+    });
+
+    it('⛓ SHOW THE HOLD — the bot\'s Stop target: `stopSolve()` while the room is held ends the solve by name (the panel\'s Stop)', () => {
+        const { rt } = vanillaAt86();
+        let cancelled = 0;
+        rt.playback.setSolveService({
+            kind: 'deferred', warm() {}, dispose() {},
+            start() { return { settled: false, started: true, result: null, cancel() { cancelled += 1; } }; },
+        });
+        const notes = [];
+        const failed = [];
+        const c = new SeedlingPlaybackController({
+            getSurface: () => ({ transport: 'js', atlas: ATLAS_MAP, jsRuntime: rt, region: 'region_2_2', solverWalk: true }),
+            substrate: SEEDLING_ATLAS_PLAYBACK_SUBSTRATE, resolve: resolveSeedlingAtlasGoal, mapOf: (s) => s.atlas,
+            onWalkNote: (e) => notes.push(e), onWalkFailed: (e) => failed.push(e),
+        });
+        expect(c.walkTo({ kind: 'location', name: 'Starting House - Chest' })).toBe(true);
+        c.play();
+        expect(rt.tick(new Set())).toEqual({ stepped: false, solving: true });
+        expect(c.lastHold).toEqual(SOLVING_HOLD);
+        expect(c.solving).toBe(true);
+        expect(c.stopSolve()).toBe(true);
+        expect(cancelled).toBe(1);                 // the handle has no `stop`: the solver's own stop cancels it
+        expect(c.stopSolve()).toBe(false);         // nothing left in flight
+        rt.tick(new Set());
+        expect(rt.playback.state).toBe('failed');
+        expect(rt.playback.reason).toMatch(new RegExp(`^${SOLVE_STOPPED_BY_PLAYER}`));
+        expect(failed.map((f) => f.reason)).toEqual([expect.stringContaining(SOLVE_STOPPED_BY_PLAYER)]);
     });
 });
 
@@ -592,15 +628,15 @@ describe('⛓ WG — the GENERATED instance walks under the WASM runtime (the mo
  */
 describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with its way out', () => {
     // a level-2 region whose stairs@48,16 lands in level 0 (the playthrough's `out_stairsup_48_16`)
-    const L2 = { level: 2, exits: [{ exit_id: 'out_stairsup_48_16', exitName: 'level_2 -> level_0__r8c0',
-        targetRegion: 'level_0__r8c0', target_level: 0 }] };
+    const L2 = { level: 2, exits: [{ exit_id: 'out_stairsup_48_16', exitName: 'level_2 -> level_0__r7c6',
+        targetRegion: 'level_0__r7c6', target_level: 0 }] };
     const MAP = { ...ATLAS_MAP, regions: new Map([['region_2_2', HOUSE], ['level_2', L2]]) };
     const OBSTACLE = { kind: 'arrival-inside-solid', id: 'breakablerock@288,176', solids: ['breakablerock@288,176'],
         at: { level: 0, x: 296, y: 184 }, wayOut: [{ kind: 'restart', via: 'seedlingStartSpawn', why: 'w' },
             { kind: 'another-route', level: 0, arrivals: [{ from: 2, door: 'stairs@48,16', at: { x: 264, y: 264 } },
                 { from: 77, door: 'teleporter@1,1', at: { x: 1, y: 1 } }] }] };
     const ESCAPE = { kind: 'arrival-inside-solid', solids: ['breakablerock@288,176'], at: { level: 0, x: 296, y: 184 },
-        restart: true, arrivals: [{ region: 'level_2', exit: 'level_2 -> level_0__r8c0', landing: 'level_0__r8c0', from: 2,
+        restart: true, arrivals: [{ region: 'level_2', exit: 'level_2 -> level_0__r7c6', landing: 'level_0__r7c6', from: 2,
             door: 'stairs@48,16' }], unmapped: ['L77 teleporter@1,1'] };
     const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
@@ -643,5 +679,78 @@ describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with
         expect(failed).toHaveLength(1);
         expect(failed[0]).toMatchObject({ reason: 'the JS runtime\'s walk failed: the solver declined — arrival-inside-solid …',
             obstacle: OBSTACLE, escape: ESCAPE, target: { kind: 'location', name: 'Starting House - Chest' } });
+    });
+});
+
+// ⛓ THE DELIVERED ROOMS FIRST (JS runtime) — the name → cell map is bound before the AP load's level-set delivery
+// runs, and the page's mount clears any goal it holds. Measured on CI (tutorial-walk-seedling-bot-js, runs
+// 40387718888 / 40391923232): `bot: waiting` → `bot: idle` → `level set … mounted`, and the bot waited forever.
+describe('SeedlingPlaybackController — a JS walk waits for the delivered rooms', () => {
+    const target = { kind: 'location', name: 'region_0_0__key_blue_pickup' };
+    /** A page that is UP but plays no set yet (the delivery has not run): only the game's config. */
+    function pageBeforeDelivery() {
+        const rt = createJsRuntime({ log: () => {} });
+        rt.game.configure(JSON.stringify({ classes: GAME_CONFIG.classes, state_properties: GAME_CONFIG.state_properties }));
+        return rt;
+    }
+    const mountSet = (rt) => {
+        for (const c of planLevelSetChunks(set).chunks) rt.game.botLoadLevels(JSON.stringify(c));
+        rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [set.start.level, set.start.x, set.start.y] }]);
+        rt.tick();
+    };
+
+    it('held while the delivery is armed and the page plays another set; handed over once the page mounts it', () => {
+        const rt = pageBeforeDelivery();
+        const delivery = { set, state: 'armed', result: null };
+        const ft = fakeTimers();
+        const c = new SeedlingPlaybackController({
+            getSurface: () => ({ transport: 'js', report, jsRuntime: rt, levelSetDelivery: delivery }), timers: ft.timers, now: ft.now,
+        });
+        expect(c.walkTo(target)).toBe(true);
+        c.play();
+        expect(ft.armed, 'held').toBe(true);
+        expect(rt.playback.goal).toBeNull();
+        delivery.state = 'delivering';
+        ft.fire();
+        expect(rt.playback.goal, 'still held mid-delivery').toBeNull();
+        mountSet(rt);
+        delivery.state = 'delivered';
+        ft.fire();
+        expect(ft.armed).toBe(false);
+        expect(rt.playback.goal).toMatchObject({ kind: 'location', level: 0, tag: 0 });
+        expect(rt.playback.playing).toBe(true);
+    });
+
+    it('a REFUSED delivery is not a silent hold: the walk is refused by the delivery\'s own reason', () => {
+        const rt = pageBeforeDelivery();
+        const failed = [];
+        const ft = fakeTimers();
+        const delivery = { set, state: 'armed', result: null };
+        const c = new SeedlingPlaybackController({
+            getSurface: () => ({ transport: 'js', report, jsRuntime: rt, levelSetDelivery: delivery }),
+            timers: ft.timers, now: ft.now, onWalkFailed: (e) => failed.push(e),
+        });
+        c.walkTo(target);
+        delivery.state = 'refused';
+        delivery.result = { ok: false, state: 'refused', why: 'readback disagreed' };
+        ft.fire();
+        expect(ft.armed).toBe(false);
+        expect(failed[0].reason).toBe('the generated rooms were not delivered to the JS runtime: readback disagreed');
+    });
+
+    it('no delivery (an arm that only binds) waits for nothing: handed over at once', () => {
+        const { rt } = liveRuntime();
+        const c = new SeedlingPlaybackController({ getSurface: () => ({ transport: 'js', report, jsRuntime: rt, levelSetDelivery: null }) });
+        expect(c.walkTo(target)).toBe(true);
+        expect(rt.playback.goal).toMatchObject({ kind: 'location', level: 0, tag: 0 });
+    });
+
+    it('MUTANT — the race the gate closes: a goal handed over BEFORE the mount is dropped by it', () => {
+        const { rt } = liveRuntime();   // the page playing a set (a stand-in for the vanilla rooms before the delivery)
+        const c = new SeedlingPlaybackController({ getSurface: () => ({ transport: 'js', report, jsRuntime: rt }) });
+        expect(c.walkTo(target)).toBe(true);
+        expect(rt.playback.goal).not.toBeNull();
+        mountSet(rt);   // the delivery lands after the hand-over
+        expect(rt.playback.goal, 'the mount cleared the goal').toBeNull();
     });
 });

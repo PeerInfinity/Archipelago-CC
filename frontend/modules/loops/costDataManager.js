@@ -259,6 +259,23 @@ export class CostDataManager {
   }
 
   /**
+   * ⛓ sdc-tidy-4 item 9 — the costs for one `stateManager:rulesLoaded` cycle come from the LOADED document.
+   * `inMemoryLoopCosts` is the loaded slot's `loop_costs` block of this cycle's in-memory document (the one
+   * `files:jsonLoaded` carried — for a client connect, the server-overlaid copy). When present it is applied
+   * again here (so `costDataManager:loaded` still fires after the rules load, as the refetch made it), and the
+   * rules file is NOT refetched: its on-disk copy may differ from the client's. Only when the in-memory document
+   * carried none does the file fetch run, as the fallback (`tryLoadEmbedded`).
+   *
+   * @param {{rulesPath?: string, playerId?: string|number, inMemoryLoopCosts?: object|null, isCurrent?: () => boolean}} args
+   * @returns {Promise<boolean>} true when this cycle loaded cost data
+   */
+  async loadForRulesCycle({ rulesPath = null, playerId, inMemoryLoopCosts = null, isCurrent = null } = {}) {
+    if (inMemoryLoopCosts) return this.applyEmbeddedLoopCosts(inMemoryLoopCosts, rulesPath || 'in-memory');
+    if (typeof rulesPath !== 'string' || rulesPath.length === 0) return false;
+    return this.tryLoadEmbedded(rulesPath, playerId, { isCurrent });
+  }
+
+  /**
    * Set cost data directly (e.g., from cost generator)
    * @param {Object} data - Cost data object
    * @param {string} source - Source description
@@ -324,7 +341,7 @@ export class CostDataManager {
       return regionData.moveCost;
     }
 
-    return this.costData.defaultRegionCost || DEFAULT_REGION_COST;
+    return this.costData.defaultRegionCost ?? DEFAULT_REGION_COST;
   }
 
   /**
@@ -349,6 +366,35 @@ export class CostDataManager {
   }
 
   /**
+   * The region's STATED price for a named custom action
+   * (`regions[<region>].actions[<actionName>]`), or null when it states none.
+   * ActionNodes' compiler writes `actions.act` on every node; the named-action
+   * table (`shared/procgen/loopCustomActions.js`) reads it.
+   *
+   * @param {string} regionName
+   * @param {string} actionName
+   * @returns {number|null}
+   */
+  getRegionActionCost(regionName, actionName) {
+    const v = this.costData?.regions?.[regionName]?.actions?.[actionName];
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  }
+
+  /**
+   * The region's XP GAIN scale (`regions[<region>].xpGainScale`, design §8):
+   * region XP earned there is multiplied by it. Default 1 — the long-standing
+   * 1 XP : 1 mana — when no cost data is loaded or the region states none or a
+   * non-finite / negative value.
+   *
+   * @param {string} regionName
+   * @returns {number}
+   */
+  getRegionXpGainScale(regionName) {
+    const v = this.costData?.regions?.[regionName]?.xpGainScale;
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 1;
+  }
+
+  /**
    * Get cost for a location
    * @param {string} locationName - Name of the location
    * @returns {number} Cost for checking the location
@@ -363,7 +409,7 @@ export class CostDataManager {
       return locationCost;
     }
 
-    return this.costData.defaultLocationCost || DEFAULT_LOCATION_COST;
+    return this.costData.defaultLocationCost ?? DEFAULT_LOCATION_COST;
   }
 
   /**
@@ -428,7 +474,7 @@ export class CostDataManager {
    * @returns {number} Default region move cost
    */
   getDefaultRegionCost() {
-    return this.costData?.defaultRegionCost || DEFAULT_REGION_COST;
+    return this.costData?.defaultRegionCost ?? DEFAULT_REGION_COST;
   }
 
   /**
@@ -436,7 +482,7 @@ export class CostDataManager {
    * @returns {number} Default location check cost
    */
   getDefaultLocationCost() {
-    return this.costData?.defaultLocationCost || DEFAULT_LOCATION_COST;
+    return this.costData?.defaultLocationCost ?? DEFAULT_LOCATION_COST;
   }
 
   /**

@@ -1,5 +1,7 @@
 # [Landstalker] Non-Deterministic Hint Ordering
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/landstalker/Hints.py:131-132` (ArchipelagoMW/Archipelago main) still runs `list(set(hint_texts))` before the seeded shuffle. Not reported upstream.
+
 **Status:** Fixed in fork
 
 **Files:** `worlds/landstalker/Hints.py`

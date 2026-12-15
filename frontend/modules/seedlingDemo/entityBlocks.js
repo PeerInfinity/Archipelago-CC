@@ -243,14 +243,15 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the stepped spinners (`levelRun.js:10563`, `MODELLED_ENEMY_CLASSES.Spinner`): the bounced body, `dangerMap.spinnerDanger`\'s hammer, `hitsTimer`.' },
     { family: 'armedPulsers', kind: RUN_ENTITIES, blocks: ['stationary', 'pulse', 'channel'],
-        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
-        why: 'the pulsers whose group is pressed or latched (`levelRun.js:10691`).' },
+        solverReads: ['botDriverV2', 'dangerMap', 'solverBot'], strategies: [],
+        why: 'the pulsers whose group is pressed or latched (`levelRun.js:10691`); `dangerMap.pulserQuiet` skips a quiet one\'s ring (fidelity FIREPUSH, `fireBlockPulseShove`).' },
     { family: 'turrets', kind: RUN_ENTITIES, blocks: ['stationary', 'pushable'],
-        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
+        solverReads: ['botDriverV2', 'dangerMap', 'solverBot'], strategies: [],
         why: 'the ice turrets\' rects and `solid` flag (`levelRun.js:10656`) — the live body and the pushed corpse; '
-            + '`brave` reads `dead`/`removed` to name a corpse\'s range (fidelity PROXIMITY).' },
+            + '`brave` reads `dead`/`removed` to name a corpse\'s range (fidelity PROXIMITY); `dangerMap` skips a dead '
+            + 'one\'s placement (fidelity CORPSEBUMP, `corpseBumpWeigh`).' },
     { family: 'chasers', kind: RUN_ENTITIES, blocks: ['chase', 'contact'],
-        solverReads: ['dangerMap', 'solverBot'], strategies: [],
+        solverReads: ['bulbPlacement', 'bulbShove', 'dangerMap', 'solverBot', 'wandChaserWindow'], strategies: [],
         why: 'the bridged chasers\' live positions (`levelRun.js:10634`; `chasers.bridgedChaserTags()`, Bob today); `dangerMap.chaserDanger` grows each by its step bound.' },
     { family: 'brokenRocks', kind: RUN_ENTITIES, blocks: [],
         solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: ['break'],
@@ -264,7 +265,9 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['botDriverV2', 'solverBot'], strategies: [],
         why: 'whether every pushed block has come to rest (`levelRun.js:10729`).' },
     { family: 'openBridges', kind: RUN_ENTITIES, blocks: [],
-        solverReads: ['botDriverV2'], strategies: [],
+        // ⛓ fidelity RULESREF D2: `solverBot.resolveBridgeStrategy` asks it (the `bridge` verb, `spearBridgeVerb`; its
+        // row is switch-gated, so no strategy is listed here).
+        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
         why: 'opened bridge ids (`levelRun.js:10578`) — terrain state, not a block.' },
     { family: 'arrowsInFlight', kind: RUN_ENTITIES, blocks: ['emitter'],
         solverReads: ['dangerMap', 'solverBot'], strategies: [],
@@ -273,25 +276,28 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['botDriverV2', 'solverBot'], strategies: [],
         why: 'burned tree ids (`levelRun.js:10581`) — a `TILE_TRIGGERS` itemCategory, not a block.' },
     { family: 'latchedGroups', kind: RUN_ENTITIES, blocks: ['channel'],
-        solverReads: ['solverBot'], strategies: [],
+        solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the Activators groups a `room = -1` press latched open (`levelRun.js:10718`).' },
     { family: 'pulledRopes', kind: RUN_ENTITIES, blocks: [],
         // ⛓ fidelity ROPE: `solverBot.resolveRopeStrategy` reads it (a rope already pulled is no work order). The
         // `rope` row is switch-gated (non-enumerable), so `strategies` stays the enumerated table's answer.
         solverReads: ['botDriverV2', 'solverBot'], strategies: [],
         why: 'pulled rope ids (`levelRun.js:10582`) — an obstacle\'s state, not a block.' },
+    // ⛓ fidelity TURRETCIRCLE D2: `solverBot.circleKillIceTurret` reads the i-frame to time a swing on the move.
     { family: 'turretDamage', kind: RUN_ENTITIES, blocks: ['hp', 'emitter'],
-        solverReads: ['botDriverV2'], strategies: [],
+        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
         why: 'each ice turret\'s `hits`/`hitsMax`/`hitsTimer` and its volley clock (`shootTimer`, `angle`, `volleys`) (`levelRun.js:10672`).' },
     { family: 'turretsSettled', kind: RUN_ENTITIES, blocks: ['pushable'],
-        solverReads: ['botDriverV2'], strategies: [],
-        why: 'whether every ice turret corpse has finished its glide (`levelRun.js:10664`).' },
+        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
+        why: 'whether every ice turret corpse has finished its glide (`levelRun.js:10664`); `execCorpseWeigh` asks it '
+            + 'after a stance walk, whether the walk moved the corpse (fidelity CORPSEBUMP2, `corpseBumpRestRead`).' },
     { family: 'arrowFlights', kind: RUN_ENTITIES, blocks: ['emitter'],
         solverReads: ['dangerMap'], strategies: [],
         why: 'live arrows with velocity and lifetime (`levelRun.js:10725`), for `dangerMap.predictArrows`.' },
     { family: 'bosses', kind: RUN_ENTITIES, blocks: [],
-        solverReads: ['botDriverV2'], strategies: [],
-        why: 'the boss totems\' rects (`levelRun.js:10660`) — a unique fight (`ENTITY_BLOCKS` bosstotem), so no block.' },
+        solverReads: ['botDriverV2', 'solverBot'], strategies: [],
+        why: 'the boss totems\' rects (`levelRun.js:10660`) — a unique fight (`ENTITY_BLOCKS` bosstotem), so no block. '
+            + '⛓ fidelity L67BK4 D2: `solverBot`\'s `totem` verb reads the fight (its row is switch-gated, so no strategy here).' },
     { family: 'talkCircles', kind: RUN_ENTITIES, blocks: [],
         solverReads: ['solverBot'], strategies: [],
         why: 'uncleared talker circles (`levelRun.js:10594`) — dialogue, not a behaviour.' },
@@ -317,7 +323,8 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the `Bomb`s in flight, newest first (fidelity BOMBPUSHER: `levelRun.bombsNow`): position, velocity and the 30-update count to the `Explosion` (r 15) the 31st update adds.' },
     { family: 'igneousTiles', kind: RUN_ENTITIES, blocks: ['stationary', 'proximity'],
-        solverReads: ['dangerMap'], strategies: [],
+        // ⛓ fidelity MISCRES D3: `solverBot`'s phase arm asks whether the room holds one (`phaseDodgeArrivalStall`).
+        solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the room\'s Igneous-to-Lava tiles (type 31) with their render-driven clocks — `igneousCounter`, `igneousBreakApart`, `igneousFrame` and whether the tile has turned to lava (fidelity IGNEOUS: `levelRun.igneousTilesNow`, `igneousLava.js`); `null` while `CONTACT_FIDELITY.igneousLava` is off.' },
     { family: 'lightsFight', kind: RUN_ENTITIES, blocks: ['hp', 'emitter', 'contact'],
         solverReads: ['dangerMap', 'lightsVerb'], strategies: [],
@@ -331,6 +338,9 @@ export const FAMILY_BLOCKS = deepFreeze([
     { family: 'drillBodies', kind: RUN_ENTITIES, blocks: ['contact', 'proximity'],
         solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the drills the run steps in this level (TERRAIN W3\'s lone drill; fidelity DRILL: every drill of a mixed room with `CONTACT_FIDELITY.drillMixedRooms` ON): id, live position and box, `removed`, and the fight\'s `anim`, `hits`, `hitsTimer`, `destroy` (fidelity DRILLKILL) (`levelRun.drillBodiesNow`, `drill.js`); a drill hops 16 px toward a player inside its 48 px run range with a clear "Solid" line. `dangerMap.staticEnemyDanger` prices a stepped one at its live box with the key ON.' },
+    { family: 'wallFlyerBodies', kind: RUN_ENTITIES, blocks: ['wall-launch', 'contact', 'hp'],
+        solverReads: ['dangerMap', 'solverBot'], strategies: [],
+        why: 'the wallflyers still in the world this visit (seedling-fidelity-wallflyerbodies: `levelRun.wallFlyerBodiesNow`, `wallFlyer.js`): id, position, velocity (a resting body is `0,0`, a launched one 4 px/tick along its ray), `hits`/`hitsTimer`, and the death — `dieAnim` (the "die" anim on) then `destroy` while it fades; a body leaves on the tick it is `removed`. The census-visible face of the debug getter `run.wallFlyers.bodies`; ⛓ fidelity WALLFLYERCORPSE D2: `dangerMap.staticEnemyDanger` reads it (`wallFlyerCorpseGone` ON only) to skip a body that is no longer live; read by hammer\'s `WALLFLYER_KILL_ARM` (`solverBot.liveWallFlyer`, and on the fork in `playWallFlyerKill`, which the census does not trace: hammer wallflyer-gaps).' },
 
     /* ── the hazard volumes (`hazards.hazardVolume`, avoid volumes, unions over phase) ── */
     { family: 'volume:crusher', kind: VOLUME, blocks: ['lane-charge', 'contact'],

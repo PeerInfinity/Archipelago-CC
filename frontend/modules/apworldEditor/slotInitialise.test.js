@@ -7,8 +7,10 @@
  *
  * ⛓⛓ Every count is DERIVED from the documents, the layout or the registry at
  * run time. `alttp_worldgen` (239 regions, ≈2 s) is initialised ONCE and shared;
- * `pokemon_rb` (445 regions, ≈41 s of realise) is asked for its LAYOUT only —
- * its whole-slot timing is a measurement quoted in the plan (§20), not a row.
+ * `kdl3` (400 regions, the largest committed seed-1 document since `pokemon_rb`'s
+ * 445 left with its preset, js-helpers-removal 2026-11-29) is asked for its LAYOUT
+ * only — pokemon_rb's whole-slot timing (≈41 s of realise) is a measurement quoted
+ * in the plan (§20), not a row.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -50,7 +52,6 @@ import {
     initialiseSphereLog,
 } from './slotInitialise.js';
 import { assembleRegionParams } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts } from '../procgenPipeline/presetRun.js';
 import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +73,7 @@ const PROBED = [
     ['bakingadventure', 'text_adventure'],
     ['apcalc', DEFAULT_SUBSTRATE_ID],
 ];
-const DOCS = Object.fromEntries([...PROBED.map(([g]) => g), 'alttp_worldgen', 'pokemon_rb']
+const DOCS = Object.fromEntries([...PROBED.map(([g]) => g), 'alttp_worldgen', 'kdl3']
     .map((g) => [g, read(seed1(g))]));
 const FOUR = read('multiworld/AP_05594871498841892311/AP_05594871498841892311_rules.json');
 
@@ -261,8 +262,8 @@ describe('the regions the layout cannot place — NAMED, each with a derived why
      * row once named ONLY_FROM_MENU are placed. M2 owns the whys (and retired that one,
      * plan §27.0); this row holds what the layout now says.
      */
-    it('⛓ pokemon_rb (layout only): every region is placed — the Menu\'s exits are roots, nothing is ONLY FROM MENU', () => {
-        const doc = DOCS.pokemon_rb;
+    it('⛓ kdl3 (layout only): every region is placed — the Menu\'s exits are roots, nothing is ONLY FROM MENU', () => {
+        const doc = DOCS.kdl3;
         const plan = planInitialise(doc, P);
         const { menu } = initialiseFacts(doc, P);
         expect(menu).toBeTruthy();
@@ -732,10 +733,11 @@ const NON_GRANTING = initialiseTargets().find((t) => !Object.values(substrateReg
  * `exporter[p].assume_bidirectional_exits`, so the differing key is `exporter`
  * and the row below pins that the flag is ALL that differs there — and the
  * embedded log — ⚖ Q3). A NEW differing key is a new gap, and turns this
- * list's row red.
+ * list's row red. `game_info` left the list at TOPDOWN-GOAL-1 (⚖ Robert 2026-12-08): the compile now carries
+ * the source's item goal, so it equals the hub's (the source's own) — a key that stopped differing.
  */
 const MUST_NOT = ['archipelago_version', 'canonical_placements', 'exporter', 'game_directory',
-    'game_info', 'game_name', 'seed_name', 'sphere_log', 'world'];
+    'game_name', 'seed_name', 'sphere_log', 'world'];
 /** ⛓ The keys both write, compared by what they MEAN (the compile re-spells ids, order, the item shape). */
 const BOTH_WRITE = ['itempool_counts', 'items', 'procgen_metadata', 'regions'];
 
@@ -745,13 +747,21 @@ describe('S1 — the initialise op DECLARES the library items it built with', ()
         expect(NON_GRANTING, 'every realiser grants something').toBeTruthy();
     });
 
-    it('⛓ the result carries the grants — the pipeline envelope\'s, defs by its id rule', () => {
+    it('⛓ the result carries the grants — the pipeline\'s compiled grants (P5d: only what the rooms lean on), defs by its id rule', async () => {
         const { res } = hubInitialised(NEEDER);
         const env = buildTopDownEnvelope({ source: DOCS.adventure, seed: 1, gridDims: GRID4,
             regionSizeBase: { width: 8, height: 6 }, substrateMix: { [NEEDER]: 1 } });
-        expect(res.grantedItems.length).toBeGreaterThan(0);
-        expect(res.grantedItems).toEqual(env.compileIn.grantedItems);
+        // the realiser is handed every CANDIDATE (unchanged, so the geometry is unchanged)…
         expect(res.freeItems).toEqual(env.compileIn.startingItems);
+        // …and the grant is the candidates a declared need names or a drift leaned on (P5d, ⚖ "Only what was used")
+        const named = new Set(substrateRegistry.get(NEEDER).startingInventory.needs.flatMap((n) => n.anyOf));
+        expect(res.grantedItems.length).toBeGreaterThan(0);
+        expect(res.grantedItems.length).toBeLessThan(env.compileIn.grantedItems.length);
+        expect(res.grantedItems).toEqual(env.compileIn.grantedItems.filter((n) => named.has(n)));
+        // the ONE rule (R9): the pipeline's compiled world grants the same names
+        // (mutant: stepCompile not narrowed → the pipeline grants every candidate)
+        const done = await runTopDownToStep(env, 'compile');
+        expect(done.compile.rulesJson.starting_items['1']).toEqual([...(DOCS.adventure.starting_items?.['1'] ?? []), ...res.grantedItems]);
         res.grantedItems.forEach((n, i) => expect(res.grantedDefs[n]).toEqual({
             name: n, id: GRANTED_ITEM_FIRST_ID - i, classification: 'progression', groups: ['Everything'],
         }));
@@ -819,8 +829,7 @@ describe('S1 — the initialise op DECLARES the library items it built with', ()
         for (const t of [NON_GRANTING, NEEDER]) {
             const k = initialiseKnobs(t);
             const env = buildTopDownEnvelope({ source: DOCS.adventure, seed: 1, gridDims: GRID4,
-                regionSizeBase: { width: 8, height: 6 }, substrateMix: { [t]: 1 }, regionParams: k.regionParams,
-                hazardOpts: k.hazardOpts });
+                regionSizeBase: { width: 8, height: 6 }, substrateMix: { [t]: 1 }, regionParams: k.regionParams });
             // eslint-disable-next-line no-await-in-loop
             const pipe = (await runTopDownToStep(env, 'compile', {})).compile.rulesJson;
             const hub = hubInitialised(t).out.doc;
@@ -892,9 +901,7 @@ describe('S2 — the generation settings bag in the build and the op', () => {
     };
     const moved = (v) => (typeof v === 'boolean' ? !v : v + 1);
     const defaultsOf = (id) => ({ ...(substrateRegistry.get(id)?.defaultProcgenParams ?? {}) });
-    const oracle = (id, bag) => bytes([
-        assembleRegionParams({ activeIds: [id], mode: 'topDown', params: bag }), effectiveHazardOpts(bag),
-    ]);
+    const oracle = (id, bag) => bytes(assembleRegionParams({ activeIds: [id], mode: 'topDown', params: bag }));
     const { width: W, height: H } = INITIALISE_SIZE_KEYS;
     const sizeBag = (doc, id, dw = 0) => {
         const s = regionSizeFor(doc, P);
@@ -908,7 +915,7 @@ describe('S2 — the generation settings bag in the build and the op', () => {
         }
     });
 
-    it('⛓⛓ a bag that moves a target\'s first knob moves its knobs exactly when assembleRegionParams / effectiveHazardOpts say so', () => {
+    it('⛓⛓ a bag that moves a target\'s first knob moves its knobs exactly when assembleRegionParams says so', () => {
         const knobbed = initialiseTargets().filter((id) => firstKnob(id));
         expect(knobbed.length).toBeGreaterThan(0);
         let movedAny = 0;
@@ -1178,6 +1185,20 @@ describe('S3 — loop mode on an initialise: the build and the op', () => {
         expect(script.op.provenance.loopMode).toEqual(LOOP_ON);
         expect(Object.hasOwn(script.op, 'sphereLog')).toBe(false);
         expect(Object.hasOwn(script.op.provenance, 'sphereLog')).toBe(false);
+    });
+
+    it('⛓ a log filtered to one player (a per-player file, the room\'s spoiler data) is that player\'s only', () => {
+        // Its other worlds' entries are senders (a few locations each); they must not make it their log.
+        const sender = { new_inventory_details: { base_items: {}, resolved_items: {} },
+            new_accessible_locations: [], new_accessible_regions: [], sphere_locations: ['Their Chest'] };
+        const filtered = [{ type: 'metadata', seed_name: 's', filtered_to_player: '1' },
+            { type: 'state_update', sphere_index: '0', player_data: { 1: { ...sender, sphere_locations: [] } } },
+            { type: 'state_update', sphere_index: '0.1', player_data: { 1: { ...sender, sphere_locations: [] }, 2: sender } }];
+        expect(initialiseSphereLog(DOCS.adventure, '1', filtered).forPlayer).toBe(true);
+        expect(initialiseSphereLog(DOCS.adventure, '2', filtered).forPlayer).toBe(false);
+        // Unfiltered logs keep the old rule: any entry for the player.
+        const combined = [filtered[0], filtered[1], filtered[2]].map((e, i) => (i === 0 ? { type: 'metadata', seed_name: 's' } : e));
+        expect(initialiseSphereLog(DOCS.adventure, '2', combined).forPlayer).toBe(true);
     });
 
     it('⛔ a generator THROW refuses the op by name — nothing written (no marker block: the hub edits, it does not compile)', () => {

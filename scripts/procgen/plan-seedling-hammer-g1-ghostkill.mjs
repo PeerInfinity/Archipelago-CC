@@ -23,7 +23,11 @@
  * `pressKillGuards.PRESS_KILL_SHAKE_GUARD` / `PRESS_KILL_REBOOT_GUARD` ON; ON, the reboot guard refuses the press kill
  * at the chaser's death (t1216), so the kill this witness is ABOUT never lands. The witness stays the OFF kill the game
  * played, and this script's solves run with both guards OFF (`withPressKillShakeGuard(false, …)`,
- * `withPressKillRebootGuard(false, …)`). The ON answer is pinned in `hammerGhostKillRung.test.js` beside the witness row.
+ * `withPressKillRebootGuard(false, …)`). The ON answer is pinned in `hammerGhostKillRung.train.test.js` beside the witness row.
+ *
+ * ⚖ AND `PRESS_KILL_CHASERS` IS PINNED OFF HERE (hammer-phase PKC, 2026-10-26; the switch ships OFF). ON, the press
+ * kill's step keeps clear of `bob@736,752`, so the death this witness's kill crosses never happens and the solve leaves
+ * the witness (1289 ticks, refused later on the bob). The witness stays the kill across the death.
  *
  * Run (the solve takes 2–3 minutes):
  *   node scripts/procgen/plan-seedling-hammer-g1-ghostkill.mjs            # write the tape
@@ -58,16 +62,26 @@ export async function ghostKillStaging() {
     return staging;
 }
 
-/** One `solveSegment` from the staging; a refusal returns its executed prefix (`e.perTick`) and its message. */
+/**
+ * One `solveSegment` from the staging; a refusal returns its executed prefix (`e.perTick`) and its message.
+ * ⚖ THE STRIKE FLOOR IS PINNED OFF HERE (hammer-phase SFF, 2026-10-23). `STRIKE_ETA_FLOOR` ships ON since SFF, and
+ * this witness is a walk the game played under the floor OFF: its solve is planned as it was recorded, so the tape
+ * stays byte-identical. ⛔ Re-recording it ON would rewrite a game-witnessed tape from the model alone.
+ */
 export async function ghostKillSolve(staging, enabled) {
-    const { solveSegment } = await import(join(MODULE, 'solverBot.js'));
+    const { solveSegment, withChooserCut, withChooserPair, withStrikeEtaFloor } = await import(join(MODULE, 'solverBot.js'));
     const { createRunForStaging } = await import(join(MODULE, 'tapeRunner.js'));
     const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
     const { withGhostKillRung } = await import(join(MODULE, 'ghostSpinnerPress.js'));
     const { withPressKillRebootGuard, withPressKillShakeGuard } = await import(join(MODULE, 'pressKillGuards.js'));
     const run = createRunForStaging(staging, atlasLevelSource());
-    const guardsOff = (fn) => withPressKillShakeGuard(false, () => withPressKillRebootGuard(false, fn));
-    return guardsOff(() => withGhostKillRung(enabled, () => {
+    // ⛓ hammer-phase OPP: the witness is the kill across the bob's death, so `OPPORTUNISTIC_STRIKE` is pinned OFF too (it ships OFF)
+    // ⛓ CPWIT flip: and `CHOOSER_PAIR` (ON since its flip): the witness is this switch's kill, not the chooser's later refusal
+    // ⛓ PIT-WEST: and `CHOOSER_CUT` (OFF by default; pinned so an env-ON run is the same witness): the cut would answer the
+    // climb CPAIR is pinned out of, and move the refusal past the bob to the bobsoldier
+    const { withOpportunisticStrike, withPressKillChasers } = await import(join(MODULE, 'pressKillCost.js'));
+    const guardsOff = (fn) => withOpportunisticStrike(false, () => withPressKillChasers(false, () => withPressKillShakeGuard(false, () => withPressKillRebootGuard(false, () => withChooserPair(false, () => withChooserCut(false, fn))))));
+    return withStrikeEtaFloor(false, () => guardsOff(() => withGhostKillRung(enabled, () => {
         try {
             const out = solveSegment({ run, goals: [JSON.parse(JSON.stringify(GOAL))], name: NAME, boot: staging.boot,
                 dashMode: 'all' });
@@ -75,7 +89,7 @@ export async function ghostKillSolve(staging, enabled) {
         } catch (e) {
             return { verdict: 'REFUSED', perTick: e.perTick ?? [], message: String(e?.message ?? e) };
         }
-    }));
+    })));
 }
 
 /** The model's account of a walk: the landings, each body's removal tick, the player's hits and deaths. */

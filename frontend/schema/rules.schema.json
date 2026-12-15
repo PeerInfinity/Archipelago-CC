@@ -303,7 +303,7 @@
     },
     "seed_name": {
       "type": "string",
-      "description": "The seed name string for this generation."
+      "description": "The seed name string for this generation: the same string as the AP server's RoomInfo.seed_name, and the preset folder `AP_<seed_name>`. OPTIONAL: a document WITHOUT it is SEEDLESS (not tied to one generated seed); an empty string is treated the same way. Consumers must handle its absence. The client compares it with RoomInfo.seed_name at connect time and warns on a mismatch (connecting anyway); a seedless document gets no warning (frontend/modules/client/core/messageHandler.js `_warnOnSeedMismatch`, reading statePersistence.js `getStaticGameData().seed_name`, null when absent)."
     },
     "is_vanilla": {
       "type": "object",
@@ -389,12 +389,22 @@
             },
             "grid_dims": {
               "type": "object",
-              "description": "Bounding size of the generated grid in cells. Auto-derived by procgenPipelineEngine.js:6353-6356 from the maximum `grid_cell`.",
+              "description": "Bounding size of the generated grid in cells: the box of the slot's `grid_cell`s widened to include (0,0), i.e. max + 1 when every cell is >= 0; anchored at `grid_origin` when present, else at (0,0). Auto-derived by procgenCore/cellExtent.js `recordedGridBox` (buildRulesJson, slotInitialise).",
               "properties": {
                 "width": { "type": "integer" },
                 "height": { "type": "integer" }
               },
               "required": ["width", "height"]
+            },
+            "grid_origin": {
+              "type": "object",
+              "description": "Top-left cell of the `grid_dims` box, present ONLY when it is negative on either axis (region cells are signed; the start room sits at (0,0)). Absent, `grid_dims` is anchored at (0,0). Written by procgenCore/cellExtent.js `recordedGridBox` (buildRulesJson, slotInitialise); read by compositeMapDocument.mapBoundsFor, sidecarIssues GRID_CELL_OUTSIDE and the engine's sphere-tree rebuild.",
+              "properties": {
+                "gx": { "type": "integer" },
+                "gy": { "type": "integer" }
+              },
+              "required": ["gx", "gy"],
+              "additionalProperties": false
             },
             "source_game": {
               "type": ["string", "null"],
@@ -421,6 +431,35 @@
               "items": {"type": "string"},
               "minItems": 1,
               "description": "The concept ids the world named (concept library T0b; `procgenCore/concepts.js` `CONCEPTS`). Producers: procgenPipeline/sphereSteps.js and topDownSteps.js via `recordedConceptsOf` (omitted entirely when the world names none). Read back by `rebuildEnvelopeFromRulesJson` into `regionParams.concepts`, so an appended sphere's gates are realised as the world's concepts."
+            },
+            "content": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The world's OWN content stack: the pack ids (`frontend/packs/`) it named in `params.content`, laid after the default packs of the substrates in its mix (content sets C3; `procgenPipeline/worldContent.js` `effectiveContentStack`). Producers: procgenPipeline/sphereSteps.js and topDownSteps.js via `recordedContentOf` (omitted entirely when the world names none: the default packs are derivable from the mix and are not recorded). Read back by `rebuildEnvelopeFromRulesJson` into `regionParams.content`."
+            },
+            "introductions": {
+              "type": "object",
+              "description": "How many regions configured to introduce an item of their own (a generated Seedling room asked for a key gate) got one, and why the rest did not (procgen-region-introduced, 2026-11-03: the user, on a room configured for a key gate that got none, \"Accept, and report it\"). `requested` counts the regions whose substrate declares `itemIntroduction` with a non-empty `introducibleItems(params)`; `placed` the ones that hold an item they introduced; `notPlaced` the rest by reason, the names declared ONCE in procgenCore/itemIntroduction.js `INTRODUCTION_NOT_PLACED_REASONS` (last-wave-of-plan, batch-boundary, no-host, filler-region, not-drawn). Producer: procgenPipeline/procgenPipelineEngine.js `buildRulesJson` (`introductionReport`, folded from the note each driver leaves on the regions it builds). ABSENT, never empty, when no region was configured, so every other world's metadata is unchanged.",
+              "required": ["requested", "placed", "notPlaced"],
+              "additionalProperties": false,
+              "properties": {
+                "requested": {"type": "integer", "minimum": 1},
+                "placed": {"type": "integer", "minimum": 0},
+                "notPlaced": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+              }
+            },
+            "goalContainers": {
+              "type": "object",
+              "description": "How many regions configured for a goal CONTAINER (a generated Seedling room asked for a goal chest, `seedlingGenGoal: chest`) got one, and why the rest kept their default goal (goal-chest-pipeline, 2026-11-04: the user, \"I agree with your recommendations\": a room that cannot fit a goal chest keeps the torch, and that is reported). `requested` counts the regions whose substrate's `goalContainer.noteOf(payload)` answers a note; `placed` the ones whose goal IS the container (a generated room's location 0 is `kind: 'chest-goal'`); `notPlaced` the rest by reason: a substrate's own refusal names (flash_seedling_gen: the-goal-chest-has-no-stance-pocket, the-goal-chest-pocket-is-not-legal) or procgenCore/goalContainer.js `GOAL_CONTAINER_NOT_PLACED_REASONS` (no-ap-location). Producer: procgenPipeline/procgenPipelineEngine.js `buildRulesJson` (`goalContainerReportOfSidecars`, read off the slot's own serialised sidecars). ABSENT, never empty, when no region was configured, so every other world's metadata is unchanged.",
+              "required": ["requested", "placed", "notPlaced"],
+              "additionalProperties": false,
+              "properties": {
+                "requested": {"type": "integer", "minimum": 1},
+                "placed": {"type": "integer", "minimum": 0},
+                "notPlaced": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+              }
             },
             "substrate_configs": {
               "type": "object",
@@ -487,6 +526,16 @@
                       "both",
                       "none"
                     ]
+                  },
+                  "xpGainScale": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Region XP gained in this region per mana spent there (default 1 when absent; 0 = no XP). Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (the graph's `settings.xpGainScale` on every node). Read by the ActionNodes runtime (slice 2); nothing else reads it yet."
+                  },
+                  "actions": {
+                    "type": "object",
+                    "description": "AUTHORED per-verb costs of this region, verb name -> mana, for a substrate whose costs are its own. Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (`act` = the node's time). Read by the ActionNodes runtime and the Loops `act` verb (slice 2); nothing else reads it yet.",
+                    "additionalProperties": { "type": "number", "minimum": 0 }
                   }
                 }
               }
@@ -525,7 +574,7 @@
     },
     "discovery_mode": {
       "type": "object",
-      "description": "Each slot's Discovery-mode choice, keyed by player slot ID (string) — the shape `loop_costs` uses (a block at the document level is not read). A slot WITHOUT an entry is the default: Discovery follows loop mode (on exactly while loop mode is, as Loop mode's session overrides). Producer: frontend/modules/procgenPipeline/procgenPipelineEngine.js `buildRulesJson` (its `discoveryMode` option — the Procgen Pipeline's \"Discovery mode\" select, the drivers' `--discovery-mode`), and exporter/games/base/handler.py (the worldgen `_worldgen_discovery_mode.json` round-trip, under the exporting player). Consumed by frontend/modules/discovery (worldDiscoveryMode.js `readWorldDiscoveryMode` reads the loaded slot's entry).",
+      "description": "Each slot's Discovery-mode choice, keyed by player slot ID (string) — the shape `loop_costs` uses (a block at the document level is not read). A slot WITHOUT an entry is the default: Discovery follows loop mode (on exactly while loop mode is, as Loop mode's session overrides). Producer: frontend/modules/procgenPipeline/procgenPipelineEngine.js `buildRulesJson` (its `discoveryMode` option — the Procgen Pipeline's \"Discovery mode\" select, the drivers' `--discovery-mode`), and exporter/games/base/handler.py (the worldgen `_worldgen_discovery_mode.json` round-trip, under the exporting player). Producer of the `bundle` field: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (ActionNodes AN-1b). Consumed by frontend/modules/discovery (worldDiscoveryMode.js `readWorldDiscoveryMode` reads the loaded slot's entry).",
       "patternProperties": {
         "^[0-9]+$": {
           "type": "object",
@@ -533,11 +582,216 @@
           "properties": {
             "enabled": {
               "type": "boolean"
+            },
+            "bundle": {
+              "type": "string",
+              "enum": ["actionNodes"],
+              "description": "Optional, with enabled:true: a named override bundle forced in AND out of loop mode. \"actionNodes\" — Loop mode's discovery overrides with autoDiscoverLocations on; the start node is fully discovered and its neighbours show their contents, a node's exits stay unnamed until it is first completed, nothing is cleared on a loop reset, no explore (ActionNodes AN-1b, Robert 2026-11-16). Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph`. Consumer: frontend/modules/discovery/worldDiscoveryMode.js `readWorldDiscoveryMode` / `ACTION_NODES_OVERRIDES`."
             }
           },
           "required": [
             "enabled"
           ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "entrance_randomization": {
+      "type": "object",
+      "description": "Each slot's entrance randomization, keyed by player slot ID (string) — the shape `loop_costs` and `discovery_mode` use (ENTRANCE RANDOMIZATION E2, per player from day one: a block at the document level is refused by name, stateManager/core/initialization.js `RETIRED_TOP_LEVEL_KEYS`). A slot WITHOUT an entry is not entrance-randomized. Its exits' own facts ride on each exit (`$defs/exitEntranceRandomization`). Cross-field constraints are refused by name by frontend/modules/procgenCore/entranceRandomizationCheck.js (every placed exit is an exit with `er.shuffle: true`; every group in `target_group_lookup` is one some exit declares). Producer: none yet (E4, the procgen ER mode). Consumers keep it: stateManager/core/initialization.js (the loaded slot's entry, also in the worker's static data as `entrance_randomization`), the APWorld Editor, and the worldgen round trip (`_worldgen_entrance_randomization.json`, re-injected under the exporting player by exporter/games/base/handler.py).",
+      "patternProperties": {
+        "^[0-9]+$": {
+          "type": "object",
+          "description": "One slot's shuffle: how it was made and what moved.",
+          "properties": {
+            "algorithm": {
+              "enum": ["ger"],
+              "description": "The shuffle algorithm: `ger`, Archipelago's generic ER (entrance_rando.py) as ported to JS."
+            },
+            "coupled": {
+              "type": "boolean",
+              "description": "GER's `coupled`: when true, placing an exit also places its reverse the other way. `false` is schema-legal (GER allows it)."
+            },
+            "target_group_lookup": {
+              "type": "object",
+              "description": "GER's `target_group_lookup`: a group → the groups its exits may be connected to. Every group named (key or value) is a group some exit's `er.group` declares.",
+              "additionalProperties": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "uniqueItems": true
+              }
+            },
+            "seed": {
+              "type": "integer",
+              "description": "The shuffle's own seed."
+            },
+            "source": {
+              "type": "object",
+              "description": "What the shuffle ran over (e.g. the atlas id of the playthrough atlas).",
+              "properties": {
+                "atlas_id": { "type": "string", "minLength": 1 }
+              }
+            },
+            "placements": {
+              "type": "array",
+              "description": "The spoiler: what moved, one row per placed exit, in placement order. `exit` names an exit of this slot with `er.shuffle: true`, at most once.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "exit": { "type": "string", "minLength": 1 },
+                  "target": { "type": "string", "minLength": 1 }
+                },
+                "required": ["exit", "target"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["algorithm", "coupled", "target_group_lookup", "placements"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "action_nodes": {
+      "type": "object",
+      "description": "Each slot's ActionNodes world: what the runtime reads that the per-node `preset_sidecars` payloads do not say, keyed by player slot ID (string) — the shape `loop_costs` and `region_atlas` use. Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (`actionNodesBlockOf`), via scripts/procgen/action-nodes-compile.mjs. Consumer: the ActionNodes runtime (slice 2); nothing reads it yet.",
+      "patternProperties": {
+        "^[0-9]+$": {
+          "type": "object",
+          "description": "One slot's ActionNodes world.",
+          "properties": {
+            "schema_version": { "type": "integer", "description": "The block's version (`ACTION_NODES_BLOCK_VERSION`)." },
+            "graph_id": { "type": "string", "description": "The graph document's `graph_id`." },
+            "name": { "type": "string", "description": "The graph's display name." },
+            "loop": {
+              "type": "object",
+              "description": "A loop's starting pool before boosts.",
+              "properties": { "mana": { "type": "integer", "minimum": 1 } },
+              "required": ["mana"],
+              "additionalProperties": false
+            },
+            "stats": { "type": "object", "description": "Stat id -> {name}. Stats only go up, and reset with the loop." },
+            "resources": { "type": "object", "description": "Resource id -> {name}. Resources go up or down, and reset with the loop." },
+            "boosts": {
+              "type": "object",
+              "description": "Archipelago item name -> what holding one gives, at once and at the start of every loop: {boon_id, stats, resources, mana}. `mana` is the PER-ITEM starting-mana boost (⚖ user 2026-11-15: configurable per item, default 10); while an ActionNodes world is loaded the runtime takes each item's mana from here instead of the global flat per-item term. Every item but the goal item has a row; an event item (`Knows:`, `Solved:`) has `{boon_id: <its name>, stats: {}, resources: {}, mana: 0}` (AN-REC-3).",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "boon_id": { "type": "string" },
+                  "stats": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+                  "resources": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+                  "mana": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["boon_id", "stats", "resources", "mana"],
+                "additionalProperties": false
+              }
+            },
+            "mana_per_item_default": { "type": "integer", "minimum": 0, "description": "The per-item mana boost an item with no `boosts` row gets (DEFAULT_MANA_PER_ITEM)." },
+            "start": { "type": "string", "description": "The start node's id (its region)." },
+            "goal": { "type": "string", "description": "The region of the goal: the goal node's id, or (AN-MYST-2, a graph whose goal is a mystery question) the `Case` region, whose `case` payload names the goal question." },
+            "action": { "type": "string", "description": "The Loops queue verb that performs a node: `act`." },
+            "settings": {
+              "type": "object",
+              "description": "The graph's settings with defaults applied.",
+              "properties": {
+                "xpGainScale": { "type": "number", "minimum": 0 },
+                "xpEffect": { "type": "string", "description": "As a `loop_costs` region's `xpEffect`." }
+              },
+              "additionalProperties": false
+            },
+            "clock": {
+              "type": "object",
+              "description": "AN-TIME-1, only on a TIMED graph: the clock a node's `window` is shown on. `start` is the clock time of a loop's time 0 (HH:MM), `minutesPerUnit` how many minutes one unit of time is. Display only: a window is read against time spent this loop.",
+              "properties": {
+                "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+                "minutesPerUnit": { "type": "integer", "minimum": 1 }
+              },
+              "required": ["start", "minutesPerUnit"],
+              "additionalProperties": false
+            },
+            "pool": {
+              "type": "object",
+              "description": "AN-TIME-2, only when the graph names it: the display name of the loop's resource (the shared pool), e.g. {\"name\": \"Time\", \"unit\": \"h\"}. Absent, the pool is called \"Mana\". Display only: the Loops, Resources and ActionNodes panels and the refusal texts read it.",
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "unit": { "type": "string", "minLength": 1 }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "knowledge": {
+              "type": "object",
+              "description": "AN-TIME-1, only when the graph has knowledge: flag id -> {name, item}. A flag is learned by performing a node that teaches it and kept across loops; `item` is the EVENT item that stands for it in the logic (`Knows: <name>`).",
+              "additionalProperties": {
+                "type": "object",
+                "properties": { "name": { "type": "string" }, "item": { "type": "string" } },
+                "required": ["name", "item"],
+                "additionalProperties": false
+              }
+            },
+            "mystery": {
+              "type": "object",
+              "description": "AN-REC-1, only for a world whose mystery case has a typed present (the graph's `mystery.present: true`, checked against the case export): `present.day` is the day's length in units, which the runtime takes to keep every loop's visits and give the page its `record` (AN-REC-3: The Noon Bell is the first such preset).",
+              "properties": {
+                "present": {
+                  "type": "object",
+                  "properties": { "day": { "type": "integer", "minimum": 1 } },
+                  "required": ["day"],
+                  "additionalProperties": false
+                },
+                "box": {
+                  "type": "object",
+                  "description": "AN-HOURS-1, only for a case whose export has a learnt box: what the box keeps back until a paper is held, by node id: `window` and `after`, each the boon whose paper tells it, null (told nowhere, so said) or false (never said). AN-REGIONS-2: The Last Tide is the first such preset.",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["learnt"] },
+                    "told": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": { "window": { "type": ["string", "null", "boolean"] }, "after": { "type": ["string", "null", "boolean"] } },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["kind", "told"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["present"],
+              "additionalProperties": false
+            },
+            "regions": {
+              "type": "object",
+              "description": "AN-REGIONS-1, only for a world with regions (the graph's `regions` and `travel`): region id -> {name}, the name the card, the Resources panel's place line and the Region Graph's boxes use. AN-REGIONS-2: The Last Tide is the first such preset.",
+              "additionalProperties": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            },
+            "travel": {
+              "type": "object",
+              "description": "AN-EXITS-1, beside `regions`: the region a loop starts in (`start`) and the exits between regions (`exits`), one per direction: `{from, to, cost, label?}`. Each exit is an exit node of its own; a move is an act, never charged by another act. The old `cost`/`between` are refused by the validator.",
+              "properties": {
+                "start": { "type": "string" },
+                "exits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": { "from": { "type": "string" }, "to": { "type": "string" }, "cost": { "type": "number", "minimum": 1 }, "label": { "type": "string" } },
+                    "required": ["from", "to", "cost"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["start", "exits"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["schema_version", "graph_id", "loop", "stats", "resources", "boosts", "mana_per_item_default", "start", "goal", "action"],
           "additionalProperties": false
         }
       },
@@ -562,6 +816,41 @@
             "map_document": {
               "type": "string",
               "description": "Path of the tile-space map document the atlas was marked on. Omitted when the atlas declares no tile space."
+            },
+            "level_set": {
+              "type": "object",
+              "description": "The level set this slot's rooms were built from, when it is not the game's own (a set edited in a lab). This is the REFERENCE, and the check on `level_set_document` beside it when the slot carries one; a host that received the set another way (a bundle's `level-set` member, the document library) holds it under `set_id` (frontend/modules/procgenCore/levelSetCache.js). Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js). Absent on every committed preset.",
+              "properties": {
+                "set_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The level-set document's own stamped `set_id`."
+                },
+                "content_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}$",
+                  "description": "The set's content hash: the whole document minus `set_id` and `provenance` (procgenCore/levelSetReference.js `levelSetContentHash`; equal to a stamped set's `provenance.content_hash`)."
+                }
+              },
+              "required": ["set_id", "content_hash"],
+              "additionalProperties": false
+            },
+            "level_set_document": {
+              "type": "object",
+              "description": "The level set itself (the stamped level-set document `level_set` names), so the rules alone play. A host holds it only when its `set_id` and its RECOMPUTED content hash are the ones `level_set` names; a body that does not match, or is not a level set, is refused by name and never played, and nothing else is tried in its place (frontend/modules/procgenCore/levelSetReference.js `carriedLevelSetVerdict`). Ignored without a `level_set`. Its shape is the level-set schema's (schema/seedling-level-set.schema.json; the lab validates the set before it writes it), not repeated here. Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js, through `levelSetSlotFieldsOf`). Absent on every committed preset.",
+              "properties": {
+                "set_id": { "type": "string", "minLength": 1 },
+                "rooms": { "type": "array" }
+              },
+              "required": ["set_id", "rooms"]
+            },
+            "atlas_document": {
+              "type": "object",
+              "description": "The region atlas itself (the stamped atlas document `atlas_id` names), so the rules alone are enough for a host that does not serve that atlas. A host uses it only when its own `atlas_id` is the slot's AND that id is the atlas's stamp (`stampIdentity` re-run over the document gives the same id); otherwise it is refused by name and never used (frontend/modules/procgenCore/carriedAtlas.js `carriedAtlasOf`). Read on a host-cache miss only; a host never files it into its cache from here. Its shape is the region-atlas schema's (schema/region-atlas.schema.json), not repeated here. Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js `labSlotFieldsOf`). Absent on every committed preset.",
+              "properties": {
+                "atlas_id": { "type": "string", "minLength": 1 }
+              },
+              "required": ["atlas_id"]
             }
           },
           "required": ["atlas_id", "game"]
@@ -875,9 +1164,36 @@
         "connected_region": { "type": "string" },
         "access_rule": {
           "oneOf": [{ "$ref": "#/$defs/rule" }, { "type": "null" }]
-        }
+        },
+        "er": { "$ref": "#/$defs/exitEntranceRandomization" }
       },
       "required": ["name", "connected_region"]
+    },
+    "exitEntranceRandomization": {
+      "type": "object",
+      "description": "This exit's entrance-randomization facts (ENTRANCE RANDOMIZATION E2): a PROPERTY of the exit, not a rule kind — no rule evaluator reads it and reachability ignores it (the exit's `connected_region` is the connection, shuffled or not). The vocabulary is Archipelago's generic ER (entrance_rando.py): `group` is the exit's randomization group (a string here, GER's is an int) and `type` its `EntranceType`. Cross-field constraints the schema cannot state are refused by name by frontend/modules/procgenCore/entranceRandomizationCheck.js (a `reverse` names an exit of the same player, reverses are mutual, a `one_way` exit names no reverse); the runtime loader runs it on the loaded slot. Producer: none yet (E4, the procgen ER mode, writes it). Consumers keep it: stateManager/core/initialization.js `loadExits` (as `er` on the loaded exit), the APWorld Editor (edits keep unknown exit fields), and the worldgen round trip (world_generator writes `_worldgen_exit_er.json`, exporter/exporter.py re-attaches it by exit name).",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The exit's randomization group (e.g. `stairs_down`). The block's `target_group_lookup` maps a group to the groups its exits may connect to."
+        },
+        "type": {
+          "enum": ["one_way", "two_way"],
+          "description": "GER's `EntranceType`: a `two_way` exit has a way back (its `reverse`); a `one_way` exit has none and names no `reverse`."
+        },
+        "reverse": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The AP exit name of the paired exit that leads back (same player). The explicit pairing `exporter[\"<p>\"].assume_bidirectional_exits: false` lacked. When the named exit carries `er` too, its `reverse` names this exit."
+        },
+        "shuffle": {
+          "type": "boolean",
+          "description": "Whether the shuffle may move this exit. A `placements[].exit` must name an exit whose `shuffle` is true."
+        }
+      },
+      "required": ["group", "type", "shuffle"],
+      "additionalProperties": false
     },
     "location": {
       "type": "object",
@@ -908,8 +1224,8 @@
         },
         "event_kind": {
           "type": "string",
-          "enum": ["game_state"],
-          "description": "RULES obstacle-events: what an EVENT location (id null, event true) stands for. Absent = a logic event, which the frontend state manager auto-collects on reach (Archipelago's own sweep does the same). 'game_state' = state the GAME saves (a saved obstacle's persistence flag): the state manager NEVER auto-collects it (stateManager/core/eventKinds.js, fail-closed: an unknown kind is not auto-collected either); the runtime collects it on the game's own flag. Producer: scripts/procgen/make-seedling-playthrough-rules.mjs (flashPanel/seedlingObstacleEvents.js)."
+          "enum": ["game_state", "goal", "substrate_state"],
+          "description": "RULES obstacle-events: what an EVENT location (id null, event true) stands for. Absent = a logic event, which the frontend state manager auto-collects on reach (Archipelago's own sweep does the same). 'game_state' = state the GAME saves (a saved obstacle's persistence flag): the state manager NEVER auto-collects it (stateManager/core/eventKinds.js, fail-closed: an unknown kind is not auto-collected either); the runtime collects it on the game's own flag. Producer: scripts/procgen/make-seedling-playthrough-rules.mjs (flashPanel/seedlingObstacleEvents.js). 'goal' = the slot's goal event, set by the CLIENT (never in a file) on rules the host's Upstream Rules Add-on sent (client/core/upstreamGoal.js): never auto-collected; it is checked like any location (a click, the Timer, a bot, the Loop queue), and that check reports the goal. 'substrate_state' = state a SUBSTRATE's runtime keeps: an ActionNodes knowledge event (`Knows: <flag>`, actionNodes/actionGraphCompiler.js) is learned by performing its node, so the state manager never auto-collects it; the ActionNodes runtime collects it (a forced local check) when the node is performed."
         },
         "event_id": {
           "type": "string",
@@ -1053,16 +1369,8 @@
       "properties": {
         "name": { "type": "string" },
         "id": {
-          "oneOf": [
-            { "type": "integer" },
-            { "type": "null" },
-            {
-              "type": "array",
-              "items": { "type": "integer" },
-              "description": "Array of Archipelago Item IDs for composite items."
-            }
-          ],
-          "description": "Archipelago Item ID. Can be a single integer, null, or an array of integers for composite items like pendants and crystals."
+          "type": ["integer", "null"],
+          "description": "Archipelago Item ID, or null for an item with none (an event). A world whose item code is not an integer (A Link to the Past's crystals and pendants carry ROM bytes) exports null: the exporter's int_id_or_none."
         },
         "groups": { "type": "array", "items": { "type": "string" } },
         "classification": {

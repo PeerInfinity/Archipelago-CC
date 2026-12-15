@@ -72,11 +72,53 @@ import { SOLVER_RETRY_AFTER_TICKS, SOLVER_RETRY_MAX } from './jsRuntimeSolver.js
 
 /** ⛓ WAVE-6 CONSUMER — fidelity ARRIVAL's `SolverRefusal.obstacle.kind` for a box arrived inside a solid. */
 export const ARRIVAL_INSIDE_SOLID = 'arrival-inside-solid';
+/**
+ * ⛓ FALLBACK HONESTY (R1, ⚖ Robert 2026-11-15) — the `SolverRefusal.obstacle.kind` of a refusal that names a PRICED
+ * DANGER (the solver's `dangerObstacleOf` and its CORRIDOR refusals). Logic never expects tanking a hit (⚖ the no-hit
+ * rule), so walking instead through a danger the solver priced is a failure in itself: such a decline FAILS the goal at
+ * once, by the solver's own reason. Every other decline (no obstacle, a budget or deadline, `proximity-hazard`) walks.
+ */
+export const PRICED_DANGER = 'danger';
+/**
+ * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold") — the status while the room
+ * is HELD for a worker solve: `solving… 1:52 · limit 5:00 · budget 640 work units`. The elapsed time and the limit are
+ * the solver's (`solver.hold`: its own clock, its effective backstop — 0 = off reads `no limit`, never a stale 5:00);
+ * the walker stays clock-free and only formats them. It changes once a second, so the note ticks at ~1 Hz with the
+ * page's ticks. ⛔ The words `solving…` lead it (every reader keys on them) and `budget N work units` ends it.
+ */
+export const HOLD_NOTE_PREFIX = 'solving…';
+
+/** Milliseconds as `m:ss` (whole seconds, floored; minutes unbounded). null / not finite = `—`. */
+export function clockText(ms) {
+    if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—';
+    const total = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The limit's words: a positive backstop = `limit m:ss`; 0 = `no limit`; unknown (null) = nothing. */
+export function limitText(limitMs) {
+    if (limitMs === null || limitMs === undefined || !Number.isFinite(limitMs)) return null;
+    return limitMs > 0 ? `limit ${clockText(limitMs)}` : 'no limit';
+}
+
+/** The held status: `{elapsedMs, limitMs}` (`solver.hold`, or null) and the solve's work budget. */
+export function holdNote(hold, budgetWork) {
+    const limit = limitText(hold?.limitMs ?? null);
+    return [`${HOLD_NOTE_PREFIX} ${clockText(hold?.elapsedMs ?? null)}`, limit, `budget ${budgetWork ?? 0} work units`]
+        .filter(Boolean).join(' · ');
+}
+
 /** Re-plan cadence, in ticks (J0(b)'s demo: 8 reached both targets from a live state). */
 export const REPLAN_EVERY = 8;
 /** Arrival tolerance at a waypoint (botDriverV1's default). */
 export const WALK_TOLERANCE = 1;
-/** A walk that has neither completed nor been replaced after this many driven ticks gives up, by name. */
+/**
+ * A walk that has neither completed nor been replaced after this many ticks THE WALKER DROVE gives up, by name.
+ * ⛓ L12→L21 STALL — a tick the solver's plan drives is not counted: the plan is bounded by its own length, each tick
+ * is checked against its expected row (a mismatch refutes it) and a played-out plan refutes too, up to the solver's
+ * refutation cap (a named failure). Counted, the clock cut a sound plan longer than itself (L12's pit to L21 from
+ * r0c19's door: 2364–2564 planned ticks, failed at 1800 "stalled" mid-plan).
+ */
 export const WALK_GIVE_UP_TICKS = 30 * 60;
 
 export const WALK_STATES = Object.freeze({
@@ -224,6 +266,9 @@ const tileCentrePoint = ([tx, ty]) => ({ x: tx * TILE_SIZE + TILE_SIZE / 2, y: t
  * @param {(goal:object) => ({x:number, y:number}|null)} [deps.locationPointOf]
  *   ⛓ J3 — where a location goal is taken; absent = the apitem's centre
  * @param {(level:number, tag:number) => boolean} deps.isCollected
+ * @param {(goal:object) => boolean} [deps.locationServed]  ⛓ EVENT GOALS — whether a LOCATION goal's own check has
+ *   fired (an event goal's is its flag `goal.event.tag`, which `isCollected(goal.level, goal.tag)` cannot answer: its
+ *   `tag` is null); absent = `isCollected(goal.level, goal.tag)`
  * @param {(e:object) => void} [deps.onEvent]  `{type, goal, message}` per
  *   state change — the page logs it, the host controller relays it
  * @param {object} [deps.solver]  ⛓ solver-walk S1 — the solver mode
@@ -235,9 +280,14 @@ const tileCentrePoint = ([tx, ty]) => ({ x: tx * TILE_SIZE + TILE_SIZE / 2, y: t
  *   walk's give-up clock does not run), and a declined goal is offered to
  *   the solver AGAIN after a death, a crossing, or `retryAfter` walked
  *   ticks — at most `retryMax` times, each retry named in the status.
+ * @param {(run:object, goal:object) => ({exit:{x:number, y:number}}|null)} [deps.fightExitOf]  ⛓ seedling-js-l57-exit-check
+ *   — an exit a boss FIGHT adds to the room (`jsRuntimeSolver.fightExitOf` over the run's room source: L57's mouth,
+ *   L69's Lights teleporter). No teleporter stands on its cells until the fight ends, so the goal resolves to the
+ *   exit's own cell and the SOLVER plays it (the fight, then the exit); absent = such an exit is refused by name.
  * @param {object} [opts]
  */
-export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollected, onEvent = () => {}, solver = null } = {}, {
+export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollected, locationServed = null, onEvent = () => {}, solver = null,
+    fightExitOf = null } = {}, {
     replanEvery = REPLAN_EVERY, giveUpTicks = WALK_GIVE_UP_TICKS,
     retryAfter = SOLVER_RETRY_AFTER_TICKS, retryMax = SOLVER_RETRY_MAX,
 } = {}) {
@@ -252,6 +302,8 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
     let floorOf = null;
     let sincePlan = Infinity;
     let driven = 0;
+    /** ⛓ L12→L21 STALL — the ticks the walker drove itself (the give-up clock); `driven` counts the solver's too. */
+    let walked = 0;
     let plans = 0;
     let planError = null;
     /** ⛓ S4 — how the exit goal was last resolved: `'door'` (a teleporter) or `'pit'`. */
@@ -284,6 +336,14 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
         emit(next, why, extra);
     };
 
+    /** ⛓ L12→L21 STALL — the give-up names what the solver did before it: the ticks its plans drove, its last solve's pass. */
+    const solverShare = () => {
+        if (driven === walked) return '';
+        const last = solver?.stats?.lastSolve ?? null;
+        return `; the solver's plan(s) drove ${driven - walked} tick(s) before it`
+            + `${last ? ` (last solve: ${last.keys} tick(s), pass ${last.pass ?? '—'}${last.expired ? ', a later pass cut at its work budget' : ''})` : ''}`;
+    };
+
     /** The point and the teleporter (if any) the goal names in the live run, or a refusal. */
     function resolve(run) {
         if (goal.kind === 'location') {
@@ -303,6 +363,18 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                 // ⛓ S4 — a PIT exit: walked onto with that one pit exempted from the plan.
                 const pit = nearestPitAt(run.world, tiles, run.state);
                 if (pit) return { target: tileCentrePoint(pit.tile), allowTeleporter: null, pit: { tx: pit.tx, ty: pit.ty } };
+                // ⛓ seedling-js-l57-exit-check — an exit a FIGHT adds (`TentacleBeast.createMouthEntrance`,
+                // `LightBossController.endState`): no teleporter stands there until the fight ends. Only the solver
+                // fights (`solverGoalFor` → clear-tag, then reach-exit), so with the solver off it is refused by name.
+                const fight = typeof fightExitOf === 'function' ? fightExitOf(run, goal) : null;
+                if (fight) {
+                    if (!solver?.enabled) {
+                        return { refused: `level ${goal.level}'s exit at (${fight.exit.x}, ${fight.exit.y}) is the teleporter a `
+                            + 'boss fight adds when it ends: only the solver fights it, and the solver mode is off' };
+                    }
+                    const cell = [Math.floor(fight.exit.x / TILE_SIZE), Math.floor(fight.exit.y / TILE_SIZE)];
+                    return { target: tileCentrePoint(cell), allowTeleporter: null, fight };
+                }
                 return { refused: `level ${goal.level} has no live teleporter or pit on ${tiles.length === 1
                     ? `tile (${tiles[0][0]}, ${tiles[0][1]})` : `any of the tiles ${JSON.stringify(tiles)}`}` };
             }
@@ -335,7 +407,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
     }
 
     function done(run) {
-        if (goal.kind === 'location') return isCollected(goal.level, goal.tag);
+        if (goal.kind === 'location') return locationServed ? locationServed(goal) : isCollected(goal.level, goal.tag);
         if (goal.kind === 'tile') {
             return run.level === goal.level && hasArrived(run.state, tileCentrePoint(goal.tile), WALK_TOLERANCE);
         }
@@ -348,7 +420,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
         get goal() { return goal ? { ...goal } : null; },
         get playing() { return playing; },
         get stats() {
-            return { plans, driven, planError, declined, retries, retryLog: retryLog.map((r) => ({ ...r })), stepOffs };
+            return { plans, driven, walked, planError, declined, retries, retryLog: retryLog.map((r) => ({ ...r })), stepOffs };
         },
         /** ⛓ S1 — true when the last `heldFor` returned the solver's keys. */
         get solverDriving() { return solverDriving; },
@@ -360,6 +432,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
             waypoints = null;
             sincePlan = Infinity;
             driven = 0;
+            walked = 0;
             planError = null;
             declined = null;
             retries = 0;
@@ -399,11 +472,11 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
             via = r.pit ? 'pit' : 'door';
             if (state !== WALK_STATES.WALKING) settle(WALK_STATES.WALKING, null);
             if (stepBudget > 0) stepBudget -= 1;
-            if (driven >= giveUpTicks) {
+            if (walked >= giveUpTicks) {
                 settle(WALK_STATES.FAILED, `not reached within ${giveUpTicks} ticks — stalled at `
                     + `(${run.state.x}, ${run.state.y})${planError ? `; the planner said: ${planError}` : ''}`
                     + `${r.latched && stepOff ? `; still latched on the goal teleporter — stepping off to (${stepOff.point.x}, ${stepOff.point.y}) never got there` : ''}`
-                    + `${declined ? `; the solver declined: ${declined}` : ''}`);
+                    + `${declined ? `; the solver declined: ${declined}` : ''}${solverShare()}`);
                 return null;
             }
             if (solver && declined !== null && retries < retryMax && solver.enabled
@@ -425,11 +498,20 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                     // ⛓ S2 — the room is HELD while the worker thinks: the run does not step, the give-up clock does not run.
                     solverHolding = true;
                     if (stepBudget === 0 && !playing) stepBudget = 1;
-                    const note = `solving… (budget ${solver.budgetWork ?? 0} work units)`;
-                    if (reason !== note) { reason = note; emit('solver', note); }
+                    // ⛓ SHOW THE HOLD — the elapsed time and the limit ride in the note (and, structured, as `hold`):
+                    // the first note of a hold is logged by the page; the once-a-second ticks after it are `holdTick`.
+                    const live = solver.hold ?? null;
+                    const hold = { elapsedMs: live?.elapsedMs ?? null, limitMs: live?.limitMs ?? null,
+                        budgetWork: solver.budgetWork ?? 0 };
+                    const note = holdNote(hold, hold.budgetWork);
+                    if (reason !== note) {
+                        const ticking = reason?.startsWith(HOLD_NOTE_PREFIX) === true;
+                        reason = note;
+                        emit('solver', note, { hold, holdTick: ticking });
+                    }
                     return null;
                 }
-                if (reason?.startsWith('solving…') || reason?.startsWith('asking the solver again')) {
+                if (reason?.startsWith(HOLD_NOTE_PREFIX) || reason?.startsWith('asking the solver again')) {
                     reason = null;
                     if (s?.held) emit('solver', null);
                 }
@@ -440,6 +522,21 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                     // moves it, so "walking instead" (and every retry) is a stall to the give-up clock. The goal
                     // FAILS now, by name, with the refusal's obstacle (its `wayOut`) for the host to act on.
                     settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { obstacle: s.obstacle });
+                    return null;
+                }
+                if (s?.declined && s.obstacle?.kind === PRICED_DANGER) {
+                    // ⛓ FALLBACK HONESTY (R1) — the refusal names a danger the solver priced: the plain walk has no
+                    // model of it and would tank it (measured: L22's wallflyers, 2–35 hits per walk). FAIL, never walk.
+                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { obstacle: s.obstacle });
+                    return null;
+                }
+                // ⛓ ENCOUNTER LEGS — the same for an encounter: only the solver's executor fights it, so a walk clears nothing.
+                // ⛓ seedling-js-l57-exit-check — and for a FIGHT's exit: a walk to its cell fights nothing, so no door opens.
+                if (s?.declined && (goal.event || goal.encounter || r.fight)) {
+                    // ⛓ EVENT GOALS — only the solver's `clear-tag` can set the game's flag: "walking instead" walks to
+                    // the obstacle's cell and clears nothing (measured: L16's rope, no weapon — the walk left by the
+                    // arrival door). The goal FAILS now, by the solver's own reason.
+                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, s.obstacle ? { obstacle: s.obstacle } : null);
                     return null;
                 }
                 if (s?.declined) {
@@ -462,6 +559,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                 }
             }
             driven += 1;
+            walked += 1;
             if (declined !== null) sinceDecline += 1;
             if (waypoints === null || sincePlan >= replanEvery) {
                 try {
@@ -495,12 +593,19 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
             if (crossing) { waypoints = null; if (declined !== null) retryCause = 'a crossing'; return; }
             if (death) { waypoints = null; sincePlan = Infinity; if (declined !== null) retryCause = 'a death'; }
         },
-        /** Exposed for the page's status line. */
+        /**
+         * Exposed for the page's status line. ⛔ ONE LINE BY DESIGN: a solver refusal can run to many lines (the
+         * ladder's per-rung reasons); this label shows the reason's first line and says how many it left out. The
+         * whole text is `reason` (and a FAILED settle's message), which the host's bot status carries.
+         */
         describe() {
             if (!goal) return 'bot: idle';
-            const what = goal.kind === 'location' ? `apitem tag ${goal.tag}`
+            const what = goal.kind === 'location' ? (goal.event ? `event flag {${goal.event.tag?.level},${goal.event.tag?.tag}}`
+                : goal.encounter ? `the ${goal.encounter.drop?.item} encounter` : `apitem tag ${goal.tag}`)
                 : goal.kind === 'exit' ? `door (${goalTiles(goal).map((t) => t.join(', ')).join(' | ')})` : `tile (${goal.tile.join(', ')})`;
-            return `bot: ${state} → ${goal.name ?? what} in level ${goal.level}${reason ? ` — ${reason}` : ''}`
+            const lines = reason ? String(reason).split('\n') : [];
+            const label = lines.length > 1 ? `${lines[0]} (+${lines.length - 1} more line(s))` : (lines[0] ?? null);
+            return `bot: ${state} → ${goal.name ?? what} in level ${goal.level}${label ? ` — ${label}` : ''}`
                 + `${playing ? '' : ' (paused)'}`;
         },
     };

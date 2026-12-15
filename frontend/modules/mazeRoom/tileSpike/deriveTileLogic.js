@@ -27,6 +27,7 @@
 
 import {
     createState, getExitAt, getObstacle, mazeVisitedKey, hasItemActions, worldInputs, USE_PREFIX, TURN_PREFIX, INPUTS, turnInput,
+    actionItems, actionUsable, blockWithinReach, blockActionIds, footprintCells, stanceStrikes, latchCells,
 } from '../mazeRoomEngine.js';
 import { MAZE_TILE_LIB, ruleToClearSet, scriptedStep, scriptedStandsInArmedLane } from './tileStep.js';
 import { isObstacleCleared } from '../../shared/procgen/library.js';
@@ -126,9 +127,11 @@ export function* allPoints(axis) {
 }
 
 /**
- * The rope obstacles that are AP events: `[{key, x, y, event}]` (their `event` named, the cut latches it) —
+ * The rope obstacles that are AP events: `[{key, x, y, event, side?}]` (their `event` named, the cut latches it) —
  * ONE per rope obstacle id, keyed at its canonical cell (`at`, where a strike on any run cell is recorded;
  * rules-l39, ⚖ "(a) One obstacle"), else at its own cell.
+ * `side`: the AP region whose location the event is, when the entry names one (an in-room pole, placed by the producer,
+ * session tile-primitives-sphere-order-11); else the region owning its cell.
  */
 export function ropeEvents(world) {
     const out = [];
@@ -139,9 +142,26 @@ export function ropeEvents(world) {
         seen.add(id);
         const key = entry.at ?? cell;
         const [x, y] = key.split(',').map(Number);
-        out.push({ key, x, y, event: entry.event });
+        out.push({ key, x, y, event: entry.event, ...(entry.side ? { side: entry.side } : {}) });
     }
     return out;
+}
+
+/**
+ * ⛓ LATCHING BUTTONS (session tile-mechanisms-m4-latch) — every latching button whose `latch` names an `event`:
+ * `[{key, x, y, event, latch: true}]`, keyed at its cell. Reached when some state has it LATCHED (`state.latched`),
+ * which the press does — the player or a block on it, never with the event in hand — as a rope's by its cut.
+ */
+export function latchEvents(world) {
+    return latchCells(world).filter(({ entry }) => entry.latch.event).map(({ key, entry }) => {
+        const [x, y] = key.split(',').map(Number);
+        return { key, x, y, event: entry.latch.event, latch: true };
+    });
+}
+
+/** Has `state` reached cut event `r`: a latch by its press (`state.latched`), anything else by its cut (`state.broken`). */
+export function cutReached(r, state) {
+    return r.latch ? (state.latched?.includes(r.key) ?? false) : (state.broken?.includes(r.key) ?? false);
 }
 
 /**
@@ -150,7 +170,7 @@ export function ropeEvents(world) {
  * `[{key, x, y, event, side?}]`, keyed at the obstacle's canonical cell. Reached by its CUT, as a rope's.
  */
 export function cutEvents(world) {
-    const out = ropeEvents(world);
+    const out = [...ropeEvents(world), ...latchEvents(world)];
     const seen = new Set();
     for (const [cell, id] of world.obstacles) {
         const entry = world.obstacleLib?.[id];
@@ -167,7 +187,8 @@ export function cutEvents(world) {
  * ⛓ EVENTS AS LOCATIONS — every event bound to a NON-struck obstacle (a gated cell, a latched lock):
  * `[{event, side, cells: ["x,y"…]}]`. The game opens such an obstacle from beside it (a burn, a wand shot, a key
  * line), so its event is reached when the player stands on a cell 4-adjacent to one of `cells` while that cell's
- * obstacle is CLEARED for the inventory (`eventAdjacentCell`) — never with the event itself in hand.
+ * obstacle is CLEARED for the inventory (`eventAdjacentCell`) — never with the event itself in hand. An event that
+ * shares its cell with another names its own `rule` (session tile-primitives-sphere-order-2), which it opens by.
  */
 export function gateEvents(world) {
     const byEvent = new Map();
@@ -175,7 +196,10 @@ export function gateEvents(world) {
         const entry = world.obstacleLib?.[id];
         if (!entry?.events || entry.struck_by) continue;
         for (const ev of entry.events) {
-            if (!byEvent.has(ev.name)) byEvent.set(ev.name, { event: ev.name, side: ev.side, cells: [] });
+            if (!byEvent.has(ev.name)) {
+                byEvent.set(ev.name, { event: ev.name, side: ev.side, cells: [], ...(ev.rule ? { rule: ev.rule } : {}), ...(ev.probe ? { probe: ev.probe } : {}),
+                    ...(ev.opens_from ? { opens_from: ev.opens_from } : {}) });
+            }
             byEvent.get(ev.name).cells.push(cell);
         }
     }
@@ -183,15 +207,34 @@ export function gateEvents(world) {
     return [...byEvent.values()];
 }
 
-/** The reached cell beside gate event `t` from which its obstacle opens for `set` (`gateEvents`), or `null`. */
+/** The neighbour a one-sided lock is opened from, by its `probe` side. */
+const PROBE_STEP = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+
+/**
+ * The reached cell beside gate event `t` from which its obstacle opens for `set` (`gateEvents`), or `null`. A one-sided
+ * lock (`probe`, session tile-primitives-sphere-order-2: `BossLock.update` tests the key on a line just BELOW the lock)
+ * opens from that neighbour only.
+ * ⛓ ENCOUNTER KILL ARMS (session tile-encounter-kill-arms): an encounter lock (`opens_from`, the rules' side grades,
+ * `seedlingObstacleEvents.encounterLockSides`) opens from the neighbours its room is cleared from, each by its own way: `true`
+ * = the cell's clearance (a side that walks up to every body), a rule = the arms that pass a Solid (a side that reaches a
+ * body only ACROSS the shut lock). A neighbour it does not name (a side that cannot clear the room) never opens it.
+ */
 export function eventAdjacentCell(world, reach, t, set) {
     const inv = inventoryOf(set);
     if (inv.has(t.event)) return null;
     const own = new Set(t.cells);
+    // An event that names its own `rule` (one of several on a stacked cell) opens by it, not by the cell's.
+    const ownLib = t.rule ? { own: { clear_set_type: 'rule', clear_rule: t.rule } } : null;
+    const clearedBy = (rule) => isObstacleCleared('own', inv, { own: { clear_set_type: 'rule', clear_rule: rule } });
+    const steps = t.opens_from ? Object.keys(PROBE_STEP).filter((d) => d in t.opens_from)
+        : t.probe ? [t.probe] : ['N', 'E', 'S', 'W'];
     for (const cell of t.cells) {
-        if (!isObstacleCleared(world.obstacles.get(cell), inv, world.obstacleLib)) continue;
+        const cellCleared = ownLib ? isObstacleCleared('own', inv, ownLib) : isObstacleCleared(world.obstacles.get(cell), inv, world.obstacleLib);
         const [x, y] = cell.split(',').map(Number);
-        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        for (const d of steps) {
+            const way = t.opens_from?.[d] ?? true;
+            if (!(way === true ? cellCleared : clearedBy(way))) continue;
+            const [dx, dy] = PROBE_STEP[d];
             const n = `${x + dx},${y + dy}`;
             if (!own.has(n) && reach.cells.has(n)) return n;
         }
@@ -200,24 +243,29 @@ export function eventAdjacentCell(world, reach, t, set) {
 }
 
 /** Per reached state: the rope events it has cut (`cuts`: rope posKey → the first visited key that cut it). */
-function noteCuts(world, ropes, cuts, state, key) {
-    if (ropes.length === 0 || !state.broken) return;
-    for (const r of ropes) if (!cuts.has(r.key) && state.broken.includes(r.key)) cuts.set(r.key, key);
+export function noteCuts(world, ropes, cuts, state, key) {
+    if (ropes.length === 0) return;
+    for (const r of ropes) if (!cuts.has(r.key) && cutReached(r, state)) cuts.set(r.key, key);
 }
 
 /** The reach of an arrival that stands in an armed lane: nothing (no cell, no cut). */
 export const NOTHING_REACHED = Object.freeze({ cells: new Map(), cuts: new Map(), states: 1, planTo: () => null, planToCut: () => null });
 
+/** The obstacle-lib ids a world gates on: its placed obstacles', its ENTRY GATES' (a null entry gate names none) and its PULLS'. */
+const gateIds = (world) => new Set([...world.obstacles.values(), ...[...(world.entryGates?.values() ?? [])].filter((g) => g !== null),
+    ...(world.pulls ?? []).map((p) => p.gate)]);
+
 /**
- * The region's item axis: every item an obstacle's clear set or rule names, plus every rope's event,
- * minus the tokens buttons hold and ropes activate (derived per step, never carried).
+ * The region's item axis: every item an obstacle's (or an entry gate's) clear set or rule names, plus every rope's
+ * event, minus the tokens buttons hold and ropes activate (derived per step, never carried).
  */
 export function regionItems(world) {
     const held = new Set(Object.values(world.buttonLib ?? {}).map((b) => b.holds).filter(Boolean));
     for (const entry of Object.values(world.obstacleLib ?? {})) if (entry?.activates) held.add(entry.activates);
     for (const r of ropeEvents(world)) held.delete(r.event);
+    for (const r of latchEvents(world)) held.delete(r.event);
     const out = new Set();
-    for (const id of new Set(world.obstacles.values())) {
+    for (const id of gateIds(world)) {
         const entry = world.obstacleLib?.[id];
         if (!entry) continue;
         const sets = (entry.clear_set_type ?? 'combo_list') === 'rule'
@@ -227,12 +275,20 @@ export function regionItems(world) {
             if (!held.has(item)) out.add(item);
         }
         for (const actionId of entry.struck_by ?? []) {
-            const item = world.actionLib?.[actionId]?.item;
-            if (item && !held.has(item)) out.add(item);
+            for (const item of actionItems(world.actionLib?.[actionId])) if (!held.has(item)) out.add(item);
         }
         if (entry.activates && entry.event) out.add(entry.event);
+        if (entry.activates && entry.opened_by) out.add(entry.opened_by);
         for (const ev of entry.events ?? []) out.add(ev.name);
     }
+    // ⛓ BLOCK KINDS: the items of the actions that move or wake the world's blocks.
+    if (world.blocks?.size > 0) {
+        for (const actionId of blockActionIds(world)) {
+            for (const item of actionItems(world.actionLib?.[actionId])) if (!held.has(item)) out.add(item);
+        }
+    }
+    // ⛓ LATCHING BUTTONS: a latch's event, carried, holds its token down from the start (a press on an earlier visit).
+    for (const r of latchEvents(world)) out.add(r.event);
     return [...out].sort();
 }
 
@@ -242,7 +298,7 @@ export function regionItems(world) {
  */
 export function regionLevels(world) {
     const out = new Map();
-    for (const id of new Set(world.obstacles.values())) {
+    for (const id of gateIds(world)) {
         const entry = world.obstacleLib?.[id];
         if ((entry?.clear_set_type ?? 'combo_list') === 'rule') ruleLevels(entry.clear_rule, out);
     }
@@ -261,8 +317,7 @@ export function searchInputs(world, inventory, pickups) {
     const have = new Set(inventory);
     return all.filter((input) => {
         if (!input.startsWith(USE_PREFIX)) return true;
-        const item = world.actionLib[input.slice(USE_PREFIX.length)]?.item;
-        return !item || have.has(item);
+        return actionUsable(world.actionLib[input.slice(USE_PREFIX.length)], have);
     });
 }
 
@@ -277,11 +332,17 @@ export function reachKey(state) {
     return state.facing === undefined ? mazeVisitedKey(state) : mazeVisitedKey({ ...state, facing: '' });
 }
 
-const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
-/** Does the cell a `TURN_<d>` faces from `at` hold an obstacle (what a use there could break)? */
-function obstacleToward(world, at, turn) {
-    const [dx, dy] = DIRS[turn.slice(TURN_PREFIX.length)];
-    return Boolean(getObstacle(world, at.x + dx, at.y + dy));
+/**
+ * Does a cell the use hits after a `TURN_<d>` hold an obstacle (what it could break)? — its footprint
+ * (`footprintCells`: the faced cell unless the action carries one, ⛓ WEAPON FOOTPRINTS) — or, on a
+ * BLOCK-KIND world, does a block it moves or wakes stand in its footprint (`blockWithinReach`)?
+ */
+function obstacleToward(world, state, macro) {
+    const faced = { ...state, facing: macro[0].slice(TURN_PREFIX.length) };
+    const id = macro[1].slice(USE_PREFIX.length);
+    if (footprintCells(world, faced, id).some((c) => getObstacle(world, c.x, c.y))) return true;
+    if (stanceStrikes(world, faced, id).length > 0) return true;
+    return blockWithinReach(world, faced, id);
 }
 
 /** A search's branches: the moves, and each use input as `[TURN_<d>, use]` for the four directions. */
@@ -314,11 +375,23 @@ export function regionTargets(world) {
         const [x, y] = g.cells[0].split(',').map(Number);
         out.push({
             id: `event:${g.event}@${g.cells[0]}`, kind: 'location', event: g.event, locationName: g.event, x, y,
-            side: g.side, adjacent: true, cells: g.cells,
+            side: g.side, adjacent: true, cells: g.cells, ...(g.rule ? { rule: g.rule } : {}), ...(g.probe ? { probe: g.probe } : {}),
+            ...(g.opens_from ? { opens_from: g.opens_from } : {}),
         });
     }
     for (const exit of world.exits.values()) out.push({ id: `exit:${exit.exit_id}`, kind: 'exit', x: exit.x, y: exit.y });
     return out;
+}
+
+/**
+ * A search's next state, marked `walkedOn` when a MOVE put it on an exit tile: every exit tile ends a walk. ⛓ Only
+ * a move does (session tile-primitives-water-exits): an arrival ON its exit tile that turns and strikes has not taken
+ * the exit — L0 r11c19 lands on its exit facing the event rock at (18,11), and the search had ended at the strike.
+ */
+export function endsWalk(world, from, next) {
+    const { x, y } = next.player_pos;
+    if (x === from.player_pos.x && y === from.player_pos.y) return next;
+    return getExitAt(world, x, y) === null ? next : { ...next, walkedOn: true };
 }
 
 /**
@@ -333,17 +406,17 @@ export function reachUnder(world, inventory, helpers, { pickups = 'ap', tileLib 
     const cuts = new Map();
     const seen = new Map([[reachKey(start), null]]);
     const cells = new Map([[`${start.player_pos.x},${start.player_pos.y}`, reachKey(start)]]);
+    noteCuts(world, ropes, cuts, start, reachKey(start)); // a latch the arrival stands on is pressed from the start
     const queue = [start];
     const inputs = reachInputs(searchInputs(world, inventory, pickups));
     const latch = pickups === 'in-room';
     for (let head = 0; head < queue.length; head++) {
         const s = queue[head];
-        const at = s.player_pos;
-        if (head > 0 && getExitAt(world, at.x, at.y) !== null) continue;
+        if (s.walkedOn) continue;
         const from = reachKey(s);
         for (const macro of inputs) {
-            // A use at a cell holding no obstacle breaks nothing — it only turns: the same facing-free state.
-            if (macro.length === 2 && !obstacleToward(world, at, macro[0])) continue;
+            // A use at a cell holding no obstacle (and no block in reach) changes nothing — it only turns: the same facing-free state.
+            if (macro.length === 2 && !obstacleToward(world, s, macro)) continue;
             let next = s;
             for (const input of macro) {
                 next = scriptedStep(world, next, input, helpers, tileLib, { latch }).next;
@@ -353,7 +426,7 @@ export function reachUnder(world, inventory, helpers, { pickups = 'ap', tileLib 
             const k = reachKey(next);
             if (seen.has(k)) continue;
             seen.set(k, { from, input: macro });
-            queue.push(next);
+            queue.push(endsWalk(world, s, next));
             noteCuts(world, ropes, cuts, next, k);
             const cell = `${next.player_pos.x},${next.player_pos.y}`;
             if (!cells.has(cell)) cells.set(cell, k);
@@ -409,14 +482,23 @@ export function deriveRegionLogic(world, helpers, { pickups = 'ap', tileLib = MA
     const axis = latticeAxis(items, levels);
     const top = fullPoint(axis);
     const full = reachUnder(world, top, helpers, { pickups, tileLib });
-    const targets = regionTargets(world).map((t) => ({
-        ...t, minimal: [], witnesses: [], unreachable: !reachedTarget(full, t, top.filter((i) => i !== t.event), world),
-    }));
+    // ⛓ An event target is priced WITHOUT its event (session tile-lay-l40-latches; `deriveEntryLogic`'s twin): when the
+    // top search (which holds it) does not take it, the search of top \ {its event} is asked, once per such event.
+    const without = new Map();
+    const takenWithout = (t, own) => {
+        if (!without.has(t.event)) without.set(t.event, reachUnder(world, own, helpers, { pickups, tileLib }));
+        return reachedTarget(without.get(t.event), t, own, world);
+    };
+    const targets = regionTargets(world).map((t) => {
+        const own = top.filter((i) => i !== t.event);
+        const reached = reachedTarget(full, t, own, world) || (t.event !== undefined && own.length < top.length && takenWithout(t, own));
+        return { ...t, minimal: [], witnesses: [], unreachable: !reached };
+    });
     const live = targets.filter((t) => !t.unreachable);
     const covered = (t, set) => t.minimal.some((m) => pointCovers(set, m));
-    let searched = 1;
+    let searched = 1 + without.size;
     let skipped = 0;
-    let states = full.states;
+    let states = full.states + [...without.values()].reduce((n, r) => n + r.states, 0);
     for (const set of latticePoints(axis)) {
         if (live.every((t) => covered(t, set))) { skipped += 1; continue; }
         const reach = reachUnder(world, set, helpers, { pickups, tileLib });

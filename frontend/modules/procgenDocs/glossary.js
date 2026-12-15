@@ -317,9 +317,22 @@ export const TERMS = Object.freeze([
             + 'descriptor per ordinal via `extractZoneRules`. ⛓ **It draws no rng at all** — '
             + 'only [procedural substrates](#substrate) consume the [rng stream](#rng-stream) '
             + '— which is what lets a data-backed *region library* join as a content source '
-            + 'alongside code-backed ones. jta, bounce, runner and omsi participate this way.',
+            + 'alongside code-backed ones. jta, bounce and omsi participate this way.',
         where: [{ label: 'substrate-registry.md § Build time — content sources', doc: `${REGISTRY}#build-time--content-sources-zone-based-substrates` }],
         seeAlso: ['zone', 'shuffled-spiral', 'substrate', 'rng-stream'],
+    }),
+    t({
+        id: 'content-pack',
+        term: 'a content pack',
+        aliases: ['content set', 'theme pack'],
+        area: 'pipeline',
+        plain: 'A folder of names, words, looks and pictures that a generated world can be dressed in, '
+            + 'without changing how the world plays.',
+        detail: 'A pack (`frontend/packs/<id>/`) carries layers such as `concepts`, `text` and `art`. A world '
+            + 'stacks several, and a later pack wins per key (`contentPacks.loadPackStack`). A concept row may '
+            + 'declare a tile `base`, which makes it a tile kind the maze lab\'s editor can place (`?packs=`).',
+        where: [{ label: 'concepts.md § A world\'s content stack', doc: 'docs/json/developer/procgen/concepts.md#a-worlds-content-stack' }],
+        seeAlso: ['content-source', 'palette'],
     }),
     t({
         id: 'zone',
@@ -650,8 +663,9 @@ export const TERMS = Object.freeze([
         plain: 'One of the interchangeable little games that can fill a place in the world — '
             + 'a maze, a platformer, a text adventure.',
         detail: 'Substrates are pluggable per-region game engines, and a single generated '
-            + 'world can mix them. Seven are registered: `maze`, `bounce`, `text_adventure`, '
-            + '`flash`, `runner`, `jta`, `omsi`. Two kinds participate at build time — '
+            + 'world can mix them. The registered ones are listed in the registry reference '
+            + '(`maze`, `bounce`, `cloudberry`, `text_adventure`, `jta`, `omsi`, `noiz2sa` and '
+            + 'the two Seedling entries, as of the runner substrate\'s deletion). Two kinds participate at build time — '
             + '**procedural** ones generate region geometry on demand, **[content sources]'
             + '(#content-source)** instantiate a pre-authored [zone](#zone) per ordinal. '
             + '⛔ Which are actually LIVE depends on the launch mode: `frontend/modes.json` '
@@ -706,7 +720,7 @@ export const TERMS = Object.freeze([
         plain: 'The announcement that says "you are now here, draw it" to whichever game owns '
             + 'the place you just walked into.',
         detail: 'One per substrate — `maze:loadRegion`, `bounce:loadRegion`, '
-            + '`runner:loadRegion`, `textAdventure:loadRegion`, `flash:loadRegion`, '
+            + '`cloudberry:loadRegion`, `textAdventure:loadRegion`, `flash:loadRegion`, '
             + '`jta:loadRegion`, `omsi:loadRegion` — published by '
             + '[procgenPlayer](#procgen-player) with the deserialized world as payload. The '
             + 'substrate\'s panel subscribes and renders. ⚠ `bounceDemo` shares '
@@ -752,22 +766,22 @@ export const TERMS = Object.freeze([
             { label: 'bounce.md § The canJump solver', doc: 'docs/json/developer/procgen/bounce.md#the-canjump-solver-canjumpjs' },
             { label: 'bounce.md § Level generation', doc: 'docs/json/developer/procgen/bounce.md#level-generation-generatorjs' },
         ],
-        seeAlso: ['braid', 'flash-substrate', 'runner-substrate', 'substrate'],
+        seeAlso: ['braid', 'cloudberry-substrate', 'flash-substrate', 'substrate'],
     }),
     t({
-        id: 'runner-substrate',
-        term: 'the runner substrate',
-        aliases: ['runnerDemo', '`runner`'],
+        id: 'cloudberry-substrate',
+        term: 'the Cloudberry substrate',
+        aliases: ['cloudberryDemo', '`cloudberry`', 'Cloudberry Kingdom'],
         area: 'substrates',
-        plain: 'The auto-runner game: the character runs forward on its own and you decide '
-            + 'when to jump.',
-        detail: 'A port of the GMTK toolkit physics, with a `canRun` solver built on a '
-            + 'doom/touch/launch model, strip generation and spec planning, and a greedy '
-            + 're-plan bot. Like bounce it reuses `flashSubstrate`\'s panel/bridge code under '
-            + 'its own identity, and it participates in world building as a '
-            + '[content source](#content-source).',
-        where: [{ label: 'runner.md § The canRun solver', doc: 'docs/json/developer/procgen/runner.md#the-canrun-solver-canrunjs' }],
-        seeAlso: ['bounce-substrate', 'content-source', 'substrate'],
+        plain: 'The Cloudberry Kingdom platformer: each place in the world is one of the game\'s '
+            + 'own levels, and the platform kinds you can use are the items you hold.',
+        detail: 'Its levels are generated by the Cloudberry game\'s own generator in a hidden '
+            + 'game page (so generation is `heavy`), checked by the computer\'s own run, and '
+            + 'played by the page\'s bot. Like bounce it reuses `flashSubstrate`\'s panel/bridge '
+            + 'code under its own identity. It replaced the runner substrate (deleted '
+            + '2026-11-02).',
+        where: [{ label: 'cloudberry.md § Build-time generation', doc: 'docs/json/developer/procgen/cloudberry.md#build-time-generation-sphere-growth' }],
+        seeAlso: ['bounce-substrate', 'flash-substrate', 'substrate'],
     }),
     t({
         id: 'text-adventure-substrate',
@@ -797,11 +811,11 @@ export const TERMS = Object.freeze([
             + 'place in the world.',
         detail: 'Recompiled Flash games (SWF→WASM) hosted in an iframe, speaking the '
             + '`__swfBridge` contract. It supplies the panel factory and bridge that '
-            + '[bounce](#bounce-substrate) and [runner](#runner-substrate) reuse under their '
+            + '[bounce](#bounce-substrate) and [Cloudberry](#cloudberry-substrate) reuse under their '
             + 'own identities, and `flash_seedling` is how a real game\'s map becomes procgen '
             + 'regions.',
         where: [{ label: 'flash.md § The `__swfBridge` contract', doc: 'docs/json/developer/procgen/flash.md#the-__swfbridge-contract' }],
-        seeAlso: ['bounce-substrate', 'runner-substrate', 'seedling', 'load-event'],
+        seeAlso: ['bounce-substrate', 'cloudberry-substrate', 'seedling', 'load-event'],
     }),
     t({
         id: 'jta-substrate',
@@ -2121,7 +2135,10 @@ export const TERMS = Object.freeze([
             + 'what makes `ELEMENT_TABLE.needs` gating free — a pre-sword `killgate` refuses '
             + 'without spending a solve — and the two Seedling palettes now differ ONLY in '
             + 'their `items`. ⛔ Do not confuse with a [skeleton kind](#skeleton-kind), even '
-            + 'though the kinds ARE the maze\'s own biome names.',
+            + 'though the kinds ARE the maze\'s own biome names. ⛓ An AP maze REGION\'s biome '
+            + '(its sidecar `biome`, the world setting `mazeBiome`) is a skeleton kind or a REGION biome '
+            + '(content sets GEN-1, `mazeRoom/mazeRegionBiomes.js`): `scattered`, "Randomly placed tiles", '
+            + 'is `classic` walls plus declared tile kinds placed where the logic stays exactly as it was.',
         where: [{ label: 'seedling-bot-log.md § The URL parameters', doc: URL_TABLE }],
         seeAlso: ['palette', 'boot-items', 'skeleton-kind', 'element-head'],
     }),

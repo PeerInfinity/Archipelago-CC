@@ -8,6 +8,10 @@
       "path": "./modules/quickLaunch/index.js",
       "enabled": true
     },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": true
+    },
     "miniPanels": {
       "path": "./modules/miniPanels/index.js",
       "enabled": true
@@ -102,6 +106,10 @@
     },
     "regionGraph": {
       "path": "./modules/regionGraph/index.js",
+      "enabled": true
+    },
+    "regionMap": {
+      "path": "./modules/regionMap/index.js",
       "enabled": true
     },
     "discovery": {
@@ -244,6 +252,10 @@
       "path": "./modules/jtaArchipelago/index.js",
       "enabled": false
     },
+    "mysteryArchipelago": {
+      "path": "./modules/mysteryArchipelago/index.js",
+      "enabled": true
+    },
     "vibeCodingSim": {
       "path": "./modules/vibeCodingSim/index.js",
       "enabled": false
@@ -276,6 +288,10 @@
       "path": "./modules/textAdventureSubstrateWrapper/index.js",
       "enabled": true
     },
+    "actionNodes": {
+      "path": "./modules/actionNodes/index.js",
+      "enabled": true
+    },
     "jtaSubstrateWrapper": {
       "path": "./modules/jtaSubstrateWrapper/index.js",
       "enabled": true
@@ -296,8 +312,8 @@
       "path": "./modules/bounceDemo/index.js",
       "enabled": true
     },
-    "runnerDemo": {
-      "path": "./modules/runnerDemo/index.js",
+    "cloudberryDemo": {
+      "path": "./modules/cloudberryDemo/index.js",
       "enabled": true
     },
     "noiz2saSubstrate": {
@@ -323,11 +339,16 @@
     "playbackBot": {
       "path": "./modules/playbackBot/index.js",
       "enabled": true
+    },
+    "welcome": {
+      "path": "./modules/welcome/index.js",
+      "enabled": true
     }
   },
   "loadPriority": [
     "modules",
     "quickLaunch",
+    "mobileLayout",
     "miniPanels",
     "checksPanel",
     "tutorials",
@@ -352,6 +373,7 @@
     "helpers",
     "dungeons",
     "regionGraph",
+    "regionMap",
     "discovery",
     "discoveryPanel",
     "gameState",
@@ -387,6 +409,7 @@
     "jtaQueueEngine",
     "jtaActionQueue",
     "jtaArchipelago",
+    "mysteryArchipelago",
     "vibeCodingSim",
     "apcalc",
     "apcalcGenerator",
@@ -395,17 +418,19 @@
     "procgenLabPanel",
     "substrateRegistryPanel",
     "textAdventureSubstrateWrapper",
+    "actionNodes",
     "jtaSubstrateWrapper",
     "omsiSubstrateWrapper",
     "flashSubstrate",
     "bounceDemo",
-    "runnerDemo",
+    "cloudberryDemo",
     "noiz2saSubstrate",
     "procgenPipeline",
     "bounceRegionEditor",
     "procgenPlayer",
     "menuPanel",
     "jtaBalance",
-    "playbackBot"
+    "playbackBot",
+    "welcome"
   ]
 }

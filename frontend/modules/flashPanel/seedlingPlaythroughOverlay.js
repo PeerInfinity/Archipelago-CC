@@ -40,9 +40,10 @@
 //
 // Headless-safe: no top-level await, no literal node: imports.
 
-import { allOf, anyOf, entitySealedTiles, entitySemantics, flag, key, tileTypeForPlacement } from './seedlingSemantics.js';
+import { allOf, anyOf, entityClaims, entitySemantics, flag, key, tileTypeForPlacement } from './seedlingSemantics.js';
 import { PUSHABLE_KINDS } from './seedlingBlockPaths.js';
-import { ropeEventCondition } from './seedlingObstacleEvents.js';
+import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
+import { obstacleEventName, ropeEventCondition } from './seedlingObstacleEvents.js';
 
 /**
  * ⛔ THE WEAPON DISJUNCTION, and it is the ONE conservative approximation in
@@ -65,6 +66,15 @@ export const A_WEAPON = anyOf(flag('hasSword'), flag('hasSpear'));
 const OPEN = (cite, why) => ({ kind: 'open', cite, why });
 const GATED = (condition, cite, why) => ({ kind: 'gated', condition, cite, why });
 const WALL = (cite, why) => ({ kind: 'wall', cite, why });
+/**
+ * ⛓ RULES location-crossing — a GATED row whose BODY the game makes solid (its `type` is in
+ * `Mobile.solids`, `Mobile.as:17`) and which only its item removes. `solidCite` says where the source
+ * shows both. The playthrough generator counts such a body as an item-gated SOLID the way it counts
+ * the transcription's own (`gameGatedSolidTiles`), so a door or a LOCATION inside it costs it. A row
+ * that only PRICES a policy (a kill-lock, a puzzle) is never marked: its body is not the thing in the
+ * way.
+ */
+const SOLID_BODY = (row, solidCite) => ({ ...row, solidBody: solidCite });
 
 /**
  * ⛔⛔⛔ THE FIRST FINDING OF THIS SLICE, AND IT REFUTES THE BRIEF.
@@ -100,6 +110,12 @@ export const WANDLOCK_IS_A_LOCK = Object.freeze({
  * passes) is neither.
  */
 const LOCK_FAMILY = new Set(['lock', 'wandlock', 'grasslock', 'rocklock']);
+/**
+ * ⛓ R-A5 — the classes a group publish OPENS: every `LOCK_FAMILY` member takes `activate` from its group and fades out
+ * (`Lock.as:64-98` for Lock/WandLock/GrassLock; `RockLock.as:40-46,56-66`: RockLock extends Activators, fades on activate and
+ * types itself ""). The in-room press rule and the rules producer's in-room effect both read this one predicate.
+ */
+export const isPublishOpenedLock = (type) => LOCK_FAMILY.has(type);
 
 /**
  * ⛓⛓ EVERY CROSS-LEVEL PERSISTENCE WRITE, as a set of `"<level>:<tag>"`.
@@ -147,28 +163,45 @@ export function buildCrossLevelOpeners(mapDoc) {
  * the far side meets it closed. `RockLock` is not in the set: its `check()`
  * honours the tag whatever its tSet (`RockLock.as:31-37`).
  *
- * Returns `"<level>:<tset>"` -> `{ latching, holders: [[tx, ty], ...] }`, the
- * holders as the tiles their buttons stand on.
+ * Returns `"<level>:<tset>"` -> `{ latching, holders: [[tx, ty], ...], latchers, opened }`, the
+ * holders as the tiles their buttons stand on; `latchers` the latching openers (with the tag a press
+ * clears); `opened` the group's `isPublishOpenedLock` members, in MAP ORDER (⛓ R-A5: a press mints
+ * ONE event, named after its first opening target in map order, `deriveButtonEvents`; every lock of the
+ * group names that one event — see `IN_ROOM_PRESS_LOCK`).
  */
 const RECLOSING_LOCK_CLASSES = new Set(['lock', 'wandlock', 'grasslock']);
 const LATCHING_OPENER = (e) => (e.type === 'buttonroom' && Number(e.attrs?.room) === -1) || e.type === 'rope';
 const HOLDING_OPENER = (e) => e.type === 'button';
+/** ⛓ RULES l20-button-latch — the two opener predicates, for the rules producer's in-room press census. */
+export const isLatchingOpener = LATCHING_OPENER;
+export const isHoldingOpener = HOLDING_OPENER;
 
 export function buildGroupOpeners(mapDoc, tileSize = 16) {
     const out = new Map();
+    const opened = new Map();
     for (const level of mapDoc?.levels ?? []) {
         for (const e of level.entities ?? []) {
             const latching = LATCHING_OPENER(e);
-            if (!latching && !HOLDING_OPENER(e)) continue;
             const t = Number(e.attrs?.tset);
             if (!Number.isInteger(t) || t < 0) continue;
             const k = `${level.level}:${t}`;
-            if (!out.has(k)) out.set(k, { latching: false, holders: [] });
+            if (!latching && !HOLDING_OPENER(e)) {
+                if (isPublishOpenedLock(e.type)) {
+                    if (!opened.has(k)) opened.set(k, []);
+                    opened.get(k).push({ type: e.type, x: e.x, y: e.y });
+                }
+                continue;
+            }
+            if (!out.has(k)) out.set(k, { latching: false, holders: [], latchers: [], opened: [] });
             const row = out.get(k);
             if (latching) row.latching = true;
+            // ⛓ R-A4: the group's in-level latching openers, with the tag the press clears (`IN_ROOM_PRESS_LOCK`'s
+            // press cost reads it; a rope is a latching opener with no press).
+            if (latching) row.latchers.push({ type: e.type, x: e.x, y: e.y, tag: Number(e.attrs?.tag) });
             else row.holders.push([Math.floor(e.x / tileSize), Math.floor(e.y / tileSize)]);
         }
     }
+    for (const [k, row] of out) row.opened = opened.get(k) ?? [];
     return out;
 }
 
@@ -229,7 +262,7 @@ export function buildBlockHolders(mapDoc, { tileSize = 16 } = {}) {
                     } : {}),
                     triggers: opener.map((o) => {
                         const sem = entitySemantics(o);
-                        return { tiles: entitySealedTiles(o, sem), condition: sem?.condition ?? null };
+                        return { tiles: entityClaims(o, sem, { pixelMaskFootprints: true }).map((c) => c.tile), condition: sem?.condition ?? null };
                     }),
                 }];
             }),
@@ -249,49 +282,165 @@ export const RECLOSING_LOCK = Object.freeze({
 });
 
 /**
- * ⛔⛔⛔ THE GROUPED-LOCK EXCEPTION — a lock whose PRESSER is item-gated.
+ * ⛔⛔⛔ A GROUPED LOCK WHOSE ONLY OPENER IS ONE IN-ROOM PRESS COSTS THAT PRESS (⛓ R-A5).
  *
  * The `tSet >= 0` arm below calls a grouped lock FREE because "its group's
  * Button/ButtonRoom is pressed by any body, which is choreography". That
- * premise is a claim about the PRESSER's reachability, and the general rule
- * never checks it. Where the presser sits behind an item gate, the premise is
- * false and the lock is exactly as strong as that gate.
+ * premise is a claim about the PRESSER's reachability, and the free ruling
+ * never checks it. Where the presser stands behind the lock, or behind an item
+ * gate, the premise is false and the lock is exactly as strong as reaching the
+ * press.
  *
- * ⛓ ONE SITE IN THE GAME, and it is on the SHIELD (R7 slice 6). L20's chain,
- * stated by R6 §13.8 from the other end and re-read here at the map:
+ * THE RULE, from the data (`buildGroupOpeners`), never a list: a grouped lock
+ * (`isPublishOpenedLock`: the lock family, RockLock included; `tSet >= 0`) whose in-level group has NO holding Button and
+ * exactly ONE latching opener, and that opener is a tagged `room == -1`
+ * ButtonRoom, is GATED on that press's AP event (`inRoomPressCondition`).
  *
- *   `shield@112,48` -> `hasShield` opens `shieldlocknorm@176,16` (tSet -2, so
- *   nothing else can) -> which un-walls `buttonroom@192,16` (tSet 0) -> whose
- *   press opens `lock@32,80` (tSet 0) -> which un-walls `stairsup@16,48`.
+ * The game, every writer of `Activators.activate` (vendor/seedling/src):
+ *   - `ButtonRoom` room -1: every Activators of its OWN level with `t == tset`
+ *     gets `activate = !flip`, then `setPersistence(tag, !activate)`
+ *     (`ButtonRoom.as:79-89,96`); its `check()` reads the slot back on every
+ *     build (`:43-44`) and the setter never publishes false (`:69`): it LATCHES;
+ *   - `ButtonRoom` room >= 0 writes persistence only (`:93`), which a tSet >= 0
+ *     lock ignores (`Lock.as:42`); `Button` publishes only while held
+ *     (`Button.as:46,50-58`); `RopeStart` its group on the cut (`:80-90`); the
+ *     `Wand` pickup its OWN room's tset-0 group (`Wand.as:23-24,58-68`, L43
+ *     only); `FinalBoss` group 0 (`FinalBoss.as:218`, L112 only);
+ *     `Lock.checkEnemies` itself, tSet -1 only (`Lock.as:109-115`).
+ *   - A lock handed `activate = true` fades and `turnOff()` types it "" (`Lock.as:64-98`);
+ *     a `WandLock` is a `Lock` with another sprite (`WandLock.as:8-16`, `WANDLOCK_IS_A_LOCK`).
+ * So such a lock opens when, and only when, its one press has happened, and stays open.
  *
- * So the lock's group has exactly one presser and that presser is behind the
- * shield. And the lock is not decoration: `stairsdown@96,32` in L13 drops the
- * player at (32,48), and tiles (0,3),(1,3),(2,3),(2,4) are a four-cell ALCOVE
- * whose only other exit is the lock at (2,5). Ruled OPEN, the analyzer folds
- * the alcove into the room, `level_13 -> level_20` is `True_`, and AP takes
- * **Level 020 - Shield at sphere 0.4 for free** — through a wall.
+ * The event is the one `deriveButtonEvents` mints for the press: ONE per press,
+ * named after its FIRST opening target in map order (`seedlingObstacleEvents.js`).
+ * So every lock of the group names `opened[0]` (`buildGroupOpeners`), never
+ * itself: naming the ruled lock wrote `Has` of an item that does not exist for
+ * every target after the first (measured on R-A5's predict arm, 3 such rules on
+ * L40, refused by no check — now pinned, and a Has-name guard holds AP_1).
  *
- * ⇒ GATED on `hasShield`, which is [[feedback_worst_case_rule_gates_its_own_item]]
- * read in the other direction: the far side of this door holds the key to it,
- * so the near side reaches nothing. Strictly STRONGER than the computed row,
- * which is the only shape a hand ruling may take, and the strictness costs
- * nothing — L20's room is reached from L19's `stairsup@16,96` regardless.
+ * WHERE IT BITES (the census, `inRoomLatchButtonsOf`, 7 presses): L20's
+ * `lock@32,80` and L40's six wand locks. L38's and L107's presses publish to a
+ * Pulser (a hazard switched on, `Pulser.as:54`) or a Cover, not a lock.
  *
- * Keyed by `<level>:<type>@<x>,<y>` so it names ONE placement and cannot
- * quietly widen to a family.
+ * ⛓ L20, the first site (R7 slice 6; R6 §13.8), kept here because it is why the
+ * rule must GATE and not merely price: `shield@112,48` -> `shieldlocknorm@176,16`
+ * (tSet -2) -> `buttonroom@192,16` (tSet 0) -> `lock@32,80` (tSet 0) ->
+ * `stairsup@16,48`. `stairsdown@96,32` in L13 drops the player into a four-cell
+ * ALCOVE (0,3),(1,3),(2,3),(2,4) whose only other exit is the lock at (2,5).
+ * Ruled OPEN, the analyzer folds the alcove into the room and AP takes **Level
+ * 020 - Shield at sphere 0.4 for free**, through a wall. Until R-A4 a keyed row
+ * charged `hasShield` (the presser's reach); R-A4 made it the press itself
+ * (⚖ Robert 2026-11-04 "Yes, in R-A4 (Recommended)"; the Shield term was
+ * redundant: the press room's one entrance is the ShieldLock). ⛓ R-A5 (⚖ Robert
+ * 2026-11-11 "A now, C after A lands (Recommended)") retires that keyed row,
+ * `GROUPED_LOCK_EXCEPTIONS['20:lock@32,80']`: this rule gives L20 the same
+ * condition, and every producer output is byte-identical without the row
+ * (measured). The alcove pins are `seedlingInRoomPressGate.test.js`.
+ *
+ * ⛓ L40 (R-A5): `wandlock@480,560` (t3) is opened only by `buttonroom@880,768`
+ * in `r48c54`, behind Fire and a weapon; ruled OPEN it merged L40's body with the
+ * t2-button column. Under this rule the body is `level_40__r26c13` and the
+ * column keeps `level_40__r23c29`; `r4c4` (the t1 press's room) splits from
+ * `r0c53`. The tile engine derives the same costs (`r26c13 > r23c29` agrees).
  */
-export const GROUPED_LOCK_EXCEPTIONS = Object.freeze({
-    '20:lock@32,80': Object.freeze({
-        condition: flag('hasShield'),
-        cite: 'Dungeon2/7.oel (`lock@32,80 {tset 0, tag 1}` is the ONLY tSet-0 responder '
-            + 'and `buttonroom@192,16` the ONLY presser) + Puzzlements/ShieldLock.as:33 '
-            + '(`shieldlocknorm@176,16` stands between them) + R6 kickoff §13.8',
-        why: 'a GROUPED lock whose group\'s only presser is behind a ShieldLock. The '
-            + 'general rule calls the press choreography; here the choreography is '
-            + 'behind the shield, and the lock seals the L13 arrival into a four-cell '
-            + 'alcove. Without this row AP takes the Shield at sphere 0.4 through it.',
+export const IN_ROOM_PRESS_LOCK = Object.freeze({
+    cite: 'Puzzlements/ButtonRoom.as:43-44,69,79-89,96 + Puzzlements/Lock.as:42,64-98 + Puzzlements/WandLock.as:8-16 '
+        + '+ the group census (`buildGroupOpeners`): no holder, one latching opener, a tagged room -1 ButtonRoom',
+    why: 'a GROUPED lock whose ONLY in-level opener is one in-room latching press: it opens when, and only '
+        + 'when, that press has happened (the press latches), so it costs the press\'s AP event. "Any body '
+        + 'presses it" is a claim about reaching the presser, which stands behind this lock or an item gate.',
+});
+
+/**
+ * ⛓ R-A5 — the group's ONE in-room press, or null: no holding Button, exactly one latching opener, and that opener a
+ * tagged `room == -1` ButtonRoom (`buildGroupOpeners` rows; a rope is latching but presses nothing).
+ */
+export function inRoomPressOf(group) {
+    if (!group || group.holders.length > 0 || group.latchers.length !== 1) return null;
+    const [l] = group.latchers;
+    return l.type === 'buttonroom' && Number.isInteger(l.tag) && l.tag >= 0 ? l : null;
+}
+
+/**
+ * ⛓ R-A5 — the cost of an `IN_ROOM_PRESS_LOCK`: the AP event its group's press mints, as an `{event}` condition
+ * (`resolveOverlayCondition` → `Has(<event>)`), named as `deriveButtonEvents` names it: the press's tag on the group's
+ * FIRST lock in map order (`group.opened[0]`). Throws by name when the group lists no lock (it was just ruled one).
+ */
+function inRoomPressCondition(level, group, press, site) {
+    const first = group.opened?.[0];
+    if (!first) throw new Error(`IN_ROOM_PRESS_LOCK ${site}: its group lists no lock (buildGroupOpeners.opened) — the press's event cannot be named`);
+    return { event: obstacleEventName({ level, tag: press.tag, cls: first.type, x: first.x, y: first.y }) };
+}
+
+/**
+ * ⛓⛓ RULES l112-owl-rocklock — THE GROUP OPENERS THAT ARE NOT BUTTONS.
+ *
+ * The `tSet >= 0` arm calls a grouped lock free because "its group's
+ * Button/ButtonRoom is pressed by any body". That premise names an IN-LEVEL
+ * opener, and `buildGroupOpeners` is its census (a Button, a `room == -1`
+ * ButtonRoom, a rope). Where the level holds none, the lock's group is opened
+ * by a SCRIPT, or by nothing — and the premise is false.
+ *
+ * The scripts are read off the AS3: `Button.activateAll` has exactly two
+ * callers, `Puzzlements/Button.as:46` (the button itself) and
+ * `Enemies/FinalBoss.as:218`, so there is ONE row. A row names the class tag
+ * whose code opens the group, the group it publishes, the persistence tag it
+ * clears relative to its own (`tagOffset`), and the overlay row whose
+ * condition is that body's kill rule — the lock costs exactly what killing the
+ * body costs. `seedlingPlaythroughOverlay.test.js` re-reads the AS3 callers.
+ */
+export const SCRIPT_GROUP_OPENERS = Object.freeze({
+    finalboss: Object.freeze({
+        group: 0,
+        tagOffset: 1,
+        killRule: 'finalboss',
+        cite: 'Enemies/FinalBoss.as:212-224 (`endAnim` "dead": `Button.activateAll(null, 0, true)` '
+            + '+ `Game.setPersistence(tag+1, false)`) + Puzzlements/RockLock.as:31-37 (`check()` removes the rock '
+            + 'when its tag is cleared, whatever its tSet)',
+        why: 'a GROUPED lock whose level holds no Button/ButtonRoom/rope of its group: the Owl\'s DEATH opens '
+            + 'it (`activateAll` on group 0) and clears its tag (the Owl\'s tag + 1), so the rock is gone on '
+            + 'every later entry. It costs the Owl\'s own kill rule (the overlay\'s `finalboss` row).',
     }),
 });
+
+/**
+ * `"<level>:<group>"` -> `{ opener, tag, row }` for every placed body whose
+ * class is a `SCRIPT_GROUP_OPENERS` row, `tag` being the persistence tag its
+ * script clears (its own + `tagOffset`).
+ */
+export function buildScriptOpeners(mapDoc) {
+    const out = new Map();
+    for (const level of mapDoc?.levels ?? []) {
+        for (const e of level.entities ?? []) {
+            const row = SCRIPT_GROUP_OPENERS[e.type];
+            if (!row) continue;
+            out.set(`${level.level}:${row.group}`, {
+                opener: `${e.type}@${e.x},${e.y}`, tag: Number(e.attrs?.tag) + row.tagOffset, row,
+            });
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓ The census the premise check stands on: every GROUPED lock-family
+ * placement whose level holds no in-level opener of its group, and the
+ * script opener that resolves it (null where none does — `lockRuling` throws
+ * on that one by name).
+ */
+export function groupedLocksWithoutOpener(mapDoc) {
+    const groups = buildGroupOpeners(mapDoc);
+    const scripts = buildScriptOpeners(mapDoc);
+    const out = [];
+    for (const level of mapDoc?.levels ?? []) {
+        for (const e of level.entities ?? []) {
+            const t = Number(e.attrs?.tset);
+            if (!LOCK_FAMILY.has(e.type) || !(t >= 0) || groups.has(`${level.level}:${t}`)) continue;
+            out.push({ site: `${level.level}:${e.type}@${e.x},${e.y}`, script: scripts.get(`${level.level}:${t}`)?.opener ?? null });
+        }
+    }
+    return out;
+}
 
 /**
  * ⛓⛓⛓ RULES kill-locks — **WHAT A KILL-LOCK ROOM REALLY COSTS, read from the
@@ -569,17 +718,35 @@ function lockRuling(entity, ctx) {
     }
     if (tSet >= 0) {
         // ⛔ THE PREMISE IS CHECKED BEFORE IT IS USED. See
-        // `GROUPED_LOCK_EXCEPTIONS`: "any body presses it" is a claim about
-        // the PRESSER's reachability, and at exactly one site in the game the
-        // presser is behind the item the lock's far side holds.
+        // `IN_ROOM_PRESS_LOCK`: "any body presses it" is a claim about the
+        // PRESSER's reachability; where the group's only opener is one in-room
+        // press, the lock costs that press (⛓ R-A5, from the census).
         const site = `${ctx?.level}:${entity.type}@${entity.x},${entity.y}`;
-        const ruled = GROUPED_LOCK_EXCEPTIONS[site];
-        if (ruled) return GATED(ruled.condition, ruled.cite, ruled.why);
+        const group = ctx?.groupOpeners?.get(`${ctx.level}:${tSet}`);
+        // Only the classes a group publish opens (`isPublishOpenedLock`: the whole lock family, RockLock included).
+        const press = isPublishOpenedLock(entity.type) ? inRoomPressOf(group) : null;
+        if (press) return GATED(inRoomPressCondition(ctx.level, group, press, site), IN_ROOM_PRESS_LOCK.cite, IN_ROOM_PRESS_LOCK.why);
+        // ⛓ RULES l112-owl-rocklock — and the premise's OTHER half: the group
+        // has an in-level opener at all. Checkable only where the caller
+        // supplies the census (`buildGroupOpeners`); where the level holds
+        // none, a `SCRIPT_GROUP_OPENERS` body opens it, or nothing does.
+        if (ctx?.groupOpeners && !ctx.groupOpeners.has(`${ctx.level}:${tSet}`)) {
+            const script = ctx.scriptOpeners?.get(`${ctx.level}:${tSet}`);
+            const durable = script && entity.type === 'rocklock' && Number(tag) === script.tag;
+            if (!durable) {
+                throw new Error(`seedlingPlaythroughOverlay: grouped lock ${site} (tSet ${tSet}, tag ${tag}) has no `
+                    + 'in-level opener of its group'
+                    + (script ? ` and its script opener ${script.opener} clears tag ${script.tag}, not a durable opening of it`
+                        : ' and no SCRIPT_GROUP_OPENERS row') + ' — read the AS3 before ruling it');
+            }
+            const rule = PLAYTHROUGH_ENTITY_OVERLAY[script.row.killRule];
+            return GATED(rule.condition, `${script.row.cite} + the overlay's \`${script.row.killRule}\` row (${rule.cite})`,
+                `${script.row.why} Opened by ${script.opener}.`);
+        }
         // ⛓ RULES re-closing locks — see `buildGroupOpeners`. `directional`
         // with no condition: free to cross, but `buildSeedlingRegionGrid`
         // (under `directionalLocks`) walls every ENTRY from a side that cannot
         // reach one of `opensFrom` freely.
-        const group = ctx?.groupOpeners?.get(`${ctx.level}:${tSet}`);
         if (RECLOSING_LOCK_CLASSES.has(entity.type) && group && !group.latching && group.holders.length > 0) {
             const heldBy = ctx?.blockHolders?.get(ctx.level);
             return {
@@ -609,9 +776,23 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // --- choreography: free in logic, per the ruled policy --------------------
     cover: OPEN('Puzzlements/Cover.as:20,34,48',
         'a Cover clears while something sits under it — choreography, no item.'),
-    chest: OPEN('Chest.as:62-104',
-        'a Chest is a Solid until opened, and opening it needs no item — it is a '
-        + 'collide-line one pixel below the bottom edge. Choreography.'),
+    // ⛓ rules-ap-chest-solid (⚖ Robert 2026-10-27/10-30/11-11, launched 2026-11-22): a playthrough chest is delivered as
+    // `<apitem kind="chest">` (`apPlacementRewriter.apItemAttrs`), which the p4h build constructs as `Pickups/APChest`:
+    // `type = "Solid"` + `setHitbox(16, 16, 8, 8)` (`APChest.as:57-58`, as `Chest.as:29-30`), opened only for a player on
+    // the one-pixel line under its bottom edge while no other Solid overlaps it (`APChest.as:75` = `Chest.as:62-63`), then
+    // `type = ""` (`APChest.as:89`): the cell is a passage once opened. That is the one-sided lock primitive the BossLock
+    // already uses (`probe: 'S'`: under `directionalLocks` every ENTRY but the step north from the cell below is walled,
+    // leaving is free). No item, so no condition. `pocketReentry` (`buildSeedlingRegionGrid`): a walled entry whose side
+    // holds no landing is free, since whoever stands there came through the chest and opened it; a side WITH a landing is
+    // LATCHED (the transcription's `persistAttr: 'tag'`: an opened chest stays open, `APChest.as:66-68,92`), so its entry
+    // costs the chest's lock event, minted by the rules where a return crosses it and priced as reaching the probe cell.
+    // The Cover that may share the cell (`Cover.as:58`) is ruled OPEN below, so it adds no price.
+    chest: {
+        kind: 'directional', probe: 'S', pocketReentry: true,
+        cite: 'Pickups/APChest.as:57-58,75,89 (Seedling p4h-as3 0451516252) = Chest.as:29-30,62-63,77',
+        why: 'an AP chest is a Solid until opened, opened with no item but only from the one-pixel line under its bottom '
+            + 'edge: entered only by the step north from the cell below; every other entry is walled.',
+    },
     pushableblock: OPEN('Puzzlements/PushableBlock.as + Player.as:1092-1098',
         'the PLAIN block is moved by walking into it. No item, so no rule.'),
 
@@ -632,13 +813,15 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     fallrocklarge: OPEN('Scenery/FallRockLarge.as', 'as fallrock.'),
 
     // --- bosses whose BODY is the door (layer 3) ------------------------------
-    shieldboss: GATED(flag('hasSword'),
+    shieldboss: SOLID_BODY(GATED(flag('hasSword'),
         'Enemies/ShieldBoss.as (type "ShieldBoss", which Mobile.as:17 lists in '
         + '`solids`) + Player.as:895',
         'the ShieldBoss body is a real wall until it dies, and killing it needs a '
         + 'weapon. The spear is not an option here: it is D6 and this is D2, so the '
         + 'sword is the only reachable arm — stated as the sword rather than as the '
         + 'disjunction so the row cannot be read as licensing a spear-first route.'),
+        'Enemies/ShieldBoss.as:47-49 (`type = "ShieldBoss"`, `setHitbox(48, 48, 24, 24)`) + Mobile.as:17 '
+        + '(`solids` lists "ShieldBoss") + ShieldBoss.as:56-61 (removed only once its death cleared the tag)'),
     // ⛓ R4b (rules-totem-gate-as3 D3 finding (3)) — THE WAND, NOT A WEAPON. This row said the totem "takes
     // damage from either weapon. ⛔ NOT the wand", and the source says the opposite: the constructor sets
     // `onlyHitBy = "Wand"` (`BossTotem.as:262`) and `Enemy.hit` drops every other `t` (`Enemy.as:149`); the
@@ -654,10 +837,12 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     finalboss: GATED(A_WEAPON,
         'Enemies/FinalBoss.as:231-236 (startDeath) + R6 §19.7 (the 109-tick death schedule)',
         'the Owl dies to shoves and its corpse becomes a Solid; a shove needs a weapon.'),
-    finaldoor: GATED({ seals: 16 },
+    finaldoor: SOLID_BODY(GATED({ seals: 16 },
         'Puzzlements/FinalDoor.as + End/4.oel:131',
         'the FinalDoor opens on all sixteen seals plus the {114,0} clear — the seal '
         + 'count is the item half and the only half a rules row can carry.'),
+        'Scenery/FinalDoor.as:25-26 (`setHitbox(32, 32, 16, 16)`, `type = "Solid"`) + :85-86 (removed when '
+        + 'its "open" animation ends)'),
 
     // --- ⛓⛓⛓ THE NPC THAT IS A DOOR ----------------------------------------
     //
@@ -681,12 +866,14 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // the `hasFire` test but is an Enemy (type "Enemy", absent from
     // `Mobile.solids`); `BossKey` and `BossTotemPart` are pickups vanishing
     // once collected. No other solid in the game opens on an item this way.
-    karlore: GATED(flag('hasFire'),
+    karlore: SOLID_BODY(GATED(flag('hasFire'),
         'NPCs/Karlore.as:26-33 (`added()` -> `if (Player.hasFire) FP.world.remove(this)`) '
         + '+ Dungeon5 entrance geometry, L48 tile (7,17)',
         'an NPC that is a DOOR: Sardol seals the north entrance until the player holds '
         + 'Fire, and removes himself entirely once they do. Bounded sweep: he is the only '
         + 'blocking entity in the game with an item-conditional self-removal.'),
+        'NPCs/Karlore.as:23 (`setHitbox(16, 16, 8, 8)`; `extends NPC`, and NPCs/NPC.as:59 types it "Solid") + :29-31 '
+        + '(`if (Player.hasFire) FP.world.remove(this)`)'),
 
     // --- the moonrock: a wall the SHIELD builds ------------------------------
     moonrock: WALL('Scenery/Moonrock.as:88-118 -> Game.moonrockSet -> Main.rockSet '
@@ -737,9 +924,52 @@ export const PIXEL_MASK_TAGS = Object.freeze([
  * transcription's. Signature matches `buildSeedlingRegionGrid`'s
  * `entityOverride` hook.
  */
+/**
+ * ⛓⛓ RULES rules-fire-breaks-rocks — AN ORDINARY ROCK'S BREAKERS, WITH THE FLAME'S SIDE. The transcription's
+ * `breakablerock` row is the swing's (`anyOf(hasSword, hasSpear)`); the game also breaks the rock under `Player.fire()`
+ * (`Player.as:1032` -> `genericHit` -> `BreakableRock.hit(hasGhostSword ? 1 : 0)`, `rockType` 0), but only from a stance
+ * whose flame reaches that rock and nothing else (`seedlingRockBreakers.rockFireSides`, the caller's `ctx.rockFire`:
+ * `L<level>:<rock id>` -> `{stances, fireDirs, swingDirs}`). A rock with a stance is occupied on
+ * `anyOf(hasSword, hasSpear, hasFire)` and every entry direction with no stance behind it is gated back to the swing
+ * (`enter`); a rock with none (L40, L41) keeps the transcription's row. No `ctx.rockFire`: the transcription's row.
+ */
+export const ROCK_FIRE_CONDITION = anyOf(flag('hasSword'), flag('hasSpear'), flag('hasFire'));
+/**
+ * ⛓⛓ tile-fire-breaks-rocks §4 — A ROCK'S OWN CLEARED EVENT, WHERE IT IS MINTED. ⚖ Robert 2026-11-12, via the liaison:
+ * "Credit where created (Recommended)"; shape ruled by rules-6. A tagged rock is gone once its flag is cleared
+ * (`BreakableRock.check`, `BreakableRock.as:47-54`), so holding its event the rock is no obstacle from any side. Where
+ * the producer MINTS that event (`ctx.mintedEvents`, the names its own event layer makes: `obstacleEventNames`), every
+ * swing-only `enter` gate also opens on it. A rock whose event is not minted (L16, L53, L100's)
+ * is unchanged: crediting an event nothing grants would be a `Has` of no item.
+ */
+export function rockOwnEvent(entity, ctx) {
+    const tag = Number(entity.attrs?.tag);
+    if (!Number.isInteger(tag) || tag < 0 || !ctx?.mintedEvents) return null;
+    const name = obstacleEventName({ level: ctx.level, tag, cls: entity.type, x: entity.x, y: entity.y });
+    return ctx.mintedEvents.has(name) ? { event: name } : null;
+}
+function rockFireRuling(entity, base, ctx) {
+    const row = ctx?.rockFire?.get(`L${ctx.level}:${entity.type}@${entity.x},${entity.y}`);
+    if (!row || row.stances.length === 0) return null;
+    const own = rockOwnEvent(entity, ctx);
+    const swing = own ? anyOf(base.condition, own) : base.condition;
+    return {
+        ...base,
+        // ⚠ The occupancy is NOT credited with the event: it is also the event's own location rule (the producer prices
+        // the event at the obstacle's crossing cost), which would then name itself. Holding the event already implies
+        // Sword | Spear | Fire (its rule), so only the swing-only sides need it.
+        condition: ROCK_FIRE_CONDITION,
+        ...(row.swingDirs.length ? { enter: Object.fromEntries(row.swingDirs.map((d) => [d, swing])) } : {}),
+        ...(own ? { ownEvent: own.event } : {}),
+        fireStances: row.stances.map(({ x, y }) => [x, y]),
+        cite: 'Player.as:924,989,1032 -> genericHit -> BreakableRock.hit (BreakableRock.as:57-67)',
+    };
+}
+
 export function overlayEntitySemantics(entity, base, ctx = null) {
     const tag = entity?.type;
     if (tag === undefined) return null;
+    if (tag === 'breakablerock') return rockFireRuling(entity, base, ctx);
     if (LOCK_FAMILY.has(tag)) {
         const ruled = lockRuling(entity, ctx);
         return ruled ? { ...base, ...ruled } : null;
@@ -943,22 +1173,11 @@ export const CHARGED_DOORS = Object.freeze([
     // (7,0) and (8,0). So the door is not BETWEEN anything — it is UNDER the
     // exits, the binding dropped its cost, and AP took The Seed in sphere 5.3
     // holding TWELVE of the sixteen seals. The goal itself was ungated.
-    Object.freeze({
-        level: 113,
-        exitId: 'out_teleporter_112_0',
-        condition: { seals: 16 },
-        cite: 'Scenery/FinalDoor.as:52-64 (`SealController.hasAllSealParts() && talkedToWatcher`) '
-            + '+ End/2.oel finaldoor@112,0 sitting under the L115 teleporters',
-        why: 'the FinalDoor opens on all sixteen seals; the teleporters to the Seed room stand on '
-            + 'its own cells, so the seal count has to ride on the exits.',
-    }),
-    Object.freeze({
-        level: 113,
-        exitId: 'out_teleporter_128_0',
-        condition: { seals: 16 },
-        cite: 'Scenery/FinalDoor.as:52-64 + End/2.oel finaldoor@112,0',
-        why: 'the second of the two cells the FinalDoor covers.',
-    }),
+    //
+    // ⛓ RULES location-crossing — ITS TWO ROWS ARE RETIRED, NOT DROPPED: the `finaldoor` overlay row is a
+    // `solidBody` now (a "Solid" only its seals remove), so the generator's general rule — a door inside an
+    // item-gated solid costs that solid (`chargeSealedDoor`) — charges both exits the same `Has(Seal, 16)`
+    // from the cells the door covers. A hand row on top would charge it twice.
     // ⛓ RULES (B) — the LavaBoss arena's two doors (`LAVABOSS_ARENA`).
     Object.freeze({
         level: LAVABOSS_ARENA.level,
@@ -977,14 +1196,62 @@ export const CHARGED_DOORS = Object.freeze([
 ]);
 
 /**
+ * ⛓⛓ THE HAND EXIT TERMS (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"; the designer's GO:
+ * "a pure hand-terms function in seedlingPlaythroughOverlay.js, called by applyHandRulings … and the maze"). The exit
+ * rules this overlay AUTHORS, as terms: every `CHARGED_DOORS` row, then every connection into or out of a
+ * `DEATH_EXIT_ARENAS` level (the L82 precedent: gated both ways), in that order. Nothing here is composed from the
+ * grid. The rules producer ANDs each term onto its exit (`applyHandRulings`), and the maze compile gates its worlds on
+ * these terms ALONE (the input/output split: never on the producer's composed charges, which the maze must derive).
+ * Pure. Refuses by name a door whose region or exit the atlas lacks, a term that does not resolve, and an arena with no
+ * warp out.
+ * @param {object} atlas the atlas (its regions' exits and `vanilla_layout.connections`)
+ * @param {{resolveCondition: (c: object) => object|null, regionIdFor: (level: number) => string, namedRooms?: object}} deps
+ * @returns {Array<{region_id: string, exit_id: string, rule: object, source: 'charged-door'|'death-exit-arena',
+ *   why: string, cite: string, level?: number, arenaLevel?: number, to?: string[]}>}
+ */
+export function handExitTerms(atlas, { resolveCondition, regionIdFor }) {
+    const out = [];
+    const exitOf = (regionId, exitId) => (atlas.regions ?? []).find((r) => r.region_id === regionId)?.exits?.find((e) => e.exit_id === exitId);
+    for (const door of CHARGED_DOORS) {
+        const regionId = regionIdFor(door.level);
+        if (!exitOf(regionId, door.exitId)) {
+            throw new Error(`charged door ${door.level}/${door.exitId} is not in the atlas — `
+                + 'a hand ruling whose target vanished is a silent hole, not a no-op');
+        }
+        const rule = resolveCondition(door.condition);
+        if (!rule) throw new Error(`charged door ${door.level}/${door.exitId} does not resolve to a rule`);
+        out.push({ region_id: regionId, exit_id: door.exitId, rule, source: 'charged-door', why: door.why, cite: door.cite, level: door.level });
+    }
+    for (const arena of DEATH_EXIT_ARENAS) {
+        const arenaRegion = regionIdFor(arena.level);
+        const rule = resolveCondition(arena.condition);
+        if (!rule) throw new Error(`death-exit arena L${arena.level} does not resolve to a rule`);
+        const conns = (atlas.vanilla_layout?.connections ?? []).filter((c) => c.from[0] === arenaRegion || c.to[0] === arenaRegion);
+        if (!conns.some((c) => c.from[0] === arenaRegion && c.to[1].startsWith(`in_${arena.namedRoom}_`))) {
+            throw new Error(`death-exit arena L${arena.level}: the atlas wires no ${arena.namedRoom} warp out of it`);
+        }
+        for (const c of conns) {
+            if (!exitOf(c.from[0], c.from[1])) throw new Error(`death-exit arena L${arena.level}: ${c.from.join('/')} is not in the atlas`);
+            out.push({
+                region_id: c.from[0], exit_id: c.from[1], rule, source: 'death-exit-arena', why: arena.why, cite: arena.cite,
+                arenaLevel: arena.level, to: c.to,
+            });
+        }
+    }
+    return out;
+}
+
+/**
  * ⚠ THE COMPLETION CONDITION, STATED — and the branch that is NOT the goal.
  *
  * The goal is the BLOODLESS Seed: `seed@(4,4)` in L115, whose own text is *"You
  * have taken a step towards morality"*. Reaching it is the FinalDoor's
  * condition, which is TWO terms:
  *
- *   1. `SealController.hasAllSealParts()` — all sixteen seals. Carried, as the
- *      `CHARGED_DOORS` rows above.
+ *   1. `SealController.hasAllSealParts()` — all sixteen seals. Carried on L113's
+ *      two exits to L115, which stand inside the FinalDoor: the `finaldoor` row is
+ *      a `solidBody`, so the generator charges them its seals (they were hand rows
+ *      in `CHARGED_DOORS` until RULES location-crossing).
  *   2. `talkedToWatcher = !Game.checkPersistence(0, 114)` — the Watcher's speech
  *      in L114 must have been heard. ⛓ RULES watcher-event: CARRIED as a
  *      game_state event (`CROSS_ROOM_PREREQUISITES` below). It was once named
@@ -1004,7 +1271,7 @@ export const CHARGED_DOORS = Object.freeze([
 export const COMPLETION = Object.freeze({
     goal: 'the bloodless Seed, L115 seed@(4,4)',
     witness: 'the credits — menu_state 2',
-    carried: ['all sixteen seals, via CHARGED_DOORS on L113\'s two exits to L115',
+    carried: ['all sixteen seals, on L113\'s two exits to L115 (inside the FinalDoor, a `solidBody`)',
         'the Watcher\'s speech in L114, via CROSS_ROOM_PREREQUISITES (the event flag:L114:0)'],
     implied: [],
     excludedBranch: 'the BLOODY seed (NPCs/Watcher.as:97-103) — a second ending reachable with no '
@@ -1161,6 +1428,31 @@ export function locationGuard(ledgerId) {
 }
 
 /**
+ * ⛓ THE HAND LOCATION TERMS (session tile-rules-automation-r-a2; rules-4's review: "make it PURE like handExitTerms"):
+ * the location rules this overlay AUTHORS, by the location NAME the atlas gives each guarded ledger row — the
+ * `LOCATION_GUARDS` term alone, resolved, never a rule the producer composed onto the location (`chargeSealedLocation`).
+ * The same term deriveAtlas's guard step writes (`locationGuard` + `resolveCondition`); the maze compile gates its worlds on
+ * these and no other location rule. Pure. Refuses a guard no ledger row names and a guard that does not resolve.
+ * @param {Array<{id: string}>} ledger the location ledger rows (R7_GOAL_LEDGER)
+ * @param {{resolveCondition: (c: object) => object|null, nameOf: (row: object) => string}} deps
+ * @returns {Map<string, {rule: object, ledgerId: string, why: string, cite: string}>}
+ */
+export function handLocationTerms(ledger, { resolveCondition, nameOf }) {
+    const out = new Map();
+    for (const row of ledger) {
+        const guard = locationGuard(row.id);
+        if (!guard) continue;
+        const rule = resolveCondition(guard.condition);
+        if (!rule) throw new Error(`location guard for ${row.id} does not resolve to a rule`);
+        out.set(nameOf(row), { rule, ledgerId: row.id, why: guard.why, cite: guard.cite });
+    }
+    const named = new Set(ledger.map((r) => r.id));
+    const stray = Object.keys(LOCATION_GUARDS).filter((id) => !named.has(id));
+    if (stray.length) throw new Error(`location guards no ledger row names: ${stray.join(', ')}`);
+    return out;
+}
+
+/**
  * ⛔⛔⛔ THE IGNEOUS TILE IS FREE, AND SLICE 4's HAND RULING ON IT PUT THE DARK
  * SUIT BEHIND ITSELF (R7 slice 5 — the refutation log's first real customer).
  *
@@ -1256,11 +1548,35 @@ export const LAVATRAP_PULL = Object.freeze({
  * measure (`LavaTrap.as:29` centres the entity in its tile, `:81` uses
  * `FP.distance` on the two centres, and `:83` compares with `<=`).
  *
- * The line-of-sight test (`collideLine("Solid", ...)`) is NOT applied: it needs
- * the per-pixel solid set, and leaving it out can only ADD pulls, which is the
- * permissive direction. Named here rather than folded into the result.
+ * ⛓⛓ rules-lavatrap-pull-line — THE LINE TEST (⚖ Robert 2026-11-20 "Fix pull disc, then K"). The tongue launches
+ * only on a clear line (`:86-88` `!FP.world.collideLine("Solid", x, y, player.x, player.y)`), so a tile is in the disc
+ * only where the centre-to-centre segment to the trap crosses no tile `solid(x, y)` names (`pullLineClear`, sampled per
+ * px; the two end tiles never count). `solid` is REQUIRED, the caller's stand-in for `"Solid"`: the rules producer passes
+ * its analyzer grid's `wall` cells (`playthroughLavaTrapPulls`), and rule T and the maze read THAT disc, never re-cut
+ * it. A pit, lava or water tile is `"Tile"`, not `"Solid"` (`Scenery/Tile.as:24-27`), so it never cuts: the tongue
+ * crosses it, which is L108's whole ferry. `solid: null` is the UNCUT disc, by name (a measurement of the cut itself);
+ * an omitted `solid` is refused, so no caller silently reads a disc the game does not pull from.
+ * An ARMED trap whose line is blocked still launches later, from the first tile with a clear line (`:81-90`: `d <=
+ * chompRange && !wait` re-tests the line every frame): a cut tile is "not pulled THERE", not "not pulled at all", which
+ * the tile walk models as it is (a step onto a kept tile is reeled).
+ *
+ * ⛓ `yields` (session tile-primitives-sphere-order-10, ⚖ 2026-10-30 "First
+ * range entered"): the one-tile steps into this trap's disc from outside it
+ * that it does NOT take, because the walk enters another trap's disc first.
+ * A tile step is a walk from centre to centre; each trap arms as soon as the
+ * player is inside its range (`:81-82`), and its tongue reaches 32 px a few
+ * ticks later, so the disc entered FIRST wins the race — L78's step
+ * (8,4) -> (8,5) enters (9,6)'s at y 75.1 and (6,5)'s at y 79.9, and the game
+ * reels the player onto (9,6) (`probe-seedling-l78-pull-order.mjs`). A step whose
+ * discs are entered at the same point is yielded by none of them: the maze
+ * refuses it by name.
  */
-export function lavaTrapPulls(level, tileSize = 16) {
+export function lavaTrapPulls(level, tileSize = 16, options = {}) {
+    if (!('solid' in options) || (options.solid !== null && typeof options.solid !== 'function')) {
+        throw new Error('lavaTrapPulls: pass `solid` ((x, y) => the tile stands for "Solid"), or `solid: null` for the uncut disc '
+            + '(LavaTrap.as:86-88 launches only on a clear collideLine("Solid"))');
+    }
+    const { solid } = options;
     const out = [];
     for (const e of level?.entities ?? []) {
         if (e.type !== LAVATRAP_PULL.tag) continue;
@@ -1269,22 +1585,233 @@ export function lavaTrapPulls(level, tileSize = 16) {
         const cx = tx * tileSize + tileSize / 2;
         const cy = ty * tileSize + tileSize / 2;
         const from = [];
-        const reach = Math.ceil(LAVATRAP_PULL.chompRange / tileSize);
+        const always = [];
+        const partial = [];
+        const range = [];
+        // ⛓⛓ THE PIXEL DISC (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"): per tile, over
+        // the player ORIGINS that stand in it (`pullStandBox`), is it pulled everywhere, somewhere, or nowhere
+        // (`pullClass`)? `from` = somewhere (always + partial). `range` = the tiles with SOME standable origin within
+        // range, line or no line (where an armed trap stays armed, `LavaTrap.as:99-102`; the maze's disarm).
+        const reach = Math.ceil((LAVATRAP_PULL.chompRange + 1) / tileSize + 0.5);
         for (let y = ty - reach; y <= ty + reach; y += 1) {
             for (let x = tx - reach; x <= tx + reach; x += 1) {
                 if (x < 0 || y < 0 || x >= level.width || y >= level.height) continue;
                 if (x === tx && y === ty) continue;
-                const dx = (x * tileSize + tileSize / 2) - cx;
-                const dy = (y * tileSize + tileSize / 2) - cy;
-                // `FP.distance` is Euclidean and `d` is coerced to int before
-                // the comparison, so the boundary is a floor, not a round.
-                if (Math.floor(Math.sqrt(dx * dx + dy * dy)) > LAVATRAP_PULL.chompRange) continue;
+                if (pullInRange([x, y], [cx, cy], tileSize, solid)) range.push([x, y]);
+                const cls = pullClass([x, y], [tx, ty], [cx, cy], tileSize, solid);
+                if (cls === 'never') continue;
                 from.push([x, y]);
+                (cls === 'always' ? always : partial).push([x, y]);
             }
         }
-        out.push({ tile: [tx, ty], from });
+        // Every step into a PARTIAL tile across an edge the player can cross UNPULLED (`pullCrossing`): the maze's PASS (the
+        // move stands there ARMED, a WAIT reels). `width` = the unpulled px of the crossing, `of` = its length.
+        const passes = [];
+        for (const t of partial) {
+            if (solid?.(t[0], t[1])) continue;
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+                const n = [t[0] + dx, t[1] + dy];
+                if (n[0] < 0 || n[1] < 0 || n[0] >= level.width || n[1] >= level.height || solid?.(n[0], n[1])) continue;
+                const c = pullCrossing(n, t, [tx, ty], [cx, cy], tileSize, solid);
+                if (c.width > 0) passes.push({ from: n, to: [...t], width: c.width, of: c.of });
+            }
+        }
+        out.push({ tile: [tx, ty], from, always, partial, range, yields: [], passes });
     }
-    return out.sort((a, b) => (a.tile[1] - b.tile[1]) || (a.tile[0] - b.tile[0]));
+    out.sort((a, b) => (a.tile[1] - b.tile[1]) || (a.tile[0] - b.tile[0]));
+    lavaTrapStepYields(out, level, tileSize);
+    return out;
+}
+
+/**
+ * Is the line from the trap on tile `b` to the player on tile `a` clear of every tile `solid(x, y)` names? THE one line
+ * test the pull disc, rule T and the maze share (`LavaTrap.as:88`: `!FP.world.collideLine("Solid", x, y, player.x,
+ * player.y)`), transcribed from the game's own ray (`net/flashpunk/World.as:411` `collideLine(type, fromX:int, fromY:int,
+ * toX:int, toY:int, precision = 1)`):
+ *   - it runs FROM THE TRAP (its centre, `LavaTrap.as:30`) TO THE PLAYER's origin, both truncated to int (the parameters
+ *     are `int`): `aPx`, or `a`'s centre for the centre-to-centre reading;
+ *   - one px per step on the major axis, the minor axis advanced by `delta / majorDelta` as a `Number` (so it accumulates
+ *     rounding exactly as the game's does — L77's ray from (104,200) to (77,191) reads y = 191.999… at x = 80, inside a
+ *     wall, where an exact segment reads 192.0, outside it), the end point itself never tested (`while (x < toX)`);
+ *   - each step a `collidePoint` against half-open 16x16 tile hitboxes, i.e. the tile `floor(x / tileSize)`;
+ *   - a ray shorter than one px tests the single point (fromX, toY).
+ * The two end tiles never count (the trap's own and the player's: neither is ever "Solid" where the game has a player, and
+ * a wall tile's own membership is the consumers' to filter, `trapTongueCells`).
+ */
+export function pullLineClear(a, b, tileSize, solid, aPx = null) {
+    const [tx, ty] = (aPx ?? tileCentre(a, tileSize)).map(Math.trunc);
+    const [fx, fy] = tileCentre(b, tileSize).map(Math.trunc);
+    const hit = (x, y) => {
+        const u = Math.floor(x / tileSize);
+        const v = Math.floor(y / tileSize);
+        if ((u === a[0] && v === a[1]) || (u === b[0] && v === b[1])) return false;
+        return !!solid(u, v);
+    };
+    if (Math.hypot(tx - fx, ty - fy) < 1) return !hit(fx, ty);
+    const xDelta = Math.abs(tx - fx);
+    const yDelta = Math.abs(ty - fy);
+    let xSign = tx > fx ? 1 : -1;
+    let ySign = ty > fy ? 1 : -1;
+    let x = fx;
+    let y = fy;
+    if (xDelta > yDelta) {
+        ySign *= yDelta / xDelta;
+        while (xSign > 0 ? x < tx : x > tx) {
+            if (hit(x, y)) return false;
+            x += xSign;
+            y += ySign;
+        }
+    } else {
+        xSign *= xDelta / yDelta;
+        while (ySign > 0 ? y < ty : y > ty) {
+            if (hit(x, y)) return false;
+            x += xSign;
+            y += ySign;
+        }
+    }
+    return true;
+}
+
+/**
+ * The player ORIGINS that stand in tile `[x, y]`: the tile's square, less the hitbox's reach into a `solid`
+ * neighbour (`Player.as:295,432` setHitbox(w, h, originX, originY): the box spans [x - originX, x - originX + w) x
+ * [y - originY, y - originY + h)). `[x0, y0, x1, y1]`, half-open.
+ */
+export function pullStandBox([x, y], tileSize, solid) {
+    const wall = (u, v) => !!solid && solid(u, v);
+    return [
+        x * tileSize + (wall(x - 1, y) ? PROFILE.hitboxOriginX : 0),
+        y * tileSize + (wall(x, y - 1) ? PROFILE.hitboxOriginY : 0),
+        (x + 1) * tileSize - (wall(x + 1, y) ? PROFILE.hitboxWidth - PROFILE.hitboxOriginX : 0),
+        (y + 1) * tileSize - (wall(x, y + 1) ? PROFILE.hitboxHeight - PROFILE.hitboxOriginY : 0),
+    ];
+}
+
+/**
+ * Is tile `t` pulled by the trap on tile `trap` (centre `c`) wherever the player stands in it ('always'), only
+ * from part of it ('partial'), or nowhere ('never')? Per integer pixel cell of `pullStandBox`: `FP.distance` on the REAL
+ * origin, int-coerced, `<= chompRange` (`LavaTrap.as:81-82`: hypot < chompRange + 1), and `collideLine("Solid")` from the
+ * trap to the int origin (`:88`, `World.as:411` takes ints) by `pullLineClear`.
+ */
+export function pullClass(t, trap, c, tileSize, solid) {
+    const R = LAVATRAP_PULL.chompRange + 1;
+    const [x0, y0, x1, y1] = pullStandBox(t, tileSize, solid);
+    let some = false;
+    let all = true;
+    for (let j = Math.floor(y0); j < y1; j += 1) {
+        for (let i = Math.floor(x0); i < x1; i += 1) {
+            const u0 = Math.max(i, x0); const u1 = Math.min(i + 1, x1);
+            const v0 = Math.max(j, y0); const v1 = Math.min(j + 1, y1);
+            const nx = Math.max(u0, Math.min(c[0], u1)) - c[0];
+            const ny = Math.max(v0, Math.min(c[1], v1)) - c[1];
+            const fx = Math.max(Math.abs(u0 - c[0]), Math.abs(u1 - c[0]));
+            const fy = Math.max(Math.abs(v0 - c[1]), Math.abs(v1 - c[1]));
+            const clear = !solid || pullLineClear(t, trap, tileSize, solid, [i, j]);
+            if (clear && Math.hypot(nx, ny) < R) some = true;
+            if (!clear || Math.hypot(fx, fy) >= R) all = false;
+        }
+    }
+    return all ? 'always' : some ? 'partial' : 'never';
+}
+
+/**
+ * The crossing from tile `n` into its neighbour `t` (a pull tile of the trap on `trap`, centre `c`): the origins
+ * on the shared edge both stand boxes allow, and how many px of it are UNPULLED (out of range, or a blocked line — the
+ * trap is armed there but does not launch, `LavaTrap.as:88-97`). Integer px cells, as `pullClass`.
+ */
+export function pullCrossing(n, t, trap, c, tileSize, solid) {
+    const R = LAVATRAP_PULL.chompRange + 1;
+    const a = pullStandBox(t, tileSize, solid);
+    const b = pullStandBox(n, tileSize, solid);
+    const vertical = n[0] !== t[0];
+    const edge = vertical ? Math.max(n[0], t[0]) * tileSize : Math.max(n[1], t[1]) * tileSize;
+    const lo = vertical ? Math.max(a[1], b[1]) : Math.max(a[0], b[0]);
+    const hi = vertical ? Math.min(a[3], b[3]) : Math.min(a[2], b[2]);
+    // the origin just inside `t` at the edge
+    const inT = vertical ? (t[0] > n[0] ? edge : edge - 1) : (t[1] > n[1] ? edge : edge - 1);
+    let width = 0;
+    for (let v = Math.floor(lo); v < hi; v += 1) {
+        const v0 = Math.max(v, lo); const v1 = Math.min(v + 1, hi);
+        const [px0, px1, py0, py1] = vertical ? [inT, inT + 1, v0, v1] : [v0, v1, inT, inT + 1];
+        const fx = Math.max(Math.abs(px0 - c[0]), Math.abs(px1 - c[0]));
+        const fy = Math.max(Math.abs(py0 - c[1]), Math.abs(py1 - c[1]));
+        const clear = !solid || pullLineClear(t, trap, tileSize, solid, vertical ? [inT, v] : [v, inT]);
+        // unpulled somewhere in this px cell: the line is blocked, or its far point is out of range
+        if (!clear || Math.hypot(fx, fy) >= R) width += v1 - v0;
+    }
+    return { width: +width.toFixed(2), of: +(hi - lo).toFixed(2) };
+}
+
+/**
+ * The game's per-frame launch test for ONE player origin `[px, py]` (real, in tile `t`) against the trap on tile `trap`:
+ * `int(FP.distance(trap, player)) <= chompRange` on the REAL origin (`LavaTrap.as:81`, `FP.as:264` takes `Number`s and
+ * the `int` coerces the result), and `pullLineClear` from the trap to the origin truncated to int (`:88`, `World.as:411`).
+ * `pullClass` and `pullCrossing` are this predicate taken over a tile's standable origins.
+ */
+export function pullsOrigin([px, py], t, trap, tileSize, solid) {
+    const [cx, cy] = tileCentre(trap, tileSize);
+    return Math.trunc(Math.hypot(px - cx, py - cy)) <= LAVATRAP_PULL.chompRange
+        && (!solid || pullLineClear(t, trap, tileSize, solid, [px, py]));
+}
+
+/**
+ * Does SOME standable origin of tile `t` (`pullStandBox`) lie within the trap's range (centre `c`): `FP.distance` on the
+ * real origin, int-coerced, `<= chompRange` (`LavaTrap.as:81`), i.e. the box's nearest point closer than chompRange + 1?
+ */
+export function pullInRange(t, c, tileSize, solid) {
+    const [x0, y0, x1, y1] = pullStandBox(t, tileSize, solid);
+    const nx = Math.max(x0, Math.min(c[0], x1)) - c[0];
+    const ny = Math.max(y0, Math.min(c[1], y1)) - c[1];
+    return Math.hypot(nx, ny) < LAVATRAP_PULL.chompRange + 1;
+}
+
+/** The pixel centre of tile `[x, y]`. */
+const tileCentre = ([x, y], tileSize) => [x * tileSize + tileSize / 2, y * tileSize + tileSize / 2];
+
+/**
+ * How far along the walk from `a` to `b` (pixel centres, 0..1) the player first stands within the trap's range: the
+ * least `s` with `|a + s(b - a) - c| < chompRange + 1`, the int-truncated `FP.distance` reading ≤ chompRange
+ * (`LavaTrap.as:81-82`). `a` lies outside the range and `b` inside it.
+ */
+function rangeEntry(a, b, c) {
+    const R = LAVATRAP_PULL.chompRange + 1;
+    const d = [b[0] - a[0], b[1] - a[1]];
+    const ac = [a[0] - c[0], a[1] - c[1]];
+    const qa = d[0] * d[0] + d[1] * d[1];
+    const qb = 2 * (d[0] * ac[0] + d[1] * ac[1]);
+    const qc = ac[0] * ac[0] + ac[1] * ac[1] - R * R;
+    return (-qb - Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
+}
+
+/** Fill each pull's `yields` (see `lavaTrapPulls`): every step into two or more discs from outside all of them. */
+function lavaTrapStepYields(pulls, level, tileSize) {
+    const inDisc = (p, [x, y]) => (x === p.tile[0] && y === p.tile[1]) || p.from.some((t) => t[0] === x && t[1] === y);
+    const steps = new Set();
+    for (const p of pulls) {
+        for (const to of [p.tile, ...p.from]) {
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+                const from = [to[0] - dx, to[1] - dy];
+                if (from[0] < 0 || from[1] < 0 || from[0] >= level.width || from[1] >= level.height) continue;
+                const key = `${from}>${to}`;
+                if (steps.has(key)) continue;
+                steps.add(key);
+                const takers = pulls.filter((q) => inDisc(q, to) && !inDisc(q, from));
+                if (takers.length < 2) continue;
+                const a = tileCentre(from, tileSize);
+                const b = tileCentre(to, tileSize);
+                // A centre line that never enters q's range (a partial tile whose centre is out of it) enters it last
+                // ... and an entry past `to`'s far edge (s > 1.5 on a one-tile step) is no entry on this step
+                const entries = takers.map((q) => rangeEntry(a, b, tileCentre(q.tile, tileSize))).map((e) => (Number.isNaN(e) || e > 1.5 ? Infinity : e));
+                const first = Math.min(...entries);
+                // a tie at the first entry settles nothing: no trap yields, and the maze refuses the step by name
+                if (entries.filter((e) => e === first).length > 1) continue;
+                takers.forEach((q, i) => {
+                    if (entries[i] !== first) q.yields.push({ from: [...from], to: [...to] });
+                });
+            }
+        }
+    }
+    for (const p of pulls) p.yields.sort((u, v) => (u.to[1] - v.to[1]) || (u.to[0] - v.to[0]) || (u.from[1] - v.from[1]) || (u.from[0] - v.from[0]));
 }
 
 /**
@@ -1332,8 +1859,12 @@ export const REFUTATION_LOG = Object.freeze([
             + 'WALL. Gated on hasShield the alcove becomes its own region, the Shield moves '
             + 'to sphere 2.1 behind `Level 019 - Boss Key 0` at 1.2, and the walkthrough '
             + 'cross-check over the intended vocabulary is unchanged.',
+        // ⛓ R-A4: the row is gated on its own PRESS since (the Shield term was redundant); the alcove stays its own
+        // region. Kept out of `observed`, which AP_1 serializes: the history text is not re-recorded for a comment.
+        // ⛓ R-A5: this `cite` IS serialized (AP_1, seedling_er); it named the keyed row R-A5 retired and now names the general
+        // rule that replaced it (a text-only move of AP_1, ⚖ design-4).
         cite: 'Dungeon2/7.oel + Puzzlements/ShieldLock.as:33 + Puzzlements/ButtonRoom.as '
-            + '+ R6 kickoff §13.8 + R7 kickoff §15 — see GROUPED_LOCK_EXCEPTIONS',
+            + '+ R6 kickoff §13.8 + R7 kickoff §15 — see IN_ROOM_PRESS_LOCK',
     }),
     // ⛓ ENTRY 3 (SWIM T4, plan R-j) — entry 2's sign again: a rule too PERMISSIVE.
     // This time the analyzer SAW the wall. It then paid it in both directions,

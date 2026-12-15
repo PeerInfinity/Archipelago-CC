@@ -23,6 +23,62 @@ const frz = (v) => {
 export const CAPABILITIES = frz({
     "cards": [
         {
+            "id": "action_nodes",
+            "label": "Action Nodes",
+            "lines": [
+                {
+                    "group": "play",
+                    "statement": "You can play its regions by hand",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "What you can queue for it",
+                    "text": "moves between regions, performing each node's action, wait"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can play it outside loop mode",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "It shares the loop-mode mana pool",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "It shares consumable items with other substrates",
+                    "text": "its list comes from the running game — see the Substrate Registry panel"
+                },
+                {
+                    "group": "loop",
+                    "statement": "The host keeps its per-loop stats",
+                    "text": "its list comes from the loaded world's own data"
+                },
+                {
+                    "group": "loop",
+                    "statement": "The host keeps its per-loop resources",
+                    "text": "its list comes from the loaded world's own data"
+                },
+                {
+                    "group": "generate",
+                    "statement": "A world of it can start with an empty inventory",
+                    "text": null
+                },
+                {
+                    "group": "edit",
+                    "statement": "An exit can be moved to another side (and a side can hold more than one)",
+                    "text": "and a side can hold more than one"
+                },
+                {
+                    "group": "edit",
+                    "statement": "The editor's validity report checks its location and exit names",
+                    "text": null
+                }
+            ]
+        },
+        {
             "id": "bounce",
             "label": "Bounce Demo",
             "lines": [
@@ -134,6 +190,102 @@ export const CAPABILITIES = frz({
             ]
         },
         {
+            "id": "cloudberry",
+            "label": "Cloudberry Kingdom",
+            "lines": [
+                {
+                    "group": "play",
+                    "statement": "You can play its regions by hand",
+                    "text": null
+                },
+                {
+                    "group": "play",
+                    "statement": "The Playback Bot can walk it (replaying a world's solution)",
+                    "text": null
+                },
+                {
+                    "group": "play",
+                    "statement": "It brings progression items of its own",
+                    "text": "13 items"
+                },
+                {
+                    "group": "play",
+                    "statement": "What the generator may do with it",
+                    "text": "locations placed anywhere"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can play it in loop mode",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "What you can queue for it",
+                    "text": "moves between regions, location checks"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can record a visit and replay it",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "How a replay works",
+                    "text": "applies the result instantly"
+                },
+                {
+                    "group": "loop",
+                    "statement": "Instant fast-forward",
+                    "text": "always — a replay is already instant"
+                },
+                {
+                    "group": "loop",
+                    "statement": "A Bot block can play it for you",
+                    "text": "the game's own automation walks it"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can play it outside loop mode",
+                    "text": null
+                },
+                {
+                    "group": "generate",
+                    "statement": "The pipeline can build regions of it",
+                    "text": "picked from its own levels to fit the plan"
+                },
+                {
+                    "group": "generate",
+                    "statement": "Its rooms can be captured into a library and reused",
+                    "text": null
+                },
+                {
+                    "group": "generate",
+                    "statement": "Exits can be locked behind items",
+                    "text": null
+                },
+                {
+                    "group": "generate",
+                    "statement": "It has its own settings in the generation form",
+                    "text": null
+                },
+                {
+                    "group": "generate",
+                    "statement": "A world of it can start with an empty inventory",
+                    "text": null
+                },
+                {
+                    "group": "edit",
+                    "statement": "An exit can be moved to another side (and a side can hold more than one)",
+                    "text": "one exit per side"
+                },
+                {
+                    "group": "edit",
+                    "statement": "The editor's validity report checks its location and exit names",
+                    "text": null
+                }
+            ]
+        },
+        {
             "id": "flash_seedling",
             "label": "Seedling (region atlas)",
             "lines": [
@@ -146,6 +298,11 @@ export const CAPABILITIES = frz({
                     "group": "play",
                     "statement": "The Playback Bot can walk it (replaying a world's solution)",
                     "text": "with the Flash Panel's JS runtime, or its wasm runtime"
+                },
+                {
+                    "group": "play",
+                    "statement": "It draws its own picture on the composite map (else a labelled box)",
+                    "text": null
                 },
                 {
                     "group": "play",
@@ -227,6 +384,11 @@ export const CAPABILITIES = frz({
                     "group": "play",
                     "statement": "The Playback Bot can walk it (replaying a world's solution)",
                     "text": "with the Flash Panel's JS runtime, or its wasm runtime"
+                },
+                {
+                    "group": "play",
+                    "statement": "It draws its own picture on the composite map (else a labelled box)",
+                    "text": null
                 },
                 {
                     "group": "play",
@@ -451,6 +613,11 @@ export const CAPABILITIES = frz({
                     "text": "4 concepts: sword (mechanic), swim (mechanic), guardian (skin), …"
                 },
                 {
+                    "group": "play",
+                    "statement": "Themeable",
+                    "text": "gate, item, character, object, info"
+                },
+                {
                     "group": "loop",
                     "statement": "You can play it in loop mode",
                     "text": null
@@ -534,6 +701,77 @@ export const CAPABILITIES = frz({
                     "group": "edit",
                     "statement": "A region of a saved world can be opened in an editor and saved back",
                     "text": null
+                },
+                {
+                    "group": "edit",
+                    "statement": "The editor's validity report checks its location and exit names",
+                    "text": null
+                }
+            ]
+        },
+        {
+            "id": "mystery",
+            "label": "Mystery case",
+            "lines": [
+                {
+                    "group": "play",
+                    "statement": "You can play its regions by hand",
+                    "text": null
+                },
+                {
+                    "group": "play",
+                    "statement": "The Playback Bot can walk it (replaying a world's solution)",
+                    "text": null
+                },
+                {
+                    "group": "play",
+                    "statement": "What the generator may do with it",
+                    "text": "locations placed anywhere"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can play it in loop mode",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "What you can queue for it",
+                    "text": "moves between regions, location checks"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can record a visit and replay it",
+                    "text": null
+                },
+                {
+                    "group": "loop",
+                    "statement": "How a replay works",
+                    "text": "re-runs the queued actions"
+                },
+                {
+                    "group": "loop",
+                    "statement": "Instant fast-forward",
+                    "text": "a per-block toggle"
+                },
+                {
+                    "group": "loop",
+                    "statement": "A Bot block can play it for you",
+                    "text": "the game's own automation walks it"
+                },
+                {
+                    "group": "loop",
+                    "statement": "You can play it outside loop mode",
+                    "text": null
+                },
+                {
+                    "group": "generate",
+                    "statement": "A world of it can start with an empty inventory",
+                    "text": null
+                },
+                {
+                    "group": "edit",
+                    "statement": "An exit can be moved to another side (and a side can hold more than one)",
+                    "text": "and a side can hold more than one"
                 },
                 {
                     "group": "edit",
@@ -735,107 +973,6 @@ export const CAPABILITIES = frz({
             ]
         },
         {
-            "id": "runner",
-            "label": "Runner Demo",
-            "lines": [
-                {
-                    "group": "play",
-                    "statement": "You can play its regions by hand",
-                    "text": null
-                },
-                {
-                    "group": "play",
-                    "statement": "The Playback Bot can walk it (replaying a world's solution)",
-                    "text": null
-                },
-                {
-                    "group": "play",
-                    "statement": "It brings progression items of its own",
-                    "text": "Double Jump, Blue Platforms, Springs, Glide, Shield, Victory"
-                },
-                {
-                    "group": "play",
-                    "statement": "What the generator may do with it",
-                    "text": "locations placed anywhere"
-                },
-                {
-                    "group": "loop",
-                    "statement": "You can play it in loop mode",
-                    "text": null
-                },
-                {
-                    "group": "loop",
-                    "statement": "What you can queue for it",
-                    "text": "moves between regions, location checks"
-                },
-                {
-                    "group": "loop",
-                    "statement": "You can record a visit and replay it",
-                    "text": null
-                },
-                {
-                    "group": "loop",
-                    "statement": "How a replay works",
-                    "text": "applies the result instantly"
-                },
-                {
-                    "group": "loop",
-                    "statement": "Instant fast-forward",
-                    "text": "always — a replay is already instant"
-                },
-                {
-                    "group": "loop",
-                    "statement": "A Bot block can play it for you",
-                    "text": "the game's own automation walks it"
-                },
-                {
-                    "group": "loop",
-                    "statement": "You can play it outside loop mode",
-                    "text": null
-                },
-                {
-                    "group": "generate",
-                    "statement": "The pipeline can build regions of it",
-                    "text": "picked from its own levels to fit the plan"
-                },
-                {
-                    "group": "generate",
-                    "statement": "How many ready-made rooms / levels it brings",
-                    "text": "6"
-                },
-                {
-                    "group": "generate",
-                    "statement": "Its rooms can be captured into a library and reused",
-                    "text": null
-                },
-                {
-                    "group": "generate",
-                    "statement": "Exits can be locked behind items",
-                    "text": null
-                },
-                {
-                    "group": "generate",
-                    "statement": "It has its own settings in the generation form",
-                    "text": null
-                },
-                {
-                    "group": "generate",
-                    "statement": "A world of it can start with an empty inventory",
-                    "text": null
-                },
-                {
-                    "group": "edit",
-                    "statement": "An exit can be moved to another side (and a side can hold more than one)",
-                    "text": "one exit per side"
-                },
-                {
-                    "group": "edit",
-                    "statement": "The editor's validity report checks its location and exit names",
-                    "text": null
-                }
-            ]
-        },
-        {
             "id": "text_adventure",
             "label": "Text Adventure",
             "lines": [
@@ -863,6 +1000,11 @@ export const CAPABILITIES = frz({
                     "group": "play",
                     "statement": "It can show the library's concepts in its own way",
                     "text": "4 concepts: sword (mechanic), swim (mechanic), guardian (mechanic), …"
+                },
+                {
+                    "group": "play",
+                    "statement": "Themeable",
+                    "text": "gate, item, place, character, object, info"
                 },
                 {
                     "group": "loop",
@@ -949,8 +1091,16 @@ export const CAPABILITIES = frz({
     ],
     "columns": [
         {
+            "id": "action_nodes",
+            "label": "Action Nodes"
+        },
+        {
             "id": "bounce",
             "label": "Bounce Demo"
+        },
+        {
+            "id": "cloudberry",
+            "label": "Cloudberry Kingdom"
         },
         {
             "id": "flash_seedling",
@@ -969,6 +1119,10 @@ export const CAPABILITIES = frz({
             "label": "Maze"
         },
         {
+            "id": "mystery",
+            "label": "Mystery case"
+        },
+        {
             "id": "noiz2sa",
             "label": "Noiz2sa"
         },
@@ -977,20 +1131,16 @@ export const CAPABILITIES = frz({
             "label": "Idle Loops"
         },
         {
-            "id": "runner",
-            "label": "Runner Demo"
-        },
-        {
             "id": "text_adventure",
             "label": "Text Adventure"
         }
     ],
     "counts": {
-        "fields": 93,
-        "fieldsRead": 39,
-        "fieldsUnread": 51,
-        "statements": 29,
-        "substrates": 9
+        "fields": 126,
+        "fieldsRead": 42,
+        "fieldsUnread": 81,
+        "statements": 32,
+        "substrates": 11
     },
     "fieldsRead": [
         "apExitNamesOf",
@@ -999,6 +1149,7 @@ export const CAPABILITIES = frz({
         "captureLibraryEntry",
         "compositeMap.drawRegion",
         "conceptRealisations",
+        "contentRoles",
         "describeAction",
         "deserializeWorld",
         "exitSides",
@@ -1027,6 +1178,8 @@ export const CAPABILITIES = frz({
         "sharing.items",
         "sharing.mana",
         "sharing.mana.loopActionDelegation",
+        "sharing.resources",
+        "sharing.stats",
         "startingInventory",
         "supportedFeatures",
         "takeLastRecording",
@@ -1043,7 +1196,8 @@ export const CAPABILITIES = frz({
                 "P3",
                 "P4",
                 "P5",
-                "P6"
+                "P6",
+                "P7"
             ]
         },
         {
@@ -1060,7 +1214,9 @@ export const CAPABILITIES = frz({
                 "L8",
                 "L9",
                 "L10",
-                "L11"
+                "L11",
+                "L12",
+                "L13"
             ]
         },
         {
@@ -1092,6 +1248,21 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "panelComponentType",
+                            "value": "actionNodesPanel"
+                        },
+                        {
+                            "field": "deserializeWorld",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": null,
@@ -1099,6 +1270,21 @@ export const CAPABILITIES = frz({
                         {
                             "field": "panelComponentType",
                             "value": "bounceDemoPanel"
+                        },
+                        {
+                            "field": "deserializeWorld",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "panelComponentType",
+                            "value": "cloudberryDemoPanel"
                         },
                         {
                             "field": "deserializeWorld",
@@ -1167,6 +1353,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "panelComponentType",
+                            "value": "mysteryPanel"
+                        },
+                        {
+                            "field": "deserializeWorld",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -1189,21 +1390,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "panelComponentType",
                             "value": "omsiSubstrateWrapperPanel"
-                        },
-                        {
-                            "field": "deserializeWorld",
-                            "value": "fn"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "panelComponentType",
-                            "value": "runnerDemoPanel"
                         },
                         {
                             "field": "deserializeWorld",
@@ -1238,7 +1424,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "getPlaybackController",
+                            "value": "—"
+                        },
+                        {
+                            "field": "playbackScope",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "getPlaybackController",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "playbackScope",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -1313,6 +1529,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "getPlaybackController",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "playbackScope",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -1329,21 +1560,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "getPlaybackController",
-                            "value": "fn"
-                        },
-                        {
-                            "field": "playbackScope",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -1384,6 +1600,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "compositeMap.drawRegion",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "no",
                     "text": null,
@@ -1395,7 +1622,7 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "flash_seedling",
+                    "id": "cloudberry",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -1406,13 +1633,24 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "flash_seedling_gen",
-                    "kind": "no",
+                    "id": "flash_seedling",
+                    "kind": "yes",
                     "text": null,
                     "why": [
                         {
                             "field": "compositeMap.drawRegion",
-                            "value": "—"
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "compositeMap.drawRegion",
+                            "value": "fn"
                         }
                     ]
                 },
@@ -1439,6 +1677,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "compositeMap.drawRegion",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -1451,17 +1700,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "compositeMap.drawRegion",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -1493,6 +1731,21 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "libraryItems",
+                            "value": "—"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "[]"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": "Right arrow, Left arrow, Springs, Jetpacks, Blue platforms, Brown platforms, Victory",
@@ -1504,6 +1757,21 @@ export const CAPABILITIES = frz({
                         {
                             "field": "supportedFeatures",
                             "value": "arbitrary_ap_locations, bounce_abilities"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "yes",
+                    "text": "13 items",
+                    "why": [
+                        {
+                            "field": "libraryItems",
+                            "value": "13 keys"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations, cloudberry_items"
                         }
                     ]
                 },
@@ -1568,6 +1836,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "libraryItems",
+                            "value": "{}"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "Victory, Noiz2sa Star",
@@ -1598,21 +1881,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "Double Jump, Blue Platforms, Springs, Glide, Shield, Victory",
-                    "why": [
-                        {
-                            "field": "libraryItems",
-                            "value": "6 keys"
-                        },
-                        {
-                            "field": "supportedFeatures",
-                            "value": "arbitrary_ap_locations, runner_abilities"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "no",
                     "text": null,
@@ -1639,6 +1907,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "supportedFeatures",
+                            "value": "[]"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": "locations placed anywhere",
@@ -1646,6 +1925,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "supportedFeatures",
                             "value": "arbitrary_ap_locations, bounce_abilities"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "yes",
+                    "text": "locations placed anywhere",
+                    "why": [
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations, cloudberry_items"
                         }
                     ]
                 },
@@ -1694,6 +1984,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "locations placed anywhere",
+                    "why": [
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "locations placed anywhere",
@@ -1712,17 +2013,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "supportedFeatures",
                             "value": "2 items"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "locations placed anywhere",
-                    "why": [
-                        {
-                            "field": "supportedFeatures",
-                            "value": "arbitrary_ap_locations, runner_abilities"
                         }
                     ]
                 },
@@ -1748,7 +2038,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "conceptRealisations",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "conceptRealisations",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -1809,6 +2121,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "conceptRealisations",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -1821,17 +2144,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "conceptRealisations",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -1869,7 +2181,160 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "maze",
+                    "kind": "yes",
+                    "text": "gate, item, character, object, info",
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "{character, gate, info, item, object}"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "noiz2sa",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "omsi",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "text_adventure",
+                    "kind": "yes",
+                    "text": "gate, item, place, character, object, info",
+                    "why": [
+                        {
+                            "field": "contentRoles",
+                            "value": "{character, gate, info, item, object, place}"
+                        }
+                    ]
+                }
+            ],
+            "fields": [
+                "contentRoles"
+            ],
+            "group": "play",
+            "id": "P7",
+            "statement": "Themeable"
+        },
+        {
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.manual",
+                            "value": "no"
+                        }
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.manual",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -1924,6 +2389,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.manual",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -1936,17 +2412,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "loopSupport.manual",
-                            "value": "yes"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -1978,7 +2443,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": "moves between regions, performing each node's action, wait",
+                    "why": [
+                        {
+                            "field": "loopSupport.queueActions",
+                            "value": "regionMove, act, wait"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": "moves between regions, location checks",
+                    "why": [
+                        {
+                            "field": "loopSupport.queueActions",
+                            "value": "regionMove, locationCheck"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": "moves between regions, location checks",
                     "why": [
@@ -2033,6 +2520,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "moves between regions, location checks",
+                    "why": [
+                        {
+                            "field": "loopSupport.queueActions",
+                            "value": "regionMove, locationCheck"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "moves between regions, location checks",
@@ -2051,17 +2549,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "loopSupport.queueActions",
                             "value": "regionMove"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "moves between regions, location checks",
-                    "why": [
-                        {
-                            "field": "loopSupport.queueActions",
-                            "value": "regionMove, locationCheck"
                         }
                     ]
                 },
@@ -2087,7 +2574,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.record",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.playback",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.record",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.playback",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -2162,6 +2679,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.record",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.playback",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -2178,21 +2710,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "loopSupport.record",
-                            "value": "yes"
-                        },
-                        {
-                            "field": "loopSupport.playback",
-                            "value": "yes"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -2233,7 +2750,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": "applies the result instantly",
+                    "why": [
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": "applies the result instantly",
                     "why": [
@@ -2308,6 +2855,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "re-runs the queued actions",
+                    "why": [
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "applies the result instantly",
@@ -2334,21 +2896,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "loopSupport.summaryRecording",
                             "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "applies the result instantly",
-                    "why": [
-                        {
-                            "field": "takeLastRecording",
-                            "value": "—"
-                        },
-                        {
-                            "field": "loopSupport.summaryRecording",
-                            "value": "yes"
                         }
                     ]
                 },
@@ -2379,7 +2926,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": "always — a replay is already instant",
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": "always — a replay is already instant",
                     "why": [
@@ -2454,6 +3031,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "a per-block toggle",
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "always — a replay is already instant",
@@ -2484,21 +3076,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "always — a replay is already instant",
-                    "why": [
-                        {
-                            "field": "loopSupport.instant",
-                            "value": "yes"
-                        },
-                        {
-                            "field": "loopSupport.summaryRecording",
-                            "value": "yes"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "yes",
                     "text": "a per-block toggle",
@@ -2525,7 +3102,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "—"
+                        },
+                        {
+                            "field": "sharing.mana.loopActionDelegation",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": "the game's own automation walks it",
+                    "why": [
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "solver"
+                        },
+                        {
+                            "field": "sharing.mana.loopActionDelegation",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": "the game's own automation walks it",
                     "why": [
@@ -2600,6 +3207,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "the game's own automation walks it",
+                    "why": [
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "solver"
+                        },
+                        {
+                            "field": "sharing.mana.loopActionDelegation",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "the game's own automation walks it",
@@ -2616,21 +3238,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": "the game's own automation walks it",
-                    "why": [
-                        {
-                            "field": "loopSupport.executeVia",
-                            "value": "solver"
-                        },
-                        {
-                            "field": "sharing.mana.loopActionDelegation",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": "the game's own automation walks it",
                     "why": [
@@ -2671,7 +3278,61 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "—"
+                        },
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.botActsAtOnce",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "solver"
+                        },
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.botActsAtOnce",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "na",
                     "text": null,
                     "why": [
@@ -2806,6 +3467,33 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.instant",
+                            "value": "yes"
+                        },
+                        {
+                            "field": "loopSupport.executeVia",
+                            "value": "solver"
+                        },
+                        {
+                            "field": "takeLastRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.summaryRecording",
+                            "value": "—"
+                        },
+                        {
+                            "field": "loopSupport.botActsAtOnce",
+                            "value": "yes"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "na",
                     "text": null,
@@ -2852,33 +3540,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "loopSupport.summaryRecording",
                             "value": "—"
-                        },
-                        {
-                            "field": "loopSupport.botActsAtOnce",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "na",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "loopSupport.instant",
-                            "value": "yes"
-                        },
-                        {
-                            "field": "loopSupport.executeVia",
-                            "value": "solver"
-                        },
-                        {
-                            "field": "takeLastRecording",
-                            "value": "—"
-                        },
-                        {
-                            "field": "loopSupport.summaryRecording",
-                            "value": "yes"
                         },
                         {
                             "field": "loopSupport.botActsAtOnce",
@@ -2928,7 +3589,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.requiresLoopMode",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.requiresLoopMode",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -2983,6 +3666,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "loopSupport.requiresLoopMode",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -3001,17 +3695,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "loopSupport.requiresLoopMode",
                             "value": "yes"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "loopSupport.requiresLoopMode",
-                            "value": "—"
                         }
                     ]
                 },
@@ -3037,7 +3720,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.mana",
+                            "value": "{}"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.mana",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -3092,6 +3797,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.mana",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -3110,17 +3826,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "sharing.mana",
                             "value": "{}"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "sharing.mana",
-                            "value": "—"
                         }
                     ]
                 },
@@ -3146,7 +3851,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": "its list comes from the running game — see the Substrate Registry panel",
+                    "why": [
+                        {
+                            "field": "sharing.items",
+                            "value": "{getTypes}"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.items",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -3201,6 +3928,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.items",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -3243,17 +3981,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "sharing.items",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "no",
                     "text": null,
@@ -3275,7 +4002,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "describeAction",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "describeAction",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -3326,6 +4075,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "describeAction",
                             "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "describeAction",
+                            "value": "—"
                         }
                     ]
                 },
@@ -3352,17 +4112,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "describeAction",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "no",
                     "text": null,
@@ -3384,7 +4133,307 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": "its list comes from the loaded world's own data",
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "{getTypes}"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "maze",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "noiz2sa",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "omsi",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "text_adventure",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.stats",
+                            "value": "—"
+                        }
+                    ]
+                }
+            ],
+            "fields": [
+                "sharing.stats"
+            ],
+            "group": "loop",
+            "id": "L12",
+            "statement": "The host keeps its per-loop stats"
+        },
+        {
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": "its list comes from the loaded world's own data",
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "{getTypes}"
+                        }
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "jta",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "maze",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "noiz2sa",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "omsi",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "text_adventure",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "sharing.resources",
+                            "value": "—"
+                        }
+                    ]
+                }
+            ],
+            "fields": [
+                "sharing.resources"
+            ],
+            "group": "loop",
+            "id": "L13",
+            "statement": "The host keeps its per-loop resources"
+        },
+        {
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": "only as content from its own game",
+                    "why": [
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateZoneForSpecs",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateZoneForSpecsGen",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "bounce",
+                    "kind": "yes",
+                    "text": "picked from its own levels to fit the plan",
+                    "why": [
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateZoneForSpecs",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "generateZoneForSpecsGen",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": "picked from its own levels to fit the plan",
                     "why": [
@@ -3471,6 +4520,25 @@ export const CAPABILITIES = frz({
                         {
                             "field": "generateZoneForSpecs",
                             "value": "—"
+                        },
+                        {
+                            "field": "generateZoneForSpecsGen",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": "only as content from its own game",
+                    "why": [
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateZoneForSpecs",
+                            "value": "fn"
                         },
                         {
                             "field": "generateZoneForSpecsGen",
@@ -3517,25 +4585,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "picked from its own levels to fit the plan",
-                    "why": [
-                        {
-                            "field": "generateRegionCore",
-                            "value": "—"
-                        },
-                        {
-                            "field": "generateZoneForSpecs",
-                            "value": "fn"
-                        },
-                        {
-                            "field": "generateZoneForSpecsGen",
-                            "value": "fn"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "yes",
                     "text": "grown to order",
@@ -3567,6 +4616,25 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "zoneCount",
+                            "value": "—"
+                        },
+                        {
+                            "field": "zoneSourceLabel",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": "5",
@@ -3574,6 +4642,25 @@ export const CAPABILITIES = frz({
                         {
                             "field": "zoneCount",
                             "value": "5"
+                        },
+                        {
+                            "field": "zoneSourceLabel",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "zoneCount",
+                            "value": "—"
                         },
                         {
                             "field": "zoneSourceLabel",
@@ -3662,6 +4749,25 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "zoneCount",
+                            "value": "0"
+                        },
+                        {
+                            "field": "zoneSourceLabel",
+                            "value": "—"
+                        },
+                        {
+                            "field": "generateRegionCore",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "3 Noiz2sa segments",
@@ -3688,25 +4794,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "zoneCount",
                             "value": "1"
-                        },
-                        {
-                            "field": "zoneSourceLabel",
-                            "value": "—"
-                        },
-                        {
-                            "field": "generateRegionCore",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": "6",
-                    "why": [
-                        {
-                            "field": "zoneCount",
-                            "value": "6"
                         },
                         {
                             "field": "zoneSourceLabel",
@@ -3750,6 +4837,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "generationCost",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": null,
@@ -3757,6 +4855,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "generationCost",
                             "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": "its generation cost is declared `heavy`",
+                    "why": [
+                        {
+                            "field": "generationCost",
+                            "value": "heavy"
                         }
                     ]
                 },
@@ -3805,6 +4914,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "generationCost",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -3823,17 +4943,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "generationCost",
                             "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "no",
-                    "text": "its generation cost is declared `heavy`",
-                    "why": [
-                        {
-                            "field": "generationCost",
-                            "value": "heavy"
                         }
                     ]
                 },
@@ -3859,7 +4968,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "captureLibraryEntry",
+                            "value": "—"
+                        },
+                        {
+                            "field": "instantiateLibraryEntry",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "captureLibraryEntry",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "instantiateLibraryEntry",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -3934,6 +5073,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "captureLibraryEntry",
+                            "value": "—"
+                        },
+                        {
+                            "field": "instantiateLibraryEntry",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -3964,21 +5118,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "captureLibraryEntry",
-                            "value": "fn"
-                        },
-                        {
-                            "field": "instantiateLibraryEntry",
-                            "value": "fn"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "no",
                     "text": null,
@@ -4005,6 +5144,21 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "canHostExitGates",
+                            "value": "—"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "[]"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": null,
@@ -4016,6 +5170,21 @@ export const CAPABILITIES = frz({
                         {
                             "field": "supportedFeatures",
                             "value": "arbitrary_ap_locations, bounce_abilities"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "canHostExitGates",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations, cloudberry_items"
                         }
                     ]
                 },
@@ -4080,6 +5249,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "canHostExitGates",
+                            "value": "—"
+                        },
+                        {
+                            "field": "supportedFeatures",
+                            "value": "arbitrary_ap_locations"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -4110,21 +5294,6 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "canHostExitGates",
-                            "value": "fn"
-                        },
-                        {
-                            "field": "supportedFeatures",
-                            "value": "arbitrary_ap_locations, runner_abilities"
-                        }
-                    ]
-                },
-                {
                     "id": "text_adventure",
                     "kind": "yes",
                     "text": null,
@@ -4151,7 +5320,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "renderProcgenParams",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "renderProcgenParams",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -4206,6 +5397,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "renderProcgenParams",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -4224,17 +5426,6 @@ export const CAPABILITIES = frz({
                         {
                             "field": "renderProcgenParams",
                             "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "renderProcgenParams",
-                            "value": "fn"
                         }
                     ]
                 },
@@ -4260,6 +5451,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "startingInventory",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "no",
                     "text": "a world starts with one of Left arrow / Right arrow — a bounce level cannot gate both arrows in one region, and hosts at most one arrowless-gated exit — the sphere route grants one arrow at the start for this reason",
@@ -4267,6 +5469,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "startingInventory",
                             "value": "{needs}"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "startingInventory",
+                            "value": "—"
                         }
                     ]
                 },
@@ -4315,6 +5528,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "startingInventory",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -4327,17 +5551,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "startingInventory",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -4369,7 +5582,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "locationCapacity",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "locationCapacity",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "na",
                     "text": null,
                     "why": [
@@ -4424,6 +5659,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "na",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "locationCapacity",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "na",
                     "text": null,
@@ -4436,17 +5682,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "na",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "locationCapacity",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "na",
                     "text": null,
                     "why": [
@@ -4478,6 +5713,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "roomEditor",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": "in a panel",
@@ -4485,6 +5731,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "roomEditor",
                             "value": "{kind, module, open}"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "roomEditor",
+                            "value": "—"
                         }
                     ]
                 },
@@ -4533,6 +5790,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "roomEditor",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "no",
                     "text": null,
@@ -4545,17 +5813,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "roomEditor",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -4587,6 +5844,17 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "regionRoundTrip",
+                            "value": "—"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
                     "kind": "yes",
                     "text": null,
@@ -4594,6 +5862,17 @@ export const CAPABILITIES = frz({
                         {
                             "field": "regionRoundTrip",
                             "value": "{open, save}"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "regionRoundTrip",
+                            "value": "—"
                         }
                     ]
                 },
@@ -4637,7 +5916,18 @@ export const CAPABILITIES = frz({
                     "why": [
                         {
                             "field": "regionRoundTrip",
-                            "value": "{open, save}"
+                            "value": "{open, save, savePayload}"
+                        }
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "kind": "no",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "regionRoundTrip",
+                            "value": "—"
                         }
                     ]
                 },
@@ -4654,17 +5944,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "no",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "regionRoundTrip",
-                            "value": "—"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "no",
                     "text": null,
                     "why": [
@@ -4696,7 +5975,29 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": "and a side can hold more than one",
+                    "why": [
+                        {
+                            "field": "exitSides",
+                            "value": "{keys, relabel}"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "partial",
+                    "text": "one exit per side",
+                    "why": [
+                        {
+                            "field": "exitSides",
+                            "value": "{keys, relabel}"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "partial",
                     "text": "one exit per side",
                     "why": [
@@ -4751,6 +6052,17 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": "and a side can hold more than one",
+                    "why": [
+                        {
+                            "field": "exitSides",
+                            "value": "{keys, relabel}"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": "and a side can hold more than one",
@@ -4765,17 +6077,6 @@ export const CAPABILITIES = frz({
                     "id": "omsi",
                     "kind": "yes",
                     "text": "and a side can hold more than one",
-                    "why": [
-                        {
-                            "field": "exitSides",
-                            "value": "{keys, relabel}"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
-                    "kind": "partial",
-                    "text": "one exit per side",
                     "why": [
                         {
                             "field": "exitSides",
@@ -4805,7 +6106,37 @@ export const CAPABILITIES = frz({
         {
             "cells": [
                 {
+                    "id": "action_nodes",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "apLocationNamesOf",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "apExitNamesOf",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
                     "id": "bounce",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "apLocationNamesOf",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "apExitNamesOf",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
+                    "id": "cloudberry",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -4880,6 +6211,21 @@ export const CAPABILITIES = frz({
                     ]
                 },
                 {
+                    "id": "mystery",
+                    "kind": "yes",
+                    "text": null,
+                    "why": [
+                        {
+                            "field": "apLocationNamesOf",
+                            "value": "fn"
+                        },
+                        {
+                            "field": "apExitNamesOf",
+                            "value": "fn"
+                        }
+                    ]
+                },
+                {
                     "id": "noiz2sa",
                     "kind": "yes",
                     "text": null,
@@ -4896,21 +6242,6 @@ export const CAPABILITIES = frz({
                 },
                 {
                     "id": "omsi",
-                    "kind": "yes",
-                    "text": null,
-                    "why": [
-                        {
-                            "field": "apLocationNamesOf",
-                            "value": "fn"
-                        },
-                        {
-                            "field": "apExitNamesOf",
-                            "value": "fn"
-                        }
-                    ]
-                },
-                {
-                    "id": "runner",
                     "kind": "yes",
                     "text": null,
                     "why": [
@@ -4958,27 +6289,54 @@ export const CAPABILITIES = frz({
         "buildRegionParams",
         "buildZoneSpecs",
         "canHostExitGatesBraid",
+        "compositeMap.alwaysBoxed",
+        "compositeMap.artwork",
+        "compositeMap.displayRegionOf",
+        "compositeMap.drawRoute",
+        "compositeMap.layoutGraph",
+        "compositeMap.locationTiles",
+        "compositeMap.regionExtent",
+        "compositeMap.remoteLocationTiles",
+        "compositeMap.solverRoutes",
+        "defaultContentPack",
         "defaultProcgenParams",
         "driftItems",
         "emitsSpiralContent",
+        "entranceShuffle",
         "exitGateVeto",
         "extractPathsAndObstacles",
         "extractZoneRules",
+        "featureRealisations",
+        "fillRules",
         "fillerItem",
         "gateHostingHint",
         "gateableItems",
         "getSpiralContent",
+        "goalContainer",
+        "goalContainer.noteOf",
         "hostsSurplusExitsNatively",
         "id",
         "iframeId",
         "instantiateAtlasEntryForSpecs",
         "instantiateLibraryEntryForSpecs",
+        "itemIntroduction",
+        "itemIntroduction.exhaustedRefusal",
+        "itemIntroduction.introducibleItems",
+        "itemIntroduction.replayableItems",
         "label",
         "libraryEntryRefusal",
         "loadRegionEvent",
+        "loopBot",
+        "loopSupport.actionGate",
+        "loopSupport.authoredCosts",
+        "loopSupport.clockLine",
         "loopSupport.customQueues",
+        "loopSupport.placeLine",
         "loopSupport.playClock",
+        "loopSupport.pool",
+        "loopSupport.strictQueueActions",
         "onContentEdit",
+        "ownContentOnly",
         "pipelineConfigFromParams",
         "pipelineConfigKeys",
         "placeFromItems",
@@ -4987,6 +6345,8 @@ export const CAPABILITIES = frz({
         "priceRegions",
         "procgenParamsFromPayload",
         "recordablePipelineConfig",
+        "recordedRegionParams",
+        "regionBiomeOf",
         "regionEditStatus",
         "regionGeometry",
         "regionSourceDefault",
@@ -4994,6 +6354,7 @@ export const CAPABILITIES = frz({
         "restartWarp",
         "rulesJsonBlocks",
         "serializeWorld",
+        "settlePlayClock",
         "sidecarFields",
         "spiralContentConfigKey",
         "spiralItemCapacity",

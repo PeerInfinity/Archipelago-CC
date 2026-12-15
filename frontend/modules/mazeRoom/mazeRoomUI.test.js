@@ -1326,6 +1326,34 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         expect(calls[0]).toMatchObject({ x: 5, y: 5 });
     });
 
+    it('_onLoopsSubstrateActionBegan — seeds the visualizer with the snapshot inventory before walking (cloudberry P4c)', async () => {
+        // An item received OUTSIDE the maze (a Cloudberry level's Clouds) gating this maze's exit: the
+        // visualizer's own set only sees in-region pickups, so the walk must hand it the snapshot's.
+        const { default: proxy } = await import('../stateManager/stateManagerProxySingleton.js');
+        const spy = vi.spyOn(proxy, 'getLatestStateSnapshot').mockReturnValue({ inventory: { Clouds: 1 } });
+        try {
+            const order = [];
+            const panel = new MazeRoomUI(null, {});
+            panel.world = {
+                exits: new Map([['e', { exit_id: 'e', x: 5, y: 5, targetRegion: 'B' }]]),
+                itemLocationNames: new Map(),
+            };
+            panel.currentRegionId = 'A';
+            panel._visualizer = {
+                setInventory: (inv) => order.push(['setInventory', inv]),
+                walkToTile: () => order.push(['walkToTile']),
+            };
+            panel._onLoopsSubstrateActionBegan({
+                action: { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' },
+            });
+            expect(order.map((o) => o[0])).toEqual(['setInventory', 'walkToTile']);
+            expect(panel.externalInventory).toEqual(order[0][1]);
+            expect(order[0][1].get('Clouds')).toBe(1);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     it('_shouldDeductMazeMana allows deduction during queue-driven walks (Phase 6d)', () => {
         const panel = new MazeRoomUI(null, {});
         panel.world = { manaEnabled: true };
@@ -1460,6 +1488,48 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         expect(panel._loopsDrivenAction).toBeNull();
     });
 
+    // ⚖ LOOPS-I2: pool 100 at 100/n per tile ran out a step late for the n
+    // whose raw float sum keeps a ~1e-14 sliver; deductMana snaps it to 0.
+    describe('the out-of-mana reset fires on tile n, not n+1 (LOOPS-I2)', () => {
+        const rawSlivers = (n) => {
+            let p = 100;
+            for (let k = 0; k < n; k++) p = p - 100 / n;
+            return p > 0;
+        };
+        const SLIVERED = Array.from({ length: 59 }, (_, i) => i + 2).filter(rawSlivers);
+
+        it('the fixture slivers in raw float (the pin below has teeth)', () => {
+            expect(SLIVERED.length).toBeGreaterThan(0);
+        });
+
+        it.each(SLIVERED)('n = %i', (n) => {
+            const resets = [];
+            MazeRoomUI.setModuleApis({ eventBus: null, dispatcher: {
+                publish: (event, data) => {
+                    if (event === 'user:regionMove' && data?.fromReset) resets.push(event);
+                },
+            } });
+            try {
+                const gs = createGameStateSingleton(null);
+                gs.setStartRegions(['Menu']);
+                gs.currentMana = 100;
+                const panel = new MazeRoomUI(null, {});
+                panel.world = { manaEnabled: true, longestShortestPath: n, itemLocationNames: new Map() };
+                panel.currentRegionId = 'Forest';
+                panel.externalCheckedLocations = new Set();
+                panel._isLoopModeActive = false;
+                panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 100 } });
+                for (let k = 1; k < n; k++) panel._deductMazeStepMana({ x: 3, y: 3 });
+                expect(resets).toHaveLength(0);
+                panel._deductMazeStepMana({ x: 3, y: 3 });
+                expect(resets).toHaveLength(1);
+                expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
+            } finally {
+                MazeRoomUI.setModuleApis(null);
+            }
+        });
+    });
+
     it('_deductMazeStepMana triggers loop reset when mana hits zero', () => {
         const dispatcherCalls = [];
         const dispatcher = {
@@ -1488,6 +1558,57 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         } finally {
             MazeRoomUI.setModuleApis(null);
         }
+    });
+
+    // ⚖ Robert 2026-11-09, "Honour it everywhere": noManaDepletionReset holds
+    // for the maze's own charge in both loop modes (chargeMana reports no
+    // depletion with the flag set), as the loops' own resets read it.
+    describe.each([
+        ['loop mode off (hand play)', false],
+        ['loop mode on (a loops-driven walk)', true],
+    ])('noManaDepletionReset, %s', (_label, loopOn) => {
+        function stepAt4Mana(gs, { flag }) {
+            const dispatcherCalls = [];
+            MazeRoomUI.setModuleApis({ eventBus: null, dispatcher: {
+                publish: (event, data, opts) => dispatcherCalls.push({ event, data, opts }),
+            } });
+            gs.setStartRegions(['Menu']);
+            gs.isLoopModeActive = loopOn;
+            gs.noManaDepletionReset = flag;
+            gs.currentMana = 4; // a 5-mana step empties the pool
+            const panel = new MazeRoomUI(null, {});
+            panel.world = { manaEnabled: true, longestShortestPath: 10, itemLocationNames: new Map() };
+            panel.currentRegionId = 'Forest';
+            panel.externalCheckedLocations = new Set();
+            panel._isLoopModeActive = loopOn;
+            panel._loopsDrivenAction = loopOn ? { type: 'regionMove' } : null;
+            panel._publishLoopsCompleted = () => {};
+            panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
+            try {
+                panel._deductMazeStepMana({ x: 3, y: 3 });
+            } finally {
+                MazeRoomUI.setModuleApis(null);
+            }
+            return { panel, dispatcherCalls };
+        }
+
+        it('flag on: the step runs mana negative, with no reset and no teleport', () => {
+            const gs = createGameStateSingleton(null);
+            const { panel, dispatcherCalls } = stepAt4Mana(gs, { flag: true });
+            expect(gs.getCurrentMana()).toBe(-1);
+            expect(gs.manaDebt).toBe(1);
+            expect(gs.getLoopResetCount()).toBe(0);
+            expect(dispatcherCalls).toHaveLength(0);
+            if (loopOn) expect(panel._loopsDrivenAction).not.toBeNull();
+        });
+
+        it('flag off: the step resets and teleports as before', () => {
+            const gs = createGameStateSingleton(null);
+            const { dispatcherCalls } = stepAt4Mana(gs, { flag: false });
+            expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
+            expect(gs.getLoopResetCount()).toBe(1);
+            expect(dispatcherCalls.filter((c) => c.event === 'user:regionMove')).toHaveLength(1);
+        });
     });
 });
 
@@ -3233,5 +3354,50 @@ describe('MazeRoomUI — a delegated walk advances the panel\'s OWN turn counter
         panel._onVisualizerChange();
         expect(panel.state.player_pos).toEqual({ x: 1, y: 0 });
         expect(panel.state.turn).toBe(7);
+    });
+});
+
+/**
+ * ⛓ CONTENT SETS GEN-2 — A NEW DOCUMENT WITHOUT THE PANEL'S ROOM UNBINDS IT (`_unbindStaleRegion`, called on every
+ * `stateManager:rawJsonDataLoaded`). Measured in the in-app batch: `playback-bot-tile-kinds-demo` then
+ * `playback-bot-walk-order` went STUCK while the panel stayed bound to the demo's YellowCastle room, whose name the
+ * plain Adventure world it then walked shares.
+ */
+describe('GEN-2 — _unbindStaleRegion', () => {
+    const bound = () => {
+        const panel = new MazeRoomUI(null, {});
+        panel.render = () => {};
+        panel.applyLoadedRegion({ region_id: 'YellowCastle', world: makeWorld(), arrivedFrom: null });
+        return panel;
+    };
+
+    it('a document with no sidecar for the bound region returns the panel to its unbound state (visualizer too)', () => {
+        const panel = bound();
+        expect(panel.currentRegionId).toBe('YellowCastle');
+        expect(panel.world).not.toBeNull();
+        panel._unbindStaleRegion({ preset_sidecars: {} }, '1');
+        expect(panel.world).toBeNull();
+        expect(panel.state).toBeNull();
+        expect(panel.currentRegionId).toBeNull();
+        expect(panel.externalInventory).toBeNull();
+        expect(panel._visualizer.regionId).toBeNull();
+        expect(panel.getPlaybackController().walkTo({ kind: 'location', name: 'Chalice Home' })).toBe(false);
+    });
+
+    it('a document that still has the region (a reload, a regenerate) keeps the binding', () => {
+        const panel = bound();
+        const world = panel.world;
+        panel._unbindStaleRegion({ preset_sidecars: { 1: { YellowCastle: { substrate: 'maze' } } } }, '1');
+        expect(panel.world).toBe(world);
+        expect(panel.currentRegionId).toBe('YellowCastle');
+    });
+
+    it('a standalone world (no region) is never touched', () => {
+        const panel = new MazeRoomUI(null, {});
+        panel.render = () => {};
+        const world = makeWorld();
+        panel.world = world;
+        panel._unbindStaleRegion({ preset_sidecars: {} }, '1');
+        expect(panel.world).toBe(world);
     });
 });

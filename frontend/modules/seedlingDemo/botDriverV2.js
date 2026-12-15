@@ -65,6 +65,9 @@
  */
 
 import { activeProgress, progressHeartbeat, progressStringPull } from './solveProgress.js';
+import { chestLegOpened } from './chestLegDelta.js';
+// ⛓ fidelity FROZENPRESS D1: the run-side `decide` options (`frozenPressForecast` OFF: `{ slash }`, as before).
+import { strikeDecideOpts } from './strikePolicy.js';
 import {
     KEY_CODES, assertTapeWithinRuntimeBudget, coerceTerrainState, serializeTape,
     createLevelRun,
@@ -778,6 +781,136 @@ export function climbsArmedWaterfall(level, from, to, opts = {}) {
 }
 
 /**
+ * ⛓⛓ fidelity WATERFALL D1 (`CONTACT_FIDELITY.waterfallPushPricing`, OFF → never asked) — **THE PUSH, PRICED.**
+ *
+ * `climbsArmedWaterfall` is the one directed REFUSAL and it stays the only one. What it left out is the other half of
+ * `Player.as:1557`: every motion on a waterfall that is not a Feather-held rise is pushed (`v.y += 0.8`, no friction
+ * on the push). Measured in the model (W0, L100's x 80–111 column, held from rest, Feather or not):
+ *
+ *     held          4 px of waterfall      8 px            16 px
+ *     right         6 t, 11.4 px down      17 t, 63.6 px   32 t, 127.2 px
+ *     right+down    6 t, 17.7 px           17 t, 78.8 px   29 t, 128.1 px
+ *     right+up      F: 8 t, 4.4 px UP      F: 14 t, 8.2 up F: 26 t, 16.4 up
+ *                   no F: 9 t, 5.3 down    21 t, 25.1 down 45 t, 96.5 down
+ *
+ * So a FLAT crossing of even half a lattice cell leaves its row: the step's destination is not where a held-flat walk
+ * ends, unless a floor right under the waterfall stops the push (the player is pinned and walks on). The price is the
+ * carry: `1 + 2 × depth`, depth being the walkable nodes the push falls through below the waterfall endpoint — the
+ * fall, and (with the Feather) the climb back. Pinned (the node below is not walkable): depth 0, cost 1. An EXIT is
+ * priced by where its half-cell's carry lands (`waterfallStepSurcharge`).
+ *
+ * ⚠ A PRICE, NOT A REFUSAL — so `plansReach` (which answers existence) stays exact with no change, and the R4 lesson
+ * holds: refusing waterfall motion cut level 0 from 53 nodes to 12. Without the Feather a flat step over an open drop
+ * IS a fall; the price stands for it rather than cutting the map.
+ * ⚠ Integer costs, so the route's g-score stays an exact sum (see `WATER_STEP_COST`'s quarter rounding).
+ * ⚠ The key is read INSIDE the call and must stay fixed per process: hammer XC's cross-pass escape cache keys on the
+ * run's digest, not on flags (hammer-2's licence, 2026-10-27).
+ *
+ * Returns null when the key is off or the level has no armed waterfall, else `{ armed, pitch, onArmed, walkable,
+ * depthOf }`: the armed tile keys and a memoised per-node depth under `opts` (one call — `opts` fixed).
+ */
+function waterfallPushModel(level, allowTeleporter, opts) {
+    if (!CONTACT_FIDELITY.waterfallPushPricing) return null;
+    const { noHazards = [] } = opts;
+    const armed = new Set();
+    for (const tile of level.waterfallTiles) {
+        if (coerceTerrainState(tile.t, noHazards) !== tile.t) continue;
+        armed.add(`${tile.tx},${tile.ty}`);
+    }
+    if (armed.size === 0) return null;
+    const pitch = opts.lattice ?? DEFAULT_LATTICE;
+    const cells = TILE_SIZE / pitch;
+    const onArmed = (tx, ty) => armed.has(`${Math.floor(tx / cells)},${Math.floor(ty / cells)}`);
+    const walkable = (tx, ty) => isWalkableTile(level, tx, ty, allowTeleporter, opts);
+    const depths = new Map();
+    const depthOf = (tx, ty) => {
+        const k = `${tx},${ty}`;
+        let d = depths.get(k);
+        if (d === undefined) {
+            d = 0;
+            // the push carries while the node it leaves is on the waterfall and the node below is walkable
+            while (onArmed(tx, ty + d) && walkable(tx, ty + d + 1)) d += 1;
+            depths.set(k, d);
+        }
+        return d;
+    };
+    return { armed, pitch, onArmed, walkable, depthOf };
+}
+
+/**
+ * How far the push carries a flat EXIT (a step from a waterfall node to one that is not): the player's centre
+ * crosses half a lattice cell of waterfall. W0's table, held flat from rest: 4 px → 11.4 px (the 8 px lattice),
+ * 8 px → 63.6 px (the 16 px lattice). A wider half-cell takes the 8 px row (the larger carry).
+ */
+export const WATERFALL_EXIT_CARRY_PX = Object.freeze({ 4: 11.4, 8: 63.6 });
+
+/**
+ * The carry's price for one A* step (`waterfallPushModel`): 0 unless the step is FLAT and touches an armed waterfall.
+ *   · INTO a waterfall node (from the side, or along it): the walk cannot stand there, it is carried down the
+ *     column — `2 × depth(to)` (0 when a floor pins it).
+ *   · OUT of one: the half-cell's carry (`WATERFALL_EXIT_CARRY_PX`) lands the player that much lower on the far side.
+ *     Free when the source is pinned or the destination's column is walkable down to that depth (it lands there);
+ *     else the box meets a blocker on the far side, stays on the waterfall and is carried down it — `2 × depth(from)`.
+ */
+function waterfallStepSurcharge(push, from, to) {
+    if (push === null || to.ty !== from.ty) return 0;
+    if (push.onArmed(to.tx, to.ty)) return 2 * push.depthOf(to.tx, to.ty);
+    if (!push.onArmed(from.tx, from.ty)) return 0;
+    const depth = push.depthOf(from.tx, from.ty);
+    if (depth === 0) return 0;
+    const carry = WATERFALL_EXIT_CARRY_PX[push.pitch / 2] ?? WATERFALL_EXIT_CARRY_PX[8];
+    const below = Math.round(carry / push.pitch);
+    for (let k = 1; k <= below; k++) {
+        if (!push.walkable(to.tx, to.ty + k)) return 2 * depth;
+    }
+    return 0;
+}
+
+/** A point on an armed waterfall with an open drop under it: the walk cannot stop there (`stringPull`). */
+function waterfallNoStop(level, p, allowTeleporter, opts, push) {
+    if (!push.armed.has(`${Math.floor(p.x / TILE_SIZE)},${Math.floor(p.y / TILE_SIZE)}`)) return false;
+    return plannerObstacleAt(level, p.x, p.y + push.pitch, allowTeleporter, opts) === null;
+}
+
+/**
+ * ⛓⛓ fidelity WATERFALL D1 — **THE STRING-PULL'S HALF**: would the controller's walk from `a` to `b` be carried by an
+ * armed waterfall? The A* price keeps the ROUTE off a flat crossing; without this the pull would take the straight
+ * shortcut straight back across it (`controllerPathClear` asks obstacles only, and a waterfall is not one). Same
+ * two-leg geometry as `controllerPathClearBy` (45 degrees for min(|dx|,|dy|), then axis-aligned), same sample step.
+ * A leg is carried when it samples an armed waterfall point and it is:
+ *   · rising without the Feather (the climb `climbsArmedWaterfall` refuses on the lattice), or
+ *   · flat or down-diagonal (the push beats the held axis: W0's table) with an open drop under the point.
+ * A rise with the Feather and a straight descent are never carried. ⚠ Separate from SP's point memo: this asks
+ * direction, which no point query can, and leaves the memo's asks and their order untouched.
+ */
+function waterfallCarriesLeg(level, a, b, allowTeleporter, opts, push) {
+    const feather = (opts.inventory ?? EMPTY_INVENTORY).hasFeather === true;
+    const pitch = opts.lattice ?? DEFAULT_LATTICE;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const diagonal = Math.min(Math.abs(dx), Math.abs(dy));
+    const corner = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal };
+    for (const [from, to] of [[a, corner], [corner, b]]) {
+        const ldx = to.x - from.x;
+        const ldy = to.y - from.y;
+        if (ldx === 0 && ldy === 0) continue;
+        if (ldy < 0 && feather) continue;
+        if (ldy > 0 && ldx === 0) continue;
+        const dist = Math.hypot(ldx, ldy);
+        const steps = Math.max(1, Math.ceil(dist / SEGMENT_SAMPLE_STEP));
+        for (let i = 0; i <= steps; i++) {
+            const f = i / steps;
+            const x = from.x + ldx * f;
+            const y = from.y + ldy * f;
+            if (!push.armed.has(`${Math.floor(x / TILE_SIZE)},${Math.floor(y / TILE_SIZE)}`)) continue;
+            if (ldy < 0) return true;
+            if (plannerObstacleAt(level, x, y + pitch, allowTeleporter, opts) === null) return true;
+        }
+    }
+    return false;
+}
+
+/**
  * ⛓⛓⛓ **THE SWIMMER'S PRICE** (seedling swim T2, D1) — the step cost of a
  * lattice node whose tile is ARMED WATER that the inventory makes walkable
  * (`canSwim`). Every other node costs 1, exactly as before.
@@ -918,6 +1051,8 @@ export function planTilePath(level, from, to, allowTeleporter = null, opts = {})
     const stepCost = (tx, ty) => (swim.size > 0
         && swim.has(`${Math.floor(tx / cellsPerTile)},${Math.floor(ty / cellsPerTile)}`)
         ? WATER_STEP_COST : 1);
+    // ⛓ fidelity WATERFALL D1 — the push's price on a flat step (see `waterfallPushModel`; null with the key off).
+    const push = waterfallPushModel(level, allowTeleporter, opts);
 
     const gScore = new Map([[key(start.tx, start.ty), 0]]);
     const cameFrom = new Map();
@@ -974,7 +1109,8 @@ export function planTilePath(level, from, to, allowTeleporter = null, opts = {})
                 climbsRefused += 1;
                 continue;
             }
-            const g = cur.g + stepCost(nx, ny);
+            const g = cur.g + stepCost(nx, ny)
+                + (push === null ? 0 : waterfallStepSurcharge(push, cur, { tx: nx, ty: ny }));
             if (gScore.has(nk) && gScore.get(nk) <= g) continue;
             gScore.set(nk, g);
             cameFrom.set(nk, { tx: cur.tx, ty: cur.ty });
@@ -1148,21 +1284,32 @@ function stringPullBlockedAt(level, allowTeleporter, opts) {
  * `fast` picks the query (`STRING_PULL_FAST`); `beat` emits the HB heartbeat.
  */
 function stringPull(level, points, allowTeleporter, opts, fast, beat) {
-    const clear = fast
+    const clearPath = fast
         ? ((blockedAt) => (a, b) => controllerPathClearBy(blockedAt, a, b))(
             stringPullBlockedAt(level, allowTeleporter, opts))
         : (a, b) => controllerPathClear(level, a, b, allowTeleporter, opts);
+    // ⛓ fidelity WATERFALL D1 — asked AFTER the obstacle test, so SP's memo sees the same asks in the same order.
+    const push = waterfallPushModel(level, allowTeleporter, opts);
+    const clear = push === null ? clearPath
+        : (a, b) => clearPath(a, b) && !waterfallCarriesLeg(level, a, b, allowTeleporter, opts, push);
+    // ⛓ fidelity WATERFALL D1 — a point on an armed waterfall over an open drop is no STOP: the walk cannot stand
+    // there (W0: the drive to (108,36) on L100 stalls at (107.6,39.4)). Never a candidate but the target itself, and
+    // the fallback steps past it to the first point that is one.
+    const noStop = push === null ? null
+        : (i) => i < points.length - 1 && waterfallNoStop(level, points[i], allowTeleporter, opts, push);
     const kept = [];
     let anchor = 0;
     while (anchor < points.length - 1) {
         let next = anchor + 1;
         for (let j = points.length - 1; j > anchor; j--) {
+            if (noStop !== null && noStop(j)) continue;
             if (beat) { if (activeProgress !== null) progressHeartbeat('plan-pull'); } // ⛓ HB: emit-only, once a string-pull ask
             if (clear(points[anchor], points[j])) {
                 next = j;
                 break;
             }
         }
+        if (noStop !== null && next === anchor + 1) while (noStop(next)) next += 1;
         kept.push(points[next]);
         anchor = next;
     }
@@ -2086,7 +2233,7 @@ function runDwell(run, perTick, dwell, what) {
                 // SWING or DASH. Read before `advance`, which is where the
                 // preview reads its own threaded copy from — `slashTimerTick`
                 // runs at the TOP of the tick, above the press.
-                { slash: run.progress('slashInfo') }).held
+                strikeDecideOpts(run)).held
             : NO_HELD;
         perTick.push(held);
         const { transition } = run.advance(held);
@@ -4032,7 +4179,7 @@ function runShove(run, perTick, shove, what) {
          */
         const held = shove.strike && !run.state.fall
             ? shove.strike.decide(run.state, run.entities('strikeBodies'), run.ticksCompleted, NO_HELD,
-                { slash: run.progress('slashInfo') }).held
+                strikeDecideOpts(run)).held
             : NO_HELD;
         perTick.push(held);
         const { transition } = run.advance(held);
@@ -4228,7 +4375,8 @@ export function runFire(run, perTick, fire, what) {
          * deleted the refusal for it silently, on the strength of a stepper
          * that has nothing to do with the question.
          */
-        const unmodelled = enemiesUnseenByBlockSweep(enemies);
+        // ⛓ fidelity CORPSEBUMP D1 (`blockSweepBodies`, OFF → null): the bodies the block's sweep consults by id.
+        const unmodelled = enemiesUnseenByBlockSweep(enemies, { seenIds: run.blockSweepBodyIds?.('block') ?? null });
         if (unmodelled.length > 0 && !fire.enemyRoom) {
             fail(`${what}: level ${run.level} holds ${enemies.length} live `
                 + `enem${enemies.length === 1 ? 'y' : 'ies'}, of which `
@@ -4392,8 +4540,16 @@ export function runFire(run, perTick, fire, what) {
                 + '`fire.enemyRoom: "<what the GAME said>"`. An absent census is not an '
                 + 'empty one.');
         }
-        const others = (run.world.combat?.enemies ?? []).filter(
+        const othersAll = (run.world.combat?.enemies ?? []).filter(
             (e) => !e.removed && !live.some((m) => m.id === `${e.tag}@${e.x},${e.y}`));
+        /**
+         * ⛓ fidelity CORPSEBUMP D1 (`blockSweepBodies` ON): the refusal narrows to the bodies the corpse's slide does
+         * NOT consult — `stepIceTurretsNow`'s `blockedAt` stops on the spinners and the chasers it reads (a puncher
+         * near the slide refuses by name there). OFF: every other live body, as before.
+         */
+        const corpseSees = run.blockSweepBodyIds?.('corpse') ?? null;
+        const others = corpseSees === null ? othersAll : othersAll.filter((e) => (e.as3 ?? e.tag) !== 'Spinner'
+            && !corpseSees.has(`${e.tag}@${e.x},${e.y}`));
         if (others.length > 0 && !fire.enemyRoom) {
             fail(`${what}: level ${run.level} holds ${others.length} other enemy/enemies `
                 + `[${[...new Set(others.map((e) => e.tag))].join(', ')}] and a CORPSE `
@@ -5163,6 +5319,8 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         }
     }
     // ── the wait: the open, then the collection, then the fade ────────
+    // ⛓ W58 AP-CHEST: a `world.chests` row with `apChest: true` (`Pickups/APChest`) — the wait ends at the OPEN.
+    const apChest = target.apChest === true;
     const from = perTick.length;
     let openedAt = null;
     let collectedAt = null;
@@ -5179,8 +5337,10 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         // waypoint crosses it. The ledger carries the tick it really
         // happened on, which is the only honest number here.
         if (openedAt === null && run.entities('openChests').has(target.id)) {
-            openedAt = run.ledger('chestOpens').find((c) => c.id === target.id)?.t ?? i;
+            openedAt = (apChest ? apChestTakeRow(run, target)
+                : run.ledger('chestOpens').find((c) => c.id === target.id))?.t ?? i;
         }
+        if (apChest && openedAt !== null) break;
         if (openedAt !== null && collectedAt === null
             && run.ledger('sealCollections').length > 0
             && run.ledger('sealCollections')[run.ledger('sealCollections').length - 1].from === target.id) {
@@ -5201,6 +5361,7 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
             + 'the cover above it is still shut. The stance is not the prerequisite; '
             + 'the cover is.');
     }
+    if (apChest) return apChestOpened(run, perTick, target, chestsBefore, { from, openedAt, band, what });
     if (collectedAt === null) {
         fail(`${what}: ${target.id} opened at tick ${openedAt} but its SealPiece was `
             + `never collected in ${maxTicks} ticks. \`Chest.open()\` spawns one `
@@ -5210,8 +5371,10 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
             + 'impossible.');
     }
     // ── ⛓ THE EFFECT, AS AN EXACT SET ────────────────────────────────
-    const opened = [...run.entities('openChests')];
-    if (opened.length !== 1 || opened[0] !== target.id) {
+    // ⛓ hammer CHEST-INCIDENTAL (`CHEST_LEG_DELTA`, ON since 2026-11-06): ON, the set is the LEG's delta — the chests open now
+    // minus those open before its approach (`chestsBefore`), which an earlier leg of this visit opened by name.
+    const { opened, openBefore, exact } = chestLegOpened(run.entities('openChests'), chestsBefore, target.id);
+    if (!exact) {
         fail(`${what}: the leg opened [${opened.join(' ')}] and named only ${target.id}. `
             + 'A chest the leg did not name is a wall somewhere else that the plan '
             + 'still believes is standing.');
@@ -5241,6 +5404,64 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         ticks: perTick.length - from,
         deadFrames: run.ledger('sealCollections')[run.ledger('sealCollections').length - 1].deadFrames,
         band: [...band],
+        /** ⛓ CHEST_LEG_DELTA ON only, and only when non-empty: the chests the exact set excluded. */
+        ...(openBefore.length > 0 ? { openBefore } : {}),
+    };
+}
+
+/** ⛓ W58 AP-CHEST — the `earnedClears` row an AP chest's open banked (`by` = its `apItemId`), or undefined. */
+function apChestTakeRow(run, target) {
+    return run.ledger('earnedClears').find((c) => c.by === target.apItemId && c.level === run.level
+        && c.tag === target.persistTag);
+}
+
+/**
+ * ⛓ W58 AP-CHEST — **THE `chest` VERB'S FINISH FOR A `Pickups/APChest`.**
+ *
+ * `APChest.open()` (`APChest.as:82-94`) is `Chest.open()`'s latch, `type = ""` and `setPersistence(tag, false)` —
+ * the AP check report — and NOTHING ELSE: no SealPiece, no seal slot. So the leg's collect IS the open, and the
+ * vanilla wait for a `sealCollections` row would wait for a piece the game never spawns (W58's refusal: *"opened
+ * at tick 1 but its SealPiece was never collected in 400 ticks"*). The 60-tick fade that follows is alpha only:
+ * measured in the model, the cell is passable and `openChests` holds the id from the open tick through the fade and
+ * after it, with the same static volumes, so there is nothing to stand through (the vanilla stand exists for the
+ * SealPiece in flight).
+ *
+ * ⛓ THE EFFECT, AS AN EXACT SET — the vanilla verb's three, with the AP take in place of the `chestOpens` row:
+ * the leg opened exactly this chest, `earnedClears` holds its take (`by` its `apItemId`, its tag), `chestOpens`
+ * holds NO row for it (that ledger is the seal slots), and the cell under it is clear.
+ */
+function apChestOpened(run, perTick, target, chestsBefore, { from, openedAt, band, what }) {
+    const { opened, openBefore, exact } = chestLegOpened(run.entities('openChests'), chestsBefore, target.id);
+    if (!exact) {
+        fail(`${what}: the leg opened [${opened.join(' ')}] and named only ${target.id}. `
+            + 'A chest the leg did not name is a wall somewhere else that the plan '
+            + 'still believes is standing.');
+    }
+    const take = apChestTakeRow(run, target);
+    if (!take) {
+        fail(`${what}: ${target.id} (an AP chest, ${target.apItemId}) opened but \`earnedClears\` holds no take `
+            + `by it for {${run.level},${target.persistTag}} — \`APChest.open()\`'s \`setPersistence(tag, false)\` `
+            + 'IS the AP check, so the two halves disagree about whether the open reported it.');
+    }
+    if (run.ledger('chestOpens').some((c) => c.id === target.id)) {
+        fail(`${what}: ${target.id} is an AP chest and the run's chestOpens ledger names it — that ledger is the `
+            + 'seal slots, and `APChest.open()` grants none.');
+    }
+    const joinAfter = plannerObstacleAt(run.world, target.x + 8, target.y + 8, null, liveGeometryOpts(run));
+    if (joinAfter !== null) {
+        fail(`${what}: ${target.id} reports open and its cell is STILL BLOCKED by ${joinAfter.kind}. `
+            + '`type = ""` is the passage, so something else shares the cell.');
+    }
+    return {
+        chest: { id: target.id, x: target.x, y: target.y, persistTag: target.persistTag },
+        at: { x: run.state.x, y: run.state.y },
+        /** The run tick `open()` fired on — often DURING the approach. */
+        openedAt,
+        /** The AP take the open is: no SealPiece, so no `collectedAt` and no `deadFrames`. */
+        apTake: { by: take.by, level: take.level, tag: take.tag, t: take.t },
+        ticks: perTick.length - from,
+        band: [...band],
+        ...(openBefore.length > 0 ? { openBefore } : {}),
     };
 }
 
@@ -5462,7 +5683,7 @@ export function driveStepHeld(run, target, tolerance, { strike = null, axisAlign
         held = strike.decide(run.state, run.entities('strikeBodies'), run.ticksCompleted, held,
             // ⛓ R9 SLICE 12c — see `runDwell`'s own call: ONE policy, one
             // question, and now one model of what the press will do.
-            { slash: run.progress('slashInfo') }).held;
+            strikeDecideOpts(run)).held;
     }
     // ⛓ SEEDLING SWIM U2, D1 — see `holdOneAxis`; `previewWalk` applies the
     // same filter at the same point, so the preview and the drive still agree.
@@ -5514,10 +5735,24 @@ function drive(run, target, perTick, {
     axisAligned = false,
     // ⛓ fidelity SMALLGAPS D2: another waypoint follows this one on the walk (`waypointReached`); false = `hasArrived`.
     intermediate = false,
+    // ⛓ fidelity CEREMONY126 D2 (`ceremonyWalkHandoff`; the caller asks): `{x, y}` of the goal's own pickup — the walk
+    // may enter its volume and ends when a pickup ceremony is up. null: today's walk.
+    endOnCeremony = null,
 }) {
     let ticks = 0;
     const touched = [];
     for (;;) {
+        /**
+         * ⛓ fidelity CEREMONY126 D2 — **A CEREMONY THAT STARTS ON THE WALK ENDS IT.** The player is frozen
+         * (`Game.freezeObjects`: `Mobile.mobileUpdate` skips input and the move) until the dialogue is paged by X
+         * releases, which a walk never sends — so the walk would hold its keys at a frozen player for its whole
+         * budget. Returned like an arrival; the caller (the collect goal's verb) pages the ceremony. And the goal's OWN
+         * pickup's avoid volume is not a refusal on this walk (below): touching it is what the goal is for.
+         */
+        if (endOnCeremony !== null && run.progress('inCeremony')) {
+            if (touched.length > 0) grazes.push(...touched);
+            return null;
+        }
         if (until === 'arrival' && waypointReached(run.state, target, tolerance, intermediate)) {
             // ⚠ A GRAZE THAT STILL ARRIVES IS NOT A RE-PLAN, and that is the
             // whole of the distinction. See the `grazes` docblock.
@@ -5625,7 +5860,10 @@ function drive(run, target, perTick, {
                     + 'volume, so this check is the only place it can be caught.');
             }
             const v = run.world.avoidVolumesAt(box, { x: s.x, y: s.y }, { keys: run.progress('keys') })
-                .find((h) => !contacts.has(contactKey(h)));
+                .find((h) => !contacts.has(contactKey(h))
+                    // ⛓ fidelity CEREMONY126 D2: the collect goal's own pickup is walked INTO, not around.
+                    && !(endOnCeremony !== null && h.kind === 'pickup'
+                        && h.blocker?.x === endOnCeremony.x && h.blocker?.y === endOnCeremony.y));
             if (v) {
                 fail(`${what}: the route entered a ${v.kind} — ${v.blocker.tag} at `
                     + `(${v.blocker.x},${v.blocker.y}) in level ${run.level} — at `

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    chainBound, deriveLegs, eventCrossingsOnPath, eventPrerequisites, eventsBrokenOnPath, gameStateEventsOf, keyItemsOf, makeRuleHolds,
+    chainBound, countedPoolOf, deriveLegs, eventCrossingsOnPath, eventPrerequisites, eventsBrokenOnPath, gameStateEventsOf, keyItemsOf, makeRuleHolds,
     pickupsThrough, regionPath, ROUTE_MODES, routeOnlyRows, stagedPersistence,
 } from './surveyRoute.js';
 
@@ -212,6 +212,101 @@ describe('route-only — the progression pickups, derived, and walked', () => {
     });
 });
 
+/**
+ * ⛓ tile-survey-gap — the route-only walk at seed 1 stood at L67 r3c2 with the L43 Wand next, whose LOCATION rule is
+ * `Totem Shard ×5`; route-only had skipped every shard row (a counted pool is not a key), so the route threw "NO path"
+ * beside an open door. The toy: S ─► A (the Wand needs Shard ×2) ; S ─► Z (Seal ×2 ∧ Wand; no rule names the Victory's
+ * own item). Shards at P and Q, two Seals at R, a Lamp nobody asks for at S: two counted pools, two keys.
+ */
+describe('counted pools — taken goal-first when a kept row needs them', () => {
+    const hasN = (item, count) => ({ rule: 'Has', args: { item_name: item, count } });
+    const RULES = doc({
+        Menu: { exits: [{ name: 'go', connected_region: 'S', access_rule: TRUE }] },
+        S: {
+            exits: ['A', 'P', 'Q', 'R'].map((r) => ({ name: `s-${r}`, connected_region: r, access_rule: TRUE }))
+                .concat([{ name: 's-z', connected_region: 'Z', access_rule: { rule: 'And', children: [hasN('Seal', 2), has('Wand')] } }]),
+            locations: [{ name: 'Sword spot' }, { name: 'Lamp spot' }],
+        },
+        A: { exits: [{ name: 'a-s', connected_region: 'S', access_rule: TRUE }],
+            locations: [{ name: 'Wand spot', access_rule: { rule: 'And', children: [hasN('Shard', 2), has('Sword')] } }] },
+        P: { exits: [{ name: 'p-s', connected_region: 'S', access_rule: TRUE }], locations: [{ name: 'Shard 1' }] },
+        Q: { exits: [{ name: 'q-s', connected_region: 'S', access_rule: TRUE }], locations: [{ name: 'Shard 2' }] },
+        R: { exits: [{ name: 'r-s', connected_region: 'S', access_rule: TRUE }], locations: [{ name: 'Seal spot' }, { name: 'Seal spot 2' }] },
+        Z: { exits: [], locations: [{ name: 'Victory spot' }] },
+    });
+    const regions = RULES.regions[1];
+    const ORDER = [
+        { sphere: '0.1', location: 'Sword spot', item: 'Sword' },
+        { sphere: '0.2', location: 'Seal spot', item: 'Seal' },
+        { sphere: '0.3', location: 'Lamp spot', item: 'Lamp' },
+        { sphere: '0.4', location: 'Shard 1', item: 'Shard' },
+        { sphere: '0.5', location: 'Seal spot 2', item: 'Seal' },
+        { sphere: '0.10', location: 'Shard 2', item: 'Shard' },
+        { sphere: '1.1', location: 'Wand spot', item: 'Wand' },
+        { sphere: '2.1', location: 'Victory spot', item: 'Victory' },
+    ];
+    const keys = keyItemsOf(RULES);
+    const derive = ({ through = 'end', counted = true, permute = (x) => x } = {}) => {
+        const kept = routeOnlyRows(pickupsThrough(ORDER, through), keys, through).rows;
+        return deriveLegs({ regions, ruleHolds: makeRuleHolds(RULES), start: 'S', pickups: kept, spare: [],
+            walk: true, counted: counted ? permute(countedPoolOf(ORDER, kept, [], regions)) : null });
+    };
+
+    it('the pool is the skipped rows some rule names, in AP order; the Lamp (no rule names it) is never in it', () => {
+        expect([...keys].sort()).toEqual(['Sword', 'Wand']);
+        const kept = routeOnlyRows(ORDER, keys, 'end').rows;
+        expect(countedPoolOf([...ORDER].reverse(), kept, [], regions).map((r) => r.sphere)).toEqual(['0.2', '0.4', '0.5', '0.10']);
+    });
+
+    it('`end` keeps the LAST row (the victory) like any other bound keeps its own', () => {
+        expect(routeOnlyRows(ORDER, keys, 'end').rows.map((r) => r.sphere)).toEqual(['0.1', '1.1', '2.1']);
+        expect(routeOnlyRows(ORDER, keys, '1.1').rows.map((r) => r.sphere)).toEqual(['0.1', '1.1']);
+    });
+
+    it('RED on main: without the pool the walk throws — and says the LOCATION rule failed, not "NO path"', () => {
+        const run = () => derive({ through: '1.1', counted: false });
+        expect(run).toThrow(/AP's own rules reach A from S, but row 1\.1 'Wand spot' has a location rule that does not hold/);
+        expect(run).not.toThrow(/NO path/);
+    });
+
+    it('a real no-path still says NO path (neither reason hides the other)', () => {
+        const shut = doc({ ...RULES.regions[1],
+            S: { ...regions.S, exits: regions.S.exits.filter((e) => e.connected_region !== 'A') } });
+        const kept = routeOnlyRows(pickupsThrough(ORDER, '1.1'), keyItemsOf(shut), '1.1').rows;
+        expect(() => deriveLegs({ regions: shut.regions[1], ruleHolds: makeRuleHolds(shut), start: 'S', pickups: kept,
+            spare: [], walk: true, counted: countedPoolOf(ORDER, kept, [], shut.regions[1]) }))
+            .toThrow(/AP's own rules give NO path from S to A/);
+    });
+
+    it('a stuck walk takes the pool that unsticks it, row by row in AP order, marked pooledFor; the Seal pool is never walked for the Wand', () => {
+        const { legs } = derive({ through: '1.1' });
+        expect(legs.map((l) => [l.sphere, l.pooledFor ?? null])).toEqual([
+            ['0.1', null], ['0.4', '1.1'], ['0.10', '1.1'], ['1.1', null]]);
+        expect(legs.every((l) => !l.outOfOrder && !l.pulledForward)).toBe(true);
+    });
+
+    it('at `end` the Seal pool is walked for the victory — only once the Wand is taken, and only as far as it needs', () => {
+        const { legs } = derive();
+        expect(legs.map((l) => [l.sphere, l.pooledFor ?? null])).toEqual([
+            ['0.1', null], ['0.4', '1.1'], ['0.10', '1.1'], ['1.1', null], ['0.2', '2.1'], ['0.5', '2.1'], ['2.1', null]]);
+    });
+
+    it('the same pool permuted gives the same legs (AP order is the tiebreak, never list position)', () => {
+        const base = JSON.stringify(derive().legs);
+        const rotate = (k) => (x) => [...x.slice(k), ...x.slice(0, k)];
+        for (const permute of [(x) => x.slice().reverse(), rotate(1), rotate(2), rotate(3), (x) => [x[1], x[3], x[0], x[2]]]) {
+            expect(permute(countedPoolOf(ORDER, routeOnlyRows(ORDER, keys, 'end').rows, [], regions))).toHaveLength(4);
+            expect(JSON.stringify(derive({ permute }).legs)).toBe(base);
+        }
+    });
+
+    it('an unstuck walk takes no pooled row', () => {
+        const { legs } = derive({ through: '0.1' });
+        expect(legs.map((l) => l.sphere)).toEqual(['0.1']);
+        expect(legs.some((l) => l.pooledFor)).toBe(false);
+    });
+});
+
 describe('chainBound — the frontier\'s bound is read off the chain\'s terminal segment', () => {
     const ORDER = [
         { sphere: '0.1', location: 'Level 010 - Sword', item: 'Progressive Sword', level: 10 },
@@ -361,6 +456,114 @@ describe('obstacle events in the leg walk', () => {
             events: gameStateEventsOf(sealed.regions[1]), target: 'Pocket',
         });
         expect(noWayBack).toBeNull(); // the open side is behind the landing too: refused, never walked through
+    });
+
+    // ⛓ session tile-lay-l40-latches: an event NO AP rule names (L40's in-room presses gate nothing) is never a
+    // prerequisite. Offered first to the greedy closure, it walked it into a dead end and the leg was given up (the CI survey
+    // at 40a6f357c8: L64's Ghostspear lost its L58 Yeti leg and the Wand was pulled forward, 239 → 230 steps).
+    it('an event no rule names is never a prerequisite, so it cannot walk the closure into a dead end', () => {
+        const ev = (name, id) => ({ name, event_kind: 'game_state', event_id: id, access_rule: TRUE, item: { name } });
+        const R = {
+            Dead: { exits: [], locations: [ev('Unnamed press', 'flag:L9:1')] },
+            Start: {
+                exits: [{ name: 'to-dead', connected_region: 'Dead', access_rule: TRUE },
+                    { name: 'to-gate', connected_region: 'Gate', access_rule: has('Opened') }],
+                locations: [ev('Opened', 'flag:L9:2')],
+            },
+            Gate: { exits: [], locations: [{ name: 'Prize' }] },
+        };
+        const rules = doc(R);
+        const events = gameStateEventsOf(R);
+        expect(events.map((e) => e.item)).toEqual(['Unnamed press', 'Opened']); // the unnamed one is offered FIRST
+        const pre = eventPrerequisites({ regions: R, ruleHolds: makeRuleHolds(rules), here: 'Start', items: {}, events, target: 'Gate' });
+        expect(pre.map((e) => e.item)).toEqual(['Opened']);
+    });
+
+    // ⛓ session tile-survey-closure — THE CLOSURE'S ANSWER IS INDEPENDENT OF THE ORDER OF `events`. The fewest events
+    // that open the way, the lexicographically smallest eventId sequence among them; list position is never read.
+    const gsEv = (name, id, rule = TRUE) => ({ name, event_kind: 'game_state', event_id: id, access_rule: rule, item: { name } });
+    const permutations = (xs) => (xs.length <= 1 ? [xs]
+        : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
+    // The L20 shape (row 6.2 on main: L15 → L20 → … → L39). Start ─► Side, whose lock (B) is behind its own press (A)
+    // and whose way back to Start needs B; the Gate needs G, broken at Start itself. Greedy in list order walks into
+    // Side first and breaks A then B to get out again, and the one-at-a-time prune can drop neither (from Side's
+    // position each is needed): a POSITION TRAP. The answer is G alone.
+    const trap = () => {
+        const R = {
+            Start: {
+                exits: [{ name: 'to-side', connected_region: 'Side', access_rule: TRUE },
+                    { name: 'to-gate', connected_region: 'Gate', access_rule: has('G') }],
+                locations: [gsEv('G', 'flag:L30:0')],
+            },
+            Side: {
+                exits: [{ name: 'side-start', connected_region: 'Start', access_rule: has('B') }],
+                locations: [gsEv('A', 'flag:L20:0'), gsEv('B', 'flag:L20:4', has('A'))],
+            },
+            Gate: { exits: [], locations: [{ name: 'Prize' }] },
+        };
+        return { R, holds: makeRuleHolds(doc(R)), events: gameStateEventsOf(R) };
+    };
+
+    it('position trap: the side room\'s two presses are never broken eagerly — the answer is the one event the Gate needs', () => {
+        const { R, holds, events } = trap();
+        expect(events.map((e) => e.item)).toEqual(['G', 'A', 'B']);
+        const sideFirst = [events[1], events[2], events[0]];  // the order that walks the greedy into Side
+        const pre = eventPrerequisites({ regions: R, ruleHolds: holds, here: 'Start', items: {}, events: sideFirst, target: 'Gate' });
+        expect(pre.map((e) => e.eventId)).toEqual(['flag:L30:0']);
+    });
+
+    it('the same input with `events` permuted gives the same answer, every permutation', () => {
+        const { R, holds, events } = trap();
+        const answers = new Set(permutations(events).map((evs) => JSON.stringify(eventPrerequisites({
+            regions: R, ruleHolds: holds, here: 'Start', items: {}, events: evs, target: 'Gate',
+        })?.map((e) => e.eventId) ?? null)));
+        expect([...answers]).toEqual([JSON.stringify(['flag:L30:0'])]);
+    });
+
+    it('a tie between equal-size sets is broken by eventId (numeric), never by list position', () => {
+        // two independent ways through the Gate, one event each: the smaller id wins (L9 < L10, numerically)
+        const R = {
+            Start: {
+                exits: [{ name: 'gate-a', connected_region: 'Gate', access_rule: has('P10') },
+                    { name: 'gate-b', connected_region: 'Gate', access_rule: has('P9') }],
+                locations: [gsEv('P10', 'flag:L10:0'), gsEv('P9', 'flag:L9:0')],
+            },
+            Gate: { exits: [] },
+        };
+        const holds = makeRuleHolds(doc(R));
+        for (const evs of permutations(gameStateEventsOf(R))) {
+            expect(eventPrerequisites({ regions: R, ruleHolds: holds, here: 'Start', items: {}, events: evs, target: 'Gate' })
+                .map((e) => e.eventId)).toEqual(['flag:L9:0']);
+        }
+    });
+
+    it('the L40 derailment is survived WITHOUT the namedItemsOf filter: a named dead-end event offered first is not taken', () => {
+        // the Dead room's press IS named (by an exit nowhere near the target), so the filter keeps it: the closure itself
+        // must not walk into the dead end
+        const R = {
+            Dead: { exits: [], locations: [gsEv('Press', 'flag:L40:1')] },
+            Start: {
+                exits: [{ name: 'to-dead', connected_region: 'Dead', access_rule: TRUE },
+                    { name: 'to-gate', connected_region: 'Gate', access_rule: has('Opened') }],
+                locations: [gsEv('Opened', 'flag:L64:2')],
+            },
+            Gate: { exits: [{ name: 'gate-far', connected_region: 'Far', access_rule: has('Press') }], locations: [{ name: 'Prize' }] },
+            Far: { exits: [] },
+        };
+        const events = gameStateEventsOf(R);
+        expect(events.map((e) => e.item)).toEqual(['Press', 'Opened']); // the dead-end one is offered FIRST
+        const pre = eventPrerequisites({ regions: R, ruleHolds: makeRuleHolds(doc(R)), here: 'Start', items: {}, events, target: 'Gate' });
+        expect(pre.map((e) => e.item)).toEqual(['Opened']);
+    });
+
+    it('a search past its node budget THROWS by name — never a guess', () => {
+        const { R, holds, events } = trap();
+        // from inside Side the way out needs B, and B needs A: a two-event answer (iterative deepening visits 3 nodes)
+        const ask = (nodeBudget) => eventPrerequisites({
+            regions: R, ruleHolds: holds, here: 'Side', items: {}, events, target: 'Start', ...(nodeBudget ? { nodeBudget } : {}),
+        });
+        expect(ask().map((e) => e.eventId)).toEqual(['flag:L20:0', 'flag:L20:4']);
+        expect(() => ask(2)).toThrow(/eventPrerequisites: .*node budget of 2/);
     });
 
     it('deriveLegs credits the crossing and never walks the gated landing without its event', () => {

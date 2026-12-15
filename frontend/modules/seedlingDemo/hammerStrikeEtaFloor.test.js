@@ -1,13 +1,13 @@
 /**
  * seedlingDemo/hammerStrikeEtaFloor.test — ⛓⛓⛓ SEEDLING HAMMER-PHASE SF: AN ADMISSIBLE STRIKE FLOOR PLUS THE MEASURED
- * ETA (`STRIKE_ETA_FLOOR`, `solverBot.js`, OFF).
+ * ETA (`STRIKE_ETA_FLOOR`, `solverBot.js`, ON since hammer-phase SFF — the user's flip, 2026-10-23).
  *
  * SC measured `minTicksBetween` (`ceil(cheb / WALK_SPEED)`) inadmissible — an axis runs at up to 2·`moveSpeed` and the
  * arrival tolerance shortens a walk — and measured that an admissible floor ALONE refuses where the base finds a
  * strike (the forty fill with admissible pairs whose real walk is too slow). ON is the floor plus the measured ETA:
  * the bounded pass previews a cell at its first opportunity and skips the pairs its walk cannot make, the budget
  * counted in distinct cells previewed. The rows:
- *   · the switch ships OFF, and its wrapper restores it (also on a throw);
+ *   · the switch ships ON (SFF; `SEEDLING_STRIKE_ETA_FLOOR=0` opts out), and its wrapper restores it (also on a throw);
  *   · the floor's edges: the 1.6 cap, the tolerance, a knocked-back `v0`, ice (a tile, the sticky flag) and a
  *     waterfall — each one a mutant's row (`WALK_SPEED` for 1.6, the tolerance dropped, `v0` ignored);
  *   · two derivations on committed walks: one where ON presses EARLIER at a cell OFF's floor skipped at that tick,
@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     STRIKE_ETA_FLOOR, STRIKE_ETA_FLOOR_DEFAULT, STRIKE_PREVIEW_CAP, deriveStrike, solveSegment, strikeEtaFloorOf,
-    withStrikeEtaFloor,
+    withChooserPair, withStrikeEtaFloor,
 } from './solverBot.js';
 import { SPINNER } from './spinner.js';
 import { PROFILE } from './seedlingProfile.js';
@@ -31,6 +31,10 @@ import { createRunForStaging, createTapeStepper, solveStaging, stagingFromTape }
 import { parseTape } from './tapeFormat.js';
 import { atlasLevelSource } from './levelSource.js';
 import { withPressKillRebootGuard, withPressKillShakeGuard } from './pressKillGuards.js';
+// ⛓ hammer-phase PKC / OPP: the witness is the kill across the bob's death, so `PRESS_KILL_CHASERS` and
+// `OPPORTUNISTIC_STRIKE` are pinned OFF (both ship OFF)
+import { withOpportunisticStrike, withPressKillChasers } from './pressKillCost.js';
+import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
 
 /** A hand-built run: the floor reads `run.state` (position, velocity, the sticky hazard flags) and `run.world`. */
 const stub = ({ x = 0, y = 0, vx = 0, vy = 0, onIce = false, tiles = [] } = {}) => ({
@@ -40,9 +44,9 @@ const stub = ({ x = 0, y = 0, vx = 0, vy = 0, onIce = false, tiles = [] } = {}) 
 const floorTo = (run, x, y) => strikeEtaFloorOf(run)({ x, y });
 
 describe('STRIKE_ETA_FLOOR — the switch', () => {
-    it.skipIf(globalThis.process?.env?.SEEDLING_STRIKE_ETA_FLOOR !== undefined)('ships OFF', () => {
-        expect(STRIKE_ETA_FLOOR_DEFAULT).toBe(false);
-        expect(STRIKE_ETA_FLOOR.enabled).toBe(false);
+    it.skipIf(globalThis.process?.env?.SEEDLING_STRIKE_ETA_FLOOR === '0')('ships ON (the user\'s flip, hammer-phase SFF, 2026-10-23)', () => {
+        expect(STRIKE_ETA_FLOOR_DEFAULT).toBe(true);
+        expect(STRIKE_ETA_FLOOR.enabled).toBe(true);
     });
 
     it('withStrikeEtaFloor sets and restores it, also on a throw', () => {
@@ -281,27 +285,29 @@ describe(`${WNAME} — the strike the admissible floor lets the scan see, on the
      * guard refuses the kill at that death, so the row that reproduces the witness pins the guards OFF, and a sibling
      * row pins the ON answer (the witness's own first 778 ticks, then the guard's refusal).
      */
-    const solveOn = (guards) => {
+    // ⛓ CPWIT flip: `CHOOSER_PAIR` pinned OFF (ON since its flip), as the other switches below are
+    const solveOn = (guards) => withChooserPair(false, () => solveOnUnpinned(guards));
+    const solveOnUnpinned = (guards) => {
         const staging = solveStaging(stagingFromTape(parseTape(readFileSync(join(HERE, 'fixtures',
             'hammer-p1-l40-south-boot.json'), 'utf8'))));
         staging.seam = { ...staging.seam, items: { ...staging.seam.items, hasSword: true, hasGhostSword: true } };
         const run = createRunForStaging(staging, atlasLevelSource());
-        return withPressKillShakeGuard(guards, () => withPressKillRebootGuard(guards, () => withStrikeEtaFloor(true, () => {
+        return withOpportunisticStrike(false, () => withPressKillChasers(false, () => withPressKillShakeGuard(guards, () => withPressKillRebootGuard(guards, () => withStrikeEtaFloor(true, () => {
             try {
                 return { perTick: solveSegment({ run, goals: [{ kind: 'collect-placement', placement: { x: 880, y: 816 } }],
                     name: WNAME, boot: staging.boot, dashMode: 'all' }).perTick, message: null };
             } catch (e) {
                 return { perTick: e.perTick ?? [], message: String(e?.message ?? e) };
             }
-        })));
+        })))));
     };
 
     it('⛓⛓⛓ ON: the solve\'s executed prefix IS the witness, key for key (the press-kill guards OFF: the witness is '
-        + 'the kill across the death)', () => {
+        + 'the kill across the death)', () => withL40Flip(false, () => {
         const { perTick } = solveOn(false);
         expect(perTick.length).toBe(1629);
         expect(perTick.map((k) => [...k].sort())).toEqual(w.keys.slice(0, 1629).map((k) => [...k].sort()));
-    }, 900_000);
+    }), 900_000);
 
     it('⛓⛓ ON, with the press-kill guards at their shipped ON: the kill is refused at the death (t778), and the '
         + 'executed prefix is the witness\'s first 778 ticks', () => {

@@ -16,7 +16,7 @@
  *     exits: Map<exit_id, {exit_id, door_id, side, exitName, targetRegion,
  *                          isBackExit, isTeleporter, kind: 'teleporter',
  *                          exit_tiles, entrance_tile, entrance_spawn}>,
- *     locations: [{id, item?, cell, tag, name?, access_rule?}],
+ *     locations: [{id, item?, cell, tag, name?, access_rule?, kind?}],   (kind: a door chest's, LAST)
  *     summary,
  *   }
  *
@@ -68,30 +68,37 @@
  * Headless-safe: no `node:` imports and no DOM.
  */
 
-import { generateSeedlingLevel, placementTagId, seedlingOracle } from './procgenSeedling.js';
+import {
+    GOAL_CHEST_CLASS, chestDoorLocationName, generateSeedlingLevel, placementTagId, seedlingOracle,
+} from './procgenSeedling.js';
 import { VERDICT, collectGoal } from './procgenOracle.js';
 import {
-    POST_FEATHER_PALETTE, POST_SHIELD_PALETTE, POST_SWIM_PALETTE, PRE_SWORD_PALETTE, POST_SWORD_PALETTE,
+    CALDERA_PALETTE, ENDGAME_PALETTE, FLOODED_RUINS_PALETTE, FROZEN_FORGE_PALETTE,
+    POST_DARK_SUIT_PALETTE, POST_FEATHER_PALETTE, POST_FIRE_PALETTE, POST_SHIELD_PALETTE,
+    POST_SPEAR_PALETTE, POST_SWIM_PALETTE, PRE_SWORD_PALETTE, POST_SWORD_PALETTE, parseTerrainList, withTerrains,
 } from './procgenPalette.js';
 import { pickDoorCells } from './levelSetExits.js';
 import { TILE_SIZE, buildLevelWorld, tagOf } from './levelWorld.js';
 import { ROOM_TILES_MAX, ROOM_TILES_MIN } from './procgenLevel.js';
+import { GEN_LOOK_NAMES, applyLook } from './procgenLook.js';
 import { coreLevelRecord } from './levelSetValidator.js';
 import { SIDES } from '../shared/procgen/spatialPrimitives.js';
 import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 import { parseSkeleton } from '../procgenCore/skeletonKinds.js';
 import {
-    REQUIRE_DIRECTIVE_REFUSALS, parseElementSpec, parseItemRequireList,
+    ELEMENT_LIST_SEP, REQUIRE_DIRECTIVE_REFUSALS, STRATEGY_REQUIRE_PREFIX, parseElementSpec, parseItemRequireList,
 } from '../procgenCore/elementSpec.js';
+import { KEY_GATE } from '../procgenCore/elements/keyGate.js';
 import { parseAreaSpec } from '../procgenCore/areaSpec.js';
+import { markAuthoredRule } from '../procgenCore/authoredRule.js';
 import { GEN_ROOM_LOCATION_CEILING, genRoomFloorCells } from './seedlingGenCapacity.js';
 import {
-    GEN_ROOM_BIOME_NAMES, GEN_ROOM_DEFAULTS, GEN_ROOM_REFUSALS, GEN_ROOM_TILE_SIZE, genDoorId,
+    BOSS_KEY_ITEM_NAMES, CHEST_GOAL_KIND, GEN_ROOM_BIOME_NAMES, GEN_ROOM_GOAL_CHEST, GEN_ROOM_DEFAULTS, GEN_ROOM_REFUSALS, GEN_ROOM_TILE_SIZE, genDoorId,
 } from './seedlingGenRoomPayload.js';
 
 export {
     GEN_ROOM_BIOME_NAMES, GEN_ROOM_DEFAULTS, GEN_ROOM_REFUSALS, GEN_ROOM_TILE_SIZE, genDoorId,
-    deserializeGenRoom, genRoomRefusal, genRoomApLocationNames,
+    deserializeGenRoom, genRoomRefusal, genRoomApLocationNames, goalContainerNoteOf,
 } from './seedlingGenRoomPayload.js';
 
 /** The rule every ungated exit / location compiles to. */
@@ -102,12 +109,175 @@ const cloneRule = (rule) => structuredClone(rule);
 /** The biomes a room can be built in — the palettes `watchGenerate.GENERATE_BIOMES` offers
  *  (S1 added `post-shield`, T4-swim `post-feather`; `GEN_ROOM_BIOME_NAMES` is the same list by name). */
 export const GEN_ROOM_BIOMES = Object.freeze({ 'pre-sword': PRE_SWORD_PALETTE, 'post-sword': POST_SWORD_PALETTE,
-    'post-shield': POST_SHIELD_PALETTE, 'post-swim': POST_SWIM_PALETTE, 'post-feather': POST_FEATHER_PALETTE });
+    'post-shield': POST_SHIELD_PALETTE, 'post-swim': POST_SWIM_PALETTE, 'post-feather': POST_FEATHER_PALETTE,
+    // ⛓ seedling-gen-biomes-1 (C2) — the census boots of D4, D7, D8 and the End.
+    'post-fire': POST_FIRE_PALETTE, 'post-spear': POST_SPEAR_PALETTE, 'post-dark-suit': POST_DARK_SUIT_PALETTE,
+    endgame: ENDGAME_PALETTE,
+    // ⛓ seedling-gen-new-biomes (C4) — the three new biomes (design §3.4).
+    caldera: CALDERA_PALETTE, 'frozen-forge': FROZEN_FORGE_PALETTE, 'flooded-ruins': FLOODED_RUINS_PALETTE });
 if (Object.keys(GEN_ROOM_BIOMES).join() !== GEN_ROOM_BIOME_NAMES.join()) {
     throw new Error('seedlingGenRoom: GEN_ROOM_BIOMES and GEN_ROOM_BIOME_NAMES disagree — one list, two spellings');
 }
 
 const cellKey = (c) => `${c.tx},${c.ty}`;
+
+/**
+ * ⛓⛓ seedling-gen-chestdoor-ap — **EACH DOOR CHEST IS AN AP LOCATION** (⚖ the user, 2026-10-30: chests as
+ * DOORS, and each door chest IS an Archipelago location — it always drops a seal piece). The draw's
+ * `summary.chestDoors` (`procgenSeedling.chestDoorLocationsOf`, ABSENT on a room without one) becomes one
+ * location row per chest, added AFTER the draw: the chest's own cell and its FIXED tag (the binding allocated
+ * it, and it is the game's check address — opening the chest clears it). Nothing re-rolls for a chest door:
+ * the element is opt-in and may not place, and a room without one has no row.
+ *
+ *   · `kind: 'chest-door'` marks the row everywhere it travels (the world, the payload, the set's table), so
+ *     the placers never SEAT it (its cell and tag are the chest's), location 0 stays the GOAL, and the set
+ *     assembler never replaces the chest with an `apitem` (`seedlingGeneratedSet.placeApItems`).
+ *   · its `item` is the engine's slot filler (`procgenPipelineEngine.LIBRARY_SLOT_FILLER_ITEM`, the same
+ *     string; this module imports no engine), so the compiled pool gains ONE item per door chest and items
+ *     == locations (`compileLocation` pools a location's item).
+ *   · the name is `chestDoorLocationName(<region>)`, vanilla's `Level NNN - Chest` shape; a second chest in
+ *     one room (no element places one today) would be `… - Chest 2`.
+ */
+export const CHEST_DOOR_KIND = 'chest-door';
+export const CHEST_DOOR_ITEM = 'Region Library Filler';
+/**
+ * ⛓⛓ seedling gen B1 — **A LOOT CHEST IS AN AP LOCATION THE SAME WAY** (⚖ the user 2026-11-01, *"(e)
+ * Loot/goal chests"*): the draw's `summary.lootChests` (`procgenSeedling.lootChestLocationsOf`) becomes one
+ * row per chest, `kind: 'chest-loot'`, the chest's own cell and FIXED tag, the same filler item (pool +1), never
+ * seated, never replaced by an `apitem`.
+ *
+ * ⛓ THE NAMES ARE UNIQUE PER ROOM BY ONE NUMBERING: every chest of a room is `<region> - Chest`, door chests
+ * first and loot chests after them, the second and later ones suffixed ` 2`, ` 3`, … (`chestRows`). A level
+ * holds one element, so today a room has at most ONE chest and every name is the plain vanilla shape; a room
+ * that held a door chest AND a loot chest would name them `… - Chest` and `… - Chest 2`. A door-chest room's
+ * rows are byte-identical to `chestDoorRows`'.
+ */
+export const CHEST_LOOT_KIND = 'chest-loot';
+/**
+ * ⛓⛓ strategy elements round 2 — **THE KEY GATE'S KEY SPOT IS AN AP LOCATION, AND THE KEY AN AP ITEM** (⚖ the
+ * user 2026-11-03: *"a randomized AP item whose vanilla placement is the key"*). The draw's `summary.bossKeys`
+ * (`procgenSeedling.bossKeyLocationsOf`) becomes one row per key: `kind: 'boss-key'`, the key's own cell and
+ * FIXED tag (never seated: the element chose the cell, the binding the tag), named the vanilla way
+ * (`Level 019 - Boss Key 0` → `<region> - Boss Key <t>`), holding the Seedling world's key ITEM for its type
+ * (`Red Key` for type 0; `BOSS_KEY_ITEMS` is `seedlingAtlasDerivation.ITEM_FOR_KEY`, pinned equal). So the
+ * compiled pool gains that item (+1 location, +1 item) and VANILLA PLACEMENT puts the key on its own spot.
+ *
+ * ⛔ UNLIKE A CHEST the assembler REPLACES the `bosskey` with an `apitem` like any location (⚖ no special
+ * grants: the key reaches the player only through that location's item). And the lock is a LOGIC rule: every
+ * location on the goal cell — behind the lock by the element's cut — requires the key item (`keyRuleOf`).
+ */
+export const BOSS_KEY_KIND = 'boss-key';
+/** The Seedling world's key items by `keyType` (`seedlingAtlasDerivation.ITEM_FOR_KEY`, pinned equal). */
+export const BOSS_KEY_ITEMS = BOSS_KEY_ITEM_NAMES;
+/** `<room> - Boss Key <t>`, vanilla's `Level 019 - Boss Key 0` shape. */
+export const bossKeyLocationName = (regionId, keyType) => `${regionId} - Boss Key ${keyType}`;
+/**
+ * ⛓⛓ goal-chest-pipeline — **THE GOAL CHEST IS THE ROOM'S LOCATION 0** (⚖ the user 2026-11-04, *"I agree with your
+ * recommendations"*: rule 1). A room whose `generation.goal` is `'chest'` and whose draw placed one (B3,
+ * `defaults.goalClass: 'chest'`) seats location 0 on the goal cell exactly as before — same id, item, name and rule,
+ * so the location COUNT and the pool are unchanged — and only the CONTAINER changes: the row is `kind:
+ * 'chest-goal'` at the CHEST's own tag, and the set assembler keeps the chest (`rewrite: false`), so opening it is
+ * the check. Unlike a door / loot chest it is SEATED, not fixed: it is the pipeline's own location, re-seated (and
+ * its kind re-derived from the new draw) on a re-roll. A draw that REFUSED the goal chest keeps the torch, and
+ * location 0 is an ordinary row (the report says why, `goalContainerNoteOf`).
+ */
+export { CHEST_GOAL_KIND };
+const isChestGoal = (l) => l?.kind === CHEST_GOAL_KIND;
+if (GEN_ROOM_GOAL_CHEST !== GOAL_CHEST_CLASS) {
+    throw new Error('seedlingGenRoom: GEN_ROOM_GOAL_CHEST and procgenSeedling.GOAL_CHEST_CLASS disagree — one name, two spellings');
+}
+const isChestDoor = (l) => l?.kind === CHEST_DOOR_KIND;
+const isLootChest = (l) => l?.kind === CHEST_LOOT_KIND;
+const isBossKey = (l) => l?.kind === BOSS_KEY_KIND;
+/** A row whose cell and tag are a CHEST's (door or loot): never seated, never replaced. */
+const isChestRow = (l) => isChestDoor(l) || isLootChest(l);
+/** A row whose cell and tag the DRAW fixed (a chest's, or a key spot's): never seated, kept LAST. */
+const isFixedRow = (l) => isChestRow(l) || isBossKey(l);
+/** The locations a placer seats (every row but a fixed one). */
+const seatedOf = (world) => world.locations.filter((l) => !isFixedRow(l));
+
+/** One location row per door chest of the draw's `summary` — `[]` without one. */
+export function chestDoorRows(regionId, summary) {
+    return chestRows(regionId, { chestDoors: summary?.chestDoors });
+}
+
+/** One location row per chest (door chests, then loot chests) of the draw's `summary` — `[]` without one. */
+export function chestRows(regionId, summary) {
+    const all = [
+        ...(summary?.chestDoors ?? []).map((c) => ({ c, kind: CHEST_DOOR_KIND, id: 'chest_door' })),
+        ...(summary?.lootChests ?? []).map((c) => ({ c, kind: CHEST_LOOT_KIND, id: 'chest_loot' })),
+    ];
+    const perKind = new Map();
+    return all.map(({ c, kind, id }, n) => {
+        const k = perKind.get(kind) ?? 0;
+        perKind.set(kind, k + 1);
+        return {
+            id: k === 0 ? id : `${id}_${k + 1}`,
+            name: n === 0 ? chestDoorLocationName(regionId) : `${chestDoorLocationName(regionId)} ${n + 1}`,
+            kind,
+            item: CHEST_DOOR_ITEM,
+            cell: { tx: c.cell.tx, ty: c.cell.ty },
+            tag: c.tag,
+        };
+    });
+}
+
+/** One location row per key spot of the draw's `summary` — `[]` without one. ⛓ ONE key gate per level, so
+ *  the name is unique per room; a second key (none is placed today) would take ` 2` after the type. */
+export function bossKeyRows(regionId, summary) {
+    return (summary?.bossKeys ?? []).map((k, n) => ({
+        id: n === 0 ? 'boss_key' : `boss_key_${n + 1}`,
+        name: n === 0 ? bossKeyLocationName(regionId, k.keyType) : `${bossKeyLocationName(regionId, k.keyType)} ${n + 1}`,
+        kind: BOSS_KEY_KIND,
+        item: BOSS_KEY_ITEMS[k.keyType],
+        cell: { tx: k.cell.tx, ty: k.cell.ty },
+        tag: k.tag,
+    }));
+}
+
+/** Every FIXED row of a draw: its chests (`chestRows`), then its key spots (`bossKeyRows`). */
+export function fixedRows(regionId, summary) {
+    return [...chestRows(regionId, summary), ...bossKeyRows(regionId, summary)];
+}
+
+/**
+ * ⛓ THE LOCK AS A RULE — a location standing on the GOAL cell of a room with a key spot requires that key's
+ * item (`Has(<key item>)`, ANDed onto its own rule; `True_` becomes the bare `Has`). The goal is behind the lock
+ * BY CONSTRUCTION (the key gate is a CUT between the start and the goal) and every other location stands on
+ * the start side (`locationCells` floods with the lock solid). `null`: no key spot, or not the goal cell.
+ */
+function keyRuleOf(world, loc) {
+    const key = (world.locations ?? []).find(isBossKey);
+    if (!key || !world.goalCell || isFixedRow(loc) || cellKey(loc.cell) !== cellKey(world.goalCell)) return null;
+    return { rule: 'Has', args: { item_name: key.item } };
+}
+
+/** Does `rule` REQUIRE `item` — `Has(item)` itself, or an `And` with it among its children? */
+function ruleHas(rule, item) {
+    if (!rule) return false;
+    if (rule.rule === 'Has' && rule.args?.item_name === item) return true;
+    return rule.rule === 'And' && (rule.children ?? []).some((c) => ruleHas(c, item));
+}
+
+/** `rule` with the room's own key requirement for `loc` ANDed on (unchanged without one). */
+function withKeyRule(world, loc, rule) {
+    const need = keyRuleOf(world, loc);
+    if (!need) return rule;
+    // ⛓ keygate colours — a location the PLANNER already ruled behind the key keeps its rule as is.
+    if (ruleHas(rule, need.args.item_name)) return rule;
+    if (!rule || isTrueRule(rule)) return need;
+    return { rule: 'And', children: [cloneRule(rule), need] };
+}
+
+/** The world's `summary` from a draw's: `stop`, `keptCount`, and `chestDoors` / `lootChests` / `bossKeys` ONLY
+ *  when the draw placed one. */
+const summaryOf = (out) => ({ stop: out.summary.stop ?? null, keptCount: out.summary.keptCount ?? null,
+    ...(out.summary.chestDoors ? { chestDoors: out.summary.chestDoors } : {}),
+    ...(out.summary.lootChests ? { lootChests: out.summary.lootChests } : {}),
+    ...(out.summary.bossKeys ? { bossKeys: out.summary.bossKeys } : {}),
+    // ⛓ goal-chest-pipeline — ONLY in a room asked for a goal chest: the class it got, and a refusal's name.
+    ...(out.summary.goalClass === GOAL_CHEST_CLASS ? { goalClass: GOAL_CHEST_CLASS } : {}),
+    ...(out.summary.goalChestRefused ? { goalChestRefused: out.summary.goalChestRefused } : {}) });
 const around = (c) => [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ tx: c.tx + dx, ty: c.ty + dy }));
 
 /** Read one knob of the bag, falling back to the default; strings are trimmed. */
@@ -125,7 +295,109 @@ function knobsOf(params) {
         /** ⛓ S1, D4 — ONLY WHEN GIVEN: an absent (or empty) `require` adds no key,
          *  so `generation` — which spreads these knobs — is byte-identical. */
         ...(String(bag.require ?? '').trim() !== '' ? { require: String(bag.require).trim() } : {}),
+        /** ⛓ seedling-gen-biomes-1 (C1) — the look, ONLY WHEN GIVEN, as `require`. */
+        ...(String(bag.look ?? '').trim() !== '' ? { look: String(bag.look).trim() } : {}),
+        /** ⛓ seedling-gen-terrains (C3) — the opted-in terrains (`'ice'`, `'stairs,ghoststep'`), ONLY WHEN
+         *  GIVEN, as `require`: absent, `generation` is byte-identical. Normalized sorted, comma-joined. */
+        ...(parseTerrainList(bag.terrains).length > 0 ? { terrains: parseTerrainList(bag.terrains).join(',') } : {}),
+        /** ⛓ goal-chest-pipeline — the GOAL's container (`'chest'`, B3's `goalClass`), ONLY WHEN GIVEN, as
+         *  `require`: absent (or `''`), the room keeps the torch and `generation` is byte-identical. */
+        ...(String(bag.goal ?? '').trim() !== '' ? { goal: String(bag.goal).trim() } : {}),
     };
+}
+
+/** The key gate's element head (`ELEMENT_TABLE` key = the element's family). */
+const KEYGATE_HEAD = KEY_GATE.family;
+const KEYLOCK_REQUIRE = `${STRATEGY_REQUIRE_PREFIX}keylock`;
+const headOf = (member) => member.split(';')[0].trim();
+
+/**
+ * ⛓⛓ keygate colours (slice 2) — **WHICH ITEMS A ROOM UNDER `params` CAN INTRODUCE** (the entry's
+ * `itemIntroduction.introducibleItems`; vocabulary `procgenCore/itemIntroduction.js`). It is the key items of the
+ * colours its key gate may take: all five, in `keyType` order, for a `keygate` with no `type`; the ONE colour of an
+ * explicit `keygate;type=N`; and `[]` when the elements name no key gate. A knob that does not parse answers `[]`
+ * here, because the draw refuses it by name.
+ */
+export function introducibleGenItems(params) {
+    const { elements } = knobsOf(params);
+    if (elements === '') return [];
+    let spec;
+    try { spec = parseElementSpec(elements); } catch { return []; }
+    const gate = (spec.any ?? [spec]).find((m) => m.name === KEYGATE_HEAD);
+    if (!gate) return [];
+    return Number.isInteger(gate.params?.type) ? [BOSS_KEY_ITEMS[gate.params.type]] : [...BOSS_KEY_ITEMS];
+}
+
+/**
+ * The knobs a REQUESTED room draws with (`input.introduce`, `procgenCore/itemIntroduction.js`):
+ *   · asked for key K: the elements become `keygate;type=<K's colour>`, and `strategy:keylock` joins `require`, so
+ *     every draw the budget keeps is a key-gate room the solver grades REQUIRED;
+ *   · asked for NONE (requests on, this room not chosen): the key gate is dropped from the elements, because a key
+ *     the planner did not schedule would move every later sphere.
+ * `generation` spreads these knobs, so a payload re-draws (`redrawGenRoom`) the room it was built as.
+ */
+function requestedKnobs(regionId, knobs, introduce) {
+    const keys = Object.keys(introduce?.items ?? {});
+    if (keys.length > 1) throw new Error(GEN_ROOM_REFUSALS.keygateTwoKeys(regionId, keys));
+    if (keys.length === 0) {
+        const kept = knobs.elements.split(ELEMENT_LIST_SEP).filter((m) => headOf(m) !== KEYGATE_HEAD);
+        return { ...knobs, elements: kept.join(ELEMENT_LIST_SEP) };
+    }
+    const type = BOSS_KEY_ITEMS.indexOf(keys[0]);
+    if (type < 0) throw new Error(GEN_ROOM_REFUSALS.keygateRequest(regionId, keys[0], 'it is not a key item'));
+    const asked = knobs.require ? knobs.require.split(',').map((r) => r.trim()) : [];
+    return {
+        ...knobs,
+        elements: `${KEYGATE_HEAD};type=${type}`,
+        require: [...asked.filter((r) => r !== KEYLOCK_REQUIRE), KEYLOCK_REQUIRE].join(','),
+    };
+}
+
+/**
+ * ⛓⛓ slice 2b — **THE PLAN-LESS MODES' COLOUR** (⚖ the user 2026-11-03, *"Yes, add introduced"*; top-down *"Yes,
+ * allow"*). Nothing requests a key here, so the room takes the LEAST key colour in neither `held` nor `introduced`
+ * (`procgenCore/itemIntroduction.js`: the items already standing at the run's other regions). Distinct by induction:
+ * each room avoids every key standing elsewhere, and a later room sees this one.
+ *   · an untyped `keygate` member becomes `keygate;type=<c>`; for c = 0 (red, the omitted type's own colour) the
+ *     knobs are left exactly as written, so a world's first key-gate room is byte-unchanged;
+ *   · an explicit `keygate;type=N` whose key already stands elsewhere is refused (`keygate-colour-shared`);
+ *   · with all five taken, refused (`keygate-colours-exhausted`).
+ * Draws no rng. A member whose type is a SUBSET (`type=1|3`) draws its own colour and is left alone (the set
+ * assembler's shared-colour backstop still refuses a collision).
+ */
+function allocatedKnobs(regionId, knobs, held, introduced) {
+    if (!knobs.elements) return knobs;
+    const members = knobs.elements.split(ELEMENT_LIST_SEP);
+    const at = members.findIndex((m) => headOf(m) === KEYGATE_HEAD);
+    if (at < 0) return knobs;
+    const standing = (item) => (held?.items?.[item] ?? 0) > 0 || (introduced?.items?.[item] ?? 0) > 0;
+    let gate;
+    try { gate = (parseElementSpec(members[at].trim()).any ?? [parseElementSpec(members[at].trim())])[0]; } catch {
+        return knobs; // the draw refuses an unparsable spec by name
+    }
+    if (Number.isInteger(gate.params?.type)) {
+        const item = BOSS_KEY_ITEMS[gate.params.type];
+        if (standing(item)) throw new Error(GEN_ROOM_REFUSALS.keygateTaken(regionId, item));
+        return knobs;
+    }
+    if (gate.params?.type !== undefined) return knobs;
+    const type = BOSS_KEY_ITEMS.findIndex((item) => !standing(item));
+    if (type < 0) throw new Error(GEN_ROOM_REFUSALS.keygateExhausted(regionId, [...BOSS_KEY_ITEMS]));
+    if (type === 0) return knobs;
+    members[at] = `${KEYGATE_HEAD};type=${type}`;
+    return { ...knobs, elements: members.join(ELEMENT_LIST_SEP) };
+}
+
+/** The one key item a request asks for, or `null`. */
+const requestedKey = (introduce) => Object.keys(introduce?.items ?? {})[0] ?? null;
+
+/**
+ * A draw's fixed rows with a REQUESTED key spot under the pipeline's own location id: the planner placed the key
+ * at that location (`world.introducedIds`), so a re-roll keeps the id the AP logic names.
+ */
+function introducedFixedRows(world, regionId, summary) {
+    const ids = world.introducedIds ?? {};
+    return fixedRows(regionId, summary).map((r) => (isBossKey(r) && ids[r.item] ? { ...r, id: ids[r.item] } : r));
 }
 
 /**
@@ -134,15 +406,28 @@ function knobsOf(params) {
  * the generator as `undefined` — its own default, the CLI's.
  */
 function generatorInput(regionId, seed, size, knobs) {
-    const palette = GEN_ROOM_BIOMES[knobs.biome];
-    if (!palette) {
+    const biomePalette = GEN_ROOM_BIOMES[knobs.biome];
+    if (!biomePalette) {
         throw new Error(GEN_ROOM_REFUSALS.badKnob(regionId, 'biome', knobs.biome,
             `the biomes are [${Object.keys(GEN_ROOM_BIOMES).join(', ')}]`));
+    }
+    let palette = biomePalette;
+    try { palette = withTerrains(biomePalette, knobs.terrains); } catch (e) {
+        throw new Error(GEN_ROOM_REFUSALS.badKnob(regionId, 'terrains', knobs.terrains, e.message));
+    }
+    if (knobs.look !== undefined && !GEN_LOOK_NAMES.includes(knobs.look)) {
+        throw new Error(GEN_ROOM_REFUSALS.badKnob(regionId, 'look', knobs.look,
+            `the looks are [${GEN_LOOK_NAMES.join(', ')}]`));
     }
     for (const key of ['obstacleTarget', 'triesPerStep', 'saturationK']) {
         if (!Number.isInteger(knobs[key]) || knobs[key] < 0) {
             throw new Error(GEN_ROOM_REFUSALS.badKnob(regionId, key, knobs[key], 'it must be a non-negative integer'));
         }
+    }
+    // ⛓ goal-chest-pipeline — the goal knob names B3's ONE opt-in container; anything else is the knob's fault.
+    if (knobs.goal !== undefined && knobs.goal !== GOAL_CHEST_CLASS) {
+        throw new Error(GEN_ROOM_REFUSALS.badKnob(regionId, 'goal', knobs.goal,
+            `the goal containers are [${GOAL_CHEST_CLASS}] (absent = the torch)`));
     }
     const parsed = (key, parse) => {
         if (knobs[key] === '') return undefined;
@@ -154,7 +439,9 @@ function generatorInput(regionId, seed, size, knobs) {
         seed,
         palette,
         bounds: { obstacleTarget: knobs.obstacleTarget, triesPerStep: knobs.triesPerStep, saturationK: knobs.saturationK },
-        defaults: { width: size.width, height: size.height },
+        defaults: { width: size.width, height: size.height,
+            /** ⛓ goal-chest-pipeline — B3's `defaults.goalClass`, ONLY when asked (absent = the generator's torch). */
+            ...(knobs.goal === GOAL_CHEST_CLASS ? { goalClass: GOAL_CHEST_CLASS } : {}) },
         skeleton: parsed('skeleton', (v) => parseSkeleton(v, { substrate: 'seedling' })),
         elements: parsed('elements', parseElementSpec),
         areas: parsed('areas', parseAreaSpec),
@@ -209,7 +496,11 @@ export function certifyGenRoom(payload, regionId = '?') {
     //   location, each given a pickup of its own.
     const goal = payload.goal_cell;
     const targets = [{ name: 'the goal', cell: goal, own: true },
-        ...payload.locations.filter((l) => cellKey(l.cell) !== cellKey(goal))
+        // ⛓ seedling-gen-chestdoor-ap — a door chest is no pickup cell: the generator's own seam
+        //   (`chestDoorBypassRefusal`) is what certifies it; a pickup there would replace the door.
+        //   ⛓ B1 — nor is a loot chest: its row is certified by the generator (a second collect goal).
+        //   ⛓ strategy elements r2 — nor is a key spot: it is the goal solve's FIRST collect (below).
+        ...payload.locations.filter((l) => cellKey(l.cell) !== cellKey(goal) && !isFixedRow(l))
             .map((l) => ({ name: l.name, cell: l.cell, own: false }))];
     for (const t of targets) {
         const x = t.cell.tx * TILE_SIZE;
@@ -221,7 +512,13 @@ export function certifyGenRoom(payload, regionId = '?') {
             record = { ...record, entities: [...(record.entities ?? []).filter((e) => !(e.x === x && e.y === y)),
                 { type: 'torchpickup', x, y, attrs: {} }] };
         }
-        const model = { boot: drawn.model.boot, goals: Object.freeze([collectGoal(x, y)]) };
+        // ⛓ strategy elements r2 — a key gate's lock opens only with its key IN HAND: every target is solved
+        //   after collecting the key spot first (the generator's own goal list, `keyGateGoals`).
+        //   ⛔ ONLY for the goal (the one target behind the lock): a start-side target is certified alone, as
+        //   before — a pickup standing in the corridor would otherwise read as an obstacle on the walk to the key.
+        const keyGoals = !t.own ? [] : payload.locations.filter(isBossKey)
+            .map((k) => collectGoal(k.cell.tx * TILE_SIZE, k.cell.ty * TILE_SIZE));
+        const model = { boot: drawn.model.boot, goals: Object.freeze([...keyGoals, collectGoal(x, y)]) };
         const verdict = seedlingOracle({ model, items }).solve(record).verdict;
         if (verdict !== VERDICT.SOLVED) failures.push(`${t.name} (${String(verdict)})`);
     }
@@ -436,6 +733,22 @@ function safeReach(world) {
     return seen;
 }
 
+/**
+ * ⛓ strategy elements r2 — **THE KEY GATE'S CELLS A DOOR MAY NOT SEAL OR TAKE**: the cell BELOW each `bosslock`
+ * (the stance its key line is walked from) and each `bosskey`'s cell. MEASURED (hook room, drawn seed 0.5): a
+ * door on the stance's only approach left the doors-as-walls re-certification throwing in `keylock` ("the key line
+ * was NEVER touched") instead of refusing. Read off the RECORD, so a room without a key gate gets `[]`.
+ */
+function keyGateCells(record) {
+    return (record.entities ?? []).flatMap((e) => {
+        const tx = Math.floor(e.x / TILE_SIZE);
+        const ty = Math.floor(e.y / TILE_SIZE);
+        if (e.type === 'bosslock') return [{ tx, ty: ty + 1 }];
+        if (e.type === 'bosskey') return [{ tx, ty }];
+        return [];
+    });
+}
+
 /** The goal cell's neighbours: no door may stand there (the approach would be the check). */
 function goalGuard(goalCell) {
     return new Set(around(goalCell).map(cellKey));
@@ -451,9 +764,11 @@ function goalGuard(goalCell) {
 export function pickGenRoomDoors(record, start, goalCell, doorCount, items, room = '?') {
     const lethal = hazardCells(record);
     const hazards = hazardCells(record, items);
+    // ⛓ strategy elements r2 — a key gate's stance and key: never a door, always reachable (`[]` without one).
+    const keyCells = keyGateCells(record);
     return pickDoorCells(record, start, doorCount, {
-        room, exclude: new Set([...goalGuard(goalCell), ...lethal]),
-        keepReachable: { walls: hazards, approachWalls: lethal, cells: [goalCell] },
+        room, exclude: new Set([...goalGuard(goalCell), ...lethal, ...keyCells.map(cellKey)]),
+        keepReachable: { walls: hazards, approachWalls: lethal, cells: [goalCell, ...keyCells] },
     }).doors;
 }
 
@@ -519,10 +834,14 @@ function drawRoom(regionId, drawn, k, size, knobs, doorCount) {
  * `generation` after attempt `k` — `rerollCause` only when the room was re-rolled,
  * `grownFrom` (the size the pipeline asked for) only when it GREW (G8).
  */
-const generationAfter = (knobs, k, cause, origin = null, size = null) => ({
+const generationAfter = (knobs, k, cause, origin = null, size = null, out = null) => ({
     ...knobs, rerolls: k, ...(k > 0 ? { rerollCause: cause } : {}),
     ...(origin && size && (size.width !== origin.width || size.height !== origin.height)
         ? { grownFrom: { width: origin.width, height: origin.height } } : {}),
+    // ⛓ goal-chest-pipeline — a goal chest the kept draw REFUSED, by the generator's name (only then): a record,
+    //   not a knob, so the shipped payload says why its goal is the torch (`goalContainerNoteOf`).
+    ...(knobs.goal === GOAL_CHEST_CLASS && out?.summary?.goalChestRefused
+        ? { goalChestRefused: out.summary.goalChestRefused } : {}),
 });
 
 /** The size a room was ASKED for: its `grownFrom` when it grew, else its own. */
@@ -535,10 +854,19 @@ const originOf = (world) => world.generation?.grownFrom ?? world.size;
  * yet. `entrances`, the libraries and `biome` are accepted and IGNORED.
  */
 export function generateGenRoom(input = {}) {
-    const { region_id: regionId, exits = [], size = { width: 10, height: 10 }, rng, params } = input;
+    const {
+        region_id: regionId, exits = [], size = { width: 10, height: 10 }, rng, params, introduce, held, introduced,
+    } = input;
     if (!regionId) throw new Error(GEN_ROOM_REFUSALS.noRegionId());
     const drawn = ((rng.next() * 0x7fffffff) | 0) || 1;
-    const knobs = knobsOf(params);
+    // ⛓ keygate colours — a REQUESTED room draws the asked-for gate (or none). ⛓ slice 2b — an unrequested room
+    //   handed `introduced` (the plan-less modes) takes a colour no other room holds. Otherwise unchanged.
+    const colourFromRun = !introduce && introduced != null;
+    const knobs = introduce ? requestedKnobs(regionId, knobsOf(params), introduce)
+        : colourFromRun ? allocatedKnobs(regionId, knobsOf(params), held, introduced) : knobsOf(params);
+    // ⛓ goal-loot-lift — a goal-chest room MAY also hold a loot chest (`chestloot`): rule 4's temporary refusal
+    //   lifted once hammer's CHEST_LEG_DELTA shipped ON (a chest leg's exact set is the chests opened DURING it).
+    const askedKey = requestedKey(introduce);
     let draw; let rerolls = 0;
     // ⛓ G2 (⚖ planner): a room that cannot seat its doors UNSEALED is re-rolled —
     //   `rerollSeed(drawn, k)`, no engine rng consumed, so a room that seats on the
@@ -556,16 +884,25 @@ export function generateGenRoom(input = {}) {
         /** ⛓ S1, D4 — a `require` gets the per-size budget and no growth (a bigger
          *  room is not a likelier sword gate), then it is refused BY NAME. */
         cause = draw.err.requireUnmet ? GEN_ROOM_REROLL_CAUSES.require : GEN_ROOM_REROLL_CAUSES.doors;
-        if (draw.err.requireUnmet && k >= GEN_ROOM_DOOR_REROLLS) {
+        // ⛓ keygate colours — a REQUESTED key gate is not a sword gate: a bigger room IS a likelier one (the
+        //   element needs a cut with a stance pocket below it), so it takes the WHOLE ladder, growth included,
+        //   and is refused by its own name only after the last attempt (below).
+        if (draw.err.requireUnmet && k >= GEN_ROOM_DOOR_REROLLS && !askedKey) {
             throw new Error(GEN_ROOM_REFUSALS.requireNotMet(regionId, draw.seed, draw.record, knobs.require,
                 GEN_ROOM_DOOR_REROLLS, draw.err.requireUnmet));
         }
+    }
+    if (draw.err?.requireUnmet && askedKey) {
+        throw new Error(GEN_ROOM_REFUSALS.keygateRequest(regionId, askedKey, draw.err.requireUnmet));
     }
     if (draw.err) {
         throw new Error(GEN_ROOM_REFUSALS.tooManyDoors(regionId, draw.seed, draw.record, exits.length, draw.err.message,
             grownRefusal(size, last)));
     }
     const { seed, out, record, start, goalCell, doors } = draw;
+    if (askedKey && !(out.summary.bossKeys ?? []).some((k) => BOSS_KEY_ITEMS[k.keyType] === askedKey)) {
+        throw new Error(GEN_ROOM_REFUSALS.keygateRequest(regionId, askedKey, 'the kept draw placed no key gate of that colour'));
+    }
     const nextSide = sideAssigner(exits);
     const defaultExitId = (i) => (exits.length === 1 ? 'exit' : `exit_${i}`);
     const roomExits = new Map();
@@ -591,13 +928,18 @@ export function generateGenRoom(input = {}) {
             start,
             goalCell,
             // ⛓ `rerolls`: how many re-rolls it took (0 = the first draw) — `seed` is the one used.
-            generation: generationAfter(knobs, rerolls, cause, size, record),
+            generation: generationAfter(knobs, rerolls, cause, size, record, out),
             // ⛓ G5: the drawn seed, so a later re-roll (a location the room cannot
             //   seat, an engine-added door) continues THIS room's sequence. Never serialized.
             drawnSeed: drawn,
             exits: roomExits,
-            locations: [],
-            summary: { stop: out.summary.stop ?? null, keptCount: out.summary.keptCount ?? null },
+            // ⛓ seedling-gen-chestdoor-ap — the door chests' rows, AFTER the draw (`[]` without one).
+            locations: fixedRows(regionId, out.summary),
+            summary: summaryOf(out),
+            // ⛓ keygate colours — the pipeline's request, ONLY when there is one (never serialized).
+            ...(introduce ? { introduce } : {}),
+            // ⛓ slice 2b — the colour came from `introduced` (never serialized; lifts the ordinal>0 refusal).
+            ...(colourFromRun ? { keyColourFromRun: true } : {}),
         },
         exits_placed: [...roomExits.values()].map(({ exit_id: exitId, side }) => ({ exit_id: exitId, side })),
     };
@@ -648,7 +990,8 @@ function freeTags(world) {
  * the rows need is re-rolled exactly like one without the floor for them.
  */
 function seatsFor(world, rows) {
-    const free = world.locations.length === 0 ? [world.goalCell] : [];
+    // ⛓ location 0 is the GOAL — a door chest's row (seated by the draw itself) does not count.
+    const free = seatedOf(world).length === 0 ? [world.goalCell] : [];
     free.push(...locationCells(world));
     const tags = freeTags(world);
     if (rows.length > tags) return { short: true, free, tags };
@@ -666,8 +1009,21 @@ function locationsRefusal(world, rows, seats, grown = null) {
         [...world.locations.map((l) => l.cell), ...seats.free].map((c) => `(${c.tx},${c.ty})`), grown);
 }
 
-/** A placed location as the row it was placed from: its cell and tag are the room's, re-derived on a re-roll. */
-const rowOf = ({ cell: _cell, tag: _tag, ...row }) => row;
+/** A placed location as the row it was placed from: its cell and tag are the room's, re-derived on a re-roll —
+ *  and so is a goal chest's `kind` (the new draw may refuse the chest). */
+const rowOf = ({ cell: _cell, tag: _tag, ...row }) => {
+    if (isChestGoal(row)) delete row.kind;
+    return row;
+};
+
+/** The goal chest's tag when the room's goal IS a chest standing on its goal cell, else `null`. */
+function goalChestTag(world) {
+    if (world.summary?.goalClass !== GOAL_CHEST_CLASS || !world.goalCell) return null;
+    const gx = world.goalCell.tx * TILE_SIZE;
+    const gy = world.goalCell.ty * TILE_SIZE;
+    const chest = (world.record.entities ?? []).find((e) => e.type === 'chest' && e.x === gx && e.y === gy);
+    return chest ? tagOf(chest.type, chest.attrs) : null;
+}
 
 /**
  * ⛓⛓ G5 — **THE ROOM RE-ROLLED, THE AP LOGIC KEPT** (⚖ planner 2026-09-26: one
@@ -686,6 +1042,15 @@ const rowOf = ({ cell: _cell, tag: _tag, ...row }) => row;
  */
 export function rerollGenRoom(world, entries, rows, cause) {
     const knobs = knobsOf({ seedlingGen: world.generation });
+    // ⛓ seedling-gen-chestdoor-ap — the door chests the room already declared: a re-roll must keep as many
+    //   (their location ids are the AP logic's, which a re-roll never moves). Their rows are re-derived from
+    //   the new draw, never seated.
+    const chests = world.locations.filter(isChestDoor).length;
+    // ⛓ B1 — and as many loot chests, by the same law.
+    const loots = world.locations.filter(isLootChest).length;
+    // ⛓ strategy elements r2 — and as many key spots, by the same law.
+    const keys = world.locations.filter(isBossKey).length;
+    rows = rows.filter((r) => !isFixedRow(r));
     const origin = originOf(world);
     const last = lastAttempt(origin);
     let err = null;
@@ -697,6 +1062,21 @@ export function rerollGenRoom(world, entries, rows, cause) {
         }
         const draw = drawRoom(world.region_id, world.drawnSeed, k, at, knobs, entries.length);
         if (draw.err) { err = draw.err; continue; }
+        if ((draw.out.summary.chestDoors?.length ?? 0) !== chests) {
+            err = new Error(`levelSetExits: room '${world.region_id}' seed ${draw.seed} holds `
+                + `${draw.out.summary.chestDoors?.length ?? 0} door chest(s), and the room declared ${chests}`);
+            continue;
+        }
+        if ((draw.out.summary.lootChests?.length ?? 0) !== loots) {
+            err = new Error(`levelSetExits: room '${world.region_id}' seed ${draw.seed} holds `
+                + `${draw.out.summary.lootChests?.length ?? 0} loot chest(s), and the room declared ${loots}`);
+            continue;
+        }
+        if ((draw.out.summary.bossKeys?.length ?? 0) !== keys) {
+            err = new Error(`levelSetExits: room '${world.region_id}' seed ${draw.seed} holds `
+                + `${draw.out.summary.bossKeys?.length ?? 0} key spot(s), and the room declared ${keys}`);
+            continue;
+        }
         const bound = entries.map(([key, e], i) => [key, { ...e, ...doorFields(draw.doors[i]) }]);
         const size = { width: draw.record.width, height: draw.record.height };
         const room = {
@@ -706,10 +1086,10 @@ export function rerollGenRoom(world, entries, rows, cause) {
             record: draw.record,
             start: draw.start,
             goalCell: draw.goalCell,
-            generation: generationAfter(knobs, k, cause, origin, size),
+            generation: generationAfter(knobs, k, cause, origin, size, draw.out),
             exits: new Map(bound),
-            locations: [],
-            summary: { stop: draw.out.summary.stop ?? null, keptCount: draw.out.summary.keptCount ?? null },
+            locations: introducedFixedRows(world, world.region_id, draw.out.summary),
+            summary: summaryOf(draw.out),
         };
         const seats = seatsFor(room, rows);
         if (seats.short) { err = new Error(locationsRefusal(room, rows, seats)); continue; }
@@ -738,7 +1118,7 @@ function addLocations(world, rows) {
     const seats = seatsFor(world, rows);
     if (!seats.short) { seatRows(world, rows, seats.free); return; }
     if (!Number.isInteger(world.drawnSeed)) throw new Error(locationsRefusal(world, rows, seats));
-    const all = [...world.locations.map(rowOf), ...rows];
+    const all = [...seatedOf(world).map(rowOf), ...rows];
     const { room, bound, err, grown } = rerollGenRoom(world, [...world.exits.entries()], all,
         GEN_ROOM_REROLL_CAUSES.locations);
     if (err) throw new Error(locationsRefusal(world, rows, seats, grown));
@@ -751,15 +1131,27 @@ function addLocations(world, rows) {
     world.locations = room.locations;
 }
 
-/** Seat `rows` on `free` (in order), each with a fresh tag. */
+/**
+ * Seat `rows` on `free` (in order), each with a fresh tag. ⛓ seedling-gen-chestdoor-ap: the door chests'
+ * rows stay LAST, so location 0 is still the goal's and the seated rows keep their order.
+ */
 function seatRows(world, rows, free) {
     const bare = recordWithoutGoal(world);
     const reserved = world.locations.map((l) => l.tag);
+    const seated = seatedOf(world);
+    // ⛓ goal-chest-pipeline — the row seated ON the goal cell of a goal-chest room is the chest: its tag, its kind.
+    const chestTag = goalChestTag(world);
     rows.forEach((row, k) => {
+        if (chestTag !== null && cellKey(free[k]) === cellKey(world.goalCell)) {
+            reserved.push(chestTag);
+            seated.push({ ...row, kind: CHEST_GOAL_KIND, cell: { ...free[k] }, tag: chestTag });
+            return;
+        }
         const tag = placementTagId(bare, reserved);
         reserved.push(tag);
-        world.locations.push({ ...row, cell: { ...free[k] }, tag });
+        seated.push({ ...row, cell: { ...free[k] }, tag });
     });
+    world.locations = [...seated, ...world.locations.filter(isFixedRow)];
 }
 
 /**
@@ -802,7 +1194,25 @@ export function placeGenRules(world, input = {}) {
         else exit.access_rule = cloneRule(rule);
     }
     const itemByLocation = Object.fromEntries(placements.map((p) => [p.location_id, p.item_id]));
-    const order = [...new Set([...Object.keys(locationRules), ...placements.map((p) => p.location_id)])];
+    let order = [...new Set([...Object.keys(locationRules), ...placements.map((p) => p.location_id)])];
+    // ⛓⛓ keygate colours — A REQUESTED KEY (`world.introduce`): the spec location holding the key IS the draw's key
+    //   spot (it takes that row's cell and tag, under the spec's id), and the location(s) ruled behind the key are
+    //   seated FIRST, so location 0 (the goal cell, behind the lock) is one of them.
+    const askedKey = requestedKey(world.introduce);
+    const introduced = [];
+    if (askedKey) {
+        const keyId = order.find((id) => itemByLocation[id] === askedKey);
+        const spot = world.locations.find((l) => isBossKey(l) && l.item === askedKey);
+        if (keyId === undefined || !spot) {
+            throw new Error(GEN_ROOM_REFUSALS.keygateRequest(world.region_id ?? '?', askedKey,
+                keyId === undefined ? 'no spec location holds the key' : 'the room holds no key spot of that colour'));
+        }
+        spot.id = keyId;
+        world.introducedIds = { [askedKey]: keyId };
+        introduced.push({ id: keyId, item: askedKey });
+        const behind = (id) => ruleHas(locationRules[id], askedKey);
+        order = [...order.filter((id) => id !== keyId && behind(id)), ...order.filter((id) => id !== keyId && !behind(id))];
+    }
     const rows = order.map((id) => {
         const rule = locationRules[id];
         return {
@@ -812,10 +1222,11 @@ export function placeGenRules(world, input = {}) {
         };
     });
     addLocations(world, rows);
+    const all = [...introduced, ...rows];
     return {
         placed_logic_gates: [],
-        placed_items: rows.filter((r) => r.item != null).map((r) => ({ item_id: r.item, location_id: r.id })),
-        placed_locations: rows.map((r) => ({ location_id: r.id })),
+        placed_items: all.filter((r) => r.item != null).map((r) => ({ item_id: r.item, location_id: r.id })),
+        placed_locations: all.map((r) => ({ location_id: r.id })),
     };
 }
 
@@ -835,12 +1246,15 @@ export function extractGenRules(world, opts = {}) {
             target_region: e.targetRegion ?? null,
             access_rule: cloneRule(e.access_rule ?? TRUE_RULE),
         })),
-        locations: world.locations.map((l) => ({
+        // ⛓ procgen-region-authored-rules — the key requirement is the room's OWN rule, MARKED so a driver that
+        //   replaces the extracted rule with its spec's (sphere growth, top-down) ANDs it on instead.
+        locations: world.locations.map((l) => markAuthoredRule({
             id: l.id,
             item: l.item ?? null,
-            access_rule: cloneRule(l.access_rule ?? TRUE_RULE),
+            // ⛓ strategy elements r2 — the lock as a rule: the goal cell requires the room's key item.
+            access_rule: cloneRule(withKeyRule(world, l, l.access_rule ?? TRUE_RULE)),
             ...(l.name ? { global_name: l.name } : {}),
-        })),
+        }, keyRuleOf(world, l))),
     };
 }
 
@@ -871,7 +1285,14 @@ function bindAllDoors(world, entries) {
     const keepReachable = {
         walls,
         approachWalls: new Set([...lethal, ...doorWalls]),
-        cells: [world.goalCell, ...world.locations.map((l) => l.cell),
+        // ⛓ a door chest's cell is SOLID (the chest): it is never a cell to keep reachable.
+        //   ⛓ B1 — a loot chest's is solid too, and its STANCE (the cell below) is what must stay reachable.
+        cells: [world.goalCell, ...seatedOf(world).map((l) => l.cell),
+            ...world.locations.filter(isLootChest).map((l) => ({ tx: l.cell.tx, ty: l.cell.ty + 1 })),
+            // ⛓ goal-chest-pipeline — and a goal chest's stance (`[]` for a torch goal).
+            ...(goalChestTag(world) !== null ? [{ tx: world.goalCell.tx, ty: world.goalCell.ty + 1 }] : []),
+            // ⛓ strategy elements r2 — a key gate's stance and key (`[]` without one).
+            ...keyGateCells(world.record),
             ...bound.map(([, e]) => ({ tx: e.entrance_spawn.x / TILE_SIZE, ty: e.entrance_spawn.y / TILE_SIZE }))],
     };
     const pick = (ex) => pickDoorCells(world.record, world.start, unbound.length, {
@@ -918,7 +1339,7 @@ function bindOrReroll(world, entries) {
         throw new Error(GEN_ROOM_REFUSALS.tooManyDoors(world.region_id ?? '?', world.seed, world.size,
             entries.length, first.err.message));
     }
-    const rows = world.locations.map(rowOf);
+    const rows = seatedOf(world).map(rowOf);
     const bare = entries.map(([key, e]) => [key, Object.fromEntries(Object.entries(e)
         .filter(([field]) => !DOOR_FIELDS.includes(field)))]);
     const again = rerollGenRoom(world, bare, rows, GEN_ROOM_REROLL_CAUSES.engineDoors);
@@ -972,18 +1393,45 @@ export function serializeGenRoom(world, extractedRules, _obstacleLib, _itemLib, 
         return {
             name,
             ...(l.item != null ? { item: l.item } : {}),
+            // ⛓ seedling-gen-chestdoor-ap — ONLY on a door chest's row, so no other payload moves.
+            ...(isFixedRow(l) || isChestGoal(l) ? { kind: l.kind } : {}),
             cell: { ...l.cell },
             tag: l.tag,
-            ...(l.access_rule && !isTrueRule(l.access_rule) ? { access_rule: cloneRule(l.access_rule) } : {}),
+            ...(() => {
+                // ⛓ strategy elements r2 — the goal cell's key requirement rides the payload's rule too.
+                const rule = withKeyRule(room, l, l.access_rule ?? null);
+                return rule && !isTrueRule(rule) ? { access_rule: cloneRule(rule) } : {};
+            })(),
         };
     });
     const ordinal = context?.ordinalOfRegion?.(world.region_id);
+    // ⛓ strategy elements r2 — ⚖ "B: Distinct colour per room", until the pipeline allocates colours: a key gate
+    //   past generated room #0 is REFUSED BY NAME (`keygate-colour-not-allocated`), never shipped in a colour
+    //   another room may also hold. Conservative: a world whose room #0 placed none is refused too (named limit).
+    // ⛓ keygate colours — LIFTED for a REQUESTED key: the planner gave this room a colour no other room holds.
+    // ⛓ slice 2b — LIFTED too where the room was handed `introduced`: its colour is one no other room holds.
+    if (room.locations.some(isBossKey) && !requestedKey(room.introduce) && !room.keyColourFromRun
+            && Number.isInteger(ordinal) && ordinal > 0) {
+        throw new Error(GEN_ROOM_REFUSALS.keygateColour(world.region_id, ordinal));
+    }
+    // ⛓ strategy elements r2 — the lock as a rule MUST reach the world: every location behind the lock carries
+    //   `Has(<key item>)` in its FINAL rule (the one the engine compiles), else refused by name.
+    for (const l of room.locations) {
+        const need = keyRuleOf(room, l);
+        const final = extractedLocations.get(l.id)?.access_rule;
+        if (need && !ruleHas(final, need.args.item_name)) {
+            throw new Error(GEN_ROOM_REFUSALS.keygateRule(world.region_id,
+                extractedLocations.get(l.id)?.global_name ?? l.name ?? l.id, need.args.item_name));
+        }
+    }
     return {
         gameId: 'seedling',
         generated: true,
         seed: room.seed,
         size: { ...room.size },
-        record: structuredClone(room.record),
+        // ⛓ seedling-gen-biomes-1 (C1) — the look is painted HERE, on the finished room, and nowhere
+        //   earlier: every door, location and re-roll above read the generator's own terrain names.
+        record: structuredClone(applyLook(room.record, room.generation?.look)),
         start: { ...room.start },
         goal_cell: { ...room.goalCell },
         generation: { ...room.generation },

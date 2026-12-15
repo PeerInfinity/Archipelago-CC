@@ -323,7 +323,7 @@ function buildFlashRegionSidecars(atlas, region, wiredInfo, substrate, options) 
             substrate,
             playable_payload: {
                 gameId: atlas.game,
-                atlas_ref: atlas.atlas_id,
+                atlas_ref: options.roomsAtlasId ?? atlas.atlas_id,
                 atlas_region: region.region_id,
                 ...(sub === undefined ? {} : { atlas_sub_region: sub }),
                 level: region.map_ref,
@@ -433,6 +433,17 @@ function deriveIdentifiers(atlas, options) {
  *   the ONE-WAY internal exit `from -> to` of that region compiles with `rule` instead of its own, which must
  *   still equal `expect` (else it throws by name). A row naming no such exit throws. The atlas is not edited:
  *   this is the rules layer's projection (a latched lock's return priced as its event).
+ * @param {Array<object>} [options.internalExitGates] RULES l63-pole-crossings — `{region_id, from, to, rule}`: the
+ *   DIRECTED internal crossing `from -> to` of that region (either direction of a bidirectional row) carries
+ *   `And(<its rule>, rule)`. A gate naming no such crossing throws; the atlas is not edited.
+ * @param {string} [options.roomsAtlasId] ⛓ ER E4b — the atlas whose ROOMS the play-time references name (every
+ *   sidecar's `atlas_ref` and the `region_atlas[p]` block), when the compiled atlas is a RE-WIRING of it: an
+ *   entrance shuffle's restamped graph keeps every region, sub-region, exit and tile of the authored atlas and changes
+ *   only `vanilla_layout.connections`, so the runtime binds (and partitions) the authored atlas's rooms while the
+ *   compiled graph is the shuffled one. The compile REFUSES when the atlas's regions are not that atlas's — it checks
+ *   nothing it cannot see, so the caller states it (`options.roomsAtlasOf`, the authored document, is compared region
+ *   by region). Default: the compiled atlas's own id (every compile before E4b, byte-identical).
+ * @param {object} [options.roomsAtlasOf] the authored atlas document `roomsAtlasId` names (required with it)
  * @param {boolean} [options.embedSphereLog] embed the forward simulator's
  *   `generateSphereLog` walk of the compiled graph as `sphere_log` (default
  *   false — opt-in, so every existing compile stays byte-identical). The same
@@ -472,6 +483,29 @@ function internalRuleFor(rules, regionId, ie) {
     return r.rule;
 }
 
+/** `options.internalExitGates` → `region|from|to` → `{rule, used}`; a second gate for one crossing throws. */
+function internalExitGatesOf(list = []) {
+    const out = new Map();
+    for (const g of list) {
+        if (!g?.region_id || !g?.from || !g?.to || !g?.rule) {
+            throw new Error(`internal exit gate needs region_id, from, to and rule: ${JSON.stringify(g)}`);
+        }
+        const key = `${g.region_id}|${g.from}|${g.to}`;
+        if (out.has(key)) throw new Error(`two internal exit gates for ${key}`);
+        out.set(key, { rule: g.rule, used: false });
+    }
+    return out;
+}
+
+/** A directed internal crossing's rule with its gate ANDed on, if it has one. */
+function internalGated(own, gates, regionId, from, to) {
+    const gate = gates.get(`${regionId}|${from}|${to}`);
+    if (!gate) return own;
+    gate.used = true;
+    if (own === undefined || own === null) return gate.rule;
+    return { rule: 'And', children: [own, gate.rule] };
+}
+
 /** `options.exitGates` → endpoint key → `{rule, used}`, several gates on one endpoint ANDed in order. */
 function exitGatesOf(list = []) {
     const out = new Map();
@@ -503,6 +537,20 @@ export function compileRegionAtlas(atlas, options = {}) {
         throw new Error(
             `region atlas does not validate — refusing to compile:\n  ${validation.errors.join('\n  ')}`,
         );
+    }
+    // ⛓ ER E4b — `roomsAtlasId`: the play-time references name another atlas's rooms only when they ARE its rooms.
+    if (options.roomsAtlasId !== undefined) {
+        const of = options.roomsAtlasOf;
+        if (!of || of.atlas_id !== options.roomsAtlasId) {
+            throw new Error(`compileRegionAtlas: roomsAtlasId ${options.roomsAtlasId} needs roomsAtlasOf, that atlas's document`);
+        }
+        const same = JSON.stringify(of.regions) === JSON.stringify(atlas.regions)
+            && JSON.stringify({ ...of.vanilla_layout, connections: undefined }) === JSON.stringify({ ...atlas.vanilla_layout, connections: undefined })
+            && JSON.stringify(of.tile_space) === JSON.stringify(atlas.tile_space) && of.game === atlas.game;
+        if (!same) {
+            throw new Error(`compileRegionAtlas: ${atlas.atlas_id} is not a re-wiring of ${options.roomsAtlasId} — its regions, `
+                + 'tile space or start differ, so the play-time references cannot name that atlas\'s rooms');
+        }
     }
 
     const { gameName, gameDirectory, worldClassName } = deriveIdentifiers(atlas, options);
@@ -561,17 +609,19 @@ export function compileRegionAtlas(atlas, options = {}) {
     // and all, because that name is how procgenPlayer resolves the crossing.
     const internalInfo = new Map();
     const internalRules = internalExitRulesOf(options.internalExitRules);
+    const internalGates = internalExitGatesOf(options.internalExitGates);
     for (const region of atlasRegions) {
         for (const ie of region.subgraph?.internal_exits ?? []) {
             const from = apRegionName(region.region_id, ie.from);
             const to = apRegionName(region.region_id, ie.to);
-            const forward = addExit(from, to, internalRuleFor(internalRules, region.region_id, ie));
+            const forward = addExit(from, to, internalGated(internalRuleFor(internalRules, region.region_id, ie),
+                internalGates, region.region_id, ie.from, ie.to));
             const fkey = `${region.region_id}|${ie.from}|${ie.to}`;
             if (!internalInfo.has(fkey)) internalInfo.set(fkey, forward);
             // rules.json exits are strictly one-way ({name, connected_region,
             // access_rule}) — a bidirectional internal exit is two of them.
             if (ie.bidirectional === true) {
-                const back = addExit(to, from, ie.access_rule);
+                const back = addExit(to, from, internalGated(ie.access_rule, internalGates, region.region_id, ie.to, ie.from));
                 const bkey = `${region.region_id}|${ie.to}|${ie.from}`;
                 if (!internalInfo.has(bkey)) internalInfo.set(bkey, back);
             }
@@ -580,6 +630,9 @@ export function compileRegionAtlas(atlas, options = {}) {
 
     for (const [key, r] of internalRules) {
         if (!r.used) throw new Error(`internal exit rule for ${key} names no one-way internal exit of this atlas`);
+    }
+    for (const [key, g] of internalGates) {
+        if (!g.used) throw new Error(`internal exit gate for ${key} names no internal crossing of this atlas`);
     }
 
     // --- boundary exits, wired by the vanilla layout ---------------------
@@ -783,7 +836,7 @@ export function compileRegionAtlas(atlas, options = {}) {
     if (options.provenance) rules.provenance = { [player]: options.provenance };
     // Provenance: which atlas this graph came from. atlas_id ends in the
     // content hash, so a restamped atlas visibly invalidates a stale preset.
-    rules.region_atlas = { [player]: regionAtlasReference(atlas) };
+    rules.region_atlas = { [player]: regionAtlasReference(options.roomsAtlasId ? { ...atlas, atlas_id: options.roomsAtlasId } : atlas) };
 
     // --- projection 3: play-time binding -----------------------------------
     //
@@ -807,11 +860,20 @@ export function compileRegionAtlas(atlas, options = {}) {
             const back = wiredInfo.get(
                 endpointKey(info.target.region.region_id, info.target.exit.exit_id),
             );
+            // ⛓ WHERE THE PLAYER ARRIVES (maze-arrival-spawns): the partner exit's own `entrance_tile` — exactly what
+            // the flash payload's `target_spawn` is, in pixels — in the TARGET level's region-local tiles (atlas tile −
+            // the target's `bounds` origin, the projection's own `local`). Every sub-region of one atlas region shares
+            // its coordinates, so a `__rXcY` target needs no further mapping. Null when the partner has no tile.
+            const tt = info.target.exit.entrance_tile;
+            const tb = info.target.region.bounds;
+            const arrivalTile = Array.isArray(tt) && Number.isInteger(tt[0]) && Number.isInteger(tt[1])
+                ? { x: tt[0] - (tb?.x ?? 0), y: tt[1] - (tb?.y ?? 0) } : null;
             return {
                 apExitName: info.apExitName,
                 targetApRegion: info.targetApRegion,
                 targetExitId: info.target.exit.exit_id,
                 returnApExitName: back?.apExitName ?? null,
+                arrivalTile,
             };
         },
         internalExitName: (regionId, from, to) => internalInfo.get(`${regionId}|${from}|${to}`),

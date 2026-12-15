@@ -248,7 +248,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe(BOUNCE_LOAD_REGION_EVENT, () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: BOUNCE_PANEL_COMPONENT_TYPE });
+        eventBus.publish('ui:activatePanel', { panelId: BOUNCE_PANEL_COMPONENT_TYPE, ensure: false });
     });
 }
 

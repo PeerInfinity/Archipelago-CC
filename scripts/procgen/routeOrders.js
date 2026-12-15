@@ -19,6 +19,15 @@
  *    (`routeChooser`'s `pocket`), so pockets are entered last;
  *  - `+pocket-item` — the same, with the row's OWN item (and its break-first events) counted as held: a room its
  *    pickup opens the way out of is no pocket. The bot's live snapshot cannot ask this; the offline measure can.
+ *    ⚠ Measured 2026-10-24 (slice `bot-route-chooser-2a`): on the Seedling playthrough it is WORSE than plain
+ *    `reachable-cheapest` (0 / 318 vs 0 / 292) — a one-way world has few rooms that walk back to the start;
+ *  - `+grab` — GRAB-ON-THE-WAY (`routeChooser.grabOnTheWay`): after the pick, a remaining row reached on the way to
+ *    it at zero detour (no extra hop, no extra Restart) is taken first; the next choice is made from there;
+ *  - `+lookahead` (`+lookaheadK` for depth K; default `routeChooser.DEFAULT_LOOKAHEAD`, 2) — LOOKAHEAD
+ *    (`routeChooser.lookaheadCost`, slice `bot-route-chooser-2b`): a row is priced by the cheapest sequence of K rows
+ *    starting with it, each step walked from where the last ended with its item (and the events it crossed) held,
+ *    its pool the same scope's rows open then. Beam `DEFAULT_LOOKAHEAD.beam`; the plans are cached per
+ *    (from-region, inventory, row) within one choice.
  *
  * Every greedy ordering takes a row holding the completion condition's item (`game_info[p].completion_condition`)
  * last (`routeChooser`'s `goal`).
@@ -27,12 +36,25 @@
 import { RESTART_TARGET, deriveLegs, eventPrerequisites, eventCrossingsOnPath, gameStateEventsOf, regionOfLocation,
     regionPathHops } from './surveyRoute.js';
 import { RESTART_WARP } from '../../frontend/modules/procgenCore/restartWarp.js';
-import { rankCandidates } from '../../frontend/modules/procgenCore/routeChooser.js';
+import { DEFAULT_LOOKAHEAD, grabOnTheWay, rankCandidates, rankLookahead } from '../../frontend/modules/procgenCore/routeChooser.js';
 import { detectBidirectionalMode } from '../../frontend/modules/shared/bidirectionalDetector.js';
 
 export const ORDERINGS = Object.freeze(['listed', 'sphere-cheapest', 'reachable-cheapest',
     'sphere-cheapest+sweep', 'reachable-cheapest+sweep', 'sphere-cheapest+pocket', 'reachable-cheapest+pocket',
-    'sphere-cheapest+pocket-item', 'reachable-cheapest+pocket-item']);
+    'sphere-cheapest+pocket-item', 'reachable-cheapest+pocket-item',
+    'sphere-cheapest+sweep+grab', 'reachable-cheapest+grab', 'sphere-cheapest+sweep+pocket-item',
+    'sphere-cheapest+sweep+pocket-item+grab', 'reachable-cheapest+pocket-item+grab',
+    'sphere-cheapest+sweep+lookahead', 'reachable-cheapest+lookahead', 'sphere-cheapest+sweep+lookahead+grab',
+    'reachable-cheapest+lookahead3']);
+
+/** The lookahead depth an ordering's `+lookahead` / `+lookaheadK` modifier asks for, or 0 for none. */
+export function lookaheadDepthOf(mods) {
+    for (const m of mods) {
+        const hit = /^lookahead(\d*)$/.exec(m);
+        if (hit) return hit[1] ? Number(hit[1]) : DEFAULT_LOOKAHEAD.depth;
+    }
+    return 0;
+}
 
 /**
  * The bot's queue rows, from a sphere log's entries (`{type, sphere_index, player_data}`): every `state_update`'s
@@ -107,32 +129,35 @@ export function orderRows({ regions, ruleHolds, start, rows, ordering, restart =
     const sweep = mods.includes('sweep');
     const pocketItem = mods.includes('pocket-item');
     const pocketAware = pocketItem || mods.includes('pocket');
+    const grab = mods.includes('grab');
+    const lookahead = lookaheadDepthOf(mods);
     const events = gameStateEventsOf(regions);
     const menuStart = regions[RESTART_TARGET]?.exits?.find((e) => e.name === 'GameStart')?.connected_region ?? null;
     const locRule = new Map();
     for (const reg of Object.values(regions)) for (const l of reg.locations ?? []) locRule.set(l.name, l.access_rule ?? null);
-    const items = {};
+    const state = { items: {} };
+    const items = state.items;
     const wanted = rows.slice();
     const order = [];
     let here = start;
-    const plan = (row) => {
+    const plan = (row, from = here, items = state.items) => {
         const to = regionOfLocation(regions, row.location);
         if (!ruleHolds(locRule.get(row.location), items)) return null;
-        const walk = here === to ? { path: [here], exits: [] } : regionPathHops(regions, ruleHolds, here, to, items);
+        const walk = from === to ? { path: [from], exits: [] } : regionPathHops(regions, ruleHolds, from, to, items);
         if (walk) return { legs: [walk], restart: false };
         if (restart && menuStart) {
             const onward = regionPathHops(regions, ruleHolds, menuStart, to, items);
             if (onward) {
-                return { legs: [{ path: [here, RESTART_TARGET, ...onward.path],
+                return { legs: [{ path: [from, RESTART_TARGET, ...onward.path],
                     exits: [RESTART_WARP.label, 'GameStart', ...onward.exits] }], restart: true };
             }
         }
         const pre = events.length === 0 ? null
-            : eventPrerequisites({ regions, ruleHolds, here, items, events, target: to, targetRule: locRule.get(row.location) });
+            : eventPrerequisites({ regions, ruleHolds, here: from, items, events, target: to, targetRule: locRule.get(row.location) });
         if (!pre) return null;
         const legs = [];
         const its = { ...items };
-        let cur = here;
+        let cur = from;
         for (const e of pre) {
             const p = regionPathHops(regions, ruleHolds, cur, e.region, its);
             if (!p) return null;
@@ -145,7 +170,9 @@ export function orderRows({ regions, ruleHolds, start, rows, ordering, restart =
         legs.push(last);
         return { legs, restart: false, prereqs: pre };
     };
-    const price = (p, row) => p && { hops: p.legs.reduce((n, l) => n + l.path.length - 1, 0), restart: p.restart,
+    const hopsOf = (p) => p.legs.reduce((n, l) => n + l.path.length - 1, 0);
+    const endOf = (p) => { const last = p.legs[p.legs.length - 1].path; return last[last.length - 1]; };
+    const price = (p, row) => p && { hops: hopsOf(p), restart: p.restart,
         pocket: pocketAware && restart && !!menuStart && wanted.length > 1 && isPocket(p, row) };
     // ⛓ POCKET — no walk leads from the row's region back to the start with the items held NOW (the bot's live
     //   snapshot has no more than that): leaving it owes a Restart.
@@ -167,7 +194,30 @@ export function orderRows({ regions, ruleHolds, start, rows, ordering, restart =
             if (!plans.has(row)) plans.set(row, plan(row));
             return price(plans.get(row), row);
         };
-        let ranked = rankCandidates(pool, { cost, restartPenalty, tieBreak });
+        let ranked;
+        if (lookahead > 1) {
+            // ⛓ LOOKAHEAD — price each row by the cheapest K-row sequence starting with it (`next` = one step).
+            const plans2 = new Map();
+            const planAt = (row, at) => {
+                const key = `${at.here}\u0000${itemsKey(at.items)}\u0000${row.location}`;
+                if (!plans2.has(key)) plans2.set(key, plan(row, at.here, at.items));
+                return plans2.get(key);
+            };
+            const next = (row, at) => {
+                const from = at ?? { here, items, wanted };
+                const p = from === at ? planAt(row, from) : plans.get(row) ?? (cost(row), plans.get(row));
+                if (!p) return null;
+                const after = advance(from, row, p);
+                const left = after.wanted;
+                if (left.length === 0) return null;
+                const lo = Math.min(...left.map(majorOf));
+                const candidates = scope === 'sphere-cheapest' ? left.filter((r) => majorOf(r) === lo) : left;
+                return { state: after, candidates, cost: (r) => price(planAt(r, after), r) };
+            };
+            ranked = rankLookahead(pool, cost, { next, depth: lookahead, beam: DEFAULT_LOOKAHEAD.beam, restartPenalty, tieBreak });
+        } else {
+            ranked = rankCandidates(pool, { cost, restartPenalty, tieBreak });
+        }
         if (sweep && ranked[0]?.price.restart && menuStart && !regionPathHops(regions, ruleHolds, here, menuStart, items)) {
             // ⛓ POCKET SWEEP — no walk leaves this pocket: take what a walk from here reaches before the Restart.
             const walkable = rankCandidates(wanted, { cost, restartPenalty: Infinity, tieBreak })
@@ -178,22 +228,43 @@ export function orderRows({ regions, ruleHolds, start, rows, ordering, restart =
             throw new Error(`orderRows(${ordering}): no remaining row has a route from ${here} `
                 + `(remaining: ${wanted.slice(0, 5).map((r) => r.sphere).join(', ')}…)`);
         }
-        const pick = ranked[0].candidate;
-        const p = plans.get(pick);
-        // the walk's own credits, as deriveLegs takes them: events crossed on the way, then the prerequisites broken
-        (p.prereqs ?? []).forEach((e, i) => {
-            for (const c of eventCrossingsOnPath(regions, p.legs[i].path, p.legs[i].exits, events, items)) items[c.event.item] = 1;
-            items[e.item] = 1;
-        });
-        const last = p.legs[p.legs.length - 1];
-        for (const c of eventCrossingsOnPath(regions, last.path, last.exits, events, items)) items[c.event.item] = 1;
-        items[pick.item] = (items[pick.item] ?? 0) + 1;
-        here = last.path[last.path.length - 1];
+        let pick = ranked[0].candidate;
+        if (grab) {
+            // ⛓ GRAB-ON-THE-WAY — a remaining row this route reaches at zero detour is taken first.
+            const target = pick;
+            const base = cost(target);
+            pick = grabOnTheWay(target, wanted.filter((r) => r !== target), { cost, tieBreak, costVia: (c) => {
+                const pc = cost(c) && plans.get(c);
+                if (!pc) return null;
+                const pt = plan(target, endOf(pc));
+                return pt && { hops: hopsOf(pc) + hopsOf(pt),
+                    restarts: (pc.restart ? 1 : 0) + (pt.restart ? 1 : 0) + (base.pocket ? 1 : 0) };
+            } });
+        }
+        const after = advance({ here, items, wanted }, pick, plans.get(pick));
+        Object.assign(items, after.items);
+        here = after.here;
         order.push(pick);
         wanted.splice(wanted.indexOf(pick), 1);
     }
     return order;
+
+    // ONE STEP of the walk, as deriveLegs takes it: events crossed on the way, then the prerequisites broken, then the
+    // row's own item; the walk ends where the plan's last leg ends. Pure: `at` is not written.
+    function advance(at, pick, p) {
+        const its = { ...at.items };
+        (p.prereqs ?? []).forEach((e, i) => {
+            for (const c of eventCrossingsOnPath(regions, p.legs[i].path, p.legs[i].exits, events, its)) its[c.event.item] = 1;
+            its[e.item] = 1;
+        });
+        const last = p.legs[p.legs.length - 1];
+        for (const c of eventCrossingsOnPath(regions, last.path, last.exits, events, its)) its[c.event.item] = 1;
+        its[pick.item] = (its[pick.item] ?? 0) + 1;
+        return { here: last.path[last.path.length - 1], items: its, wanted: at.wanted.filter((r) => r !== pick) };
+    }
 }
+
+const itemsKey = (items) => Object.keys(items).filter((k) => items[k]).sort().map((k) => `${k}=${items[k]}`).join(',');
 
 /** `level_17__r1c5` → 17; null for a region that names no level (`Menu`, or a world without levels). */
 export function levelOfRegion(region) {

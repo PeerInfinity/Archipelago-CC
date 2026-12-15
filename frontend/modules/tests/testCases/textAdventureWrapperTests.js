@@ -30,7 +30,11 @@ import {
     DEFAULT_OBSTACLES,
 } from '../../shared/procgen/library.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
-import { processMessageTemplate } from '../../textAdventureSubstrateWrapper/templating.js';
+import { exitLabel, processMessageTemplate, thingLines } from '../../textAdventureSubstrateWrapper/templating.js';
+import { presentedProse } from '../../textAdventureSubstrateWrapper/textAdventureRoom.js';
+import { defaultContentSetOf } from '../../procgenPipeline/worldContent.js';
+import appEventBus from '../../../app/core/eventBus.js';
+import { createMessage, MessageTypes } from '../../shared/communicationProtocol.js';
 
 const PROCGEN_RULES_PATH = './presets/procgen_maze/AP_1/AP_1_rules.json';
 
@@ -59,7 +63,6 @@ function buildTaswSpiralRules(driver) {
             maxItemsPerRegion: 2,
             startSubstrate: 'text_adventure',
         },
-        hazardOpts: {},
     });
     const rulesJson = buildRulesJson(grid, {
         startCell,
@@ -634,7 +637,6 @@ async function locationCheckLoopModePassThrough(testController) {
                 maxItemsPerRegion: 2,
                 startSubstrate: 'text_adventure',
             },
-            hazardOpts: {},
         });
         grid = result.grid; startCell = result.startCell; stats = result.stats;
     } catch (e) {
@@ -1189,10 +1191,12 @@ async function conceptProseInPlay(testController) {
     const isRoom = (name) => sidecars[name]?.substrate === 'text_adventure';
     const gated = (r) => !!r && r.rule !== 'True_';
     const entryTA = substrateRegistry.get('text_adventure');
-    testController.reportCondition('⛓ premise: the text_adventure entry declares conceptRealisations',
-        !!entryTA?.conceptRealisations?.guardian);
-    if (!entryTA?.conceptRealisations?.guardian) return testController.getOverallResult();
-    const G = entryTA.conceptRealisations.guardian.placements.gate.mechanic.prose;
+    testController.reportCondition('⛓ premise: the text_adventure entry declares conceptRealisations and a default content pack',
+        !!entryTA?.conceptRealisations?.guardian && !!entryTA?.defaultContentPack);
+    if (!entryTA?.conceptRealisations?.guardian || !entryTA?.defaultContentPack) return testController.getOverallResult();
+    // ⛓ CONTENT SETS R1 — the words are the default pack's, which the app's boot preloaded.
+    const contentSet = defaultContentSetOf([entryTA.defaultContentPack]);
+    const G = presentedProse(contentSet, 'gate', 'guardian');
 
     // ⛓ The room and its exit: as tasw-gate-holds-in-play finds them, read off the document.
     const starts = doc.start_regions?.[slot]?.default ?? [];
@@ -1221,7 +1225,7 @@ async function conceptProseInPlay(testController) {
         payload.exits.some((e) => e.exit_id === guarded.name));
     const world = entryTA.deserializeWorld(payload);
     entryTA.placeFromRules(world, {
-        exit_rules: { [guarded.name]: SWORD_RULE }, params: { concepts: ['guardian', 'sword'] },
+        exit_rules: { [guarded.name]: SWORD_RULE }, params: { concepts: ['guardian', 'sword'], contentSet },
     });
     const rewritten = entryTA.serializeWorld(world, entryTA.extractPathsAndObstacles(world, { regionId: room }));
     sidecars[room].playable_payload = {
@@ -1357,6 +1361,108 @@ registerTest({
                + 'asserts the move is refused and the guardian\'s blocked prose is displayed, then grants the '
                + 'sword and asserts the move succeeds with the passedWith prose displayed (concept library T2).',
     testFunction: conceptProseInPlay,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⛓⛓ CONTENT SETS R1 — **A ROOM'S PLACE IS WHAT THE PLAYER SEES.** A theme's
+ * `place` concept is baked into a room's payload `prose` as `name` and
+ * `description` (pinned in node: `textAdventureContent.test.js`); this row holds
+ * the bridge's half. The world is `procgen_topdown/AP_11` with ONE text-adventure
+ * room behind an open exit given a place IN THE TEST (its payload's `prose`
+ * gains `name` and `description`; the document is mutated in memory only).
+ * Asserts, on entering that room: the arrival line the engine displayed is the
+ * place's description (its `{regionName}` filled), not "You are in …", and the
+ * room's title is the place's name.
+ */
+const PLACE_IN_PLAY = Object.freeze({
+    name: 'The Waiting Room',
+    description: 'A plain room that knows it is {regionName}. The exits are where the generator left them.',
+});
+
+async function roomPlaceInPlay(testController) {
+    const doc = await (await fetch(GATED_TA_PRESET_PATH)).json();
+    const slot = '1';
+    const regions = doc.regions[slot];
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const isRoom = (name) => sidecars[name]?.substrate === 'text_adventure';
+    const gated = (r) => !!r && r.rule !== 'True_';
+    const starts = doc.start_regions?.[slot]?.default ?? [];
+    let start = null;
+    let entry = null;
+    for (const s of [...(Array.isArray(starts) ? starts : []), ...Object.keys(regions)]) {
+        const e = (regions[s]?.exits ?? []).find((x) => !gated(x.access_rule) && isRoom(x.connected_region)
+            && x.connected_region !== s);
+        if (e) { start = s; entry = e; break; }
+    }
+    testController.reportCondition('⛓ premise: the document has a text-adventure room behind an open exit', !!entry);
+    if (!entry) return testController.getOverallResult();
+    const room = entry.connected_region;
+    const payload = sidecars[room].playable_payload;
+    payload.prose = { ...PLACE_IN_PLAY, exits: { ...(payload.prose?.exits ?? {}) }, locations: { ...(payload.prose?.locations ?? {}) } };
+    const wantLine = processMessageTemplate(PLACE_IN_PLAY.description, { regionName: room });
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+    testController.eventBus.publish('files:jsonLoaded', {
+        jsonData: doc, selectedPlayerId: slot, sourceName: 'tasw-room-place-in-play',
+    });
+    await rulesLoaded;
+    await testController.stateManager.pingWorker('after-rules-load', 3000);
+    testController.log(`start ${start} --${entry.name}--> ${room} (given the place "${PLACE_IN_PLAY.name}")`);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+    const iframeDoc = () => document.querySelector('iframe.tasw-iframe')?.contentDocument ?? null;
+    const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click',
+        { bubbles: true, cancelable: true }));
+    const linkFor = (id) => [...(iframeDoc()?.querySelectorAll('[data-exit-id]') ?? [])]
+        .find((l) => l.getAttribute('data-exit-id') === id) ?? null;
+    const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+    const title = () => iframeDoc()?.querySelector('.tae-actions-title')?.textContent ?? null;
+
+    const mounted = await testController.pollForCondition(
+        () => [start, room].includes(gs.getCurrentRegion()) && iframeDoc()?.querySelector('.tae-actions') !== null,
+        `the wrapper rendered ${start} or ${room}`, 15000, 300);
+    testController.reportCondition(`the wrapper rendered ${start} or ${room}`, !!mounted);
+    if (!mounted) return testController.getOverallResult();
+    const before = messages().length;
+    if (gs.getCurrentRegion() === start) {
+        for (let i = 0; i < 20 && !linkFor(entry.name); i++) {
+            const explore = iframeDoc()?.querySelector('[data-action="explore"]');
+            if (!explore) break;
+            click(explore);
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        testController.reportCondition(`the wrapper rendered ${start}'s exit ${entry.name}`, !!linkFor(entry.name));
+        if (!linkFor(entry.name)) return testController.getOverallResult();
+        click(linkFor(entry.name));
+    }
+    const inRoom = await testController.pollForCondition(() => gs.getCurrentRegion() === room,
+        `the player is in ${room}`, 8000, 100);
+    testController.reportCondition(`the player is in ${room}`, !!inRoom);
+    if (!inRoom) return testController.getOverallResult();
+    const said = await testController.pollForCondition(() => messages().includes(wantLine),
+        `the engine displayed ${room}'s place description on arrival`, 5000, 100);
+    testController.reportCondition(`the engine displayed ${room}'s place description on arrival`, !!said);
+    testController.reportCondition(`…and not the generic "You are in ${room}." line`,
+        !messages().slice(before).includes(`You are in ${room}.`));
+    const titled = await testController.pollForCondition(() => title() === PLACE_IN_PLAY.name,
+        `${room}'s title is the place's name`, 5000, 100);
+    testController.reportCondition(`${room}'s title is the place's name (it read "${title()}")`, !!titled);
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'tasw-room-place-in-play',
+    name: 'Wrapper: a room whose payload carries a place shows its name as the title and its description on arrival',
+    description: 'Loads procgen_topdown/AP_11 with one text-adventure room\'s payload prose given a name and a '
+               + 'description (a theme\'s place concept, content sets R1); enters the room and asserts the arrival '
+               + 'line is the description and the title is the name.',
+    testFunction: roomPlaceInPlay,
     category: 'textAdventureSubstrateWrapper',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });
@@ -1546,6 +1652,525 @@ registerTest({
                + 'text-adventure START\'s sword-gated exit is refused with the guardian\'s blocked prose, and that with '
                + 'the sword granted it opens and moves the player with the passedWith prose. The sword is removed after.',
     testFunction: conceptTrialPlays,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⛓⛓ CONTENT SETS R3 — **THE THEME `meta` IN PLAY.**
+ *
+ * The world is the committed `meta_trial` preset (`META_TRIAL_STATE`: the
+ * concept trial with `content: ['meta']`), loaded as a document is loaded and
+ * never changed. Every expected word is read from the theme pack the document
+ * records (`procgen_metadata[slot].content`, ⚠ a per-player map), fetched from
+ * `packs/`, never spelled here. Asserts:
+ *   1. the START (a text-adventure room) shows a theme place: its title is a
+ *      `place` concept's name and the arrival line is its description;
+ *   2. the sword-gated exit is refused with the Gate's `blocked` line, and with
+ *      the sword granted it opens and moves the player with its `passedWith` line;
+ *   3. the maze's water gate (the theme presents no water) is drawn from the
+ *      maze's DEFAULT pack: its name, colour and symbol in the deserialized world
+ *      equal the maze pack's water concept and the concept_trial preset's row.
+ * ⚠ In this world the guardian is the text adventure's gate, so the Gate's MAZE
+ * look is not on screen here; `procgenPipeline/metaTrialWorld.test.js` pins it on
+ * a maze world. The sword is removed after.
+ */
+const META_TRIAL_PRESET_PATH = './presets/meta_trial/AP_1/AP_1_rules.json';
+
+async function packLayers(id) {
+    const pack = await (await fetch(`./packs/${id}/pack.json`, { cache: 'no-store' })).json();
+    const read = async (layer) => (pack.layers?.[layer]
+        ? (await fetch(`./packs/${id}/${pack.layers[layer]}`, { cache: 'no-store' })).json() : null);
+    return { concepts: (await read('concepts'))?.concepts ?? {}, strings: (await read('text'))?.strings ?? {} };
+}
+
+async function metaTrialPlays(testController) {
+    const doc = await (await fetch(META_TRIAL_PRESET_PATH, { cache: 'no-store' })).json();
+    const slot = '1';
+    const theme = doc.procgen_metadata?.[slot]?.content?.[0] ?? null;
+    testController.reportCondition(`⛓ premise: ${META_TRIAL_PRESET_PATH} records a content set for player ${slot} (${theme})`, !!theme);
+    if (!theme) return testController.getOverallResult();
+    const meta = await packLayers(theme);
+    const mazePack = await packLayers(substrateRegistry.get('maze').defaultContentPack);
+    const presenter = (layers, mechanic) => Object.values(layers.concepts).find((c) => c.presents === mechanic) ?? null;
+    const gateConcept = presenter(meta, 'guardian');
+    const places = Object.values(meta.concepts).filter((c) => c.kind === 'place');
+    testController.reportCondition(`⛓ premise: the pack "${theme}" presents the guardian with both lines, offers places, and presents no water`,
+        !!gateConcept?.text?.blocked && !!gateConcept?.text?.passedWith && places.length > 0 && !presenter(meta, 'water'));
+    if (!gateConcept || !places.length) return testController.getOverallResult();
+
+    const regions = doc.regions[slot];
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const start = regions.Menu.exits[0].connected_region;
+    const room = sidecars[start]?.playable_payload;
+    const guarded = Object.keys(room?.prose?.exits ?? {})[0] ?? null;
+    const target = room?.exits?.find((e) => e.exit_id === guarded)?.targetRegion ?? null;
+    const rule = regions[start]?.exits?.find((x) => x.connected_region === target)?.access_rule ?? null;
+    const sword = itemsOfRule(rule)?.[0] ?? null;
+    const place = places.find((p) => p.name === room?.prose?.name) ?? null;
+    const waterRegion = Object.entries(sidecars).find(([, s]) => s.substrate === 'maze'
+        && Object.values(s.playable_payload?.obstacleLib ?? {}).some((d) => d.concept === 'water'))?.[0] ?? null;
+    const [waterId] = Object.entries(sidecars[waterRegion]?.playable_payload?.obstacleLib ?? {})
+        .find(([, d]) => d.concept === 'water') ?? [];
+    testController.reportCondition(`⛓ premise: START ${start} is a text-adventure room with a "${theme}" place and a gated exit `
+        + `${guarded} → ${target} on ${sword}; ${waterRegion} is a maze with the water gate ${waterId}`,
+    sidecars[start]?.substrate === 'text_adventure' && !!place && !!guarded && !!sword && !!waterId);
+    if (!place || !guarded || !sword || !waterId) return testController.getOverallResult();
+    // ⛓ S1: the Gate's `{item}` was filled at GENERATION with the item its rule asks for (the rule's own item here)
+    const vars = { exitName: guarded, destinationRegion: target, item: sword };
+    const wantBlocked = processMessageTemplate(meta.strings[gateConcept.text.blocked], vars);
+    const wantPassed = processMessageTemplate(meta.strings[gateConcept.text.passedWith], vars);
+    const wantArrival = processMessageTemplate(place.description, { regionName: start });
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    let swordGranted = false;
+    let observer = null;
+    try {
+        const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+        testController.eventBus.publish('files:jsonLoaded', {
+            jsonData: doc, selectedPlayerId: slot, sourceName: 'meta-trial-plays',
+        });
+        await rulesLoaded;
+        await testController.stateManager.pingWorker('after-rules-load', 3000);
+        // ⛔ IDENTITY (trap 1302): the warehouse is matched on game name and region set. ⚠ concept_trial has the
+        //   same game name and region set, and its maze payloads are this world's byte for byte (asserted below
+        //   from the two documents), so the maze half cannot tell the two apart; the text-adventure half (the
+        //   place's title and arrival line, the Gate's words) is what only THIS document carries.
+        const getWarehouse = () => window.centralRegistry?.getPublicFunction('procgenPlayer', 'getWarehouse')?.();
+        const ours = await testController.pollForCondition(() => {
+            const w = getWarehouse();
+            return testController.stateManager.getGameName?.() === doc.game_name
+                && !!w?.regions?.get(waterRegion)?.world?.obstacleLib?.[waterId]
+                && JSON.stringify(Object.keys(sidecars).sort()) === JSON.stringify([...(w.regions.keys())].sort());
+        }, `the loaded document is ${META_TRIAL_PRESET_PATH} and ${waterRegion}'s world holds ${waterId}`, 10000, 100);
+        testController.reportCondition(`the loaded document is ${META_TRIAL_PRESET_PATH} and ${waterRegion}'s world holds ${waterId}`, !!ours);
+        if (!ours) return testController.getOverallResult();
+
+        // (3) the fall-through: the water gate is the maze default pack's, and the concept trial's.
+        const def = getWarehouse()?.regions?.get(waterRegion)?.world?.obstacleLib?.[waterId] ?? {};
+        const mazeWater = presenter(mazePack, 'water');
+        testController.assertEqual(`${waterId} is drawn with the maze default pack's water (name, colour, symbol)`,
+            JSON.stringify({ name: mazeWater?.name, color: mazeWater?.look?.color, symbol: mazeWater?.look?.symbol }),
+            JSON.stringify({ name: def.name, color: def.color, symbol: def.symbol }));
+        const control = await (await fetch(CONCEPT_TRIAL_PRESET_PATH, { cache: 'no-store' })).json();
+        testController.assertEqual(`${waterId}'s row is the concept_trial preset's, byte for byte`,
+            JSON.stringify(control.preset_sidecars?.[slot]?.[waterRegion]?.playable_payload?.obstacleLib?.[waterId] ?? null),
+            JSON.stringify(sidecars[waterRegion].playable_payload.obstacleLib[waterId]));
+
+        // (1) the START shows its place.
+        testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+        const iframeDoc = () => document.querySelector('iframe.tasw-iframe')?.contentDocument ?? null;
+        const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click',
+            { bubbles: true, cancelable: true }));
+        const linkFor = (id) => [...(iframeDoc()?.querySelectorAll('[data-exit-id]') ?? [])]
+            .find((l) => l.getAttribute('data-exit-id') === id) ?? null;
+        const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+        const title = () => iframeDoc()?.querySelector('.tae-actions-title')?.textContent ?? null;
+        const inStart = await testController.pollForCondition(
+            () => gs.getCurrentRegion() === start && iframeDoc()?.querySelector('.tae-actions') !== null,
+            `the wrapper rendered ${start}`, 15000, 200);
+        testController.reportCondition(`the wrapper rendered ${start}`, !!inStart);
+        if (!inStart) return testController.getOverallResult();
+        const titled = await testController.pollForCondition(() => title() === place.name,
+            `${start}'s title is the place's name`, 5000, 100);
+        testController.reportCondition(`${start}'s title is the "${theme}" place's name "${place.name}" (it read "${title()}")`, !!titled);
+        const described = await testController.pollForCondition(() => messages().includes(wantArrival),
+            `${start}'s arrival line is the place's description`, 5000, 100);
+        testController.reportCondition(`${start}'s arrival line is the place's description`, !!described);
+        if (!described) testController.log(`messages: ${JSON.stringify(messages())}`, 'error');
+        // ⛓ S1 — the START lists each of its things, by name, drawn with its kind's class (not as a check).
+        for (const t of room?.things ?? []) {
+            const link = () => [...(iframeDoc()?.querySelectorAll('[data-item-id]') ?? [])]
+                .find((l) => l.getAttribute('data-item-id') === `thing:${t.id}`) ?? null;
+            // eslint-disable-next-line no-await-in-loop
+            const listed = await testController.pollForCondition(() => link()?.textContent.includes(t.name),
+                `${start} lists its thing "${t.name}"`, 5000, 100);
+            testController.reportCondition(`${start} lists its thing "${t.name}" (a "${theme}" ${t.kind}) with class tae-item-kind-${t.kind}`,
+                !!listed && link().classList.contains(`tae-item-kind-${t.kind}`) && !!meta.concepts[t.concept]);
+        }
+
+        // (2) the Gate, without and with the sword.
+        for (let i = 0; i < 20 && !linkFor(guarded); i++) {
+            const explore = iframeDoc()?.querySelector('[data-action="explore"]');
+            if (!explore) break;
+            click(explore);
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        testController.reportCondition(`the wrapper rendered ${start}'s exit ${guarded}`, !!linkFor(guarded));
+        if (!linkFor(guarded)) return testController.getOverallResult();
+        const seen = [];
+        const take = (n) => {
+            if (n.nodeType !== 1) return;
+            if (n.matches?.('.tae-msg')) seen.push(n.textContent);
+            for (const m of n.querySelectorAll?.('.tae-msg') ?? []) seen.push(m.textContent);
+        };
+        observer = new (iframeDoc().defaultView.MutationObserver)((recs) => recs.forEach((r) => r.addedNodes.forEach(take)));
+        observer.observe(iframeDoc().body, { childList: true, subtree: true });
+        testController.reportCondition(`⛓ premise: ${sword} is not held`,
+            !((testController.stateManager.getSnapshot()?.inventory ?? {})[sword] > 0));
+        const before = seen.length;
+        click(linkFor(guarded));
+        const saidBlocked = await testController.pollForCondition(() => seen.slice(before).includes(wantBlocked),
+            `the engine displayed the Gate's blocked line for ${guarded}`, 5000, 100);
+        testController.reportCondition(`the engine displayed the Gate's blocked line for ${guarded}`, !!saidBlocked);
+        const until = Date.now() + GATE_SETTLE_MS;
+        let stayed = true;
+        while (Date.now() < until) {
+            if (gs.getCurrentRegion() !== start) { stayed = false; break; }
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        testController.reportCondition(`the click on ${guarded} leaves the player in ${start} for ${GATE_SETTLE_MS} ms`, stayed);
+
+        await testController.stateManager.addItemToInventory(sword, 1);
+        swordGranted = true;
+        await testController.stateManager.pingWorker('after-sword', 3000);
+        const opened = await testController.pollForCondition(
+            () => linkFor(guarded)?.classList.contains('tae-link-accessible'),
+            `${guarded} becomes accessible once ${sword} is held`, 8000, 100);
+        testController.reportCondition(`${guarded} becomes tae-link-accessible once ${sword} is held`, !!opened);
+        if (!opened) return testController.getOverallResult();
+        const beforeMove = seen.length;
+        click(linkFor(guarded));
+        const moved = await testController.pollForCondition(() => gs.getCurrentRegion() === target,
+            `the click on ${guarded} moved the player to ${target}`, 8000, 50);
+        testController.reportCondition(`the click on ${guarded} moved the player to ${target}`, !!moved);
+        testController.reportCondition(`the engine displayed the Gate's passedWith line for ${guarded}`,
+            seen.slice(beforeMove).includes(wantPassed));
+        return testController.getOverallResult();
+    } finally {
+        observer?.disconnect();
+        if (swordGranted) await testController.stateManager.removeItemFromInventory(sword, 1);
+    }
+}
+
+registerTest({
+    id: 'meta-trial-plays',
+    name: 'Meta theme trial: the text adventure speaks the Gate and a meta place; the maze\'s water gate is the default\'s',
+    description: 'Loads the committed meta_trial preset (content sets R3: the concept trial with the theme pack meta); '
+               + 'reads the words from the pack the document records. Asserts the START\'s title and arrival line are a '
+               + 'meta place\'s, the sword-gated exit is refused with the Gate\'s blocked line and, with the sword granted, '
+               + 'opens with its passedWith line, and the maze\'s water gate (which the theme does not present) is the '
+               + 'maze default pack\'s and the concept_trial preset\'s row. The sword is removed after.',
+    testFunction: metaTrialPlays,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+
+/**
+ * ⛓⛓ CONTENT SETS S1 — **A THING IS LOOKED AT, NOT CHECKED.**
+ *
+ * The world is the committed `meta_trial` preset, loaded as a document is
+ * loaded and never changed. Its START (a text-adventure room) holds a thing
+ * from the theme (`things` in its payload: a character carrying a piece of
+ * information). Every expected word is read off the document. Asserts: the
+ * thing is listed; examining it shows its lines (`thingLines`) and publishes
+ * `content:thingExamined` naming it; NO location is checked (the snapshot's
+ * checked set is unchanged for a settle window); and it can be examined again,
+ * with the same lines and a second event.
+ */
+async function thingExamineInPlay(testController) {
+    const doc = await (await fetch(META_TRIAL_PRESET_PATH, { cache: 'no-store' })).json();
+    const slot = '1';
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const start = doc.regions[slot].Menu.exits[0].connected_region;
+    const thing = sidecars[start]?.playable_payload?.things?.[0] ?? null;
+    testController.reportCondition(`⛓ premise: ${META_TRIAL_PRESET_PATH}'s START ${start} is a text-adventure room holding a thing`,
+        sidecars[start]?.substrate === 'text_adventure' && !!thing);
+    if (!thing) return testController.getOverallResult();
+    const itemId = `thing:${thing.id}`;
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    const events = [];
+    const off = testController.eventBus.subscribe('content:thingExamined', (data) => { events.push(data); }, 'tests');
+    try {
+        const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+        testController.eventBus.publish('files:jsonLoaded', {
+            jsonData: doc, selectedPlayerId: slot, sourceName: 'tasw-thing-examine-in-play',
+        });
+        await rulesLoaded;
+        await testController.stateManager.pingWorker('after-rules-load', 3000);
+
+        testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+        const iframeDoc = () => document.querySelector('iframe.tasw-iframe')?.contentDocument ?? null;
+        const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click',
+            { bubbles: true, cancelable: true }));
+        const link = () => [...(iframeDoc()?.querySelectorAll('[data-item-id]') ?? [])]
+            .find((l) => l.getAttribute('data-item-id') === itemId) ?? null;
+        const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+        const listed = await testController.pollForCondition(
+            () => gs.getCurrentRegion() === start && link()?.classList.contains('tae-link-accessible'),
+            `${start} lists "${thing.name}" as an accessible link`, 15000, 200);
+        testController.reportCondition(`${start} lists "${thing.name}" as an accessible link`, !!listed);
+        if (!listed) return testController.getOverallResult();
+        // the lines as the engine shows them (HTML → text, in the iframe's own document)
+        const asText = (html) => { const d = iframeDoc().createElement('div'); d.innerHTML = html; return d.textContent; };
+        const want = thingLines(thing).map(asText);
+        const checkedCount = () => {
+            const c = testController.stateManager.getSnapshot()?.checkedLocations;
+            return c instanceof Set ? c.size : (Array.isArray(c) ? c.length : Object.keys(c ?? {}).length);
+        };
+        const checkedBefore = checkedCount();
+
+        const shownTimes = (line) => messages().filter((m) => m === line).length;
+        for (const round of [1, 2]) {
+            click(link());
+            // eslint-disable-next-line no-await-in-loop
+            const shown = await testController.pollForCondition(
+                () => want.every((line) => shownTimes(line) >= round) && events.length >= round,
+                `examine #${round}: the lines are shown and content:thingExamined was published`, 5000, 100);
+            testController.reportCondition(`examine #${round} of "${thing.name}" showed its ${want.length} line(s) and published content:thingExamined`, !!shown);
+            if (!shown) { testController.log(`messages: ${JSON.stringify(messages())}`, 'error'); return testController.getOverallResult(); }
+            testController.assertEqual(`examine #${round}: the event names the region, the thing, its concept and its information`,
+                JSON.stringify({ region: start, thing: thing.id, concept: thing.concept, info: thing.info?.concept ?? null }),
+                JSON.stringify({ region: events[round - 1]?.region, thing: events[round - 1]?.thing,
+                    concept: events[round - 1]?.concept, info: events[round - 1]?.info }));
+        }
+        // no location check: the checked set does not move over a settle window
+        await testController.stateManager.pingWorker('after-thing-examined', 3000);
+        const until = Date.now() + GATE_SETTLE_MS;
+        let unchanged = true;
+        while (Date.now() < until) {
+            if (checkedCount() !== checkedBefore) { unchanged = false; break; }
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        testController.reportCondition(`examining "${thing.name}" twice checked no location (${checkedBefore} checked, for ${GATE_SETTLE_MS} ms)`, unchanged);
+        testController.reportCondition(`"${thing.name}" is still listed and accessible after two examines (never collected)`,
+            !!link()?.classList.contains('tae-link-accessible'));
+        return testController.getOverallResult();
+    } finally {
+        try { off?.(); } catch { /* ignore */ }
+    }
+}
+
+registerTest({
+    id: 'tasw-thing-examine-in-play',
+    name: 'Wrapper: a thing that is not an AP check shows its text, publishes content:thingExamined, checks nothing, reads twice',
+    description: 'Loads the committed meta_trial preset (content sets S1: its START holds a theme character carrying a '
+               + 'piece of information); examines the thing twice and asserts both times its lines are shown and '
+               + 'content:thingExamined names it, no location is checked, and it stays listed.',
+    testFunction: thingExamineInPlay,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⛓⛓ TAARR-2 — **A RESYNC IS NOT A MOVE: THE ARRIVAL LINE PRINTS ONCE.**
+ *
+ * gameState and the iframe adapter publish `gameState:regionChanged` with
+ * `resync: true` to EVERY iframe whenever ANY iframe connects or announces
+ * ready. The bridge once applied each one as an arrival, so at boot (9
+ * iframes in the layout) the room's arrival line printed ~7–10 times
+ * (TAARR-1). Loads meta_trial and opens the panel, then asserts:
+ *   1. the panel shows exactly 1 arrival line for its START;
+ *   2. a same-region resync from the REAL producer (another iframe's
+ *      `iframe:appReady` → gameState, as cloudberry P4a's row does) leaves it at 1;
+ *   3. a resync naming a DIFFERENT room still applies (the panel catches up):
+ *      posted straight into this iframe in the adapter's own message shape,
+ *      because a host-bus publish would move every other region subscriber.
+ *      It is then put back with a resync to the START.
+ */
+async function resyncPrintsArrivalOnce(testController) {
+    const doc = await (await fetch(META_TRIAL_PRESET_PATH, { cache: 'no-store' })).json();
+    const slot = '1';
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const start = doc.regions[slot].Menu.exits[0].connected_region;
+    const startProse = sidecars[start]?.playable_payload?.prose ?? null;
+    const other = Object.keys(sidecars).find((r) => r !== start) ?? null;
+    testController.reportCondition(`⛓ premise: ${META_TRIAL_PRESET_PATH}'s START ${start} is a text-adventure room with a `
+        + `place description, and another sidecar region (${other}) exists`,
+        sidecars[start]?.substrate === 'text_adventure' && !!startProse?.description && !!other);
+    if (!startProse?.description || !other) return testController.getOverallResult();
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+    testController.eventBus.publish('files:jsonLoaded', {
+        jsonData: doc, selectedPlayerId: slot, sourceName: 'tasw-resync-prints-arrival-once',
+    });
+    await rulesLoaded;
+    await testController.stateManager.pingWorker('after-rules-load', 3000);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+    const iframeEl = () => document.querySelector('iframe.tasw-iframe');
+    const iframeDoc = () => iframeEl()?.contentDocument ?? null;
+    const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+    const title = () => iframeDoc()?.querySelector('.tae-actions-title')?.textContent ?? null;
+    // the start's arrival as the panel shows it (HTML → text, in the iframe's own document)
+    const asText = (html) => { const d = iframeDoc().createElement('div'); d.innerHTML = html; return d.textContent; };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    /** Wait until the message log has not changed for `quietMs` (at most `maxMs`); returns the settled log. */
+    const settle = async (quietMs = 1500, maxMs = 8000) => {
+        const until = Date.now() + maxMs;
+        let last = JSON.stringify(messages());
+        let since = Date.now();
+        while (Date.now() < until) {
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(100);
+            const now = JSON.stringify(messages());
+            if (now !== last) { last = now; since = Date.now(); } else if (Date.now() - since >= quietMs) break;
+        }
+        return messages();
+    };
+
+    const shown = await testController.pollForCondition(
+        () => gs.getCurrentRegion() === start && title() === startProse.name && messages().length > 0,
+        `the panel shows ${start} ("${startProse.name}") with its arrival`, 15000, 200);
+    testController.reportCondition(`the panel shows ${start} ("${startProse.name}") with its arrival`, !!shown);
+    if (!shown) return testController.getOverallResult();
+    const arrival = asText(processMessageTemplate(startProse.description, { regionName: start }));
+    const arrivals = (log) => log.filter((m) => m === arrival).length;
+
+    // 1 — after the load settles: one arrival, and it is the start's.
+    const loaded = await settle();
+    testController.reportCondition(`after the load, the panel printed ${start}'s arrival exactly once `
+        + `(${arrivals(loaded)} of ${loaded.length} message(s))`, arrivals(loaded) === 1);
+    if (arrivals(loaded) !== 1) testController.log(`messages: ${JSON.stringify(loaded)}`, 'error');
+
+    // 2 — the real producer's same-region resync: another iframe announces ready.
+    const resyncs = [];
+    const onRegion = (d) => { if (d?.resync === true) resyncs.push(d.newRegion); };
+    testController.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+    try {
+        appEventBus.publish('iframe:appReady', { iframeId: 'tasw-resync-row-other-panel', timestamp: Date.now() }, 'iframeAdapter');
+        const resynced = await testController.pollForCondition(() => resyncs.includes(start),
+            `gameState answered with a resync regionChanged naming ${start}`, 3000, 50);
+        testController.reportCondition(`⛓ premise: another iframe's appReady made gameState publish a resync naming ${start}`, !!resynced);
+    } finally {
+        testController.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+    }
+    const afterSame = await settle();
+    testController.reportCondition(`a same-region resync leaves ${start}'s arrival printed once `
+        + `(${arrivals(afterSame)}; ${afterSame.length} message(s), was ${loaded.length})`,
+    arrivals(afterSame) === 1 && afterSame.length === loaded.length);
+    if (arrivals(afterSame) !== 1) testController.log(`messages: ${JSON.stringify(afterSame)}`, 'error');
+
+    // 3 — a resync naming a DIFFERENT room still applies; then back to the start.
+    const iframeId = new URL(iframeEl().src, location.href).searchParams.get('iframeId');
+    const postResync = (region) => iframeEl().contentWindow.postMessage(createMessage(MessageTypes.EVENT_BUS_MESSAGE, iframeId, {
+        eventName: 'gameState:regionChanged', eventData: { oldRegion: null, newRegion: region, resync: true },
+    }), location.origin);
+    postResync(other);
+    const moved = await testController.pollForCondition(() => title() !== null && title() !== startProse.name,
+        `a resync naming ${other} moved the panel there`, 5000, 100);
+    const afterOther = await settle(800, 4000);
+    testController.reportCondition(`a resync naming a DIFFERENT room (${other}) still applies: the panel shows "${title()}" `
+        + `and printed its arrival (${afterOther.length - afterSame.length} new message(s))`,
+    !!moved && afterOther.length === afterSame.length + 1);
+    postResync(start);
+    const back = await testController.pollForCondition(() => title() === startProse.name,
+        `a resync naming ${start} put the panel back`, 5000, 100);
+    testController.reportCondition(`a resync naming ${start} put the panel back on "${startProse.name}"`, !!back);
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'tasw-resync-prints-arrival-once',
+    name: 'Wrapper: a resync regionChanged to the room already shown does not print its arrival again; one to another room applies',
+    description: 'Loads the committed meta_trial preset and opens the panel (TAARR-2): exactly 1 arrival line; another '
+               + 'iframe\'s appReady (gameState\'s same-region resync) leaves it at 1; a resync naming a different room '
+               + 'still moves the panel there and prints that room\'s arrival.',
+    testFunction: resyncPrintsArrivalOnce,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⛓⛓ CONTENT SETS S1 — **AN EXIT NAMES ITS TARGET'S PLACE BEFORE IT IS ENTERED.**
+ *
+ * The world is procgen_topdown/AP_11 (`GATED_TA_PRESET_PATH`), in memory: the
+ * START text-adventure room's gated exit to another text-adventure room is found
+ * from the document; the TARGET's payload is given a place (`PLACE_IN_PLAY`)
+ * and the START's payload a blocked line using `{destinationRegion}`. Nothing
+ * else changes, and the target is never entered. Asserts: the exit's label
+ * names the place (`exitLabel`), and clicking the shut exit shows the blocked
+ * line with `{destinationRegion}` filled with the place's name.
+ */
+async function exitLabelByPlace(testController) {
+    const doc = await (await fetch(GATED_TA_PRESET_PATH)).json();
+    const slot = '1';
+    const regions = doc.regions[slot];
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const isRoom = (name) => sidecars[name]?.substrate === 'text_adventure';
+    const start = regions.Menu?.exits?.[0]?.connected_region ?? null;
+    const exit = (regions[start]?.exits ?? []).find((x) => x.connected_region !== start && isRoom(x.connected_region)
+        && !!x.access_rule && x.access_rule.rule !== 'True_') ?? null;
+    const target = exit?.connected_region ?? null;
+    const exitId = sidecars[start]?.playable_payload?.exits?.find((e) => e.targetRegion === target)?.exit_id ?? null;
+    testController.reportCondition(`⛓ premise: START ${start} is a text-adventure room with a gated exit ${exit?.name} `
+        + `to the text-adventure room ${target}`, isRoom(start) && !!exit && !!exitId);
+    if (!exit || !exitId) return testController.getOverallResult();
+    const BLOCKED = 'Shut. The way to {destinationRegion} needs more.';
+    const tp = sidecars[target].playable_payload;
+    tp.prose = { ...PLACE_IN_PLAY, exits: { ...(tp.prose?.exits ?? {}) }, locations: { ...(tp.prose?.locations ?? {}) } };
+    const sp = sidecars[start].playable_payload;
+    sp.prose = { ...(sp.prose ?? {}), exits: { ...(sp.prose?.exits ?? {}), [exitId]: { inaccessibleMessage: BLOCKED } },
+        locations: { ...(sp.prose?.locations ?? {}) } };
+    const wantLabel = exitLabel(exit.name, PLACE_IN_PLAY.name);
+    const wantLine = processMessageTemplate(BLOCKED, { exitName: exit.name, destinationRegion: PLACE_IN_PLAY.name });
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+    testController.eventBus.publish('files:jsonLoaded', {
+        jsonData: doc, selectedPlayerId: slot, sourceName: 'tasw-exit-label-by-place',
+    });
+    await rulesLoaded;
+    await testController.stateManager.pingWorker('after-rules-load', 3000);
+    testController.log(`start ${start} --${exit.name}--> ${target} (given the place "${PLACE_IN_PLAY.name}"; never entered)`);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+    const iframeDoc = () => document.querySelector('iframe.tasw-iframe')?.contentDocument ?? null;
+    const click = (el) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click',
+        { bubbles: true, cancelable: true }));
+    const linkFor = (id) => [...(iframeDoc()?.querySelectorAll('[data-exit-id]') ?? [])]
+        .find((l) => l.getAttribute('data-exit-id') === id) ?? null;
+    const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+    const mounted = await testController.pollForCondition(
+        () => gs.getCurrentRegion() === start && iframeDoc()?.querySelector('.tae-actions') !== null,
+        `the wrapper rendered ${start}`, 15000, 300);
+    testController.reportCondition(`the wrapper rendered ${start}`, !!mounted);
+    if (!mounted) return testController.getOverallResult();
+    // The exit link of THIS document's world (a view left by an earlier row may still be on screen while the
+    // world rebuilds): wait for it, revealing it by explore when discovery hides it.
+    const shown = await testController.pollForCondition(() => {
+        if (linkFor(exit.name)) return true;
+        const explore = iframeDoc()?.querySelector('[data-action="explore"]');
+        if (explore) click(explore);
+        return false;
+    }, `the wrapper rendered ${start}'s exit ${exit.name}`, 15000, 250);
+    testController.reportCondition(`the wrapper rendered ${start}'s exit ${exit.name}`, !!shown);
+    if (!shown) return testController.getOverallResult();
+    const labelled = await testController.pollForCondition(() => linkFor(exit.name)?.textContent.includes(wantLabel),
+        `${start}'s exit ${exit.name} is labelled "${wantLabel}"`, 5000, 100);
+    testController.reportCondition(`${start}'s exit is labelled "${wantLabel}" (it read "${linkFor(exit.name)?.textContent ?? '—'}")`, !!labelled);
+    testController.reportCondition(`⛓ premise: ${target} was never entered`, gs.getCurrentRegion() === start);
+    if (!linkFor(exit.name)) return testController.getOverallResult();
+    click(linkFor(exit.name));
+    const said = await testController.pollForCondition(() => messages().includes(wantLine),
+        `the shut exit's line names the target's place`, 5000, 100);
+    testController.reportCondition(`the shut exit's {destinationRegion} is the target's place: "${wantLine}"`, !!said);
+    if (!said) testController.log(`messages: ${JSON.stringify(messages())}`, 'error');
+    testController.reportCondition(`the player is still in ${start}`, gs.getCurrentRegion() === start);
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'tasw-exit-label-by-place',
+    name: 'Wrapper: an exit\'s label and {destinationRegion} name the target room\'s place before that room is entered',
+    description: 'Loads procgen_topdown/AP_11 with its START\'s gated exit target given a place and the START a blocked '
+               + 'line using {destinationRegion} (content sets S1, exits by place); asserts the label names the place '
+               + 'and the shut exit\'s line does too, without the target ever being entered.',
+    testFunction: exitLabelByPlace,
     category: 'textAdventureSubstrateWrapper',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });

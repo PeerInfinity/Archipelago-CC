@@ -160,7 +160,7 @@ path doesn't forget them.
 |---|-----------|---------------|------------------|------|
 | 16 | `frontend/modules/shared/ruleEngine/core.js:140` | `rule.type` | warn + `undefined` (`:148`) | AST registry; native AtLeast never enters. **[V]** |
 | 17 | ~~`frontend/modules/stateManager/core/ruleEvaluator.js` (`debugRuleEvaluation`)~~ | — | — | **RETIRED (R2b, ⚖ D5):** no caller; its only caller `debugCriticalRegions` had none either, so both went. |
-| 18 | `frontend/modules/shared/gameLogic/smz3/smz3Logic.js:880` (`evaluateSimpleRule`) | `rule.type` | warn + `false` **[A]** | SMZ3-specific; doesn't use AtLeast. |
+| 18 | ~~`frontend/modules/shared/gameLogic/smz3/smz3Logic.js:880` (`evaluateSimpleRule`)~~ | — | — | **RETIRED (js-helpers-removal, 2026-11-29):** the SMZ3 module was deleted with the other 11 per-game JS modules. |
 | 19 | ~~`frontend/modules/shared/ruleEngine/debug.js`~~ | — | — | **RETIRED (R2b, ⚖ D5):** no consumer of `debugRule` / `extractFunctionPath` / `debugPythonAST` in this repo, its submodules or the sibling repos under `~/CC`. |
 | 20 | `world_generator/_rule_converters.py` (`_convert_count_true*`, unknown→`True_` `:515`) | `type` / `ast_type` | `True_` fallback | AST path; handles `count_true` (AtLeast twin) already. **[V]** |
 | 21 | `rule_builder/world_mixin.py:163` (`rule_from_dict`) → `rule_builder/rules.py:96` (`get_rule_cls`) | `data['rule']` | **ValueError** on unknown | AtLeast **already auto-handled** via `DEFAULT_RULES` (class is registered). Deserialization works today. **[V]** |
@@ -205,7 +205,7 @@ audit was necessary):
 - `frontend/modules/shared/procgen/library.js:222` → **`false`** (unreachable).
 - `frontend/modules/procgenPipeline/ruleRequirements.js:74` → **empty/inexact**.
 - `frontend/modules/stateManager/core/ruleEvaluator.js:645` → **`false`** (debug).
-- `frontend/modules/shared/gameLogic/smz3/smz3Logic.js` → **`false`** (game-specific).
+- ~~`frontend/modules/shared/gameLogic/smz3/smz3Logic.js` → **`false`** (game-specific).~~ Deleted 2026-11-29 (js-helpers-removal).
 - `world_generator/_rule_converters.py:515` → **`True_`** (AST path).
 - `frontend/modules/shared/ruleEngine/ruleBuilderEvaluator.js:~1364` → **helper coercion** (not false, but wrong).
 - `frontend/modules/shared/ruleEngine/core.js:148` → **`undefined`** + warn.

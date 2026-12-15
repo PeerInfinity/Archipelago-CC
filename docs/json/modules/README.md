@@ -41,6 +41,7 @@ Modules marked *(disabled)* are present in the codebase but not enabled in the d
 - **APCalc** (`apcalc`) *(disabled)* — calculator-themed puzzle game for Archipelago (enabled in the apcalc launch mode).
 - **APCalc Generator** (`apcalcGenerator`) *(disabled)* — generates APCalc puzzle data with configurable parameters.
 - **JtA panel cluster** *(all disabled except `jtaQueueEngine`; superseded for substrate use by `jtaSubstrateWrapper`)*: `jtaQueueEngine` (headless queue execution strategy and predictions), `jtaArchipelago` (bridges JtA game events to AP checks/items). Its three panels are under [Deprecated Panels](#deprecated-panels).
+- [Mystery Game](../user/modules/mysteryArchipelago.md) (`mysteryArchipelago`) *(disabled)*: frames the mystery clue game's page (repository `mystery-clue-game`) for a world whose `slot_data.mystery` names its case, and bridges it to Archipelago. A solved question becomes a location check; the papers held and the questions checked go back to the page as whole sets (`mystery:state`). The four `mystery:*` messages are described in `frontend/modules/mysteryArchipelago/mysteryArchipelagoLogic.js`.
 - [Proof Queue](./proofQueue.md) *(disabled)*
 - [Proof Graph](./proofGraph.md) *(disabled)*
 - [Vibe Coding Simulator](./vibeCodingSim.md) *(disabled)*
@@ -63,6 +64,7 @@ Modules marked *(disabled)* are present in the codebase but not enabled in the d
 
 - [Path Analyzer Panel](./pathAnalyzerPanel.md)
 - [Region Graph](./regionGraph.md)
+- [Region Map](./regionMap.md)
 
 ## Embedding and Windows
 
@@ -79,7 +81,7 @@ Documented in depth in the [procgen developer docs](../developer/procgen/README.
 
 - **Maze Room** (`mazeRoom`) — the maze substrate: engine, biomes, hazards, autopather. See [Maze Substrate](../developer/procgen/maze.md).
 - **Bounce Demo** (`bounceDemo`) — the Doodle-Jump-style platformer substrate. See [Bounce Substrate](../developer/procgen/bounce.md).
-- **Runner Demo** (`runnerDemo`) — the auto-runner platformer substrate. See [Runner Substrate](../developer/procgen/runner.md).
+- **Cloudberry Kingdom** (`cloudberryDemo`) — the Cloudberry Kingdom platformer substrate (it replaced the runner substrate, deleted 2026-11-02). See [Cloudberry Substrate](../developer/procgen/cloudberry.md).
 - **Flash Substrate** (`flashSubstrate`) — recompiled Flash games as regions. See [Flash Substrate](../developer/procgen/flash.md).
 - [Text Adventure](./textAdventure.md) (`textAdventureSubstrateWrapper`) — the enabled iframe-hosted text-adventure path: regions as prose with clickable exits and locations. [User guide](../user/modules/textAdventure.md) · [Text Adventure Substrate](../developer/procgen/text-adventure.md).
 - **JtA Substrate Wrapper** (`jtaSubstrateWrapper`) — Journey to Ascension as a zone-based substrate. See [JtA Substrate](../developer/procgen/jta.md).
@@ -139,7 +141,9 @@ These live under `frontend/modules/` but are not frontend modules in the registr
 
 - **`shared/`** — git submodule of cross-module utilities and the procgen primitives ([Shared](./shared.md)); `git log`/`blame`/commits happen inside the submodule.
 - **`textAdventureEngine/`** — git submodule holding the Archipelago-naive text-adventure engine. See [Text Adventure Substrate](../developer/procgen/text-adventure.md).
-- **`swfRecompilerPanel/browser/`** — git submodule `PeerInfinity/swfrecomp-browser`: the built in-browser recompiler page (one release, from one SWFRecomp-CC commit, named in its `release.json`), which the SWF Recompiler panel drives. `scripts/procgen/check-seedling-source-pin.mjs` row (iv) holds its commit equal to the default Seedling build's recompiler.
+- **`swfRecompilerPanel/browser/`** — git submodule `PeerInfinity/swfrecomp-browser`: the built in-browser recompiler page (one release, from one SWFRecomp-CC commit, named in its `release.json`), which the SWF Recompiler panel drives. `scripts/procgen/check-seedling-source-pin.mjs` row (iv) holds that it names a full SWFRecomp-CC commit (not that it equals the Seedling builds' recompiler, which each build names in `builds.json`: row (iv-r)).
+- **`nesRom/engine/`** — git submodule `PeerInfinity/ap-nes-maze-engine`, `branch = release`: the NES maze engine's release (built files only: `engine.nes`, `engine.layout.json`, `release.json` naming the source commit and each file's sha256), which `nesRom/romImage.js` writes a maze world into. See `frontend/modules/nesRom/README.md`.
+- **`nesRom/`**, **`nesEmulator/`** — not registered modules: the NES maze ROM converter (pure, browser-safe) and the one adapter over the jsnes emulator (`readMem`/`writeMem`/`setButtons`/`frame`/`saveState`/`loadState`). See `frontend/modules/nesRom/README.md`.
 - **`journey-to-ascension/`**, **`jta-randomizer/`** — bundled game builds/forks consumed by their wrapper modules, not modules themselves.
 - **`testModule/`** — a minimal dynamically-loaded panel used as a test fixture.
 - **`pyodideRuntime/`** — the shared half of running this repo's Python in the page: the pinned Pyodide version, where a repo package is served (`sitePackageBaseUrl`: the repo root locally, a copy staged into the site on Pages), and the worker-side boot + manifest-driven package loader. Used by `apworldBuild/` and `helperScript/`.

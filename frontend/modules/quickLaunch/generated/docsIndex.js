@@ -54,6 +54,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "Generated: 2026-01-10T19:59:58.329Z"
     },
     {
+        "path": "docs/json/developer/guides/spoiler-export-hook.md",
+        "title": "Spoiler Export Hook: developer notes",
+        "section": "developer/guides",
+        "summary": "How a world sends its sphere order through the optional Spoiler Export Hook, and how the client reads it. For what it is and how to use it, see the user page."
+    },
+    {
         "path": "docs/json/developer/guides/state-management.md",
         "title": "Developer Guide: State Management",
         "section": "developer/guides",
@@ -276,6 +282,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "Module ID: regionGraph"
     },
     {
+        "path": "docs/json/developer/modules/regionMap.md",
+        "title": "Region Map — technical reference",
+        "section": "developer/modules",
+        "summary": "frontend/modules/regionMap/ is region-map step 3b: a canvas panel that composes three earlier pieces and re-derives none of them. - Step 1, the art: procgenCore/compositeMapRenderer.js…"
+    },
+    {
         "path": "docs/json/developer/modules/regions.md",
         "title": "regions",
         "section": "developer/modules",
@@ -360,6 +372,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "- ID: windowPanel - Purpose: Provides a UI panel within the main application to display the connection status and heartbeat information of a separate browser window managed by the windowAdapter."
     },
     {
+        "path": "docs/json/developer/procgen/action-nodes.md",
+        "title": "ActionNodes Substrate",
+        "section": "developer/procgen",
+        "summary": "The ActionNodes substrate (id action_nodes) is a puzzle played in loops: one region is one node, and a node is one action with a mana cost, stat and resource minimums, results and a limit per loop…"
+    },
+    {
         "path": "docs/json/developer/procgen/architecture.md",
         "title": "Procedural Generation Architecture",
         "section": "developer/procgen",
@@ -370,6 +388,12 @@ export const DOCS_INDEX = Object.freeze([
         "title": "Bounce Substrate",
         "section": "developer/procgen",
         "summary": "Bounce (substrate id bounce, in frontend/modules/bounceDemo/) is a Doodle-Jump-style vertical platformer. Each region is one level, a climb from the entrance to pickups and exit portals, and its…"
+    },
+    {
+        "path": "docs/json/developer/procgen/cloudberry.md",
+        "title": "Cloudberry Substrate",
+        "section": "developer/procgen",
+        "summary": "Cloudberry (substrate id cloudberry, in frontend/modules/cloudberryDemo/) plays each region as a Cloudberry Kingdom level. The game, its level generator and its embedded page are a Cloudberry build…"
     },
     {
         "path": "docs/json/developer/procgen/concepts.md",
@@ -426,6 +450,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The maze substrate (frontend/modules/mazeRoom/, substrate id maze) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and…"
     },
     {
+        "path": "docs/json/developer/procgen/mystery.md",
+        "title": "Mystery Substrate",
+        "section": "developer/procgen",
+        "summary": "The mystery substrate (frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js, id mystery) makes one case of the mystery clue game a procgen region: the office. The game is the git submodule…"
+    },
+    {
         "path": "docs/json/developer/procgen/noiz2sa.md",
         "title": "Noiz2sa Substrate",
         "section": "developer/procgen",
@@ -456,10 +486,10 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "Tools for watching a generated world play itself: a playback bot that walks recorded playthroughs, the controller contract and iframe proxies it drives, shared timing and UI widgets, a forward…"
     },
     {
-        "path": "docs/json/developer/procgen/runner.md",
-        "title": "Runner Substrate",
+        "path": "docs/json/developer/procgen/region-layout.md",
+        "title": "Region Layout",
         "section": "developer/procgen",
-        "summary": "Runner (substrate id runner, in frontend/modules/runnerDemo/) is an auto-runner platformer: the player always runs right. Each region is one level, a left-to-right strip from the entrance to pickups…"
+        "summary": "The Region Map's shared layout gives every world's display regions an integer cell in one unbounded, signed frame, with the start region at exactly (0, 0). It is deterministic and uses no rng. It…"
     },
     {
         "path": "docs/json/developer/procgen/seedling-bot-log.md",
@@ -478,6 +508,12 @@ export const DOCS_INDEX = Object.freeze([
         "title": "Seedling Constants Census",
         "section": "developer/procgen",
         "summary": "Every numeric literal in Seedling's JS simulation — the static import closure of frontend/modules/seedlingDemo/levelRun.js — is one row of a generated census…"
+    },
+    {
+        "path": "docs/json/developer/procgen/seedling-derived-rules.md",
+        "title": "The Seedling Derived-Rule Table",
+        "section": "developer/procgen",
+        "summary": "The derived-rule table (frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json) holds the access rules that the maze worlds derive from Seedling's tiles, for the elements where…"
     },
     {
         "path": "docs/json/developer/procgen/seedling-editor.md",
@@ -648,10 +684,22 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "A setting that allows seed generation to proceed without ROM files. ROM patching is skipped while all other artifacts (multidata, spoiler log, slot data, JSON export) are produced normally."
     },
     {
+        "path": "docs/json/features/spoiler-export-hook.md",
+        "title": "Spoiler Export Hook",
+        "section": "features",
+        "summary": "The Spoiler Export Hook is a small optional apworld. With it installed, a world that supports it can send its slot's sphere order inside the room's slot data. That is the same order the spoiler…"
+    },
+    {
         "path": "docs/json/features/universal-tracker.md",
         "title": "Universal Tracker Enhancements",
         "section": "features",
         "summary": "This fork extends Universal Tracker with three tracking modes and a hybrid system that automatically selects the best mode for each game."
+    },
+    {
+        "path": "docs/json/features/upstream-rules-addon.md",
+        "title": "Upstream Rules Add-on",
+        "section": "features",
+        "summary": "The Upstream Rules Add-on is an optional apworld for people who generate rooms. With it installed, every slot of a room carries its own rules document in the room's slot data. The web client reads…"
     },
     {
         "path": "docs/json/games/apcalc/README.md",
@@ -870,10 +918,22 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The MetaGame panel lets you load and manage scripted scenarios (MetaGame configurations) that orchestrate automated sequences of events, progress bars, and other interactive experiences."
     },
     {
+        "path": "docs/json/user/modules/mobileLayout.md",
+        "title": "Mobile Layout Panel",
+        "section": "user/modules",
+        "summary": "The Mobile Layout panel arranges the tabs of the mobile layout (the layout a phone gets, or any page opened with ?layout=mobile). The mobile layout shows one panel at a time, with a bar of tabs at…"
+    },
+    {
         "path": "docs/json/user/modules/modules.md",
         "title": "Modules Panel",
         "section": "user/modules",
         "summary": "The Modules panel shows all loaded frontend modules and lets you enable or disable them at runtime."
+    },
+    {
+        "path": "docs/json/user/modules/mysteryArchipelago.md",
+        "title": "Mystery Game",
+        "section": "user/modules",
+        "summary": "The Mystery Game panel opens the mystery clue game for the world you have loaded, and connects it to Archipelago. The game itself is a separate page from the repository mystery-clue-game. This app…"
     },
     {
         "path": "docs/json/user/modules/noiz2sa.md",
@@ -940,6 +1000,12 @@ export const DOCS_INDEX = Object.freeze([
         "title": "Region Graph Panel",
         "section": "user/modules",
         "summary": "The Region Graph provides an interactive visual map of the game world using a node-and-edge graph. Regions appear as nodes, exits as directional edges, and the display updates in real time as your…"
+    },
+    {
+        "path": "docs/json/user/modules/regionMap.md",
+        "title": "Region Map Panel",
+        "section": "user/modules",
+        "summary": "The Region Map shows the loaded world as a flat map: each region is drawn as its own picture, laid out in groups. It has no node-and-edge graph. For Seedling worlds, each cell is the level as the…"
     },
     {
         "path": "docs/json/user/modules/regions.md",
@@ -1062,16 +1128,34 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "MetaMath is an Archipelago game like any other: its .apworld is released with this project, and its proofs can be shuffled with other games."
     },
     {
+        "path": "docs/json/user/tutorials/mystery-multiworld.md",
+        "title": "Mystery: a case in a multiworld",
+        "section": "user/tutorials",
+        "summary": "A mystery case is an Archipelago world in this project's repository (worlds/mystery_custom_house_fire): each question of the case is a location, and each paper is an item. The game itself is a page…"
+    },
+    {
         "path": "docs/json/user/tutorials/procgen-bounce-region-editor.md",
         "title": "Procgen: editing a bounce region",
         "section": "user/tutorials",
         "summary": "A generated region is not final: the pipeline's step 3 lists every region it built, and Edit ▸ opens one in its substrate's editor. For a bounce zone that is the Bounce Region Editor — its…"
     },
     {
+        "path": "docs/json/user/tutorials/procgen-cloudberry.md",
+        "title": "Procgen: a Cloudberry Kingdom world",
+        "section": "user/tutorials",
+        "summary": "The Cloudberry Kingdom substrate turns each region into a level made by Cloudberry Kingdom's own level generator. A level is a row of pieces, and each piece adds a kind of platform — moving blocks…"
+    },
+    {
         "path": "docs/json/user/tutorials/procgen-grid-growth.md",
         "title": "Procgen: Grid growth, with Maze",
         "section": "user/tutorials",
         "summary": "Grid growth is the pipeline's first mode, kept as the legacy grower: it grows regions cell by cell on a grid, drawing from the scenario pool, until the pool or the frontier runs out. How many…"
+    },
+    {
+        "path": "docs/json/user/tutorials/procgen-loop-mode-cloudberry.md",
+        "title": "Procgen: Cloudberry Kingdom in Loop mode",
+        "section": "user/tutorials",
+        "summary": "*Loop mode* turns a world into an incremental game: every action costs mana, and when the mana runs out the loop restarts — keeping what you have learned. In a Cloudberry Kingdom level the cost is…"
     },
     {
         "path": "docs/json/user/tutorials/procgen-loop-mode-everything.md",
@@ -1146,6 +1230,18 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "*Seedling* is a Flash game. Flash is gone from browsers, so this project recompiles the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app…"
     },
     {
+        "path": "docs/json/user/tutorials/start-mobile-layout.md",
+        "title": "Arranging the mobile layout",
+        "section": "user/tutorials",
+        "summary": "On a phone (or with ?layout=mobile) the app shows one panel at a time, with its tabs in groups; ◀ and ▶ step between the groups. The Mobile Layout panel chooses those groups. On a phone each change…"
+    },
+    {
+        "path": "docs/json/user/tutorials/tracker-region-map.md",
+        "title": "Tracking: the Region Map",
+        "section": "user/tutorials",
+        "summary": "The Region Map draws a world as a map: one cell per level, laid out the way you walk between them, with each location as a square on its own tile. It is the map beside the Region Graph: the same…"
+    },
+    {
         "path": "docs/json/user/tutorials/tracker-track-a-game.md",
         "title": "Track a game",
         "section": "user/tutorials",
@@ -1187,7 +1283,9 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/loops.md",
             "docs/json/user/modules/mazeRoom.md",
             "docs/json/user/modules/metaGamePanel.md",
+            "docs/json/user/modules/mobileLayout.md",
             "docs/json/user/modules/modules.md",
+            "docs/json/user/modules/mysteryArchipelago.md",
             "docs/json/user/modules/noiz2sa.md",
             "docs/json/user/modules/pathAnalyzerPanel.md",
             "docs/json/user/modules/playbackBot.md",
@@ -1199,6 +1297,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/proofQueue.md",
             "docs/json/user/modules/quickLaunch.md",
             "docs/json/user/modules/regionGraph.md",
+            "docs/json/user/modules/regionMap.md",
             "docs/json/user/modules/regions.md",
             "docs/json/user/modules/settings.md",
             "docs/json/user/modules/spoilerChecklist.md",
@@ -1248,8 +1347,11 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/depgraph-extras.md",
                     "docs/json/user/tutorials/depgraph-multiworld.md",
                     "docs/json/user/tutorials/metamath-multiworld.md",
+                    "docs/json/user/tutorials/mystery-multiworld.md",
                     "docs/json/user/tutorials/procgen-bounce-region-editor.md",
+                    "docs/json/user/tutorials/procgen-cloudberry.md",
                     "docs/json/user/tutorials/procgen-grid-growth.md",
+                    "docs/json/user/tutorials/procgen-loop-mode-cloudberry.md",
                     "docs/json/user/tutorials/procgen-loop-mode-everything.md",
                     "docs/json/user/tutorials/procgen-loop-mode-jta.md",
                     "docs/json/user/tutorials/procgen-mixed-world.md",
@@ -1262,6 +1364,8 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/seedling-bot.md",
                     "docs/json/user/tutorials/seedling-multiworld.md",
                     "docs/json/user/tutorials/seedling-recompile.md",
+                    "docs/json/user/tutorials/start-mobile-layout.md",
+                    "docs/json/user/tutorials/tracker-region-map.md",
                     "docs/json/user/tutorials/tracker-track-a-game.md"
                 ],
                 "single": false
@@ -1280,7 +1384,9 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/features/procgen-substrates.md",
             "docs/json/features/procgen.md",
             "docs/json/features/skip-required-files.md",
-            "docs/json/features/universal-tracker.md"
+            "docs/json/features/spoiler-export-hook.md",
+            "docs/json/features/universal-tracker.md",
+            "docs/json/features/upstream-rules-addon.md"
         ],
         "children": []
     },
@@ -1390,7 +1496,8 @@ export const HELP_SECTIONS = Object.freeze([
                 "heading": true,
                 "docs": [
                     "docs/json/developer/guides/format-converter.md",
-                    "docs/json/developer/guides/world-generator.md"
+                    "docs/json/developer/guides/world-generator.md",
+                    "docs/json/developer/guides/spoiler-export-hook.md"
                 ],
                 "single": false
             },
@@ -1533,7 +1640,8 @@ export const HELP_SECTIONS = Object.freeze([
                 "heading": true,
                 "docs": [
                     "docs/json/developer/modules/pathAnalyzerPanel.md",
-                    "docs/json/developer/modules/regionGraph.md"
+                    "docs/json/developer/modules/regionGraph.md",
+                    "docs/json/developer/modules/regionMap.md"
                 ],
                 "single": false
             },
@@ -1602,8 +1710,10 @@ export const HELP_SECTIONS = Object.freeze([
         "order": 140,
         "audience": "developer",
         "docs": [
+            "docs/json/developer/procgen/action-nodes.md",
             "docs/json/developer/procgen/architecture.md",
             "docs/json/developer/procgen/bounce.md",
+            "docs/json/developer/procgen/cloudberry.md",
             "docs/json/developer/procgen/concepts.md",
             "docs/json/developer/procgen/demos.md",
             "docs/json/developer/procgen/editing-core.md",
@@ -1613,15 +1723,17 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/developer/procgen/loop-recording.md",
             "docs/json/developer/procgen/maze-lab.md",
             "docs/json/developer/procgen/maze.md",
+            "docs/json/developer/procgen/mystery.md",
             "docs/json/developer/procgen/noiz2sa.md",
             "docs/json/developer/procgen/omsi.md",
             "docs/json/developer/procgen/paths-and-obstacles.md",
             "docs/json/developer/procgen/pipeline-presets.md",
             "docs/json/developer/procgen/playback-and-debugging.md",
-            "docs/json/developer/procgen/runner.md",
+            "docs/json/developer/procgen/region-layout.md",
             "docs/json/developer/procgen/seedling-bot-log.md",
             "docs/json/developer/procgen/seedling-bot.md",
             "docs/json/developer/procgen/seedling-constants.md",
+            "docs/json/developer/procgen/seedling-derived-rules.md",
             "docs/json/developer/procgen/seedling-editor.md",
             "docs/json/developer/procgen/seedling-solve-progress.md",
             "docs/json/developer/procgen/seedling-solver-surface.md",

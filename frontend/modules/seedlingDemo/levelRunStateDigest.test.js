@@ -155,9 +155,11 @@ describe('each component moves with its own state', () => {
     });
     it('a tick moves `place` and `clock`, and the player\'s walk moves `player`', () => {
         const run = runWith(STAGING.persistence);
-        for (let t = 0; t < 30; t += 1) run.advance(heldKeysAt(TAPE, t));
+        // ⛓ t20, inside the tape's opening walk (`down` + `right` held). It was t30 until hammer-phase SFF re-recorded
+        // `r9-solve-18` under `STRIKE_ETA_FLOOR` ON; that walk stands still at t30.
+        for (let t = 0; t < 20; t += 1) run.advance(heldKeysAt(TAPE, t));
         const a = run.stateDigest({ parts: true });
-        run.advance(heldKeysAt(TAPE, 30));
+        run.advance(heldKeysAt(TAPE, 20));
         const b = run.stateDigest({ parts: true });
         const moved = Object.keys(a.parts).filter((k) => a.parts[k] !== b.parts[k]);
         expect(moved).toEqual(expect.arrayContaining(['place', 'clock', 'player']));
@@ -244,7 +246,7 @@ export const DIGEST_EXEMPT = Object.freeze({
     // siblings `tentacleStreams` (a Map) and `tentacleLevelsBuilt` (a Set) measured the same, but they sit outside the
     // guard's shapes (`freshVisitState` does not reset them), so a row for either would read `staleExempt`
     tentacleFights: 'UNREAD: member-reach — no escape member reaches it (bosskills harvest, 2026-10-21)',
-    wallFlyerStates: 'UNREAD: read via advance, corridorBodyForecast, wallFlyers',
+    wallFlyerStates: 'UNREAD: read via advance, corridorBodyForecast, entities, wallFlyerBodies, wallFlyers',
     wandShotStates: 'UNREAD: read via advance, wandShotsLive',
     watcherStates: 'UNREAD: read via advance, watchers',
     lightsExits: 'UNREAD: read via advance only (visitWorld, stepLightsNow); the exit reaches the escape only as the '
@@ -256,13 +258,17 @@ export const DIGEST_EXEMPT = Object.freeze({
     // ⛓ fidelity SPEARRECT D2: member-reach (`--members-of=spearRepeats`) — readers freshVisitState, applyThrust,
     // spearRepeatsNow; members [advance].
     spearRepeats: 'UNREAD: read via advance only (spearRepeatsNow, applyThrust)',
-    owlRocks: 'UNREAD: read via advance only (stepOwlNow)',
-    owlGrenades: 'UNREAD: read via advance only (stepOwlNow)',
+    owlRocks: 'UNREAD: read via advance (stepOwlNow) + owlProjectilesNow (skin getter, reading(), no solver family)',
+    owlGrenades: 'UNREAD: read via advance (stepOwlNow) + owlProjectilesNow (skin getter, reading(), no solver family)',
     owlPendingRocks: 'UNREAD: read via advance only (stepOwlNow)',
     owlPendingGrenades: 'UNREAD: read via advance only (stepOwlNow)',
     sealPiece: 'UNREAD: read via advance, sealPiece',
     tileWritesByLevel: 'UNREAD: read via advance, tileWrites; a write reaches the escape only as the written `world` '
         + '(place: `withTileWrites` is hashed as its base plus its own tiles)',
+    // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF: never built): readers wandLavaTrapStateFor
+    // (applyWandShotToEnemyBody), wandEnemyBodiesAt (wandShotBlockerAt), stepWandLavaTrapsNow, freshVisitState — all in
+    // the shot step or the tick; members [advance, wandLavaTraps] — `wandShotStates`' reach.
+    wandLavaTrapStates: 'UNREAD: read via advance, wandLavaTraps',
 });
 
 /**

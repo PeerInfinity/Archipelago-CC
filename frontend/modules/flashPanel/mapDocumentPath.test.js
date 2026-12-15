@@ -188,7 +188,9 @@ describe('⚖ F7b — the override has no instance in the tree, and no channel t
         // ⛓ 9 since tile-primitives Stage 2 (2026-10-21): `seedling_playthrough_maze`,
         //   the playthrough atlas cut to its growing level list and played in the
         //   maze, carries the compiled atlas's block the same way.
-        expect(named).toHaveLength(9);
+        // ⛓ 10 since ER E4b (2026-11-07): `seedling_er`, the stairs-shuffled playthrough (the producer's compile of the
+        //   restamped graph), carries the block the same way.
+        expect(named).toHaveLength(10);
         for (const doc of named) expect(doc).toBe(DEFAULT_MAP_DOCUMENT);
     });
 
@@ -239,7 +241,15 @@ describe('T4 — a preset\'s map_document reaches the wiring through the catch-u
             playerId: '1',
             gameConfig: {},
             baseUrl: 'http://example.test/frontend/',
-            fetchJson: async (u) => { asked.push(u); throw new Error('not served in this row'); },
+            fetchJson: async (u) => {
+                asked.push(u);
+                // ⛓ slice G — the served atlas index is asked first (the rules name an atlas id); it is served,
+                // so the guard passes and the row reaches the documents it is about.
+                if (u.endsWith('/atlas_files.json')) {
+                    return JSON.parse(source('frontend/modules/flashPanel/atlases/atlas_files.json'));
+                }
+                throw new Error('not served in this row');
+            },
             importModule: async () => ({}),
         });
         expect(asked).toContain(`http://example.test/frontend/${ATLAS_DIR}other-map.json`);

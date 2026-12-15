@@ -661,10 +661,12 @@ export function keyContext({ repo = REPO, graph } = {}) {
     const read = (rel) => {
         if (!textCache.has(rel)) {
             /**
-             * ⛔ `readFileSync`, NEVER a shell `grep`. Tracked files in this
-             * tree hold stray NUL bytes and plain `grep` skips such a file in
-             * SILENCE — a whole file dropping out of a population that claims
-             * to be complete (trap 764).
+             * ⛔ `readFileSync`, NEVER a shell `grep`. Plain `grep` skips a
+             * file holding a stray NUL byte in SILENCE — a whole file dropping
+             * out of a population that claims to be complete (trap 764).
+             * Tracked text is NUL-free now
+             * (`scripts/test/noNulBytesInTrackedText.test.js`), but submodule
+             * and untracked files are not guarded.
              */
             try { textCache.set(rel, readFileSync(join(repo, rel), 'utf8')); }
             catch { textCache.set(rel, ''); }

@@ -4,7 +4,9 @@
 // committed CONTENT PACKS, and writes their manifests:
 //
 //   frontend/packs/seedling/      the original Seedling art (Unlicense)
-//   frontend/packs/archipelago/   the fork's ArchipelagoLogo pickup (MIT)
+//   frontend/packs/archipelago/   the fork's ArchipelagoLogo pickup (MIT), and the same logo at
+//                                 64x64 from Archipelago's data/icon.png (Cloudberry's check
+//                                 coins, ⚖ R17) — an AUTHORED row (`archipelagoLogoArt.mjs`)
 //
 // Seedling JS graphics, slices G0+G1 (⚖ the user, 2026-10-16: the packs live
 // under `frontend/` because GitHub Pages serves only `frontend/`, and
@@ -20,7 +22,10 @@
 // ARE, so a reskin pack can replace the pictures without touching code.
 //
 // ⛔ LEFT OUT by ruling (the same ruling): the 04B_03 font, the promotional,
-// Newgrounds and tank images, and all music and sound. They are not in the
+// Newgrounds and tank images, and all music and sound. (⛓ SOUND EFFECTS,
+// ⚖ the user 2026-10-26, brought the sound effects in as the seedling pack's
+// `sfx` LAYER — built by `seedlingSfxLayer.js`, never an art row; ⛓ MUSIC, ⚖ 2026-10-27, the songs and
+// jingles as its `music` LAYER — `seedlingMusicLayer.js`.) They are not in the
 // table, so they cannot reach a pack. The font seam (`seedling:font/default`)
 // is filled instead by an ORIGINAL glyph sheet (G4b, ⚖ the user 2026-10-21):
 // its row carries `authored`, and its bytes come from `make-seedling-font.mjs`
@@ -40,6 +45,9 @@
 // The source is the `vendor/seedling` submodule unless `--source` names another
 // checkout; an uninitialised submodule is a refusal by name (`seedlingSource.js`).
 //
+// ⛓ CONTENT SETS PL-1 — each layer manifest carries a `provenance` block (Z.7), written by
+// `seedlingPackProvenance.js`; its game source names vendor/seedling at the commit this repository pins.
+//
 // --check re-extracts IN MEMORY and compares every file each pack would hold
 // (pack.json, the art manifest, every sheet's bytes) and every file the pack
 // directory DOES hold, WITHOUT writing; exit 1 names each drifted, missing or
@@ -54,6 +62,10 @@ import { argvHelp } from './argvHelp.js';
 import { seedlingSourceOrExit } from './seedlingSource.js';
 import { ENEMY_ART } from '../../frontend/modules/seedlingDemo/seedlingEnemyArt.js';
 import { FONT_ART_ROW, fontSheetBytes } from './make-seedling-font.mjs';
+import { LOGO64_ART_ROW } from './archipelagoLogoArt.mjs';
+import { SFX_MANIFEST, buildSfxLayer } from './seedlingSfxLayer.js';
+import { MUSIC_MANIFEST, buildMusicLayer } from './seedlingMusicLayer.js';
+import { artProvenance, seedlingPinnedCommit } from './seedlingPackProvenance.js';
 
 argvHelp(import.meta.url);
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -66,15 +78,26 @@ const WORLD_TICKS_PER_FRAME = 45;
 /** The pack-level facts that are not art rows. */
 export const PACKS = Object.freeze({
     seedling: Object.freeze({
-        title: 'Seedling — the original graphics',
+        title: 'Seedling — the original graphics, sound effects and music',
         licence: 'Unlicense',
-        credit: 'Seedling art by Connor Ullmann; vendor/seedling/LICENSE (the Unlicense) covers the whole repository.',
+        credit: 'Seedling art by Connor Ullmann; music and sound effects by Rekcahdam (vendor/seedling/README); '
+            + 'vendor/seedling/LICENSE (the Unlicense) covers the whole repository.',
+        // ⛓ SOUND EFFECTS — the `sfx` layer is built by `seedlingSfxLayer.js` (its own CLI and --check:
+        // `extract-seedling-sfx-pack.mjs`); this script owns pack.json, so it carries the layer too.
+        sfx: true,
+        // ⛓ MUSIC — the `music` layer is built by `seedlingMusicLayer.js` (its own CLI and --check:
+        // `extract-seedling-music-pack.mjs`), carried here for the same reason.
+        music: true,
     }),
     archipelago: Object.freeze({
         title: 'Archipelago — the fork\'s AP item pickup',
         licence: 'MIT',
-        credit: 'The Archipelago application icon (data/icon.png), downscaled to 16x16 by the Seedling fork; '
-            + 'MIT per the Archipelago repository\'s root LICENSE (vendor/seedling/src/Pickups/APItem.as:67-73).',
+        credit: 'The Archipelago application icon (data/icon.png, 512x512), MIT per the Archipelago repository\'s '
+            + 'root LICENSE: downscaled to 16x16 by the Seedling fork (ArchipelagoLogo.png; '
+            + 'vendor/seedling/src/Pickups/APItem.as:67-73), and to 64x64 by scripts/procgen/archipelagoLogoArt.mjs '
+            + '(ArchipelagoLogo64.png, an 8x8 box filter; the Cloudberry check coins).',
+        source: 'vendor/seedling/assets/graphics (PeerInfinity/Seedling), copied byte for byte; '
+            + 'data/icon.png (this repository), downscaled',
     }),
 });
 
@@ -202,6 +225,12 @@ export const ART_TABLE = Object.freeze([
     { pack: 'seedling', key: 'seedling:scenery/bonetorch2', file: 'BoneTorch2.png', fw: 16, fh: 24,
         as3: 'BoneTorch.as type 1: as type 0', origin: [0, 8], anims: { burn: world([0, 1, 2, 1], 2) } },
     { pack: 'seedling', key: 'seedling:scenery/snowhill', file: 'SnowHill.png', as3: 'SnowHill.as: Game.sprSnowHill y = -8', origin: [0, 8] },
+    // ── the shown teleporter (⛓ seedling-js-portal-sprite): `Teleporter.as:14-15` an 18×18 Spritemap of Portal.png,
+    //    `x = y = -1` (:47-50), "spin" [0,1,2,3] at 15 fps played in the constructor (:51-52); drawn only when the
+    //    map says `show="1"` (:54 `visible = _show`) or a class passes `true` (`LightBossController.as:104`). ──
+    { pack: 'seedling', key: 'seedling:object/portal', file: 'Portal.png', fw: 18, fh: 18,
+        as3: 'Teleporter.as:14-15 sprPortal 18x18; :47-50 x/y = -1; :51-52 spin [0,1,2,3] fps 15; :54 visible = _show',
+        origin: [1, 1], anims: { spin: fps([0, 1, 2, 3], 15) } },
 
     // ── the player (G2): `Player.as:35-45`. A suit is a 9-column grid, one ROW per `states` prefix
     //    (`Player.as:83-86`: row 0 "", row 1 "swim-"); `addAnimations` (`Player.as:635-660`) adds each row's six
@@ -217,7 +246,7 @@ export const ART_TABLE = Object.freeze([
         .map(([key, file, as3]) => ({ pack: 'seedling', key: `seedling:player/${key}`, file, fw: 16, fh: 32, origin: [0, 16],
             as3: `${as3} — slash [0..4] at swordSpeed 30, slashnarrow [1,2,3] at swordSpeedDash 20 (Player.as:131-132)`,
             anims: { slash: fps([0, 1, 2, 3, 4], 30), slashnarrow: fps([1, 2, 3], 20) } })),
-    { pack: 'seedling', key: 'seedling:player/ghostSword', file: 'GhostSword.png', fw: 24, fh: 7, origin: [0, 3.5],
+    { pack: 'seedling', key: 'seedling:player/ghostSword', file: 'GhostSword.png', fw: 24, fh: 7, origin: [0, 3],
         as3: 'Player.as:44-45 sprGhostSword; :399-405 slash [0,1,2,2,3,3,4] at 30, slashnarrow [0,1,2,3] at 20',
         anims: { slash: fps([0, 1, 2, 2, 3, 3, 4], 30), slashnarrow: fps([0, 1, 2, 3], 20) } },
 
@@ -228,9 +257,22 @@ export const ART_TABLE = Object.freeze([
     // ── G4b: the dialogue font — ORIGINAL glyphs authored in `make-seedling-font.mjs` (not 04B_03) ──
     FONT_ART_ROW,
 
+    // ── the V inventory menu: `Inventory.as:21-28`; drawn in SCREEN space by `Inventory.render` (`:334-435`).
+    //    The Newgrounds tank (`:29-30`) stays out with the other promotional images. ──
+    { pack: 'seedling', key: 'seedling:ui/inventory', file: 'Inventory.png',
+        as3: 'Inventory.as:21-22 sprInventory (an Image); render :339 at offset, offsetMin (-70, mid-screen), offsetMax.x 0 / -23 unextended' },
+    { pack: 'seedling', key: 'seedling:ui/inventoryItems', file: 'InventoryItems.png', fw: 17, fh: 17, origin: [8, 8],
+        as3: 'Inventory.as:23-24 sprInventoryItems Spritemap(17, 17); :77 centerOO; frame = item id, 6 = the dark sword (:345-348)' },
+    { pack: 'seedling', key: 'seedling:ui/inventoryItemsSide', file: 'InventoryItemsSide.png', fw: 8, fh: 8,
+        as3: 'Inventory.as:25-26 sprInventoryItemsSide Spritemap(8, 8); :369-399 conch, torch, feather, then keys 0..4' },
+    { pack: 'seedling', key: 'seedling:ui/inventoryItemsTotem', file: 'InventoryItemsTotem.png', fw: 16, fh: 24,
+        as3: 'Inventory.as:27-28 sprInventoryItemsTotem Spritemap(16, 24); :361-367 one frame per totem part at (5, 19)' },
+
     // ── the fork's AP item:`APItem.as:74` (`look` "ap" → the logo, 0x0 = an Image, centred) ──
     { pack: 'archipelago', key: 'archipelago:pickup/item', file: 'ArchipelagoLogo.png',
         as3: 'Pickups/APItem.as:74 imgAP; APItem(x+8, y+8) with a centred Image', origin: [8, 8] },
+    // ── the same logo at 64x64 (⚖ R17), for a renderer that draws it large (Cloudberry's check coins) ──
+    LOGO64_ART_ROW,
 ]);
 
 /** Width and height out of a PNG's IHDR (bytes 16..23), or a refusal by name. */
@@ -248,7 +290,7 @@ const sheetIdOf = (file) => file.replace(/\.png$/, '');
  * Every file each pack holds, as `{ [pack]: Map<relative path, Buffer|string> }`,
  * built in memory from the source checkout. Pure apart from the reads.
  */
-export function buildPacks(source) {
+export function buildPacks(source, { commit = seedlingPinnedCommit() } = {}) {
     const dir = join(source, GRAPHICS);
     const out = {};
     for (const [id, meta] of Object.entries(PACKS)) {
@@ -261,7 +303,7 @@ export function buildPacks(source) {
             if (!sheets[sheetId]) {
                 let bytes;
                 if (row.authored) {
-                    bytes = fontSheetBytes();
+                    bytes = row.sheetBytes ? row.sheetBytes() : fontSheetBytes();
                 } else {
                     const path = join(dir, row.file);
                     if (!existsSync(path)) throw new Error(`${row.key}: ${GRAPHICS}/${row.file} is not in ${source}`);
@@ -286,6 +328,8 @@ export function buildPacks(source) {
         const manifest = {
             schema_version: 1,
             generated_by: 'scripts/procgen/extract-seedling-art-packs.mjs — do not edit; regenerate and --check',
+            // ⛓ CONTENT SETS PL-1 (Z.7) — where every row came from (`seedlingPackProvenance.js`).
+            provenance: artProvenance(id, rows, commit),
             clocks: { world: { ticksPerFrame: WORLD_TICKS_PER_FRAME, as3: 'Game.as:488 timePerFrame; Game.as:1962 worldFrame(n, loops)' } },
             sheets,
             sprites,
@@ -296,9 +340,19 @@ export function buildPacks(source) {
             title: meta.title,
             licence: meta.licence,
             credit: meta.credit,
-            source: `vendor/seedling/${GRAPHICS} (PeerInfinity/Seedling), copied byte for byte`,
+            source: meta.source ?? `vendor/seedling/${GRAPHICS} (PeerInfinity/Seedling), copied byte for byte`,
             layers: { art: 'art/manifest.json' },
         };
+        if (meta.sfx) {
+            pack.source += `; vendor/seedling/assets/sound, as src/Music.as names it`;
+            pack.layers.sfx = SFX_MANIFEST;
+            for (const [rel, data] of buildSfxLayer(source, { commit }).files) files.set(rel, data);
+        }
+        if (meta.music) {
+            pack.source += '; its songs and jingles, as src/Music.as names them';
+            pack.layers.music = MUSIC_MANIFEST;
+            for (const [rel, data] of buildMusicLayer(source, { commit }).files) files.set(rel, data);
+        }
         files.set('pack.json', `${JSON.stringify(pack, null, 2)}\n`);
         files.set('art/manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
         out[id] = files;
@@ -365,6 +419,8 @@ function main() {
     for (const [id, files] of Object.entries(built)) {
         const root = join(PACKS_DIR, id);
         rmSync(join(root, 'art'), { recursive: true, force: true });
+        rmSync(join(root, 'sfx'), { recursive: true, force: true });
+        rmSync(join(root, 'music'), { recursive: true, force: true });
         for (const [rel, data] of files) {
             const path = join(root, rel);
             mkdirSync(join(path, '..'), { recursive: true });

@@ -7,7 +7,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { deriveStagedGrant, stageGrantSave, stagedRng, tapeCoversVisit } from './surveyGrants.js';
+import {
+    carriedEarnedFor, deriveStagedGrant, inheritedFlagsFor, preSwordBaseOf, STAGED_BLOCK_FIELDS, stageGrantSave,
+    stagedBlockCheck, stagedRng, tapeCoversVisit,
+} from './surveyGrants.js';
+import { parseTape } from '../../frontend/modules/seedlingDemo/tapeFormat.js';
+import { solveStaging, stagingFromTape } from '../../frontend/modules/seedlingDemo/tapeRunner.js';
 import { SHIPPED_RNG } from '../../frontend/modules/seedlingDemo/wasmArrival.js';
 import { tentacleStreamRefusal } from '../../frontend/modules/seedlingDemo/tentacleBeast.js';
 
@@ -263,5 +268,97 @@ describe('stagedRng — a staged room runs the game\'s Rng.split (RULES survey-t
         const at = { bootLevel: 57, level: 57, worldEntries: 0 };
         expect(tentacleStreamRefusal(base, at)).toMatch(/split: true/);
         expect(tentacleStreamRefusal(stagedRng(base, SHIPPED_RNG), at)).toBe(null);
+    });
+});
+
+describe('stagedBlockCheck — the staged construction is R8\'s (RULES survey-cleanup; the r8-solve-18 cross-check)', () => {
+    const tape = (name) => parseTape(JSON.parse(readFileSync(new URL(
+        `../../frontend/modules/seedlingDemo/fixtures/tapes/${name}.json`, import.meta.url), 'utf8')));
+    const other = tape('r8-solve-18');
+    /** The survey's construction for a staged row at L18@16,32: STAGED_BASE re-pointed, `rng` through `stagedRng`. */
+    const construct = () => {
+        const staging = solveStaging(stagingFromTape(tape('r8-solve-11')));
+        return JSON.parse(JSON.stringify({ boot: { level: 18, x: 16, y: 32 }, save: staging.save ?? null,
+            rng: stagedRng(staging.rng, SHIPPED_RNG), seam: staging.seam ?? null }));
+    };
+
+    it('the real STAGED_BASE re-pointed at L18@16,32 IS r8-solve-18\'s committed block, field by field', () => {
+        expect(other.boot).toEqual({ level: 18, x: 16, y: 32 });
+        expect(stagedBlockCheck(construct(), other, SHIPPED_RNG)).toEqual({ ok: true, differs: [] });
+    });
+
+    it('the walk\'s granted Seals are NOT the construction: comparing the granted block is the old ok:false', () => {
+        const c = construct();
+        const granted = { ...c, save: stageGrantSave(c.save, { keys: [], items: [], saveCounts: { seal_parts: 4 } },
+            { keys: true, sealsRequired: 16 }) };
+        expect(granted.save.seal_parts).toEqual([0, 1, 2, 3]);
+        expect(stagedBlockCheck(granted, other, SHIPPED_RNG)).toEqual({ ok: false, differs: ['save'] });
+    });
+
+    it('a drifted field is named (each of the four)', () => {
+        for (const f of STAGED_BLOCK_FIELDS) {
+            const c = construct();
+            c[f] = f === 'boot' ? { level: 18, x: 16, y: 48 } : { drifted: true };
+            expect(stagedBlockCheck(c, other, SHIPPED_RNG)).toEqual({ ok: false, differs: [f] });
+        }
+    });
+
+    it('the tape\'s own unsplit rng is normalised the same way the construction\'s is', () => {
+        expect(other.rng.split).toBe(false);
+        expect(construct().rng.split).toBe(true);
+    });
+});
+
+describe('ER E6 — the staging of a route that comes back', () => {
+    const tapeOf = (name) => JSON.parse(readFileSync(
+        new URL(`../../frontend/modules/seedlingDemo/fixtures/tapes/${name}.json`, import.meta.url), 'utf8'));
+    const CAMPAIGN = Array.from({ length: 11 }, (_, i) => `r8-solve-${i + 1}`);
+
+    it('the pre-sword base is the first campaign tape whose seam holds no item (found on the real tapes)', () => {
+        const base = preSwordBaseOf(CAMPAIGN, tapeOf);
+        expect(base).not.toBeNull();
+        const items = tapeOf(base).seam.items;
+        expect(Object.values(items).some(Boolean)).toBe(false);
+        // every campaign tape BEFORE it has no seam to stage from; the post-sword latch is not it
+        for (const name of CAMPAIGN.slice(0, CAMPAIGN.indexOf(base))) expect(tapeOf(name).seam ?? null).toBeNull();
+        expect(tapeOf('r8-solve-11').seam.items.hasSword).toBe(true);
+        expect(base).not.toBe('r8-solve-11');
+        // synthetic: a seam that holds something is passed over; no candidate is null, never a guess
+        const fake = { a: { seam: null }, b: { seam: { items: { hasSword: true } } }, c: { seam: { items: { hasSword: false } } } };
+        expect(preSwordBaseOf(['a', 'b', 'c'], (n) => fake[n])).toBe('c');
+        expect(preSwordBaseOf(['a', 'b'], (n) => fake[n])).toBeNull();
+    });
+
+    it('an inherited flag is kept only for a level the walk has visited', () => {
+        const latch = tapeOf('r8-solve-11').persistence;
+        expect(latch.length).toBeGreaterThan(0);
+        const levels = [...new Set(latch.map((r) => r.level))];
+        // visited them all (the playthrough's own case): nothing dropped
+        expect(inheritedFlagsFor(latch, levels)).toEqual({ kept: latch, dropped: [] });
+        // visited none: nothing kept
+        expect(inheritedFlagsFor(latch, [])).toEqual({ kept: [], dropped: latch });
+        // visited one: exactly its rows
+        const one = inheritedFlagsFor(latch, [levels[0]]);
+        expect(one.kept.every((r) => r.level === levels[0])).toBe(true);
+        expect(one.dropped.every((r) => r.level !== levels[0])).toBe(true);
+        expect(one.kept.length + one.dropped.length).toBe(latch.length);
+        expect(inheritedFlagsFor(undefined, [1])).toEqual({ kept: [], dropped: [] });
+    });
+
+    it('--carry-earned: the earlier SOLVED rows of the same level, each flag once', () => {
+        const rows = [
+            { step: 1, verdict: 'SOLVED', replay: { earnedClears: ['{16,3}', '{16,6}'] } },
+            { step: 2, verdict: 'REFUSED', replay: null },
+            { step: 3, verdict: 'SOLVED', replay: { earnedClears: ['{16,3}', '{16,4}', '{19,0}', 'not a flag'] } },
+            { step: 'A4', verdict: 'SOLVED', replay: { earnedClears: ['{16,9}'] } },
+            { step: 9, verdict: 'SOLVED', replay: { earnedClears: ['{16,7}'] } },
+        ];
+        const got = carriedEarnedFor(rows, { step: 5, level: 16 });
+        expect(got.map((f) => f.text)).toEqual(['{16,3}', '{16,6}', '{16,4}']);
+        expect(got[0]).toEqual({ level: 16, tag: 3, text: '{16,3}' });
+        expect(carriedEarnedFor(rows, { step: 5, level: 16 }, [{ level: 16, tag: 3 }]).map((f) => f.text)).toEqual(['{16,6}', '{16,4}']);
+        expect(carriedEarnedFor(rows, { step: 5, level: 19 }).map((f) => f.text)).toEqual(['{19,0}']);
+        expect(carriedEarnedFor(rows, { step: 1, level: 16 })).toEqual([]);
+        expect(carriedEarnedFor(null, { step: 5, level: 16 })).toEqual([]);
     });
 });

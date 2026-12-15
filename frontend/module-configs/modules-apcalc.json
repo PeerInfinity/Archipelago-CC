@@ -8,6 +8,10 @@
       "path": "./modules/quickLaunch/index.js",
       "enabled": true
     },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": true
+    },
     "miniPanels": {
       "path": "./modules/miniPanels/index.js",
       "enabled": true
@@ -220,6 +224,10 @@
       "path": "./modules/jtaArchipelago/index.js",
       "enabled": false
     },
+    "mysteryArchipelago": {
+      "path": "./modules/mysteryArchipelago/index.js",
+      "enabled": true
+    },
     "vibeCodingSim": {
       "path": "./modules/vibeCodingSim/index.js",
       "enabled": false
@@ -248,6 +256,7 @@
   "loadPriority": [
     "modules",
     "quickLaunch",
+    "mobileLayout",
     "miniPanels",
     "checksPanel",
     "json",
@@ -301,6 +310,7 @@
     "jtaQueueEngine",
     "jtaActionQueue",
     "jtaArchipelago",
+    "mysteryArchipelago",
     "vibeCodingSim",
     "apcalc",
     "apcalcGenerator",

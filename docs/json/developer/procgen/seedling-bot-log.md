@@ -2520,7 +2520,8 @@ Three probe shapes, in order of what each one settles:
 ⚠ And the diagnostic arms are WITHDRAWN, not committed: a fixture whose
 model is wrong is either a permanent red or a silenced one. Their numbers
 are banked in `r5Shaft.SPINNER_WEDGE`; `probe-seedling-r5-press-axes
---write-probes` regenerates them.
+--write-probes` regenerated them. (⛓ That probe is RETIRED — see *Seedling fidelity
+R5RETIRE* below; `probe-seedling-r5-spinner` re-derives what survives.)
 
 ### `runFire` refuses a glide it cannot certify
 
@@ -17634,7 +17635,7 @@ its byte-frozen free oracle is compared against.
 
 <!-- GENERATED:campaign-chain BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-`r9-campaign` — **30 segments**, custody, from `new Game(0,80,128)` with an empty save to the **L32** end of the route, **10622 ticks**. Segments 1–4 are PROMOTED (their boots already ARE their predecessors' latches, so this chain gives them a RELATION rather than a rewrite); every later one boots its predecessor's MEASURED latch.
+`r9-campaign` — **30 segments**, custody, from `new Game(0,80,128)` with an empty save to the **L32** end of the route, **10572 ticks**. Segments 1–4 are PROMOTED (their boots already ARE their predecessors' latches, so this chain gives them a RELATION rather than a rewrite); every later one boots its predecessor's MEASURED latch.
 
 | # | tape | rooms | ticks | earns |
 |---|---|---|---|---|
@@ -17656,7 +17657,7 @@ its byte-frozen free oracle is compared against.
 | 16 | `r9-solve-14` | L14 → L15 | 103 | — |
 | 17 | `r9-solve-15` | L15 → L16 | 456 | — |
 | 18 | `r9-solve-16` | L16 → L18 | 655 | — |
-| 19 | `r9-solve-18` | L18 → L19 | 440 | — |
+| 19 | `r9-solve-18` | L18 → L19 | 390 | — |
 | 20 | `r9-solve-19` | L19 → L20 | 746 | `bosskey@L19` |
 | 21 | `r9-solve-20` | L20 → L13 | 560 | `shield@L20` |
 | 22 | `r9-solve-13-v2` | L13 → L0 | 48 | — |
@@ -17669,12 +17670,14 @@ its byte-frozen free oracle is compared against.
 | 29 | `r9-solve-30` | L30 → L32 | 210 | — |
 | 30 | `r9-solve-32` | L32 → END | 839 | — |
 
-**ROUTE COMPLETE** — the chain walks all 30 route steps, from the true start to route step 30 in L32 (Level 032 - Bob Boss (sphere 4.2) → Fire); there is no next room on this route.
+**ROUTE COMPLETE** — the chain walks all 30 steps of the route it was recorded on (route-only through 4.2, as the survey derived it at 55c279a0), from the true start to route step 30 in L32 (Level 032 - Bob Boss (sphere 4.2) → Fire); there is no next room on that route.
 
-**COVERAGE, BY ROUTE MODE** (`campaign-frontier.json` `coverage`; `route-only` is the route the chain was recorded on):
+**COVERAGE, BY ROUTE MODE** (`campaign-frontier.json` `coverage`; `recorded` is the route the chain was recorded on, `campaign-recording-route.json`, the survey's route-only route as derived at `55c279a01d`; `route-only` and `full` are today's survey routes):
 
-- `route-only` through 4.2: **30/30** route steps — COMPLETE
-- `full` through 4.2: **13/40** route steps — the chain leaves this route at segment 14: `r9-solve-0` arrives in L13, route step 14 crosses to L86
+- `recorded` through 4.2: **30/30** route steps — COMPLETE
+- `route-only` through 4.2: **20/29** route steps — the chain leaves this route at segment 21: `r9-solve-20` arrives in L13, route step 21 crosses to L0
+  - ⚠ today's `route-only` route leaves the recorded route at step 21 (30 → 29 steps): recorded L20: Level 020 - Shield (sphere 3.1) → Progressive Shield; stairsup@16,48 → L13 — leaves to L13; today L20: Level 020 - Shield (sphere 3.1) → Progressive Shield — restarts to L0
+- `full` through 4.2: **13/42** route steps — the chain leaves this route at segment 14: `r9-solve-0` arrives in L13, route step 14 crosses to L86
 
 <!-- GENERATED:campaign-chain END -->
 
@@ -24765,6 +24768,43 @@ with `=0`. Censuses unmoved.
 **Trap candidates.**
 - A witness row that reproduces a solve pins every switch its premise needs, not only the one it is named for: a
   later default flip moves the solve under it, and the honest fix is to pin, not to re-record a game-witnessed tape.
+
+### Seedling hammer-phase SFF — the strike-timing floor flipped ON
+
+⚖ User, 2026-10-23: *"Yes, please go ahead with that plan"* — the press-kill guards first (GF), then
+`STRIKE_ETA_FLOOR` as one dedicated flip-and-re-record slice. This is that slice. The report is
+`CC/docs/cloud-reports/seedling-hammer-strike-floor-flip.md`.
+
+**The flip.** `solverBot.STRIKE_ETA_FLOOR.enabled` reads `… !== '0'` (the page's worker has no `process`, so it is ON
+there; `=0` opts a node process out), and `STRIKE_ETA_FLOOR_DEFAULT` is `true`.
+
+**The table, re-measured at the guards-ON base.** SF3's table (guards OFF) reproduced at `dbe7668ca7`: the identity
+digests are SF3's OFF and ON byte for byte, the same 8 roster producers go red, and SF3's 29 + 3 gate rows plus one more
+(GF's guards-ON sibling in `hammerGhostKillRung`, 1216 → 778).
+
+**What moved, by kind.**
+- **(m), re-pinned or re-recorded.** The three solve producers re-recorded with their own write mode, and the game
+  recorded their streams (`check-seedling-bot-differential --record --only=…`). `r8-solve-18` 363 → 467 t, `r8-d2`
+  1,669 → 1,773 t, `r9-solve-18` 440 → 390 t (Σ 10,622 → 10,572). Every later campaign seam's clock and RNG moved 50
+  ticks; the game agrees on all 16 moved tapes. The two chains' `{18,0}` provenance rows followed: 305 → 419 and 406 → 355.
+  Gate rows pin the default's new answer, among them `solverSpinnerKill` F2, `procgenScratchPersistence` 142 → 133,
+  HO2 1202 → 788, `watchOverlays` and the B1 / B2 / D3 / B3 lengths.
+- **(w), pinned floor OFF.** The game-witnessed walks: `f1c-l18-phase`, `hammer-a-escape` ×2, `-b1-approach`,
+  `-b2-fight`, `-g1-ghostkill`, `-bw-bombstand` and `l40button-witness`. Every producer `--check` is byte-identical.
+  Their gate rows are pinned the same way, with ON siblings where ON is a claim (escape OFF at residues 21 / 15 now
+  solves in 474 / 540 t). `solveProgress`'s residue-21 room is the escape21 witness's solve and is pinned OFF, with an
+  ON byte-identity row beside it. The pre-flip `r9-solve-18` is kept as `witness-bases/r9-solve-18.flip14.json` for
+  the escape cache's key rows.
+- **(s).** One, handed over: P2 (`STRIKE_SCAN_COST`) keeps every answer under the floor ON, but not the far refusal's
+  `etaSkipped` count (9,149 against 16,202). The row is pinned OFF, and an ON sibling names the difference.
+
+**Gates.** Producer roster 93 run / 0 red, ON and with `=0`. Censuses unmoved.
+
+**Trap candidates.**
+- A test that drives a COMMITTED tape's keys to a tick (a press, a still player) is pinning the walk, not only the
+  state: freeze the walk it means (`witness-bases/`), or it moves with the next re-record of that tape.
+- A re-recorded segment drags its chain's provenance row (`clears[].evidence.removedAt`) and every later seam with it.
+  The producer's write mode does not touch `playthroughWalk.js`: the differential's chain law is what finds it.
 ### Seedling fidelity SPEARRECT — the spear's test as the game runs it, for every spear arm (`spearGameTest`, OFF)
 
 Planner `seedling-fidelity-planning-10`, wave 25 (⚖ the user picked "SPEAR-RECT slice" from DRILL's hand-over). The
@@ -24977,6 +25017,38 @@ early, mutant d1b). A `fallRockLanding` shake writer is named in `camera.SHAKE_W
 - "Pass between hops" reads as a timing window; read the contact first — here it is geometric on every tick, and the
   window is a 2 px band at each hop.
 
+### Seedling hammer-phase SFF2 — a previewed drown in the strike scan is a skipped candidate
+
+⚖ User, 2026-10-23: *"Yes please"*: fix the (s) defect SFF handed over, merge current main into SFF, and re-check what
+SFF re-recorded, so the `STRIKE_ETA_FLOOR` flip can land. The report is
+`CC/docs/cloud-reports/seedling-hammer-strike-floor-fix.md`.
+
+**The fix (D1).** `deriveStrike`'s `walkTo` caught only the shake band, so a strike preview that drowned (`deathRefusal`,
+a `PhysicsV2Error`) left the whole solve. It now reads the death as a truncated walk that names it (A2's
+`previewOrDeath` rule and its test, `instanceof PhysicsV2Error`): no pass picks the candidate, and the walk loop refuses
+it as "the preview DIED". The walk loop calls `walkTo` OFF too, so the throw was OFF's as well, not only the floor-ON
+bounded pass's. OFF did not move: the identity block, the producer roster and the bounded set at `=0` are the same
+before and after.
+
+**Not enough on its own.** With the fix, `empty post-sword seed 30` still aborts ON: the same drown now leaves through
+`deriveRefuge`'s previews (the executor refuges once `deriveStrike` stops throwing). That site is outside the slice, so
+it is handed over. Measured in a scratch tree, the same catch there turns both slow rows green ON.
+
+**The counter (D2).** `etaSkipped` and `capSkipped` counted pairs out of the press's reach, so P2's box changed them
+(9,149 vs 16,202 on staging A's far refusal; the 8,084 in reach were equal). They now count in-reach pairs only, which
+makes the refusal P2-invariant. Counting only: no answer moved.
+
+**SFF's residue found at W0.** The 13 continuation tapes whose seam clock SFF's re-record moved kept their pre-flip
+v11 `tick0` latch, the game measurement the page writes on a continuation. `check-seedling-wasm-ship`'s CHAIN and
+CAMPAIGN arms refused (red at SFF's own head in CI). Re-derived on the game with `derive-seedling-tick0.mjs --only=…`:
+the gate is green.
+
+**Trap candidates.**
+- A preview that THROWS is a site-by-site defect: every `previewWalk` caller that is not wrapped can carry a previewed
+  death out of the solve. Fixing one caller moves the throw to the next one the executor reaches.
+- Re-recording a segment's seam clock leaves its `tick0` latch stale. No model gate reads `tick0` (the model drops it),
+  so only the browser gate or `derive-seedling-tick0 --check` catches it.
+
 ### Seedling fidelity PITPORT — a live teleporter on a Pit tile is an exit the walk ends on (`pitTeleporterCrossing`, OFF)
 
 Planner `seedling-fidelity-planning-10`, wave 26 (⚖ the user picked "PIT-TELEPORTER slice", 2026-10-22). The report is
@@ -25146,3 +25218,3254 @@ settle) threw the drown at every seam time −3..+3 and now SOLVES 372 t (`dodge
   never spins of its own, and a whirlpool that dies first leaves it `dying` for good.
 - A death inside a walk is not a stall to re-plan from: the drive walks on from the respawn, and a re-plan would
   certify a corridor through a death.
+
+### Seedling hammer-phase PDS — a previewed death is a skipped candidate, everywhere
+
+⚖ User, 2026-10-24: *"Yes, I approve launching all of these"*. The task: sweep every unguarded preview death, so that
+the `STRIKE_ETA_FLOOR` flip (SFF + SFF2) can land, and retire `plan-seedling-hammer-bw-bombstand`'s `strikeIframeLapse`
+INTERIM pin. The report is `CC/docs/cloud-reports/seedling-hammer-preview-death-sweep.md`.
+
+**When a preview throws (D1, the census).** `levelRun.previewStepper()` throws `deathRefusal` on any previewed death.
+But `previewWalk` already ends a walk at a death that starts INSIDE it (`lethalFloorOf`: a drown it latches, a lethal
+pit). So **`previewWalk` throws only when the live run's drown was latched before the preview began**. That is a
+property of the decision tick, so the first preview asked at that tick is the one that throws. A raw `previewStepper`
+loop has no such check, and throws on any death. The census, in `solverBot.js`:
+- 31 `previewWalk` calls: 4 guarded, 1 executor gate (`probeCorridor`), and 26 candidate sites;
+- 5 unguarded raw-stepper searches;
+- in other files, 2 more (`crusherBait.alignmentCandidates`, `lightsVerb`'s sortie step), handed over.
+
+**The fix (D2).** A2's rule (`instanceof PhysicsV2Error`) at every candidate site:
+- `previewWalkOrDeath` turns the throw into a truncated walk (`kind: 'death'`, no samples) that every reader already
+  refuses. Five sites also get a death arm ahead of reading samples or of `probeSamples`, which reads an empty walk as
+  clean;
+- the five raw-stepper searches go through `previewOrDeath`: a dying plan is touched, a lean or a tap is `null`, and a
+  pacing is rejected at its tick.
+
+`probeCorridor` stays bare: there the death is the walk the run is about to take. 11 unit rows, each one killed by its
+mutant. Seed 30 is now green ON. OFF is byte-identical, because every change engages only on a throw.
+
+**The pin (D3).** At the contact defaults the stand's solve returns at t1667 with no hit. That walk is fidelity
+WANDHOLD's game witness `wandhold-l42-371-paced`, key for key, and the game agrees at every tick through t1666 (t1667 is
+the Totem Part pickup freeze). With the lapse ON, `#7` lands 31 px off the stand, so `PRESS_KILL_BOMBS` refuses nothing
+there: BW's refusal belongs to the pre-lapse walk, which stays as a `--check` control.
+
+**Trap candidates.**
+- "Wrap every `previewWalk`" is the wrong unit. The throw is a property of the TICK (a drown latched before the
+  preview), so a site shadowed by an earlier preview of the same state cannot be where it lands. And the one site that
+  must NOT be wrapped is the executor's gate: there an empty walk reads as a clean corridor.
+- An empty preview is not a safe one. `probeSamples([])` is `null`, so a reader that asks only "did it probe
+  dangerous?" accepts a walk that died before its first sample.
+- A witness game run disagrees on its LAST tick when that tick is a pickup ceremony. Cut the sampling there, as
+  WANDHOLD did; it is not a model defect.
+- A slow row's 900 s budget is a box property. `seedlingGenCapacity.slow` › post-sword takes 919 s solo here, the same
+  per seed at SFF2's own head; SFF2 measured 482 s on its box.
+### Seedling fidelity FIREPUSH — L40's fire block is moved by the room's pulser (`fireBlockPulseShove`); a Fire press reaches a turret where it is (`fireLiveTurretReach`); a Pulser reads last tick's publish (`pulserPublishLag`) — all OFF
+
+Planner `seedling-fidelity-planning-11`, wave 28. The report is `CC/docs/cloud-reports/seedling-fidelity-firepush.md`.
+
+**W0 — the block is not Fire's.** Legs 869/870 (L40 Boss Key 2) refused *"Obstacle: solid:pushableblockfire … Strategy
+'shove' failed to apply"*: `resolveShoveStrategy` returns nothing for the fire family (no lean). `PushableBlockFire.moveTypes`
+is `["Fire", "Pulse"]`, both taking `hit()`'s absolute arm (one tile away from the source, per axis band). At (36,36) the
+block sits under the walk block `pushableblock@576,560` in a one-tile corridor: the only Fire stance is south, which drives
+it NORTH into the walk block (a Solid to it) — nothing moves. Its mover is `pulser@592,576` (37,36), due east of its centre,
+which pushes it WEST into the pocket (35,36); the pulser's publisher is the MOMENTARY `button@816,400` {t 4}, enclosed behind
+`wandlock@800,400` {t 5}, whose momentary button needs a holder. R7 slice 3's route holds: the ice turret's corpse on t2
+(`r5-l40-part5`), then `pushableblockfire@480,480` pushed by Fire onto t5 (35 presses: E4 N6 E11 W1 S5 E4 N4).
+
+**D2 (`fireBlockPulseShove`).** `resolveFireBlockShove`: per pulser whose 22 px reach holds the block, the push
+(`pulsePushes`) whose destination is free and leaves a corridor to the aim; no other fire block in reach; a publisher of its
+group held (an ordinary `hold`) until the block is AT REST there (`execFirePulseShove`). The Fire press is considered and
+named, not executed. `dangerMap.pulserQuiet`: the ring is skipped unless something other than the player's current press
+arms the pulser, a ring is finishing, or the sample presses its own group — OFF, the census disc walled the key's corridor.
+
+**D1 — the game witness (p4g, 0 px; `probe-seedling-fire-push.mjs`, `fixtures/firepush-witness/`).** The whole chain from
+the arrival, with the solver's tail (pulse hold, walk-block shove N3, the key) — and two model gaps it found:
+- `fireLiveTurretReach`: the Fire audit tested an ice turret against its census rect (the live body's 32x32 at spawn), so a
+  bumped corpse stayed "reached". On the game `r5-l40-part5`'s second bump from (488,440) moves nothing (corpse box above the
+  flame) and the t2 group never opens; the model pushed it on. The witness bumps the second time from (488,424).
+- `pulserPublishLag`: `Game.loadlevel` adds `button`/`buttonroom` (`:2341-2342`) before `pulser` (`:2357`), so a Pulser
+  updates before its publisher and reads last tick's flag — the model's momentary arm was one tick early (glide at t5099
+  vs the game's t5100). Lagged on the pulser's own state (`pressedLast`, digested through `pulserStates`).
+
+**Trap candidates.**
+- A census rect is the entity's SPAWN geometry: any responder that moves (a corpse, a block) must be asked where it is now.
+- "Updates before the player" is not the whole order: a reader that updates before its PUBLISHER reads the publish a tick
+  late, whatever the player did.
+- A committed tape that is byte-exact on the player can still be wrong on a body nobody compared (`r5-l40-part5`'s corpse).
+
+### Seedling fidelity FIREMOVE — the solver moves a fire block by Fire presses and weighs with it (`fireBlockRoute`, OFF)
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-firemove.md`.
+
+**W0.** Three of the top unserved edges stopped at one missing link: no Fire press in `deriveBlockRoute` and the fire family
+skipped by `deriveWeigh` — L39's opener (survey steps 66/92/133/153: *"no REACHABLE stance inside button@112,144"*), L40's
+t5 holder (step 67 with FIREPUSH ON: *"wandlock@800,400 … NO block in this room can reach it"*), L41's wandlock button
+(step 94, the walk grazing `wandlock@240,96`). Reproduced at the base with FIREPUSH's keys OFF and ON.
+
+**D1 — the route move.** `deriveBlockRoute`'s fire arm (a `PushableBlockFire`, the key ON): one tile per press, the stance
+the cell centre on the far side, the push `hitPushableFromPoint(…, "Fire")` (the absolute arm, `Player.as:1125`) admitting
+exactly that axis, the flame audited by `auditFire` (the state's block positions, the live turret rect): the block and no
+responder that is not `inert`. No sink move. Its own bound `MAX_FIRE_ROUTE_ORDERS` (40): L40's t5 route is 35 orders and
+188 expansions, under the shared `MAX_ROUTE_EXPANSIONS` (2000), which `MAX_ROUTE_ORDERS` (8) would have cut. A `fire` step
+runs `runFire`'s `moves` arm (`execFireMovePress`).
+
+**D2 — the weigh.** `weighFireBlock`: the `press` goal by the fire arm, and a block already home is `parked`.
+`resolveShoveStrategy` dwells on a fire block already on its shut button before the pulser arm. `execWeigh`: a responder
+opened during the last Fire press's own wait is met inside the route (L39's cover opens on the landing tick, and
+`runDwell`'s shut-before refusal would otherwise call the finished weigh vacuous).
+
+**D3 — witnesses.** L41: the survey's own step-94 plan (crusher bait, six Fire presses (7,9)→(11,11), the part) played on
+p4g reproduces the model at 0 px on all 2,343 ticks (`fixtures/firemove-witness/firemove-l41-part3.json`). L40: the
+solver's route for the t5 holder IS FIREPUSH's game-witnessed `FIREPUSH_ROUTE`, press for press; its execution refuses at
+`runFire`'s unmodelled-enemy arm (Bob, BobSoldier, Puncher, BombPusher are not in the block sweep — CORPSEBUMP's row). L39:
+block 2's route is `SHAFT_PLAN`'s presses 4-8, and a stance whose flame reaches `spinner@224,112` is refused by name.
+
+**Movers (local, FIREPUSH's three ON in both arms).** Survey full: step 94 REFUSED → SOLVED 2,346 t; steps 66/92/133/153
+(L39) refuse three links deeper (`button@144,112`), 0.4 s → 5–7 s; 234 rows equal. Keyed sweep (58 legs, L38–L41 + L107, ×2):
+one key-driven mover, leg 871 (L41 Totem Part 240,144), failed → planned (its 90 s leg budget cut the game playback at
+t2360 of 2505); legs 368/371/404 differ run to run and answer OFF = ON on their captured requests.
+
+**Trap candidates.**
+- A census volume outlives its body: L40's dead turret's attack rect still walls the far-side stances unless the walk
+  carries it as a contact — the route search's floor test is the planner's, contacts and all.
+- A verb's own wait can finish the next verb's condition: a fire press waits its window's tail past the landing, so a
+  responder that opens on the landing tick is already open when the dwell starts.
+- A sweep `timeout` can be a SOLVED plan whose playback outran the leg budget: read `history[].verbs` before calling it a
+  failure.
+
+### Seedling fidelity CORPSEBUMP — a block's glide and a turret corpse's slide see the stepped bodies (`blockSweepBodies`); an ice turret's corpse is a weigh's holder (`corpseBumpWeigh`) — both OFF
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-corpsebump.md`.
+
+**W0 — what stops a glide.** `PushableBlock*`'s ctor pushes `"Enemy"` and `"Player"` onto `Mobile.solids`
+(`["Solid","Tree","Rock","Rope","ShieldBoss"]`), and `IceTurret.death()` pushes the same two. Every chaser (Bob, BobSoldier,
+Puncher, Bulb, Flyer) is `type = "Enemy"`, and a live ice turret is too. `Game.loadlevel` adds the chasers (`:2276-2301`) and
+the ice turret (`:2296`) before the blocks (`:2382-2384`), and `addUpdate` prepends, so a block reads every one of them where
+the previous tick left it. A Puncher (`:2301`) is added after the turret, so it updates before the corpse.
+
+**D1 (`blockSweepBodies`).** `levelRun.pushableCtx` also asks every live bridged chaser (none under `noDamage`, where they
+are not stepped) and every unremoved ice turret, alive or a corpse. A turret corpse's slide stops on the spinners and on the
+chasers added before it; a puncher within 4 px of the slide refuses by name. `runFire`'s enemy-room refusals narrow to the
+bodies those sweeps do not consult (`run.blockSweepBodyIds`; `enemiesUnseenByBlockSweep`'s `seenIds`). Witness (p4g, 0 px,
+`corpsebump-l4-bob-wedge`): L4, the block shoved east stops at x 48.5 against `bob@64,64`. With the key OFF the model parts
+from the game at t79.
+
+**D2 (`corpseBumpWeigh`).** `deriveWeigh` asked the pushable roster only, so L40's t2 group (`button@480,384`, whose holder is
+`iceturret@472,400`'s corpse) was a guard-(iii) wall. `deriveWeighSource` adds the corpse as a second source, used only
+where no block reaches and none is parked: a turret whose corpse tile shares an axis with the presser. Each press is audited
+against a corpse at that cell. `execCorpseWeigh` runs the kill (`killForCorpse`), then the Fire bumps (each next stance read
+off where the corpse comes to rest), then the fade, then a wait for the shake to settle. The dangerMap no longer prices a
+dead turret at its placement. Witness (p4g, 0 px over 462 ticks, `corpsebump-l40-t2-holder`): from the pocket, the solver
+kills the turret, bumps the corpse north twice onto t2 (it rests there from t215), and walks west through the opened lock
+into the pit.
+
+**The kill is the finding.** With the Sword alone no standing kill of `iceturret@472,400` is hitless. The model shows no
+hitless one over 72 timings, and the mechanism explains why: the turret starts its next shot on the tick its 30-tick
+i-frame runs out, the third landing comes after that shot fires, and the shield protects only while moving. The Ghost Sword
+(damage 2) kills in two landings, before the shot. The AP rule (`Fire AND (Ghost Spear | Sword)`) admits the Sword.
+
+**Trap candidates.**
+- One update order is not the whole order. The block reads the Puncher a tick late, but the corpse reads it on the same
+  tick, so each mover's sweep needs its own row.
+- A glide's speed equals the corpse's two-cycle step (0.5 px). "Moved at most 0.5 px" is therefore not a rest test; compare
+  against two and four ticks back.
+- One press can carry a corpse two tiles. A plan's tile list is the audit, and the presses follow the corpse.
+
+**Movers (ON, measured locally; the CI dispatches are in the report).**
+- The full survey, A (FIREPUSH's three ON) vs B (+ both keys): one row differs, L69 step 148, a timeout in A that solves
+  alone in A.
+- The keyed sweep ×2 over 104 legs (L4, L16, L22, L25, L40, L65, L98): 0 key-driven verdicts; the two B2-only legs replay
+  A = B byte-identically.
+- Probes standard ON: 11/11.
+- The bounded vitest ON moves `botDriverV2.test.js`'s five L4-shove rows. They shove past a living `bob@64,64` after an
+  8-tick hold, and the game stops that block, so a flip owes them a re-pin.
+
+### Seedling fidelity MISCRES — REMBODY's residue (`forecastCorpseFade`, `nonChaserRemovalBlocks`), leg 785's work (a budget: handed over), three unowned rows (`phaseDodgeArrivalStall`) — all OFF
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-miscres.md`.
+
+**D1 — the forecast fades a corpse (`forecastCorpseFade`).** `chaserForecastNow` cloned a live corpse (`destroy`) or a body
+in its "die" and never stepped either on: only a BobSoldier's corpse faded, so every other corpse stayed a sibling wall to
+the end of the forecast. ON the clone runs `Mobile.death`'s fade (on screen, removed at alpha <= 0, a wall to the rest of
+that tick under `removedBodyBlocks`) and its "die" anim to `destroy` (its own copy). Witnessed on p4g with SKINSWING's
+`skinswing-l71-resite`: the forecast seeded at t50..t62, the tape's sword presses mirrored through the forecast's own
+`hit`, equals the live run (= the game at 0 px) through t94; OFF it leaves at t64 (1.164 px; 10.5 px by t80). The
+mirrored presses matter: without them the t65 hits on both survivors read as a 4.5 px forecast error at t66.
+**D1 — non-chaser removals (`nonChaserRemovalBlocks`).** A drill, wallflyer or ice turret removed in its update is still in
+the "Enemy" list for the movers stepped after it that frame; ON a `removedTick` stamp keeps it in `drillWallsNow`,
+`drillEnemyBodiesTest` and `chaserStaticEnemyBoxesNow` for that tick. Unwitnessed: no AP_1 recording has such a removal
+beside a later mover sweeping into its box (mutant m3 survives every row — named).
+
+**D2 — leg 785 (L107) is a budget.** Per-site census of the page's own captured requests: the work is the dodge rung's
+phase arm (`phase-dodge`), one full 89x8 stall scan = 712 units. The leg solves (dodge + walk, 387..390 t) at 12 of 61
+arrival clocks at 731 units — above the first request's 640, inside the held retry's 2,560 — which is the done/failed flip
+between CI repeats; at the other 49 the room REFUSES unbudgeted (`beamtower@208,120`, the ladder exhausted) after 7,656
+units a pass. The beam towers' cycle is 52 t, inside the stall window: the bound is not the cause. Handed to the JS arc.
+
+**D3.** `opentree` typed "Solid" vs the game's "Tree": no reader can tell (pinned). The owl's `Game.talkingPic` is render
+only; the talk is the modelled intro freeze; `run.talkingNow` does not name it (handed to the skin). IGFADE's leg 650
+(L76 from L77, id 637 here): the verdict is the ARRIVAL CLOCK's — 18 of 61 solve; elsewhere every doorstep stall of the
+phase arm stands in range of the type-31 tile (8,6) by `lavachain@128,64`, and standing there turns it (with `igneousLava`
+OFF the same request solves). `phaseDodgeArrivalStall` asks a stall at the walk's start right after the doorstep's
+own in a room with type-31 tiles: the captured request solves in 183 units (727 t), 61 / 61 clocks inside 640, and the 18
+clocks OFF already solves keep OFF's plans (asked FIRST, it pre-empted short doorstep stalls: 553 -> 722 t at 5587..5590).
+
+**Trap candidates.**
+- A forecast compared against a live tape is only a witness of what the forecast is TOLD: mirror the tape's presses
+  (`hit`), or the first knockback reads as a model error.
+- A stall bound measured against the hazard's period can still be the wrong place: the stall's POSITION is part of the
+  question when something in the room is driven by the player's presence (an Igneous tile).
+- A verdict that flips between CI repeats is often a function of the arrival clock: census the captured request across
+  `seam.time` before calling it noise.
+
+### Seedling fidelity L40RES — a stance walk that re-enters its own order walks on along its frontier (`stanceReentryNextDoor`); a spinner sees a lock's turn-off one tick later (`spinnerLockLag`) — both OFF
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-l40res.md`.
+
+**D2 — the STANCE_REENTRY (survey step 93, L40 `Totem Part 64,144` from the L39 teleporter).** The lock room (tiles
+29-31 × 23-34) has four doors: W `wandlock@448,432` and E `wandlock@512,480` (group 2, opened only by `button@480,384`
+INSIDE the room), S `wandlock@480,560` (group 3, `buttonroom@880,768`, latched, behind `chest@880,816` and
+`burnabletree@872,784`), N the bosslock. The stance hypothesis holds the S door (its opener latches) and not group 2
+(guard (iii)'s weigh-wall: a plain Button, no block). So the W door's hold stance (488,392) was derived reachable THROUGH the
+S door. That stance is right, but the walk to it asked its own frontier nearest-to-aim and named the W door again.
+`stanceReentryNextDoor` (OFF): before the refusal stands, the walk passes to the next frontier entry that resolves
+(`nextPastReentry`, the L12KEYLINE shape), passing over by name an entry whose stance walk is this walk again. Step 93 then
+walks to the chest (the S door's chain: chest, tree, buttonroom) and ends 1,266 ticks in, in the chest walk's
+`kill (spinner@880,848) by press` (`PRESS_KILL_REBOOT_GUARD`): the hammer arc's region.
+
+**D1 — leg 368's seam-variant hit (`in_L41_0_160`, seam time 5290).** Re-staged from a captured request, the solver plans
+1600 t (seams 5290-5292; 5280-5287 give 1558, 5288 gives 1584, 5289 refuses on the shake band). On p4g the game hits the
+player once at t1222 (209.20,147.77), the sweep's tick and point. **The model replay takes the same hit to the bit**
+(`spinner@192,144`'s hammer line; the walk's own press struck that spinner on tick 1204), and the solver's expected
+trajectory carries the knockback. The plan was not hit-free in the model. It passed because the dashed walk's
+certificate (`probeSamples` → `dangerDuringTransit`) carries the walk's chasers, arrows, spits and grenades per sample
+but no spinners, so the hammer is priced from the press-blind `run.spinnerForecast`, 28.31 px from the struck body.
+That is the hit-aware spinner forecast: handed to the hammer arc. The same witness found a model divergence elsewhere:
+`spinner@192,160` reflects off `wandlock@208,160` at t1172 on the game and passes it in the model. `Game.loadlevel` adds
+the lock family and `cover` (`Game.as:2355-2364`) before `spinner` (`:2416`) and `World.addUpdate` prepends, so a Spinner
+sweeps a responder Solid on its turn-off frame. `spinnerLockLag` (OFF): `spinnerCtx` leaves out a fade responder that
+turned off on the latest step (`activators.openActivatorIdsBeforeLatestStep`: `held === opensOnTick(fade)`, no new run
+state). ON, every spinner of the room matches the game t1160-1230 (`fixtures/l40res-witness/`).
+
+**Trap candidates.**
+- A hit the sweep calls a "game hit" can be the model's own: replay the plan before reading it as a contact divergence.
+- A certificate that previews the walk's presses must price every body family those presses move. A sample that carries
+  the chasers but not the spinners prices a struck spinner where it was never going to be.
+- "Updates before the responders" is a third order: a body added after the lock family sweeps a lock Solid on its
+  turn-off frame, even though the player (added first) walks through it on that same frame.
+- A STANCE_REENTRY whose stance was derived under the hypothesis names a door the walk never asked: read the hypothesis
+  before calling the stance wrong.
+
+### Seedling fidelity DIGESTREAD — a run getter read no longer moves `run.stateDigest()` (no switch; byte-identical ticks)
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-digestread.md`.
+
+**W0 — the defect, measured.** Before D2, 31 getters moved `run.stateDigest()` when read. 30 moved `visit` and `bobBoss`
+moved `player`. Each one asks a lazy `…StateFor(level)` (or `bobArenaNow`), and that call STORES what it builds: an
+empty Map in a room without the family. The digest hashes those maps whole. The window is narrower than G5 reported. It
+is the span between a visit's build (the boot, or a level entry) and that visit's first `advance`, because the tick
+builds every one of these states itself. So a run digested every tick reds on ONE tick per visit, not on every tick. The
+exception is L112, where the tick never asks for `bobArena` and a `bobBoss` read moves `player` after any tick. The brief
+named 2 getters; there were 31.
+
+**D2 — `reading(…)` + `keptUnlessReading`.** While one of those 31 getters runs, `readingDepth` is raised, and each lazy
+builder of a digested per-visit map returns its build without storing it. The tick then builds the same state from the
+same inputs. The King of Fire's build writes `worldCtor` only when it is kept, and `bobArenaNow` keeps the arena only
+outside a read. `stateDigest`/`stateDigestParts` are untouched. Methods (`entities`, the forecasts, `previewStepper`)
+still build and keep, and DA's `lightsFights` row relies on that.
+
+**D1/D3 — the guard (`levelRunDigestRead.test.js`).** It enumerates every getter from the run's own descriptors and
+reads them on 15 rooms (each lazy family present and absent): before the first tick, after one tick, and on each tick a
+level entry lands. An isolated row reads each getter alone on L16 and L41, and a further row walks a tape read every
+tick against a twin that is never read. D3 is G3c's read set every tick for 120 ticks on L63. The digest is equal on
+every one.
+
+**Byte-inertia.** The identity block, the six `--check`s, the tapeRunner pairs (635 `88fc7df4`), and the local full
+route survey (239 rows, 0 differ in any field but `ms`) all equal W0.
+
+**Trap candidates.**
+- A lazy getter that STORES its build is a write. "The tick builds it anyway" makes the two runs agree only after the
+  first tick, and a digest compared before that tick reds.
+- A cumulative read sweep hides a getter behind an earlier getter that built the same state. Read each getter alone too
+  (here, `armedArrowTraps` behind `pushables`).
+- A source-text census counts CALL text: wrapping `f()` as `reading(f)` removes a call site from the census (R8's
+  `liveSolidOpts` count), and wrapping the run's `return { … }` removes the object every AST census parses.
+
+### Seedling fidelity BEAMLANE — a corridor along a BeamTower's band rides the band-to-band lane at the towers' live y (`beamLaneWalk`, OFF)
+
+Wave 29, report `CC/docs/cloud-reports/seedling-fidelity-beamlane.md`. Leg 785 (`level_107 <- in_L108_0_32 ->
+exit:out_teleporter_0_48`) solved at 12/61 arrival clocks of its 2,560-unit retry and none of its 640-unit first ask: L107's
+only way west is rows 7-8, along which BOTH towers' left beams run, and the bob (`0.3·sin(worldFrame(100, 2)…)` on
+`Game.time`) fixes where the bands sit for the whole visit. The tile-centre row is inside band 1 at most clocks; no stall and
+no fixed y rides it (js `seedling-js-l107-investigate`); the game rides the 12 px lane between the bands at 61/61 clocks.
+
+**D1.** `solverBot.beamLaneSteer` — `previewWalk`'s new opt-in `steer` (null = byte-inert) — aims the walk, per tick, into
+the open interval between the bands read off `dangerMap.phaseBeamTowerAt` (the timeline `phaseHazardHit` prices: the tower's
+pre-bob `y`, its side, its rect, at any update, firing or not). A waypoint within a band's bob REACH (zone ± `BEAM_BOB_SPAN`)
+is aimed into a bounded lane beside it; a band between the player and the aim is crossed only when it does not fire over the
+crossing (`BEAM_LANE_RUNG`), else the aim holds the player in its interval. The PHASE arm asks it once, before the stall grid;
+the walk is certified by the same `probeSamples`, a lane whose only danger is a non-phase source on a beam-free walk is driven
+up to it (the arm's `partial` rule: L107's `crusher@32,0` sight lane, which the stall plans also walk through), and an
+uncertified lane falls through to the grid with its reason appended to the refusal. ON, 785's captured request: 93/93
+clocks 5564..5656 solve inside 640 units (122–128; OFF 0/61).
+
+**D2 — the game witness (p4g, 0 px; `CC/docs/cloud-reports/seedling-fidelity-beamlane-evidence/witness.mjs`).** The
+solver's own ON plans at 11 clocks: every one reaches L102 on the game with a stream identical to the model's.
+
+**D3.** L103 (survey step 221) has no lane: its corridor runs along `beamtower@208,248`'s band row, and the space between its
+two bands is a Pit row. A first cut walked into the Pit at (184,200), so an aim is taken only on floor (`plannerObstacleAt`)
+along the x span of the waypoint's incoming and outgoing legs; ON, 221 refuses where OFF does, the lane's reason named.
+L104, L105, L107 eastbound (227), L108 (228): unchanged. The keyed sweep (all 18 BeamTower-room legs, p4g, ON vs OFF ×2)
+found one more: leg 776 (L105) failed ON ×2 — the steered walk left by its arrival door, and on a later run crossed into L106
+and kept planning L105's exit there. A lane walk now crosses only on its corridor's last leg, and that crossing returns
+FORCEDHIT's `{forced: {transition}}` (the walk arrived); ON then = OFF on every leg but 785.
+
+**Trap candidates.**
+- An accumulated bob makes the ARRIVAL clock a property of the whole visit: a stall changes which firing you meet, never
+  where the band is. Read the live `y`, do not search time for it.
+- A waypoint whose own y is free NOW can be inside the band's reach later in the same walk — test the reach, not the moment.
+- A steered waypoint reached off its own y moves the start of the NEXT leg: the floor test belongs to both legs.
+- A preview truncated by `crossed` is the walk arriving only when the crossing is the corridor's own end; a steered walk
+  can find another door.
+
+### Seedling fidelity TURRETCIRCLE — the plain Sword kills an ice turret on the move (`turretCircleKill`); a blast stops on the shield (`iceBlastShield`); a death stops the shot (`iceTurretDeathAnim`) — all OFF
+
+Planner `seedling-fidelity-planning-12`, wave 29. The report is `CC/docs/cloud-reports/seedling-fidelity-turretcircle.md`.
+⚖ The user (2026-10-24): *"The way to not get hit is to keep moving while attacking. Keep circling around the turret."*
+
+**W0 — why standing loses and circling wins.** `IceTurret.update` turns the barrel by a tenth of the angle left per tick,
+and only while neither shot animation plays. `startshot` freezes the aim, and its wrap three ticks later fires three blasts
+12 px apart along it at 6 px a tick. The player's box is 4x5. A player who stands to strike is where the frozen aim points
+when the volley arrives; one who keeps moving is not. CORPSEBUMP's Sword-only refusal staging has NO shield
+(`hasShield: false`), so "the shield protects only while moving" was never what refused it. `IceTurret` sits in a 3-tile
+corridor in L40, and the 8 px lanes beside its 32x32 body hold a ring the player can walk.
+
+**D1 — the model, game-witnessed (p4g, 0 px; `probe-seedling-turret-circle.mjs`).**
+- `turretcircle-l40-sword-circle`: no shield, clockwise round the ring, the press tick holding the movement keys too. The
+  turret is dead on t79 and the player is never hit (140 ticks). The model already agreed, key or no key.
+- `iceBlastShield`: `IceTurretBlast.hitables` holds `"Shield"`; `stepBlastsNow` never passed the shield box, so a shielded
+  player was hit by blasts the game stops. Witnesses `turretcircle-l40-shield-stand` (no hit; OFF parts t52) and
+  `-shield-near` (one hit, t97, the shield and the player on one tick; OFF parts t51).
+
+**D2 — the solver (`turretCircleKill`).** `killForCorpse` with the Sword alone (the Ghost Sword keeps its standing kill)
+calls `killIceTurretInPlace`'s new `circle` option (`circleKillIceTurret`): the ring 4 px / 6.5 px outside the live box,
+the follower holding the axis keys toward the next corner, a swing riding them when the i-frame is out (`run.entities
+('turretDamage')`) within 30 px of the entity point, on until no blast is in flight. Each start delay 0..12, direction and
+first corner (nearest first) is tried on a fork; no ring (L98's turret against its walls) or no hitless try is refused by
+name. CORPSEBUMP's Sword-only pocket goal goes REFUSED → SOLVED (cw from corner 3, delay 0, three swings, one fork).
+
+**D3 — the solver's own t2 holder with the Sword alone** (`turretcircle-l40-t2-holder-sword`, p4g, 0 px on all 518 ticks):
+the circling kill, the corpse bumped onto `button@480,384` (on it from t289), the fade, the pit, L43, never hit. The first
+recording parted at t70: the killing landing came two ticks into a `startshot`, and the model's corpse still fired it.
+`IceTurret.death()` does `play("dead")`, a rate-0 animation whose reset kills the shot clock, and `death()` runs inside
+`e.update()` before that tick's `graphic.update()` — `iceTurretDeathAnim` transcribes it (OFF: a volley from the corpse).
+
+**Trap candidates.**
+- A pickup's flavour text is not a mechanism. "It protects you when moving" read as a rule hid that the refused staging
+  held no shield, and that the blast step had no shield arm at all.
+- A state flag is not the animation. `dead = true` without the `play("dead")` left the shot clock running, and the volley
+  it fired could only be seen by comparing blasts, not bodies.
+- A swing can ride the movement keys: the press tick holding them is still a press, and the turret's box is big enough to
+  be in the rect of a tangential swing.
+
+**Movers (measured locally; the CI dispatches are in the report).**
+- The full survey, A (the 65 defaults + FIREMOVE + CORPSEBUMP) vs B (+ the three keys): all 239 rows equal. The route's L40
+  steps refuse before the corpse weigh.
+- The keyed sweep ×2 over the 66 legs in or into L40 and L98 (the only two ice-turret rooms): 0 key-driven verdicts. Legs
+  368 and 404 flip within arm A too, and B1's captured requests replay A = B byte-identically.
+- Probes standard, all 71 keys ON: 11/11.
+- The bounded vitest ON moves `fidelityCorpseBump.test.js`'s Sword-alone refusal row (it now solves): a flip owes it a re-pin.
+
+### Seedling hammer-phase PKB — the press kill's waits see the bombs, and the refuge preview refuses the shake band
+
+⚖ User, 2026-10-24: *"Please queue a slice for both of the tasks you described"*. It answers BW's open licence question
+(flip `PRESS_KILL_BOMBS`) and LB's hand-over 5b. The report is
+`CC/docs/cloud-reports/seedling-hammer-press-kill-bombs-flip.md`.
+
+**P1 — the flip.** `pressKillCost.PRESS_KILL_BOMBS` defaults ON (GF's shape: `SEEDLING_PRESS_KILL_BOMBS !== '0'`,
+`PRESS_KILL_BOMBS_DEFAULT = true`). BW's preconditions, fidelity's `bombBlastBody` and `MOVING_WAIT`, are ON. L40's
+divergence leg `level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144` answers as a function of
+`seam.time mod 45`; at the base (the strike floor ON) it solves 22 of 45 hammer phases, and 30 of 45 after the flip,
+losing none. Across all 47 page requests of L40's 42 legs the flip moves only that leg (a solve that stays a solve). The
+re-pins were two: `hammerPressBombs`' "ships OFF" row became "ships ON", and `hammerRefugeCut`'s bombs-OFF arm, which
+read the default, is pinned OFF. `hammer-bw-bombstand`'s tape is byte-identical: every solve there names its arm.
+
+**P2 — the band catch.** `deriveRefuge`'s candidate preview refuses a candidate whose preview throws the chaser
+forecast's `Game.shake` band, under `PRESS_KILL_SHAKE_GUARD` (HO1's test and counter; OFF rethrows). With the bombs ON
+it moves nothing on L40: the flip already takes all 14 of the base's band phases off the band (8 of them solve), and
+the one band phase left (a former deadline phase) throws from `walkTo`'s danger read. With the bombs OFF it turns 11
+of the 14 into the kill's named *"nowhere to be"*, at the same units; the other 3 throw from `probeCorridor`.
+
+**Trap candidates.**
+- An env-only switch never reaches the page's worker (no `process` there): a switch's page effect is measured only by a
+  default flip.
+- A band catch at one call site does not cover the band: the same forecast throws from the refuge preview, the walk's
+  danger read (`refuseDanger` → `swordTickAt`) and the executor's corridor gate. Find the stack before naming the site.
+- "Nowhere to be" after the band catch is a refusal by the band, but its words still say no cell is clear.
+
+### Seedling fidelity L40REREC — the L40 witness tapes re-recorded on the game at the shipped defaults; their INTERIM pins retired (no switch)
+
+Planner `seedling-fidelity-planning-13`, wave 31. ⚖ The user (2026-10-24): *"Queue a re-record slice"*, *"Re-record via
+CORPSEBUMP"*. The report is `CC/docs/cloud-reports/seedling-fidelity-l40rerec.md`. No solver or model code moved: the
+diff is two producers, their tapes and oracle streams, and the rows that consume them.
+
+**D1 — `l40button-l41-part0` / `-l42-part0`.** `plan-seedling-l40button-witness.mjs` ran under an INTERIM table
+(`bombPusherLive`, `strikeIframeLapse`, `spinnerLockLag` OFF) and `withStrikeEtaFloor(false)`. Both are gone. At the
+defaults the plans are WANDHOLD's paced holds (1,601 t / 1,663 t; the strike floor alone moves l42 by 4 t), and the
+witness drops `noDamage`: on p4g with damage on, 0 hits, model = game at 0 px. The tapes are now exposed to the R8
+bridge (`exposedAdded` + 2), and the `bombpusher-L40` skin goldens follow their fixture.
+
+**D2 — `r5-l40-part5`.** The `fireLiveTurretReach` OFF pin is gone. The drive's second `fire.bumps` press stands one tile
+nearer, at (488,424), and its held inputs equal `fidelityFirePush.firePushPrefixTape(0, {route: false})` tick for tick.
+On p4g the drive's corpse rests on `button@480,384` {t 2} from t1838; the control (byte-identical, not re-recorded)
+leaves it one tile short at (488,407.5). The pair is no longer a whole-control prefix: the arms part at t1798, where the
+drive steps north.
+
+**Trap candidates.**
+- A position-only oracle can agree at 0 px with a tape whose claim is false: the old `r5-l40-part5` matched the game
+  tick for tick while its corpse never reached the button. Check the claim on the game, not only the stream.
+- Retiring a `noDamage` flag is an exposure change, not just a re-record: the R8 bridge names the tape on the next run.
+- A combination of pins nobody ran can throw instead of drifting (m1: the retired pins with the floor ON throw a
+  ceremony-while-dying refusal on l42).
+
+### Seedling fidelity SHAKEEXACT — a split run's camera shake stepped exactly; the band stays where the model cannot know the jiggle (`shakeExactSplit`, OFF)
+
+⚖ User, 2026-10-25 ("Exact for split"): *"Should the model compute the shake jiggle exactly for split runs, keeping the
+band only for split-off tapes and the fade-length / reboot cases?"* → "Exact for split". It replaces the 10-10 "keep the
+band" ruling for split runs. The report is `CC/docs/cloud-reports/seedling-fidelity-shakeexact.md`.
+
+**The game.** Since AS3 3′c `view()` under `Rng.split` adds `shake * Game.shakeJiggle(Game.time, axis) - shake/2` (no draw),
+reading `Game.time` before that frame's `time += timeRate` (`Game.as:889-890`, `:2004-2011`). Unsplit it is `Rng.cos()`,
+which is `Math.random()` there.
+
+**D1.** `camera.stepCameraSplit` (= `stepCameraJiggled` at `finalBossRng.shakeJiggle`). `levelRun.stepCameraNow` takes it on
+a split run whose clock counts and whose camera is still a point. The time is `clock.now() − 1` after a tick's
+`clock.tick()`, and `now() + f − 1` for frame `f` of a dead span the clock has not paid yet (the moonrock, a FallRock). The
+chaser and corridor-body forecasts step their own cameras the same way. The band stays for `camera.SHAKE_BAND_KEPT`'s
+cases: unsplit, no clock, a band already open, across a load, and the `rebootShake` settle. `run.shakeExactCounts` counts
+the exact views. OFF: byte-identical.
+
+**D2 (p4g, headless, `probe-seedling-shake-exact.mjs`).** Every sampled camera equals the model's point at 0 px, and every
+kept band contains the game's camera. Committed tapes: u14-moonrock-beam (60 exact dead-frame views), u15-turret-spit
+(4/4 shaking frames), r9-solve-0-v3. Walks re-declared split: the L41/L42 bomb and reboot walks (10/10 each, with the
+reboot band kept), the L75 lavarunner grenade (4/4) and chain (12/12), and L40's bomb blast (10/10). Recorded:
+`fixtures/shake-witness/` (3).
+
+**D3.** With the key ON, LB's leg 414 seam census (−10..10) loses its 3 live-run shake throws (5121–5123). They become the
+REBOOT guard's death refusal, and the other 18 seams are identical. The bounded set ON moves only the defaults pin. The
+band-text pins (`fidelityArrowLane`, `fidelityLavaRunner`, `fidelityF7`) run split:false or clockless tapes and stay green.
+
+**Trap candidates.**
+- A frozen bot tick is not a frozen clock: inside a dead span, `botStatus.tick` stands still while `game_time` runs. The
+  first poll at a tick can therefore be mid-span (u14 t2 was 451 frames behind), so join the polls on `game_time`.
+- Every committed camera witness was split:false (12 bomb/blast fixtures and 3 lavarunner fixtures). A split ruling had
+  no game evidence in the tree until a walk was re-declared split.
+- A clockless split tape keeps its band by `noClock` alone (the Owl tapes have no `save.time`). A test of the unsplit arm
+  needs a tape whose clock counts, or it passes for the wrong reason (mutant m3).
+
+### Seedling fidelity L67BK4 — L67's spear block parked on the trap's button (`laneWeigh`); L43's Totem fought (`totemBossFight`) — both OFF
+
+The planner's wave-31 slice, from SEARCHGAPS' leg 908 (now leg **898** at this base) and PITPORT's 13 `bosstotem` legs. The
+report is `CC/docs/cloud-reports/seedling-fidelity-l67bk4.md`.
+
+**D1 — L67 Boss Key 4 (`laneWeigh`).** L67 (`Dungeon6/8.oel`) is one puzzle: `arrowtrap@48,48 tset 0 shoot 1` stands over
+`bosskey4` at (48,64), `button@96,112 tset 0` silences it while pressed, and `pushableblockspear@144,112` stands in the
+only corridor west. What the ladder "ran out on" was not the arrows. The clear-path block-route search had already SUNK
+the block: its cheapest route was one thrust W into the pit at (8,7), and after that the button has no holder. ON,
+`resolveSpearPushStrategy` drops a clear-path route that destroys the block in favour of `laneHolderRoute`, which parks
+the block on a button of an armed lane's own group: N W W S W, five thrusts. That empties the same cell, and the walk
+then meets a silent lane. Leg 898's captured request solves in 233 units, the same at every arrival clock tried. The
+census says the rule can only fire in L67: of the three `shoot="1"` rooms, only `Dungeon6/8` has a button on the
+trap's own group. `arrowLaneCrossing` ON (the brief's ask) still refuses at the crossing's fork drive (waypoint 5): a
+tank-a-hit crossing is not the room's answer. The local survey moves one row: L67 Boss Key 4 REFUSED → SOLVED (957 t).
+
+**D2 — L43's Totem (`totemBossFight`).** `bosstotem@152,168` spans L43's 80 px arena. It is a Solid before the wake and
+the clamp holds the player below it after, so the north half (the magical lock, the teleporter to L37) can only be
+reached after the kill. The body is a real wall, but not an honest refusal: the model already stepped the whole fight
+(R6), and only the solver had no verb. ON, `solid:bosstotem` → `totem`, a switch-gated row (as Lights'). The verb
+selects the Wand, walks to a stance west of the laser's fixed `[x-17, x+17)` band and plays `bossTotemPolicy.js`, the
+`r6-totem-kill` cycle read off the live body (an up tap, the wand every 22 ticks, the descent tracked in bursts). Each
+variant is played on a fork, and the first kill with no death wins, hitless first. That ranking matters: the first
+variant takes 2 hits on three of the four captured passes. `levelRun`'s `bosses` view carries the fight's reads only
+while the switch is ON. Legs 862 and 872 solve in 199 and 168 units and cross to L37 with no hit. In the VANILLA rooms
+(survey step 157) the Wand is a real pickup and the body never wakes (`classCount(Wand) <= 0`), so the resolver refuses
+by name there (D2b). Ordering the pickup is residue.
+
+**Witnesses (p4g, headless logic-only, 0 px).** `seedling-fidelity-l67bk4-evidence/witness.mjs` solves each captured
+request with the switch ON, folds the plan with its equips into a tape, and plays it with the request's own
+AP-delivered set loaded (`botLoadLevels`). Leg 898: 5/5 clocks equal row for row; no hit; `{67,0}` (the AP check) is
+written. Legs 862 and 872: 3/3 clocks each equal to L37; no hit; `{43,0}`, `{43,4}` and `{43,5}` are written.
+
+**Trap candidates.**
+- A fresh game page plays the VANILLA rooms. An AP leg's plan witnessed there can match for 892 rows and then part, as
+  L43's Totem never woke (the Wand was a real `Wand`) while the model's did (an `apitem`). Deliver the request's records.
+- `inventory_slots` is staging-only: no tape field carries it. A plan solved under the sweep page's acquisition order
+  names slot indices that a fresh page does not hold.
+- "The ladder is exhausted on the arrow lane" can be a symptom of an earlier, cheaper move that destroyed the room's
+  own answer. Read the run's state at the refusal (the block was `removed`), not just the refusal's words.
+
+### Seedling fidelity L39SHAFT — L39's three-block shaft as a licensed solver special case (`l39ShaftPress`); a collect closes on one axis (`collectSpanAim`); `Spinner.friction()` in the runtime's `Point` spelling (`spinnerPointExact`) — all OFF
+
+Planner `seedling-fidelity-planning-13`, wave 31. The report is `CC/docs/cloud-reports/seedling-fidelity-l39shaft.md`.
+⚖ The user (2026-10-25): *"The solution is to move the three blocks into the three inner switches, then stand between them
+and use fire, which means that for a moment the blocks are half on one button and half on another. For this one, we might
+need to give the solver a special case, rather than trying to find a general rule that would solve this."*
+
+**W0 — the room.** Six plain buttons. The inner three (t1 (9,8), t2 (10,9), t0 (8,9)) each open a cover; the outer three
+(t4 (9,7), t5 (11,9), t3 (7,9)) each sit under one of those covers and each opens one of the three wandlocks on column 9. A
+plain `Button` republishes every update and a `Cover` resets the moment its group drops unless a Solid is inside it, so no
+outer button can be held while the player stands anywhere else, and the one-block weigh parks one block and refuses three
+links deeper (*"no REACHABLE stance inside button@144,112"*, survey steps 66/94/135/155, reproduced at the base).
+`Player.fire()` pushes every block in its 32x32 rect `atan2` away, so from (9,9) with all three inner buttons loaded the
+three blocks go N, E and W at once, each onto the outer button under the cover the other two hold open.
+
+**D1 — the game witness of the user's solution** (`l39shaft-scripted`, `r5-shaft`'s `SHAFT_PLAN` on p4g, the page's own
+levels): 2,763 ticks at 0 px — the player, all three fire blocks, all three spinners, L39's lock tags. The half-on moment is
+t2250..t2260: every block overlaps its inner AND its outer button (the button hitbox is 8x6 in a 16 px cell, the glide is
+0.5 px/tick). The locks write {39,0}/{39,2} at t2349 and {39,1} at t2351; the pocket's {39,7} is written at t648 and taken
+back at t2262. The model already had all of it: no gap.
+
+**D2 — the special case** (`l39ShaftPress`): a frontier member of `L39_SHAFT` refines to `l39shaft`; the executor reads the
+state (`l39ShaftState`), routes a fire block onto each empty inner button in the table's order (each the cheapest fire route
+of any free block, so the plan follows the live room), walks to (9,9), presses once (`runFire`'s exact set), and waits out
+the fade. The solver's plan for step 66 (3,496 t) played on p4g on the delivered set: 3,494 ticks at 0 px, the part
+collected, the exit to L40 taken. Two more gaps came out of that witness, each its own key: `collectSpanAim` (the part's
+rect straddles x = 80 under its only free cell; the centre-aimed approach hit (4,1)'s wall) and `spinnerPointExact`
+(`spinnerFriction` spelled `Point.length`/`normalize` as `Math.hypot` and `(v / len) * t`, one ulp off the runtime's after a
+knockback; the game disagreed at t547 on the last bit of a spinner's x).
+
+**Trap candidates.**
+- A witness on the wrong level set: the survey solves on the DELIVERED set, whose L39 has no `fallrock@144,624`; replaying
+  its walk on the page's own levels diverged at t72 (the vanilla rope publication drops the rock and freezes the room), which
+  read like a sword-dash model gap until the set was matched.
+- A survey diff keyed on (level, goals, boot block) is not a key: many staged visits share all three, and the pairing
+  invented 30 "movers". Two concurrent full runs gave rows identical to a sequential one; pair rows by step.
+- A general rule found in one room is measured everywhere before it ships: `collectSpanAim` as first written (any stance in
+  one span) moved 10 bounded rows and 7 survey steps whose approach was never blocked; narrowed to "the centre approach's
+  own path meets a Solid", it moves none of them and still opens L39.
+- `oneSpelling` visits only files that IMPORT the transcription: `spinner.js` spelled `Point.length` with `Math.hypot`
+  outside the law's bound, and it took a game witness to see the ulp.
+
+**Movers (local; the CI dispatches are in the report).**
+- Full survey, A (the 77 defaults) vs B (+ the three keys), sequential: exactly 4 rows — L39 steps 66/94/135/155 REFUSED →
+  SOLVED (3,496 / 3,376 / 3,376 / 3,253 t). Steps 94/135/155 need `l39ShaftPress` alone; 66 also needs `collectSpanAim`.
+- Keyed sweep ×2 over the 51 legs in the spinner rooms (L18, L39, L40, L92) and L38's two L39 doors: 0 key-driven verdicts;
+  leg 371 flips inside both arms, and its captured requests answer OFF = ON at their own seam times.
+- Probes standard, the three keys ON: 11/11. Long logical-links B: past L39 (Totem Part 72,40 checked, 0 divergences) to
+  L40 Boss Key 2 at +1023 s, 18 checks — L40BK2's room.
+- Bounded vitest, the keys ON: `l39ShaftPress` moves WANDHOLD's two L39 controls (they pin the old refusal); the defaults
+  tables owe their re-pins; `spinnerPointExact` and the narrowed `collectSpanAim` move nothing else.
+
+### Seedling fidelity L40BK2 — a weigh's holder derived under the rest of the stance hypothesis (`weighHypothesisChain`); a struck spinner priced where the walk's strike left it (`dashSpinnerForecast`, ⛓ hammer hand-over 368) — both OFF
+
+Planner `seedling-fidelity-planning-13`, wave 31. The report is `CC/docs/cloud-reports/seedling-fidelity-l40bk2.md`.
+
+**W0 — the first refusal in the chain.** Legs 869/870 (ids 859/860 at the base `89da08f355`) and survey step 67 refuse
+*"no REACHABLE stance inside button@816,400"*: guard (iii) walls `wandlock@448,432`/`@512,480` {t 2} and `wandlock@800,400`
+{t 5}. It asked each `weigh` holder of the world as it is. t2's holder, `iceturret@472,400`'s corpse, has its first press
+stance inside the lock room, behind the latched south door `wandlock@480,560`; t5's holder, `pushableblockfire@480,480`,
+needs the 35-press Fire route across t2. Both holders exist and both are in reach under the hypothesis itself.
+
+**D1 — the chain (`weighHypothesisChain`).** `chainWeighHypothesis` asks the refused holders again under the bag with the
+admitted hypothesis discharged, to a fixed point, and a corpse holder's turret volume rides on its entry as an exemption
+(the fire route's far-side stances sit in the live turret's census rect). The walk to `button@816,400`'s stance then names
+`pushableblockfire@576,576` nearest the aim, whose mover is the pulser that very hold publishes; `nextPastUnbound` passes the
+round to the next door (before guard (ii) demotes it). From the arrival the chain walks the south door's links and dies in
+`kill (spinner@880,848) by press` (three hits from `chaser bob@736,752`, PRESS_KILL_REBOOT_GUARD: the hammer arc's). From
+inside the lock room the solver builds links 4–9 itself (circling kill, corpse on t2, 35 presses onto t5, the hold, the
+pulser's push); `probe-seedling-l40bk2.mjs` plays those ticks on p4g: 0 px on every sampled tick, never hit. Refusals carry
+`equips` under the key, so a refused prefix replays.
+
+**D2 — leg 368 (`dashSpinnerForecast`).** `previewWalk` advances the hammer arc's `spinnerFightForecast` with the walk's
+presses, and `spinnerDanger` prices each sample's own row. Two findings came out of the census: (1) the body arm needs
+`Enemy.hitPlayer`'s gate (`hitsTimer <= 0`, `!destroy`, taken from the previous row: the frame's landing comes after the
+spinner's update) — the drive overlaps a struck spinner's body at t1225 and is not hit; (2) a window-by-window dash
+admission refuses a prefix whose spinner a later window turns back, so the chain is planned press-blind and certified whole.
+Seam census 5276–5310: every hitless OFF plan is the same plan ON; the OFF plans the game hits (5288, 5290–5293) are refused.
+
+**D3 — measured and stopped.** At this base legs 387/404 refuse at the chest's chaser ladder or the shake band on 9 seams
+each, OFF = ON; the press-kill death is reached only by the chain's walk. Its hits are a chaser's, not a spinner's, so the fix
+is `execKillByPress`'s, not the forecast's: handed to the hammer arc.
+
+**Trap candidates.**
+- A guard asked of the world AS IT IS walls a holder the hypothesis itself makes reachable: a quantifier must be asked under
+  the same assumptions it grants.
+- An exact forecast exposes a conservative arm: the body arm never needed the i-frame gate while the forecast put struck
+  bodies elsewhere.
+- A greedy admission refuses a chain whose danger a later window resolves (CORRIDOR D2's shape, a second family).
+- A refused prefix without its slot selections is not replayable.
+
+### Seedling hammer-phase FF-HARNESS — the tape solver's recorder follows a rewound run
+
+⚖ User, 2026-10-25: *"Queue FF-HARNESS (Recommended)"*. It fixes the harness defect FF found (class (c)). The report is
+`CC/docs/cloud-reports/seedling-hammer-ff-harness.md`. No solver logic changed, and `HAMMER_FIGHT_FALLBACK` stays OFF.
+
+**The fix.** `jsRuntimeSolver.solveFromTape` builds a plan's `expected` / `equipsAt` / `equipItems` with a recorder
+(`recordingRun`). It now wraps every fork it hands `solveSegment` in the same recorder as the shadow (rows indexed past
+the prefix). When the result carries B3's `liveRun` (a rewind adopted a fresh fork), it reads that fork's recording, and
+it plays the trailing equip's idle tick on that fork too. No `liveRun` (every solve with the switch OFF) means the
+shadow's recording, as before. The lookup covers every `rewind.to`, including the admission arms' un-undone failures.
+
+**Measured.** Leg 371 (`level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144`, seams 5226–5280)
+with the switch ON goes from 31 of 45 phases solving with 4 divergences to **34 of 45 with 1**. With the switch OFF it is
+byte-identical (55 seams, every field but wall time). The wall-time cost is within noise. The radius (54 fresh L40 and
+spinner-room requests) has no movers.
+
+**The one divergence left is `solverBot.js`'s, not the harness's.** `withSolveDeadline` returns `{ ...out, deadline }`
+when a deadline site tripped, and that spread drops the non-enumerable `liveRun`. At 5251 the full pass rewinds, solves,
+trips its window (`sword-dash`), and the harness is handed no `liveRun`. A scratch copy that carries `liveRun` across the
+spread gives **35 of 45 with 0** (FF's prediction). That is a hand-over (out of this slice's scope).
+
+**Trap candidates.**
+- A non-enumerable result field does not survive `{ ...out }`: every wrapper between the producer and the reader is part
+  of the contract. Here that is `withSolveDeadline`, the one wrapper that spreads, and only when a deadline tripped.
+- A fresh page capture lands where the page's clock puts it: this one put 371 at seam 5262, a phase where no fallback runs,
+  so the radius could not see the fix. The census over a whole hammer period is what exercises it.
+
+### Seedling hammer-phase BX — the press kill's "nowhere to be" names the refuges the shake band hid (text only)
+
+⚖ User, 2026-10-25: BX narrowed to the refusal text (*"Narrow to the text"*, then *"Text only"* at the harvest), after the
+split shake jiggle was re-ruled exact (*"Exact for split"*). BX's cloud branch also built an executor band switch
+(`EXECUTOR_SHAKE_BAND`, OFF: a walk whose gate or corridor probe meets the band stands up to 45 ticks), which was NOT
+landed; its branch `claude/seedling-executor-shake-band-tnp9ij` and report stay for manual review.
+
+- **The change** (`solverBot.js`, `execKillByPressOnce`): `refugeNow` records `PRESS_KILL_GUARD_COUNTS.shakeRefused`'s
+  delta over its `deriveRefuge` call. When it is above 0, the *"nowhere to be"* `HAMMER_SAFETY` refusal ends
+  *" (PRESS_KILL_SHAKE_GUARD: N refuge candidate(s) whose preview the camera-shake band hid are not counted.)"*, after
+  BW's bombs suffix. With none refused the text is unchanged. No code reads the text (readers classify by the code).
+- **Measured by BX** on leg 371 (`level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144`): with
+  `PRESS_KILL_BOMBS=0`, its 9 *"nowhere to be"* phases gain the suffix at the same units (seam 5266: 12 of 12 banded);
+  at the defaults none moves, and none of L40's 47 page requests.
+- **Gate** `hammerRefugeBandText.test.js` (BX's two I2 rows), fixture `fixtures/hammer-bx-371/` (the page's 371 request
+  cut to level 40, 10 KB).
+
+### Seedling hammer-phase SDC — a tripped deadline keeps a rewound run's liveRun
+
+⚖ User, 2026-10-26: *"Yes please"* (to queue it). It closes FF-HARNESS's hand-over 1 and lands FF's report
+(`CC/docs/cloud-reports/seedling-hammer-fight-fallback-shadow.md`, until now only on its branch). The report is
+`CC/docs/cloud-reports/seedling-hammer-solve-deadline-carry.md`. `HAMMER_FIGHT_FALLBACK` stays OFF.
+
+**The fix** (`solverBot.withSolveDeadline`). A segment whose deadline tripped returns a new object,
+`{ ...out, deadline }`. A spread copies only enumerable fields, so B3's non-enumerable `liveRun` (the fork a rewind
+adopted) was lost exactly when a rewound pass also tripped its window. The tripped result now keeps it, still not
+enumerable. With no `liveRun` (every solve with the switch OFF: only `rewind.to` sets it) the spread is as before.
+`withSolveDeadline` is the only site between `solveSegmentUnder` and its readers that copies the result
+(`withSolveProgress`, `progressSegment`, `refusingByName` and `twoPassSolve` hand the same object on).
+
+**Measured.** Leg 371 (`level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144`, seams 5226–5280)
+with the switch ON goes from 34 of 45 phases solving with 1 divergence (5251) to **35 of 45 with 0**: 5251's full pass
+(rewound at t1112, `sword-dash` tripped) is now a 1753-tick plan whose `expected` equals an independent replay, row for
+row. Nothing else moves. With the switch OFF it is byte-identical (55 seams, every field but wall time).
+
+**Gate.** `hammerFightFallback.test.js`, two rows: `r9-solve-18` at residue 4 through `solveFromTape` with a
+`shouldStop` that trips once the fallback has answered (a 381-tick plan, its rows a replay of its keys), and a unit row
+on `withSolveDeadline` (the mark kept across a trip, none added without one). Mutant sdc-m1 (the carry dropped) fails
+both: *"the solve returned 381 key set(s) but the shadow advanced 266 time(s)"*.
+
+**Trap candidate.** Every wrapper between a result's producer and its reader is part of a non-enumerable field's
+contract. A wrapper that spreads only when something rare happened (here, a tripped deadline) hides the loss until the
+rare thing and the field meet on one pass.
+### Seedling hammer-phase PKC — the press kill prices the chasers beside its walks
+
+⚖ User, 2026-10-26: queued (*"Yes please"*), answering fidelity L40BK2's hand-over D3. Switch
+`pressKillCost.PRESS_KILL_CHASERS`, **OFF** (`SEEDLING_PRESS_KILL_CHASERS=1`, `withPressKillChasers`).
+
+- **Where the chaser went unpriced** (measured from `fixtures/l40bk2-witness/step67-boot.json`): the press kill's
+  per-tick step, `safeStep` → `landsClearOfHammers`, asks only the spinners' rects and hammers. At t604 `deriveStrike`
+  picks the strike (744,776) +733; its walk preview prices the chasers (`dangerDuringTransit` over the samples' own
+  forecast bodies) and passes `bob@736,752` 2.9 px clear at +54. The executor's walk (`stepToward`'s spinner dodge, then
+  `safeStep`) runs 1.4 px ahead of the preview, and the bob's contact lands at t660. The strike's dwell beside the same
+  bob (priced against hammers only) then takes t749 and t780 → death → `PRESS_KILL_REBOOT_GUARD`.
+- **The change** (`solverBot.safeStep`, `landsClearOfChasers`): ON, among the key sets OFF accepts, in OFF's order, the
+  first whose next step also lands clear of every chaser (the run's chaser forecast stepped twice, as `previewWalk`
+  pairs it, then `chaserDanger`'s per-tick arm). None clear ⇒ OFF's choice (`unavoidable`); a press is never swapped; a
+  shake-band forecast is left to OFF (`banded`). OFF builds no forecast and reads nothing new.
+- **Measured not shipped:** pricing the strike's STAND against the chasers (refused 20,940 of 20,947 candidates at step
+  67, 237 s vs 49 s); pricing the refuge's walk and wait (alone it moved nothing at step 67: 0 refuges refused, the death at t780 stands).
+- **Effect ON:** step 67 (node and the survey's child): death t780 → the chain's next link, the chest stance under
+  `bobsoldier@880,832`'s sword. Leg 860 over one hammer period (45 seams, its captured request replayed): 29 press-kill
+  deaths to `bob@736,752` OFF → 0 ON; every phase then refuses on the burn stance's walk (or, 8 vs 7, `safeStep`'s
+  existing "every key set lands" spinner refusal). Leg 859: 0 deaths both ways (it refuses on the burn stance's
+  chasers at every seam). L40's 60 captured requests: 59 identical, the mover 860/1 (death → burn-stance refusal).
+  L18's 45 residues: identical. Bounded set ON: 8 rows move, every one an L40 row pinning the chest press kill's death.
+- **Gate** `hammerPressKillChasers.test.js` (step 67's boot, the chest goal, capped at t800): OFF the death with its
+  three hits; ON no hit, keys equal to OFF's through t657; "ships OFF". Mutants (no treatment / always clear / one
+  forecast step) all red. The report is `CC/docs/cloud-reports/seedling-hammer-press-kill-chasers.md`.
+
+### Seedling fidelity L42REREC — `l40button-l42-part0` re-recorded on the game at the defaults; the `dashSpinnerForecast` INTERIM pin retired (no switch)
+
+Planner `seedling-fidelity-planning-14`, wave 32. ⚖ The user (2026-10-26): *"Yes, re-record"*. The report is
+`CC/docs/cloud-reports/seedling-fidelity-l42rerec.md`. No solver or model code moved: the diff is the producer, one tape
+and its oracle stream, the tape index, and two `r8Acceptance.js` row texts.
+
+**D1.** `plan-seedling-l40button-witness.mjs` pinned `dashSpinnerForecast` OFF from the wave-31 flip, because that key
+alone moved l42's solve. The pin is gone and the producer solves at the base's defaults (85 ON). l41-part0 stays
+byte-identical. l42-part0 goes from 1,663 t to 1,665 t:
+- The verbs are the same (`brave, hold, kill spinner@192,128, break, hold, collect`), the kill is the same (t1112–1268),
+  and so is the break press (t1337).
+- The held inputs part at t1310, on the approach to the break.
+
+On p4g (headless, damage on), the game recorded the new walk with 0 hits and `hasTotemPart` [true,…]. The model
+reproduces it at 0 px over 1,666 observations.
+
+**Trap candidate.** The identity block's six producer `--check`s are not all green at a clean base: at 1e17f44738,
+`solve-seedling-r8-battery`, `-r8-d2-chain`, `-r8-l18` and `-r9-campaign` exit 1. `ci-producer-checks.mjs` does not run
+those four. Compare their md5 before and after rather than reading "exit 1" as your own red.
+
+---
+
+
+### Seedling fidelity CHESTSEAL — a chest `checkBySeal()` removed is not a wall, and its location is checked (`chestSealRemoval`, OFF)
+
+⚖ User, 2026-10-16: a seal-removed chest's location is AUTO-CHECKED (not a refusal). The report is
+`CC/docs/cloud-reports/seedling-fidelity-chestseal.md`.
+
+**The game.** `Chest`'s CONSTRUCTOR runs `checkBySeal()` (`Chest.as:35`, `:47-57`). With all sixteen seal parts held
+(`SealController.hasAllSealParts()`: the save's last slot) it writes `Game.setPersistence(tag, false)` — the AP check
+report — and its `FP.world.remove(this)` is a no-op before the add. `Chest.check()` then removes the tagged chest on the
+first `Game.update` (`Game.as:870-877`, which runs under the `blackCover`); `update`'s own `checkBySeal()` removes an
+untagged one. So no frame the player moves in sees the chest.
+
+**The gap.** `chest.stepChests` marked the chest `gone` but left `solid` true, `levelRun.openChestIdsNow` reads `solid`,
+and `stepChestsNow` dropped the `chestgone` event. The vanished chest was a wall and the solver bound the chest verb:
+*"NEVER OPENED"* (route survey steps 167, 198, 203 at `1e17f44738`).
+
+**D1 (model).** ON: `openChestIdsNow` reads every chest of the level as open from the build — `run.chestsSealRemoved`, a
+derivation of the boot save, so no new run state and no digest row (`chestStates` and `pendingEarnedClears` were
+already IN). `stepChestsNow` banks the `checkBySeal` write into `pendingEarnedClears`, so `run.bankedClears` holds the
+flag from the visit's first tick. Witness (p4g headless, `probe-seedling-chestseal.mjs`, `fixtures/chestseal-witness/`):
+L15 `chest@144,96` with sixteen seals — the player walks up through its cell into L16, {15,1} is cleared, no `open()`;
+model ON 0 px, OFF stops under the chest (first drift t200). The one-seal control agrees in both arms.
+
+**D2 (solver).** ON: a `collect-placement` at such a chest records `{strategy: 'chest', arm: 'seal-removed'}` in 0 ticks;
+`senseContacts` exempts each chest's static `proximity-hazard` line (the world build does not read the save).
+
+**Movers (local, full route).** 191 → 194 SOLVED; exactly six steps move, all after the 16th Seal (step 150): 193 (L63),
+203 (L80), 212 (L98) REFUSED → SOLVED; 167/198 (L12 → L83) NEVER OPENED → KEYLOCK-SEALED `bosslock@112,192`; 171 (L71)
+reaches the reach-exit and keeps the lavarunner refusal. Bounded vitest ON: only the defaults pin. Identity block and
+tapeRunner pairs: ON = OFF.
+
+**Trap candidates.**
+- A removal in a CONSTRUCTOR is not a removal: `FP.world.remove` before `add` does nothing (`World.remove` returns when
+  `e._world !== this`), so the ctor's half of `checkBySeal` is only its persistence write, and the removal is `check()`'s.
+- A chest's static `proximity-hazard` line outlives the chest: the world build has no save, so a state that removes the
+  chest must also exempt its volume, or the walk avoids a line nothing can fire.
+- The run reads the seal count at BOOT only (`sealParts`, `HAS_ALL_SEAL_PARTS`): a run that banks the sixteenth part
+  mid-run and then builds a chest room is not modelled (the JS runtime reboots on a seal delivery).
+
+### Seedling fidelity L40LATCH — L40's S-door latch held under `bobsoldier@880,832`: the hold's still wait priced (`holdWaitPriced`), a BobSoldier killed on the move behind its blade (`chaserOrbitKill`) — both OFF
+
+Planner `seedling-fidelity-planning-14`, wave 32. The report is `CC/docs/cloud-reports/seedling-fidelity-l40latch.md`.
+
+**W0.** Legs 859/860 (`level_40__r32c36 <- in_L39_144_0 / in_L43_176_464 ~> level_40__r23c29 -> location:Level 040 - Boss
+Key 2`) at the base `1e17f44738`, captured and replayed in node (the page's answers, byte for byte): both die before the latch,
+in the x≈744 corridor — 859 at the burn stance's ladder (`chaser bob@736,752`), 860 in the hammer arc's press kill of
+`spinner@880,848` ("every key set …"). The latch is reached only from a staging. `fixtures/l40latch-witness/latch-boot.json`
+is step 67's boot ON the latch with the chest {40,13}, the tree {40,0} and `spinner@880,848` {40,16} banked: the room as a
+re-entry finds it once those three are done (the BobSoldier does not persist). Standing still there, the game and the model
+agree at 0 px (`l40latch-stand`, p4g): the BobSoldier walks up the pocket from t49 and its blade lands at t93 and t113, and the
+holder dies at t133. The solver OFF stands for the fade and refuses *"hold tick 93 of 131 MOVED"*. No model gap.
+
+**D1a — `holdWaitPriced`.** The hold stance walk carries the hold as its tail (`holdStandWalk`: L30KEYLOCK's `stand`, keys
+empty as `runHold`'s), so the wait is a corridor hit and the combat ladder climbs. MEASURED on the first cut: from a player
+already on the stance the TIME rung answered 0 ticks, the walk re-probed the same tail hit, and the climb looped forever (300 s
+without a tick spent, mutant m2). A hold's tail is marked, and TIME refuses it by name. The ladder then reaches the kill rung,
+whose chaser arm finds no stance: all 16 in the leash are hit at tick 93–100.
+
+**D1b — `chaserOrbitKill`.** `BobSoldier.swordHitting` tests the blade (8–16 px off the body) every frame, spinning or resting,
+and a spin ends pointing at the player (`swordSpinningStop(ang)`): a body walking at a still player always meets it blade first.
+The rest angle holds until the next spin, which waits on 60 ticks inside `attackRange`. `orbitKillPolicy`: circle outside the
+blade while it spins, round the resting blade to its far side, close in and let the one strike policy press, back off past
+`attackRange` in the body's i-frames, keep away from the swinging corpse. The kill rung tries it on forks over 20 candidates
+(radius × direction × far-side arc; 8 of the 20 are hitless from the staging, 257 of 720 in a wider scratch grid) and plays the
+first hitless one live. Both ON from the staging: the latch publishes {t 3} on tick 1, the BobSoldier dies on the orbit (removed
+t184), `spinner@816,848` by the press arm (t251), `wandlock@480,560` fades open at t101 during the fight, never hit; the game
+reproduces the 271 ticks at 0 px (`l40latch-orbit-chain`).
+
+**D2 — the rest of the chain, named.** Next: the walk back west through the x≈744 corridor, where `bob@736,752` and
+`bob@736,800` stand together. AVOID finds the components disconnected, and `chooseBodyToRemove` names no body (no SINGLE
+removal admits a corridor; `CHOOSER_HIT_SOURCES` never takes a chaser): the hammer arc's chooser. A scratch measurement
+(`hitSourceBodies` admitting the probe's chaser sources, not landed) walks it, and the walk to `wandlock@448,432`'s hold stance
+then meets `iceturret@472,400` as a static "Enemy" the kill rung has no arm for (TURRETCIRCLE's circling kill lives in the
+weigh's `killForCorpse`, not the rung's static arm).
+
+**Movers (both keys ON).** The full survey: 0 rows of 235 differ. The 52-leg L40 sweep ×2 per arm: 0 verdicts by key (368/371
+flip inside arm A too, and their captured requests answer A = B). The bounded set shows 10 reds:
+- four `movingWait`-OFF controls whose still hold's bomb is now priced at the stance walk;
+- L4's `jsRuntimeSolverShouldStop` work pins (+4 units, the same plans);
+- two L30 rescan-OFF controls that the orbit arm now solves hitless (393 t / 401 t, model-only);
+- two env artifacts.
+
+Two findings were fixed before the movers were taken:
+- a latched hold under `MOVING_WAIT` drops the bombs from its tail, because the executor paces them (WANDHOLD 368/371 had lost
+  their plans);
+- TIME refuses only a hit IN the tail (leg 371's transit hit).
+
+**Trap candidates.**
+- A rung that succeeds by spending nothing is a loop: the TIME rung's 0-tick certificate re-entered the same climb forever.
+- A still stance is the wrong question for a chaser whose weapon rests where the player last was; the answer moves.
+- A staging past a hand-over must bank what that hand-over kills (`spinner@880,848`, left alive in the first staging, wandered
+  into the latch room and hit the first scratch fight policy).
+- A tail that prices what the executor would not do is a false refusal: a latched hold under `MOVING_WAIT` paces its bombs, so
+  its still tail must not price them.
+
+
+### Seedling fidelity L32BOB — the Bob Boss forecast carries the swing already in flight (`encounterSwingInFlight`, OFF)
+
+Wave 32, the L32BOB slice (report `CC/docs/cloud-reports/seedling-fidelity-l32bob.md`, base main `1e17f44738`).
+
+**The decline, reproduced.** The JS arc's L32 Bob encounter declined *"the forecast landed form N's hit at +k and the
+run's boss reports M landing(s) — the forecast and the run disagree"* (`execBobBossEncounter`). Every L32 staging SOLVES
+from its boot; the decline is a CONTINUATION whose prefix ends inside a swing. `apb-l32-fresh-no-fire`'s staging continued
+from its own tape at t380 (the 376 press still testing): the run fires that swing's T+5 test at t381 and it lands (form 1:
+1 → 2 hits). `forecastEncounterPlan` built its tests from an empty map, so it kept form 1 at 1 and landed its own press at
++58; the run counted 2. First disagreement: +1, the forecast's.
+
+**The game agrees with the run.** p4g headless, `probe-seedling-encounter-ticks.mjs --tape=apb-l32-fresh-no-fire
+--from=370 --to=560`: 191 sampled ticks, game and model boss rows 0 px apart; form 1's death flight starts at t426 on
+both, after the THIRD landing (351, 381, 425 — the 381 one is the in-flight test).
+
+**The fix (OFF).** `bobBossForecast()` hands out the run's `swordWindow` and a `slash` at a thrust's own scale;
+`forecastEncounterPlan` steps that window with `advance`'s `swordWindowStep` / `swordWindowReplace` /
+`swordWindowSchedule`, and counts every landing through its own press's (`landings`); the executor checks the run against
+that count. OFF: byte-identical (no `window`, the old text). `SEEDLING_ENCOUNTER_SWING_IN_FLIGHT=0|1`.
+
+**Measured.** The census: every prefix of each of the four L32 stagings' own plans that ends inside a swing (4 × 35).
+OFF declines at exactly three per staging (the ones whose T+5 test still lands); ON solves 140/140. The U5 plan every
+10 ticks: OFF 82/83 (k 380), ON 83/83. From boot, nothing moves ON: `plan-seedling-encounters --check` 31/31,
+the r1/r3/r5/u11/r5-swim producers byte-equal ON vs OFF, survey step 40 equal, the arena-prefix legs 349/350 equal.
+
+**Trap candidates.**
+- A forecast seeded from a run's STATE but not its PENDING EVENTS is right from every quiet tick and wrong from a busy
+  one. A solve from boot never starts mid-swing, so every producer passed; only a continuation (the JS page's replan)
+  starts there. Census the seams a continuation can start on, not only the boots.
+- A count check (`after !== before + 1`) encodes "nothing else lands in this window": an assumption, not a measurement.
+
+### Seedling hammer-phase PKB-OFF — the press kill's bomb pricing ships OFF again
+
+- **What:** `pressKillCost.PRESS_KILL_BOMBS` defaults OFF (`SEEDLING_PRESS_KILL_BOMBS=1` opts in); the pricing code
+  (BW's stand and refuge blasts) stays behind the switch. ⚖ The user, 2026-10-26: *"Turn it back off"*, after the
+  measurement they chose ("Measure first").
+- **Measured** (branch `hammer-measure/pkb-off` against its base, main `08aa042aa3`, CI only): full divergence sweep
+  835 = 835 done (every mover noise on ×2 re-runs per arm: the L0 race, 387/404, 584, 610, 624); route survey 0 / 70
+  movers. Leg 371 on the page, 3 runs per arm: OFF 3 / 3 done (1,736–1,888 t, 5.5–12.4 s, 0 deaths, 0 divergences), ON
+  1 / 3 (1,915 t, 17–19 s, two 90 s leg-budget timeouts). SXC's node census of 371 under the exact split shake: 33 / 45
+  OFF against 30 / 45 ON. 368 done in every run of both arms.
+- **Cost:** one JSUT row, `hammerPressBombs.test.js` "ships …", re-pinned to OFF; producer `--check`s and the slow
+  battery were green with the switch OFF.
+
+
+### Seedling fidelity RULESREF — a spear bridge opened by a thrust (`spearBridgeVerb`); a half-tile door named on the 8 px lattice (`fineFrontierFlood`); the walk's gate times a puncher's punch (`punchGateTimed`) — all OFF
+
+Wave 32, planner `seedling-fidelity-planning-14`. Three walk-model refusals the rules arc exposed. The report is
+`CC/docs/cloud-reports/seedling-fidelity-rulesref.md` (evidence beside it).
+
+**D2 — L63's spear block, and the bridge behind it (`spearBridgeVerb`).** Survey step 161 (L63 visit 3, arrival
+(128,288) → `teleporter@32,304`) named `pushableblockspear@112,96` and refused *"shove failed to apply"*. The block-route
+search's SF3 proof was right: the room does not connect even with every pushable removed, because the spear BRIDGE tile
+(2,9) cuts it as well. The model has stepped the bridge since R4 (`bridges.js`), but the frontier dropped every `tile:*`
+blocker as a wall, so no verb could be selected. ON: the frontier names a closed bridge `solid:bridge` (`bridge@tx,ty`); the
+`bridge` verb (`resolveBridgeStrategy` / `execBridge`) thrusts from a stance one or two tiles behind it (`runSpear`'s
+bridge arm, the spear slot selected and restored; no spear is a by-name refusal); and `deriveBlockRoute` plans in a bag
+where every bridge the run can open is open. Step 161 then resolves the block (four W thrusts, the last sinking it at
+(3,6)) and refuses on a third wall: `darktrap@128,272` (tag 4) fills the one-tile column above the arrival, and no stance
+below it puts the spear on `lightpole@112,272` (computed). Visit 2 (step 157) kills that very trap with the light arm at
+t469–472 and leaves at t504, before the trap's removal (`deathCounter` 30 + the 14-frame die anim) writes {63,4}. Handed
+to the rules arc. Elsewhere: L93 step 211 goes REFUSED → SOLVED (362 t, 0 hits; FRONTIER3's other spear-bridge cut) and
+step 157 goes 504 → 497 t (0 hits).
+
+**D3 — L66's half-tile door (`fineFrontierFlood`).** Step 163 / leg 579 refused on both arms: *"A* goal tile (5,4) … is
+not walkable: pixelmask building8"*. `building8`'s door notch is x 72–87, half a tile off the grid, and
+`bosslock@72,64` stands in it. Every 16 px node centre beside the component hits the mask first, so the frontier held
+only scenery. ON: a frontier with no actionable entry, or a 16 px plan that failed on a masked goal tile, is flooded again
+at `FINE_LATTICE` (nodes x 76, 84 fit the notch), which names the lock; its key-line cells are asked at 8 px too. The goal
+tile arm matters on leg 579's arrival (64,80): the coarse frontier also holds L66's bridge, which is not on the way (271 t
+without it, 87 t with it). Witness (p4g, headless): `rulesref-l66-door` (step 163 with both keys: the bridge thrust,
+open t64; the key line, open t228; L70 at t230; 0 hits); the game equals the committed oracle, and the model is 0 px over
+231 observations. Producer `plan-seedling-rulesref-witness.mjs` (`--check` re-derives it from the committed tape).
+
+**D1 — L53's puncher (`punchGateTimed`).** Step 79 refused at the walk's decision gate: *"inside leash 80 (d=11.1) … pad
+8"*. The gate priced the live puncher by `threatPad`, while the transit probe prices it by the forecast's punch (U10 D2).
+Game witness first (`fixtures/chaser-witness/rulesref-d1-l53-stall`, p4g): the solver's 120-tick prefix plus an 80-tick
+idle stand. The puncher, hit once by the dash, stalls 0.17 px above the player's box, and the game bills nothing (201
+samples, puncher |Δ| 0, player hits 0). ON: the walk-opening gate hands `chaserDanger` the chaser forecast stepped one tick
+(`punchTickAt`, the `SWORD_GATE_TIMED` shape) and prices a body whose row carries `punch` by that punch and its bare body.
+A corridor whose every hit source is an attack chaser is also asked once axis-aligned: the controller's diagonal first
+tick moves 0.8 px up into the pinned body (the model bills a hit at t122), while RIGHT alone slides out hitless. The step
+then walks 560 ticks hitless (both rocks broken) and refuses inside the hammer arc's press-kill dwell, waiting for a
+puncher pinned at (115.6,119.4) that never reaches the stance. Handed to the hammer arc.
+
+**Movers (local, all three ON).** Survey 191/44 → 193/42 (163 and 211 SOLVED; 79, 161 and 214 change refusal; 157 −7 t).
+Bounded set ON: 5 `solveProgress.test.js` L40 kill-rung pins move (asks 167 → 183, `punchGateTimed`). No committed tape
+or producer `--check` moves (the identity block is equal OFF; the four producer reds there are the base's own).
+
+**Trap candidates.**
+- A frontier that drops `tile:*` blockers drops the one terrain that has a verb. Ask what moves a tile before calling it
+  stone.
+- SF3's "no route even with every pushable removed" is a proof about the PUSH, not the room. When it fires, the next
+  question is which non-pushable cut it, and that cut is the real work order.
+- A frontier with ONE actionable entry is not a frontier that is on the way. A masked goal tile hid the doorway behind a
+  bridge that led nowhere.
+- A gate and the probe after it must ask one question. A pad at the gate refused a box that the game, and the probe's own
+  forecast, leave alone.
+- A survey staging is one visit. The trap killed in visit 2 is gone in visit 3 only if its removal finished before the
+  door.
+### Seedling hammer-phase OPP — opportunistic strikes in every executor
+
+⚖ User, 2026-10-26: *"If an enemy ever happens to be within attacking range, then the solver should attack it
+immediately, even if it isn't the current priority … This might help with level 40."* Switch
+`pressKillCost.OPPORTUNISTIC_STRIKE`, **OFF** (`SEEDLING_OPPORTUNISTIC_STRIKE=1`, `withOpportunisticStrike`). The report
+is `CC/docs/cloud-reports/seedling-hammer-opportunistic-strike.md`.
+
+- **The census** (every `advance` site read; a load hook censused every run): the walks (`previewWalk`/`drive`),
+  `guardedChaserDwell`, `execBreak`'s idle ticks and `runDwell`/`runShove` already ask `strikePolicyFor`'s policy. Two
+  executors had a body in reach without one: the **press kill** (step 67: 95 ticks, all of them; the 52 L40 legs: 400)
+  and the **axis-aligned walks** (the L40 legs: 262; strike-free ON PURPOSE — an aim key adds back the axis a skirted
+  lane forbids). L18's 45 residues and the generated controls never have a chaser in reach.
+- **The change** (`execKillByPressOnce`, `oppStrikeOffer`, `oppStrikeLandsClear`, `previewWalk`'s `strikeOffer`,
+  `deriveStrike`/`deriveRefuge`'s `strikeFor`): ON, the press kill asks the policy on its walk and refuge ticks, offering
+  only bodies whose aim and press land clear of the spinners; it takes no opportunistic aim on a tick it aims, presses,
+  follows its escape or drives the fight; its own aim waits over an owed press and while a press would dash. Its strike
+  and refuge previews walk with the same policy and offer, and the adopted strike carries its walk's strikes
+  (`previewStrikes`). Measured not shipped: the drive alone (strike-free previews) — step 67 7× slower, t1420.
+- **Effect ON:** step 67 — no hit, `bob@736,752` killed (t653/683/722), the spinner kill completes, the chain refuses at
+  the chest stance under `bobsoldier@880,832` (t771, 41 s). L40's 59 captured requests: 57 identical; `375/0` and
+  `848/1` (Boss Key 2 from `in_L43_176_464`, PKC's 860) each move one link on, and 848/1 kills BOTH x≈744 bobs. 848/1
+  over one hammer period: 29 press-kill deaths → 0. 847/1 (PKC's 859): no death either way; it refuses at the burn
+  stance's corridor before the kill runs, and ON moves 11 of 45 seams' blocker from the bobs to `bobsoldier@880,832`.
+  L18: 45/45, identical. Bounded set ON: 9 rows move, all pinning the press kill's death on `bob@736,752`. The G1/SF
+  game witnesses (kills across that death) are pinned OFF, PKC's precedent.
+- **Gate** `hammerOpportunisticStrike.test.js` (step 67's boot): OFF the death and no chaser hit; ON the hits land and
+  the bob dies, no press dashes, keys equal to OFF's through t651; the drive's strikes are a prefix of each certified
+  walk's preview strikes (parting at t698, where the drive has run 5.3 px ahead of its preview); "ships OFF". Mutants:
+  the drive's, the strike preview's and the refuge preview's policy removed, the dash wait removed, the offer
+  unfiltered — all red. The guard "no kill aim over an owed press" survives: no measured workload reaches it.
+
+---
+
+
+### Seedling fidelity DETERM — L69's flier ordinal per fight (no switch); L82's solve proven a function of its request; G9's F1/F2 responder fades (`coverHeldFade`, `lockRecloseLag`, OFF), F3 a named no-op
+
+The report is `CC/docs/cloud-reports/seedling-fidelity-determ.md` (wave 33, base `6f5916203e`).
+
+**(a) L69 `flierSeq`.** `lightBoss.js` numbered its fliers from a MODULE-level counter, so a second L69 run in one
+process numbered them 7..12 and the `visit` digest part (`lightsFights`) differed from the first run's at the first
+spawn. That broke the digest guard and the fork-run dedupe (G10, js). The controller now passes `bodies.length + 1`:
+the ordinal belongs to the fight, and a fork's `cloneLightsFight` carries `bodies`, so it continues the same ordinal.
+The first L69 run in a process numbers 1..6 exactly as before, so every committed tape, producer `--check` (94 rc 0),
+`fidelityLights.slow` (5/5) and survey step 170 (row md5 equal base vs head) is unchanged. js's KNOWN-DEFECT pin
+(`seedlingBossSkin.test.js` `L69-lights-kill` `digestAcrossRuns: false`) is flipped in the same commit. The two runs
+now digest equal every tick.
+
+**(b) L82.** Every captured L82 request of the planner's keyed ×2 (legs 629–632 at `7266baa10d`) answers ONE plan over
+8 solves in one process and 8 fresh processes. Run 1's and run 2's requests answer the SAME plan although their seam
+clocks differ (5800 vs 5713). The solver is deterministic and seam-insensitive there. The t=0 divergence of run 2's
+leg 631 is game-side. The host jump (`seedlingRoomPlay.jumpSettled`) ended with the game at the L96 landing (144,16)
+(`landed`), while the JS runtime's run, which is the request's staging and live row, stood at (152,176)/(160,184),
+where run 1's game also stood. Handed to the JS arc (arrival staging / `force-re-arrival`). A row pins the diverging
+request: two solves in one process give equal plans and an equal `stateDigest` every tick.
+
+**(c) F1–F3.** F1 (`Cover.as:49-67`): a released cover with an occupant keeps type AND alpha. The model's Lock line
+`if (!s.open) s.alpha = 1` reset it. F2 (`Lock.as:64-97`): a re-closed lock's alpha is 0 for the re-close step, since
+the `alpha = 1` line ran under `type == ""`. A re-press on the next step is then an immediate `turnOff`. F3: a BossLock's
+private alpha/scale after the open are read only by `render` (clamped, restored at `:125`), so the model's pinned 0 is
+the same game. ON, the anchor census's lock re-close lag goes 6 → 0, with drift 0 and opens/ticks unchanged. None of the
+six frames (l71-button-lock t126, r2-walk-5-darkshield/r3-walk-5-darkshield t1445, r2-walk-full t7738, r3-walk-full
+t9213, r5-shaft t2261 `wandlock@48,160`) is re-pressed on the next step. Movers ON: no producer `--check`, no
+tapeRunner row, and no survey row on 25 responder/L69/L82 steps move. Bounded set ON: the defaults pin, and
+`activators.test.js` "releasing the button re-solidifies it". That row re-presses on the step after the re-close and
+asserts 101 more steps, the model's old answer; the game re-opens at once.
+
+**Trap candidates.**
+- A module-level counter in a model module is cross-run state. If its value reaches a digest, two identical runs in
+  one process differ, and a solver's forks (each a fresh run) differed from their own parent.
+- "Diverged at t=0" with an identical plan is a staging fact, not a solver fact: compare the captured requests first.
+  Two requests that differ only in `seam.time` and answer the same plan clear the solver.
+- A "reset" line shared by two classes is two lines in the AS3. `Lock` has `if (type == normType) alpha = 1`;
+  `Cover` has none. Its alpha moves only in `reset()`.
+
+
+### Seedling fidelity L41TOTEM — leg 855's timeout is game-paced play; the bait search floods each component once (`baitComponentMemo`), the alignment asks each position once (`baitAlignSafeMemo`), a bait's idle ends at the park (`baitParkedTail`) — all OFF
+
+Wave 33, planner `seedling-fidelity-planning-15`. The report is `CC/docs/cloud-reports/seedling-fidelity-l41totem.md`
+(evidence beside it).
+
+**W0.** Sweep leg 855 (L41 Totem Part 240,144 from `in_L40_944_96`; 849 at 7266baa10d) has TIMED OUT in every full sweep
+since 10-24, and it was carried as a ~240 s solve. **It is not one.** On CI the page's worker solved it in 4.4 s and
+9.0 s (keyed runs 40536788606 / 40536803626). The plan is 2,505 ticks, which the game plays at its own ~30 ticks/s
+pacing cap (29.4 / 29.1 measured on CI, 28.5 here): ≥ 83.5 s of play against a 90 s leg budget. Run 1 drained 2,503 of
+2,505 rows and served the part at t2497 before the cut. Every run of the plan matches the game exactly
+(`firstDivergence`, every drained row). In the solve, the crusher-bait ordering search is 60% (8.3 of 14.9 s in node),
+run once per pass from the same arrival. Of its 68,418 component floods, 68,406 start inside a component it had already
+flooded under the same configuration: each ends at `seenStates` → `continue`.
+
+**D1 / D1b — the cost (`baitComponentMemo`, `baitAlignSafeMemo`).** D1 skips such an escape seed before its flood: an
+exact skip by the search's own invariant, the same answer, stats and order. D1b memoises `alignmentCandidates`' `safeAt(p)`
+per call on (p.x, p.y): the preview never advances the run, and 57,874 of 96,384 asks were repeats. Leg 855's request:
+14.29 s → 5.19 s (node, 4 runs each), with the same answer sha, progress trace and work units. The page worker here goes
+13.0 s → 5.6 s. The cost cut alone still left CI run 2 over budget (projected ~91 s): the floor is the play.
+
+**D3 — the plan (`baitParkedTail`).** R5's fixed chain idles (160 / 220 / 260 at L41) outlast the charge: the crusher
+parks 28, 123 and 85 ticks before they end. ON: the fork that certifies a chain's alignment records (`parkedTailProbe`,
+a `perTick` sink for `runBait`) where the trailing streak begins in which every crusher is parked and the player is at
+rest, and the live chain's last idle span is cut to end there. `runBait` re-checks the cut chain. 855: 2,505 → 2,269 t.
+Game witness (p4g, local, every key ON): leg 855 `done` inside the default 90 s budget, 2,270 rows at 0 px, served at
+t2262, 0 hits. D2: the OFF plan is game-correct too, so there is no model gap on the leg.
+
+**Movers.**
+- Survey: crushers live only in L41 / L42 / L107. Steps 96 / 98 / 228 are byte-identical under D1 + D1b. Under D3, 96
+  goes 2,346 → 2,110 t and 98 goes 1,294 → 1,285 t; no verdict or wording moves.
+- Bounded set (101 files): green under D1 + D1b. Under D3, two committed-witness pins go red, `crusher-l42-round-trip`
+  and `crusherpress-l41-bait` ("the solver's own / still plans the recorded tape"): a flip owes their re-record. No
+  `solveProgress` / `solverDeadline` / `jsRuntimeSolverShouldStop` pin moves. L4 has no crusher.
+
+**Trap candidates.**
+- A sweep `timeout` is not a slow solve. Read `solvedMs`, `rowsDrained / ticks` and the shard's play ticks/s first: a
+  2,500-tick plan cannot fit a 90 s leg at 30 ticks/s.
+- A memo guard that replays one room can be blind. At L41 every previewed position is safe, so a mis-keyed `safe` memo
+  passed the solver rows. Test the KEY with an answer that varies along every axis the key claims.
+- A choreography's fixed idle is a wait, not a requirement. The tail after the park is time the plan pays for.
+
+### Seedling fidelity L100 — the rock door's swing stance asked on the 8 px lattice (`fineSwingStance`, OFF); the leg's waterfall and jellyfish named
+
+Wave 33, planner `seedling-fidelity-planning-15`. L100 → L101 (survey step 219, divergence leg 907). The report is
+`CC/docs/cloud-reports/seedling-fidelity-l100.md` (evidence beside it).
+
+**W0 — the grid.** `breakablerock@128,144` is the one door through L100's wall column x 128–143. Its near side is the
+8 px sliver x 120–127 between the `CliffSideMaskL` column at x 112 (opaque x 0–7 of each cell, y 48–159) and the rock.
+The 16 px ring offers that side only cell centres x 120, whose 4x5 box meets the mask, so the two cells that put the
+slash rect on the rock were both on the FAR side (x 152). The planner's mask collision was already pixel-exact
+(`plannerBlockerAt` → `maskHitsBox` at the node's box): the gap is the stance lattice, not the coverage queue's Q5.
+
+**D1 — the stance (`fineSwingStance`).** Once every 16 px cell has failed, `deriveSwingStance` asks the same pixel
+window on `FINE_LATTICE` (`breakStanceCandidates` takes a pitch; ±4 cells at 8 px), planned in the world as it is on the
+8 px lattice — `deriveKeylockStance`'s RULESREF arm, for the break and pull verbs. Witness (p4g, headless):
+`l100-sliver-rock`, the step-219 staging booted in the sliver at (124,60): down x 124 beside the masks (the brief's
+`cliffside0@112,96` among them), the swing from (124,141) breaks the rock at t84, the door, L101 at t185, 0 hits; the game
+equals the committed oracle and the model reproduces it (186 observations; `save.time` 8812 = 8812). Producer
+`plan-seedling-l100-witness.mjs` (`--check` re-derives it).
+
+**D2 — the rest of the leg (STOP, named).** From the real arrival (40,104) the stance now plans
+((40,104) → (60,44) → (124,44) → (124,140)), and the leg refuses inside the chaser kill rung instead. Two gaps, both
+game-witnessed at 0 px with `probe-seedling-chaser-mobiles --class=Jellyfish` (all four jellyfish |Δ| 0):
+- **The waterfall's top is not a corridor.** `Player.as:1557` pushes on a waterfall unless the Feather holds AND the
+  player rises; the planner's straight crossing at y 44 is carried down into the pool (with the jellyfish removed in
+  memory, the walk stalls at (110.8,140) against `cliffside0@112,128`). The crossing that exists is to swim UP into the
+  row-1 pool, along to the wall (x 110), then down-right into the sliver (model: (122.3,47.4) at t151). The planner's
+  edge model owns that (`planWaypoints`, read-only to this arc).
+- **Four jellyfish** (`Jellyfish.as`: chase within 160 px, no line test, 0.8 px/tick) hold the waterfall column at the
+  player's y; every approach meets one (game: `jellyfish@80,112` at t89 on the straight crossing, `jellyfish@80,16` at
+  t126 on the swim). The solver's chaser kill arm kills two and its dwell is hit at t308. Hammer arc.
+- A Ghost Spear thrust from the pool (x ≈ 110) does break the rock in the model (the 32x5 rect ignores the mask), but
+  the pool does not reach the door past the mask, so the sliver is owed either way.
+
+**Movers (local, full survey 240 steps, ON vs OFF).** 201/240 both arms; ONE mover, step 219 (REFUSED → REFUSED: the
+swing-stance refusal becomes the jellyfish dwell's). Bounded set ON: only the defaults pin. Identity block equal OFF
+(md5 `590b0b88`).
+
+**Trap candidates.**
+- A refusal that names a mask is not always about the mask. Draw the grid at both pitches before touching collision.
+- A corridor across a waterfall is a corridor only upward. A planner that prices a waterfall tile as floor certifies a
+  crossing the push takes away.
+- A witness booted where the trouble is not (inside the sliver) isolates a verb from its approach; say so, and witness
+  the approach on its own.
+
+### Seedling hammer-phase CPAIR — the removal chooser answers a chaser pair
+
+⚖ User, queued 2026-10-26: *"Chooser: chaser pair"* (fidelity L40LATCH's hand-over D2.1). Switch
+`solverBot.CHOOSER_PAIR`, **OFF** (`SEEDLING_CHOOSER_PAIR=1`, `withChooserPair`; `SEEDLING_CHOOSER_PAIR_SIZE=3` is the
+measurement arm). The report is `CC/docs/cloud-reports/seedling-hammer-chooser-pair.md`.
+
+- **The census** (an answer-neutral scratch patch logs every climb whose chooser list is empty and asks which sets of
+  live chasers admit a corridor): the x≈744 pair `bob@736,752` + `bob@736,800` **never admits by itself**. Every empty
+  climb on the L40 Boss Key 2 legs needs a third body: `bobsoldier@880,832`, whose volume covers the burn stance's aim
+  (leg 853, all 45 arrival clocks), or `iceturret@472,400`, a static (the latch chain's walk back, t271). On the 60
+  captured L40 requests no pair admits (36 empty climbs need ≥3 chasers: the west bobs with `puncher@128,624`, and the
+  x≈744 trio). On 853's seams, pairs admit only as one bob plus the bobsoldier. The route survey (14 empty climbs), the r9
+  campaign (none), killgate s2/s5/s9 and the ENEMY census (never ≥2 live chasers) have no pair-blocked climb.
+- **The change** (`choosePairToRemove`, the climb's use after C1): where the list is still empty, each live chaser the hit
+  names is partnered with the 4 live chasers nearest the hit point; the first set whose joint removal admits a corridor
+  is the list, the hit's body first. A set that admits nothing is never offered. OFF nothing new is read.
+- **Effect ON (pairs):** the 60 L40 requests and the route survey are identical. Leg 853 over one hammer period moves on
+  7 of 45 seams (5 with `OPPORTUNISTIC_STRIKE` ON); the arm kills one bob on 2 (5196: dead at t855, then the press kill
+  of `spinner@816,848` dies to `bob@736,800`, which OPP removes), and the rest refuse on `bobsoldier@880,832` instead of a
+  bob. Nothing solves. `r9-solve-16` and the r9 campaign (161 PASS) are unchanged.
+- **The size-3 arm** asks triples too: 853 → 42 of 45 seams on to the bobsoldier (byte-identical to an unscoped
+  hit-chaser arm, L40LATCH's scratch, but scoped), and **legs 367/371/373** (L40 → the L43 pits from `in_L39_144_0`)
+  **SOLVE** (all 6 requests; 909–989 t): `bob@192,480` + `bob@224,496` + `puncher@128,624` admit, the arm kills
+  `bob@192,480` and the walk crosses. Model only; the game witness is the planner's dispatch.
+- **Gate** `hammerChooserPair.test.js` (three captured requests cut to their levels, `fixtures/hammer-cpair/`): ships
+  OFF; 853 at 5196 (OFF silent, ON the pair and the kill); 853 at 5172 (triples only: ON = OFF); 356 (singles: never
+  asked); 367 (size 3 solves); the L16 guard. Mutants (no pair, no empty scope, non-admitting sets offered): all red.
+  The L16 guard reds under none: at this base no climb on `r9-solve-16` reaches an empty list, even unscoped.
+
+---
+
+### Seedling fidelity L40BK2B — `bobsoldier@880,832` in its notch: the orbit kill steers to a point the player can stand on (`orbitFreeAim`), the strategy bound counts distinct applications (`strategyBoundDistinct`) — both OFF
+
+Planner `seedling-fidelity-planning-15`, wave 33. The report is `CC/docs/cloud-reports/seedling-fidelity-l40bk2b.md`.
+
+**W0.** Boss Key 2's legs at the base `6f5916203e` (853 `<- in_L39_144_0`, 854 `<- in_L43_176_464`), captured on the page
+(seams 5152 / 5155) and replayed in node under two arms. Shipped: 853 refuses at the burn stance on `bob@736,752` and 854 on
+`bob@736,800` (the x≈744 pair, the chooser silent); survey step 67 dies at t780 in the press kill. With the hammer arc's OPP ON
+(its branch's three code files on this base, node only): 853 kills both x≈744 bobs in the press kill and refuses at the burn
+stance on `bobsoldier@880,832` with the chooser naming it, the chaser arm finding no stance and the orbit arm (L40LATCH) failing
+every candidate; 854 and step 67 refuse on the BobSoldier too, but with an x≈744 bob still alive and the chooser silent.
+
+**The notch.** The BobSoldier stands in a one-tile notch (x 880–896, y 832–848), the only way into the tree/latch pocket, above
+a one-tile corridor (y 848–864) that the x 736 shaft feeds. The orbit policy steers straight at a point on a circle round the
+body: from the shaft that point is in the wall (the ccw candidates stand pinned for the whole 420-tick bound), and from the
+corridor the back-off point is in the floor (the cw candidates land one hit, are pinned there, and the spin stops on them).
+
+**D1 — `orbitFreeAim`.** Each orbit aim is projected onto the free point nearest the policy's angle (the player box and the
+straight sweep from the player clear of Solids; 10° steps out to 180° each side, radius offsets 0/+4/−4/+8), the planner's first
+waypoint toward the body where none is in sight. From leg 853's hook state 6 of 20 candidates kill hitless, and 14 of 20 from the
+corridor. Witnessed on the plain world from `fixtures/l40bk2b-witness/corridor-boot.json` (step 67's boot west of the notch, both
+corridor spinners banked; the AP leg's chest is an `apitem`, which the probe page does not stage): the shipped orbit's candidate is
+hit at t55 and t75 (`l40bk2b-orbit-plain`), and the solver's own plan with the key ON kills the BobSoldier hitless, removed at t125
+(`l40bk2b-orbit-free`); p4g reproduces both at 0 px.
+
+**D2 — `strategyBoundDistinct`.** Past the BobSoldier, 853's goal applies shove, hold(`wandlock@448,432`), burn and the same hold
+again, and needs the latch's hold(`wandlock@480,560`): the fourth distinct obstacle, refused as a fifth application by a bound
+documented as distinct. ON: distinct `strategy(obstacle)` applications count, with 8 in all as the backstop. With OPP and both
+keys, 853 runs on to `iceturret@472,400` (a static "Enemy": the hammer arc's static arm).
+
+**Movers.** Survey full: 0 of 240 rows differ (201 / 39 both arms). The OPP arm's seam census (853/854 request 1, seam ±3):
+OPP alone 0 of 14 past the BobSoldier; OPP + both keys 4 of 14 on to the ice turret — exactly the seams where both x≈744 bobs
+died in the press kill; the other 10 have one or both alive and the chooser silent (the hammer chooser's pair). The bounded set
+with both keys ON: one real mover, L40LATCH's latch orbit (the open pocket's candidate 0 now kills at t137; its solve reaches the
+same x≈744 refusal over 351 ticks, not 271 — game-witnessed at 0 px as `l40bk2b-latch-free`), plus env artifacts. The 52-leg L40
+sweep ×2 per arm: 0 verdicts by key (356/853/854 flip inside both arms; their captured requests answer A = B byte for byte). Probes
+standard with both keys ON: 11/11. The L4 dash-window rows stay green ON (the margin is untouched).
+
+**Trap candidates.**
+- An aim is a place to stand only if the player can stand there: a geometric policy (a circle round a body) needs its points
+  projected onto the free space before `chooseHeld` steers at them, or it pins the player against the wall it aimed through.
+- A bound documented in one unit and counted in another is a false refusal waiting for the room that needs one more.
+- A measurement tree built from `git diff HEAD` loses the slice's code the moment it is committed: diff against the base.
+### Seedling hammer-phase ICEST — the walk's kill rung kills a static IceTurret
+
+⚖ User, queued 2026-10-26: *"Ice turret static kill"* (CPAIR's hand-over; fidelity L40LATCH's D2.2). Switch
+`solverBot.ICETURRET_STATIC_KILL`, **OFF** (`SEEDLING_ICETURRET_STATIC_KILL=1`, `withIceTurretStaticKill`;
+`SEEDLING_ICETURRET_STATIC_KILL_MODE=chooser|hit` is a measurement arm). The report is
+`CC/docs/cloud-reports/seedling-hammer-iceturret-static.md`.
+
+- **The census** (an answer-neutral scratch patch logs every climb with a live turret in the room: is it in the hit's
+  sources, or in the smallest set whose removal admits?): the 60 captured L40 requests (56 climbs) and the route survey
+  (44 climbs over 240 rows) have **no** such climb. The latch chain's walk back west has one: at t271 the smallest set is
+  `bob@736,800` + `bob@736,752` + `iceturret@472,400`; with chasers unscoped (CPAIR's scratch) it reaches t577 with the
+  turret the hit's only source (`bob@736,800` dying there, `bob@736,752` alive). The generated control
+  (`census-seedling-enemies`' corridor room) has the turret as its only source, a single removal that admits.
+- **The change** (`liveIceTurretBodies`, the chooser's and `hitSourceBodies`' admission, the kill rung's
+  `killIceTurretOnWalk`): a live turret is hypothesised (single, and as a CPAIR set partner) and admitted from the hit;
+  the arm walks to a staging point outside the turret's range, then tries each start delay × (the standing kill
+  approached on the fork, the circling kills) on FORKS and plays the first hitless try. The side comes off the snapped
+  box (the 8 px `input()` snap). The corpse stays: dead, not removed, a 16x16 Solid. A re-entry is refused by name.
+- **Effect ON:** the generated corridor (1 tile tall) refuses OFF and **SOLVES** ON (263 t), the turret dead in the
+  model and the keys replaying hitless; the 2-tall corridor refuses by name (no hitless try). L40's pocket boot with the
+  weigh unarmed (`blockSweepBodies` OFF): OFF refuses at t0 on `iceturret@472,400`, ON kills it (69 t, hitless) and stalls
+  next on `wandlock@448,432` (its button wants the corpse). The 60 L40 requests and the
+  240 survey rows are unchanged. The latch chain ON alone = OFF; with CPAIR size 3 the walk meets the turret at t577 and
+  **no try is hitless** (490 forks: the turret's body on the approach, a blast while circling). On the `l40bk2b` scratch
+  (OPP + `orbitFreeAim` + `strategyBoundDistinct`), 2 of 14 853/854 seams move (refusal text: the chooser names the turret,
+  the arm has no staging point, the run ends on `spinner@816,848`); with CPAIR size 3, 14 of 14 hand the turret to the
+  arm, which mostly runs out of the anytime deadline at the `crusher-fork` site (each fork replays the whole segment).
+- **The room's own answer** is the corpse weigh from the pocket: booted at (480,456) with the latch persistence, Boss
+  Key 2 SOLVES OFF (4495 t) with the circling kill and the corpse pushed onto `button@480,384`.
+- **Gate** `hammerIceTurretStatic.test.js` (ships OFF; the 1-tall corridor OFF/ON and its replay; the 2-tall refusal;
+  no turret = OFF; the L40 pocket row; TURRETCIRCLE's weigh unchanged ON) and `hammerIceTurretStatic.slow.test.js` (the latch chain: ON alone
+  = OFF; with CPAIR size 3, handed at t577 and refused by name). Mutants (no arm, an unreachable turret, the unsnapped
+  side, the corpse removed on death): all red.
+
+---
+
+
+### Seedling fidelity L100FIX — the 8 px swing arm asks only the cells the 16 px ring cannot name (`fineSwingStance` stays OFF; flip-ready list measured)
+
+Wave 34, planner `seedling-fidelity-planning-16`. The report is `CC/docs/cloud-reports/seedling-fidelity-l100fix.md`
+(evidence beside it). Base main `caa42ea5df`, 97 default-ON keys of 109.
+
+**W0 — leg 371's divergence, measured.** `fidelityWandHold`'s leg 371 (staging `l40buttonStaging({level:40,x:848,y:16})`,
+`movingWait` + `bombBlastBody` ON, strike floor OFF) runs in ~7 s per arm in node. OFF: SOLVED 1,667 t, [brave, hold, kill
+`spinner@192,128`, break `breakablerock@176,128` from (200,136), hold, collect]. ON: REFUSED, *"applied 4 strategies for one
+goal [brave, hold(wandlock@176,80), hold(wandlock@208,128), break(breakablerock@176,128)]"*. Both arms are identical up to
+t1286. There the walk to the break stance (200,136) re-derives that stance from (270.6,174.2). That point's 16 px tile is
+not walkable (`ruinedpillar@264,136`: *"A\* start tile (16,10) … is not walkable"*), so all three ring cells (168,136),
+(200,136), (200,152) fail on the START, not on themselves. OFF, the ring's refusal sends the ladder to the spinner first.
+ON, the fine arm's 8 px plan from the same start is a straight line to (196,132), and the arm admitted it. (196,132) is
+inside the ring cell (200,136)'s tile, and the ladder's fifth `break` then hit `MAX_STRATEGIES_PER_GOAL`. All 11 fine
+candidates there sit inside a ring cell's tile. The brief's suspect (the missing hypothesis test) is not the mechanism: the
+16 px `stanceReaches` also rejects (196,132), but only because of that same start tile, and an 8 px `stanceReaches` admits it.
+
+**D1 — the fix (`fineSwingStance`, still OFF).** In `deriveSwingStance`, the fine arm now skips any fine cell whose 16 px node
+is a ring candidate, since the ring already asked that cell. A different answer there only reflects the start's lattice, not
+a new stance. Every remaining cell is admitted by `stanceReaches`, the ring's own test (direct, then under the same ownless
+hypothesis), planned on the 8 px lattice. `stanceReaches` takes an optional `lattice`; without it the opts are unchanged.
+L100's sliver cells (124,y) have 16 px nodes (120,y), which are mask obstacles and never ring candidates, so they are still
+asked. With the key ON: leg 371 SOLVED 1,667 t, key for key with `wandhold-l42-371-paced` (new row `fidelityL100Fix.test.js`).
+`plan-seedling-hammer-bw-bombstand --check` and `plan-seedling-l100-witness --check` are green. The `l100-sliver-rock` rows
+are green, and step 219's refusal is byte-identical to W33's (jellyfish@88,144's dwell, HIT at tick 193). Mutants: without
+the "named by the ring" filter, leg 371 reds; planning the fine `stanceReaches` on 16 px reds L100's sliver row; `if (true)`
+reds L100's OFF rows.
+
+**D2 / movers (key ON).** Bounded set: 2,298 / 2,299. The one red is `contactFidelity` "the shipped defaults", the pin a flip
+owes. Identity block and all six chain `--check`s are equal (`590b0b88`), and the tapeRunner pairs are equal (639,
+`c2260ed7`). `ci-producer-checks --jobs=3`: 95 run, 0 red. Full route survey: one mover, step 219 (as W33 measured). The standard probe battery, with the default flipped locally, is 11/11 ALL
+CHECKS PASSED, and `r7-ends-meet --check` is CLEAN. The default is NOT flipped (the user licenses it on this list).
+
+**Trap candidates.**
+- A ring that failed on its START has not answered for its cells. Before a finer lattice "finds" a stance there, ask whether
+  the coarse lattice refused the stance or refused the start point.
+- A finer-lattice arm should add only the cells the coarse lattice cannot name. If it re-asks the cells the coarse lattice
+  already offered, it is a second opinion that overrides the first.
+
+### Seedling fidelity LIGHTPOLE — an in-room pole lit by one "Spear" hit from its own room (`inRoomPoleThrust`, OFF)
+
+Wave 34, planner `seedling-fidelity-planning-16`. Sweep 10's four unserved in-room pole edges (L63 f6 @(16,208), L65 f0
+@(128,16), L101 f0 @(288,240) and @(32,96)); legs 558/569/740/742 at `caa42ea5df`. The report is
+`CC/docs/cloud-reports/seedling-fidelity-lightpole.md` (evidence beside it).
+
+**W0 — the model already steps it.** The four legs refused before any solve (`jsRuntimeSolver.eventSolverGoal`: *"no
+strategy row exists for solid:lightpole"*). The run steps `LightPole.hit()` (the toggle behind its 25-tick `hitsTimer`,
+`set activate` writing the tag at the hit, `earnedClears` from the FINAL state) and the dark trap's death from a lit
+pole (STATICLADDER D2 / DARKTRAP2); a ghost swing's "Spear" arm is modelled too (`GHOST_PRESS_ARMS.LightPole`). No D1.
+⚠ A `LightPole` is `notSolid`, so `execClearTag`'s generic arm would have called the goal `already-clear` once a row
+existed — the arm has to bind the pole from the press census.
+
+**D2 — the verb (`inRoomPoleThrust`).** `solid:lightpole` → `pole` (switch-gated rows in both tables).
+`resolvePoleThrustStrategy` derives the stance from geometry only: every point of every walkable tile within reach
+(every 2 px plus the FLUSH edges a 4x5 box can stand against), each facing whose rect touches the pole's bob-invariant
+core, no other responder / bridge / body in the rect, clear of live dark traps, a corridor at 16 then 8 px; deep
+stances first. The ARM is the bag's: the Spear's thrust, or — once the Ghost Sword has fused the Sword and Spear slots —
+the ghost swing (`ghostSlashRect`, reach 24 to the core). `execPoleThrust` settles, taps the facing, re-asks the rect,
+checks the pole unlit-active with `hitsTimer` 0, presses ONCE and waits for `activate`. A pole already active at the
+build is `already-clear` (a thrust would toggle it out); `levelRun`'s pole view gained the game's own `activate`.
+Game witnesses (p4g): the four sweep legs ON, twice (done, the game's flag set, 0 hits, game end = model end); and two
+committed tapes from survey step 226's boot view, `lightpole-l101-ghost` (ghost swing facing N from [7,4]) and
+`lightpole-l101-spear` (thrust facing E THROUGH the wall [8,4], flush at y 66), JS stream = recording exactly. Producer
+`plan-seedling-lightpole-witness.mjs`.
+
+**Movers.** Full survey ON vs OFF: 201/39 both, 0 movers (step 226 now runs the verb, then refuses at the same Fire-Wand
+ITEM-GATE with the same text — OFF it reached it through a false `already-clear`). Keyed sweep over the 53 L63/L65/
+L101/L102 + pole legs ON vs sweep 10: exactly 558/569/740/742 failed → done.
+
+**Trap candidates.**
+- A clear-tag on a class that is no Solid falls through to `already-clear`, which reads like success. Check a new
+  row's class is in `world.solids` before trusting the generic arm.
+- "No Spear" can be a slot fact, not a bag fact: the Ghost Sword removes the Spear's SLOT and its swing is the "Spear"
+  arm. Read the slot array, not the item flag, and ask what the fused weapon does.
+- A stance that only exists flush against a wall is invisible to a lattice; sample the box's own standable extremes.
+- A plan's last act may be an equip AT `perTick.length`; a witness tape ends there and the game applies it while the
+  mirror does not. Give the tape one idle tick.
+
+### Seedling fidelity L12DOORS — L12 → L83 through the stacked doors behind the 13 px gap: a wand shot in a room with a stepped chaser (`wandShotChaserBodies`), a hidden door nearer the aim asks the 8 px frontier (`fineFrontierHiddenDoor`), a wand stance the 8 px lattice reaches (`fineWandStance`) — all OFF
+
+Planner `seedling-fidelity-planning-16`, wave 34. The report is `CC/docs/cloud-reports/seedling-fidelity-l12doors.md`.
+
+**W0.** Survey steps 172/203 (L12 visits 14/16, `reach-exit` teleporter@32,848 → L83) at the base `caa42ea5df` refuse
+KEYLOCK-SEALED on `bosslock@112,192` {12,11} from (440,258), as CI 40617953040 says (local full survey OFF = that run, 0 of 240
+rows differ). rules-4's facts hold: the real door is the stacked `bosslock@32,864` (key 4) + `magicallock@32,864` (Wand), whose
+south strip is reached through a cliffside gap (player x 202..214 at y 896).
+
+**G1, measured.** The solver from (40,888), under the doors, dies in `levelRun.assertWandShotSolidsBound` on the Wand press:
+the guard refuses every shot in a room whose press census holds an Enemy-typed body outside the totem / ice-turret / spinner
+rosters, and L12's `puncher@416,256` is a bridged chaser. Not a placement test at all: a room-level guard.
+
+**G2, measured.** The frontier at each of the five rounds from the arrival: the 16 px flood always holds actionable doors
+(`shieldlocknorm@288,704`, `burnabletree@480,640`, `bosslock@112,192`, `@416,240`, `@432,240`), so `fineFrontierFlood` (no
+actionable entry, or a masked goal tile; the plan error here is "different connected components") never fires; the 8 px flood
+names `magicallock@32,864` 20 px from the aim on every round. The solver spends touch, burn, keylock ×2 on doors that do not lead
+to the aim, then the sealed lock refuses.
+
+**D1 — `wandShotChaserBodies`.** A bridged chaser the run steps (`chaserStateFor`, behind `stepChasersNow`'s `noclip ||
+noDamage` gate) counts as placed for the guard, and its live box joins `wandShotBlockerAt`'s "Enemy" arm (a shot that meets it
+stops there and `applyWandShotToBoss` refuses by name, as before). Under the doors: wand (through the standing bosslock, as the
+game does), keylock, walk — 114 t.
+
+**D2 — `fineFrontierHiddenDoor`.** When the 8 px flood holds an actionable door the 16 px frontier lacks, nearer the aim than
+every 16 px actionable door, the 8 px frontier is asked. **D3 — `fineWandStance`.** `resolveWandStrategy` asks a candidate
+`stanceReaches` refuses once more on `FINE_LATTICE`, in the world as it is (`stanceReaches` untouched; L100FIX owns it). With all
+three, step 172 SOLVES in 1301 t: wand, keylock, walk into L83, `bosslock@112,192` never touched.
+
+**Witnesses.** The solver's own plans on rules-4's step-172 staging, p4g headless, delivered set: `l12doors-under-locks` (114 t,
+D1) and `l12doors-arrival` (1302 observations, D1+D2+D3) reproduce at 0 px on every tick, hitless, {12,12} and {12,7} written,
+{12,11} never (`fixtures/l12doors-witness/`, `probe-seedling-l12doors.mjs`, `plan-seedling-l12doors-witness.mjs`,
+`fidelityL12Doors.test.js`). OFF the model refuses the shot.
+
+**Movers.** Survey full ON vs OFF, local: exactly steps 172 (SOLVED 1301 t) and 203 (SOLVED 1479 t); 201/39 → 203/37, every other
+row equal ticks included. The sweep ×2 per arm and the probes standard are the planner's dispatches (the report names them).
+
+**Trap candidates.**
+- A refusal that names a body 650 px away is a ROOM guard, not a placement test: read the stack before reading the message.
+- A fallback gated on "no actionable entry" never fires in a room full of doors that lead elsewhere; the condition that matters
+  is whether the finer flood sees a door the coarse one cannot, nearer the aim.
+- A survey that runs each step in a child process reads the files on disk at that step: a mutant made mid-survey contaminates
+  the steps it overlaps. Run mutants after, or restart the arm.
+### Seedling hammer-phase LWEIGH — the L40 latch chain reaches the corpse weigh
+
+⚖ User, queued 2026-10-28: *"L40: reach the corpse weigh"* (ICEST's hand-over, its report § 9). Switch
+`solverBot.LATCH_WEIGH_FIRST`, **OFF** (`SEEDLING_LATCH_WEIGH_FIRST=1`, `withLatchWeighFirst`). The report is
+`CC/docs/cloud-reports/seedling-hammer-latch-weigh.md`.
+
+- **The census** (an env-gated scratch trace of every weigh resolution for `wandlock@448,432`): the latch chain and 853/854
+  request 0 and 1 (of the 60 captured L40 requests) and survey steps 67/95 resolve `weigh(wandlock@448,432)` live; it has no
+  block, so it falls to the hold. **Every one asked the corpse weigh first**, and every one was refused by the same named
+  reject: *"its first press's stance (488,440) plans no corridor from (x,y) — the corpse is not on this side"*. The hold
+  stance (488,392) is derived under the stance hypothesis through the latched south door `wandlock@480,560`; the corpse's
+  gate is asked live. That asymmetry, not the order of the two asks, is what picks the hold.
+- **The design.** (1) ask the corpse weigh again, under the hypothesis bag, where the hold's stance is in a live turret's
+  range — chosen. (2) fix the reject inside `deriveCorpseWeigh` for every caller (the hypothesis and the caller's contacts):
+  the chain then refuses at **t0** on `button@816,400`'s hold (guard (iii)'s base hypothesis now admits the t2 lock), and it
+  changes CORPSEBUMP's answer for its existing callers. The "always" arm of (1) (no range test) equals (1) on the latch.
+- **The change** (`latchWeighFirst`, in `resolveWeighStrategy`'s hold fallback): the order carries the kill stance (off the
+  snapped box), so the frontier walks it as a registered stance walk — without it, `killForCorpse`'s own walk named the same
+  lock on its frontier and raised the same weigh every two ticks until the strategy bound. A hit from the stance walk to the
+  verb's end refuses by name (the approach into the range is not fork-certified). `deriveCorpseWeigh` /
+  `execCorpseWeigh` are called, not changed.
+- **Effect ON.** Latch chain: `weigh stance` instead of `hold stance`, the same `bob@736,800` refusal at t271 (ICEST or OPP
+  alone the same; `orbitFreeAim` + `strategyBoundDistinct` at t351). With CPAIR size 3 (± ICEST ± OPP): past the bobs, the
+  turret dead (t966), the corpse (30,26) → (30,25) → (30,24), `wandlock@448,432` open (t1245), all on a fresh replay of the
+  model — and a blast at t917 on the arrival at the kill stance, refused by name. Past the hit (guard off, scratch):
+  `wandlock@800,400` opens (t3416) and the 4-strategy bound stops it (`strategyBoundDistinct` does not lift it: all four are
+  distinct); with `orbitFreeAim` instead, `execCorpseWeigh`'s second bump refuses *"ALREADY on (30,24)"*. Boss Key 2 solves
+  in no arm. Radius: 2 of 60 L40 requests and 2 of 240 survey rows move, refusal text only; the pocket boot unchanged.
+- **Gate** `hammerLatchWeigh.test.js` (ships OFF; `C2-no-block` with no turret, with a turret in range and no Fire, with a
+  turret out of range; L16's block weigh; ICEST's pocket boot) and `hammerLatchWeigh.slow.test.js` (the latch chain OFF/ON;
+  ON + CPAIR size 3 replayed in the model). Mutants (drop the reorder, invert the range test, offer a weigh with no corpse
+  route): all red.
+
+**Trap candidates.**
+- Two asks of the same room under two different worlds (live vs hypothesis) make one answer look preferred when it is only
+  the one asked more optimistically; compare the worlds before reordering the asks.
+- An executor that walks inside itself is invisible to the frontier's re-entry guard: give the order its stance.
+
+---
+
+
+### Seedling fidelity TURRETSNAP — a live ice turret priced where its contact is tested, not at its placement (`turretSnapPricing`, OFF)
+
+Planner `seedling-fidelity-planning-16`, wave 35. The report is `CC/docs/cloud-reports/seedling-fidelity-turretsnap.md`.
+
+**The gap (hammer ICEST's hand-over).** `dangerMap.staticEnemyDanger` and `dangerVolumes` priced a live IceTurret at its census
+box (the ctor point). `IceTurret.input()` snaps a stationary axis onto `floor(v/16)*16 + 8` in the same update and BEFORE
+`hitPlayer`, and an off-screen turret runs neither, so the ctor box is never a contact. L40's `iceturret@472,400` stands at
+(488,416) and cycles (487.5,424) / (488,423.5) from its first update; L98's already sits on a snap centre.
+
+**D1.** `iceTurret.iceTurretLiveContactCycle` derives the two-cycle from the ctor by `input()` itself; with the key ON
+`dangerMap.liveTurretContactRect` prices a live turret the run steps at the cycle's hull (both danger readers and the pole
+thrust's crowd test). The run's turret is not moved. Game witnesses (`fixtures/turretsnap-witness/`,
+`probe-seedling-turret-snap.mjs`): inside only the snapped body the game bills on t1; inside only the ctor box, never. OFF the map
+reads both backwards.
+
+**D2.** ICEST's generated corridor: the refusal point moves 8 px and ICEST's stance (88,18) turns calm on the map, but no verdict
+moves (the 16 px lattice centre is inside the snapped body too). The latch chain (OFF, CPAIR 3, CPAIR 3 + ICEST) is equal ON.
+
+**Movers.** Local survey full OFF = ON (203/37, 0 of 240 rows). Producers ON 97/0 red. The bounded set ON owes one re-pin
+(`contactFidelity.test.js`'s defaults table).
+
+**Trap candidates.**
+- An entity that snaps in its first update is never touched at its ctor box: price the box the contact TESTS, not the one the
+  body stands in before it has updated. "Do not snap early" is a rule for the run's state, not for a pricing.
+- A two-axis rest cycle: one axis on its snap centre each tick, the other half a pixel off; a static reader prices the hull.
+- `identity-block.sh` and the surveys die with the worker: a restart mid-block leaves a partial file that reads as complete
+  unless the row count is checked.
+
+
+### Seedling fidelity WATERFALL — the corridor planner prices the waterfall's push (`waterfallPushPricing`, OFF)
+
+Planner `seedling-fidelity-planning-16`, wave 35. The report is `CC/docs/cloud-reports/seedling-fidelity-waterfall.md`.
+
+**W0.** `Player.as:1557`: every motion on a waterfall but a Feather-held rise is pushed (`v.y += 0.8`). The planner refused
+only the featherless climb (`climbsArmedWaterfall`) and priced every other waterfall step as floor. Census: 201 armed waterfall
+tiles in 20 levels (L0, 46, 52, 54, 56, 57, 59, 60, 63, 65, 66, 87, 89, 91, 93, 94, 95, 98, 100, 115), most of them one to
+three rows deep. The carry, measured in the model on L100 from rest (Feather or not): held right, 4 px of waterfall → 11.4 px
+down, 8 px → 63.6 px, 16 px → 127.2 px; right+up with the Feather rises 4.4 / 8.2 / 16.4 px; without it 5.3 / 25.1 / 96.5 px
+down. A flat crossing of half a lattice cell leaves its row, at either lattice.
+
+**D1.** ON, a flat A* step INTO an unpinned waterfall node costs `1 + 2 × depth` (the fall and the climb back; a floor under
+it pins the player, cost 1); a flat EXIT costs the same unless its half-cell carry lands on walkable nodes on the far side.
+A price, not a refusal: `plansReach` stays exact, and the R4 lesson (refusing waterfall motion cut L0 from 53 nodes to 12)
+holds. The string-pull keeps no shortcut whose flat or down-diagonal leg crosses an armed waterfall over an open drop, and no
+waterfall point as a stop. L100's 8 px corridor: (76,44) → (108,28) → (116,36) → (124,140).
+
+**Witnesses.** p4g headless, `fixtures/waterfall-witness/`: the ON corridor with the jellyfish present (176 ticks, 19 over
+the waterfall, jellyfish@80,16's hit at t151), its exit leg from the pool down the sliver (117 ticks, 0 hits), and survey step
+89's ON plan (292 ticks, L87 at t291). The model equals the game at every tick, 0 px.
+
+**D2.** Step 219 (L100) stays REFUSED, with a new text: the break-stance walk is planned on the run's 16 px lattice, where
+the sliver has no node, so it is carried to the pool and stalls against `cliffside0@112,128` instead of meeting the jellyfish
+dwell. The 8 px corridor that exists is the walk's lattice choice (the L100 swing-stance code's), not the edge model's.
+
+**Movers.** Local full survey ON vs OFF: 203/37 on both arms; step 89 (L89) SOLVED 639 → 291 t (OFF kept a stop at
+(232,104) on the waterfall, stalled and re-planned), step 219's refusal text. Bounded set ON: the defaults pin only. Six
+`--check`s ON identical; producers ON 97 run, 0 red.
+
+**Trap candidates.**
+- A waypoint on a waterfall is a stop the walk can never make: `hasArrived` needs a stop and the push never lets one happen.
+  A planner that prices waterfall tiles as floor emits such stops, and the walk "stalls" there with nothing in the way.
+- A 16 px route to an 8 px target appends the target to the nearest 16 px node, and the last segment can cross a wall the
+  smoother's fallback never checked. A stance found on the 8 px lattice needs its walk planned on it.
+- Concurrent surveys share one views directory (`.cache/seedling-survey/through-end/views`): run a step alone to read its walk.
+
+
+### Seedling fidelity L32ROCK — the BobBoss arena rock's arm banks its {32,1} clear (`bobArenaRockClear`, OFF)
+
+Wave 35, planner `seedling-fidelity-planning-16`, base `9dadbdfc4b` (102 ON of 113). js `seedling-js-encounter-legs`
+measured (CI 40579343337) that on `apb-l32-fresh-no-fire` the game clears {32,1} at t9 and `liveClears` never reports
+it. The report is `CC/docs/cloud-reports/seedling-fidelity-l32rock.md` (evidence beside it).
+
+**W0 — the model steps the event; it does not record it.** {32,1} is `fallrocklarge@64,128` (`bossrock`, `thirdboss`).
+`FallRockLarge.fall()` (`:137-143`) runs `setPersistence(tag, false)` on the frame the rock arms: the nearest Player
+above `fallTo - 24` (y < 120 in L32), not `fallFromCeiling`, the tag still held (a cleared tag builds the rock fallen with
+`_active` set, so it never re-arms). That is every L32 build with {32,1} held, on the first frame the player rises past
+the line, whatever the boot. `levelRun.stepBobBossArenaNow` already stepped the arm (`bobBossEvents` `rock-armed`, the
+freeze, the 174 dead frames, the landing) and wrote `bobRocksFallen`, but banked nothing in a clear ledger. L82's arena
+rock (`stepLavaArenaRockNow`) did bank. So the fix belongs to `levelRun`; `liveClears` reads the ledgers correctly.
+
+**D1 — the switch.** ON, the arm banks the write as L82's does: `rockFlags` by `fallrocklarge` (so `earnedClears`) plus
+`pendingEarnedClears`, stamped `ticksCompleted + 1`. It is keyed on the arena rock row, not on level 32. No new run map
+(both ledgers are existing digest members). A re-entry then builds the rock fallen through the cleared tag
+(`arenaRockOf` → `fallenAtBuild`), the same arena `bobRocksFallen` already gave it. Game = model on p4g
+(`probe-seedling-encounter-ticks.mjs`, key ON): `apb-l32-fresh-no-fire` t9, `enc-l32-live-arrival` t2, `r5-bobboss-arm` t13, each with
+the prior sample one tick earlier. Roster: positions byte-equal ON vs OFF on all 293 tapes. ON adds {32,1} to exactly
+9 tapes' clears.
+
+**Movers.** Full survey ON vs OFF: 203/37 both, 0 rows differ (step 40 fights, then refuses at the burn as before).
+Local keyed sweep (L32 legs 324/330–334, inv/solver): the same ends ON and OFF. D3 reds ON: three pins of the old,
+unbanked set (`contactFidelity` defaults row, `fidelityApBosses.test.js:175`, JS's `jsRuntimeEncounterLegWalk.test.js:172`).
+
+**Trap candidates.**
+- A ledger row with a `flag` field (`bobBossEvents`' `rock-armed`) is not a clear: only the clear ledgers reach
+  `liveClears` / `earnedClears`. Check which ledger a write lands in, not whether some row names it.
+- Two instances of one AS3 class can be modelled by two code paths with different banking; when one is fixed, ask the
+  other (L82's rock banked, L32's did not).
+- A mutant made while a background gate battery reads the same tree can contaminate it. Run mutants between batteries,
+  and re-measure anything that overlapped.
+
+### Seedling hammer-phase DASH — the L4 window margin and the stand-tail dash
+
+⚖ User, queued 2026-10-30 (one of four parallel hammer slices; planner `seedling-hammer-phase-planning-2`). Switch
+`solverBot.DASH_STAND_WHOLE`, **OFF** (`SEEDLING_DASH_STAND_WHOLE=1`, `withDashStandWhole`); the window
+(`SOLVER_UPGRADE_WINDOW_WORK`, 85) is unchanged. The report is `CC/docs/cloud-reports/seedling-hammer-dash-window.md`.
+
+- **The margin the brief named is the OFF arm's.** L4 (16,16) → its stairs: the whole-pass threshold is 84 (margin 1), but
+  the shipped arm (`DASH_ONLY_WINDOW` ON) counts only `sword-dash` asks, and there L4's threshold is 39 (margin 46).
+- **The edge on the shipped arm is elsewhere.** The 870 captured requests of sweep `38845773709`, re-solved at this head
+  (thresholds bisected on real `solveAnytime` calls): 529 upgrade; 7 sit at exactly 85 (leg 108, L12, 328 t at 85 and
+  343 t at 84; L104, L40 pit 4,22, L0, L87, L29, another L12), 10 within 9 units, 94 ship less than window 0. The ON
+  thresholds fall on 4k+1 (a candidate start previews four prefixes). The totals: 85 ships 80.3 % of window 0's tick
+  savings; 89, 81.6 % (+537 units on the 138 requests the window binds); 129, 89.3 % (+5,105); 353, all (+17,844).
+- **The window is not monotone in ticks.** On 31 requests a kept partial at some windows beats the unwindowed full plan
+  (the greedy scan accepts windows a later window would undo), so "the unwindowed plan" is not always the best a window
+  can ship. The thresholds above are measured against the unwindowed plan.
+- **Design.** Keep 85 (no value removes the edge: thresholds spread from 5 to 346) and pin the margin:
+  `hammerDashWindow.test.js` reds if L4's margin drops under 40 (ON) / 1 (OFF) or leg 108's under 0 (ON).
+- **The stand tail.** ON, `walkTo` asks `spinnerDashWhole(wps, except, stand)` for a corridor that ends standing; the
+  certificate is the dashed walk and its whole stand (every tick, or to the collect tail's ceremony), untruncated; less falls
+  back. Measured on 60 stand-tail corridors on the route (survey 44, r9 9, the spinner-room requests 6, the L40 latch
+  chain 1; 7 in a spinner room): ON plans the same ticks on every one, and the survey is identical ON (237/237). The
+  generated levels do move (`carved pairs c4`): a collect approach beside one spinner, bushy post-feather s9 96 → 80 t,
+  loopy post-shield s2 88 → 86 t, winding post-feather s9 199 → 204 t (the blind chain is taken whenever it certifies,
+  never compared: ON is not monotone). Nine trace sidecars re-word (`why` only; tapes byte-identical); the L40 kill-rung
+  progress rows count one more preview.
+- **Gate** `hammerDashWindow.test.js` (L4's thresholds per arm; the margin pins; L20's hold and collect tails OFF / ON;
+  L4's hold ON, same keys and units; the two generated movers, bushy s9 and winding s9; leg 108 ON = OFF). Mutants (drop the stand from the certificate, shorten it by a tick,
+  the window 85 → 83): all red.
+
+**Trap candidates.**
+- A margin quoted without its arm: the same window counts different things under `DASH_ONLY_WINDOW` ON and OFF.
+- A "no stand tail" witness that has one: L4's stairs leg carries `holdWaitPriced`'s hold. Read the audit before naming a
+  control.
+- A radius that stops at the route misses the generated levels: the identity block's kind pairs were the only movers.
+### Seedling hammer-phase SPIN — the press kill of spinner@816,848
+
+⚖ User, 2026-10-30: queued as one of four hammer slices run in parallel (with APPROACH, CPWIT and DASH). L40C ranked
+this wall FIRST: the first wall on leg 860 (`level_40__r32c36 <- in_L39_144_0 ~> level_40__r23c29`, Boss Key 2), the
+only Boss Key 2 arrival leg that gets past `bobsoldier@880,832`. Switch `pressKillGuards.PRESS_ESCAPE_SHIELD_CLAIM`,
+**OFF** (`SEEDLING_PRESS_ESCAPE_SHIELD_CLAIM=1`, `withPressEscapeShieldClaim`). The report is
+`CC/docs/cloud-reports/seedling-hammer-spinner-press.md`.
+
+- **The wall is a phase.** Main's page captured leg 860 at seam 5102 (L40C: 5950), and there A5 at 10240 stops on the
+  combat ladder before any press kill. Re-stamped to 5950, the same request reproduces L40C's corner byte for byte:
+  `kill (spinner@816,848) by press`, every key set on the body or the 13 px line at (770.96,860.99), 19 t after the
+  landing at t2744. L40C's base code on main's capture gives main's answer: the seam moved it, not the code.
+- **The cause:** the press at t2743 was taken with NO escape claim. `pressEscape` asks
+  `levelRun.spinnerForecastWithPress`, which names `shieldBumpNow` as unmodelled whenever the shield is carried, so
+  after the shield hammer-phase A is inert and A3's fallback presses. Asked anyway, the escape kernel EXHAUSTS from that
+  landing (nothing survives 11 t). The refuge walk after it cannot be rescued: a space-time search from each refuge
+  tick t2749–t2752 exhausts too.
+- **Designs measured on 860** (5950, A5, 10240): certify the refuge walk (refuses earlier: "nowhere to be"); a certified
+  hold-out on the refuge walk (nothing to hold); shield-only certificates whose path keeps the shield off every body
+  (the wall stands); those certificates plus the exhausted negative claimed (**the kill completes**). Negatives alone
+  pass at 5950 but not at main's own 5102, where the certificates re-time `spinner@880,848`'s kill and the chooser
+  then hands ICEST: both halves ship.
+- **The change** (`pressEscapeOnce`; `pressKillGuards.SHIELD_ENVELOPE`, `shieldEnvelopeMeets`, `shieldOnlyUnmodelled`):
+  ON, with the shield bump the only unmodelled source, a certificate is adopted only where no state of its path puts
+  the shield's envelope (the union of `playerShieldRect`'s boxes) on a forecast body, rows `i − 1 … i + 1`; an
+  exhausted escape search is claimed; every other negative stays OFF's no-claim. OFF returns at the same line.
+  `PRESS_KILL_DONE_TRACE` (a sink, `null`) hands out a completed press kill's keys and equips.
+- **Effect ON:** 860 (5950, A5, 10240) kills `spinner@816,848` (t2626/2761/2817); the keys replayed on a fresh run with
+  their equips kill it with no hit and no death; the chain then meets the anytime deadline inside
+  `kill (iceturret@472,400)`. At main's seam 5102 (A5, 10240) it passes the spinner too (t2626/2759/2792). At the
+  shipped budget and without ICEST nothing passes: the walls come before the press kill. 861 never reaches the kill
+  (its movers are text). L40's 59 captured requests: defaults 2 movers (366/0 Totem 64,144 SOLVED 1757 → 1699 t, two
+  bomb hits → one; 382/0 Chest refusal text), A5 1 mover (382/0 Chest SOLVED 1468 → 1395 t, hitless). Route survey:
+  0 of 237 rows. r9 campaign `--check`: green.
+- **Gate** `hammerSpinnerPress.test.js` (11 rows: four stands beside the body on 860's staging, one per class of the
+  answer; the envelope; the no-shield and no-spinner identities; ships OFF) and `hammerSpinnerPress.slow.test.js` (OFF
+  the corner, ON the kill replayed). Mutants (the fix dropped, the envelope dropped, the rows mis-timed by one): all red.
+
+- A capture's verdict is a function of its seam: a wall measured at one page clock is a phase of the leg, not the leg.
+  Re-stamp the seam to reproduce, and measure at the capture's own seam before calling the fix done.
+- "No claim" is a choice with a cost: an executor that falls back to pressing whenever the forecast names an
+  unmodelled source has turned its certificate off for every room that source is in. Ask whether the source can fire
+  on the path before giving up the claim.
+### Seedling hammer-phase APPROACH — a hitless approach into an IceTurret's range
+
+⚖ User, queued 2026-10-30 (one of four hammer slices run in parallel; LWEIGH's hand-over, its report § 9, and L40C's, its
+§ 6 item 3). Switches `solverBot.TURRET_APPROACH` and `solverBot.FIFTH_ORDER`, both **OFF** (`SEEDLING_TURRET_APPROACH=1`
+/ `withTurretApproach`, `SEEDLING_FIFTH_ORDER=1` / `withFifthOrder`). The report is
+`CC/docs/cloud-reports/seedling-hammer-turret-approach.md`.
+
+- **The clock, measured** (the latch chain, CPAIR size 3 + `LATCH_WEIGH_FIRST`, `turretDamage` per tick): the stance walk
+  enters `iceturret@472,400`'s range at t822; volley 1 at t852; the walk's own swing lands on the turret at t879, so
+  `hitsTimer` holds `shootTimer` at 0; the player stops on the stance at t909; the i-frame runs out and the startshot
+  begins at t910; blast #2.2 lands at t917 on `execCorpseWeigh`'s snap tick. The arrival landed on the clock's zero.
+- **The design.** (a) a wait timed to the clock: a wait OUTSIDE the range moves nothing (`IceTurret.update`'s `else`
+  re-arms `shootTimer` every tick), so the wait must be spent inside it. (b) the approach tried on forks
+  (`killIceTurretOnWalk`'s shape). (c) another kill side. Measured: the push side's stance (488,445) has no hitless try (its
+  column is shut by `pushableblockfire@480,480`, so its corridor dog-legs into the snapped body's corner; its via routes
+  slide past the barrel under a volley). Chosen: all three together — on forks, every side of the snapped box, a wait at
+  the route's first waypoint. That waypoint (488,504) is in the range and COVERED by the fire block (a blast dies on a
+  `Solid`). Only waits 30 and 31 there bring the player to the west stance (467,424) between volleys. The side is free
+  because the corpse is where the turret died. A route with no corridor, or whose walk meets the body, is pruned after
+  its first try (without that, L40 legs 860/861 spent their `crusher-fork` deadline on corridor-less tries).
+- **The fifth order.** With LWEIGH's guard off (scratch), a bound of 5, "a fifth distinct order", and "do not re-count a
+  succeeded order" each solve the latch at 4138 (with the t917 hit). Every applied order has succeeded, so the last is no
+  bound at all; "distinct" is the narrowest, and it is the one shipped. With the approach ON the chain applies four orders
+  (the `hold(wandlock@480,560)` was the uncertified walk's), so the bound is not met there.
+- **The ctor box** (TURRETSNAP's hand-over): ON, `killForCorpse` and `killIceTurretInPlace` derive their stance off the
+  snapped box (`iceTurretKillBox`). The pocket boot at tick 0 (the turret not yet updated): off the run's rect the up
+  stance is (488,437), inside the live body (y 408..440); off the snap, (488,445). Once updated, the boxes agree.
+- **Effect ON.** Latch chain (CPAIR-3 + LWF + `TURRET_APPROACH`): **Boss Key 2 SOLVED 4142, hitless**, game-modelled on a
+  fresh run; + ICEST + OPP the same; + `orbitFreeAim` + `strategyBoundDistinct` SOLVED 4108, hitless (measurement only).
+  ICEST's pocket boot unchanged (4495). 60 captured L40 requests: no solve gained or lost in any arm; switches alone 0
+  movers; with CPAIR-3 + LWF 4 movers (860/0,1 and 861/0,1), refusal text only — the approach reaches its staging point
+  (488,579) and names that no corridor plans past the latched south door `wandlock@480,560` to any kill stance.
+- **Gate** `hammerTurretApproach.test.js` (ships OFF; the fifth-order rule on L40C's list; the ctor box; no turret in
+  range, and a turret in range with no corpse route, ON = OFF) and `hammerTurretApproach.slow.test.js` (the latch chain
+  OFF: the t917 refusal; ON: SOLVED 4142 and replayed; the pocket boot). Mutants (drop the timing; one cycle late, which
+  solves at 4188 — the clock is periodic, so the row catches it by the plan's length; re-count a succeeded order; drop the
+  snap): all red.
+
+**Trap candidates.**
+- A wait outside a turret's range is not a timing: the clock re-arms there. Spend the wait where the clock runs, and
+  under cover.
+- A search over waits per route repeats the route's geometry every time: prune a route when its failure is geometry (no
+  corridor, the body), or its tries spend the caller's deadline.
+
+---
+### Seedling hammer-phase CPWIT — a page channel for OFF switches; CHOOSER_PAIR size 3 witnessed
+
+⚖ User, queued 2026-10-30 (one of four parallel hammer slices). The report is
+`CC/docs/cloud-reports/seedling-hammer-chooser-witness.md`. **Prepares a flip; flips nothing.**
+
+- **The gap.** The solver's switches are read from `process.env.SEEDLING_*` when their module loads, and the page's solve
+  worker (`jsRuntimeSolveWorker.js`) has no `process`: OPP, CPAIR, ICEST and LWEIGH all shipped node-witnessed only. No
+  existing channel set a `solverBot.js` switch in the page (the five request stamps — `killLockBodies`,
+  `contactFidelity`, `axeDodgeAskPerPreview`, `dashOnlyWindow`, `dashShape` — each carry one module's own set, through
+  a flashPanel setting).
+- **The channel** (`solverEnvChannel.js`, `solverEnvShim.js`): a page URL `?seedlingSolverEnv=NAME=VALUE;…` → the solve
+  service's worker URL (canonical spec) → the worker's FIRST import installs `process.env` before any solver module is
+  evaluated. One table, `SOLVER_ENV_NAMES`: every `SEEDLING_*` name the worker's import closure reads (150; a row holds
+  the two equal). Unknown names refuse by name; every answer and plan carries `solverEnv`. No param: the worker URL is
+  `SOLVE_WORKER_URL` itself, nothing installed, nothing stamped. Weighed against a per-solve request stamp (needs a
+  setter per switch in `solverBot.js`) and a flashPanel setting (persisted, out of bounds). The divergence sweep takes it
+  as `--solver-env` / input `solver_env` (rows + plan stamped, `SOLVER_ENV:` read-back, a mismatched plan fails its leg,
+  mixed merges refused).
+- **The witness** (the sweep's page half, headless wasm `seedling_bot_ap_p4g`, `SEEDLING_CHOOSER_PAIR=1;
+  SEEDLING_CHOOSER_PAIR_SIZE=3`): legs 374 / 378 / 380 (`out_pit_5_21/22/23` ← L39) **done in the game**, 955 / 938 /
+  909 t, 0 room hits, no divergence, the game's end = the plan's (L43 (88,344/360/376)); OFF they refuse at the anytime
+  deadline. The 52 L40 keys: ON 42 done / 9 failed / 1 timeout, OFF 39 / 12 / 1, and the three pits are the only verdict
+  movers. 363 / 366 (Totem 64,144) trade solved/refused with the arrival clock (±20 t between runs): the same captured
+  request replayed in node gives ON = OFF. 382 / 399 (Chest) and 860 / 861 (BK2) move only their refusal (to the anytime
+  deadline or `bobsoldier@880,832`'s sword), as L40C measured in node. Node replay = the page's work units on 18/18.
+- **The flip packet** (`…-evidence/flip/cpair3-flip.patch`, NOT applied): ON at size 3 by default (`=0` opts out,
+  `_SIZE=2` pairs only); the G1 and SF witnesses pin `withChooserPair(false)` as they pin their other switches, so both
+  producer pins stay byte-identical (no re-record); the CPAIR rows ask the pair arm at size 2 explicitly. Measured on a
+  worktree with it applied: producer roster 97 run, 0 red; the bounded set 635/635. Re-recording instead
+  (`variant-rerecord.patch`) lengthens both witness tapes past their game samples (2195 → 2317 t, 1629 → 1796 t) and
+  reds 7 rows.
+
+---
+### Seedling hammer-phase GHOSTROPE — the PULL rung cuts a rope with the Ghost Sword
+
+⚖ User, queued 2026-10-31 (one of four hammer slices run in parallel). ⚖ The user (2026-10-30): *"ghost sword replaces
+the sword, so the solver shouldn't attempt to switch to regular sword when it has ghost sword."* Switch
+`ghostRopeCut.GHOST_ROPE_CUT`, **OFF** (`SEEDLING_GHOST_ROPE_CUT=1` / `withGhostRopeCut`). The report is
+`CC/docs/cloud-reports/seedling-hammer-ghost-rope.md`.
+
+- **The game.** `slash()` runs `if (hasSword)`; under `hasGhostSword` the rect is 24 x 48, the reach 24, the line waived,
+  and `genericHit` → `RopeStart.hit()` takes no `t`. Witnessed on p4g headless (`probe-seedling-ghost-rope.mjs`,
+  `fixtures/ghost-rope-witness/`, L16's `rope@32,16`): the ghost sword cuts from 15.1 and 23.1 px ({16,0} at t3 = the
+  model's pull t2 + 1), the plain sword does not from 23.1, nothing cuts from 27.1. Game = model at 0 px. The run already
+  modelled it (`GHOST_PRESS_ARMS.RopeStart`).
+- **The gap.** The PULL rung, its later-lane probe and the `rope` verb asked only a `sword` primary; `ropeCutWeapons`
+  skips the sword while `hasGhostSword` is up and had no ghost row. The lab's ENDGAME `ropegate` rooms (seeds 1-3, 10x10
+  `empty`) refused at the rung: *"the run's `primary` slot fires `ghostsword` and no slot holds a Sword, Fire or Spear"*.
+- **The fix (ON).** A `ghostsword` primary whose swing tests is the rung's and the verb's own swing, priced with the
+  ghost's press (`ROPE_SWING_PRESS.ghostsword`). Three things the ghost swing needs that the sword's did not, each
+  measured on a hand-built room with a `LightPole` beside the rope: the 48-wide rect reaches a pole the sword's does not
+  (a stance is kept off `GHOST_ROPE_STRAY_ARMS`: LightPole, bridge Tile, PushableBlockSpear); the press DASHES the player
+  ~5 px along the facing during its seven tests (the audit is swept by `DASH_DISPLACEMENT`, 9 px, + 4 px slack at
+  derivation); a stance on the diagonal flips `facingToward` under the aim tap (the facing is fixed at the first ask, and
+  the press waits for rest). A held ghost sword is the swordless cut's swing row (selected by `equip`).
+- **Effect ON.** The three ENDGAME rooms SOLVE (`pull` with the ghost sword, `collect`; 144 / 125 / 120 t), replayed in
+  the model with no hit. The solver's L16 `rope` plan (`ghostrope-l16-verb-plan`) plays on the game as planned. L16's
+  full crossing with the ghost pair now passes the lanes and stops at `lock@320,112` (the weigh, out of scope). Movers
+  elsewhere: none — producers 97/0 red ON and OFF, the identity block identical OFF and ON, and the route survey cannot
+  move (the ghost sword arrives at step 222; the last rope room is step 148).
+- **Gate** `hammerGhostRope.test.js` (13 rows). Mutants: the plain sword's row in the ghost's place (5 red), the ghost
+  priced with the sword's rect and reach (2 red), the arm dropped (5 red).
+
+**Trap candidates.**
+- A wider swing reaches more than its target: price the stance with the rect that swings, and over the whole swing (a
+  ghost press moves the player while it tests).
+- `facingToward` on the diagonal flips under a one-pixel aim tap; a press that re-derives its facing each tick can turn
+  onto something else.
+### Seedling hammer-phase AXIS — strikes on axis-aligned walks, aimed along the walk's axis
+
+⚖ User, queued 2026-10-31 (one of four parallel hammer slices; OPP's hand-over). The report is
+`CC/docs/cloud-reports/seedling-hammer-axis-strikes.md`. **A new switch, OFF; nothing flips.**
+
+- **The switch.** `pressKillCost.AXIS_STRIKE` (`SEEDLING_AXIS_STRIKE=1`, `withAxisStrike`, the page channel's
+  `SOLVER_ENV_NAMES`), beside `OPPORTUNISTIC_STRIKE`. ON, every site that handed `walkToUnder`'s axis-aligned walk
+  `strike: null` (the drive and each preview that certifies it) is handed `solverBot.axisStrikeFor`:
+  `strikePolicyFor(run, {axisAlong: true})`, the one policy wrapped by `axisAlongStrike`, which offers an aim tick only
+  the bodies whose facing lies on the walk's axis (`walkAxisOf`). The aim key is then the walk's own axis and the press
+  holds `primary` alone, so the other coordinate never moves. OFF nothing new is built.
+- **The census at `84404513`** (a load hook on `driveStepHeld`, every driven axis-aligned tick with a body in sword
+  reach): the 60 captured L40 requests (the 52 keys) drive 50,052 ticks and none is axis-aligned, and with
+  `CHOOSER_PAIR` at size 3, 47,668 and none. OPP's 262 missed ticks are gone at this head. The r9 campaign has 27
+  axis-aligned ticks, none with a body in reach. The route survey has 4,165; only L53 (step 79, RULESREF's puncher exit)
+  has a body in reach, `puncher@136,96`, on 40 ticks: 18 with the puncher off the axis, 22 along it.
+- **The design check.** (1) An aim along the walk's axis: built. (2) Pausing the walk to aim across the lane: from rest
+  the aim key moves the player 1.70 px off the lane, and no one-key return lands back on it; not built. (3) Leave it:
+  not needed, since (1) keeps the lane exact on every measured tick.
+- **ON.** L40: no axis-aligned tick, so nothing to strike. The survey: 201/237 SOLVED both ways, one mover, step 79,
+  whose axis walk presses along x at t134 and lands the puncher's second hit at t135; the step refuses at the same press
+  kill of the puncher (166 → 167 t in the text). The r9 campaign `--check`: green ON.
+- **Gate** `hammerAxisStrikes.test.js` (L6's `bob@112,48` on the y = 56 lane: OFF walks into it at t20; ON aims `right`
+  at t10, presses at t11, the hit lands at t12, a second strike aims `left` back along the axis; y = 56 and x on the
+  0.05 grid on every tick; the preview spends the same keys). Mutants: an off-axis offer, an at-rest offer of every body
+  and a dropped arm each red a row; a perpendicular key added to the press survives (`holdOneAxis` drops it while the
+  player moves).
+### Seedling hammer-phase SLASHRECT — a press with no facing refuses by name; `PRESS_NO_FACING` (OFF) does not plan it
+
+⚖ User, queued 2026-10-31 (one of four parallel hammer slices). The report is
+`CC/docs/cloud-reports/seedling-hammer-slashrect.md`.
+
+- **The abort.** The lab's caldera counterfactual (caldera's items and terrain WITHOUT its melt `floodWalks`, `empty`,
+  8 obstacles) aborted seed 7 on `PressError: slashRect: direction -1 is not 0..3` (step 5 try 4, `melt-patch(w=1,h=2)`
+  at (2,4)). It reproduces at base `8440451386`; the request is 6 KB (`fixtures/hammer-slashrect/seed7-request.json`).
+- **Why -1.** It is the GAME's facing: `Player.update` runs `slash()`, `super.update()`, `sprites()`, `hitUpdate()`;
+  on the tick the i-frames run out `hitUpdate` writes `direction = directionFace` (`Player.as:1424`), which is -1 when
+  no knockback parked one (lava's `hit(null, …)`). The press kill aimed `left` at t100 (the recovery tick) and its
+  escape forecast (`pressEscapeOnce`) asked the press at t101 with the previewed facing -1. The game would latch
+  `slashDirection = -1` and swing `getSlashRect`'s all-zero default rect: a whiff no model has.
+- **The fix** (`pressNoFacing.js`). Always: that rect throw, and only that throw (a `PressError` / `CombatVerbError`
+  at a non-facing), becomes `SolverRefusal` bound `PRESS_NO_FACING` (`pressEscapeOnce`, `deriveFight`'s press macro);
+  seed 7 then REFUSES the candidate and generates. `PRESS_NO_FACING` (OFF): the escape returns a claimed `no-facing`
+  negative before forecasting, the aim is not admitted, the live press tick re-aims, the fight macro is not offered;
+  seed 7's request then meets the kill's own refusal ("There is no step out"); the level is the same either way.
+- **Measured.** Identity block BEFORE = AFTER on every row (r9 campaign `be9c19c8`); census of 548 generated levels at
+  base: the family's only throw is caldera-cf seed 7. Switch ON: producers 97 run / 0 red, route survey 0 movers
+  (201/237 both ways), hammer `.slow` files 11/11, a base/OFF/ON digest census of 54 levels moves only caldera-cf 7
+  (ABORT → generated). `solveProgress.BOUND_KINDS` classes both new bounds `unmodelled`. Gate
+  `hammerSlashRect.test.js` (8 rows; 5 mutants each red).
+### Seedling hammer-phase SOUTHDOOR — the approach's latched south door
+
+⚖ User, queued 2026-10-31 (one of four parallel hammer slices; APPROACH's hand-over, its report § 9). Switch
+`solverBot.APPROACH_DOOR`, **OFF** (`SEEDLING_APPROACH_DOOR=1` / `withApproachDoor`; asked only inside `TURRET_APPROACH`'s
+approach). The report is `CC/docs/cloud-reports/seedling-hammer-south-door.md`.
+
+- **The wall, re-measured.** From the Boss Key 2 arrival legs (856/857 on this main; L40C's 860/861), CPAIR size 3 +
+  `LATCH_WEIGH_FIRST` + `TURRET_APPROACH`: the approach stages at (488,579), south of the latched `wandlock@480,560`, and
+  its 12 forks are all `no-plan` — `planWaypoints` has no ladder. Captured budget and 10240 alike.
+- **The design.** The door's order before the forks, staged in its discharge: when no side of the turret's box plans
+  from the staging point, `approachDoorFor` asks the stance hypothesis which door a side's route crosses (no tick spent),
+  and `approachDoorFirst` walks the live run to that door's cell with the loop's own `walkTo`; the ladder raises the
+  door's order (the latch's `hold` at `buttonroom@880,768`) and the walk ends in the open doorway (outside the range).
+  Giving each fork the ladder was not built: a fork has no `walkTo`, and the order is the same on every try.
+- **Measured.** The latch fixture re-booted south of the door (the pocket open, the latch not held): OFF the arrivals'
+  refusal; ON the hold is applied (the ladder kills `bob@736,752`, `spinner@816,848` and `bobsoldier@880,832` on its
+  way), the approach kills the turret hitless from the doorway, and the chain meets the 4-order bound; with
+  `FIFTH_ORDER` **SOLVED 4810, hitless on a fresh run**. From the arrival legs themselves the door's hold refuses:
+  `burnabletree@872,784` shuts the pocket, and the hold's prerequisites offer no burn (the next wall, named, not fixed).
+  SPIN's switch changes nothing there; 10240 only moves `/0` off the anytime deadline.
+- **Radius.** ON alone: 0 of 59 L40 requests move, producers 0 red. Behind L+TA: the 4 BK2 requests change refusal text,
+  nothing else. Latch staging 4142 and ICEST's pocket 4495 unchanged; identity block unchanged.
+### Seedling hammer-phase CPAIR FLIP — `CHOOSER_PAIR` ON at size 3
+
+⚖ The user approved the flip on 2026-10-31, after CPWIT's game witness. `CHOOSER_PAIR` now defaults ON with `size` 3
+(`SEEDLING_CHOOSER_PAIR=0` opts out; `SEEDLING_CHOOSER_PAIR_SIZE=2` asks pairs only). The change is CPWIT's prepared
+packet (`seedling-hammer-chooser-witness-evidence/flip/cpair3-flip.patch`), applied unchanged on main `8440451386`:
+`solverBot.js`'s defaults, and the two hammer witnesses (`hammer-g1-ghostkill`, `hammer-sf-strikefloor`) plus their four
+rows pin the switch OFF (or ask at size 2) beside the switches they already pin, so no tape is re-recorded. Evidence: the
+three L43 pits (`out_pit_5_21/22/23` from L39) play hitless to the exit in the game; on the 52 L40 keys they are the only
+verdict movers; the route survey, r9 campaign, latch chain and pocket boot are unchanged (L40C A1).
+
+
+### Seedling fidelity REFUSALS — the unowned survey refusals (`chestBodyPlacementProbe`, `inPitFallOut`, both OFF)
+
+Wave 36, base `b646d32d95`. Report: `CC/docs/cloud-reports/seedling-fidelity-refusals.md`.
+- **D1 `chestBodyPlacementProbe`:** `world.chests` rows have no rect, so `placementBlocker` probed the OEL corner. The chest body is
+  the cell itself (`Chest.as:27,30`). L25's chest only touches rock2. ON, step 35's refusal turns truthful: the chest opens only
+  from (6,7), a pocket entered from L28 ⇒ a **rules** row (handed over).
+- **D2 `inPitFallOut`:** a run whose start cell is a non-goal pit falls out idle (`checkFallingInPit`); L84 steps 174/202
+  REFUSED → SOLVED 100 t. The only survey movers.
+- **STOP:** the lavatrap (L77/L78/L108; `levelRun` does not step `LavaTrap` at all: tongue, ferry and wand kill are owed) and
+  the Owl verb (L112; the fight is modelled, no executor).
+
+
+
+### Seedling fidelity FORCEDHITXC — with `secondaryUse` ON, the forced-hit rung crosses by the game's hitless X+C (L73 leg 612)
+
+Planner `seedling-fidelity-planning-17`, wave 36. The report is `CC/docs/cloud-reports/seedling-fidelity-forcedhitxc.md`.
+
+**W0.** At main `b646d32d95`, leg 612 (`level_73__r0c4 <- in_L74_288_144 -> exit:out_teleporter_64_0`, 622 at C4's base):
+OFF solves by the 4-tick `forced-hit` plan (up, up, down+right, down+right; `lavarunner@72,24` at t2). ON, five one-tick
+X+C sets (`up`, `left`, `up+left`, `up+right`, `down+left`, each `+primary+secondary`) are hitless at depth 2, so 180
+prefixes stay open; depth 3 needs 6,480 forks against the 659 the budget has left, and the game's crossing is at t4 (past
+`depthMax` 3). The rung discarded a hitless prefix that had not left the room yet, by budget. Carried on, the first open
+prefix `[up+primary+secondary ·]` held on `·` (and on every hold of 24 of the 36) crosses at t4. The model's ON
+trajectory is the wasm XC fixture's at every sample, 0 px.
+
+**D1.** `forcedHit.continueHitless` (ON only): each open hitless prefix (the tree's frontier, or the witness's held set) is
+carried on by holding each alphabet member in order, until the room is left, a hit, a death, a refused tick, or
+`continuationTicks` 30, within `continuationForks` 36 of what the proof's budgets left. The first hitless crossing is the
+proof's `crossing`; the rung walks it (`forced-hit`, `candidate: 'hitless-continuation'`, `billed: []`). Leg 612 ON: SOLVED
+`[up+primary+secondary, ·, ·, ·]`, one extra fork. Game witness `secuse-l73-622-xc-stand` (p4g, ×2): that plan reaches L74
+at t4 with 0 hits.
+
+**D2.** The 11 leg-622 rows in `fidelityForcedHit`, `fidelityStagedHits`, `fidelityUnbilledGate` pin the OFF arm
+explicitly; ON siblings read the hitless crossing. Green under `SEEDLING_SECONDARY_USE=0` and `=1`.
+
+**D3, three fixes the flip battery found.** (1) The continuation spent the proof's whole leftover budget in a room that is
+never left: capped at 36 forks. (2) On L40 leg 403 it left by the ARRIVAL door, which also leads to L43, and the rung
+walked it: `crossingMatches` is now the drive's own `crossTo` test (the level, then the pit under the pre-move probe or the
+arrival point exactly), and the continuation searches on past another exit. (3) A walk with no `crossTo` (a `collect`)
+asks no continuation (`continuation: false`); the acceptance batch's post-shield seed 2 had moved its digest.
+
+**Battery ON (head `46ace862`).** Bounded 92 files: 4 reds, all the env stamping the live switch object off-default (the
+defaults table, `dashShape`/`dashOnlyWindow`'s "no field at the default"); a flip owes `contactFidelity.test.js`'s table.
+Identity block and the six `--check`s equal the base on every row. Producers 97 run, 0 red. Local full survey ON vs OFF:
+201/36 both; steps 118, 177, 219 change only the fork count in their refusal text (1 → 37).
+
+**Trap candidates.**
+- A hitless crossing's LEVEL is not its exit: the door you came in through leads back to the level you came from, which is
+  often the goal's level too. Match a crossing by the drive's `crossTo` test, never by `to_level` alone.
+- A search that "continues" an open frontier must be capped by its own width, not by the leftover of the search before
+  it: in a quiet room the leftover is the whole budget, which is what the witness-first rung exists to save.
+
+
+### Seedling fidelity CORPSEBUMP2 — a bumped corpse is read where it is pressed (`corpseBumpRestRead`, OFF)
+
+Wave 36, planner `seedling-fidelity-planning-17`; LWEIGH's § 9 hand-over. Key `CONTACT_FIDELITY.corpseBumpRestRead`,
+**OFF** (`SEEDLING_CORPSE_BUMP_REST_READ=0|1`). The report is `CC/docs/cloud-reports/seedling-fidelity-corpsebump2.md`.
+
+- **W0: the two reads are one rule.** `execCorpseWeigh`'s rest read and `runFire`'s positive control both take the
+  corpse's ENTITY tile, `floor(x/16)`. The corpse MOVED between them. On the latch chain (CPAIR-3 + `LATCH_WEIGH_FIRST` +
+  `orbitFreeAim` + `strategyBoundDistinct`; at this base it also needs `turretSnapPricing` OFF, which W35 added after
+  LWEIGH measured), bump 1 rests the corpse on (30,25) at y 408 (a true rest: the two-cycle 408 ↔ 407.5). The walk to
+  bump 2's stance is driven with Fire still selected; the walk's strike/dash policy (`strikePolicyFor` gates on the
+  inventory's sword, not the selected slot) presses `up+primary` on the walk's first tick (stack: `botDriverV2.drive`
+  from `walkToUnder`). That is a Fire press: the corpse glides on to (30,24) during the walk, and `runFire` refuses
+  *"ALREADY on (30,24)"*. The refusal has no `perTick` because `runFire` throws a `BotDriverV2Error`, which carries none.
+- **The game agrees** (p4g, headless, 0 px, 1400 ticks, hitless): `corpsebump2-walk-press`, the solver's own ticks with the
+  key ON, recorded by `probe-seedling-l40latch.mjs` (`fixtures/l40latch-witness/`). The corpse rests (30,26) → (30,25) →
+  (30,24) = `button@480,384`, and `wandlock@448,432` opens in the model at t1301.
+- **D1** (`execCorpseWeigh` only): the rest wait is factored (`waitRest`, the same rule and messages). ON, after each
+  stance walk a walk press younger than its bump window is stood out, and a corpse gliding (`turretsSettled`) or off the
+  rest cycle it was read on is waited to rest and re-read (at most `k` such walks): the bump the walk made is not made
+  again. An unmoved corpse costs no tick: the first cut (any walk Fire press ⇒ wait) cost hammer-2's solved arms 72–74
+  ticks. A `runFire` refusal carries `perTick` (an optional field on the error). The record gains `corpse.walkBumps`.
+- **Effect ON.** The hand-over arm: OFF refuses at bump 2 (BotDriverV2Error, no perTick); ON the lock opens and the chain
+  stops on the 4-strategy bound at `pushableblock@576,560` (t3564, hitless) — LWEIGH's item 3. hammer-2's table: every other
+  arm ON = OFF, the solved ones key for key (L+CP3+TA 4142, + `orbitFreeAim` 4108, both hitless). L40 survey steps
+  67/95/97/136/149: ON = OFF.
+- **Gate** `fidelityCorpseBump2.test.js` (ships OFF; the witness: checks, 0 px ON and OFF, the two Fire presses and the
+  lock) and `fidelityCorpseBump2.slow.test.js` (OFF's refusal; ON's chain and the fixture's tape; ON = OFF on the solved
+  L+CP3+TA arm).
+
+**Trap candidates.**
+- Two reads that disagree may both be right: look for what acts BETWEEN them before unifying them.
+- A walk driven with a non-blade item selected still presses X when a sword is in the inventory; an executor that holds
+  Fire across a walk owns what that press does.
+
+---
+
+
+### Seedling fidelity SHIELDBUMP — the spinner forecasts step the plain shield bump (`forecastShieldBump`, OFF)
+
+Wave 36, planner `seedling-fidelity-planning-17`, base `b646d32d95` (105 ON of 116), under ⚖ hammer-2's licence
+(2026-10-31: the forecasts are the only seam). Hammer SPIN handed it over: `levelRun.spinnerForecastWithPress` and
+`spinnerFightForecast` named `shieldBumpNow` unmodelled for any carried shield, so `pressEscape` made no claim after the
+shield. The report is `CC/docs/cloud-reports/seedling-fidelity-shieldbump.md` (evidence beside it).
+
+**W0 — what the bump needs, and who supplies it.** `shieldBumpNow` reads the player's live `v` (the gate), the box the
+previous frame rendered (`shieldRenderState`: `x`, `y`, `vx`, `direction`) and `slashing`; it runs after the bodies'
+update and above `slash()`'s tests. The forecasts are told the player only as POINTS, and only at ticks with a sword
+test due; `deriveApproach` even reads WHICH ticks were asked (its `windowEnd`), and the fight cursor shares a quiet
+cursor across paths. So a bump can be stepped only where a caller states the player, never on the paths the escape's
+search explores after the forecast is taken. Measured on SPIN's 860 witness (A5, 10240, seam 5950, SPIN ON): 6 of 37
+escape forecasts put the shield on a body on their supplied path (27 ticks); the kill paths themselves never shove a
+live spinner. At SPIN's `approach` stand the run's t0 shove is opened by a same-tick spinner CONTACT (the live `v`), which
+no forecast carries.
+
+**D1 — the key.** ON, with the plain shield, a forecast steps the bump on every row it is told the player's state: an
+optional `players` source, else the `positions` the tests ask (up to the last of them, never past a blocked line, so the
+asked ticks' maximum is OFF's), or a cursor `advance(state)`. The bump is reported modelled only when every row was so
+stepped; a zero-row probe, a bare point and the dark shield still name it, in the same words. Game witness (p4g):
+`l40button-l42-part0`'s three plain shoves of `spinner@192,160`; run = game at every sample t1304–1347; a forecast at
+t1310 / t1331 told the run's states = the game across the shoves ON (OFF leaves at t1319 / t1333).
+
+**D2 — the 2×2.** The key alone changes no claim (`pressEscape`'s probe still names the shield; `shieldOnlyUnmodelled`
+stays true; SPIN's switch is not inert). 860: the wall with SPIN OFF in both key arms; the kill of `spinner@816,848`
+hitless with SPIN ON in both (landings 2626/2761/2817). Under SPIN, the key moves the `exhausted` stand to an envelope
+no-claim and identity c4 (`62bc5f69` → `23ce5b2a`).
+
+**Trap candidates.**
+- A forecast's `positions` callback is not a pure input: `deriveApproach` reads the latest tick it was asked. Asking it
+  at more ticks changes the caller's answer, even if every value returned is the same.
+- A zero-row forecast is a question about the source list, not about rows. Treat "modelled" as needing positive
+  evidence (rows stepped), never vacuous truth, or the probe that gates a claim starts claiming.
+- A shield bump can fire on a tick the player stood still at the top: a same-tick contact writes the live `v` first.
+  A forecast told the top-of-tick state misses it by construction.
+
+
+
+### Seedling fidelity L100LATTICE — a walk to an 8 px stance plans on the 8 px lattice (`fineStanceWalk`, OFF)
+
+Planner `seedling-fidelity-planning-17`, wave 36. The report is `CC/docs/cloud-reports/seedling-fidelity-l100lattice.md`.
+
+**W0.** At base `b646d32d95`, survey step 216 (L100 → L101; step 219 at W35's base) refuses with the stall WATERFALL
+named. `fineSwingStance` finds the break stance (124,140) on the 8 px lattice, and the walk to it plans on the run's 16 px
+lattice. There `nearestGoalNode` aims at the pool node (104,136), and the string-pull's fallback keeps (124,140) as a last
+segment through `cliffside0@112,128`. Six producers name a stance from an 8 px answer: `fineSwingStance`, `fineWandStance`,
+`fineFrontierFlood`, and the bridge, pole-thrust and light-pole stances. Each of them walked at 16 px, reaching 8 px only when
+the 16 px plan THREW (FRONTIER3) or re-entered (STANCE_REENTRY). Fallback census over the full OFF survey (instrumented
+scratch copy): 364 substitutions, all 16 px. 355 are exit aims past the level edge, where the walk transitions first. Of the
+9 in-level substitutions, only L100's (124,140) keeps a last segment that fails `controllerPathClear`.
+
+**D1.** A stance answered on 8 px is marked in an identity set (`FINE_STANCES`; nothing is added to the object).
+`walkToUnder` plans the walk to a marked aim on `FINE_LATTICE` first. An aim off the 8 px node grid is walked axis-aligned,
+STANCE_REENTRY's shape, so it asks no dash. A throw falls back to the 16 px plan. Two reasons for this over "an unchecked
+last segment counts as no plan": the census, which would have needed an exit carve-out for 355 calls, and the cost, since
+only marked walks change. The axis rule is measured: without it, steps 172/200 (L12's wand stance (40,888), off-node)
+walked a free fine corridor whose whole-chain dash certificate (`spinnerDashWhole`) took ~60 s / ~105 s of the solve,
+against ~2 s.
+
+**D2.** ON, step 216 solves: 731 t, the rock broken from (124,140), L101. It takes one hit, `jellyfish@80,112` at t125 on
+the first corridor, which knocks the player into the pool. The Feather climb back stalls, and the re-plan
+(116,36)→(124,140) arrives. p4g witness `fixtures/l100lattice-witness/step216-on.json`: model = game at every sampled
+tick (728, 0 px), the game bills the hit at t125 and is in L101 at t731. The jellyfish press dwell is not met. With
+`unbilledDamageGate` ON the leg refuses as UNBILLED DAMAGE: the whole-dash certificate passed the corridor as clean and
+the drive was hit (for hammer).
+
+**Movers.** Local full survey ON vs OFF: 201 → 202 SOLVED. Step 216 REFUSED → SOLVED. Step 168 (L66 → L70)
+230 → 241 t: `fineFrontierFlood`'s keylock stance (76,84) walked on 8 px, game-witnessed (0 px, hitless). Flip owes
+re-records of `l100-sliver-rock` (185 → 267 t, ON plan game-witnessed 0 px, hitless, L101) and `rulesref-l66-door`
+(230 → 241 t, the keys of the step-168 witness). jsRuntimeTape's `NO_TAPE_CHAIN` (2 rows) moves with the new key (js).
+
+**Trap candidates.**
+- A stance found on a finer lattice is not reachable on the coarser one just because the coarser plan does not throw.
+  `nearestGoalNode` substitutes a node up to two cells away, and the string-pull's fallback keeps the target as an
+  unchecked last segment. The walk then "stalls" on a wall that no plan ever tested.
+- A free fine corridor can be ~50× costlier than an axis-aligned one. The whole-chain dash certificate re-previews every
+  tick of a long walk. A rule that moves walks onto the 8 px lattice must measure solve time, not only ticks.
+- `git checkout <sha> -- frontend` in a worktree whose submodules are symlinks replaces the links with empty directories.
+  Re-link before running anything there.
+
+### Seedling hammer-phase AXIS-L12HITS — the clear-tag keylock hold priced under `AXIS_STRIKE`
+
+⚖ User, queued 2026-11-02 (one of five parallel hammer slices), from the divergence sweep: with `AXIS_STRIKE` ON the
+8 L12 legs to `bosslock@416,240` / `@432,240` passed with 2 hits each (CI 41245586575 vs 41245582842; all four new
+switches, 41370177273 vs 41370172948). The report is `CC/docs/cloud-reports/seedling-hammer-axis-l12hits.md`. **No new
+switch; still OFF; OFF byte-identical.**
+
+- **What hits.** `puncher@416,256`'s punches, 29–40 ticks AFTER the stance walk ends, inside the keylock's 110-tick
+  hold; billed by the model at the game's own ticks (the sweep's `exact` rows, e.g. leg 105 t782/t822). No hit lands on
+  an aim or press tick. OFF the strike-free walk to the stance (424,264) is punched in transit, so the ladder's kill rung
+  clears the puncher first. ON, RULESREF's `punchGateTimed` asks the aligned corridor, now armed with the axis strikes;
+  they land 1–2 hits and keep the transit clean, so it is adopted with the puncher alive beside the stance.
+- **Why the certifier did not price it.** The clear-tag arm's stance walk (`execClearTag`, `walkTo(goal,
+  resolved.stance, …)`) never carried the keylock's hold as its tail; only the frontier arm does (`keylockStandWalk`,
+  L30KEYLOCK). The probe ran with `stand: null`.
+- **The fix.** `solverBot.axisClearTagStand(run, verb, resolved)`: ON, a keylock's stance walk on the clear-tag arm gets
+  `keylockStandWalk`'s tail; `{}` OFF, for any other verb, or with `KEYLOCK_WAIT_PRICED` off. ON its probe meets the punch
+  and the kill runs first: the 8 legs answer OFF's plan byte for byte, 0 hits (node replays; page sweep at the head 8/8,
+  roomHits 0).
+- **Designs weighed.** (1) offer only bodies the press kills: OFF's answer on the 8 legs, but loses AXIS's L6 lane kill
+  and survey step 79's strike. (3) withhold near a puncher in contact range: OFF's answer on the 8 legs, loses step 79's
+  strike, and plans around the game rather than modelling it. (2)-as-built: the strike's own ticks were already priced;
+  the unpriced ticks were the hold's.
+- **ON radius** (base ON vs fix ON): the 8 L12 legs (2 hits → 0, all to OFF's plan); L40's 58 captured requests (52
+  keys) 58/58 identical; the route survey 0 movers of 237; r9 campaign `--check` green; producers 97/0 red; identity
+  block ON = OFF.
+- **Gate** `hammerAxisStrikes.test.js` (+2 rows; fixture `fixtures/hammer-axis-l12/leg149-l12-request.json.gz`, cut to
+  L12, byte-identical to the uncut capture): ON = OFF with 0 hits, and the regression at t375/t415 with the tail
+  withheld. Mutants (remove the fix, drop the call, OFF too, every verb) each red a row.
+### Seedling hammer-phase POCKET-BURN — a burn opens BK2's latch pocket
+
+⚖ User, queued 2026-11-02 (one of five parallel hammer slices; SOUTHDOOR's hand-over, its report § 9). Switch
+`solverBot.STANCE_BURN`, **OFF** (`SEEDLING_STANCE_BURN=1` / `withStanceBurn`). The report is
+`CC/docs/cloud-reports/seedling-hammer-pocket-burn.md`.
+
+- **The wall, re-measured.** The Boss Key 2 arrival legs are 864/865 on this main. Under LWF + TA + APPROACH_DOOR +
+  FIFTH_ORDER (CPAIR-3 the default) `/1` refuses on `hold(wandlock@480,560)`'s stance `buttonroom@880,768` with
+  SOUTHDOOR's digests; the prerequisite list names three guard-(iii) wandlocks, `bosslock@480,352` and
+  `pushableblock@576,560` — no burn, though the run holds Fire. At the defaults the frontier already raises the burn
+  (through `wandlock@448,432`'s hypothesis) and dies on `bobsoldier@880,832`.
+- **The design.** `stancePrerequisite` (the one derivation `resolveHoldStrategy` asks with prerequisites) gains arm (c)
+  after the mechanism and geometry arms: a standing tree whose burn (`burnedTrees` in the bag) plans a corridor to a
+  candidate is the prerequisite, `via: 'burn'`; `prerequisiteOrder` resolves it with the frontier's own `burn`. Offered
+  only with Fire held (no Fire Wand) and `burn` through the strategy switch's gate. Putting trees in the stance
+  HYPOTHESIS instead (design 1) passed the hold inside the door's nested walk and then hit the strategy bound on a
+  repeat of `wandlock@448,432`; it was not built.
+- **Measured.** ON, both arrivals and the pocket-shut south re-boot raise the burn; the refusal moves past the pocket to
+  the burn walk's combat (`bobsoldier@880,832`; on 864 a death to `bob@736,752` inside the spinner press kill) — the
+  defaults' own wall there. ⚠ Not a solve: from a shut pocket the chain is SIX distinct orders (the burn + SOUTHDOOR's
+  five), `FIFTH_ORDER` admits five. The pocket-open re-boot stays SOLVED 4810 hitless.
+- **Radius.** ON alone: 0 of 58 L40 requests move; behind LWF+TA+SD+FO 2 move (864/1, 865/1), refusal text only.
+
+### Seedling hammer-phase BK2COMBAT — the chaser arm asks again from a cell it certified safe to wait in
+
+⚖ User, queued 2026-11-02 (one of three parallel hammer slices; POCKET-BURN's hand-over, its report § 9). Switch
+`solverBot.CHASER_STAGED_HUNT`, **OFF** (`SEEDLING_CHASER_STAGED_HUNT=1` / `withChaserStagedHunt`). The report is
+`CC/docs/cloud-reports/seedling-hammer-bk2combat.md`.
+
+- **The walls, re-measured.** Boss Key 2's arrivals are legs 864/865 on this main. The burn walk has TWO fights. (a) The
+  spinner press with a shaft bob alive: under POCKET-BURN's five switches `/1` dies to `bob@736,752` inside the press of
+  `spinner@816,848` (t780 / t798); at the defaults 865 dies the same way (`spinner@880,848`, t800). On the pocket-shut
+  re-boot `bob@736,800` lands one hit inside the press. (b) `bobsoldier@880,832` in its notch: the defaults' 864/1, and
+  every arm once (a) is passed. The pocket-open 4810 chain wins both because it meets the bodies in a different order:
+  the hold walk kills `bob@736,752` first, and asks for the BobSoldier with the player already in the corridor.
+- **What answers (a).** The existing OFF switch `OPPORTUNISTIC_STRIKE` (and `PRESS_KILL_CHASERS`) — measured, not
+  built here: OPP kills `bob@736,800` inside the press at t576, hitless on a fresh run.
+- **What answers (b), and the design.** The chaser arm prices one walk plus a dwell from where the player stands. From
+  the x 744 shaft the BobSoldier never comes to the cells west of it (*"still standing after the whole ceiling"*), and
+  the cells beside it meet its blade on arrival. A timed delay from the shaft (0–64 still ticks) prices nothing;
+  staging at (856,856) alone prices nothing; staging and THEN waiting prices (888,856) after 15 ticks. ON, the cells the
+  arm refused only because the body never came are staging cells (nearest the body first); the arm is asked again on a
+  fork after each still tick up to that cell's ceiling, the first tick that prices is driven, a cell that prices none
+  is rewound. Fidelity's `orbitFreeAim` (OFF) answers (b) too; it is fidelity's key and was only measured.
+- **Measured.** Pocket-shut re-boot, F + OPP + ON: staged at (856,856), wait 15, the BobSoldier dead at t883; the tree
+  burns (t957), the door opens (t1083), and the refusal is the ice turret's approach from the door — hitless and
+  death-free on a fresh run. Leg 864 (F + OPP + ON, budget 10240): past the combat, the door and the turret to the
+  order bound, *"applied 5 strategies for one goal [shove(pushableblockfire@576,576), weigh(wandlock@448,432),
+  burn(burnabletree@872,784), hold(wandlock@480,560), weigh(wandlock@800,400)]"*, 5216 spent ticks hitless. Leg 865:
+  past the combat (t2114), then the walk back to the door meets `spinner@880,848` while the chooser hands the kill rung
+  `bob@352,448`. At the captured budget both end on the anytime deadline. The pocket-open re-boot stays SOLVED 4810,
+  keys byte-identical, the staged hunt never asked.
+- **Radius.** ON alone: 1 of 58 L40 requests moves — 390/1 (`Level 040 - Chest` from the L39 arrival, the BobSoldier's
+  own chest) refusal → SOLVED 1279, hitless and game-modelled (staged at (856,856), wait 8); survey 0 of 237. Behind
+  F + OPP: 3 requests move (390/1, 864/1, 865/1), the BobSoldier's refusal → the anytime deadline.
+- **ON movers in fidelity's rows (a pin to sign).** With the switch ON the chaser arm answers before the orbit arm on two
+  fidelity workloads: L30's pit landing (224,80) (`fidelityL30KeyLock.test.js`'s both-OFF and WAIT-alone rows, and
+  `plan-seedling-l30keylock`'s BEFORE witness, the one red ON producer) refusal (2 hits) → SOLVED 318 hitless, staged at
+  (120,104); L40BK2B's corridor boot (`fidelityL40Bk2b.test.js`'s two orbit rows) the BobSoldier removed at t112
+  hitless (staged at (856,856), wait 17; the D1 orbit's t125). A flip pins those rows with `withChaserStagedHunt(false)`.
+  Survey behind F + OPP: 0 of 237.
+- **Gate** `hammerBk2Combat.test.js` (ships OFF; where it sits; OFF/ON answers of the arm) and
+  `hammerBk2Combat.slow.test.js` (shut OFF/ON with the fresh replay; 4810 unchanged). Mutants (drop the fix; no still
+  wait; stage on a danger-refused cell; one still tick short): all red.
+
+### Seedling hammer-phase ESCAPE-EXACT — `PRESS_ESCAPE_EXACT` (OFF): the press escape exact under a carried shield
+
+⚖ The user queued the slice on 2026-11-02 (one of five parallel hammer slices); report
+`CC/docs/cloud-reports/seedling-hammer-escape-exact.md`. Fidelity's SHIELDBUMP (`forecastShieldBump`, OFF, on fidelity's
+branch) made the press forecast step the plain shield bump on rows it is TOLD the player's state, and handed the escape
+three parts. They are built behind one switch, in `pressEscapeExact.js`:
+- **(i)** under a shield, with the key present and ON, `first` is told the previewed approach and train, and its own
+  coverage report must reach the last of them. The zero-row probe no longer decides.
+- **(ii)** past those rows the search prunes every state a bump would fire on. A certificate is then exact, and a
+  negative the prune shaped is no claim.
+- **(iii)** the approach check asks the aim tick's own row. A body stepping onto the player during the aim tick was
+  never asked.
+
+The key is read through `Object.hasOwn`, so main without the key is OFF's under a shield.
+- **Measured** (key ON in a scratch merge): SPIN's four stands. ON certifies two, each driven hitless, and claims the
+  other two at t0, where the run is in fact hit (SPIN claimed one of them "exhausted"). A 1,140-case room scan: 132
+  certificates (SPIN 85), and the one driven hit is a bobsoldier the spinner escape never models. c3 / c6 / c4 move; c3's
+  9 movers are all shield-carrying rows, ticks only. Four L39 survey steps solve shorter, hitless.
+- ⚠ **Leg 860 is not hitless ON.** At t541 the exact escape claims `no-landing` for `deriveStrike`'s candidates, the
+  claim it makes with no shield (no bump on those paths). The walk then refuses at t2119, `FROZEN_TICK_PRESS`. SPIN passes
+  860 only because it leaves every non-exhausted negative as no claim. So SPIN cannot be retired until presses are
+  scheduled around a freeze.
+- Gates `hammerEscapeExact.test.js` (12 rows; 4 skip by name without the key) and `.slow` (860, key-only). Mutants:
+  probe restored, path not told, contact dropped, prune dropped; each red.
+- **Trap candidates:** (1) a forecast "modelled" flag over rows nobody told is never true for a search, so read the
+  coverage of the told rows; (2) a looser no-claim upstream can hide a downstream defect (SPIN's blanket no-claim on 860);
+  (3) `CONTACT_FIDELITY_KEYS` is not on the solver's door (`solverView.js`).
+
+### Seedling hammer-phase STRIKE-SLOT — the strike policy reads the selected slot
+
+⚖ User, queued 2026-11-02 (one of five parallel hammer slices; fidelity CORPSEBUMP2's hand-over). The report is
+`CC/docs/cloud-reports/seedling-hammer-strike-slot.md`. **A new switch, OFF; nothing flips.**
+
+- **The switch.** `strikeSlot.STRIKE_SLOT` (`SEEDLING_STRIKE_SLOT=1`, `withStrikeSlot`, the page channel's
+  `SOLVER_ENV_NAMES`; a family file beside `strikePolicy.js`). OFF, `strikePolicyFor` gates on the INVENTORY's blade and
+  nothing new is read. ON, it gates on what the press does: `primaryWeapon` must be a blade (`pressIsBlade`: `ghostsword`,
+  or `sword` only while the Ghost Sword is not held). A non-blade selection gets no policy, a built policy re-reads the
+  slot on each `decide` (`slotIsBlade`) and stands down, and `planSwordDash` refuses by name.
+- **The census at `6d9f991739`** (a load hook wrapping every `strikePolicyFor` policy's `decide`): r9 campaign 26,582
+  presses and the route survey 446,481 (237 steps), all blades. L40's latch chain (`latch-boot`): one driven non-blade
+  press per arm (LWEIGH's and hammer-2's TA), a `planSwordDash` scheduled press on `execCorpseWeigh`'s walk to corpse
+  bump 2's stance with Fire selected: a Fire press whose 5th dispatch reaches the corpse. The 58 captured L40 requests
+  (the 52 keys, CPAIR size 3 default): 10 driven non-blade presses, all on leg 867 (L43, the Wand selected by the
+  arrival), each a scheduled "dash" that fires a WandShot, all in the dashed pass the anytime solver does not choose.
+- **The design check.** (1) No policy for a non-blade slot: built. (2) Pricing the item's own press: not built (no
+  measured press was wanted for its item's effect; a Fire or Wand press buys no displacement). (3) Re-selecting the
+  blade before the walk: an equip costs no tick, and a scratch hook in `execCorpseWeigh` saves 12 t on the TA arm
+  (4142 → 4130) and 25 t on LWEIGH's (3586 → 3561), hitless; not built here (an executor change in fidelity's corpse
+  weigh, or a drive/preview equip channel in `botDriverV2`, out of bounds): handed over.
+- **ON.** LWEIGH's arm no longer refuses *"ALREADY on (30,24)"*: it runs on hitless to the strategy bound at
+  `pushableblock@576,560` (3586 t). The TA arm loses only the walk's Fire press (t1117), 4142 t both ways. L40: 55/58
+  identical; 867:0, 867:1 and 880:0 move in work only (199 → 168, 66 → 52, 131 → 130), same plan. Survey and r9: no
+  mover. The producer roster: one committed tape moves, `apb-l32-fresh-fire-held` (`plan-seedling-encounters`, L32 with
+  the Fire held): its walks' three scheduled Fire presses (t840, t854, t934) are gone, 1056 t, the same burn (t880), level
+  30, hitless; a flip re-records it.
+- **Gate** `hammerStrikeSlot.test.js` (L6's `bob@112,48` with Fire selected: OFF the policy aims and presses at t11, 23,
+  35, 47, 59, each a Fire press whose five dispatches miss the bob; ON no policy, no `primary`, the same two contacts; a
+  built policy stands down when Fire is equipped; `planSwordDash` refuses by name; a blade walk is OFF's key for key; the
+  Ghost Sword selects `ghostsword` and a `sword` reading under it is refused). Mutants: the inventory gate, `sword`
+  accepted under the Ghost Sword, no per-tick re-read and an unguarded `planSwordDash` each red a row.
+
+### Seedling hammer-phase DASHCERT — the whole-dash certificate sees the swing's line of sight
+
+⚖ User, queued 2026-11-02 (one of five parallel hammer slices; fidelity L100LATTICE's hand-over to hammer). Switch
+`solverBot.DASH_CERT_SIGHT`, **OFF** (`SEEDLING_DASH_CERT_SIGHT=1` / `withDashCertSight`; asked only inside
+`spinnerDashWhole`). The report is `CC/docs/cloud-reports/seedling-hammer-dashcert.md`.
+
+- **The gap, measured** (fidelity's `fineStanceWalk` scratch-merged, survey step 216, L100 → L101). The certificate's
+  preview and the drive press the same keys until t81; at t81 the preview presses its scheduled dash and the drive yields
+  it (`certifyDash`: `jellyfish@80,16`'s i-frame expires mid-dash). The cause is 33 ticks earlier: the t48 press reaches
+  that jellyfish on t49 and t50 through `tile:Cliff`, which the run refuses on `slash()`'s line of sight (MASKS D2's
+  `pixelMaskSightLines`) and lands at t51; the preview's chaser arm asks no line and lands it at t50. The drive is then hit
+  by `jellyfish@80,112` at t125, in a room the preview never saw.
+- **The design.** The certificate's previews ask the run's own line (`run.collideLineSolid`, masks included, a Flyer
+  waived) before a swing lands. Billing chaser contact in the certificate was already there (`probeSamples`), and it bills
+  nothing because the preview's room has no contact. Refusing the whole chain when a preview swing is line-blocked does not
+  fix it: the window-by-window fallback is just as blind and plans the same hit (731 t, UNBILLED).
+- **Measured.** Step 216 ON: 327 t, hitless, L101, game-witnessed (p4g, 0 px over 327 ticks, Jellyfish worst |Δ| 0).
+  The route survey at the defaults is identical ON (237 rows, 201 solved); with `fineStanceWalk` ON, step 216 is the
+  only mover (731 t / 1 hit → 327 t / 0). The bounded set (34 files) is green both ways.
+- **The L12 cost** (hand-over (b)) is the press-blind `planSwordDash` scan, not the certificate: 43.5 of 44.7 s (step
+  172) and 87.2 of 88.8 s (step 200) under L100LATTICE's mutant M4. Handed on as a dash-search question.
+
+### Seedling hammer-phase CLEARTAG-STAND — the clear-tag arm's keylock hold, priced at the defaults
+
+⚖ User, queued 2026-11-02 (one of three parallel hammer slices; AXIS-L12HITS's residue). Switch
+`solverBot.CLEARTAG_STAND`, **OFF** (`SEEDLING_CLEARTAG_STAND=1` / `withClearTagStand`; asked only at the clear-tag
+arm's stance walk, `clearTagStandWalk`). The report is `CC/docs/cloud-reports/seedling-hammer-cleartag-stand.md`.
+
+- **The gap, measured at `31ce3077a1`, at the defaults.** The 6 L12 bosslock legs from L35 / L95 pass with 2 hits:
+  `puncher@416,256` punches the standing player in the keylock's 110-tick hold, 23–37 ticks after the clear-tag arm's
+  stance walk ends, billed by the model at the game's ticks (`exact: true`). That walk was certified in transit only
+  (`stand: null`). All 14 legs walk the same last corridor (344,184) → (376,264) → (424|440,264); the split is TIMING:
+  on the 8 from L0/L33/L36/L88 the transit probe meets a punch at x≈401, so the ladder's kill rung clears the puncher
+  first, and on the 6 the transit passes between punches.
+- **The design.** One helper, `clearTagKeylockStand` (`keylockStandWalk`'s tail for a `keylock` verb with
+  `KEYLOCK_WAIT_PRICED` on), used by `axisClearTagStand` behind `AXIS_STRIKE` (unchanged) and by the clear-tag site
+  ON. A separate hold probe after the walk (design 2) refuses 5 of the 6 legs (no rung is left once the walk is
+  driven); a kill before the hold (design 3) is what design 1's ladder already does.
+- **Measured ON** (node replays of the page's captured requests): the 2 L35 and 2 L95_624_80 legs go 2 hits → 0; the
+  8 others answer OFF's plan byte for byte; **the 2 L95_624_64 legs go from a 2-hit pass to a refusal** (the ladder
+  exhausts: the kill rung's chaser arm finds no dwell stance whose wait is clean; forced-hit is refused by
+  `coveredGoalRefusal`). The page sweep ON agrees leg for leg (12 pass, roomHits max 0; the 2 L95_624_64 legs fail).
+  L40's 58 captured requests, the survey (237 steps), r9 `--check` and L30KEYLOCK's `--check` do not move. Handed on:
+  the kill rung on the L95_624_64 legs.
+### Seedling hammer-phase AXISON — what AXIS_STRIKE ON still breaks: none of it is the axis strike
+
+⚖ User, queued 2026-11-02 (one of three parallel hammer slices: CLEARTAG-STAND, AXISON, BK2COMBAT). Switch
+`pressKillCost.AXIS_STRIKE`, still **OFF**; no code change. The report is `CC/docs/cloud-reports/seedling-hammer-axison.md`.
+
+- **The movers, reproduced.** CI sweep 41477361069 vs 41477345657 named L95 → L12 flag 4 pass → refused, flag 5 pass →
+  budget, and L105 0 → 2 hits as regressions. Two page runs per arm on the 14 mover legs (main `31ce3077`) reproduce the
+  L12 and L30 ones in kind both times; L105 takes no hit on either ON run, and L72's "gain" refuses ON both times.
+- **The split.** A scratch load hook runs ON with either half withheld. On all 10 captured requests the axis strikes alone
+  (the clear-tag stand withheld) answer OFF's plan byte for byte, and the clear-tag stand alone (`axisClearTagStand`,
+  AXIS-L12HITS) answers ON's. Every L12 / L30 regression AND gain is the stand's, so it is CLEARTAG-STAND's: on L95 flag 4
+  the priced hold meets `puncher@416,256`'s punch and every kill stance's WAIT is punched (t603–607). On these legs OFF
+  itself passes with 2 hits in the hold.
+- **L105 is a seam flake.** The page's OFF and ON requests differ only in the arrival seam (6187 / 6202). Over seams
+  6167–6227 OFF and ON answer identically (61 / 61) and build no axis policy. From seam 6224 both take `flyer@192,16`'s two
+  drops.
+- **Radius of the strikes at this head.** Route survey OFF vs ON: 201 / 36 both ways, 1 mover (step 79, refusal text 166 →
+  167 t, as AXIS measured). r9 `--check` ON green.
+- **Row.** `hammerAxisStrikes.test.js` row 7 pins the attribution on two cut page requests
+  (`fixtures/hammer-axison/`). On L95 flag 4, with the stand withheld (`KEYLOCK_WAIT_PRICED` off), the strikes build no
+  policy and answer OFF's 632 t plan. On L105 at seam 6224, ON = OFF, with the drops at t283 and t303.
+- **Flip-readiness.** The axis strikes are regression-free on every measured mover. The switch is not, because it also
+  carries the clear-tag stand. That half waits on CLEARTAG-STAND.
+### Seedling hammer-phase FLIP — `GHOST_ROPE_CUT` and `PRESS_NO_FACING` ON
+
+⚖ The user, 2026-11-02: *"Flip GHOST_ROPE_CUT, Flip SLASHRECT"*. Both switches ship ON from this commit (`=0` opts out).
+Their ON sweeps were noise only: GHOSTROPE's own (41237980520 vs 41237976973) and SLASHRECT's (41246425361 vs
+41246421171), and the stacked ON run on main 05dc442022 (41370177273). GHOSTROPE ON moves only a `ghostsword` primary
+meeting a rope (the lab's ENDGAME `ropegate` rooms REFUSED → SOLVED; the route holds the ghost sword only after its last
+rope room). PRESS_NO_FACING ON moves only a press planned on the game's one-tick `direction = -1` (caldera-cf seed 7 meets
+the kill's own refusal instead). The two "ships OFF" rows now read "ships ON"; every other row pins its arm by name.
+
+### Seedling fidelity FROZENPRESS — the walk's strike stands down on a refused input tick (`frozenPressForecast`, OFF)
+
+Planner `seedling-fidelity-planning-17`, wave 37 (⚖ the user's GO 2026-11-02, hammer-2's FROZEN-PRESS). The report is
+`CC/docs/cloud-reports/seedling-fidelity-frozenpress.md`.
+
+**W0.** At base `fa5c098bfb`, leg 860 (A5 arm, `forecastShieldBump` + `PRESS_ESCAPE_EXACT` ON, seam 5950, deadline 10240)
+refuses at work 5067 by `FROZEN_TICK_PRESS` (throw 3: an X edge while `frozenTimer > 0`, 12 after t2119's `freezeStep`; the
+contact was t2117, an `IceTurretBlast` of `iceturret@472,400`). The press is the OPPORTUNISTIC STRIKE's, not a hammer
+executor's: stack `levelRun.advance` ← `solverBot` advance ← `botDriverV2.drive` (`strike.decide`) ← nested `walkTo`. The
+freeze is fully determined at scheduling time: the run's `frozenTimer` and the blasts in flight. Census on the base, full
+survey (237 steps) at the defaults and with both 860 switches ON: one frozen-press row, step 126 (L64 Ghostspear), throw 2
+(a sword press whose thrust fires on a pickup ceremony's first frame), also `drive`'s strike. Sweep 12 (`40912321813`): 0 rows.
+
+**D1.** `levelRun.freezeForecastNow` (`run.progress('freezeForecast')`, a pure read): copies of the blasts in flight stepped
+one tick with `stepBlastsNow`'s own context against the tick-top box, then the timer's decrement → `{ refusedNext,
+timerNext, contact }`. `strikePolicy.decide` takes an optional `freeze`: on a refused tick, no aim and no press (an owed aim
+dropped, `owed` untouched). `strikeDecideOpts(run)` is what the six run-side decide sites ask (OFF: `{ slash }`). Game
+witness on p4g (L40 pocket, 0 px): presses on inputs 52 and 65 of a freeze are lost (= the press-free model); the press on
+66, the forecast's first free input, lands (turret hit at t68); the forecast = the game's refused inputs on all 120.
+A pickup-ceremony arm (one-tick travel bound) was prototyped and NOT kept: it moves step 126 to a walk stall at the
+Ghostspear (the press's coast was what carried the player onto it).
+
+**D2.** 860 A5, key × (K+X): OFF·OFF 3068 = ON·OFF 3068 (identical; 0 stand-downs). OFF·ON 5067 `FROZEN_TICK_PRESS`;
+ON·ON 5171, past t2119 (14 stand-downs, 1 owed press dropped), refused by name: *"the reordered corpse weigh took a hit at
+t2118 (blast) … LWEIGH: a volley-aware approach is the unbuilt arm"* — hammer's. Hammer switches at their defaults: all
+four arms refuse at `bobsoldier@880,832`'s burn stance (3094 / 3132), the key inert.
+
+**Trap candidates.** (1) A frozen-tick refusal reads like an executor's defect; the opportunistic strike is asked by
+every walk, so trace the stack before naming a verb. (2) A guard that withholds a press can unmask a walk defect the
+press's own coast hid (step 126).
+
+### Seedling hammer-phase FLIP — `DASH_CERT_SIGHT` ON (the joint flip with fidelity's `fineStanceWalk`)
+
+⚖ The user, 2026-11-02: *"Yes, flip both + re-record"* (the L100 joint flip; confirmed in the hammer planner's session).
+This is hammer's half: `DASH_CERT_SIGHT` reads `!== '0'` and ships ON; the "ships OFF" row reads "ships ON". Fidelity's
+branch `fidelity-flip/l100-joint` merges it with fidelity's `frozenPressForecast` flip. ⚖ The user then ruled (2026-11-03,
+in fidelity's session, and confirmed in the hammer planner's) *"Land 2, hold fineStanceWalk"*: `fineStanceWalk` stays OFF
+(with it ON, L105 `in_L104_0_16 -> teleporter_80_144` takes an unbilled hit at t243) and its two re-records are reverted, so
+`DASH_CERT_SIGHT` lands ON on its own: a line-of-sight correctness fix that moves nothing at today's defaults. Measured at DASHCERT's harvest: at main's defaults the certificate's line refuses 1,831 swings in
+4 solves and moves nothing on the route; with `fineStanceWalk` ON, step 216 / leg 914 goes 731 t with 1 unbilled hit →
+327 t, 0 hits, game-witnessed.
+
+
+### Seedling fidelity L105 — a preview steps the drifting BeamTower Solid (`previewBeamTowerDrift`, OFF)
+
+Planner `seedling-fidelity-planning-18`, wave 37b (⚖ the user's GO 2026-11-04: make L105 hitless so `fineStanceWalk` can
+flip). The report is `CC/docs/cloud-reports/seedling-fidelity-l105.md`.
+
+**W0.** The hit is not `fineStanceWalk`'s. At base `26ed405d3f` both captured requests of sweep leg `level_105 <-
+in_L104_0_16 -> exit:out_teleporter_80_144` answer the same, trace for trace, with the switch ON and OFF, over seam −8..+8.
+The hit window (seams 5684–5690 of the captured clocks: 1 beam hit, or 2 flyer hits) belongs to the default solver; p17's
+attribution runs were single sweep rows at other seams. The plan is BEAMLANE's (`beamLaneWalk`): the lane walk previewed
+clean for 413 ticks, the arm drove its keys open-loop, and the run was stopped by `beamtower@48,40`'s Solid at x 58.41 from
+t211 (the tower's drift, `beamTowerDrift` ON, raised it into the lane; the preview's stepper held the Solid where it stood at
+the preview's start). The beam hit at t243 knocked the player into `pit@48,0`; two more pit deaths followed, then the arrival
+door to L104, which `{forced: {transition}}` returned as the goal. The sweep scored it `done`; the game agrees (divs []).
+
+**D1.** (a) `levelRun.previewStepper`'s step takes an optional `previewTick`; under the key the towers' Solids are swapped for
+`beamTowerSolidForecast(k)` (`beamTower.beamTowerDriftedY`: `stepBeamTowerFrame`'s drift summed in its order from the live
+`y` and `Game.time`; a ceremony, an unknown `y` or no clock keeps the snapshot). `previewWalk` passes its own tick at all three
+step sites. (b) The PHASE arm drives a preview's keys only while the run is on the preview (else `{escalations}`: the walk
+re-plans; a row in the new optional result field `phaseDriveLeft`), and a lane crossing is returned only through the walk's
+own exit (`drive`'s identity), else refused by name. ON: every seam of both requests solves hitless into L106 (2 refusals
+also solve). Game witness (p4g, 0 px, 308 ticks, no hit, L106 at t307); the OFF control reproduces on the game (hit t243, L104).
+Mutant M1 (forecast removed, guard kept): every hit seam refuses by name at the tower instead of a fake solve.
+
+**Trap candidates.** (1) A switch named by a 3-of-4 sweep A/B is a hypothesis: replay the captured request with the switch
+both ways before working on it. (2) A preview built from a snapshot of a moving Solid is right only while the Solid does not
+move; open-loop drive of such a preview turns a forecast miss into deaths. (3) A transition returned as the goal must be the
+goal's own exit — check identity at every place that returns one.
+
+### Seedling fidelity CEREMONY126 — the Ghostspear's ceremony: a swallowed strike and the walk it unmasked (`ceremonyPressForecast`, `ceremonyWalkHandoff`, OFF)
+
+Planner `seedling-fidelity-planning-18`, wave 37b (⚖ the user's GO 2026-11-04). The report is
+`CC/docs/cloud-reports/seedling-fidelity-ceremony126.md`.
+
+**W0.** At base `26ed405d3f` the L64 Ghostspear row is route-survey step **125** (not 126): `FROZEN_TICK_PRESS` at t43 —
+the walk's opportunistic strike presses on the tick before the pickup's touch, and the touch tick is the ceremony's
+first `Game.freezeObjects` frame, where `slash()` still runs and `genericHit` returns (`Player.as:560-563`, `:1075-1078`;
+`Mobile.as:35-41`; `Pickup.as:78-95`): the thrust is lost. FROZENPRESS's prototype guard unmasked a "stall" at
+(72.958, 34.784) that is the ceremony itself (started t44 at that point): the collect stance (72,24) lies beyond the
+pickup's rect, and `drive` held movement keys at a frozen player for 400 ticks — the dialogue pages only on X releases.
+
+**D1** (`ceremonyPressForecast`): `freezeForecast.pickupGap` (ON only; a pure read through `pickupUnderfoot`'s own skips)
+and `strikePolicy.ceremonyGuard` — an aim (2 ticks of travel) or a press (1) whose thrust could land on a ceremony's first
+frame stands down. **D2** (`ceremonyWalkHandoff`): the collect goal's stance walk lets its own pickup's avoid volume
+through and ends once `inCeremony` is up (`drive`'s `endOnCeremony`, `walkTo`'s `ceremonyEnds`); `runCollect` pages it.
+Both ON: step 125 SOLVED 150 t, 0 hits, 0 re-plans; step 183 (L79 Darksuit, the same stall class) SOLVED 102 t. Game
+witnesses (p4g, 0 px, `probe-seedling-ceremony126.mjs`): the solved tape, and a plain press into the first frozen frame
+= the press-free model. Local survey: OFF = base on all 236 rows; ON 204/32 (D1's conservative bound moves 141 −8,
+221 +27, 236 +1 ticks, 0 hits) and hammer's `solveProgress` L40 kill-rung pins (679 → 675 t, listed for hammer-3).
+
+**Trap candidates.** (1) A "walk stall" whose velocity is non-zero and whose box overlaps a pickup is a ceremony freeze,
+not geometry — check `inCeremony` first. (2) A live `botStatus` poll can read a tick while that tick's dead frames are
+still running (the first live tick after a ceremony read the frozen position); compare against the bot's own per-tick
+observations (`botDrain`).
+
+### Seedling fidelity R5RETIRE — `probe-seedling-r5-press-axes` retired; its pair folded into `probe-seedling-r5-spinner`
+
+Planner `seedling-fidelity-planning-18`, wave 37 (⚖ the user 2026-11-02: *"Retire it in W37"*; GO 2026-11-04). The report is
+`CC/docs/cloud-reports/seedling-fidelity-r5retire.md`.
+
+**Why.** The probe's model drive has failed since the spinner wedge was modelled: `synthesizeLegs` refuses press 5's declared
+move (*"the declared blocks ended at [pushableblockfire@208,80->12,5] rather than [...->12,6]"*), which is what the GAME's
+undelayed arms did. It could re-emit none of its tapes, and it had no `--check`, so nothing noticed.
+
+**Where its checks went.** `probe-seedling-r5-spinner --check` now covers THREE committed tapes byte for byte: `r5-press-glide`
+and `r5-press-repeat` (as before) and `r5-press-delay-control` (new: the root minus both `primary` spans, emitted in the v5
+re-pin's one-line `pins` spelling, which is the only difference from `serializeTape`'s — 8 bytes). `r5-press-delay` is a ROOT
+(a byte-exact game recording whose author is gone): held canonical, and every reconstruction inverts back to it. Also folded:
+the two-sided walk-proof on the model, re-aimed at the committed pair (the press arm enters (13,5) and (12,5); the control
+neither), and the `PRESS_AXES` blocker deduction (the stuck box puts the blocker in (12,5)). Not folded, because they are
+dead: the drive itself, "exactly two presses" OF THE DRIVE, and "the glide arm's model rests at y≈93" (the model now wedges
+the block at y 83.83, the game's number). No tape byte moved.
+
+**Trap candidate.** A `probe-*` producer is not in `ci-producer-checks`' roster (its globs are `plan-seedling-*.mjs` and
+`regenerate-*-tapes.mjs`): the retired probe's drive was dead and no gate saw it, and `probe-seedling-r5-spinner --check` —
+where its pair now lives — runs on no CI job either. Run it by hand; enrolling it is a planner call (it is a CI change).
+
+### Seedling hammer-phase STAGED-HUNT-CHEAP — the staged hunt's per-still-tick ask, made cheap and exact (`STAGED_HUNT_SCAN_MEMO`, OFF)
+
+⚖ The user queued it on 2026-11-05 (L40-CENSUS's step 2, wall A3). Planner `seedling-hammer-phase-planning-3`; the report
+is `CC/docs/cloud-reports/seedling-hammer-staged-hunt-cheap.md`.
+
+**What was slow.** `CHASER_STAGED_HUNT` asks `deriveKillByChaser` again on a fork after every still tick at a staging
+cell. Measured on L40's Chest leg 394/1: one ask is 177 work units, and ~160 of them are the leash scan's per-cell
+reachability lookups: the player's box and then the target's box (`KILL_STANCE_TARGET_RESCAN`), one `fineDeadlineReached`
+per cell, against two `plansReach` floods. The forecast's 8 candidates and the guard approach's 8 are the rest. The
+floods read the world, `solverPlanOpts`, the teleporter grant, the player's state and the aim; while the player stands
+still, none of these moves (the BobSoldier jitters < 1 px a tick, which only changes leash membership: arithmetic).
+
+**The switch.** `stagedHuntScanMemo.STAGED_HUNT_SCAN_MEMO` (OFF; `SEEDLING_STAGED_HUNT_SCAN_MEMO=1`), asked only inside
+`stagedChaserHunt`. It keeps one memo per call, holding the floods, the aim's answer and each cell's answer, under a key
+made of the run's `world` by identity and `canonicalDigestText` of the rest. A function in the key means no memo. A cell
+it has answered costs no unit, and everything else is computed as before. So the answers are exact: every request
+measured answers its base arm's digest.
+
+**The numbers** (uncapped node replays; page budget 640 → 2560): 394 OPP+CSH 2384 → **790**, CSH alone 1863 → **582**;
+411 OPP+CSH 2630 → **716**; 869/870 one-visit refusals ~7.8k → ~2.9k (same refusal); L12's 14 under CLEARTAG_STAND+CSH
+unchanged (no repeated ask). Wall time barely moves (the removed units were lookups), so the page's 90 s leg budget is not
+helped by this switch.
+
+**Flip proposal (not a flip):** `OPPORTUNISTIC_STRIKE` + `CHASER_STAGED_HUNT` + `STAGED_HUNT_SCAN_MEMO` together (+
+`CLEARTAG_STAND` for L12's 14). They carry CSH's pins (BK2COMBAT §7), and the memo adds none of its own.
+
+### Seedling hammer-phase CLEARTAG-CHAIN — the clear-tag hold runs its stance prerequisite (`CLEARTAG_CHAIN`, OFF)
+
+⚖ User, queued 2026-11-05 (the L40 census's step 3; planner `seedling-hammer-phase-planning-3`). Switch
+`solverBot.CLEARTAG_CHAIN`, **OFF**. The report is `CC/docs/cloud-reports/seedling-hammer-cleartag-chain.md`.
+
+- **Wall B, reproduced.** L40's flag 12 legs 871/872 (`hold(wandlock@480,560)`, its stance `buttonroom@880,768`
+  behind `burnabletree@872,784`): with `STANCE_BURN` the hold's derivation names the burn, and `execClearTag`'s solid arm
+  refused *"a clear-tag order does not chain openers"*. Only the frontier consumed a prerequisite.
+- **The arm.** ON, `clearTagPrerequisite` runs the order `prerequisiteOrder` builds (unchanged: its depth bound, its
+  strategy row and registration check, its aim and exemptions) and applies it as the frontier applies one: the goal's
+  strategy bound, a trace row, the shut-before snapshot, the stance walk, `callableExecutor(frontierExecutor(…))`, the
+  exemptions carried. Then it re-derives the hold. A separate switch from `STANCE_BURN` (it consumes any named
+  prerequisite); L40 needs both.
+- **Measured** (the page's captured requests at `97739720dd`, node, uncapped; ⚖ 30(c) fresh replays). OFF is
+  byte-identical to main on every arm. CC + SB moves both legs past B to the burn walk's SE fight (A1/A2). CC + SB + OPP +
+  CSH + PEE + FSB (= CC + ALL, plan for plan) SOLVES both hitless from a tree-unburnt save: 871 1122 t / 2774 units, 872
+  2389 t / 3469. Without PEE or FSB, 872 takes one hit. The census's wall C does not stand at this head.
+- **Budget.** Both are over the page's 2560 retry. The staged hunt is ≈ 85% of each bill (2360 / 2912 units), and the
+  rest is ~414 / ~557, inside 640. That cut is STAGED-HUNT-CHEAP's.
+- **Rows.** `hammerClearTagChain.test.js` (default tier: one dashless pass each, OFF wall B, ON → A1, ON without SB = OFF,
+  `burn` disabled = OFF) and `hammerClearTagChain.train.test.js` (the two solves). Fixtures `fixtures/hammer-cleartag-chain/`
+  (records cut to L40, 10 KB).
+- **Found on the way.** With L40 tag 12 staged, the flag-12 clear-tag goal does not finish `already-clear`: the door is
+  latched open, the hold runs, and the arm refuses `not-written` because it reads `earnedClears`, not the staged
+  persistence. This bears on the planner's door-carry staging question.
+
+### Seedling hammer-phase PIT-WEST — the L39 pit arrivals' bob cluster: a cut of any size, and DETOUR's no-answer bound
+
+⚖ User, queued 2026-11-05 (the L40 census's step 6, wall G; one of four parallel hammer slices). Two switches, both
+**OFF**: `solverBot.CHOOSER_CUT` (`SEEDLING_CHOOSER_CUT=1` / `withChooserCut`) and `solverBot.DETOUR_VIA_BOUND`
+(`SEEDLING_DETOUR_VIA_BOUND=1` / `withDetourViaBound`). The report is `CC/docs/cloud-reports/seedling-hammer-pit-west.md`.
+
+- **The wall, mapped.** L40's route from the L39 arrival to the west pits is a one-tile maze with four live chasers
+  standing in it at spawn: `puncher@128,624`, `bob@192,480`, one of `bob@208,448`/`bob@224,496`, one of
+  `bob@352,448`/`bob@352,416`. The smallest set whose removal admits a corridor has size 4, so the chooser, C1 and CPAIR
+  (size 3) answer empty and BAIT and KILL get no target. The bodies never move out of aggro range (600 idle ticks): no
+  timing window.
+- **The cut.** Where the list is still empty after CPAIR, the climb asks an irreducible cut of live chasers that holds
+  the hit's body (all removed must admit; put back the furthest first while the corridor survives), the hit's body
+  first. It defers to NARROW: where NARROW is asked and its own probe is clean, no cut is asked (the probe made once,
+  reused). Without the deferral, 13 already-solving pit legs were re-planned through a kill.
+- **Measured.** Legs 387/388 (→ `out_pit_13_21`/`_14_21`): OFF the page's deadline; ON SOLVED hitless inside the page's
+  640 units (1034 / 1156 ticks; the chaser arm kills `bob@192,480`, the walk's strikes the rest), replayed on a fresh
+  run and played on the game page (0 room hits, 0 divergences). The 70 captured L40 requests: only those four asks move.
+- **The bound.** DETOUR plans one via leg per lattice cell and previews only while fewer than 500 are planned, so a room
+  of ≥ 500 cells (L40: 3479) spends ~3,480 units a pass and previews nothing. ON, that case returns the same answer
+  before a leg is planned. Only 387/388 move (deadline → the named EXHAUSTED refusal at 96 units); 871 with the tree
+  banked drops 7236 → 278 units.
+- **Rows**: `hammerPitWest.test.js`, `hammerPitWest.train.test.js` (`fixtures/hammer-pit-west/`). The G1/SF L40
+  witnesses pin `CHOOSER_CUT` OFF beside their `CHOOSER_PAIR` pin.
+
+### Seedling hammer-phase KEYLOCK-TURRET — flag 8's key line inside the ice turret's range: the turret dies first (`KEYLOCK_TURRET`, OFF)
+
+Planner `seedling-hammer-phase-planning-3` (⚖ the user queued it 2026-11-05, the L40 census's step 5, wall F; ⚖ *"Carry
+the door for now, solve in visit after that works"*). The report is `CC/docs/cloud-reports/seedling-hammer-keylock-turret.md`.
+
+**The wall.** Legs 395/412 (L40 flag 8, `bosslock@480,352`) refuse *"no REACHABLE stance … 0 cell(s)"*, at the defaults and
+with L40 tag 12 staged. Tag 12 is the button room's flag; the south door `wandlock@480,560` (persistence tag 11) fades open
+~t100 after a build that holds it cleared. Every key-line cell is inside `iceturret@472,400`'s disc, and the disc is the
+game's interaction, not a planner margin: on the key line with the turret alive a blast lands at t54 of the stand, before
+the lock opens at t83; with no turret the same stand is hitless (a generated room, the model). Braved instead, L40's walk
+meets the live body, which fills the column to the pocket.
+
+**The switch.** ON, `deriveKeylockStance`'s 0-cell refusal path asks `keylockTurretStance` (the turret discs exempt, the
+stance derived again); a live turret is the resolution's `turretFirst`, killed in `execKeylock` by APPROACH's fork search
+(`approachKillForCorpse`, under `requireVerb('kill', …)`), then the stance walk and the hold. ICEST's `killIceTurretOnWalk`
+was measured and rejected (its waits are spent outside the range, where the turret's clock re-arms: 490 forks, all hit).
+
+**Measured.** Tag 12 staged: 412 SOLVED 748 t (323 work units), 395 SOLVED 718 t (2534), hitless on a fresh run; both
+`done` in the game (p4g, `--solver-env=SEEDLING_KEYLOCK_TURRET=1`, `--stage-flags`), 0 room hits, no divergence. Door shut:
+the kill refuses by name at APPROACH's staging point (488,579), 12 `no-plan` forks. OFF byte-identical. In the atlas, L40's
+`bosslock@480,352` is the only keylock with a key line inside a turret's disc.
+
+### Seedling fidelity CEREMONYEXACT — `ceremonyPressForecast` made exact: one tick, stepped (still OFF)
+
+Planner `seedling-fidelity-planning-18`, wave 37c (⚖ the user's GO 2026-11-05: *"Flip 3, hold ceremonyPressForecast"*,
+then this follow-up). The report is `CC/docs/cloud-reports/seedling-fidelity-ceremonyexact.md`.
+
+**W0.** At base `028da05be1`, a census arm that followed CEREMONY126's bound while asking a stepped forecast at every
+refusal: L40 legs 368 / 371 and the L40 kill rung stood down 19 / 18 / 84 times, and **none** of them was a press the game
+would lose — the next tick's box (an aim: both ticks, every facing) never touched a pickup. The first stand-down that
+changed keys was a planned DASH press 4.13 / 4.20 px from the part (t1586 / t1654), which the committed p4g witnesses
+`wandhold-l4{1,2}-*-paced` played at 0 px; on the rung, the t491 aim. The survey's −8 / +5 / +27 / +1 movers (141, 183,
+221, 236) were bound-only too.
+
+**D1.** `levelRun.ceremonyStepNow(heldSeq)` (a pure read; carried non-enumerable on `freezeForecast` as `ceremonyStep`)
+steps the held sets the policy is about to send with the run's own stepper (`previewStepperNow`, `previewStepper`'s body
+as a const), a press's dash impulse priced by `slashPressForecast`, and names the tick a ceremony would start on.
+`ceremonyGuard(state, freeze, aheadTicks, { held })` refuses only when it is the thrust's tick; 3-argument callers keep the
+bound. Key ON: legs 368/371, the L100FIX row and the kill rung = the OFF plans key for key; full survey moves only step
+125 (REFUSED → SOLVED 150 t). Game witness `ceremonyexact-kept` (p4g, 0 px): the press one input before the lost one.
+
+**D2.** Flip-ready with no pin moves: bounded fast set ON 109/111 (the two default-value rows a flip re-pins), identity
+block + six producer `--check`s = OFF, `ci-producer-checks` 97 run / 0 red.
+
+**Trap candidate.** `seedlingSolverSurface.returnedObjectOf` reads `createLevelRun`'s literal `return { … }`: naming the
+run object (`return (api = { … })`) throws "expected ONE top-level object return, found 0". Give a closure the run's own
+method by moving its body to a const, not by naming the object.
+
+### Seedling fidelity KNOCKBACK376 — a broken BreakableRock's cell opens on the game's tick (`rockGoneFencepost`, OFF)
+
+Planner `seedling-fidelity-planning-18`, wave 37c (⚖ the user 2026-11-05: *"Launch it now"*). The report is
+`CC/docs/cloud-reports/seedling-fidelity-knockback376.md`.
+
+**W0.** Sweep leg 376 (`level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144`) at a failing seam
+ships the full pass's 1565 t plan with ONE planned hit — a `bombpusher@112,128` Bomb's Explosion at t1247/1248
+(`Explosion.as:60`, force 4), not the spinner the census row names. The plan dashes on t1248 and, in i-frames, rides the
+knockback up the east face of `breakablerock@176,128`; the dash's first test breaks the three rocks. The leg's own play,
+captured on p4g (1259 ticks): game = model on x, y, vx, vy, hits, hits_timer through t1255 — **the knockback is exact**
+(`Mobile.friction`/`moveX` never zero a blocked `v`, and the model keeps it too). At t1256 the model's player passes
+through `@176,128`'s cell on the stored `vx`; the game's is still pinned until t1258. The rock's cell opened two ticks
+early.
+
+**D1** (`rockGoneFencepost`): the game first lets the move into a broken rock's cell on observation `goneAt + 2`.
+`goneAt` (`fired + HIT_TO_GONE_TICKS`) is right as `endAnim`'s update — CLEARTAG's cut witnesses pin the persistence write
+there on the game — but the solid outlives it by two fenceposts on the query side: `brokenRockIds(…, ticksCompleted + 1)`
+(the bridges' convention) frees the cell one update BEFORE `endAnim` (SLOTS D4a fixed the same off-by-one for the tree),
+and `endAnim`'s `FP.world.remove` only lands at its update's end (`World.as:118-124`, `Engine.as:69-78`). ON,
+`brokenRockIds` lags the solid by `ROCK_GONE_FENCEPOST_TICKS` (2); `goneAt`, the write and `rocksBroken` are unchanged.
+Game witnesses (p4g, 0 px, `fixtures/rockgone-witness/`, `probe-seedling-rock-gone.mjs`): a plain swing pinned on the
+rock (the game's `Bot.slashTests` shows the first test landing on observation 12 = the model's `hitTick` + 1; `goneAt` 18;
+the cell opens on 20; OFF 18), a dash (18; OFF 16), and the leg's play (ON = the game on all 1259 ticks; OFF first
+differs t1256, player.x). ⚠ A first cut shifted `goneAt` itself by 2 and reddened every CLEARTAG cut witness: the write and
+the solid are two clocks. **D2** (key ON): leg 376's failing seams solve a 1622 t plan (the same planned bomb hit), and on
+the page (seams 5312/5314/5315) the game tracks it and the leg is DONE. `fidelityArrival`'s two L0 rows that pinned the
+model "frees it 2 ticks early (residue)" on game witnesses are the same fact, measured in R-arrival and left as residue.
+
+**Trap candidates.** (1) A divergence right after a planned hit is not automatically a knockback defect: read the player
+rows first — here they agreed to the bit, and the wall that moved was a rock's despawn. (2) A census row's "hit from X" can
+be the re-plan's refusal source, not the planned hit's: read `playerHits[].source`. (3) Every rock leg waited
+`WAIT_AFTER_PRESS_TICKS` (20) after its press, so no witness ever walked into the cell on the fencepost; a knocked-back
+player is the first thing that did (the burnable tree's SLOTS D4a lesson, one class over).
+
+### Seedling fidelity R5PROTO — `probe-seedling-r5-spinner` speaks `seedling-probe.yml`'s protocol
+
+Wave 37c, planner `seedling-fidelity-planning-18`. Report: `CC/docs/cloud-reports/seedling-fidelity-r5proto.md`.
+
+**The red.** Run `42081119356` (js-land/train-2026-11-05-37, at 2342e25604) ran the probe to `16/16 claims PASS`, rc 0, wall
+0 s — and the job went red on BOTH of the wrapper's rules: *"printed no 'CHANNEL: headless logic-only' line"* and *"printed no
+PASS: row (0 SKIP)"*; the summary read `RED rc=1 (no verdict line) — NO PASS ROWS`. The probe printed `✓ name` rows and, on a
+fail, THREW (a stack trace, no verdict line).
+
+**The change (output only).** First line `CHANNEL: headless logic-only (no wasm: a node measurement of the L39 spinner model
+and the r5 press tapes)` — true by construction (the probe boots no page, GPU or wasm), and the spelling of the two node-only
+precedents (`probe-seedling-derived-rules`, `-whole-game-certify`); `PASS: <claim>` / `FAIL: <claim>` per claim (16); then
+`ALL CHECKS PASSED` / `N CHECK(S) FAILED` and `process.exitCode = 1` on a fail; a run that made NO claim prints
+`FAIL: no claim was made …` and `1 CHECK(S) FAILED`. The job's `--host` is ignored (it always was). No measurement, tape or
+emitted byte moved: `--check` `same` ×3 (`r5-press-delay-control` 2553 B, md5 `768269d90d4beab64049eb10e732986e`, before =
+after; `--write` rewrote the three tapes with no `git` diff). Mutants: a forced fail → `1 CHECK(S) FAILED` rc 1; zero claims
+→ rc 1 and the wrapper's PASS floor; the pre-R5PROTO file → the same two wrapper errors as `42081119356`.
+
+**Trap candidate.** The probe wrapper's contract is in the WORKFLOW, not in a shared helper: a node-only probe that ran green
+for months by hand reds on its first dispatch. `grep -a '^CHANNEL:\|^PASS:\|CHECK(S) FAILED' <probe>` before naming one in a
+dispatch.
+
+### Seedling hammer-phase CHEST-INCIDENTAL — `CHEST_LEG_DELTA` (OFF): the chest leg's exact set is the leg's delta
+
+⚖ User, queued 2026-11-03 (a lone slice; the lab routed its named gap from `seedling-gen-chest-loot-goal` to hammer).
+Module `chestLegDelta.js`, switch `CHEST_LEG_DELTA`, **OFF** (`SEEDLING_CHEST_LEG_DELTA=1` / `withChestLegDelta`; asked
+only at `botDriverV2.runChest`'s effect check). The report is `CC/docs/cloud-reports/seedling-hammer-chest-incidental.md`.
+
+- **The gap, measured** (start `491f3286d9`, the lab's `54abcfcaee` merged in a throwaway worktree). B1 + B3 drop the loot
+  chest in 11/12 rooms with *"A chest the leg did not name …"*. The brief and the lab read this as an INCIDENTAL open (the
+  walk crossing the other chest's trigger line). It is not: in all 11 the "unnamed" chest is the one the PREVIOUS chest
+  leg opened by name. `runChest` compared the VISIT's open set (`run.entities('openChests')`, which keeps an opened chest
+  for the rest of the visit) with `{target}`, so every second chest leg of a visit refused. No walk opened an unnamed chest
+  in 100 lab rooms or in 64 hand-built two-chest rooms (adjacent and diagonal chests, four starts).
+- **The design.** ON, the exact set is the chests open now minus those open before the leg's approach (the call site's
+  `before.chests`). It must still be exactly `{target}`, so an open the leg itself caused beyond its target still refuses.
+  The record carries `openBefore` (only when non-empty). Tolerating an incidental open (the brief's (1)) and walking
+  around trigger lines ((2)) had no case to act on; naming both chests ((3)) is what the lab already does, and it is what
+  refused.
+- **Measured.** The 12 rooms: 0/11 → 11/11 loot chests kept (the 12th refuses `the-stance-is-not-floor`, unrelated). 100
+  lab rooms: 19 → 97 kept (the 19 OFF keeps were all one-chest rooms). Hand-built: 32/64 → 64/64. ON = OFF wherever OFF
+  passes (the whole set was `{target}`), so ON moves only solves that met this refusal. Game witness: p4g headless, two
+  chests opened on one visit, both tags cleared, 0 px over the solver's 244-tick ON tape
+  (`probe-seedling-chest-incidental.mjs`, `fixtures/chest-incidental-game-p4g.json`). Rows: `hammerChestIncidental.test.js`
+  (12), mutants (a) drop the record, (b) accept an unseen open, (c) delta OFF too: each reds 2–3 rows.
+
+### Seedling hammer-phase CHEST-INCIDENTAL flip — `CHEST_LEG_DELTA` ships ON
+
+⚖ The user, 2026-11-06: *"Flip it ON (Recommended)"* (asked in the hammer planner's session after the switch landed OFF in
+train 42, because the lab's lift of its `chestloot-in-goal-chest-room` refusal is honest only once the switch is ON).
+`chestLegDelta.js`: `CHEST_LEG_DELTA_DEFAULT = true`, the env opts out with `SEEDLING_CHEST_LEG_DELTA=0`. ON = OFF wherever
+OFF passes (the exact set was `{target}`); the harvest's ON sweep moved 0 legs by key. Re-pinned: `hammerChestIncidental`'s
+"ships" row, and the lab's `procgenChestLoot` B1 + B3 row, split into the OFF BEFORE witness (the loot chest dropped) and
+the ON default (both chests collected, SOLVED).
+
+### Seedling fidelity DRILLWATER — a drill that hops onto water drowns (`drillTerrainSwitch`, OFF)
+
+Wave 37e, planner `seedling-fidelity-planning-18`. Report: `CC/docs/cloud-reports/seedling-fidelity-drillwater.md`.
+
+**W0.** Sweep leg 719 (L91, the L92 arrival → the L89 door) refuses at the combat ladder on `drill@64,80`, before any
+drill step. Of the four shipped drills only L91's can reach a fatal tile (water (40,120), 4 hops); L28's and L88's reach
+none, so no lava or pit game witness exists. Over the census's DRILL-EXIT-PASS what-if, 719 reached the model's own
+refusal: *"hops onto tile type 1 at (40,120) … terrain switch … not modelled for a drill"*.
+
+**D1.** `drill.stepDrill` runs `Enemy.update`'s terrain switch (`Enemy.as:62-112`) behind `drillTerrainSwitch`: water/lava
+→ `destroy` (the `Mobile.death` fade), pit → the `fallInPit` latch (centring `/10`, alpha −0.05, `destroy` + `fell`;
+`fallSpinSpeed` is cosmetic RNG, not modelled). It reads the cell the hop landed on at the NEXT on-screen update. A
+destroyed or falling drill bills no contact and leaves the danger map, but stays an "Enemy" to another hop until removed.
+p4g witness `drillwater-l91-drown`: water hop t16, `destroy` t17, removed t27, hitless; floor control; both 0 px ON.
+
+**D2.** No bait arm needed: with hammer's DRILL-EXIT-PASS wiring (stand-in) + the key ON, 719 is **done on the game page,
+223 t, 0 hits, 0 divergences**. 719's gates are split: hammer's (the timed pass with a weapon; the wake planner's door)
+and this row's (the drown).
+
+**D3.** Flip-ready: bounded set ON 110/112 (the two default rows a flip re-pins), identity + producers = OFF, the 21
+drill-room page legs identical, no survey mover.
+
+**Trap candidates.** (1) A new key appended to the defaults reds the tests that pin "my keys are last" / "only these keys
+follow mine" (`fidelityCeremony126`, `fidelityFrozenPress` at this base). (2) `generate-procgen-reference --check` stays
+green while a new `scripts/procgen/*.mjs` is untracked; the instruments index reads the tracked listing — re-run after
+`git add`.
+
+### Seedling hammer-phase 376-BOMB — `BOMB_PHASE_WAIT` (OFF): TIME's bomb arm waits out a lobber's bomb phase
+
+⚖ The user queued it 2026-11-07 (*"Yes, hammer slice (Recommended)"*, from L40-CENSUS's wall H and fidelity
+KNOCKBACK376's hand-over: seams 5243/5333 of leg 376 refuse with the rock key OFF and ON alike). Switch
+`solverBot.BOMB_PHASE_WAIT`, **OFF** (`SEEDLING_BOMB_PHASE_WAIT=1` / `withBombPhaseWait`; in `SOLVER_ENV_NAMES`). The
+report is `CC/docs/cloud-reports/seedling-hammer-376-bomb.md`.
+
+- **The phase, measured** (main `6473024aa8`; the leg's captured request from KNOCKBACK376's witness, replayed at each
+  seam). Leg 376's answer is a function of `seam mod 45`; 5243 and 5333 are both phase 23. There the 640 and the 2560
+  both trip at `crusher-fork`; uncapped the ladder is EXHAUSTED at 8450 units, of which **7442 are the forced-hit rung's
+  forks** (779 the kill rung's chaser arm on `bob@272,112`, which cannot remove a bomb). The first blast is the one that
+  matters: the walk to the rock (200,136) rests at t1410, the break presses at t1411 and stands its 20 ticks, and
+  `bombpusher@112,128#13` — launched at t1400 at the walking player — lands at (207,141) on t1432, 9.4 px from the
+  stance. No input escapes it (the forced-hit proof: every held set is hit at depth 1). The walk's probe ended at its
+  stop, so nobody priced a bomb that lands after it. Not a model gap: `bombPusher.js` is game-witnessed to the bit
+  (BW's 1665-tick witness; KNOCKBACK376's knockback rows).
+- **Four designs, measured over all 45 phases.** (A) the arm low in the ladder, from the climb: never fires on phase 23
+  (the blast is 2 ticks out when the next walk climbs). (B) a 31-tick arrival tail as every walk's own `stand`: phase 23
+  solves, but 6 phases that OFF solves (2–6, 34) refuse — a tail the arm cannot clear makes the walk climb where OFF
+  walked. (C) the walk probes as OFF and only a clean probe asks the tail: a superset over the 45 phases, but the ON
+  producer battery found `plan-seedling-l40button-witness` (L41's arrival) refusing — the tail fired where the next verb
+  walks on, and it probed the undashed preview while the drive walks a certified dash. (D, shipped) only the frontier's
+  break stance names its still ticks; the tail is those + 12 escape ticks with an exact escape test (`escapeReach`); the
+  check previews the walk as it will be driven; a kept wait re-plans with the tail as its stand and is undone (rows,
+  attempt index) if the re-planned stop still meets a bomb. The ladder asks the same arm right after TIME.
+- **Measured (D).** At the page's 640: SOLVED 33 → 37 (phases 23, 29, 39, 0), hitless 22 → 25 (23, 29, 39), no solve
+  lost, no hit added; every phase where the arm keeps nothing plans OFF's keys. Phase 23 ON: a 4-tick still wait at
+  (216.1,152.1) on t1390, then 1747 t hitless in 382 units, replayed on a fresh run row for row (0 hits, 0 deaths).
+  OFF at the head = main on all 45 rows (full refusal text). The ON producer battery is green.
+- **Trap candidates.** (1) A walk's probe certifies the walk, not the stop: a bomb aimed at the walk lands up to 31 ticks
+  after it, on whoever stands there next. (2) A stricter probe is not a superset: a tail that only feeds an arm must not
+  become the walk's own (design B lost 6 phases). (3) The probe is not the drive when a dash is planned: a check on the
+  undashed preview refused a walk the driven dash made clean (design C, 30(c)). (4) A census over `seam mod 45` is the
+  unit of a phase-dependent leg: two seams 90 apart are one measurement.
+
+### Seedling hammer-phase DRILL-EXIT-PASS — the L91 drill's timed pass on a door leg while a weapon is held (`DRILL_EXIT_PASS`, OFF)
+
+⚖ The user queued it on 2026-11-07 (ROUTE-WALLS-CENSUS W3, its § 6 step 2). L91's `drill@64,80` stands in the one-tile
+west passage; at sphere 5.6 legs 718 (L89 arrival → L92 door) and 719 (the other way, the whole-game walk's leg) refused
+*"the combat ladder is EXHAUSTED"* on it. Residue D-A's timed pass to the crossing (`execDrillTimedPassExit`, ON) never
+ran: it returns when a drill-killing weapon is held, and its wake test planned the walk to a door centre with no door
+allowed (no plan → a straight line 80 px from the drill, wake range 48).
+
+`solverBot.DRILL_EXIT_PASS` (`SEEDLING_DRILL_EXIT_PASS=1`, OFF) is a rung AFTER the door's walk: when `walkTo` refuses
+with a live drill as its obstacle, before a tick is spent and with no deadline tripped (`drillExitPassAfterRefusal`),
+the pass is asked armed (the weapon gate skipped, the wake walk planned with the door allowed — `plannedWalkSamples`'
+new `allowTeleporter` argument, null for every other caller). The census's shape (the armed pass before the walk) was
+measured and rejected: on the 21 legs whose room holds a drill (L28, L88, L91) it moved 6, and turned L88's 707 from
+SOLVED to refused. The rung shape moves exactly two: 718 SOLVED 190 t hitless (fresh run; the census's plan, digest
+`1b3b8019a88e`), 719 a by-name refusal on the drill's hop into water (fidelity DRILL D2 — fidelity's DRILL-WATER),
+raised on the certificate's fork. Rows: `hammerDrillExitPass.test.js` (mutants m1–m4 red). Report:
+`CC/docs/cloud-reports/seedling-hammer-drill-exit-pass.md`.
+
+### Seedling hammer-phase L53-KILLLOCK — the L53 water-arena kill-lock (BK3): `KILLLOCK_CHASER_REWIND` (OFF)
+
+⚖ The user queued it on 2026-11-07 (in the hammer planner's session: "DRILL-EXIT-PASS,L53-KILLLOCK,DRILL-WATER to
+fidelity"; ROUTE-WALLS-CENSUS's wall W1). Switch `solverBot.KILLLOCK_CHASER_REWIND`, **OFF**
+(`SEEDLING_KILLLOCK_CHASER_REWIND=1` / `withKillLockChaserRewind`). The report is
+`CC/docs/cloud-reports/seedling-hammer-l53-killlock.md`.
+
+- **The wall, measured** (start `0d575b78ea`; the census's hand-built legs 9001 from the L51 door and 9002 from the L48
+  door, which the leg list lacks; 482 from the L54 door as the control). `lock@144,208` opens on `totalEnemies() == 0`,
+  so the kill-lock's chaser arm (`execKillByChaser`, KILLLOCK K3) must kill three jellyfish and a puncher. Three causes,
+  none of them a budget: (1) the arm asks `deriveKillByChaser` at tolerance 0 while the walk it drives arrives at
+  `DEFAULT_TOLERANCE`, so with the player off the lattice (water, shield bumps) every one of ~80 previews is refused *"did
+  not settle"* and the arm stands where the walk stands; (2) on the dashless pass that stand-here dwell lands the
+  jellyfish's third hit on dwell tick 161 of 174 and the bound runs out during its "die" (the census's *"22.5 px"*);
+  (3) on the full pass the puncher is pinned on an Ice Wall corner (its 12-px box clips the tile on every y step; the
+  game pins it at the same coordinates) for the whole 166-tick bound.
+- **The design.** ON: the arm's derivations ask at `DEFAULT_TOLERANCE` and return every scored stance; a refused attempt
+  (hit, bound, crossing) is rewound (`ctx.rewind`) and the next stance tried, then the next body's
+  (`KILLLOCK_CHASER_REWIND_TRIES` 6); a dying body's death window is stood out; a refusal after the deadline tripped is
+  raised unrewound. Ablations: the tolerance alone still refuses (the first stance is hit, then the bound), the rewind at
+  tolerance 0 still refuses (nothing prices); the dying grace takes 9001 from 2345 to 844 units. L95-PUNCHER's answer
+  (`CHASER_STAGED_HUNT` + `CLEARTAG_STAND`) leaves both legs = D0.
+- **Measured.** Node, the worker's passes at the page's held retry (2560): 9001 594 t (the full pass), 9002 906 t (the
+  dashless pass), 0 hits on a fresh run, into L54; 482 ON = OFF. The 640 first ask stays deadline-bound both ways. The p4g
+  page with `?seedlingSolverEnv=SEEDLING_KILLLOCK_CHASER_REWIND=1` (the divergence sweep fed the hand-built legs with
+  `--legs=`): both reach L54, **1 room hit each** (t289 / t482). A model gap, handed to fidelity: the game holds the
+  chasers at `breakablerock@128,160`'s face two updates past the model's `goneAt` (`brokenRockIdsNow`'s `+ 1`, which its
+  own comment calls unmeasured); with that lag (scratch only) both game captures reproduce, every body and the player, to
+  0.000 px, and the switch then still solves both hitless (768 t / 959 t).
+- Rows: `hammerL53Killlock.test.js` (5), `hammerL53Killlock.train.test.js` (2); fixtures `fixtures/hammer-l53-killlock/`
+  (the page's requests cut to L53/L54, 3.7 KB each). Mutants: no rewind, tolerance 0, no grace, worst-first, one try,
+  no deadline rethrow each red; dropping the asked-bodies filter is equivalent (a cost saver).
+
+### Seedling hammer-phase DOOR-CARRY — a leg carries the game flags its route already cleared (opt-in)
+
+⚖ The user, 2026-11-05: *"Carry the door for now, solve in visit after that works."* L40-CENSUS found that the AP route
+places L40 flag 12 (`wandlock@480,560`, the south door) before Boss Key 2, but the sweep's legs never carried a game flag
+from an earlier leg. So BK2 and flag 8 were measured from a save no route reaches. `seedling-divergence-legs.mjs
+--carry-route-flags` (OPT-IN; the sweep workflow's `carry_route_flags`, default false; OFF byte-identical) makes a leg
+also stage every `game_state` flag the route collected before it. The order is the sphere log's `sphere_locations` row,
+not the sphere where the goal becomes accessible: BK2 is accessible at 5.3 alongside the door, but the route collects
+the door at 6.1 and BK2 at 6.6. Only the persistence the room reads counts: its level's own flags, plus L113's read of
+L114's Watcher flag. A leg never carries its own goal. Carried rows are stamped `carriedFlags`.
+
+Measured at `05bf82cc9f`: 87 of 930 legs carry. Every carried flag is read back in the game (87/87, no
+`stage-failed`). At main's defaults the radius over those 87 legs on the page is 77 unchanged, 6 gained and 2 lost:
+- gained: L40 r0c53's wandlock legs 372/373/377/378 (372 with 1 hit), L62 exit 552, L63 Chest 909;
+- lost: 371 (work deadline) and 578 (L63's bridge spear stance).
+
+The six L40 brief legs all still refuse at the defaults. With the door carried, the node replays of their captured
+requests solve hitless:
+- 869/870 (BK2) under `LATCH_WEIGH_FIRST` + `TURRET_APPROACH` + `APPROACH_DOOR`: 4491 t / 3236 u and 4519 t / 1021 u;
+- 395/412 (flag 8) under `KEYLOCK_TURRET` (from its unharvested branch, merged in a scratch tree): 718 t / 2534 u and
+  748 t / 323 u.
+
+These are the census's hand-staged numbers. The Chest legs (394/411) carry the door too but stay on the SE fight. No
+solver file is touched. The report is `CC/docs/cloud-reports/seedling-hammer-door-carry.md`.
+
+### Seedling hammer-phase L40-FLIP-BUILD — the L40 flip branch: twelve switches ON, and `OPP_PRESS_FALLBACK`
+
+⚖ The user, 2026-11-08: *"Yes, build the flip next (Recommended)"*. The whole-game walk stops at L40 Boss Key 2 because
+every L40 fix is on main but OFF. This branch turns twelve of them ON by default (each opts out by its own `=0`):
+`STAGED_HUNT_SCAN_MEMO`, `CHASER_STAGED_HUNT`, `OPPORTUNISTIC_STRIKE`, `CLEARTAG_CHAIN`, `STANCE_BURN`, `CHOOSER_CUT`,
+`DETOUR_VIA_BOUND`, `KEYLOCK_TURRET`, `LATCH_WEIGH_FIRST`, `TURRET_APPROACH`, `APPROACH_DOOR`, `BOMB_PHASE_WAIT`
+(`l40FlipSet.js` names them; `withL40Flip(false, …)` is the BEFORE pins' wrapper). `HAMMER_FIGHT_FALLBACK` stays OFF.
+
+What the page-vs-node gap of wave 6 ON was (measured on the p4g page here and on its captured requests in node):
+- 394 / 871 (from L39): a MODEL gap. The page solves, and the game diverges at t936: the staged hunt's sword-dash plan
+  lands `bob@736,752`'s third hit at t930 in the model, on the tick its i-frames lapse; the game's bob lives and hits the
+  player at t936 (745.9,786.6). The plan is a function of the arrival clock (CI's 871 at 5217 played clean). Fidelity's.
+- 411 / 870 / 871 / 872: the HARNESS's 90 s leg clock. Each solves (33–39 s) and is cut while the game plays it.
+- 376 / 377: the arrival clock. Both ON regressions are `OPPORTUNISTIC_STRIKE` (bisected: 377 over 21 clocks, 376 over
+  25). With the whole flip: 376 20/25 clocks (defaults 17), 377 19/21 (defaults 20).
+
+The new switch `OPP_PRESS_FALLBACK` (`oppPressFallback.js`, ON here): OPP's press kill that refuses with a
+`FIGHT_FALLBACK_CODES` code is rewound to its first tick and redone once with OPP off (B3's rewind). 377 at 5320–5324:
+refused → the defaults' plan, digest for digest; 5319 still refuses (no rewind inside the stance derivation's trial).
+
+With the south door carried (DOOR-CARRY), the set solves on the page: Chests 394/411, flag 8 395/412, 376, 377. Boss
+Key 2 from L39 (869) still needs 3,236 work units against the 2,560 retry: 2,484 of them are the turret approach's
+276 certified forks (the hitless one is side `right`, the corridor, wait 29). 27 hammer pins moved (9 fast, 2 slow, 16 train; each re-recorded
+as a BEFORE pin with the set OFF, the AFTER values in the report). 13 fidelity rows and fidelity's L30KEYLOCK producer
+move too: listed for fidelity to sign, not edited. The report is
+`CC/docs/cloud-reports/seedling-hammer-l40-flip-build.md`.
+
+### Seedling hammer-phase NEW-LOCKS — the L18, L26 and L53 lock legs the 11-09 rules added: `KILLLOCK_CLEAR_WRITE`, `ROCKLOCK_KILL`, `KILLLOCK_LINE_STANCE` (all OFF)
+
+⚖ The user ruled it on 2026-11-10 (in the hammer planner's session, on the six divergence legs the rules arc's L26
+landing added): *"One slice, all three"*, every new switch OFF. Start `a66a450e70`. The report is
+`CC/docs/cloud-reports/seedling-hammer-new-locks.md`.
+
+- **L18 `{18,0}` (leg 223), measured.** The kill works: both spinners die, the model's kill-lock ledger opens
+  `lock@144,112` at the second removal (t259) and its scratch layer writes the flag at t360 (removal + the lock's 101-step
+  fade) and rebuilds the world without the lock. The clear-tag order then waits on `run.ledger('earnedClears')`, which has
+  no kill-lock arm, and refuses `not-written` 120 ticks later. Not an uncounted enemy, not the fade outlasting the check,
+  not a model gap: the write is in `run.scratchClears` and the solver read the other ledger. **`KILLLOCK_CLEAR_WRITE`**:
+  `execClearTag` finishes on the scratch row for that lock and flag (as a rope's finishes on its `ropePulls` row).
+- **L26 `{26,0}` (legs 286, 289).** `rocklock@112,208` is `tset -1`, tag 0, two punchers, no presser: a kill-lock
+  (`RockLock.as:52`). The model already bills it (`combat.KILL_LOCK_TAGS`); the solver had no row and read the lock's
+  instance from the activator roster, where a RockLock is not. **`ROCKLOCK_KILL`**: `solid:rocklock` is `Lock`'s row
+  (`hold`, switch-gated), `refineStrategy` asks the instance (in the level's kill-lock list → `kill`; any other rocklock,
+  i.e. L112's Final Boss lock, no verb and its named gate), `resolveKillStrategy` takes the row from that list, and the
+  kill arms read the rocklock's solid for "has it left the world". The punchers need `KILLLOCK_CHASER_REWIND` (the arm's
+  tolerance-0 previews never settle, L53-KILLLOCK's finding 1).
+- **L53 `{53,2}` (legs 910, 911).** From the L48 and L51 arrivals the player stands in the puncher's corridor; the three
+  jellyfish are behind the arena's Ice Wall and two breakable rocks. The arm's scan prices only cells reachable now, so
+  no stance derives, and the stand-here dwell waits for a body that cannot come. **`KILLLOCK_LINE_STANCE`** (on the
+  rewind): a body whose own box, swept along the straight line to the player, meets one of its own Solids is PINNED from
+  here; it is not asked the scan (3,193 of leg 910's 3,556 work units were scans of pinned bodies) nor waited for, and
+  each live body offers line stances — lattice cells in its leash, plannable, beyond the sword's reach of its box, with a
+  clear swept line — nearest the player first, each one rewound attempt (3 a body, 6 a turn). The ladder's walk to the
+  cell breaks the rocks on the way.
+- **Measured.** Node, the worker's passes at the page's budgets, 0 hits on a fresh run: 223 361 t; 286 629 t; 289 315 t;
+  911 606 t at the first ask (640); 910 799 t at the held retry (2560; its first ask is deadline-bound). The p4g page with
+  the four switches flipped in a scratch copy: all five **done, 0 room hits, the flag collected, 0 divergences**. The
+  walk's own L26 crossing (the L28 teleporter behind the rocklock) solves too (357 t into L28).
+  ⚠ The page's goal mapper (`jsRuntimeSolver.clearTagVerbOf`) runs on the main thread, which `?seedlingSolverEnv=` does
+  not reach: an ON sweep moves 223, 910 and 911 and leaves 286/289 `no-verb` until the default flips.
+- **ON radius** (the 71 legs of every level with a kill-lock or a rocklock; 75 captured requests over 65 legs, solved in
+  node under four arms). The three new switches alone: 1 mover (223). With the rewind, against the rewind alone: 223,
+  910, 911 (refusal → solved); 756 (L98 ← L99) plan → plan, 562 t with 2 model hits → 466 t with 0; L53-KILLLOCK's 9001 /
+  9002 plan → plan, shorter and cheaper (768 → 608 t, 959 → 744 t), 0 hits; L112's rocklock leg stays refused `no-verb`,
+  said by the solver, not the mapper.
+- Rows: `hammerNewLocks.test.js` (13), `hammerNewLocks.train.test.js` (1), `hammerNewLocksLegs.js`; fixtures
+  `fixtures/hammer-new-locks/` (the page's requests cut to the leg's level, ≤ 3.1 KB). Mutants: 11 of 12 red; asking the
+  scratch row by flag alone (not by lock id) is equivalent in these rooms.
+
+### Seedling fidelity L25APITEM — a playthrough AP chest is the `apitem` the delivery ships (`apChestItem`, OFF)
+
+Planner `seedling-fidelity-planning-18`, wave 37d (⚖ the user's GO 2026-11-06). Base `ac62c3d17e`. The report is
+`CC/docs/cloud-reports/seedling-fidelity-l25apitem.md`.
+
+**W0.** At this base the L25 chest is route-survey step **34** (not 35): REFUSED STANCE-REENTRY (the bottom-line stance
+(104,114) is behind the chest itself). The delivery rewrites all 16 ledger chests into `<apitem>` (`rewriteRecordSet`,
+`seedlingRandomizerWiring`); `APItem.as:114-115` is a non-solid 8×8 box at the cell's centre, taken on overlap
+(`Pickup.as:78`), with no `checkBySeal`. The model already modelled an apitem exactly (F2) and the page plays the
+delivered rooms; only the survey staged the unrewritten map document.
+
+**D1** (`apChestItem`, OFF): `apChestDelivery.deliveredChestDocument` (the rewriter's element per ledger chest, pinned equal
+to the real rewrite) becomes the survey's model rooms under the key. No model or solver code reads it. Game witness
+`probe-seedling-l25-apitem.mjs` (p4g, delivered set, `fixtures/l25apitem-witness/`): the survey's ON tape takes
+`apitem@96,96` from the north-east at tick 48 (TAKE/BEFORE bracket 49/48), 0 px over 109 ticks, 0 hits; on the vanilla set
+the Chest stays Solid, 0 px. Rows `fidelityL25ApItem.test.js` (10); mutant `type: 'chest'` reds the 2 predicted rows.
+
+**D2** (key ON, local survey, 236 rows both arms): OFF = the base's 204/32; ON 206/30. Steps 18 (L36), 34 (L25), 45 (L12)
+REFUSED → SOLVED; 213 (L98) SOLVED → REFUSED (a pinned-jellyfish kill at the L99 exit, once the chest is really taken);
+197/204 (L63/L80) 0/5 → 464/523 t (with all 16 seals staged, OFF's `checkBySeal` deleted the vanilla chest — the
+apitem does not vanish); 10 more chest rows shorter; 66/94/175 still refused, obstacle text moved.
+
+**D3 STOP**: the `FLAG_ACTIONS.shieldlock`/`shieldlocknorm` text is pinned by `fidelityArrival.test.js:140`
+(`fixtures/arrival-solid-edges.json`) and baked into the rules export's obstacle events — not label-only.
+
+**Trap candidates.** (1) A survey row that is SOLVED in 0 ticks at a chest is the seal removal (`Chest.checkBySeal` with
+all seals held), not a take — the delivered game has no such removal. (2) Which world a "model" row stands in: the page's
+solver sees the DELIVERED rooms (`world.apItems`), the survey the vanilla ones — the same goal can be two verbs.
+
+### Seedling fidelity BOBIFRAME — L40's `bob@736,752` at t930: a spinner walls the bob; the lapse is the game's (no new key)
+
+Planner `seedling-fidelity-planning-19`, wave 39 (⚖ the user's GO 2026-11-10, *"Bob + BreakableRock now"*). Base
+`a4f57f8c53`. The report is `CC/docs/cloud-reports/seedling-fidelity-bobiframe.md`.
+
+**The claim handed over** (hammer L40-FLIP-BUILD §3.1): on sweep legs `Level 040 - Chest ← L39` / `flag 12 ← L39` the model
+lands `bob@736,752`'s third sword hit at t930 — the last test of the swing pressed at t925, on the tick `hitsTimer` lapses
+(`strikeIframeLapse`) — and the game's bob lives and hits the player at t936. Candidates: the swing's last test tick, or bob
+state the game holds.
+
+**W0.** The leg re-keyed (ids 397 / 875 at this base). The page solves the same 1226-t plan at arrival clock 5222 in node
+(1525 work units) and a 1051-t plan at 5247 (the page's own run here: hit at t824). `Enemy.hit` gates on `hitsTimer <= 0`;
+`Enemy.update` runs `hitUpdate()` behind the off-screen return; `Player.slash()` tests on every tick `slashing` is up
+(`slashDelayMax` 0), five for a plain swing — all three are the model's, line for line.
+
+**D0 (the game, p4g, the delivered AP set).** `probe-seedling-bobiframe.mjs` plays the plan and reads every Bob's `hits` /
+`hits_timer` (`botMobiles`) and the game's own slash-test counter. The first parting is **t544**, 0.177 px: the bob's FIRST
+step is stopped by `spinner@816,848` crossing its box (a Spinner is `type = "Enemy"`, `Bob.solids` hold "Enemy"). From
+there the bob stands elsewhere: hit 1 at t874 (model t867), hit 2 at t906 (model t900), and the t925 swing's five tests
+(t926..t930, counted by the game) meet `hits_timer` 10..6. So neither candidate as worded: the swing and the lapse are
+right, and the missing state is a wall the model already has behind `CONTACT_FIDELITY.chaserSpinnerWalls` (L40CONTACT D1,
+OFF since wave 17). With it ON the model is the game at **0 px over all 1226 ticks** (14,522 Bob comparisons with
+`hits`/`hits_timer`, 5,742 Spinner), hits at t936 / t977 / the lethal t1064 included.
+
+**D1 — no new key.** The brief's `swingLapseLastTick`-style refinement has nothing to refine. Committed instead: the probe,
+`fixtures/bobiframe-witness/` (the default 1226-t plan and the ON 1222-t plan with the game's rows) and
+`fidelityBobIframe.test.js` (8 rows that hold under either default; mutant "the wall returns nothing ON" reds the 2
+predicted rows).
+
+**D2 (`chaserSpinnerWalls` ON, measured; nothing flipped).** The ON plan (1222 t) plays hitless on the game at 0 px, as
+does the 5247 ON plan (1066 t). Seam census of the captured request, 14 arrival clocks: OFF 9 hit-taking plans (6 of
+them lethal) / 4 clean / 1 refused; ON **12 clean / 2 refused / 0 hit-taking** — no clean OFF answer turns into a refusal.
+Only L40 and L92 hold a spinner beside an "Enemy"-walled chaser. Movers ON: bounded vitest 10 reds of 2,123 (the defaults
+row; `fidelityL40Bk2` ×3 and `fidelityL40Res` ×1, fidelity's; `hammerClearTagChain` ×1, `hammerPressKillChasers` ×1,
+`hammerPressKillGuards` ×3, hammer's to sign); train 3/3 both arms; tapeRunner pairs 643 `beea3ad6…` both arms; acceptance
+`abb206c8…` both arms; producer `--check`s 1 red of 98 (`plan-seedling-l40button-witness`: `l40button-l41-part0` drifts —
+a flip owes its re-record); local survey steps 86 / 98 / 137 / 150 identical, 66 / 96 REFUSED both arms with the refusal
+moving from "4 strategies, no corridor" to the weigh's approach (`spinner@880,848`'s hammer).
+
+**STOP → the user (licence) and hammer.** The flip of `chaserSpinnerWalls` is a default flip with one tape re-record and
+five hammer-owned pins; the two ON refusals (seams 5225, 5241) end in the press kill's escape ("no step out" after the
+press on a spinner lands), which is the hammer arc's.
+
+**Trap candidates.** (1) A sword hit "landing on the lapse" in the model and missing on the game is first a POSITION
+question: read the struck body's rows from its first step, not from the swing — here the parting was 386 ticks before the
+swing. (2) A standalone `game.html` boots the VANILLA rooms: a plan solved on the page (the delivered AP set) replays on a
+different room there (L40's Chest is Solid to a spinner, the apitem is not) — deliver the set (`botLoadLevels`) before
+reading a witness. (3) The game's `hits` counter resets on the lethal hit; count hits by `hits_timer` re-arming.
+
+### Seedling fidelity L39PHANTOM — a spinner the run's roster lost is not priced at its placement (`spinnerRosterGone`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 38 (⚖ the user's GO 2026-11-09: *"L39 + Fire arm now"*). Base `2d1283375e`.
+The report is `CC/docs/cloud-reports/seedling-fidelity-l39phantom.md`; it starts from hammer's WALLS-CENSUS-2 §2/§4/§9.
+
+**W0.** The census leg (`level_39__r25c9 <- in_L38_144_0 -> location:Level 039 - Totem Part 72,40`) re-captured on the
+page at this base (p4g, inv, seam 5226): 640 → budget, 2,560 → refused on *"enemy:spinner@112,88 (a static "Enemy" body at
+its placement …)"*, leg FAILED. Node seam census (45 phases, one hammer cycle): 640 lands 20/45, 2,560 39/45 — WALLS-CENSUS-2's
+numbers exactly, shifted one period. AS3: `Pulser.hit` → `Enemy.hit(6, p, 1, "Pulse")` (`Pulser.as:108-111`); 3 hits kill
+(`Enemy.as:153-161`); a destroyed mobile fades `alpha -= 0.1` and is removed at `alpha <= 0` (`Mobile.as:60-71`); a fading
+`Spinner` still swings its hammer (`Spinner.as:66-76`: no `destroy` test after `super.update()`).
+
+**D0** (game witness, `probe-seedling-l39-pulser-kill.mjs`, `fixtures/l39shaft-witness/l39phantom-pulser-kill.json`): the
+committed `l39shaft-solver-step66` tape on p4g (delivered set), every `Spinner` row of `botMobiles` over t1180–1300.
+`pulser@64,96` kills `spinner@112,88` at t1267 on both sides; x, y, hits, hitsTimer, destroy and alpha agree at 0 px on all
+121 ticks but ONE named read: the game's world drops the corpse at t1278, the model's roster lists it at alpha −0.1 one more
+read (`removePending` → `removed` at the next step's top; F5 already stamps the removal ledger at the alpha-zero step).
+Pinned as `isRemovePendingFencepost`, not fixed (spinner.js is not this slice's region).
+
+**D1** (`spinnerRosterGone`, OFF; `SEEDLING_SPINNER_ROSTER_GONE`): `spinnersTheRunSteps(run, world)` also skips every id in
+`world.spinners` — the visit's built roster — once the roster read is an array, so a spinner the roster lost (any killer)
+is not priced at its placement by `staticEnemyDanger` or `dangerVolumes`. Boundaries, each a row
+(`fidelityL39Phantom.test.js`, 9): before the kill ON = OFF byte for byte; in the fade both arms skip it statically and the
+live arm (`spinnerDanger`) prices it; no roster read / no spinner list = OFF. Only L18, L39, L40 and L92 have spinners, so
+every other room is byte-identical by construction. Mutants M1–M3 red (M3 two more than predicted, via a shared helper).
+
+**D2** (key ON): census 640 **44/45**, 2,560 **44/45** (phase 5230 = the live `spinner@224,112`, hammer's L39 (B)); every
+landed plan bills 0 hits in both arms. Page leg ON: DONE on the first request, 0 room hits (one 1-tick divergence at t2212,
+re-solved — residue). Local survey on the 11 spinner-room steps: verdicts unchanged; L39 steps 65/95/136/149 shorter
+(3496→2740, 3376→2624, 3376→2624, 3253→2626 t, 0 hits); L18/L40/L92 equal. Bounded set ON: one red, `fidelityL39Shaft`
+D2 (the step-66 solver tape is the OFF plan: 3496 t recorded, 2740 ON) — a re-record at the flip.
+
+**Trap candidates.** (1) A dead body's receipt is not the run's verdict: the press ledger is ONE killer's; the roster is the
+verdict. (2) A spinner's roster read lists its corpse one read past the game's world (the `removePending` read fencepost).
+
+### Seedling fidelity FIRESPINNER — a Fire press that reaches a spinner knocks it back (`fireSpinnerArm`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 38 (⚖ the user's GO 2026-11-09, *"L39 + Fire arm now"*). Base `2d1283375e`.
+The report is `CC/docs/cloud-reports/seedling-fidelity-firespinner.md`.
+
+**W0.** hammer WALLS-CENSUS-2's (C) holds, but it is half the gap. `FIRE_ARM_POLICY.Spinner` says `modelled` and
+`levelRun.applyFire` has no Spinner arm; and `presses.fireRespondersIn` tests the spinner's `.oel` PLACEMENT rect (it
+has no live join, unlike the sword census's `spinners`). So a Fire press whose flame reaches the spinner's long-vacated
+CELL throws (*"`FIRE_ARM_POLICY` calls Spinner modelled and this dispatch has no arm for it"*, reproduced on `r5-shaft`
+cut + a press at t690, the body ~80 px off), and a press whose flame reaches the BODY silently does nothing (a press at
+t590). The AS3 (`Player.fire` :1014-1044, `genericHit` :1065-1077, `Enemy.hit` :141-181, `Enemy.knockback` :247-255):
+an "Enemy" is dispatched ELEVEN times a hit tick (`vc` is not cleared between `hitables` passes), each
+`knockback(0.325, player)` and nothing else (`hitByFire` false); the i-frame and freeze gates still apply. Only
+`Player.fire()` dispatches `"Fire"` at a Spinner (a fire-wand shot is `"Wand"`).
+
+**D0** (game witness, p4g, before the model change): `probe-seedling-fire-spinner.mjs --record`
+(`fixtures/firespinner-witness/`): the knock staging moves `spinner@224,112` (v (-0.71,-0.71) → (2.39,1.08) → (5.18,2.90)
+→ (8.04,-0.95), the last a wall reflection) with `hits` 0 and `hits_timer` 0 on every tick; the phantom staging moves
+nothing. `hitSpinner`'s Fire branch agrees.
+
+**D1** (`fireSpinnerArm`, OFF, last key; `SEEDLING_FIRE_SPINNER_ARM`): ON, the fire census joins the run's live spinner
+bodies (removed drop out, type "Enemy") and the arm calls `hitSpinner(t: 'Fire')` once per dispatch. Both stagings
+reproduce the game at 0 px ON. Rows `fidelityFireSpinner.test.js`; mutants: the knockback reversed, a Sword damage hit,
+the arm ungated — each red (the first two also red the ledger row, which I had not predicted).
+
+**D2** (key ON): three COMMITTED L39 tapes press Fire into a spinner body — `r5-press-delay`, `-glide`, `-repeat` (the t10
+press knocks `spinner@224,112` at t17). Their expectations hold only the player, so OFF's spinners had never been
+checked: on the game OFF leaves at t19 on all three, ON is 0 px (spinners and fire blocks; blocks agree both ways). The
+bounded set ON reds 2 rows: the `contactFidelity` defaults pin and `r8Acceptance`'s `R8_D2_SHIELD.pressExposure` (its
+shadow sword count over `r5-press-repeat` now finds a kill, because the bodies are where the knock left them). The
+survey's 11 spinner-room steps are byte-identical ON vs OFF. No solver arm plans a Fire press at a spinner: the fire
+stance's stray check (`auditFire` without `spinners`) still refuses a stance whose flame reaches a placement.
+
+**Trap candidate.** A committed tape whose expectations are the player only certifies nothing about the bodies it
+moves: `r5-press-glide`/`-repeat` were called "byte-exact" for the block wedge while their spinners were off from t19.
+
+### Seedling hammer-phase BK2-APPROACH-ORDER — the turret approach's tries in the volley's order (`TURRET_APPROACH_VOLLEY_ORDER`, OFF)
+
+⚖ The user, 2026-11-09, on leg Boss Key 2 ← L39: *"Land without; slice next (Recommended)"*. With the L40 flip
+(`1f8fc08ec3`) every L40 leg the flip targets solves on the page except `level_40__r32c36 <- in_L39_144_0 ~>
+level_40__r23c29 -> location:Level 040 - Boss Key 2` (door carried): *"the solver ran out of 640, then 2560 work units on
+its held retry"*. No budget is raised here.
+
+**W0 (re-measured on the p4g page and its captured requests in node).** The request replays at **3,236** units; 2,484 of
+them are `approachKillForCorpse`'s forks, and its hitless try is the **276th**: the right side's corridor, wait 29, after
+the push side's corridor (the body, pruned), its two vias and the left side's three routes at 49 waits each. Six solves
+reach the approach, not two: BK2 ← L39 and ← L43, **flag 8 ← L39 and ← L43** (the keylock's turret kill is the same
+approach: flag 8 ← L39 solves OFF with 26 units to spare, 2,534 of 2,560), the latch boot and the latch boot south of the
+door. Their winning tries: (right, corridor, 29) #276 twice, (up, via 466,445, 25) #27 twice, (right, corridor, 30) #376,
+(up, via 466,445, 29) #80.
+
+**What decides the wait.** A stand at the route's first waypoint, inside the range, runs the turret's 45-tick volley
+clock against the walk that follows; the hitless waits are a 1–3 tick window just before the next volley is committed
+(leave earlier and that volley meets the walk; later and the one after it meets the stance or the kill). The probe that
+reads it: on a fork, walk to the waypoint and stand until the turret's `anim` turns to "startshot". The ticks stood are
+the route's ANCHOR. Measured: 32 (BK2 and flag 8 ← L39; win at 29), 35 (← L43; a win AT 35 on the right corridor), 31
+(the latch boot; a win at 31), 33 (south of the door; win at 32). ⚠ The brief asked for a derived 29–31: the derived
+value is 31–35, and the hitless wait is 0–3 before it.
+
+**M (six orders, scratch arms; units, BK2 ← L39).** OFF 3,236 · anchor outward + rank by rank across routes **1,382** ·
+anchor outward, route by route 3,083 · rank by rank, no anchor 3,434 · anchor descending, rank by rank 1,202 · the
+L40-FLIP-BUILD report's "waits from 30 outward" (hard-coded) 2,984 · its "right side first" (hard-coded) 1,022. The anchor
+alone does not fit (the winning route is the seventh of twelve); the ranks alone do not either. No order loses a solve.
+
+**I.** `TURRET_APPROACH_VOLLEY_ORDER` (OFF, `SEEDLING_TURRET_APPROACH_VOLLEY_ORDER=1`, in `SOLVER_ENV_NAMES`): the try's
+body became `attempt(side, via, w)` unchanged; OFF loops over it as before, ON `approachTriesByVolley` asks each route's
+waits from its anchor outward (`approachWaitOrder`), rank by rank. Same set of tries; one probe fork a route.
+
+| solve | OFF units · try | ON units · try | plan |
+|---|---|---|---|
+| BK2 ← L39 | 3,236 (**refused at 2,560**) · #276 right corr w29 | **1,382** · #70 (anchor 32, rank 5) | same, key for key (4,491 t) |
+| BK2 ← L43 | 1,021 · #27 up via w25 | 835 · #8 right corr w35 (anchor 35, rank 0) | another (dashless 4,527 vs 4,519 t; played: full pass 4,308 vs 4,306 t), hitless |
+| flag 8 ← L39 | 2,534 · #276 right corr w29 | **680** · #70 | same (718 t) |
+| flag 8 ← L43 | 323 · #27 up via w25 | 132 · #8 right corr w35 | another (740 vs 748 t), hitless |
+| latch boot | 376 forks · right corr w30 | 20 forks · right corr w31 (anchor 31, rank 0) | another (4,144 vs 4,142 t), hitless |
+| latch boot south of the door | 80 forks · up via w29 | 26 forks · up via w32 (anchor 33, rank 1) | refused both, the same later wall |
+| the six captured L40 legs that do not approach, ICEST's pocket boot | — | — | identical |
+
+BK2 ← L39 over the arrival clocks ±12 (the page's own `solveAnytime`, 640/2,560): OFF **0/25**, ON **25/25** (1,381 units
+on the dashless pass at every clock). On the p4g page with the switch through the env channel: **done**, 4,491 ticks,
+no hit, no divergence (solve 33 s; the play needs a leg budget past 180 s — at 180 s it was cut clean at t3313).
+Mutants (each fails the pinned rows): the wait order ascending; route by route; the anchor never read; the switch not
+read. Rows: `hammerApproachOrder.test.js` (4), `hammerApproachOrder.train.test.js` (7, the page's requests in
+`fixtures/hammer-bk2-approach-order/`). Report: `CC/docs/cloud-reports/seedling-hammer-bk2-approach-order.md`.
+
+**Trap candidates.** (1) `TURRET_APPROACH_COUNTS.approaches` holds EVERY pass's approach: under `solveAnytime` the full
+pass asks its own from its own arrival tick, so `[0]` is the dashless pass's. (2) A sweep leg that plays a 4,500-tick
+plan needs `leg_budget_ms` ≥ 300000; a `timeout` with `phase: playing` and no divergence is the harness clock, not the
+plan. (3) Rank by rank costs more than OFF when the only hitless try sits on an early route far from its anchor: the
+bound is OFF's whole set plus one probe a route, and no measured solve is such a room.
+
+### Seedling fidelity ROCKFIRE — a Fire press that reaches a breakable rock breaks it as a swing would (`fireRockArm`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 39 (⚖ the user's GO 2026-11-10, *"Bob + BreakableRock now"*). Base
+`c670857f64` (the frozen wave-38 joint flip). The report is `CC/docs/cloud-reports/seedling-fidelity-rockfire.md`.
+
+**W0.** FIRESPINNER's residue holds. `FIRE_ARM_POLICY.BreakableRock` says `modelled`, `levelRun.applyFire` had no
+BreakableRock arm, and a Fire press whose flame reaches a rock throws (*"`FIRE_ARM_POLICY` calls BreakableRock modelled
+and this dispatch has no arm for it"*; reproduced in L40 held against `breakablerock@176,128`, and in L101 against
+`breakablerockghost@224,96`). The AS3 (`Player.fire` :1014-1037, `genericHit` :1073-1092, `Puzzlements/BreakableRock.as`):
+`genericHit`'s rock arm is `hit(hasGhostSword ? 1 : 0)` for every `t`, and `hit` is `if (rockType <= _t) play("break")`,
+so Fire breaks a rockType-0 rock WITHOUT the Ghost Sword too (`0 <= 0`); only the two ghost rocks (L3, L101) need it.
+A rock's ctor sets `type = "Solid"` (*"Was "Rock""*): `hitables[6]`, five dispatches a hit tick, where the model's
+`FIRE_HITABLE_TYPE_BY_ARM` said "Rock" (eight). `endAnim` writes the flag and removes the rock. Census: twelve levels
+hold a BreakableRock (L0, 3, 15, 16, 30, 40, 41, 53, 73, 92, 100, 101); no committed tape presses Fire at one (the
+roster replayed with the key ON: 22 tapes fire, none reaches a rock), and no solver arm can plan it.
+
+**D0** (game witness, p4g, before the model change): `probe-seedling-rock-fire.mjs --record`
+(`fixtures/rockfire-witness/`). The game exposes no rock row, so the rock is read through its solid (the tapes hold the
+player against it) and its write (`persistence_cleared`). L40's rock under Fire breaks with and without the Ghost
+Sword (flag on obs 22, cell open on obs 23); the Sword control is three ticks sooner (19 / 20); L101's ghost rock
+under Fire does nothing without the Ghost Sword and breaks with it (22 / 23). The game agrees with the AS3 reading.
+
+**D1** (`fireRockArm`, OFF, last key, `SEEDLING_FIRE_ROCK_ARM`): the sword arm's rock body is hoisted unchanged into
+`hitBreakableRock` and `applyFire`'s new arm calls it (one model of the rock), on the sword arm's clock and not under
+the freeze; the census row's type is "Solid" under the key. ON, all the witnesses (a sixth added: a second press over
+the gone rocks' cells) reproduce at 0 px. OFF keeps the throw. Four mutants red as predicted.
+
+**D2** (ON, measured): the bounded set reds only the defaults pin; the survey's 33 rock-room steps are byte-identical
+ON vs OFF. No solver arm plans a Fire press at a rock: each Fire stance planner refuses a stance whose flame reaches
+one, and the `break` verb takes the Sword or the Ghost Sword. A Fire `break` arm (the game offers it to a run with Fire
+and no Sword) is a follow-up, not part of this key.
+
+### Seedling fidelity WALLSFLIP — every row the `chaserSpinnerWalls` flip moves, explained; one lost uncapped solve handed to hammer
+
+Planner `seedling-fidelity-planning-19`, wave 39b (⚖ the user 2026-11-11, *"Cloud slice finishes it"*). Base
+`fidelity-flip/walls` @ `4931c026e7` (the flip built, NOT licensed). No model, solver, walker or rules source changed.
+The report is `CC/docs/cloud-reports/seedling-fidelity-wallsflip.md`.
+
+**One mechanism behind every mover.** A live spinner stops a chaser whose `solids` hold "Enemy". On L40 that is
+`spinner@816,848` on `bob@736,752`'s first step (x 744 shaft; 2 to 5 px behind from then on) and `bob@288,112` from
+t1251 on the north-west walk. Every moved pin is a tick, a work count or a named body that follows from where those two
+bobs stand. No mover turns a hitless plan into a hit-taking one.
+
+**D1 — `hammerClearTagChain.train` leg 871: a LOST SOLVE of an uncapped pin, and it is the search's.** Under the wall
+the solve refuses at t724 (`burn stance … the combat ladder is EXHAUSTED`, work 885; before: 1122 t, work 2772). The
+pre-wall 1122-t plan is still a hitless walk: it replays row for row on the wall-ON model, and the GAME (p4g, the
+delivered AP set) played it with 0 hits, 1122/1122 ticks sampled, the wall-ON model at 0 px (12,774 bob + 5,206 spinner
+comparisons). The two drives part at t629 (the first opportunistic strike lands a tick later); the first decision
+(`kill spinner@880,848`) ends at t724 instead of t731, 5.5 px further down the shaft and 7.1 px from `bob@736,752`'s body
+(3 hits at t700, still standing until ~t736), and the next plan's ladder names that body and has no rung for it. Handed
+to the hammer arc. ⚠ On the page's own dispatch (shipped defaults, budget 640) the same captured request refuses at
+its deadline in BOTH arms at 13 clocks, as does 872's: the wall moves no page verdict there.
+
+**D2 — leg 872** still solves hitless (work 3467 → 3823, 2389 → 2385 t). **D3 — `hammerChooserPair.train`**: at 5196 no
+pair admits, the shipped size 3 admits the triple and the kill + chain still follow (t855 → t920, death t1046 → t1228);
+at 5172 only the named danger moves. Over 111 clocks (5140..5250, size 2) a pair admits first only at 5148/5193/5238
+(one hammer period apart) and its kill's dwell is hit at tick 3: "a pair admits and kills" has no witness clock under
+the wall. **D4 — `hammerOpportunisticStrike` step 67**: every tick +4 or so (first aim t651 → t655); `deferred` 5 → 0
+and one certified strike walk instead of two. **D5 — `fidelityWandHold` leg 368**: 1601 → 1600 t (one opportunistic
+press at t1430), re-recorded on p4g, 1599/1599 ticks sampled, 0 hits, 0 px. **D6 — skin goldens**: the two
+`bombpusher-L40` goldens are computed from `l40button-l41-part0`, which the flip branch re-recorded; regenerated.
+
+**Gates at the head.** Bounded default tier 168 files 5,049 / 5,049; the 19 Seedling train files that read L40 all
+green; producers 98 run / 0 red; acceptance `abb206c8…` unchanged; tapeRunner pairs 643 `beea3ad6…` unchanged; local
+survey steps 66/86/96/98/137/150 equal verdicts in both arms (66 and 96: refusal text only).
+
+**Trap candidates.** (1) A pin that says "SOLVES" under an uncapped, switch-pinned arm is not a page solve: read the
+same request on the worker's dispatch before calling its loss a regression (871's page arm refuses in both arms).
+(2) A golden computed from a tape moves when the tape is re-recorded, whatever the switch: grep a re-recorded tape's
+name in the tests before the push, not after CI. (3) A refusal that appears two ticks after a kill may be the ladder
+meeting the body it just killed: check the named danger's `hits` before reading it as a live chaser.
+
+### Seedling hammer-phase VOLLEY-FLIP — `TURRET_APPROACH_VOLLEY_ORDER` ON by default
+
+⚖ The user, 2026-11-10: *"Build the flip next (Recommended)"*, after BK2-APPROACH-ORDER landed OFF (train 88, main
+`b133de7af0`). The switch now reads `SEEDLING_TURRET_APPROACH_VOLLEY_ORDER !== '0'`, default `true`; `=0` opts out.
+What moves at the default: L40's Boss Key 2 from L39 solves inside the held retry (3,236 → 1,382 units, the same plan);
+flag 8 from L43 through the keylock arm plays the right side's wait-35 try (8 forks, 740 ticks, hitless) where the
+ascending order played the up side's wait 25 (27 forks, 748 ticks); a keylock approach that refuses asks one anchor probe
+a route more (L40 flag 8 with the south door shut: 12 → 24 forks, the same `no-plan` tally). `hammerKeylockTurret.test.js`
+pins both at the default and keeps the pre-flip values under `withTurretApproachVolleyOrder(false)`. The keylock arm asks
+`approachKillForCorpse` itself, so the order reaches it with `TURRET_APPROACH` off (the slice's "asked only under
+`TURRET_APPROACH`" was too narrow).
+
+### Seedling fidelity FIREBREAK — the `break` verb takes Fire for a run that holds no Sword (`fireBreakArm`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 40 (⚖ the user 2026-11-11, *"Fire break + fencepost now"*). Base
+`4bbf15fea9` (main, train 91: 131 keys, 121 default-ON). The report is
+`CC/docs/cloud-reports/seedling-fidelity-firebreak.md`.
+
+**W0.** ROCKFIRE left the run able to step a Fire press that breaks a rock (`fireRockArm`, ON) and the solver unable
+to plan one: `resolveBreakStrategy` refused every run whose selected slot was not the Sword or a modelled Ghost Sword,
+and every Fire stance planner treats a rock in the flame as a stray. Measured from tile centres, each shipped rock's
+3x3 ring reaches it; what differs is what else the flame reaches. L0's three, L3's `@96,112`, L15's two, L16's
+`@96,64`, `@96,80` and `@304,64`, L30's, L53's two, L73's, L92's two and L100's have a cell that reaches the rock
+alone; every cell beside L40's three and L41's two also reaches a second rock (and L40's, spinners), and L16's
+`@112,80` has one clean cell, on its far side. The rules name `HasAny(Ghost Spear, Progressive Sword)` on every
+rock-gated edge and on L0's two rock events; none names Fire. No leg of the divergence derivation (934) and no leg of
+the survey route (54) holds Fire without the Sword, so neither instrument can see this arm: the census is its own
+(`evidence/census-*.txt`).
+
+**D1** (`fireBreakArm`, OFF, last key, `SEEDLING_FIRE_BREAK_ARM`): `fireBreakAdmits` (the run holds Fire, not the Fire
+Wand, and neither the Sword nor the Ghost Sword), `resolveFireBreak` (the rock's own test, then a stance whose flame
+reaches that rock and nothing else, out of static danger volumes, reachable directly or under the hypothesis without
+this rock) and `execFireBreak` (settle, lean, re-ask the audit, certify the press and its wait hit-free on a fork,
+select the Fire's slot, press once, wait `FIRE_BREAK_WAIT_TICKS` = 23, restore the slot). The step-off's `break` takes
+a Fire order when the door is its stance. `rockHypothesis` admits a rock for such a run only where some cell's flame
+reaches it alone (`fireBreakStances`, the resolver's own scan): the bounded set ON found `fidelityL40Button`'s *"a run
+with no sword hypothesises no rock"* red while the guard was missing (L40's three rocks, which no flame reaches
+alone, were hypothesised for a run that held Fire). A Ghost Sword held without the Sword is NOT admitted: admitted, L0's west rock
+turned today's named refusal into `levelRun`'s throw at tick 0 (the walk's strike policy presses the ghost slot). The
+certificate came from the census: L73 from the L72 landing pressed at t101 and `bulb@80,80` hit the standing player at
+t115; with the certificate that order refuses naming the bulb. 30 rows, ten mutants red as predicted.
+
+**D2** (the game, p4g, headless): `probe-seedling-fire-break.mjs --record`, six solver plans in
+`fixtures/firebreak-witness/`, each 0 px on every sampled tick with the rock flag on the model's `goneAt + 1` and no
+hit: L0's east and west flagged rocks, the east rock with the Wand selected (the Fire slot selected for the press and
+the Wand's restored), L3's pocket (the rock broken from the latched door, then the crossing to L11), L30's rock on
+the pit (the fall to L31), and L92 from the L87 landing (both `tag = -1` rocks, out to L91, 466 ticks beside a
+spinner, a jellyfish and a bob). ON, a Fire-and-no-Sword run solves 60 census requests OFF refuses (37 of 89
+rock-by-arrival clear-tags, 7 of 20 edge crossings, 16 of 174 legs), every one hitless, the same 60 through
+`twoPassSolve`. The survey's 33 rock-room steps are byte-identical ON and OFF.
+
+**Trap candidates.** (1) A harness that calls `solveSegment` without `forkRun` runs every fork-certified verb
+uncertified: the census took a hit the page's solve would have refused. Pass `forkRun` wherever a result is quoted.
+(2) A request is its staging: L92's crossing solves from `arrivalStaging` and refuses under `r9-solve-16`'s seam clock
+(the spinner's phase). Name the staging beside a verdict. (3) An admission keyed on "holds no Sword" has to read
+`hasGhostSword` too: the strike policy presses that slot on a walk, and `levelRun` throws on it without the Sword.
+
+### Seedling fidelity FENCEPOST — a faded-out spinner leaves the roster on the game's read (`spinnerRemoveRead`, OFF); the flip moves kill plans and is not made
+
+Planner `seedling-fidelity-planning-19`, wave 40 (⚖ the user's GO 2026-11-11, *"Fire break + fencepost now"*). Base
+`4bbf15fea9`. The report is `CC/docs/cloud-reports/seedling-fidelity-fencepost.md`.
+
+**W0.** L39PHANTOM's residue 1 holds, and the cause is one line of FlashPunk: `Engine.update` is `World.update();
+World.updateLists();` (`net/flashpunk/Engine.as:70-78`), so a spinner whose `Mobile.death` reached `alpha <= 0` is out of
+the world, with `Spinner.removed()` run, at the END of that update. `stepSpinner` says `removePending` on that step and
+`removed` at the top of the next, so every between-ticks read keeps the corpse for one observation. Four levels hold a
+spinner (L18, L39, L40, L92). Of the 293 committed tapes, 14 cross a spinner death and hold 25 corpse reads
+(`evidence/tools/tape-death-census.mjs`). ⚠ Read on the way, not fixed: `dangerMap.spinnerDanger` pairs roster bodies
+with forecast rows BY INDEX, so on the corpse read (and on any read whose horizon holds a removal) every body listed
+after the corpse is priced at another body's forecast rect.
+
+**D1** (`spinnerRemoveRead`, OFF, last key, `SEEDLING_SPINNER_REMOVE_READ`): `levelRun.advance`'s body is one arrow and
+`settleSpinnerRemovalsNow` runs below it, the tick's own `updateLists()`: a `removePending` body of the state this tick
+stepped becomes `removed`, after the contact and the block sweep have read it. `spinner.js` is unchanged. ⚠ The first
+cut left the removal's write loop (`spinnerWrites`, the banked clear, the kill-lock declaration) on the next tick; with
+the key ON `solverBot`'s kill verb, which ends on the roster and then asks `spinnerKillLockOpens`, threw *"recorded
+NOTHING"* in L18. The loop is now one arrow with two callers (in place, as before; the settle, ON) and stamps the same
+values either way, so the roster and the ledger move together. ON, the L39PHANTOM game witness has ZERO fencepost
+ticks (the model's readout is the game's: destroy t1267, last listed t1277, gone t1278), and all 293 committed tapes
+replay to byte-identical streams with 0 corpse reads. Mutants M1, M2, M3, M5 red; M4's source-shape prediction was wrong
+(seven other rows caught it).
+
+**D2** (ON, measured; the flip is NOT made): nothing stepped moves, but a PLAN does — the kill verb ends one tick
+sooner per spinner death, and the hammer's 45-tick phase turns that tick into more in L18/L39/L40. Three producers
+drift (`r8-l18`, `r8-d2-chain`, `r9-campaign`: `r8-solve-18` three input rows one tick sooner at 467 ticks,
+`r9-solve-18` 390 → 440), the acceptance batch md5 moves (one row, 232 → 231), 26 bounded vitest rows and most of the
+L40 train-tier rows red (hammer-owned pins among them). The local survey's 11 spinner-room steps keep their verdicts (9
+SOLVED / 2 REFUSED), every solve hitless, the four L39 steps 184–228 ticks SHORTER ON. A flip owes re-records and the
+hammer arc's signature on its pins, so it waits for a licence.
+
+### Seedling hammer-phase DRILL-EXIT-FLIP — `DRILL_EXIT_PASS` ON by default
+
+⚖ The user, 2026-11-11: *"DRILL_EXIT_PASS flip"* (the hammer replan after the volley flip). The switch now reads
+`SEEDLING_DRILL_EXIT_PASS !== '0'`, default `true`; `=0` opts out. It was ready once fidelity's DRILL-WATER put the
+drill's hop into water in the model (`drillTerrainSwitch` ON): L91's two legs across `drill@64,80` both solve with the
+armed timed pass, 718 (L89 arrival → L92) in 190 ticks and 719 (the whole-game walk's L91 → L89) in 223, each certified
+on a fork and hitless. A walk that solves is never pre-empted and a walk that refuses after spending ticks keeps its
+refusal (L88's 704), so the flip moves only door legs whose walk refuses on a live drill before a tick is spent.
+`hammerDrillExitPass.test.js` pins both arms explicitly; its switch row now pins the default ON.
+
+### Seedling fidelity AFTERROWS — every `withL40Flip(false)` BEFORE pin in fidelity gets its AFTER at the shipped defaults
+
+Planner `seedling-fidelity-planning-19`, wave 41 (⚖ the user 2026-11-12, *"AFTER rows at L40 defaults"*). Base
+`737a451f50`. Rows and fixtures only; no model, solver, walker or rules source changed. The report is
+`CC/docs/cloud-reports/seedling-fidelity-afterrows.md`.
+
+**Census:** 16 wrapped rows in nine files. Each keeps its BEFORE row and gains an AFTER row at the shipped defaults.
+Where a single flip switch explains the move, it also gains a control (the defaults minus that switch) where the BEFORE
+property still holds. Five switches explain every attributed mover:
+- `CHASER_STAGED_HUNT`: L30KEYLOCK's both-OFF and WAIT-alone arms; L40BK2B's notch kill.
+- `BOMB_PHASE_WAIT`: leg 368's three D2 pins.
+- `LATCH_WEIGH_FIRST`: L40LATCH's three pins; L40RES's OFF arm.
+- `CHOOSER_CUT`: the pocket chain's refused prefix.
+
+**No row lost a solve, and no AFTER plan takes a hit.** Both L40 chains whose witness was a refused prefix now SOLVE
+Boss Key 2, as do L30 (240,80) and leg 368 ON at 5290. Leg 368 at 5290 is now hitless (1714 t; the t1222 hit is gone).
+Seven new game witnesses (p4g, 0 px, 0 hits): `l40bk2-pocket-shipped` (4692 t), `l40latch-orbit-shipped` (4144 t),
+`l40bk2b-{free,plain}-shipped`, `afterrows-l30-pit224-off`, `afterrows-l30-pit240-wait`, `afterrows-l40-368-s5290`.
+
+Six BEFORE properties are not covered at the defaults; four of them have no single-switch control. Leg 368's AFTER plan
+shows a model gap: the bombpusher's last shot is 3 ticks early from t1703, so the witness is recorded through t1702.
+⚠ The BEFORE witness builders now run into the flip: `l40Bk2PocketTape` and `l40LatchOrbitTape` throw at the defaults.
+Re-record a BEFORE witness only under `withL40Flip(false)`.
+
+### Seedling hammer-phase KILLLOCK-FLIP — `KILLLOCK_CHASER_REWIND` and `KILLLOCK_LINE_STANCE` ON by default
+
+⚖ The user, 2026-11-11: *"Page play, then flip both"* (the WALK-WALLS answer), and 2026-11-12: *"Stack all three"* (this
+flip rides one branch with the drill-exit flip and YETI-TALK, OFF). Both switches now read `SEEDLING_<NAME> !== '0'`,
+default `true`; `=0` opts out. The evidence is WALK-L53-PAGE's: with both on, L53's `r2c2 → r14c9` crossing (the
+whole-game walk's BK3 kill-lock) solves in 608 ticks and plays hitless on the game page (p4g, 0 divergences, arrives
+L54), and the whole-game walk passes entry 24 with the same plan digest. `KILLLOCK_LINE_STANCE` is read only with
+`KILLLOCK_CHASER_REWIND` on and a rewind, so the two flip together. `hammerL53Killlock.test.js` and
+`hammerNewLocks.test.js` pin each arm explicitly; their switch rows now pin the defaults ON.
+
+### Seedling hammer-phase KILLLOCK-FLIP, revised — `KILLLOCK_LINE_STANCE` back OFF (`KILLLOCK_CHASER_REWIND` stays ON)
+
+⚖ The user, 2026-11-14: *"Land, LINE_STANCE OFF"*. The hammer stack's route survey to the end measured `KILLLOCK_LINE_STANCE`
+making step 227 (L98 Chest → L99) solve by taking 2 hits it never billed: `spinningaxe@128,64` at t358 and t381, on a
+483-tick plan whose rows are brave, kill and walk (no forced-hit row). A plan that tanks a hit does not ship. With the
+switch off and the rewind on, the same step solves in 520 ticks with 0 hits. Step 228 (L99), which the line stance had
+reached, refuses again, on the shake-band question about whether a lavarunner is on screen. The game sweeps' L98 legs were
+hitless in every arm. The switch reads `SEEDLING_KILLLOCK_LINE_STANCE === '1'` again (default `false`), and
+`hammerNewLocks.test.js`'s switch row pins all three OFF.
+
+### Seedling fidelity ROCKBUTTON — a landed FallRock is a Solid that holds a Button down (`fallRockHoldsButton`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 41 (⚖ the user's GO 2026-11-12, *"Launch it now"*). Base `add369e82f`.
+The report is `CC/docs/cloud-reports/seedling-fidelity-rockbutton.md`; it starts from hammer ROCK-HOLDER's witness.
+
+**W0.** `Button.update` collides `["Player","Enemy","Solid"]` and excludes only a `Cover` (`Button.as:16,30-39`); a
+landed `FallRock` / `FallRockLarge` is `type = "Solid"` (`FallRock.as:42-47,80`, `FallRockLarge.as:50-56,100`).
+`levelRun.movingSolidsNow()` carried blocks, crushers and ice turrets only. The census over all 116 atlas levels finds
+11 rock entities and exactly ONE rock-on-activator overlap: L28 `fallrock@112,240` on `button@112,240` (no FallRockLarge
+or Moonrock rests on any presser or activator cell). Hammer's walk/control reproduce on p4g at this base.
+⚠ **The frozen span is not inert.** `Button`, `Lock` and `Cover` have no `Game.freezeObjects` gate, so through the
+181-frame span `dropRock` collapses into one tick the button presses and the lock fades: a rope cut IN PLAY opens
+`grasslock@176,208` ten live ticks after the cut (game t166), not 101.
+
+**D0.** `probe-seedling-rock-button.mjs` records three p4g tapes (`fixtures/rockbutton-witness/`): the walk (rock
+booted fallen; the lock writes {28,2} at t102, the walk crosses to y 191.71, 0 hits), its control (stalls at 226.04),
+and the live fall (the solver's rope cut from the L25 arrival + 160 idle ticks). With the key ON all three reproduce at
+0 px (player, level, hits, L28 flags); OFF the walk differs on 96 ticks and the live fall on 164.
+
+**D1** (`fallRockHoldsButton`, OFF, last key, `SEEDLING_FALL_ROCK_HOLDS_BUTTON`): `movingSolidsNow()` adds
+`fallenRocksNow()`'s `fallrock` / `fallrocklarge` rows; `dropRock` steps the activators on every span frame but the
+release frame (`spanActivatorFrameNow`; the pull tick's own end-of-tick step is that one — measured: one more opens the
+lock a tick early), the rock a Solid from its landing frame (`Game.as:2341,2353`: the rock is added after the Button,
+so it updates first). `dropRocksTogether` (button / wand drops) is not stepped: unwitnessed, no rock of those paths
+lands on an activator. No new run state. OFF byte-identical (identity block = the published values). Four mutants red.
+
+**D2** (ON, measured; the flip is NOT made): all 293 committed tapes replay to identical streams; the four L39 survey
+steps (the other rope room) give identical rows; the bounded set (143 files) moves ONE pin besides the defaults row:
+`seedlingSoundCues` on `rope-witness/rope-l28-cut` gains the game's `Button.as:44` "Switch" cue at t45 (stamped without
+the span's `+90f`). **The solver still refuses** seed 2's L28 → L30 door from (136,296) with the key ON: the model opens
+the lock at t101 with no input, but `stanceHypothesis` → `deriveWeighSource` asks for a block and never reads the held
+presser — handed to hammer (the wait).
+
+### Seedling fidelity CORRIDORFLIP — `corridorBodyPricing` measured for its flip; the forecast's cost cut (`corridorForecastMemo`, OFF)
+
+Planner `seedling-fidelity-planning-19`, wave 42 (⚖ the user's GO 2026-11-12, *"corridorBodyPricing flip
+(Recommended)"*). Base `a3a5b8182e`. The report is `CC/docs/cloud-reports/seedling-fidelity-corridorflip.md`; it starts
+from fidelity CORRIDOR (wave 17) and hammer CONNECTED-L22.
+
+**W0 — the wave-17 debts at this base.** (a) *Solve cost*: the page's deadline is a WORK budget (640 units, window 85),
+deterministic; under it every one of 56 WallFlyer/Drill-room legs (node, the sweep row's inventory) answers exactly as
+unbudgeted, so no leg goes done → DEADLINE here. Wall time is the cost: 25 s → 219 s over the 56. (b) *Kill arms*: still
+none for a wallflyer or a drill in the ladder's KILL rung (step 35's chooser picks `bob@96,144`; step 84's drill "is not a
+body this run can watch die") — hammer's. (c) *Puncher*: the chaser forecast already times the punch (U10, RULESREF);
+the L12 bosslock UNBILLED-HIT rows at the defaults are game hits the model never bills, independent of this key.
+The L22 death loop reproduces (hammer's capture #49: OFF a stall after 85 grazes, work 33; ON *"combat ladder EXHAUSTED
+… wallflyer@48,112"*, work 3).
+
+**D2** (`corridorForecastMemo`, OFF, last key, `SEEDLING_CORRIDOR_FORECAST_MEMO`): the forecast's frozen context
+memoises `collides(rect)` and `tileTypeAt(x, y)` for the forecast's life, and the wallflyer trigger ray gets an exact
+bounding-box reject (`stepWallFlyer`'s optional `ctx.lineHits`). Profile-led (62 % of an ON L22 solve was the
+forecast's `step`). Exact: rows, previews and plans equal; the L22 legs take about half the wall time. Two mutants red.
+No new per-visit state.
+
+**D1** (the flip, measured; NOT licensed): survey `route=full through=end` OFF 215 / 29 → ON 214 / 30, the wave-17
+pattern by goal: 35 (L22) and 84 (L88) hit-taking solves → by-name refusals (their hits re-witnessed on p4g: t84; t48,
+t110); 119 (L88) REFUSED → SOLVED 192 t; 41 (L22) 406 t, 2 deaths → 126 t clean; 193 (L77) 475 t, 1 hit → 491 t clean —
+the three ON plans played on p4g, hits 0, clock shift [0]. No hitless leg becomes hit-taking. Acceptance `391322d6`
+in every arm; the 293 committed tapes' streams identical.
+
+### Seedling fidelity DARKSUITSTATIC — the dark suit's retaliation into a static body (`darkSuitStaticRetaliation`, OFF)
+
+Planner `seedling-fidelity-planning-21`, wave 46 (⚖ the user's GO 2026-11-16, *"Darktrap Dark Suit (Recommended)"*).
+Base `d24a057d99`. The report is `CC/docs/cloud-reports/seedling-fidelity-darksuitstatic.md`; it answers hammer
+SMALL-WALLS §9's L63 `darktrap@128,272` hand-over.
+
+**D1** (census): the static scan reaches `IceTrap`, `SandTrap`, `DarkTrap` and, under `STATIC_SWORD_ARM`, `Turret`.
+`DarkTrap.hit` is empty and `IceTrap` sets `canHit = false`: no-ops. `SandTrap` is `Enemy.hit` with an empty
+`knockback`, on F4's damage row. `Turret` reads `hitsTimer` in its fire gate after `super.update()`, a half the model
+steps above the scan: not declared. Other call sites with `e` and no `retaliate`: `shieldBossStab`, `owlBody`, `bobBoss`,
+`bossBody` (boss arms, not this slice).
+
+**D2** (`darkSuitStaticRetaliation`, OFF, last key): the scan passes the declared `retaliate`; a SandTrap kill is staged
+as the sword's, plus the graphic step `World.update` gives a blow inside the body's own update (removal 18 ticks after
+the blow, not 19). The Turret's refusal gains its D1 reason. OFF byte-identical (acceptance `391322d6` base / OFF / ON).
+
+**D3** (ON, measured; no flip): 8 seed-1 legs (906 at L63, seven at L101) and 5 survey steps (208, 211, 230, 236, 241)
+hold the suit in such a room. The survey rows are identical OFF/ON; leg 906 (node) refuses before any darktrap contact,
+ON = OFF; the bounded set and the two train files of the icetrap rooms move nothing ON.
+
+### Seedling fidelity L39HIT — the walk's L39 hit; a spinner forecast steps the room's pulsers (`pulserForecastPulse`, OFF)
+
+**D1** (diagnosis): the walk's request was rebuilt on p4g (an inv leg at the walk's sphere-6.7 inventory) and seam-swept in
+node. Seams 30036–30038 give the walk's exact 2864 t kill,l39shaft,rope,walk dashless plan. A fresh p4g page plays it with
+the hit at t1522 (`spinner@112,88`'s hammer), at 0 px with the model, and the walk's two hit samples are that run's rows bit for
+bit, game_time included. The model steps the hit; the plan was accepted because its walk segment (t1310–t1679) was certified
+against a forecast that never stepped `pulser@64,96`'s t1317 pulse on that body, and `unbilledDamageGate` (the backstop) is
+OFF.
+
+**D2** (`pulserForecastPulse`, OFF, last key, `SEEDLING_PULSER_FORECAST_PULSE`): the three spinner forecasts step a copy of
+the room's pulsers after the bodies and apply the enemy arm. ON: the forecast is exact through the hit and prices the hammer
+at t1522. The request plans 3813 t, played hitless on p4g. Survey L39 rows are shorter (65: 2740→2477; 95/133/148/165:
+2624→2359; 172: 2626→2288), the L40 rows are unchanged, no verdict moves, and nothing turns hit-taking. Acceptance `391322d6`
+in every arm. ON movers: `fidelityL39Shaft` D2 (a re-record) and its t300 row (a strike-schedule refusal, handed to hammer),
+and `pressKillCost` r5-press-glide (the shift is bypassed by design).
+
+
+### Seedling fidelity DARKSUITBOSSES — the dark suit's retaliation into a boss (`darkSuitBossRetaliation`, OFF)
+
+Planner `seedling-fidelity-planning-21`, wave 48 (⚖ the user's GO 2026-11-16, *"Dark Suit boss arms (Recommended)"*).
+Base `56dd7a3872` (the w46+w47 harvest). The report is `CC/docs/cloud-reports/seedling-fidelity-darksuitbosses.md`; it
+answers wave 46's "other call sites" hand-over.
+
+**D1** (census): every `applyPlayerHit` site whose AS3 passes `e` declares a `retaliate` except four boss arms, and each
+passes the boss itself. ShieldBoss stab: `ShieldBoss.hit` arms an unarmed boss and is otherwise a no-op (the damaging
+frames are in "stab", and `startStab` needs "sit"): held state. BobBoss body and swords: `bobBossHit(…, "Suit")`: held
+state, but the write lands mid-update. BossTotem body: `onlyHitBy = "Wand"`, no `justKnock`: a no-op. Owl body:
+`justKnock` writes `v` before the phase arms read it, and the model bills after them: not declared.
+
+**D2** (`darkSuitBossRetaliation`, OFF, last key, `SEEDLING_DARK_SUIT_BOSS_RETALIATION`): the three declared arms pass
+`retaliate`; BobBoss's bill moves inside `stepBobBossBody` (`onPlayerHit`, suit only), so form 2's re-seed precedes
+`spin` (the mutant: blade 0 at 3π/2 instead of 3π/2 − π/20 after a form-2 body contact). The suit alone kills every
+Bob form, and the third writes `{32,3}`. The Owl's refusal gains its D1 reason. OFF byte-identical.
+
+**D3** (ON, measured; no flip): only L112 is met with the suit (legs 786–789, survey step 246), and the Owl stays refused;
+survey 246 is identical OFF/ON (an ENCOUNTER-GATE refusal before any contact). Acceptance `391322d6` base / OFF / ON.
+
+### Seedling hammer-phase TALK-FLIP — `TALK_CLEAR_GOAL` ON by default
+
+⚖ The user, 2026-11-17: *"Flip; sweeps now (Recommended)"* (the hammer replan after wave 6). The whole-game wasm walk
+(re-measure-4, 24/48 on seed 1) stopped first at the L58 yeti's `flag:L58:1`: the page's goal mapper refused it
+`no-verb` because no strategy row names `solid:yeti`. YETI-TALK's mapper fix (`jsRuntimeSolver.TALK_CLEAR_GOAL`) asks the
+solver's own talk arm instead, and it shipped OFF. The switch now reads `SEEDLING_TALK_CLEAR_GOAL !== '0'`, default
+`true`, and on the page's MAIN thread `?seedlingSolverEnv=SEEDLING_TALK_CLEAR_GOAL=0` opts out through
+`solverEnvChannel.pageSolverEnvSwitchOff`, the opt-out twin of `pageSolverEnvSwitchOn`. Only a Solid that the solver's
+clear-tag arm talks maps differently, and in the shipped rules that is the L58 yeti alone. The stack sweep had shown its
+leg (`level_58__r3c3 <- in_tentacle_beast_mouth_L57_56_96 …`) as the switch's one real gain. `jsRuntimeSolverTalkClearGoal.test.js`
+pins the default ON and the page-side opt-out; its OFF and ON rows name their arm.
+
+### Seedling hammer-phase HIT-TIEBREAK + HIT-FLIP — `HIT_AWARE_ANSWER` ON by default
+
+⚖ The user, 2026-11-17: *"Slice it now (Recommended)"*. Then, for the flip, 2026-11-18: *"Flip ON, 3 sweeps (Recommended)"*.
+`betterAnswer` used to rank the anytime passes' plans on length alone. A shorter plan that the model itself plays into
+a hit therefore beat a longer one it plays hitless. Two cases: L30 `bosslock@64,32` from L31 (dashless 255 t hitless
+vs full 191 t with three hits and a death), and L12 `bosslock@416,240` from L95 under FADE_MOVE. With
+`jsRuntimeSolver.HIT_AWARE_ANSWER` ON, `solveFromTape` stamps each plan with `modelHits`, taken from the ended run's own
+`playerHits` ledger and deaths with the prefix excluded. When two plans' verdicts differ, `betterAnswer` ranks by the
+verdict alone; otherwise the old rule stands. The switch reads `SEEDLING_HIT_AWARE_ANSWER !== '0'`, default `true`.
+It runs only inside `solveAnytime` (the solve worker, or node), so the worker's env channel
+`?seedlingSolverEnv=SEEDLING_HIT_AWARE_ANSWER=0` is the whole page opt-out. `hammerHitTiebreak.test.js` pins the
+default and both arms. Its OFF rows wrap `withHitAwareAnswer(false, …)`.
+
+### Seedling hammer-phase L28 FLIP — `RESTING_HOLDER` + `KILL_STANCE_SIGHT` ON by default
+
+⚖ The user, 2026-11-19: *"Flip both, sweeps now (Recommended)"*. Seed 2's whole-game walk stopped in L28 with "no
+REACHABLE stance inside button@112,240". In the game, a rope drops `fallrock@112,240` onto that button, and the rock holds
+`grasslock@176,208` open. Three switches together solve the leg hitless. Fidelity's `fallRockHoldsButton` (already ON)
+makes the model count the landed rock as a presser. ROCK-HOLDER-WAIT's `RESTING_HOLDER` makes the solver wait out the
+lock's fade instead of looking for a press. L28-BOBSOLDIER's `KILL_STANCE_SIGHT` prices the chaser arm's kill stances
+with the sword's own Solid line test, so the bobsoldier beyond the lock dies from a stance the swing really reaches:
+L30 at t448, 0 hits, and 0 diverging samples on p4g. Both solver switches now read `SEEDLING_<NAME> !== '0'`, default
+`true`. They run in the solve worker, so the env channel is the page opt-out. `hammerRockHolderWait.test.js` and
+`hammerKillStanceSight.test.js` pin the defaults. The rows that pin another switch's behaviour (the wait alone, and
+L53's `KILLLOCK_CHASER_REWIND`) now hold `KILL_STANCE_SIGHT` OFF explicitly. ON, 9002's plan goes from 959 to 750 t, still hitless.
+**The guard rides with it** (⚖ the user, 2026-11-20: *"Add the guard flip (Recommended)"*). The first landing attempt was
+stopped on the route survey's step 227 (L98: the Chest, then the L99 stairs). `KILL_STANCE_SIGHT` re-times the kill-lock
+kill there, and the player's stand-out after the last kill sits in `spinningaxe@128,64`'s sweep: 477 t and one hit, where
+main had 520 t and none. `KILLLOCK_STANDOUT_GUARD` (from the L98-L99 slice) drives that stand-out on a replay and refuses
+the attempt on a hit, so it now ships ON too (`!== '0'`). Step 227 then solves in 537 t with no hit.
+`hammerL98L99.train.test.js` pins both arms of the shipped defaults.
+
+### Seedling hammer-phase PKC + FH FLIP — `PRESS_KILL_CHASERS` and `HIT_AVOID_PASS` ON by default
+
+⚖ The user, 2026-11-20: *"Flip PKC alone, with FH (Recommended)"*, and for FEWER-HITS *"Flip it after landing
+(Recommended)"*. **PKC** (`pressKillCost.PRESS_KILL_CHASERS`): the press kill's per-tick step prefers a hammer-clear key set
+that is also chaser-clear. L40-PAIR measured that it alone answers the L40 spinner corner. L40 flag 12 and the Chest from L39
+solve hitless at arrival clocks 5241/5242, and p4g plays 1615/1615 ticks with 0 hits. It leaves every other clock, all 54
+spinner-room legs, every survey step and the c3/c4/c6 identity rows unchanged. `PRESS_ESCAPE_SHIELD_CLAIM` stays OFF: with or
+without PKC, it makes L43 clocks take hits. **FH** (`jsRuntimeSolver.HIT_AVOID_PASS`): when the plan in hand still takes a
+model hit, a third pass re-runs the first pass's search after 1..16 idle ticks. It takes L30's bosslock continuation (leg
+302) from 1 hit to 0 and never runs on a hitless plan. `FEWER_HITS_RANK` stays OFF (it moves nothing at seed 1). Both read
+`SEEDLING_<NAME> !== '0'` and run in the solve worker. The Solver section's note names a `hit-avoid` plan and its wait
+(`seedlingSolveWatch`). Rows that need a press kill's death as their witness (`hammerPressKillGuards` HO2,
+`hammerOpportunisticStrike` step 67, `hammerChooserPair.train` 853) hold PKC OFF.
+
+### Seedling hammer-phase ROCKLOCK + FADE FLIP — `ROCKLOCK_KILL`, `KILLLOCK_CLEAR_WRITE` and `FADE_MOVE` ON by default
+
+⚖ The user, 2026-11-22: *"Flip the pair, stack with FADE_MOVE (Recommended)"* and *"Build now, sweeps at 20:00
+(Recommended)"*. **The pair** (`solverBot.ROCKLOCK_KILL` + `solverBot.KILLLOCK_CLEAR_WRITE`, NEW-LOCKS): a `rocklock` whose
+`tset` is −1 is a kill-lock, so the kill work order takes it, and the clear-tag finishes on the run's own kill-lock write.
+L26's `rocklock@112,208` crossings then solve, 0 hits (ROCKLOCK-MAPPER's p4g plays). The AP-chest rules route reaches L26
+through it. **FADE_MOVE**: during a latched fade the player waits at a fork-certified hitless refuge instead of standing in
+reach. That takes the L12 keylock family hitless at OFF's length. `FADE_MOVE_ATTACK` stays OFF. Each switch reads
+`SEEDLING_<NAME> !== '0'`. `ROCKLOCK_KILL` also reads the page URL's opt-out (`pageSolverEnvSwitchOff`), because the
+main-thread goal mapper reads it too. The defaults rows are re-pinned.
+
+The flip also takes in L26-KILL's `KILLLOCK_STANCE_AS_FORECAST`, ON by default (⚖ the user, 2026-11-22: *"Add it ON to
+tonight's stack (Recommended)"*). The kill-lock chaser arm walks to its stance undashed, as the stance forecast priced
+it. Walking there dashed arrived about 120 ticks early, inside the second puncher's dwell. On the AP-chest route, survey
+step 35 (L26 from the L25 arrival) solves in 508 t with 0 hits into L28, and the p4g game agrees. Other kill-lock rooms
+change ticks only, with 0 hits. `SEEDLING_KILLLOCK_STANCE_AS_FORECAST=0` opts out (worker).

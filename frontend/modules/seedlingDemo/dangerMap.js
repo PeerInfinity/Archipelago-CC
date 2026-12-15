@@ -84,6 +84,10 @@ import {
     CONTACT_FIDELITY,
     // ⛓ seedling-fidelity-residue D-B: the Tentacled Beast's whirlpools.
     WHIRLPOOL, whirlpoolRect,
+    // ⛓ fidelity FIREPUSH: a quiet pulser's ring is not priced (`pulserQuiet`).
+    playerBoxAt, pulserCycle,
+    // ⛓ fidelity TURRETSNAP D1: the boxes a live ice turret's contact is tested on.
+    iceTurretLiveContactCycle,
 } from './solverView.js';
 import {
     hazardVolume, volumeHitsBox, axeHitsPlayer, SPINNING_AXE,
@@ -793,6 +797,43 @@ export function phaseHazardHit(run, h, clock, tick, box) {
 }
 
 /**
+ * ⛓ fidelity BEAMLANE D1 (`CONTACT_FIDELITY.beamLaneWalk`) — **A BEAM TOWER AT UPDATE `u` OF THE VISIT, WHETHER OR NOT
+ * IT FIRES**: the `y` its beam test reads on that update (pre-bob), the side it faces, the rect it tests when it fires
+ * (`null` when it does not), and `band(d)` — side `d`'s rect at that `y`, the band the beam occupies whenever it fires
+ * there. The same timeline `phaseHazardHit` prices against (ctor at V, `Game.time` read off the run's clock), so a
+ * lane planned on these `y`s is the lane the certification prices. `null` where `phaseHazardHit` would widen by the
+ * bob (no visit clock, no `Game.time`): a lane needs the live `y`, and an unknown one is refused, never guessed.
+ */
+const BEAM_LANE_TIMELINES = new Map();
+
+export function phaseBeamTowerAt(run, h, clock, tick) {
+    if (h.tag !== 'beamtower' || clock.v === null) return null;
+    const now = run.gameTime;
+    if (!Number.isFinite(now)) return null;
+    const u = tick - clock.v;
+    if (u < 1) return null;
+    const timeAtV = now + (clock.v + 1 - run.ticksCompleted - 1);
+    const size = run.worldFor(run.level).world;
+    const key = `${h.x},${h.y}|${clock.v}|${timeAtV}`;
+    let tl = BEAM_LANE_TIMELINES.get(key);
+    if (!tl) {
+        if (BEAM_LANE_TIMELINES.size >= PHASE_TIMELINE_CAP) BEAM_LANE_TIMELINES.clear();
+        tl = { rows: [null], state: createBeamTower(h, size) };
+        BEAM_LANE_TIMELINES.set(key, tl);
+    }
+    while (tl.rows.length <= u) {
+        const k = tl.rows.length;
+        const y = tl.state.y;
+        const direction = tl.state.direction;
+        const rect = stepBeamTower(tl.state, timeAtV + k - 1);
+        tl.rows.push({ y, direction, rect });
+    }
+    const row = tl.rows[u];
+    const at = { ...tl.state, y: row.y };
+    return { u, y: row.y, direction: row.direction, rect: row.rect, band: (d) => beamRectAt(at, d) };
+}
+
+/**
  * Can this chain or beam reach the box at ANY phase? The union of its rects:
  * the chain's one arm; every side a tower's `rate` visits, each widened by the
  * bob both ways. ⚠ A conservative "yes" — the DOORSTEP test of the ladder's
@@ -941,6 +982,8 @@ export function hazardDanger(run, box, tick = null, mode = 'wait') {
                 continue;
             }
         }
+        // ⛓ fidelity FIREPUSH: a pulser that cannot hit at this sample is not a disc (`pulserQuiet`).
+        if (h.tag === 'pulser' && CONTACT_FIDELITY.fireBlockPulseShove && pulserQuiet(run, h, box, tick)) continue;
         const vol = hazardVolume(h, world.world);
         const hit = volumeHitsBox(vol, box);
         if (hit) {
@@ -949,6 +992,45 @@ export function hazardDanger(run, box, tick = null, mode = 'wait') {
         }
     }
     return out;
+}
+
+/**
+ * ⛓⛓⛓ fidelity FIREPUSH — **A QUIET PULSER IS NOT A DISC** (behind `CONTACT_FIDELITY.fireBlockPulseShove`, OFF).
+ *
+ * `Pulser.update` hits (`hit()`, whose Player arm is the 22 px ring) only `if (activate || radius > radiusMin)`, and
+ * `activate` is its group's flag. The census volume prices the ring unconditionally — which L40 measured as a wall: the
+ * one corridor to Boss Key 2 runs past `pulser@592,576`'s west and south faces, inside the ring, while its publisher is
+ * a MOMENTARY `button@816,400` 14 tiles away. Released, that pulser cannot hit. So the ring is LOUD at a sample iff
+ *   · the sample's box presses one of its group's pressers (a walk onto its own button arms it), or
+ *   · the pulser is armed now by something OTHER than the player's current press (a latched group, or a Solid on
+ *     the button: `armedPulsers` with the player's box off every presser of the group), or
+ *   · it is armed by the player now, or `hit()` ran on the latest tick (`pulserHits`), and the sample is within one
+ *     pulse (`pulserCycle().pulseTicks`) of now — a ring mid-expansion finishes after its flag drops.
+ * Otherwise it is skipped. A WAIT sample (`tick` null) is now. ⚠ Bounds, named: a Solid pushed onto its button DURING
+ * the walk is not foreseen (the run's `armedPulsers` sees it the tick it lands), and a ring a walk leaves running is
+ * covered for one pulse from NOW, not from the release — exact wherever the button is more than a pulse's walk from
+ * the ring (L40: 14 tiles).
+ */
+function pulserQuiet(run, h, box, tick) {
+    const id = `pulser@${h.x},${h.y}`;
+    const pulser = (run.world.pulsers ?? []).find((p) => p.id === id);
+    if (!pulser) return false;
+    const group = (run.world.pressers ?? []).filter((p) => p.t === pulser.t);
+    if (group.some((p) => rectsOverlap(box, p.rect))) return false;
+    const now = run.ticksCompleted;
+    const armed = Boolean(run.entities('armedPulsers')?.has(id));
+    const here = playerBoxAt(run.state.x, run.state.y);
+    const byPlayer = group.some((p) => rectsOverlap(here, p.rect))
+        && !(run.entities('latchedGroups')?.has(pulser.t));
+    if (armed && !byPlayer) return false;
+    const hits = run.ledger('pulserHits') ?? [];
+    let last = null;
+    for (let i = hits.length - 1; i >= 0; i -= 1) {
+        if (hits[i].id === id && hits[i].level === run.level) { last = hits[i]; break; }
+    }
+    const ringing = armed || (last !== null && last.t >= now);
+    if (ringing && (tick === null || !Number.isFinite(tick) || tick <= now + pulserCycle().pulseTicks)) return false;
+    return true;
 }
 
 /**
@@ -1113,6 +1195,28 @@ export function chaserDanger(run, box, horizon, bodies = null, { perTick = false
             }
             continue;
         }
+        /**
+         * ⛓⛓ fidelity RULESREF D1 (`CONTACT_FIDELITY.punchGateTimed`, OFF; the walk's gate hands `swordTick` for a room
+         * with a live puncher too, `solverBot.punchTickAt`) — a body whose ONE-tick forecast row carries `punch` is priced
+         * as the TRANSIT arm prices it: the punch box on the tick its wind-up ends, and the bare body (`Puncher.solids`
+         * holds `"Player"`, so its contact needs the player to walk INTO it) unless its own gate refuses the contact.
+         */
+        if (swordTimedNow && !sworded && CONTACT_FIDELITY.punchGateTimed) {
+            const f = swordTick.find((x) => x.id === c.id);
+            if (f && f.punch !== undefined) {
+                if (c.destroy) continue;
+                if (f.punch && f.punch.live && (f.punch.hitsPlayer || rectsOverlap(box, f.punch.rect))) {
+                    out.push({ kind: 'chaser', id: c.id,
+                        why: 'the punch, timed (one forecast tick at this box): the `attackPlayer` box off the body\'s '
+                            + 'edge ends its wind-up on the walk\'s first sample' });
+                    continue;
+                }
+                if (!plannerContactFree(f, 'on').contactFree && rectsOverlap(box, chaserBoxAt(f.tag ?? c.tag, f.x, f.y))) {
+                    out.push({ kind: 'chaser', id: c.id, why: 'the body, bare, one forecast tick on (its punch is timed)' });
+                }
+                continue;
+            }
+        }
         // ⛓ fidelity CORRIDOR: a forecast body that carries its contact gate's own timer is asked with it
         // (`contactHitsTimer`, `corridorBodyPricing` ON only) — the Player's later write in the tick is not the gate's.
         const bodyFree = perTick && plannerContactFree(c.contactHitsTimer !== undefined
@@ -1271,10 +1375,34 @@ export function chaserDanger(run, box, horizon, bodies = null, { perTick = false
  * if it is not in the live roster now, the run removed it. A spinner the run
  * never steps (a room whose roster is not tracked) has no such row and is still
  * priced at its placement, which is the honest reading there.
+ *
+ * ⛓⛓ fidelity L39PHANTOM D1 (`CONTACT_FIDELITY.spinnerRosterGone`, OFF) — **AND A SPINNER ANYTHING ELSE KILLED.** The
+ * press ledger is ONE killer's receipt. A `Pulser`'s ring (`Pulser.as:108-111`, `t: "Pulse"`; the model's
+ * `stepPulsersNow`), a bomb, a dark hit, a ghost swing, water, lava or a pit write no `spinnerPressHits` row, so their
+ * corpse fell through to "a static Enemy body at its placement" — trap 157's dead half again. Measured (WALLS-CENSUS-2,
+ * re-measured at this slice's base): L39's `pulser@64,96` kills `spinner@112,88` (game-witnessed at 0 px:
+ * `fidelityL39Phantom`, t1267, removed from the game's world at t1278), and the dashless pass of the census leg
+ * (`level_39__r25c9 <- in_L38_144_0 -> Level 039 - Totem Part 72,40`) then refuses on its placement with the live
+ * roster empty. ON: a spinner the run's OWN roster was built with (`world.spinners`, `createSpinnerState`'s source:
+ * every live `Spinner` at the visit's start, `check()` applied) that is ABSENT from the live roster now was removed by
+ * the run — whatever removed it — and is not priced at its placement either.
+ *   · the roster is built whole at the visit's first read (`activeOffScreen`: no spinner spawns or wakes later), so
+ *     "absent" never means "not yet";
+ *   · a spinner in its death fade is still IN the roster (`spinnerRects` filters `removed`, not `destroy`) and is
+ *     still harmful there (`Spinner.update` swings the hammer after `super.update()` with no `destroy` test), so it
+ *     stays with the live arm (`spinnerDanger`), as OFF;
+ *   · a run with no roster read (`spinnerBodies` not an array) or a world with no `spinners` list: nothing changes, so
+ *     a room the run does not step is priced exactly as OFF.
+ * OFF: byte-identical (the press ledger only). `SEEDLING_SPINNER_ROSTER_GONE=0|1`.
  */
-function spinnersTheRunSteps(run) {
-    const ids = new Set((run.entities('spinnerBodies') ?? []).map((b) => b.id));
+function spinnersTheRunSteps(run, world = null) {
+    const roster = run.entities('spinnerBodies');
+    const ids = new Set((roster ?? []).map((b) => b.id));
     for (const h of (run.ledger('spinnerPressHits') ?? [])) if (h.landed) ids.add(h.id);
+    if (CONTACT_FIDELITY.spinnerRosterGone && Array.isArray(roster)) {
+        // every spinner the visit was built with; the live ones are in `ids` already, so this adds exactly the gone
+        for (const s of (world?.spinners ?? [])) ids.add(s.id);
+    }
     return ids;
 }
 
@@ -1284,7 +1412,60 @@ function spinnersTheRunSteps(run) {
  * verdict (`darkTraps` is `null` while `CONTACT_FIDELITY.darkTrapLight` is off, so this set is empty then).
  */
 function darkTrapsHarmless(run) {
-    return new Set((run.entities('darkTraps') ?? []).filter((b) => b.startDying || b.removed).map((b) => b.id));
+    const out = new Set((run.entities('darkTraps') ?? []).filter((b) => b.startDying || b.removed).map((b) => b.id));
+    /**
+     * ⛓ fidelity CORPSEBUMP D2 (`CONTACT_FIDELITY.corpseBumpWeigh`, OFF): AND A DEAD ICE TURRET. `IceTurret.hitPlayer`
+     * and `.hit` both return on the "dead" anim (`IceTurret.as:119-133`), so a corpse has no contact; its body is a
+     * Solid the planner already meets (`collidesSolid`'s turret arm), and it MOVES when bumped, so its placement is
+     * not where it is. The corpse weigh's bump stance is beside the placement (measured: L40, (488,424) refused as
+     * "a static Enemy body at its placement"). OFF: priced at its placement, as before.
+     */
+    if (CONTACT_FIDELITY.corpseBumpWeigh) {
+        for (const [id, t] of (run.entities('turrets') ?? [])) if (t.dead || t.removed) out.add(id);
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓ fidelity TURRETSNAP D1 (`CONTACT_FIDELITY.turretSnapPricing`, OFF) — A LIVE ICE TURRET'S BOX IS NOT ITS PLACEMENT.
+ *
+ * `contactRect` is the census box at the ctor point. The game tests a live `IceTurret`'s contact only after `input()`
+ * has snapped it (`iceTurret.iceTurretLiveContactCycle`: the snap precedes `hitPlayer` in the same update, and an
+ * off-screen turret runs neither), so the box a contact can meet is the hull of its rest two-cycle, wherever the run's
+ * turret stands now (a turret the run has not brought on screen yet still reads its ctor point, and that is correct:
+ * this prices the box the player can be touched by, not where the body is drawn this tick). A run position outside
+ * the cycle (a solid the half-pixel move met) is added to the hull rather than trusted away.
+ *
+ * `null` (the caller keeps `contactRect`): the key OFF, not an ice turret, or a turret the run does not step (no row
+ * — the model has no live body, so the placement is the honest reading) or that is dead or removed (the corpse arm,
+ * `darkTrapsHarmless`, owns that).
+ *
+ * @returns {?{rect: object, why: string}}
+ */
+export function liveTurretContactRect(run, inst) {
+    if (!CONTACT_FIDELITY.turretSnapPricing || inst?.as3 !== 'IceTurret') return null;
+    const id = `${inst.tag}@${inst.x},${inst.y}`;
+    const t = run.entities('turrets')?.get?.(id) ?? null;
+    if (!t || t.dead || t.removed) return null;
+    const cyc = iceTurretLiveContactCycle(inst.cx, inst.cy);
+    const inCycle = cyc.points.some((p) => p.x === t.x && p.y === t.y);
+    const atCtor = t.x === inst.cx && t.y === inst.cy;
+    let r = cyc.hull;
+    if (!inCycle && !atCtor) {
+        const x = Math.min(r.x, t.rect.x);
+        const y = Math.min(r.y, t.rect.y);
+        const right = Math.max(r.right, t.rect.right);
+        const bottom = Math.max(r.bottom, t.rect.bottom);
+        r = { x, y, w: right - x, h: bottom - y, right, bottom };
+    }
+    return {
+        rect: r,
+        why: `a live ice turret, priced at the hull of its rest two-cycle `
+            + `(${cyc.points.map((p) => `${p.x},${p.y}`).join(' / ')}) — \`input()\` snaps it before \`hitPlayer\` `
+            + `in the same update, so its ctor box (${inst.cx},${inst.cy}) is never a contact `
+            + `(the run's turret ${atCtor ? 'has not been on screen yet' : (inCycle ? 'is in the cycle'
+                : `stands at (${t.x},${t.y}), outside the cycle, and is added`)}; \`turretSnapPricing\`)`,
+    };
 }
 
 export function staticEnemyDanger(run, box) {
@@ -1302,7 +1483,7 @@ export function staticEnemyDanger(run, box) {
      * ⛓ U6 — AND A SPINNER THE RUN KILLED IS NOT AT ITS PLACEMENT EITHER
      * (`spinnersTheRunSteps`).
      */
-    const live = spinnersTheRunSteps(run);
+    const live = spinnersTheRunSteps(run, world);
     const harmless = darkTrapsHarmless(run);
     /**
      * ⛓ fidelity DRILL D2 (`drillMixedRooms`): a drill the run STEPS is not at its placement once it has hopped — the
@@ -1311,6 +1492,16 @@ export function staticEnemyDanger(run, box) {
      */
     const liveDrills = CONTACT_FIDELITY.drillMixedRooms
         ? new Map((run.entities('drillBodies') ?? []).map((d) => [d.id, d])) : null;
+    /**
+     * ⛓ fidelity WALLFLYERCORPSE D2 (`wallFlyerCorpseGone`): a wallflyer the run no longer holds LIVE — removed, or
+     * dying (the "die" anim on, then `destroy` while it fades) — is not priced at its placement: `Enemy.hitPlayer` is
+     * gated `!destroy && currentAnim != "die"` (`Enemies/Enemy.as:211-221`). Live = the family's own reading
+     * (`!destroy && dieAnim === null`). A family that is not an array (no such read) skips nothing. OFF: every
+     * wallflyer at its placement, as before.
+     */
+    const wallFlyerFamily = CONTACT_FIDELITY.wallFlyerCorpseGone ? run.entities('wallFlyerBodies') : null;
+    const liveWallFlyers = Array.isArray(wallFlyerFamily)
+        ? new Set(wallFlyerFamily.filter((w) => !w.destroy && !w.dieAnim).map((w) => w.id)) : null;
     for (const inst of (world.combat?.enemies ?? [])) {
         if (stepped && isBridgedChaser(inst.tag)) continue;
         if (live.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
@@ -1321,13 +1512,19 @@ export function staticEnemyDanger(run, box) {
         if (pricing.pricedBy === 'stepPlacedGrenadesNow') continue;
         const liveDrill = liveDrills?.get(`${inst.tag}@${inst.x},${inst.y}`) ?? null;
         if (liveDrill?.removed) continue;
-        const r = liveDrill ? liveDrill.rect : contactRect(inst);
+        if (liveWallFlyers && inst.tag === 'wallflyer' && !liveWallFlyers.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
+        // ⛓ fidelity DRILLWATER D1: a drowned/burnt or falling drill bills no contact — `destroy` gates `Enemy.hitPlayer`,
+        // and the pit's descent replaces it (`Enemy.as:96-111`). Its body fades out; nothing to price. (A sword-killed
+        // drill's "die"/fade pricing is DRILLKILL's and is left as it was: this reads the terrain verdict only.)
+        if (CONTACT_FIDELITY.drillTerrainSwitch && liveDrill && (liveDrill.terrainDeath || liveDrill.fallInPit === true)) continue;
+        const liveTurret = liveTurretContactRect(run, inst);
+        const r = liveDrill ? liveDrill.rect : (liveTurret ? liveTurret.rect : contactRect(inst));
         if (!r) continue;
         if (rectsOverlap(box, r)) {
             out.push({
                 kind: 'enemy',
                 id: `${inst.tag}@${inst.x},${inst.y}`,
-                why: liveDrill ? `a stepped drill, priced as a static box where it stands now (${liveDrill.x},${liveDrill.y}) `
+                why: liveTurret ? liveTurret.why : liveDrill ? `a stepped drill, priced as a static box where it stands now (${liveDrill.x},${liveDrill.y}) `
                     + '(`drillMixedRooms`: it hops only when the player is in its run range with a clear line)'
                     : `a static "Enemy" body at its ${stepped ? 'placement (this room is '
                     + 'stepped, so this class is unbridged and does not move)'
@@ -1406,12 +1603,18 @@ export function staticEnemyDanger(run, box) {
  * disc slice 6 drew was half a pixel off its own body, invisible under a
  * 13 px pad and NOT invisible to a raycast from the point.
  */
-export function spinnerDanger(run, box, horizon) {
+export function spinnerDanger(run, box, horizon, walkRow = null) {
     const bodies = run.entities('spinnerBodies') ?? [];
     if (bodies.length === 0) return [];
     // `forecast[i]` is the state at the top of tick `ticksCompleted + 1 + i`,
     // and it is a list of RECTS in the same order `spinnerBodies` reports.
-    const ahead = horizon > 0 ? (run.spinnerForecast(horizon)[horizon - 1] ?? null) : null;
+    /**
+     * ⛓ fidelity L40BK2 D2 ⛓ hammer hand-over 368 (`dashSpinnerForecast`, OFF) — `walkRow` is the walk's OWN row for
+     * this sample (`previewWalk`'s spinner cursor: the same forecast with the walk's presses struck): `{rects, ids}`,
+     * read BY ID (a body the walk killed has no row and prices nothing). `null` (every other caller): the run's
+     * press-blind forecast, as before.
+     */
+    const ahead = walkRow ? null : (horizon > 0 ? (run.spinnerForecast(horizon)[horizon - 1] ?? null) : null);
     /**
      * ⛓⛓ SEEDLING SWIM U6 (D2) — **ROW `h − 1` SWINGS AT `gameTimeAt(h − 1)`.**
      * `advance` steps the spinners, bills their contacts at `clock.now()`, and
@@ -1426,7 +1629,9 @@ export function spinnerDanger(run, box, horizon) {
         ? run.gameTimeAt(Math.max(0, horizon - 1)) : null;
     const out = [];
     bodies.forEach((b, i) => {
-        const r = ahead?.[i] ?? null;
+        const j = walkRow ? walkRow.ids.indexOf(b.id) : i;
+        if (j < 0) return;
+        const r = walkRow ? walkRow.rects[j] : (ahead?.[i] ?? null);
         // ⛔ `+ originX`, not the rect's centre — see the docblock.
         const ex = r ? r.x + SPINNER.originX : b.x;
         const ey = r ? r.y + SPINNER.originY : b.y;
@@ -1453,7 +1658,8 @@ export function spinnerDanger(run, box, horizon) {
         }
         // (1) `Enemy.hitPlayer` — the 7x7 body, at the position this horizon has it.
         const bodyRect = r ?? spinnerRect(b);
-        if (rectsOverlap(box, bodyRect)) {
+        // ⛓ L40BK2 D2: a walk row carries the body arm's own gate (`hitsTimer <= 0`, `!destroy`), as the game takes it.
+        if (rectsOverlap(box, bodyRect) && !(walkRow?.bodyGated?.[j])) {
             out.push({
                 kind: 'spinner',
                 id: b.id,
@@ -1631,7 +1837,7 @@ export function dangerVolumes(run, horizon = 0) {
      * live half and this is the other half of. ⛓ U6: the killed ones too
      * (`spinnersTheRunSteps`).
      */
-    const live = spinnersTheRunSteps(run);
+    const live = spinnersTheRunSteps(run, world);
     const harmless = darkTrapsHarmless(run);
     for (const inst of (world.combat?.enemies ?? [])) {
         if (stepped && isBridgedChaser(inst.tag)) continue;
@@ -1640,11 +1846,13 @@ export function dangerVolumes(run, horizon = 0) {
         if (contactPricing(inst.tag).kind === 'boss') continue;
         // ⛓ LADDER2: no contact rect for a placed grenade (`grenadeDanger`).
         if (contactPricing(inst.tag).pricedBy === 'stepPlacedGrenadesNow') continue;
-        const r = contactRect(inst);
+        // ⛓ fidelity TURRETSNAP D1: a live ice turret at the box its contact is tested on (OFF: `null`).
+        const liveTurret = liveTurretContactRect(run, inst);
+        const r = liveTurret ? liveTurret.rect : contactRect(inst);
         if (!r) continue;
         out.push({
             level, kind: 'danger', id: `${inst.tag}@${inst.x},${inst.y}`, rect: r,
-            why: 'a static "Enemy" body',
+            why: liveTurret ? liveTurret.why : 'a static "Enemy" body',
         });
     }
     for (const [id, c] of (run.entities('crushers') ?? [])) {
@@ -1941,7 +2149,7 @@ export function corridorBodyDanger(bodies) {
  */
 export function dangerAt(run, tick, box, {
     mode = 'wait', arrows = null, chasers = null, spits = null, grenades = null, swordTick = null,
-    corridorBodies = null,
+    corridorBodies = null, walkSpinners = null,
 } = {}) {
     if (!run || typeof run.level !== 'number') {
         fail('dangerAt: needs a live run — the whole point is that the positions are the '
@@ -1976,7 +2184,8 @@ export function dangerAt(run, tick, box, {
             { perTick: mode === 'transit', ...(swordTick !== null && horizon === 0 ? { swordTick } : {}) }),
         // ⛓ AUTONOMOUS (§14.2): a spinner cannot read the player, so it is
         // carried to the cell's own ETA in transit mode exactly as an arrow is.
-        ...spinnerDanger(run, box, horizon),
+        // ⛓ L40BK2 D2: in TRANSIT, the walk's own spinner row when handed (`dashSpinnerForecast`; else null).
+        ...spinnerDanger(run, box, horizon, mode === 'transit' ? walkSpinners : null),
         ...staticEnemyDanger(run, box),
         // ⛓ LADDER2: the placed grenades' blast, at its own update.
         ...grenadeDanger(run, box, tick, mode, mode === 'transit' ? grenades : null),
@@ -2006,9 +2215,9 @@ export function dangerAt(run, tick, box, {
  * schedule nobody drives is a probe of nothing.
  */
 export function dangerDuringTransit(run, tick, box, arrows = null, chasers = null,
-    spits = null, grenades = null, corridorBodies = null) {
+    spits = null, grenades = null, corridorBodies = null, walkSpinners = null) {
     return dangerAt(run, tick, box, { mode: 'transit', arrows, chasers, spits, grenades,
-        ...(corridorBodies ? { corridorBodies } : {}) });
+        ...(corridorBodies ? { corridorBodies } : {}), ...(walkSpinners ? { walkSpinners } : {}) });
 }
 
 /**

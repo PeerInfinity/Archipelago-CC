@@ -43,7 +43,7 @@
  * ── Prereqs ───────────────────────────────────────────────────────────
  *   - dev server on :8000 at the REPO ROOT (`python -m http.server 8000`)
  *   - the wasm artifact at
- *     frontend/modules/flashPanel/wasm/seedling_bot_ap_p4g/ — the DEFAULT
+ *     frontend/modules/flashPanel/wasm/seedling_bot_ap_p4h/ — the DEFAULT
  *     since R9 slice DEF (⚖ user, 2026-09-27; licence: the CI full tier on
  *     p4e, run 36350758799, 154 tapes 3745/0/46), p4d before it from EDITOR
  *     INTEGRATION slice P2 (⚖ user, 2026-08-30) — p4d stays pinned as the
@@ -192,6 +192,7 @@ import { assertLogicOnlyChannel } from './seedlingChannel.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -334,7 +335,7 @@ if (!TIER_KEY) {
 // sweep against both, and swapping directories on disk to do that is how a
 // baseline gets lost. The artifact identity rides in the checkpoint
 // fingerprint below, so a resumed run can never reuse another build's verdict.
-const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const ARTIFACT = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
 // ⚠ THE DIRECTORY IS NOT THE PAYLOAD NAME, IN EITHER DIRECTION.
 // `deploy_wasm_avm2.sh` names the payload after the BUILD, not the folder, so
@@ -682,8 +683,8 @@ const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
  * ⚠ Windows Chrome reaches WSL through `localhost`, so the server must be bound
  * where it can see it (`python3 -m http.server <port>` at the repo root).
  */
-const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
-const PAGE_URL = `http://localhost:${PAGE_PORT}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+const PAGE_HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');
+const PAGE_URL = `${PAGE_HOST}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
 let failures = 0;
 /**

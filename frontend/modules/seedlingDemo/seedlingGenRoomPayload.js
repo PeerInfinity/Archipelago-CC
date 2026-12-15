@@ -20,6 +20,9 @@ const cloneRule = (rule) => structuredClone(rule);
  * (`seedlingGeneratedSet.js`) — reads it without importing the registry entry
  * (which would register a second copy of it behind a computed specifier).
  */
+import { GOAL_CONTAINER_NOT_PLACED_REASONS } from '../procgenCore/goalContainer.js';
+import { roomPlayerOf } from './seedlingAtlasCheckTable.js';
+
 export const GEN_ROOM_SUBSTRATE_ID = 'flash_seedling_gen';
 
 /**
@@ -46,6 +49,14 @@ export const GEN_ROOM_DEFAULTS = Object.freeze({
      * is byte-identical.
      */
     require: '',
+    /**
+     * ⛓ seedling-gen-biomes-1 (C1) — the room's LOOK (`procgenLook.GEN_LOOKS`: a
+     * biome's name, or `overworld`), painted over the finished room at serialize
+     * time. ⛔ `''` reaches the room as ABSENT, as `require` does: no `look` in the
+     * knobs or in `generation`, and the record is today's (Ground / Stone), so every
+     * committed room is byte-identical.
+     */
+    look: '',
 });
 
 /**
@@ -54,7 +65,9 @@ export const GEN_ROOM_DEFAULTS = Object.freeze({
  * panel's select can offer them without importing the generator.
  */
 export const GEN_ROOM_BIOME_NAMES = Object.freeze(['pre-sword', 'post-sword', 'post-shield',
-    'post-swim', 'post-feather']);
+    'post-swim', 'post-feather', 'post-fire', 'post-spear', 'post-dark-suit', 'endgame',
+    // ⛓ seedling-gen-new-biomes (C4)
+    'caldera', 'frozen-forge', 'flooded-ruins']);
 
 /** The tile size every Seedling payload is written in (the game's 16 px grid). */
 export const GEN_ROOM_TILE_SIZE = 16;
@@ -79,8 +92,92 @@ const grownClause = (grown) => (grown.sizes.length > 1
     : ` at ${grown.sizes[0]} (already at the room contract's maximum, ${grown.max} tiles, so it cannot grow)`);
 
 /** ⛓ Every refusal of this module, as a printed SENTENCE. */
+/**
+ * ⛓ strategy elements r2 — the NAME of the key-gate colour refusal (⚖ the user 2026-11-03, *"B: Distinct colour
+ * per room"*). A room is drawn knowing nothing of the other rooms, so a multi-room world cannot yet give each
+ * key-gate room its own colour. ⚖ The user redirected that part (2026-11-03) to a general pipeline feature, *"items
+ * the player is expected to already have on first reaching the region being generated"*; until it exists, a world
+ * whose key gate is not its FIRST generated room is refused by this name at serialize, and a set holding two
+ * key-gate rooms at assembly.
+ */
+export const KEYGATE_COLOUR_REFUSAL = 'keygate-colour-not-allocated';
+/**
+ * ⛓ strategy elements r2 — the NAME of the key-gate RULE refusal. The room ANDs `Has(<key item>)` onto its goal
+ * cell's location (`seedlingGenRoom.extractGenRules`), and a driver that REPLACES a room's location rules with its
+ * own spec's drops it — a rules.json whose logic says the goal needs no key while the lock says it does. Refused at
+ * serialize, where the FINAL rules are read.
+ * ⛓ procgen-region-authored-rules (⚖ "A: Fix, marked rules only"): the key rule is MARKED as the room's own
+ * (`procgenCore/authoredRule.js`), and the engine's override sites (sphere growth, top-down, the sphere library
+ * tile branch) AND a marked rule on instead of replacing it — so no shipped driver trips this any more. It stays as
+ * the BACKSTOP for a driver that drops the mark (`seedlingGenAuthoredRule.test.js`, mutants a1/a2).
+ */
+export const KEYGATE_RULE_REFUSAL = 'keygate-rule-not-carried';
+/**
+ * ⛓ keygate colours (slice 2) — the names of a REQUESTED key gate's refusals. Under sphere growth the PLANNER asks
+ * a room for its key (`procgenPipeline/sphereIntroductions.js`, through the entry's `itemIntroduction`): each room
+ * is handed a colour no other room holds (⚖ "B: Distinct colour per room"). With all five in the world a sixth
+ * room is refused (`keygate-colours-exhausted`). A room that cannot draw the requested gate inside its re-roll
+ * budget is refused too (`keygate-request-not-met`).
+ */
+export const KEYGATE_EXHAUSTED_REFUSAL = 'keygate-colours-exhausted';
+/** The Seedling world's key items by `keyType`, spelled ONCE in this light module (`seedlingGenRoom.BOSS_KEY_ITEMS`
+ *  is this list; `seedlingAtlasDerivation.ITEM_FOR_KEY` is pinned equal). */
+export const BOSS_KEY_ITEM_NAMES = Object.freeze(['Red Key', 'Green Key', 'Purple Key', 'Blue Key', 'Yellow Key']);
+export const KEYGATE_REQUEST_REFUSAL = 'keygate-request-not-met';
+/** ⛓ The set assembler's backstop: two rooms holding ONE key colour. */
+export const KEYGATE_SHARED_REFUSAL = 'keygate-colour-shared';
+
+/** ⛓ goal-chest-pipeline — the `goal` knob's one value (`procgenSeedling.GOAL_CHEST_CLASS`, pinned equal in
+ *  `seedlingGenRoom`), spelled here because this module imports no generator. */
+export const GEN_ROOM_GOAL_CHEST = 'chest';
+/** ⛓ goal-chest-pipeline — location 0's `kind` in a room whose goal IS a chest (`seedlingGenRoom.CHEST_GOAL_KIND`). */
+export const CHEST_GOAL_KIND = 'chest-goal';
+
+/**
+ * ⛓ goal-chest-pipeline — **THE GOAL-CONTAINER NOTE OF A SHIPPED PAYLOAD** (the entry's `goalContainer.noteOf`;
+ * vocabulary `procgenCore/goalContainer.js`): `null` unless its `generation.goal` asked for a chest; `{placed: true}`
+ * when location 0 is the goal chest; else `{placed: false, reason}` — the generator's refusal name
+ * (`procgenSeedling.GOAL_CHEST_REFUSALS`, recorded as `generation.goalChestRefused`), or `no-ap-location` when the
+ * chest stands and the room holds no location to be it.
+ */
+export function goalContainerNoteOf(payload) {
+    if (payload?.generation?.goal !== GEN_ROOM_GOAL_CHEST) return null;
+    if ((payload.locations ?? []).some((l) => l?.kind === CHEST_GOAL_KIND)) return { placed: true };
+    if (payload.generation.goalChestRefused) return { placed: false, reason: payload.generation.goalChestRefused };
+    return { placed: false, reason: GOAL_CONTAINER_NOT_PLACED_REASONS.noLocation };
+}
+
 export const GEN_ROOM_REFUSALS = Object.freeze({
     noRegionId: () => 'generated Seedling room: a region_id is required',
+    keygateRule: (regionId, location, item) => `${KEYGATE_RULE_REFUSAL}: generated Seedling room '${regionId}' `
+        + `holds a KEY GATE, and its location '${location}' stands behind the lock, but the world's final rule for it `
+        + `does not require '${item}' — the pipeline driver replaced the room's own rule with its spec's. The logic `
+        + 'would say the goal needs no key while the lock says it does, so the room is refused. ⛓ The room MARKS the '
+        + 'key rule as its own (procgenCore/authoredRule.js); a driver that overrides a location rule must AND a '
+        + 'marked one on (procgenPipelineEngine keepAuthoredRule), never drop it.',
+    keygateColour: (regionId, ordinal) => `${KEYGATE_COLOUR_REFUSAL}: multi-room keygate colours are allocated by `
+        + 'the sphere planner\'s requests or, in the plan-less modes, from the items already in the world '
+        + '(`introduced`), and this room\'s key gate had neither. Generated Seedling room '
+        + `'${regionId}' (generated room #${ordinal}) holds a KEY GATE, and only generated room #0 may: each key-gate `
+        + 'room must have its own colour (⚖ "B: Distinct colour per room"), and a room is drawn knowing nothing of '
+        + 'the others. ⚠ KNOWN LIMIT: this also refuses a world whose room #0 placed no key gate. Ask for the key '
+        + 'gates in a sphere-growth world (the planner gives each room its own colour), or for one key gate in a '
+        + 'one-generated-room world.',
+    keygateExhausted: (regionId, items) => `${KEYGATE_EXHAUSTED_REFUSAL}: generated Seedling room '${regionId}' `
+        + `would take a KEY GATE, and all ${items.length} key colours (${items.join(', ')}) are already in the world. `
+        + 'Each key-gate room has its own colour (⚖ "B: Distinct colour per room"), so a room past the last colour is '
+        + 'refused rather than given a key another room\'s lock also takes.',
+    keygateRequest: (regionId, item, why) => `${KEYGATE_REQUEST_REFUSAL}: generated Seedling room '${regionId}' `
+        + `was asked by the pipeline for a KEY GATE opened by '${item}', and no draw within its re-roll budget placed `
+        + `one that the solver grades required (${why}). The planner's logic already counts the key, so the room `
+        + 'is refused rather than built without it.',
+    /** ⛓ slice 2b — an EXPLICIT `keygate;type=N` whose colour already stands elsewhere in the run (`introduced`). */
+    keygateTaken: (regionId, item) => `${KEYGATE_SHARED_REFUSAL}: generated Seedling room '${regionId}' asks for `
+        + `the KEY GATE opened by '${item}' (an explicit type), and '${item}' already stands elsewhere in this world. `
+        + 'Each key-gate room has its own colour (⚖ "B: Distinct colour per room"), so the room is refused rather '
+        + 'than given a key another room\'s lock also takes. Omit the type and the room takes a free colour.',
+    keygateTwoKeys: (regionId, items) => `generated Seedling room '${regionId}': the pipeline asks it to introduce `
+        + `${items.join(', ')}, and a room holds ONE key gate`,
     duplicateExit: (regionId, exitId) => `generated Seedling room '${regionId}': exit '${exitId}' is `
         + 'requested twice',
     unknownExit: (regionId, exitId) => `generated Seedling room '${regionId}': a rule names exit `
@@ -200,12 +297,15 @@ export function genRoomApLocationNames(payload) {
  * eligibility check `generated` and the assembler both read this one census.
  *
  * @param {object|null} rules  the rules.json (not the event wrapper)
+ * @param {string|number|null} [playerId]  the loaded slot whose sidecars are read (default `'1'`, the
+ *   slot every committed preset is keyed under; a room's server-built document is keyed under the room slot)
  * @returns {{rooms: string[], mixed: string[], gameIds: string[]}}  region ids, in sidecar order
  */
-export function generatedRoomCensus(rules) {
-    const sidecars = Object.entries(rules?.preset_sidecars?.['1'] ?? {});
+export function generatedRoomCensus(rules, playerId = null) {
+    const own = rules?.preset_sidecars?.[roomPlayerOf(playerId)] ?? {};
+    const sidecars = Object.entries(own);
     const rooms = sidecars.filter(([, s]) => s?.substrate === GEN_ROOM_SUBSTRATE_ID).map(([r]) => r);
-    const gameIds = [...new Set(rooms.map((r) => rules.preset_sidecars['1'][r]?.playable_payload?.gameId)
+    const gameIds = [...new Set(rooms.map((r) => own[r]?.playable_payload?.gameId)
         .filter((g) => typeof g === 'string'))];
     const mixed = sidecars.filter(([, s]) => s?.substrate !== GEN_ROOM_SUBSTRATE_ID
         && gameIds.includes(s?.playable_payload?.gameId)).map(([r]) => r);

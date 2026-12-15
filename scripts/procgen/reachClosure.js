@@ -799,10 +799,11 @@ export function dataReach(changed, { repo = REPO } = {}) {
     const token = (n) => new RegExp(`(?<![A-Za-z0-9_-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_-])`);
     const patterns = names.map(token);
     /**
-     * ⛔ `readFileSync`, NEVER a shell `grep`. Tracked `.js`/`.mjs` files in
-     * this tree hold stray NUL bytes, and plain `grep` treats such a file as
-     * BINARY and skips it silently — a whole file dropping out of a bound that
-     * claims to be an upper one (trap 764).
+     * ⛔ `readFileSync`, NEVER a shell `grep`. A file holding a stray NUL byte
+     * is BINARY to plain `grep`, which skips it silently — a whole file dropping
+     * out of a bound that claims to be an upper one (trap 764). Tracked text is
+     * NUL-free now (`scripts/test/noNulBytesInTrackedText.test.js`), but
+     * submodule and untracked files are not guarded.
      */
     const namesIn = (file) => {
         let text = '';

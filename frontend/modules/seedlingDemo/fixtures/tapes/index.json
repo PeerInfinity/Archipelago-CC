@@ -158,7 +158,7 @@
     },
     {
       "file": "crusher-l42-round-trip.json",
-      "tickCount": 1468,
+      "tickCount": 1459,
       "bootLevel": 42,
       "tapeVersion": 8,
       "noHazards": []
@@ -312,14 +312,14 @@
     },
     {
       "file": "ghostsword-l3-rock.json",
-      "tickCount": 43,
+      "tickCount": 45,
       "bootLevel": 3,
       "tapeVersion": 8,
       "noHazards": []
     },
     {
       "file": "ghostsword-l3-rockghost.json",
-      "tickCount": 43,
+      "tickCount": 45,
       "bootLevel": 3,
       "tapeVersion": 8,
       "noHazards": []
@@ -406,6 +406,13 @@
       ]
     },
     {
+      "file": "l100-sliver-rock.json",
+      "tickCount": 162,
+      "bootLevel": 100,
+      "tapeVersion": 8,
+      "noHazards": []
+    },
+    {
       "file": "l12keyline-134-round.json",
       "tickCount": 1269,
       "bootLevel": 12,
@@ -442,14 +449,14 @@
     },
     {
       "file": "l40button-l41-part0.json",
-      "tickCount": 1543,
+      "tickCount": 1600,
       "bootLevel": 40,
       "tapeVersion": 8,
       "noHazards": []
     },
     {
       "file": "l40button-l42-part0.json",
-      "tickCount": 1597,
+      "tickCount": 1665,
       "bootLevel": 40,
       "tapeVersion": 8,
       "noHazards": []
@@ -537,6 +544,20 @@
       "file": "ladder2-l59-grenade.json",
       "tickCount": 143,
       "bootLevel": 59,
+      "tapeVersion": 8,
+      "noHazards": []
+    },
+    {
+      "file": "lightpole-l101-ghost.json",
+      "tickCount": 307,
+      "bootLevel": 101,
+      "tapeVersion": 8,
+      "noHazards": []
+    },
+    {
+      "file": "lightpole-l101-spear.json",
+      "tickCount": 281,
+      "bootLevel": 101,
       "tapeVersion": 8,
       "noHazards": []
     },
@@ -1239,7 +1260,7 @@
     },
     {
       "file": "r5-l40-part5.json",
-      "tickCount": 1978,
+      "tickCount": 2018,
       "bootLevel": 40,
       "tapeVersion": 5,
       "noHazards": []
@@ -1639,7 +1660,7 @@
     },
     {
       "file": "r8-d2.json",
-      "tickCount": 1669,
+      "tickCount": 1773,
       "bootLevel": 18,
       "tapeVersion": 9,
       "noHazards": []
@@ -1695,7 +1716,7 @@
     },
     {
       "file": "r8-solve-18.json",
-      "tickCount": 363,
+      "tickCount": 467,
       "bootLevel": 18,
       "tapeVersion": 11,
       "noHazards": []
@@ -1870,7 +1891,7 @@
     },
     {
       "file": "r9-solve-18.json",
-      "tickCount": 440,
+      "tickCount": 390,
       "bootLevel": 18,
       "tapeVersion": 11,
       "noHazards": []
@@ -1984,6 +2005,13 @@
       "file": "robust-l16-sword-idle1.json",
       "tickCount": 220,
       "bootLevel": 16,
+      "tapeVersion": 8,
+      "noHazards": []
+    },
+    {
+      "file": "rulesref-l66-door.json",
+      "tickCount": 241,
+      "bootLevel": 66,
       "tapeVersion": 8,
       "noHazards": []
     },

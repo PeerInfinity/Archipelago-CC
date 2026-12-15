@@ -22,7 +22,9 @@
  *      over a RECORDING Proxy of the shadow: every `advance` the solver makes
  *      is a row of the EXPECTED trajectory, every `equipNow` an equip at
  *      that row. (The solver searches no run futures — `solverBot.js` header,
- *      "NO SEARCH OVER RUN FUTURES" — so the advances ARE the solution.)
+ *      "NO SEARCH OVER RUN FUTURES" — so the advances ARE the solution;
+ *      ⛓ FF-HARNESS: the advances of the run the segment ENDED on — a
+ *      rewound segment's is a recorded fork, `solveFromTape`.)
  *   4. PLAY one key set per page tick (the page's clock stays the only clock;
  *      `jsRuntimeCore` passes `autoAdvanceText: false` while the solver
  *      drives — the solver already pressed every ceremony X), each equip on
@@ -60,10 +62,18 @@
 import { createRunForStaging } from './tapeRunner.js';
 import {
     AXE_DODGE_ASK_PER_PREVIEW, DEFAULT_DASH_MODE, OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, WAND_TARGET_TAGS, WAND_VERB,
-    solveSegment,
+    ROCKLOCK_KILL, clearTagTalkArmOf, solveSegment, withRockLockKill,
+    GOAL_START_WAIT, withGoalStartWaitLaterPass,
+    PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
+    armStrikeStandLobber, disarmStrikeStandLobber,
+    DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
+import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
-import { TILE_SIZE } from './levelWorld.js';
+import { TILE_SIZE, combatPlacementOf } from './levelWorld.js';
+import { killLocksIn } from './combat.js';
+// ⛓ PANEL-ROUTE — read once per recorder: is a progress hook installed (the worker's tap)? Never written here.
+import { activeProgress } from './solveProgress.js';
 // ⛓ LIGHTS WIRING — the fight's exit, as the model's world build makes it (a leaf module: no imports).
 import { lightsWorldRows } from './lightBossWorld.js';
 // ⛓ BOSS WIRING — the Tentacled Beast's ctor and mouth offsets (`TentacleBeast.as`), so its fight exit is the model's.
@@ -73,6 +83,15 @@ import { CONTACT_FIDELITY, contactFidelityStamp, normalizeContactFidelity, withC
 import { axeDodgeAskStamp, withAxeDodgeAsk } from './axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, dashOnlyWindowStamp, withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { dashShapeRead, dashShapeStamp, withDashShape } from './dashShapeHook.js';
+// ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not read): the arm's cut series
+import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, WALL_LANE_LEASH_STALL_SELECT,
+    leashCutBudget, leashSeriesAsks, withWallLaneLeashSelect } from './wallLaneLeashStall.js';
+// ⛓ seedling-js-held-retry — the wasm page's held-retry policy, IMPORTED (never copied): the factor, the "once" bound
+// (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
+// this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
+import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
 export const MAX_REFUTATIONS = 3;
@@ -227,6 +246,53 @@ export const FINE_CHECKPOINTS = true;
 export const SOLVE_BACKSTOP_MS = 300000;
 
 /**
+ * ⛓ SOLVER LIMIT OFF (⚖ the user 2026-11-10: the option to turn the solver's limits off, in the Flash panel, with a
+ * manual stop button; "Which limit should off turn off?" → "Both") — the ENGINE value of "no work limit": a budget of 0. Every runtime reads it the same way (the JS page's
+ * `?solverBudgetWork=0` / `setSolverBudgetWork(0)`, the wasm engine's `getBudgetWork` → 0); a person never types
+ * it — the Flash panel's "No work limit" checkbox (`flashPanel.seedlingSolverNoWorkLimit`) writes it.
+ * What it does: the request's `budgetWork` is 0, so `passShouldStop` installs NO deadline — no budget AND no upgrade
+ * window (`windowAt` is computed only under a finite budget) — and every pass runs to its own end (the committed
+ * solves' path: acceptance, the survey and the frontier pass no `shouldStop` either). No pass is ever cut by a
+ * budget, so the held retry (×`SOLVE_RETRY_BUDGET_FACTOR`) never fires. ⚠ The plan is still the same on every
+ * machine (nothing reads a clock), but where the upgrade window cuts the full pass at the defaults the plan may
+ * differ from the default's. Only Stop (or the backstop, when on) ends a solve that does not end by itself.
+ */
+export const SOLVER_BUDGET_NO_LIMIT = 0;
+/** ⛓ SOLVER LIMIT OFF — the ENGINE value of "backstop off": 0 ms (the Flash panel's "Backstop off" checkbox writes it). */
+export const SOLVE_BACKSTOP_OFF = 0;
+/** ⛓ SOLVER LIMIT OFF — the named failure Stop gives the goal (the worker is terminated; nothing is played). */
+export const SOLVE_STOPPED_BY_PLAYER = 'the solve was stopped by the player';
+
+/**
+ * ⛓ SOLVER LIMIT OFF — read a budget KNOB: a positive finite number is that budget, 0
+ * (`SOLVER_BUDGET_NO_LIMIT`) is "no limit", anything else (null, '', negative, NaN) is `fallback` (the
+ * runtime's own budget). One rule for every runtime.
+ */
+export function budgetKnob(v, fallback) {
+    if (v === null || v === undefined || v === '') return fallback;
+    const n = Number(v);
+    if (n === SOLVER_BUDGET_NO_LIMIT) return SOLVER_BUDGET_NO_LIMIT;
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** ⛓ SOLVER LIMIT OFF — read a backstop KNOB (ms): positive finite = that, 0 = off, anything else = `fallback`. */
+export function backstopKnob(v, fallback) {
+    if (v === null || v === undefined || v === '') return fallback;
+    const n = Number(v);
+    if (n === SOLVE_BACKSTOP_OFF) return SOLVE_BACKSTOP_OFF;
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** ⛓ SOLVER LIMIT OFF — is this budget a limit (a positive finite number)? */
+export const budgetLimited = (b) => Number.isFinite(b) && b > 0;
+/** ⛓ SOLVER LIMIT OFF — has this backstop (ms) passed? Off (0) never passes. */
+export const backstopPassed = (backstopMs, elapsedMs) => backstopMs > 0 && elapsedMs > backstopMs;
+/** ⛓ SOLVER LIMIT OFF — how a budget reads in a message: `640 work units`, or `no work limit`. */
+export const budgetText = (b) => (budgetLimited(b) ? `${b} work units` : 'no work limit');
+/** ⛓ SOLVER LIMIT OFF — a failure's budget clause: `the solve's own budget is 640 work units` / `the solve had no work limit`. */
+export const ownBudgetClause = (b) => (budgetLimited(b) ? `the solve's own budget is ${b} work units` : 'the solve had no work limit');
+
+/**
  * ⛓ SHOULD-STOP → DETERMINISTIC BUDGET — the upgrade window a solve gives its
  * later passes, in work units from the attempt's start: a non-positive /
  * non-finite / absent window is the WHOLE budget, and a window is never
@@ -268,29 +334,48 @@ export function createWorkClock() {
  *                     `sword-dash` asks (one dash preview = one unit) and trips
  *                     only there; every other site runs on the whole budget.
  *                     The budget still counts every ask. OFF = the rule above.
+ *   `refill`          ⛓ L12-DASH (`DASH_WINDOW_REFILL`'s `dash-refill` pass only; with `dashOnly`): the dash
+ *                     asks are counted since the scan's last ACCEPTED window, so a scan still certifying windows
+ *                     is not cut. Absent = the rules above exactly.
  * `limit` records which bound tripped first ('window' / 'budget'), for the
  * pass row. No budget (the in-place service) → no deadline at all.
  */
-export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false }) {
+export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false,
+    refill = false }) {
     if (!(Number.isFinite(budgetWork) && budgetWork > 0)) return null;
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
         let dashAsks = 0;
-        return (site) => {
+        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
+        // dash window refills the window
+        let accepts = refill ? dashWindowAcceptCount() : null;
+        return withUnitsLeft((site) => {
             const n = work.tick();
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
+            if (accepts !== null && dashWindowAcceptCount() !== accepts) { accepts = dashWindowAcceptCount(); dashAsks = 0; }
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
-        };
+        }, () => budgetWork - work.units);
     }
-    return (site) => {
+    return withUnitsLeft((site) => {
         const n = work.tick();
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
-    };
+    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units);
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`) — a pass deadline's READ of what it has left:
+ * `shouldStop.unitsLeft()` = the units before its nearest work bound trips (the budget, or the window when it counts
+ * every ask). Asking it spends nothing and decides nothing here; the solver reads it only inside `PIT_LANDING_PICK`
+ * (OFF) to give each sibling pit attempt a share (`pitLandingPick.pitSiblingShare`).
+ */
+function withUnitsLeft(shouldStop, left) {
+    Object.defineProperty(shouldStop, 'unitsLeft', { value: () => Math.max(0, left()) });
+    return shouldStop;
 }
 
 /** ⛓ SHOULD-STOP — the deadline a pass's answer tripped (`solveSegment`'s `deadline`), or null. */
@@ -308,11 +393,380 @@ export const deadlineOf = (answer) => (answer?.ok ? answer.plan?.deadline : answ
 export function betterAnswer(best, next) {
     if (!next || next.kind === 'skipped') return false;
     if (!best || best.kind === 'skipped') return true;
-    if (best.ok) return next.ok === true && next.plan.solution.length < best.plan.solution.length;
+    if (best.ok) {
+        // ⛓ HIT-AWARE ANSWER (OFF) — between two plans with DIFFERENT model hit verdicts, the hitless one wins.
+        const verdict = HIT_AWARE_ANSWER.enabled && next.ok === true ? hitVerdictOrder(best.plan, next.plan) : null;
+        if (verdict !== null) return verdict;
+        // ⛓ FEWER-HITS RANK (OFF) — between two plans that BOTH take a hit: fewer hits, then fewer deaths, then ticks.
+        const fewer = FEWER_HITS_RANK.enabled && next.ok === true ? fewerHitsOrder(best.plan, next.plan) : null;
+        if (fewer !== null) return fewer;
+        return next.ok === true && next.plan.solution.length < best.plan.solution.length;
+    }
     // ⛓ DETERMINISTIC BUDGET — a refusal cut by its deadline is not the fuller search's word: it never
     // replaces a refusal that was not cut (the dashless decline leads, as when a page cut the full pass).
     if (!next.ok && next.deadline && !best.deadline) return false;
     return true;
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE HIT-TIEBREAK — **THE ANYTIME RANKING READS THE MODEL'S OWN HIT VERDICT**
+ * (`HIT_AWARE_ANSWER`, ON by default since the HIT-FLIP; `SEEDLING_HIT_AWARE_ANSWER=0` opts out). ⚖ The user,
+ * 2026-11-17: *"Slice it now (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-hit-tiebreak.md`); the flip,
+ * 2026-11-18T04:33Z: *"Flip ON, 3 sweeps (Recommended)"*.
+ *
+ * MEASURED: `betterAnswer` kept the later pass's plan on length alone, so a shorter plan the MODEL plays into a hit
+ * beat a longer one it plays hitless (L30 `bosslock@64,32` from L31: dashless 255 t hitless, full 191 t three hits and
+ * a death; L12 `bosslock@416,240` from L95 under FADE_MOVE: dashless 680 t hitless, full 632 t two punches). Both
+ * verdicts are the model's: the run each pass's segment ENDED on (the shadow, or the fork a rewind adopted) holds the
+ * hits in its `playerHits` ledger and the deaths in its rows — nothing the game alone sees.
+ *
+ * ON: `solveFromTape` stamps each plan with `modelHits` (`{hits, deaths}`: the ledger rows and deaths the plan's own
+ * ticks added, the prefix excluded), and `betterAnswer` ranks two plans whose verdicts differ by the verdict alone — a
+ * plan the model predicts hitless beats one it predicts takes a hit, whatever their lengths. Same verdict (or a plan
+ * with no stamp) → today's rule (strictly fewer ticks; a tie keeps the first). Refusals and skipped passes: unchanged.
+ * OFF: no stamp, no read — byte-identical.
+ *
+ * ⛓ THE THREAD: `betterAnswer` runs inside `solveAnytime`, i.e. in the page's SOLVE WORKER (and in node); no
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_HIT_AWARE_ANSWER=0`) is the
+ * whole page wiring. `withHitAwareAnswer(enabled, fn)` for a row.
+ */
+export const HIT_AWARE_ANSWER = { enabled: globalThis.process?.env?.SEEDLING_HIT_AWARE_ANSWER !== '0' };
+export const HIT_AWARE_ANSWER_DEFAULT = true;
+
+/** Run `fn` with `HIT_AWARE_ANSWER` set to `enabled`, restoring the previous value. */
+export function withHitAwareAnswer(enabled, fn) {
+    const was = HIT_AWARE_ANSWER.enabled;
+    HIT_AWARE_ANSWER.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AWARE_ANSWER.enabled = was; }
+}
+
+/** ⛓ HIT-AWARE ANSWER — does the model predict `plan` takes a hit (or dies)? null = the plan carries no verdict. */
+export function planTakesHit(plan) {
+    const m = plan?.modelHits;
+    if (!m || typeof m !== 'object') return null;
+    return (m.hits ?? 0) > 0 || (m.deaths ?? 0) > 0;
+}
+
+/**
+ * ⛓ HIT-AWARE ANSWER — the verdict order of two plans: true = `next` (hitless) beats `best` (hit), false = `best`
+ * (hitless) beats `next` (hit), null = the same verdict, or either plan unknown (today's length rule decides).
+ */
+export function hitVerdictOrder(bestPlan, nextPlan) {
+    const b = planTakesHit(bestPlan);
+    const n = planTakesHit(nextPlan);
+    if (b === null || n === null || b === n) return null;
+    return b && !n;
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE FEWER-HITS — **A THIRD, HIT-AVOIDING PASS** (`HIT_AVOID_PASS`, ON by default since the FH flip,
+ * 2026-11-20: *"Flip it after landing (Recommended)"*; `SEEDLING_HIT_AVOID_PASS=0` opts out)
+ * and **FEWER HITS FIRST BETWEEN TWO HIT PLANS** (`FEWER_HITS_RANK`, OFF; `SEEDLING_FEWER_HITS_RANK=1`). ⚖ The user,
+ * 2026-11-19: *"Fewer-hits ranking (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-fewer-hits.md`).
+ *
+ * MEASURED (page, seed 1, L30 `bosslock@64,32` from L28): the leg's hit is a CONTINUATION's — an item delivery replans
+ * the walk at t57 or t58 (the page's timing), and from t57 BOTH passes of the replan take a hit (dashless 103 t, full
+ * 101 t, one hit each) while from t58 the full pass is hitless (98 t). The same request with ONE idle tick first gives
+ * a hitless dashless plan (96 t + 1). The hit is a PHASE question: the bodies' motion against the start tick.
+ *
+ * HIT_AVOID_PASS ON: when the passes are done and the plan in hand still takes a model hit (`planTakesHit`; it needs
+ * the `modelHits` stamp, i.e. `HIT_AWARE_ANSWER` ON), the FIRST pass's search is re-run from a start `delay` ticks
+ * later (`delay` = 1 … `HIT_AVOID_MAX_DELAY`, the player standing still — empty key sets — for those ticks), and the
+ * first plan the model plays hitless over the idle ticks AND its own is the pass's answer (`pass: 'hit-avoid'`, its
+ * `delay`). Its ticks are counted from the original start (the idle ticks are the plan's first ticks), so the ranking
+ * compares like with like; a hitless plan beats the hit one by `betterAnswer`'s verdict rule. It runs on the attempt's
+ * work clock: the budget still binds, and the pass itself stops after `upgradeWindowWork` units of its own (the
+ * "upgrade briefly, then ship" rule). It costs nothing on a leg whose plan is hitless — it never runs there.
+ * ⚖ No-hit logic: the pass only ever ADDS a hitless candidate; it never makes a hit plan acceptable.
+ *
+ * FEWER_HITS_RANK ON: between two plans with the SAME verdict and both taking a hit, fewer model hits wins, then
+ * fewer deaths, then strictly fewer ticks (a tie keeps the first). A fallback improvement only.
+ *
+ * OFF (both): the pass never runs and `betterAnswer` never reads the counts — byte-identical.
+ * ⛓ THE THREAD: both run inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node); the worker's env channel
+ * (`?seedlingSolverEnv=SEEDLING_HIT_AVOID_PASS=1`) is the whole page wiring. The pass does not post an `onPass`.
+ */
+export const HIT_AVOID_PASS = { enabled: globalThis.process?.env?.SEEDLING_HIT_AVOID_PASS !== '0' };
+export const HIT_AVOID_PASS_DEFAULT = true;
+export const FEWER_HITS_RANK = { enabled: globalThis.process?.env?.SEEDLING_FEWER_HITS_RANK === '1' };
+export const FEWER_HITS_RANK_DEFAULT = false;
+/** ⛓ HIT-AVOID PASS — the latest start (idle ticks before the search) the pass tries. A search bound, not a game value. */
+export const HIT_AVOID_MAX_DELAY = 16;
+
+/** Run `fn` with `HIT_AVOID_PASS` set to `enabled`, restoring the previous value. */
+export function withHitAvoidPass(enabled, fn) {
+    const was = HIT_AVOID_PASS.enabled;
+    HIT_AVOID_PASS.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AVOID_PASS.enabled = was; }
+}
+
+/** Run `fn` with `FEWER_HITS_RANK` set to `enabled`, restoring the previous value. */
+export function withFewerHitsRank(enabled, fn) {
+    const was = FEWER_HITS_RANK.enabled;
+    FEWER_HITS_RANK.enabled = enabled === true;
+    try { return fn(); } finally { FEWER_HITS_RANK.enabled = was; }
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE STEP152 — **THE HIT-AVOID PASS ASKS THE SEARCH THE HIT PLAN CAME FROM**
+ * (`HIT_AVOID_PLAN_PASS`, OFF; `SEEDLING_HIT_AVOID_PLAN_PASS=1`, `withHitAvoidPlanPass`). ⚖ The user, 2026-12-07:
+ * *"Step 152 hitless (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-step152.md`).
+ *
+ * MEASURED (survey step 152, L40 "Totem Part 64,144", `SEEDLING_WALK_BLADE_ARM=1`): the ladder ships the FULL pass's
+ * 2043-tick plan with one bomb hit; the hit-avoid pass then re-asks `passes[0]` — the DASHLESS search — and that
+ * search refuses from every start 1 … `HIT_AVOID_MAX_DELAY` (16 tries, none hitless). The full pass's own search from
+ * a later start inside the same 16 ticks plays hitless (2041 ticks counted from the original start). The pass the
+ * hit-avoid asked was the wrong one, not the delays too few.
+ *
+ * ON: when the plan in hand takes a model hit and came from a pass other than `passes[0]`, the hit-avoid pass asks
+ * THAT pass's search first (the search known to solve from this start), and `passes[0]`'s only if that found nothing
+ * hitless — the same delays, the same work clock and window per try-set, the same `betterAnswer` rule (a hitless plan
+ * only ever replaces a hit one). Its row and plan carry `of` (the pass asked). A plan whose pass is `passes[0]`, or a
+ * hitless plan: nothing changes. OFF: never read — byte-identical. ⚖ No-hit logic: it only ever ADDS a hitless
+ * candidate. ⛓ THE THREAD: inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node); no main-thread mapper reads
+ * it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_HIT_AVOID_PLAN_PASS=1`) is the whole page wiring.
+ */
+export const HIT_AVOID_PLAN_PASS = { enabled: globalThis.process?.env?.SEEDLING_HIT_AVOID_PLAN_PASS === '1' };
+export const HIT_AVOID_PLAN_PASS_DEFAULT = false;
+
+/** Run `fn` with `HIT_AVOID_PLAN_PASS` set to `enabled`, restoring the previous value. */
+export function withHitAvoidPlanPass(enabled, fn) {
+    const was = HIT_AVOID_PLAN_PASS.enabled;
+    HIT_AVOID_PLAN_PASS.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AVOID_PLAN_PASS.enabled = was; }
+}
+
+/**
+ * ⛓ STEP152 — the passes the hit-avoid pass asks, in order (pure): `[passes[0]]` OFF, or when the plan in hand came
+ * from `passes[0]` (or names no pass of the list); ON otherwise `[the plan's pass, passes[0]]`.
+ */
+export function hitAvoidPassesFor(passes, plan, enabled = HIT_AVOID_PLAN_PASS.enabled) {
+    const first = passes[0];
+    if (!enabled) return [first];
+    const own = passes.find((p) => p.pass === plan?.pass) ?? null;
+    return own === null || own === first ? [first] : [own, first];
+}
+
+/**
+ * ⛓ FEWER-HITS RANK — the order of two plans that BOTH take a model hit: true = `next` wins, false = `best` wins,
+ * null = not both hit, either unstamped, or equal hits and deaths (the length rule decides).
+ */
+export function fewerHitsOrder(bestPlan, nextPlan) {
+    if (planTakesHit(bestPlan) !== true || planTakesHit(nextPlan) !== true) return null;
+    const b = bestPlan.modelHits;
+    const n = nextPlan.modelHits;
+    if ((n.hits ?? 0) !== (b.hits ?? 0)) return (n.hits ?? 0) < (b.hits ?? 0);
+    if ((n.deaths ?? 0) !== (b.deaths ?? 0)) return (n.deaths ?? 0) < (b.deaths ?? 0);
+    return null;
+}
+
+/**
+ * ⛓ HIT-AVOID PASS — `plan` (solved from a start `delay` idle ticks after the tape's end) re-based on the tape's end:
+ * the idle ticks become its first ticks (`idleRows`: the row after each), its equips and dash ticks move `delay`
+ * later, and `modelHits` adds the idle ticks' own (`idle`: `{hits, deaths}`).
+ */
+export function delayedPlan(plan, { delay, idleRows, idle, prefixLength }) {
+    const shift = (m) => new Map([...m].map(([k, v]) => [k + delay, v]));
+    const out = { ...plan, solution: [...Array.from({ length: delay }, () => new Set()), ...plan.solution],
+        expected: [...idleRows, ...plan.expected.slice(1)], equipsAt: shift(plan.equipsAt), equipItems: shift(plan.equipItems),
+        prefixLength, hitAvoidDelay: delay,
+        ...(plan.trailingEquip ? { trailingEquip: plan.trailingEquip + delay } : {}),
+        ...(plan.modelHits ? { modelHits: { hits: plan.modelHits.hits + idle.hits, deaths: plan.modelHits.deaths + idle.deaths } } : {}) };
+    const dash = PLAN_DASH_TICKS.get(plan);
+    if (dash) PLAN_DASH_TICKS.set(out, Object.freeze(dash.map((t) => t + delay)));
+    return out;
+}
+
+/**
+ * ⛓ HIT-AVOID PASS — the pass itself: `pass`'s search (`dashMode`) from each later start in turn, on the attempt's
+ * `work` clock (the budget binds; the pass stops `windowWork` units after its own start, or the budget's when there is
+ * no window). Returns `{answer, row}`: `answer` the first hitless plan (`pass: 'hit-avoid'`), or null; `row` the pass
+ * row (`tries`, `delay`, `work`, `cut`: what ended it without a plan — never `limit`/`deadline`, which name a cut of
+ * the shipped passes to a held retry).
+ */
+export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now(),
+    maxDelay = HIT_AVOID_MAX_DELAY }) {
+    const t0 = clock();
+    const w0 = work.units;
+    const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
+    const stopAt = budgeted ? Math.min(budgetWork, w0 + upgradeWindowWork(budgetWork, windowWork)) : null;
+    let cut = null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; },
+        () => stopAt - work.units) : null;
+    const { live: _live, ...rest } = tape;
+    const run = replayTape({ staging: rest.staging, perTick: rest.perTick, levelSource: rest.levelSource,
+        scratchPersistence: rest.scratchPersistence ?? false, equips: rest.equips ?? null, holds: rest.holds ?? null,
+        capabilities: rest.capabilities ?? null });
+    const hits0 = modelHitCount(run);
+    const deaths0 = run.playerDeaths.length;
+    const idleRows = [rowOf(run)];
+    let answer = null;
+    let tries = 0;
+    for (let delay = 1; delay <= maxDelay && cut === null && answer === null; delay += 1) {
+        run.advance(new Set());
+        idleRows.push(rowOf(run));
+        const idle = { hits: modelHitCount(run) - hits0, deaths: run.playerDeaths.length - deaths0 };
+        if (idle.hits > 0 || idle.deaths > 0) break; // standing still is hit: a later start only adds that hit
+        const perTick = [...rest.perTick, ...Array.from({ length: delay }, () => new Set())];
+        tries += 1;
+        const one = settleSolve(() => solveFromTape({ ...rest, perTick, live: liveOf(run), clock, dashMode: pass.dashMode,
+            adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+        if (!one.ok || one.plan.deadline) continue;
+        const plan = delayedPlan(one.plan, { delay, idleRows: [...idleRows], idle, prefixLength: rest.perTick.length });
+        if (planTakesHit(plan) === false) answer = { ...one, pass: 'hit-avoid', plan: { ...plan, pass: 'hit-avoid' } };
+    }
+    const row = { pass: 'hit-avoid', ok: answer !== null, kind: null, ticks: answer ? answer.plan.solution.length : null,
+        ms: Math.round(clock() - t0), ...(budgeted ? { work: work.units - w0 } : {}), tries,
+        ...(answer ? { delay: answer.plan.hitAvoidDelay, modelHits: { ...answer.plan.modelHits } } : {}), ...(cut ? { cut } : {}) };
+    return { answer, row };
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE L12-DASH — **A FULL PASS THE DASH-ONLY WINDOW CUT IS ASKED ONCE MORE, WITH A WINDOW THAT
+ * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
+ * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
+ *
+ * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
+ * dash-only window (85 `sword-dash` asks) while its scan is still certifying windows — four previews a start tick, so
+ * the cut lands ~20 rejected start ticks in — and only the windows accepted before it ship (`DASH_KEEP_PARTIAL`).
+ * A window refilled INSIDE that pass was measured and rejected: the fuller dash plan can make the pass refuse later
+ * (its walk leaves the room at another time), which loses the partial the cut pass had kept.
+ *
+ * ON: when the passes are done, the plan in hand came through, and a `stop: 'window'` pass was cut by the window
+ * (`limit: 'window'`) under the dash-only window, that pass's search runs once more on the attempt's work clock to the
+ * BUDGET, its window counting the `sword-dash` asks since the scan's last accepted window (`passShouldStop`'s
+ * `refill`). Its plan replaces the one in hand only when `betterAnswer` prefers it (strictly fewer ticks; a hitless
+ * plan over a hit one under `HIT_AWARE_ANSWER`), so it only ever ADDS a candidate: never a longer plan, never a hit
+ * over a hitless one. Its row is `{pass: 'dash-refill', …, cut}` (never `limit`/`deadline`, which name a cut of the
+ * shipped passes to a held retry). OFF: never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
+ * page's SOLVE WORKER (and node); the worker's env channel is the whole page wiring. It posts no `onPass`.
+ */
+export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now() }) {
+    const t0 = clock();
+    const w0 = work.units;
+    const limit = {};
+    const shouldStop = passShouldStop(pass, { budgetWork, windowWork, planInHand: true, work, limit, dashOnly: true, refill: true });
+    const one = settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode, adds: pass.adds ?? null,
+        shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+    const answer = one.ok ? { ...one, pass: 'dash-refill', plan: { ...one.plan, pass: 'dash-refill' } } : null;
+    const cut = deadlineOf(one) ? (limit.first ?? 'deadline') : null;
+    const row = { pass: 'dash-refill', ok: one.ok === true, kind: one.kind ?? null, ticks: answer ? answer.plan.solution.length : null,
+        ms: Math.round(clock() - t0), work: work.units - w0, ...(cut ? { cut } : {}),
+        ...(answer && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) };
+    return { answer, row };
+}
+
+/** ⛓ L12-DASH — does `DASH_WINDOW_REFILL` ask its pass of these rows? (a `window` pass cut by the dash-only window) */
+export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !== 'divergence'
+    && rows.some((r) => r.limit === 'window' && r.deadline === 'sword-dash');
+
+/** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
+export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE CHASER-STAND — **A PLAN THAT STILL BILLS A HIT ASKS THE STRIKE'S STAND OF THE LOBBER, ONCE**
+ * (`HIT_AVOID_STAND_BOMBS`, OFF; `SEEDLING_HIT_AVOID_STAND_BOMBS=1`, `withHitAvoidStandBombs(enabled, fn)`). ⚖ The user,
+ * 2026-11-26: *"Chaser-stand fix (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-chaser-stand.md`).
+ *
+ * MEASURED (re-measure-8's P1 32:10 swept over 16 arrival clocks, under all4): `PRESS_KILL_STRIKE_BOMBS` ON everywhere
+ * removes the strike-stand bomb (seam +7: 719 t 1 h → 582 t 0 h) but refuses three clocks all4 solves hitless — its
+ * stand question prices a stand the drive, re-deriving, never makes (seam −60: the refused cell is never reached and
+ * the bomb lands elsewhere). Asked only AFTER the ladder, and only of a plan that still bills a hit, it cannot cost a
+ * hitless plan: ON, when the passes and the hit-avoid pass are done and the plan in hand still takes a model hit
+ * (`planTakesHit`), the FIRST pass's search runs once more with `PRESS_KILL_STRIKE_BOMBS` ON, on the attempt's work
+ * clock to the attempt's budget (no window: the plan in hand is shipped if the try is cut); its plan replaces the one
+ * in hand only when the model plays it hitless and `betterAnswer` prefers it. ⚖ No-hit logic: it only ever ADDS a
+ * hitless candidate. Where the room holds no lobber the stand question reads nothing and the try repeats the first
+ * pass. Already ON (`PRESS_KILL_STRIKE_BOMBS`), it does not run. OFF: never runs — byte-identical.
+ * ⛓ THE THREAD: inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node). It posts no `onPass`.
+ */
+export const HIT_AVOID_STAND_BOMBS = { enabled: globalThis.process?.env?.SEEDLING_HIT_AVOID_STAND_BOMBS === '1' };
+export const HIT_AVOID_STAND_BOMBS_DEFAULT = false;
+/** ON only: tries made / tries whose hitless plan replaced the one in hand (an instrument; nothing that decides reads it). */
+export const HIT_AVOID_STAND_BOMBS_COUNTS = { tried: 0, replaced: 0 };
+
+/** Run `fn` with `HIT_AVOID_STAND_BOMBS` set to `enabled`, restoring the previous value. */
+export function withHitAvoidStandBombs(enabled, fn) {
+    const was = HIT_AVOID_STAND_BOMBS.enabled;
+    HIT_AVOID_STAND_BOMBS.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AVOID_STAND_BOMBS.enabled = was; }
+}
+
+/**
+ * ⛓ `HIT_AVOID_STAND_BOMBS` — the try itself: `pass`'s search under `PRESS_KILL_STRIKE_BOMBS`, on `work` to `budgetWork`.
+ * `{answer, row}`: `answer` a hitless plan (`pass: 'stand-bombs'`) or null; `row` the pass row (`cut` when the budget
+ * ended it — never `limit`/`deadline`, which name a cut of the shipped passes to a held retry). Already ON ⇒ no try.
+ */
+export function standBombsPass({ tape, pass, budgetWork = null, work = createWorkClock(), clock = () => Date.now() }) {
+    const t0 = clock();
+    const w0 = work.units;
+    const budgeted = Number.isFinite(budgetWork) && budgetWork > 0;
+    if (PRESS_KILL_STRIKE_BOMBS.enabled) return { answer: null, row: { pass: 'stand-bombs', ok: false, kind: 'skipped', ticks: null, ms: 0 } };
+    let cut = null;
+    const shouldStop = budgeted ? withUnitsLeft(() => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; },
+        () => budgetWork - work.units) : null;
+    const one = withPressKillStrikeBombs(true, () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode,
+        adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS })));
+    const hitless = one.ok && !one.plan.deadline && planTakesHit(one.plan) === false;
+    const answer = hitless ? { ...one, pass: 'stand-bombs', plan: { ...one.plan, pass: 'stand-bombs' } } : null;
+    const row = { pass: 'stand-bombs', ok: answer !== null, kind: one.ok ? null : (one.kind ?? null),
+        ticks: one.ok ? one.plan.solution.length : null, ms: Math.round(clock() - t0), ...(budgeted ? { work: work.units - w0 } : {}),
+        ...(one.ok && one.plan.modelHits ? { modelHits: { ...one.plan.modelHits } } : {}), ...(cut ? { cut } : {}) };
+    return { answer, row };
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE F1-REFUSAL — **A LADDER THAT REFUSES IN A LOBBER ROOM ASKS ITS WIDEST PASS AGAIN, THE STRIKE'S
+ * STAND ASKING THE LOBBER, ONCE** (`REFUSAL_STAND_BOMBS`, OFF; `SEEDLING_REFUSAL_STAND_BOMBS=1`,
+ * `withRefusalStandBombs(enabled, fn)`). ⚖ The user, 2026-11-26: *"F1 refusal follow-up"*
+ * (`CC/docs/cloud-reports/seedling-hammer-f1-refusal.md`).
+ *
+ * MEASURED (re-measure-9's F1 32:10, under PKSW+PKRB+DSS+OAC+HSB): every pass refuses — the dashless pass on the
+ * latched hold after the kill (a bomb in flight lands on every walk out at its 16th tick; LATCHED_HOLD_MOVE is asked and
+ * finds no cell), the full pass on a death by a strike-stand bomb (the stand `PRESS_KILL_STRIKE_BOMBS` prices). HSB asks
+ * only a plan that bills a hit, so a refusal never reaches it. ON, when the ladder (and hit-avoid, and HSB) leaves a
+ * REFUSAL, no pass was cut by the budget (that is the held retry's), and a press kill of this attempt derived a strike
+ * with bombs in play (`STRIKE_STAND_LOBBER`, so the stand question reads something), the LAST pass — the ladder's widest
+ * search — runs once more under `PRESS_KILL_STRIKE_BOMBS` (`standBombsPass`, on the attempt's work clock to the attempt's
+ * budget, no window, a cut is the row's `cut`, never `limit`). Its plan is kept only when the model plays it hitless.
+ * ⚖ No-hit logic: it only ever replaces a refusal with a hitless plan; a solve never reaches it. OFF: never armed,
+ * never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node).
+ */
+export const REFUSAL_STAND_BOMBS = { enabled: globalThis.process?.env?.SEEDLING_REFUSAL_STAND_BOMBS === '1' };
+export const REFUSAL_STAND_BOMBS_DEFAULT = false;
+/** ON only: attempts that ended in a refusal / of those, the lobber read nothing / tries made / tries that replaced it. */
+export const REFUSAL_STAND_BOMBS_COUNTS = { refusals: 0, noLobber: 0, tried: 0, replaced: 0 };
+
+/** Run `fn` with `REFUSAL_STAND_BOMBS` set to `enabled`, restoring the previous value. */
+export function withRefusalStandBombs(enabled, fn) {
+    const was = REFUSAL_STAND_BOMBS.enabled;
+    REFUSAL_STAND_BOMBS.enabled = enabled === true;
+    try { return fn(); } finally { REFUSAL_STAND_BOMBS.enabled = was; }
+}
+
+/**
+ * ⛓ `REFUSAL_STAND_BOMBS` — the decision: should a ladder that ended in `best`, with pass rows `rows`, ask the try?
+ * `lobberSeen` is `STRIKE_STAND_LOBBER`'s count over the ladder. Pure.
+ */
+export function refusalStandBombsAsks(best, rows, lobberSeen) {
+    if (best?.ok !== false || best.kind !== 'refusal') return false;
+    if ((rows ?? []).some((r) => r.limit === 'budget')) return false;
+    return lobberSeen > 0;
+}
+
+/**
+ * ⛓ `REFUSAL_STAND_BOMBS` — the try: `standBombsPass` of `pass`, its row and answer named `refusal-stand-bombs`.
+ */
+export function refusalStandBombsPass({ tape, pass, budgetWork = null, work = createWorkClock(), clock = () => Date.now() }) {
+    const { answer, row } = standBombsPass({ tape, pass, budgetWork, work, clock });
+    const named = answer ? { ...answer, pass: 'refusal-stand-bombs', plan: { ...answer.plan, pass: 'refusal-stand-bombs' } } : null;
+    return { answer: named, row: { ...row, pass: 'refusal-stand-bombs', from: pass?.pass ?? null } };
+}
+
+/** ⛓ HIT-AWARE ANSWER — the model's `playerHits` ledger length of `run` (0 when the run keeps none). */
+function modelHitCount(run) {
+    if (typeof run?.ledger === 'function') return run.ledger('playerHits').length;
+    return Array.isArray(run?.playerHits) ? run.playerHits.length : 0;
 }
 
 /**
@@ -415,6 +869,10 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
+    if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
+        return leashCutSeries(request, { passes, onPass, clock });
+    }
     let best = null;
     let last = null;
     const rows = [];
@@ -422,6 +880,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     // ONE work clock from this attempt's start. `clock` only times the rows (`ms`); it decides nothing.
     const { budgetWork = null, upgradeWindowWork: windowWork = null, ...tape } = request;
     const work = createWorkClock();
+    // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF ⇒ never armed): watch the ladder's strikes for a lobber
+    const lobberWatch = REFUSAL_STAND_BOMBS.enabled ? armStrikeStandLobber() : null;
     for (let i = 0; i < passes.length; i += 1) {
         const p = passes[i];
         const t0 = clock();
@@ -432,24 +892,131 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         // ⛓ RECALIBRATE — a budgeted pass always asks the FINE checkpoints (`FINE_CHECKPOINTS`): the constants
         // above are counted in fine units, so every production path (JS page, wasm arrival, continuation,
         // held retry — all of them requests to this function) spends the unit they were calibrated in.
-        const answer = settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null, shouldStop,
-            fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+        const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
+            shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+        // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
+        const starved0 = PIT_LANDING_PICK_COUNTS.starved;
+        const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
         answer.pass = p.pass;
+        // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
+        // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget
+        // (`budgetCut`), and the answer says why (`pitStarved`: the page's held retry runs this pass again).
+        const pitStarved = shouldStop !== null && answer.ok && PIT_LANDING_PICK.enabled
+            && PIT_LANDING_PICK_COUNTS.starved !== starved0;
+        if (pitStarved) {
+            answer.pitStarved = true;
+            limit.first ??= 'budget';
+        }
         if (answer.ok) answer.plan.pass = p.pass;
         const tripped = deadlineOf(answer);
         rows.push({ pass: p.pass, ok: answer.ok, kind: answer.kind ?? null, ticks: answer.ok ? answer.plan.solution.length : null,
             ms: Math.round(clock() - t0), ...(shouldStop ? { work: work.units - w0 } : {}),
-            ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}) });
+            ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}),
+            ...(pitStarved ? { pitStarved: true, limit: limit.first } : {}),
+            ...(answer.ok && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) });
         last = answer;
         if (betterAnswer(best, answer)) best = answer;
         try { onPass(answer, best, i); } catch { /* a listener's bug is not the solve's */ }
         if (answer.kind === 'divergence') { best = answer; break; }
     }
+    // ⛓ HIT-AVOID PASS (OFF) — every pass's plan takes a hit: try the first pass's search from a later start.
+    if (HIT_AVOID_PASS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
+        if (HIT_AVOID_PLAN_PASS.enabled) {
+            // ⛓ STEP152 (`HIT_AVOID_PLAN_PASS`, OFF): the hit plan's own pass first, then `passes[0]`
+            for (const p of hitAvoidPassesFor(passes, best.plan, true)) {
+                if (planTakesHit(best.plan) !== true) break;
+                const avoid = hitAvoidPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+                rows.push({ ...avoid.row, of: p.pass });
+                if (avoid.answer && betterAnswer(best, avoid.answer)) {
+                    best = { ...avoid.answer, plan: { ...avoid.answer.plan, hitAvoidOf: p.pass } };
+                }
+            }
+        } else {
+            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
+            rows.push(avoid.row);
+            if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
+        }
+    }
+    // ⛓ hammer-phase CHASER-STAND (`HIT_AVOID_STAND_BOMBS`, OFF): the plan still bills a hit — the first pass again,
+    // the strike's stand asking the lobber.
+    if (HIT_AVOID_STAND_BOMBS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
+        const sb = standBombsPass({ tape, pass: passes[0], budgetWork, work, clock });
+        rows.push(sb.row);
+        HIT_AVOID_STAND_BOMBS_COUNTS.tried += 1;
+        if (sb.answer && betterAnswer(best, sb.answer)) {
+            best = sb.answer;
+            HIT_AVOID_STAND_BOMBS_COUNTS.replaced += 1;
+        }
+    }
+    // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF): the ladder refused where a strike's stand had a lobber to
+    // ask — the widest pass again, the stand asking it.
+    if (lobberWatch !== null) {
+        const lobberSeen = disarmStrikeStandLobber(lobberWatch);
+        if (best?.ok === false && best.kind === 'refusal') REFUSAL_STAND_BOMBS_COUNTS.refusals += 1;
+        if (best?.ok === false && best.kind === 'refusal' && lobberSeen === 0) REFUSAL_STAND_BOMBS_COUNTS.noLobber += 1;
+        if (refusalStandBombsAsks(best, rows, lobberSeen)) {
+            const rb = refusalStandBombsPass({ tape, pass: passes[passes.length - 1], budgetWork, work, clock });
+            rows.push(rb.row);
+            REFUSAL_STAND_BOMBS_COUNTS.tried += 1;
+            if (rb.answer && betterAnswer(best, rb.answer)) {
+                best = rb.answer;
+                REFUSAL_STAND_BOMBS_COUNTS.replaced += 1;
+            }
+        }
+    }
+    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
+    if (DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork) && dashRefillAsks(rows, best)) {
+        const p = passes.find((q) => q.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window'));
+        const rf = dashRefillPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+        rows.push(rf.row);
+        if (rf.answer && betterAnswer(best, rf.answer)) best = rf.answer;
+    }
     // Every pass skipped (a held retry resumed at a pass the run cannot use): the skip itself is the
     // answer — `betterAnswer` never lets it replace what an earlier attempt's passes said.
     best ??= last ?? { ok: false, kind: 'refusal', message: 'no solver pass ran' };
-    const spent = budgetWork !== null ? { work: work.units } : {};
+    const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, ON only; `wallLaneLeashStall.js` § L102 CLOCK) — the request
+ * solved with the arm disarmed; a refusal whose ladder reached the arm then asks the arm's cuts in order (`skip` 0, 1,
+ * … `cuts`-1), each a whole `solveAnytime` of the request, all on one more budget the request's size
+ * (`leashCutBudget`). The first plan is the answer; a try whose arm kept no cut ends the series. Every row carries `leash` (`off`, or the cut's index); `onPass` hears the first solve
+ * only (the page's provisional plan and its held-retry pass count are that solve's).
+ */
+function leashCutSeries(request, { passes, onPass, clock }) {
+    const counts = WALL_LANE_LEASH_STALL_COUNTS;
+    const reachable0 = counts.reachable;
+    const off = withWallLaneLeashSelect({ armed: false }, () => solveAnytime(request, { passes, onPass, clock }));
+    counts.solves += 1;
+    if (!leashSeriesAsks(off, counts.reachable - reachable0)) return off;
+    const rows = (off.passes ?? []).map((r) => ({ ...r, leash: 'off' }));
+    const budgetWork = request.budgetWork ?? null;
+    let spent = 0;
+    for (let skip = 0; skip < WALL_LANE_LEASH_STALL_RUNG.cuts; skip += 1) {
+        const left = leashCutBudget(budgetWork, spent, skip, WALL_LANE_LEASH_STALL_RUNG.cuts);
+        if (left === 0) break;
+        const kept0 = counts.kept;
+        const on = withWallLaneLeashSelect({ armed: true, skip },
+            () => solveAnytime(left === null ? request : { ...request, budgetWork: left }, { passes, clock }));
+        counts.solves += 1;
+        const work = on.work ?? on.plan?.work ?? 0;
+        spent += work;
+        counts.work += work;
+        // a try's budget cut is the series' own (`leashLimit`), not the ladder's: the held retry reads the ladder's alone
+        rows.push(...(on.passes ?? on.plan?.passes ?? []).map(({ limit, ...r }) => ({ ...r, leash: skip,
+            ...(limit !== undefined ? { leashLimit: limit } : {}) })));
+        if (counts.kept === kept0) break; // the arm kept no cut: there is no next one
+        counts.cutTried += 1;
+        if (on.ok) {
+            counts.cutSolved += 1;
+            const total = (off.work ?? 0) + spent;
+            return { ...on, passes: rows, ...(budgetWork !== null ? { work: total } : {}),
+                plan: { ...on.plan, passes: rows, leashCut: skip, ...(budgetWork !== null ? { work: total } : {}) } };
+        }
+    }
+    return { ...off, passes: rows, ...(budgetWork !== null ? { work: (off.work ?? 0) + spent } : {}) };
 }
 
 /**
@@ -493,7 +1060,9 @@ export function solverGoalFor(goal, { run, resolved, placement = null, levelSour
     if (goal?.kind === 'exit' && resolved?.pit) {
         // ⛓ S4 — a pit exit → `reach-pit` at the pit TILE the walker resolved (its rect origin = tile·16).
         const { tx, ty } = resolved.pit;
-        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE } } };
+        // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only): the mapper's `pitSiblings` rides along; OFF it is absent.
+        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE },
+            ...(Array.isArray(goal.pitSiblings) ? { pitSiblings: goal.pitSiblings } : {}) } };
     }
     if (goal?.kind === 'exit') {
         // ⛓ S5 → STEP-OFF RETIRE — latched ON the goal's teleporter (an arrival on the door) is the
@@ -531,7 +1100,7 @@ export function solverGoalFor(goal, { run, resolved, placement = null, levelSour
         return { goal: { kind: 'encounter', at: { x: at.x, y: at.y }, drop: { item: drop.item },
             then: arena && CONTACT_FIDELITY.apReportBosses !== true ? 'reach-pit' : null } };
     }
-    if (goal?.kind === 'location' && goal.event) return eventSolverGoal(goal, run);
+    if (goal?.kind === 'location' && goal.event) return eventSolverGoal(goal, run, levelSource);
     if (goal?.kind === 'location') {
         if (!placement) return { walker: 'the location names no entity of the room' };
         return { goal: { kind: 'collect-placement', placement: { x: placement.x, y: placement.y } } };
@@ -621,6 +1190,52 @@ export function fightExitGoal(goal, run, { controller: c, exit }) {
 export const solverGoalsOf = (solverGoal) => (solverGoal?.kind === 'sequence' ? solverGoal.goals : [solverGoal]);
 
 /**
+ * ⛓⛓ SEEDLING HAMMER-PHASE YETI-TALK — **THE MAPPER PASSES A TALK-CLEARED EVENT.** The solver's clear-tag already
+ * talks a Solid talker to its `doneTalking()` write (the Yeti: `{58,1}` / `{58,0}`, behind `CONTACT_FIDELITY.yetiTalk`,
+ * ON since the fidelity flip), but `clearTagVerbOf` reads only the strategy tables, which hold no `solid:yeti` row, so
+ * this page-side mapper refused the event `no-verb` BEFORE the solver ran ("the solver has no goal for L58 flag 1").
+ * ON, `clearTagVerbOf` asks the solver's own arm (`solverBot.clearTagTalkArmOf`): a class it drives selects `talk` (a
+ * `STRATEGY_EXECUTORS` row, so registered) and the goal goes to the solver, whose clear-tag answers every state by its
+ * own reason (`already-clear`, `cannot-act`, or the talk). A Solid with no arm (a non-talker; a talker whose clear-tag
+ * arm is off) still refuses `no-verb`. OFF: byte-identical.
+ *
+ * ⛓ THE SWITCH: **ON by default since the TALK flip** (⚖ the user 2026-11-17: *"Flip; sweeps now"* — re-measure-4's
+ * first wall, the whole-game walk's L58 stop). `SEEDLING_TALK_CLEAR_GOAL=0` in a node process or the worker, and —
+ * this switch alone, because the mapper runs on the page's MAIN thread — the page URL's
+ * `?seedlingSolverEnv=SEEDLING_TALK_CLEAR_GOAL=0` (`solverEnvChannel.pageSolverEnvSwitchOff`), opts out.
+ * `withTalkClearGoal(enabled, fn)` for a row.
+ */
+export const TALK_CLEAR_GOAL = {
+    enabled: globalThis.process?.env?.SEEDLING_TALK_CLEAR_GOAL !== '0' && !pageSolverEnvSwitchOff('SEEDLING_TALK_CLEAR_GOAL'),
+};
+export const TALK_CLEAR_GOAL_DEFAULT = true;
+
+/** Run `fn` with `TALK_CLEAR_GOAL` set to `enabled`, restoring the previous value. */
+export function withTalkClearGoal(enabled, fn) {
+    const was = TALK_CLEAR_GOAL.enabled;
+    TALK_CLEAR_GOAL.enabled = enabled === true;
+    try { return fn(); } finally { TALK_CLEAR_GOAL.enabled = was; }
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE ROCKLOCK-MAPPER — **THE MAPPER READS THE ROCKLOCK ROW THE WORKER WILL READ.** NEW-LOCKS'
+ * `solverBot.ROCKLOCK_KILL` (`SEEDLING_ROCKLOCK_KILL`, OFF) adds the switch-gated `solid:rocklock` row (`hold`, which
+ * the solver refines per instance: a kill-lock is `kill`). The page sets it through `?seedlingSolverEnv=`, which reaches
+ * the WORKER only; this mapper runs on the page's MAIN thread, where `ROCKLOCK_KILL` keeps its default, so it found no
+ * row and refused L26's rocklock events `no-verb` before any worker was asked.
+ *
+ * ⛓ NO NEW SWITCH: the same name, read page-side (`pageSolverEnvSwitchOn`, YETI-TALK's pattern). One URL entry then
+ * turns both sides on together; a separate mapper name could map a goal for a worker that refuses it `no-verb`. ON, the
+ * row is the solver's own (`withRockLockKill(true, …)` over `OBSTACLE_STRATEGIES`) — nothing typed here. Read only
+ * where the table has no row and the module's own switch is off (a node process / the worker already reads it).
+ * OFF (no param, `=0`, malformed, no `location`): byte-identical.
+ */
+function rowOfPageSwitch(key) {
+    if (ROCKLOCK_KILL.enabled || !pageSolverEnvSwitchOn('SEEDLING_ROCKLOCK_KILL')) return null;
+    return withRockLockKill(true, () => OBSTACLE_STRATEGIES[key]) ?? null;
+}
+
+/**
  * ⛓ EVENT GOALS — the verb the solver's `clear-tag` executor would select for an obstacle key, and whether it is
  * REGISTERED there: `OBSTACLE_STRATEGIES[key]`, refined by the wand rows `refineStrategy` asks first
  * (`WAND_VERB`: a `WAND_TARGET_TAGS` solid is the wand's; a `wandlock` is a `Lock`, so `hold`), looked up as
@@ -632,6 +1247,13 @@ export const solverGoalsOf = (solverGoal) => (solverGoal?.kind === 'sequence' ? 
 export function clearTagVerbOf(key) {
     const tag = key.slice(key.indexOf(':') + 1);
     let verb = OBSTACLE_STRATEGIES[key] ?? null;
+    // ⛓⛓ ROCKLOCK-MAPPER: the worker's switch-gated row, when the page URL turns its switch on (`rowOfPageSwitch`).
+    if (verb === null && key.startsWith('solid:')) verb = rowOfPageSwitch(key);
+    // ⛓⛓ YETI-TALK (`TALK_CLEAR_GOAL`): a Solid whose clear-tag the solver's TALK ARM drives (`clearTagTalkArmOf`, the
+    // arm's own answer) selects `talk`; OFF, or no arm for the class, the table's (none → `no-verb`, byte-identical).
+    if (TALK_CLEAR_GOAL.enabled && key.startsWith('solid:') && verb === null && clearTagTalkArmOf(tag)) {
+        verb = clearTagTalkArmOf(tag);
+    }
     if (WAND_VERB.enabled && key.startsWith('solid:')) {
         if (WAND_TARGET_TAGS.includes(tag)) verb = 'wand';
         else if (verb === 'wand' && tag === 'wandlock') verb = 'hold';
@@ -669,7 +1291,7 @@ export const EVENT_CLEAR_TAG_REFUSAL = (goal, reason, why) => `"${goal.name ?? g
  *
  * @returns {{goal: object}|{walker: string, refusal: {kind: 'clear-tag', reason: string, flag: object, id: string}}}
  */
-function eventSolverGoal(goal, run) {
+function eventSolverGoal(goal, run, levelSource = null) {
     const ev = goal.event;
     const flag = { level: ev.tag.level, tag: ev.tag.tag };
     const out = { kind: 'clear-tag', tag: flag, at: { x: ev.at.x, y: ev.at.y },
@@ -690,12 +1312,32 @@ function eventSolverGoal(goal, run) {
         return refused('no-verb', verb ? `${key} selects '${verb}', which no clear-tag executor is registered for`
             : `no strategy row exists for ${key} — the catalogue names no verb that clears it`);
     }
+    // ⛓ ROCKLOCK + FADE flip: `solid:rocklock`'s row is `hold`, which the solver refines PER INSTANCE
+    // (`refineStrategy`: a `tset == -1` kill-lock is `kill`; any other rocklock has no verb). The pre-check asks the
+    // same question of the level record when the caller has one, so it never maps a goal the worker refuses `no-verb`.
+    if (key === 'solid:rocklock' && !crossRoom && !rockLockIsKillLock(ev.obstacle, flag.level, levelSource)) {
+        return refused('no-verb', `no strategy row exists for ${key} — the catalogue names no verb that clears it`
+            + ' (this rocklock is not a kill-lock: its opener is its activation group)');
+    }
     return { goal: out };
 }
 
-/** The session's tape replayed into a fresh run — a shadow, NOT yet checked against anything. */
-export function replayTape({ staging, perTick, levelSource, scratchPersistence = false, equips = null, holds = null }) {
-    const shadow = createRunForStaging(staging, levelSource, { scratchPersistence });
+/** Is `id` (`rocklock@x,y`) one of level `level`'s kill-locks? Unknown (no level source / record) answers true: the
+ *  worker's own refinement then decides, as before. */
+function rockLockIsKillLock(id, level, levelSource) {
+    if (typeof levelSource !== 'function' || typeof id !== 'string') return true;
+    const record = levelSource(level);
+    if (!record) return true;
+    return killLocksIn(record, { placementOf: combatPlacementOf }).some((l) => `${l.tag}@${l.x},${l.y}` === id);
+}
+
+/**
+ * The session's tape replayed into a fresh run — a shadow, NOT yet checked against anything.
+ * ⛓ seedling-p4h-capability-plumbing — `capabilities`: the BUILD the run models (`modelBuild.js`), passed through to
+ * `createRunForStaging` untouched; null (every caller that names none) = the default build's (p4g's) answer.
+ */
+export function replayTape({ staging, perTick, levelSource, scratchPersistence = false, equips = null, holds = null, capabilities = null }) {
+    const shadow = createRunForStaging(staging, levelSource, { scratchPersistence, capabilities });
     perTick.forEach((h, i) => {
         // ⛓ HOLD SEAM — the engine frames a hold ran BEFORE tick i (the game held, its swim channel stepping).
         if (holds?.get(i)) shadow.stepHeldFrames(holds.get(i));
@@ -718,9 +1360,11 @@ export function replayTape({ staging, perTick, levelSource, scratchPersistence =
  * here, at their index, on the first `prefixLength` advances — the same fold `replayTape` makes. Each call is
  * a new run: nothing mutable is shared with the shadow or with another fork.
  */
-export function forkRunFor({ staging, levelSource, scratchPersistence = false, equips = null, prefixLength = 0, holds = null }) {
+export function forkRunFor({ staging, levelSource, scratchPersistence = false, equips = null, prefixLength = 0, holds = null,
+    capabilities = null }) {
     return () => {
-        const run = createRunForStaging(staging, levelSource, { scratchPersistence });
+        // ⛓ seedling-p4h-capability-plumbing — every fork models the shadow's build (`replayTape`'s `capabilities`).
+        const run = createRunForStaging(staging, levelSource, { scratchPersistence, capabilities });
         if (!(equips?.size > 0) && !(holds?.size > 0)) return run;
         let advanced = 0;
         return new Proxy(run, {
@@ -760,66 +1404,126 @@ export const liveOf = (run) => ({ digest: runDigest(run), row: rowOf(run) });
 export function replayShadow(session, levelSource, {
     // ⛓ S3 — by default the shadow carries the session's own persistence mode.
     scratchPersistence = session.run?.scratchPersistence === true, equips = null,
+    // ⛓ P2 JS-RUNTIME PIN — by default the shadow models the session's own build.
+    capabilities = session.capabilities ?? null,
 } = {}) {
-    const shadow = replayTape({ staging: session.staging, perTick: session.perTick, levelSource, scratchPersistence, equips });
+    const shadow = replayTape({ staging: session.staging, perTick: session.perTick, levelSource, scratchPersistence, equips,
+        capabilities });
     return assertShadow(shadow, liveOf(session.run), session.perTick.length);
 }
 
 /**
- * ⛓ S2 — steps 2–3 from a TAPE (staging + the session's keys + the live
- * digest), the form a worker receives: nothing in it is the live run. The
- * plan it returns is structured-cloneable (Sets, a Map, plain rows).
+ * ⛓⛓ FF-HARNESS — the RECORDER `solveFromTape` reads its plan's rows off: `run` wrapped so every `advance` pushes the
+ * row it ended on (`expected`) and every `equipNow` records the slot and the inventory at the row it was made on
+ * (`equipsAt`, `equipItems`). The first `skip` advances (a fork's replay of the caller's prefix, from boot) are not
+ * rows: a row's index is the count of advances PAST the prefix, so a fork's rows and the shadow's are on one index.
+ * One function for the shadow and every fork, so the two recordings cannot differ.
  */
-export function solveFromTape({ staging, perTick, live, levelSource, solverGoal, name = 'js-runtime-solve',
-    scratchPersistence = false, equips = null, clock = () => Date.now(), dashMode = DEFAULT_DASH_MODE, adds = null,
-    shouldStop = null, fineCheckpoints = false, holds = null }) {
-    const t0 = clock();
-    const shadow = assertShadow(replayTape({ staging, perTick, levelSource, scratchPersistence, equips, holds }), live, perTick.length);
-    const replayMs = clock() - t0;
-    // ⛓ ANYTIME — a pass whose added strategy the run cannot use would replay the pass before it exactly.
-    const available = adds ? PASS_STRATEGIES[adds] : null;
-    const unusable = !adds ? null : available ? available(shadow) : `no strategy is named ${adds}`;
-    if (unusable) throw new PassSkipped(`${adds} is not available here: ${unusable}`);
-    const expected = [rowOf(shadow)];
-    const equipsAt = new Map();
-    // ⛓ WASM EQUIPS — the model's inventory at each equip: a host that ships the equip checks the GAME's slot at
-    // that index holds the same item (`wasmDelivery.equipSlotRefusal`; the game appends a late slot).
-    const equipItems = new Map();
-    const run = new Proxy(shadow, {
+function recordingRun(run, { skip = 0, expected = [] } = {}) {
+    const rec = { expected, equipsAt: new Map(), equipItems: new Map() };
+    // ⛓ PANEL-ROUTE — with a progress hook installed (and only then), the ticks whose advance made a sword-dash press
+    // (`slashDashed` false → true across the advance: `solveSegment`'s own `dashesPressed` test), on the rows' index.
+    // A read of the run after the solver's own advance; the solver reads nothing of it (`planDashTicks`).
+    const dashSeen = activeProgress !== null && typeof run.progress === 'function';
+    const dashed = () => run.progress('slashInfo')?.state?.slashDashed === true;
+    if (dashSeen) rec.dashTicks = [];
+    let advanced = 0;
+    const recording = new Proxy(run, {
         get(target, prop) {
             const v = Reflect.get(target, prop);
             if (prop === 'advance') {
                 return (...args) => {
+                    const before = dashSeen && advanced >= skip ? dashed() : null;
                     const out = v.apply(target, args);
-                    expected.push(rowOf(target));
+                    advanced += 1;
+                    if (advanced > skip) rec.expected.push(rowOf(target));
+                    if (before === false && dashed()) rec.dashTicks.push(advanced - skip);
                     return out;
                 };
             }
             if (prop === 'equipNow') {
                 return (slot) => {
                     const out = v.call(target, slot);
-                    equipsAt.set(expected.length - 1, slot);
-                    equipItems.set(expected.length - 1, { ...target.inventory });
+                    if (advanced >= skip) {
+                        rec.equipsAt.set(advanced - skip, slot);
+                        rec.equipItems.set(advanced - skip, { ...target.inventory });
+                    }
                     return out;
                 };
             }
             return typeof v === 'function' ? v.bind(target) : v;
         },
     });
+    return { run: recording, rec };
+}
+
+/**
+ * ⛓ S2 — steps 2–3 from a TAPE (staging + the session's keys + the live
+ * digest), the form a worker receives: nothing in it is the live run. The
+ * plan it returns is structured-cloneable (Sets, a Map, plain rows).
+ *
+ * ⛓⛓ FF-HARNESS (⛓ FF: `CC/docs/cloud-reports/seedling-hammer-fight-fallback-shadow.md`, class (c)) — THE PLAN'S
+ * ROWS ARE READ OFF THE RUN THE SEGMENT ENDED ON. `HAMMER_FIGHT_FALLBACK`'s rewind (`solveSegment`'s `rewind.to`, B3)
+ * moves the segment onto a FRESH fork, and a segment that ends there says so: B3's contract is that a rewound
+ * result carries `liveRun` (not enumerable), the run it ended on, and a caller that reads the run after the solve
+ * takes it (`watchSolve.solveForPage` does). This recorder honours the same contract: every fork is recorded as
+ * the shadow is (`recordingRun`), and with `liveRun` set, `expected` / `equipsAt` / `equipItems` (and the
+ * trailing equip's idle tick) are that fork's. Before it, the shadow's recording stopped at the refused kill's
+ * last tick, and "the solve returned N key set(s) but the shadow advanced M" read M = the rewind's `refusedAt`
+ * (371's 5251 / 5264 / 5265 / 5266) — a plan that replays, thrown away as a page bug. Every `rewind.to` is covered
+ * by the same lookup, the admission arms' (`resolveKillStrategy`, the kill rung: a failed fight-on kill is rewound
+ * and NOT undone) included: whichever fork the segment ends on, its recording is the one read. No `liveRun` (every
+ * solve with the switch OFF) = the shadow's recording, exactly as before.
+ */
+export function solveFromTape({ staging, perTick, live, levelSource, solverGoal, name = 'js-runtime-solve',
+    scratchPersistence = false, equips = null, clock = () => Date.now(), dashMode = DEFAULT_DASH_MODE, adds = null,
+    shouldStop = null, fineCheckpoints = false, holds = null, capabilities = null }) {
+    const t0 = clock();
+    // ⛓ seedling-p4h-capability-plumbing — `capabilities` is the request's (the page's running build; absent on every
+    // request made before this slice and on every non-wasm caller → null → p4g). The shadow and every fork model it.
+    const shadow = assertShadow(replayTape({ staging, perTick, levelSource, scratchPersistence, equips, holds, capabilities }), live, perTick.length);
+    const replayMs = clock() - t0;
+    // ⛓ ANYTIME — a pass whose added strategy the run cannot use would replay the pass before it exactly.
+    const available = adds ? PASS_STRATEGIES[adds] : null;
+    const unusable = !adds ? null : available ? available(shadow) : `no strategy is named ${adds}`;
+    if (unusable) throw new PassSkipped(`${adds} is not available here: ${unusable}`);
+    // ⛓ WASM EQUIPS — `equipItems`: the model's inventory at each equip: a host that ships the equip checks the GAME's
+    // slot at that index holds the same item (`wasmDelivery.equipSlotRefusal`; the game appends a late slot).
+    const { run, rec: shadowRec } = recordingRun(shadow, { expected: [rowOf(shadow)] });
+    // ⛓⛓ FF-HARNESS — every fork records too (its own rows, past the prefix it replays from boot), so the run a
+    // rewound segment ends on (`out.liveRun`) has its recording to hand.
+    const forkRecs = new WeakMap();
+    const forkOf = forkRunFor({ staging, levelSource, scratchPersistence, equips, prefixLength: perTick.length, holds, capabilities });
+    const forkRun = () => {
+        const { run: fork, rec } = recordingRun(forkOf(), { skip: perTick.length });
+        forkRecs.set(fork, rec);
+        return fork;
+    };
+    // ⛓ HIT-AWARE ANSWER — the model's hits before the segment (the prefix's), ON only.
+    const hitsBefore = HIT_AWARE_ANSWER.enabled ? modelHitCount(shadow) : null;
     const t1 = clock();
     // ⛓ SHOULD-STOP — the pass's deadline (`passShouldStop`; null = today's search exactly).
     // ⛓ RECALIBRATE — and whether it also asks the fine sites (`time`, `walk`, the via-set `detour`; only with a hook).
     // ⛓⛓ CRUSHER — and a fork of the run (`forkRunFor`): `bait` tries a choreography there before committing it.
     const out = solveSegment({ run, goals: solverGoalsOf(solverGoal), name, boot: staging.boot, prefix: perTick, dashMode, shouldStop,
-        forkRun: forkRunFor({ staging, levelSource, scratchPersistence, equips, prefixLength: perTick.length, holds }),
-        ...(shouldStop ? { fineCheckpoints: fineCheckpoints === true } : {}) });
+        forkRun, ...(shouldStop ? { fineCheckpoints: fineCheckpoints === true } : {}) });
     const solveMs = clock() - t1;
-    const solution = out.perTick.slice(perTick.length).map((h) => new Set(h));
-    if (solution.length !== expected.length - 1) {
-        // The recording and the tape disagree — the plan cannot be checked tick by tick.
-        throw new ShadowDivergence(`the solve returned ${solution.length} key set(s) but the shadow advanced `
-            + `${expected.length - 1} time(s) — the expected trajectory cannot be checked`);
+    // ⛓⛓ FF-HARNESS — the run the segment ENDED on: the shadow, or the fork a rewind adopted (`liveRun`, B3).
+    const liveRec = out.liveRun === undefined ? shadowRec : forkRecs.get(out.liveRun);
+    if (liveRec === undefined) {
+        throw new ShadowDivergence('the solve ended on a run this tape\'s harness did not build (`liveRun` is none of '
+            + 'its forks) — the expected trajectory cannot be checked');
     }
+    const ended = out.liveRun ?? run;
+    const advanced = () => liveRec.expected.length - (liveRec === shadowRec ? 1 : 0);
+    const solution = out.perTick.slice(perTick.length).map((h) => new Set(h));
+    if (solution.length !== advanced()) {
+        // The recording and the tape disagree — the plan cannot be checked tick by tick.
+        throw new ShadowDivergence(`the solve returned ${solution.length} key set(s) but the `
+            + `${liveRec === shadowRec ? 'shadow' : 'rewound run'} advanced ${advanced()} time(s) — the expected `
+            + 'trajectory cannot be checked');
+    }
+    const { equipsAt, equipItems } = liveRec;
     // ⛓ TRAILING EQUIP — a selection AFTER the last tick (BURN's sword re-select when the burn is the whole goal:
     // L24:0's clear-tag, equips [60,1],[114,0] over 114 ticks) is made on an observation no tick follows, so a
     // tape never fires it and the game would end on the wrong slot. The PLAN gets one idle tick the model plays
@@ -827,16 +1531,39 @@ export function solveFromTape({ staging, perTick, live, levelSource, solverGoal,
     // planned slot. `trailingEquip` names the tick for the JS walker, which settles a done goal before asking.
     const trailingEquip = equipsAt.has(solution.length);
     if (trailingEquip) {
-        run.advance(new Set());
+        ended.advance(new Set());
         solution.push(new Set());
     }
+    // ⛓⛓ FF-HARNESS — a fork's rows start past the prefix; its first row is the shadow's (both are the handed-over state)
+    const expected = liveRec === shadowRec ? shadowRec.expected : [shadowRec.expected[0], ...liveRec.expected];
     const verbs = [...new Set((out.trace?.rows ?? []).map((r) => r.strategy?.verb).filter(Boolean))].sort();
-    return { solution, expected, equipsAt, equipItems, verbs, replayMs, solveMs, prefixLength: perTick.length, dashMode,
+    const plan = { solution, expected, equipsAt, equipItems, verbs, replayMs, solveMs, prefixLength: perTick.length, dashMode,
         ...(trailingEquip ? { trailingEquip } : {}),
         // ⛓ SHOULD-STOP — `{tripped, first, sites}` when the pass's deadline tripped (named in the history), else null
         deadline: out.deadline ?? null,
-        ...forcedHitFieldsOf(out) };
+        ...forcedHitFieldsOf(out),
+        // ⛓ HIT-AWARE ANSWER — the model's verdict on the plan's own ticks (the run it ended on), ON only.
+        ...(hitsBefore === null ? {} : { modelHits: { hits: modelHitCount(ended) - hitsBefore,
+            deaths: expected[expected.length - 1].deaths - expected[0].deaths } }) };
+    // ⛓ PANEL-ROUTE — beside the plan, never on it (the plan's bytes and its structured clone are unchanged).
+    if (liveRec.dashTicks) PLAN_DASH_TICKS.set(plan, Object.freeze([...liveRec.dashTicks]));
+    return plan;
 }
+
+/**
+ * ⛓ PANEL-ROUTE — the plan's sword-dash presses, recorded by `recordingRun` only while a progress hook was installed
+ * (the worker's tap): a WeakMap keyed by the plan object, so the plan itself (its fields, its JSON, the clone the
+ * worker posts) is byte-identical with progress on or off.
+ */
+const PLAN_DASH_TICKS = new WeakMap();
+
+/**
+ * ⛓ PANEL-ROUTE — the ticks of `plan` that pressed a sword-dash, on `plan.expected`'s index (tick `t` is the advance
+ * that made row `t`; the press was made from row `t - 1`), ascending; `null` when none were recorded (no progress hook,
+ * or a plan this module did not build). `[]` = recorded, and the plan presses no dash.
+ * @returns {?ReadonlyArray<number>}
+ */
+export const planDashTicks = (plan) => (plan && typeof plan === 'object' ? PLAN_DASH_TICKS.get(plan) ?? null : null);
 
 /**
  * ⛓ FORCED-HIT CONSUMER — `solveSegment`'s two optional FORCEDHIT fields, as a plan carries them (plain rows: the
@@ -869,7 +1596,7 @@ export function forcedHitNote(plan) {
 export function solveFromLive({ session, levelSource, solverGoal, name = 'js-runtime-solve', scratchPersistence = false,
     equips = null, clock = () => Date.now() }) {
     return solveFromTape({ staging: session.staging, perTick: session.perTick, live: liveOf(session.run), levelSource,
-        solverGoal, name, scratchPersistence, equips, clock });
+        solverGoal, name, scratchPersistence, equips, clock, capabilities: session.capabilities ?? null });
 }
 
 /**
@@ -974,27 +1701,65 @@ export function createInPlaceSolveService({ clock = () => Date.now() } = {}) {
  * @param {number} [deps.backstopMs]  the wall-clock backstop (`SOLVE_BACKSTOP_MS`): past it the goal FAILS by name
  * @param {(goal:object) => ({x:number, y:number}|null)} deps.placementOf  a location's entity (OEL)
  * @param {(e:object) => void} [deps.onEvent]  `{type, message, …}` per solve / refutation / decline
+ * @param {((why:string) => boolean)|null} [deps.reArrive]  ⛓ seedling-js-held-retry (W7) — ask the page for a FORCED
+ *   RE-ARRIVAL: re-boot the room at its arrival, so the next solve is a FRESH one. true = queued. null (the default,
+ *   every caller but `jsRuntimeCore`) = no fallback: a refused continuation is declined, as before.
+ *
+ * ⛓⛓ seedling-js-held-retry (⚖ Robert 2026-11-27: "Fix the retry only" → "Include the fallback") — the wasm page's
+ * two solve policies (`seedlingWasmPlayback.js` `pollSolve` / `retrySolve` / `fallback`), on the JS page:
+ *  1. THE HELD RETRY — an answer CUT at its work budget (`budgetCut`) is handed to `wasmPlayback.expiryAction`:
+ *     `provisional` (a plan) plays; `retry` (a refusal, a pass the cut left unanswered, `MAX_SOLVE_RETRIES` not
+ *     spent) asks AGAIN, the room still held (the session has not ticked), with the SAME request at
+ *     `budget × SOLVE_RETRY_BUDGET_FACTOR` and `passes: passesAfter(passes, answered)` (a pass that answered is not
+ *     paid again); `give-up` (a second cut) FAILS the goal by `expiryFailure`'s name — or, on a continuation, falls
+ *     back (2). A retry's answer is kept only when `betterAnswer` says it beats what the cut attempt had.
+ *  2. CONTINUATION → FRESH SOLVE (W7) — a CONTINUATION (this goal's first ask, on the same run and in the same level
+ *     where an earlier goal's plan was played: the wasm page's "solving on from the held room") that cannot be served
+ *     (declined, a divergence, or cut twice) is never a failure on its own: ONE forced re-arrival (`reArrive`) per
+ *     goal, then a fresh solve from the new arrival, named (`fallback` event) and counted (`stats.fallbacks`). The
+ *     fresh solve is not a continuation: its refusal takes the existing path (a decline).
+ * WHERE THE JS FRAME DIFFERS (named): there is no `botStatus` and no host teleport — the re-arrival is the page's
+ * own `boot(arrival)` (`jsRuntimeCore`), in page; the "held room" is the session not ticking while `solving`; and a
+ * refusal that is NOT a cut stays a decline on a fresh solve (the JS walker's decline policy), where wasm fails it.
  */
 export function createRuntimeSolver({
     getSession, getLevelSource, getRecords = () => null, placementOf = () => null,
     onEvent = () => {}, maxRefutations = MAX_REFUTATIONS, clock = () => Date.now(), solveService = null,
     budgetWork = SOLVER_BUDGET_WORK, loadBudgetMs = LOAD_BUDGET_MS, upgradeWindowWork: windowWork = SOLVER_UPGRADE_WINDOW_WORK,
-    backstopMs = SOLVE_BACKSTOP_MS,
+    backstopMs = SOLVE_BACKSTOP_MS, reArrive = null,
 } = {}) {
     let enabled = false;
     let plan = null;
-    /** ⛓ S2 — the solve in flight: `{handle, run, session, prefixLength, goal, solverGoal, askedAt}`, or null. */
+    /**
+     * ⛓ S2 — the solve in flight: `{handle, run, session, prefixLength, goal, solverGoal, askedAt}`, or null.
+     * ⛓ seedling-js-held-retry — and its held-retry state: the `request` it sent (a retry re-sends it), the `budget`
+     * it ran under, every `budgets` spent, the `retries` spent, the `best` answer a cut attempt had, and whether it
+     * is a `continuation`.
+     */
     let pending = null;
+    /** ⛓ seedling-js-held-retry — the goal (a `clear()` is a new one), its solve asks, and its forced re-arrivals. */
+    let goalSeq = 0;
+    let asks = 0;
+    let fallbacks = 0;
+    /** ⛓ W7 — the session a forced re-arrival was asked FROM: the solver holds until the page has replaced it. */
+    let awaiting = null;
+    /** ⛓ W7 — where a plan was last played: `{run, level, goalSeq}` (what makes the next goal's solve a continuation). */
+    let lastPlayed = null;
     let refutations = 0;
     let lastRefutation = null;
-    let budget = budgetWork;
+    let budget = budgetKnob(budgetWork, SOLVER_BUDGET_WORK);
     let upgradeWindow = windowWork;
+    /** ⛓ SOLVER LIMIT OFF — the construction's backstop (a `null` set restores it); 0 = off. */
+    const ownBackstopMs = backstopKnob(backstopMs, SOLVE_BACKSTOP_MS);
+    backstopMs = ownBackstopMs;
     let service = solveService;
     const inPlace = createInPlaceSolveService({ clock });
     /** session -> Map(perTick index -> slot): the equips the play made on each live session. */
     const playedEquips = new WeakMap();
     const stats = { solves: 0, refutations: 0, declines: 0, played: 0, lastSolve: null, lastDecline: null, lastDeclineObstacle: null,
-        expiries: 0, stale: 0, solving: false, lastWaitMs: null, provisionalPlays: 0, backstops: 0 };
+        expiries: 0, stale: 0, solving: false, lastWaitMs: null, provisionalPlays: 0, backstops: 0, stops: 0,
+        // ⛓ seedling-js-held-retry — the held retries asked, the continuations asked, and each W7 fallback (named)
+        retries: 0, continuations: 0, fallbacks: [] };
 
     const emit = (e) => { try { onEvent(e); } catch { /* a listener's bug is not the solve's */ } };
 
@@ -1032,6 +1797,8 @@ export function createRuntimeSolver({
         if (!session || session.run !== run) throw new ShadowDivergence('the walker\'s run is not the page session\'s run');
         const request = {
             staging: session.staging, perTick: session.perTick, live: liveOf(run), solverGoal,
+            // ⛓ P2 JS-RUNTIME PIN — the session's build (jsRuntimeCore: p4g), only when it names one, as a copy.
+            ...(Array.isArray(session.capabilities) ? { capabilities: [...session.capabilities] } : {}),
             name: `js-runtime-L${goal.level}-${goal.kind}`,
             // ⛓ S3 — the shadow carries the LIVE run's own persistence mode, never a second answer.
             scratchPersistence: run.scratchPersistence === true,
@@ -1039,22 +1806,86 @@ export function createRuntimeSolver({
             // ⛓ DETERMINISTIC BUDGET — the worker's pass deadlines, in work units (the in-place service drops both).
             budgetWork: budget, upgradeWindowWork: upgradeWindow,
         };
-        const handle = service
-            // ⛓ RETRY ATTEMPT — this solver never re-asks a start at a larger budget: each start is attempt 0
-            ? service.start({ ...request, source: { records: getRecords() } }, { attempt: { retry: 0, budgets: [budget] } })
-            : inPlace.start({ ...request, levelSource: getLevelSource() });
-        pending = { handle, run, session, prefixLength: session.perTick.length, goal, solverGoal, askedAt: clock(), startedAt: null };
+        // ⛓ W7 — a CONTINUATION: this goal's first ask, on the run and in the level where an EARLIER goal's plan was
+        // played (the wasm page's "solving on from the held room"). Every other ask (a re-solve after a refutation, a
+        // decline-retry, the fresh solve after a fallback) is not one.
+        const continuation = asks === 0 && lastPlayed !== null && lastPlayed.run === run && lastPlayed.level === goal.level
+            && lastPlayed.goalSeq !== goalSeq;
+        asks += 1;
+        if (continuation) stats.continuations += 1;
+        const records = getRecords();
+        const budgets = budgetLimited(budget) ? [budget] : [];
+        const handle = send(request, records, { retry: 0, budgets });
+        pending = { handle, run, session, prefixLength: session.perTick.length, goal, solverGoal, askedAt: clock(), startedAt: null,
+            request, records, budget, budgets, retries: 0, best: null, continuation };
         stats.solving = true;
         if (!handle.settled) {
-            emit({ type: 'solving', message: `[js runtime] solving ${solverGoal.kind} in level ${goal.level} `
-                + `(budget ${budget} work units) — the room is held while the solver thinks` });
+            emit({ type: 'solving', continuation, message: `[js runtime] solving ${solverGoal.kind} in level ${goal.level} `
+                + `(budget ${budgetText(budget)}) — the room is held while the solver thinks` });
         }
+    }
+
+    /** One request to the service (or in place). ⛓ RETRY ATTEMPT — the service is TOLD which attempt it is. */
+    function send(request, records, attempt) {
+        return service
+            ? service.start({ ...request, source: { records } }, { attempt: { retry: attempt.retry, budgets: [...attempt.budgets] } })
+            : inPlace.start({ ...request, levelSource: getLevelSource() });
+    }
+
+    /**
+     * ⛓ seedling-js-held-retry (O2, `seedlingWasmPlayback.retrySolve`) — THE HELD RETRY: the session has not ticked
+     * (the room is held), so the SAME request is sent again with `SOLVE_RETRY_BUDGET_FACTOR`× the budget, resuming at
+     * the first pass the cut left unanswered (`passesAfter`). What the cut attempt answered is kept (`best`).
+     * false = nothing to retry (no work limit, or no pass left).
+     */
+    function retryHeld(p, cut) {
+        if (!budgetLimited(p.budget)) return false;
+        const passes = passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0);
+        if (passes.length === 0) return false;
+        const next = p.budget * SOLVE_RETRY_BUDGET_FACTOR;
+        const request = { ...p.request, passes, budgetWork: next };
+        const budgets = [...p.budgets, next];
+        const retries = p.retries + 1;
+        stats.retries += 1;
+        const handle = send(request, p.records, { retry: retries, budgets });
+        pending = { ...p, handle, request, budget: next, budgets, retries, best: betterAnswer(p.best, cut) ? cut : p.best,
+            askedAt: clock(), startedAt: null };
+        stats.solving = true;
+        emit({ type: 'retry', message: `[js runtime] ${p.goal.name ?? p.goal.kind}: the solver ran out of ${p.budget} work units `
+            + `in level ${p.goal.level} — asking again with ${next}, the room held (retry ${retries})` });
+        return true;
+    }
+
+    /**
+     * ⛓ seedling-js-held-retry (W7, `seedlingWasmPlayback.fallback`) — a continuation that cannot be served falls back
+     * to a FORCED RE-ARRIVAL, named, never a failure on its own: ONE per goal. The page re-boots the room at its
+     * arrival (`reArrive`); until the session is replaced the room stays held, then the next ask is a fresh solve.
+     * false = no fallback here (no `reArrive`, or this goal's is spent): the caller takes the existing path.
+     */
+    function fallback(p, why, kind) {
+        if (typeof reArrive !== 'function' || fallbacks >= 1) return false;
+        const g = p.goal;
+        if (reArrive(`re-entering level ${g.level} (forced re-arrival: ${why.split('\n')[0]})`) !== true) return false;
+        fallbacks += 1;
+        awaiting = p.session;
+        stats.fallbacks.push({ goal: g.name ?? g.kind, level: g.level, kind, why });
+        emit({ type: 'fallback', kind, message: `[js runtime] ${g.name ?? g.kind}: ${why} — falling back to a forced re-arrival` });
+        return true;
     }
 
     /** The answer in hand → a plan, a decline or a failure (null = keep waiting). */
     function take(run) {
         const p = pending;
         const now = clock();
+        // ⛓ SOLVER LIMIT OFF — Stop: the worker is already terminated (`stop`); the goal FAILS by that name, at once,
+        // and the room is no longer held. A plan the solve had in hand is NOT played.
+        if (p.stopped) {
+            pending = null;
+            stats.solving = false;
+            stats.lastWaitMs = now - p.askedAt;
+            return { failed: `${SOLVE_STOPPED_BY_PLAYER} on ${p.solverGoal.kind} in level ${p.goal.level} (terminated; `
+                + `${ownBudgetClause(budget)})` };
+        }
         // ⛔ A plan is played only from the state it was solved from: a run
         // replaced while the solver thinks makes its answer STALE at once.
         if (p.run !== run || p.session !== getSession()) {
@@ -1069,12 +1900,12 @@ export function createRuntimeSolver({
             // past it the goal FAILS by name, and a plan already in hand is NOT played.
             if (p.startedAt === null && p.handle.started) p.startedAt = now;
             const startedAt = p.startedAt;
-            if (startedAt !== null && now - startedAt > backstopMs) {
+            if (startedAt !== null && backstopPassed(backstopMs, now - startedAt)) {
                 cancel();
                 stats.backstops += 1;
                 stats.lastWaitMs = now - p.askedAt;
                 return { failed: `the solve exceeded the backstop on this machine (${seconds(backstopMs)}) on `
-                    + `${p.solverGoal.kind} in level ${p.goal.level} (terminated; the solve's own budget is ${budget} work units)` };
+                    + `${p.solverGoal.kind} in level ${p.goal.level} (terminated; ${ownBudgetClause(budget)})` };
             }
             if (startedAt === null && now - p.askedAt > loadBudgetMs) {
                 cancel();
@@ -1087,6 +1918,13 @@ export function createRuntimeSolver({
         stats.solving = false;
         stats.lastWaitMs = now - p.askedAt;
         const r = p.handle.result;
+        // ⛓ SOLVER LIMIT OFF — a solve STOPPED at its service (`handle.stop`, the panel's Stop): the goal FAILS by
+        // name — never a decline the walker would walk instead, never a plan.
+        if (r?.kind === 'stopped') {
+            stats.stops += 1;
+            return { failed: `${SOLVE_STOPPED_BY_PLAYER} on ${p.solverGoal.kind} in level ${p.goal.level} (terminated; `
+                + `${ownBudgetClause(budget)})` };
+        }
         // ⛓ DETERMINISTIC BUDGET — a later pass cut at the work budget (the successor of a page expiry).
         const expired = budgetCut(r);
         if (expired) stats.expiries += 1;
@@ -1097,10 +1935,35 @@ export function createRuntimeSolver({
                 + 'tick(s)) — its answer is stale');
             return null;
         }
-        if (!r.ok) {
-            if (r.kind === 'divergence') return { failed: r.message };
-            return decline(String(r.message).split('\n')[0], r.obstacle ?? null);
+        let res = r;
+        // ⛓ seedling-js-held-retry (O2) — a CUT answer goes to the wasm page's own policy (`expiryAction`): a plan plays
+        // (provisional), a refusal with a pass left is asked again HELD at 4×, a second cut ends the goal by name
+        // (`expiryFailure`) — or, on a continuation, falls back (W7). `seedlingWasmPlayback.pollSolve` :1544-1562.
+        if (expired) {
+            const unanswered = (p.handle.answered ?? 0) < (p.request.passes ?? ANYTIME_PASSES).length;
+            const action = expiryAction({ provisional: r, retries: p.retries, unanswered });
+            if (action === 'retry' && retryHeld(p, r)) return { solving: true };
+            if (action !== 'provisional') {
+                const refusal = betterAnswer(p.best, r) ? r : p.best;
+                const why = expiryFailure({ goal: p.goal, budgets: p.budgets, refusal });
+                if (p.continuation && fallback(p, why, 'continuation-budget')) return { solving: true };
+                return { failed: why };
+            }
         }
+        // ⛓ O2 — a retry's answer against what the cut attempt's passes had answered.
+        if (p.best && !betterAnswer(p.best, res)) res = p.best;
+        if (!res.ok) {
+            // ⛓ W7 — a continuation the solver cannot serve (any refusal kind, as on the wasm page) falls back.
+            if (p.continuation && fallback(p, `the solver declined ${p.goal.name ?? p.goal.kind} in level ${p.goal.level} `
+                + `(${res.kind}): ${res.message}`, 'continuation-declined')) return { solving: true };
+            if (res.kind === 'divergence') return { failed: res.message };
+            return decline(String(res.message), res.obstacle ?? null);
+        }
+        return played(p, res, budgetCut(res));
+    }
+
+    /** A plan in hand (`r`) → the plan this solver plays (`take`'s last step, unchanged but for the hoist). */
+    function played(p, r, expired) {
         const plan0 = r.plan;
         stats.solves += 1;
         if (expired) stats.provisionalPlays += 1;
@@ -1117,7 +1980,7 @@ export function createRuntimeSolver({
             + `${plan0.solution.length} tick(s), verbs ${plan0.verbs.join(', ') || '—'} (replay ${plan0.replayMs} ms over `
             + `${plan0.prefixLength} tick(s), solve ${plan0.solveMs} ms${service ? `, ${service.kind}` : ''}`
             + `${plan0.pass ? `; ${passNote(plan0, { expired })}` : ''}${forcedHitNote(plan0)})` });
-        plan = { ...plan0, run, i: 0 };
+        plan = { ...plan0, run: p.run, i: 0 };
         return null;
     }
 
@@ -1130,7 +1993,21 @@ export function createRuntimeSolver({
         /** True while a plan is being played (the core's burst and `autoAdvanceText` read it). */
         get planning() { return plan !== null; },
         /** ⛓ S2 — true while a solve is in flight (the page holds the model). */
-        get solving() { return pending !== null; },
+        // ⛓ W7 — and while a forced re-arrival is pending (the room is held until the page re-boots it).
+        get solving() { return (pending !== null && !pending.stopped) || awaiting !== null; },
+        /**
+         * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`) — READ-ONLY, for the status: while the room is held,
+         * `{elapsedMs, limitMs}` — the time since the solve in flight STARTED on this solver's clock (its worker's
+         * start, the backstop's own origin; its ask until the worker has started; null while a W7 re-arrival is
+         * awaited, no solve in flight) and the effective backstop (`backstopMs`; 0 = off). null = not held. It
+         * decides nothing: `take` still reads the clock and the backstop itself.
+         */
+        get hold() {
+            if (pending !== null && !pending.stopped) {
+                return { elapsedMs: Math.max(0, clock() - (pending.startedAt ?? pending.askedAt)), limitMs: backstopMs };
+            }
+            return awaiting !== null ? { elapsedMs: null, limitMs: backstopMs } : null;
+        },
         /** Planned keys not yet played. */
         get remaining() { return plan ? plan.solution.length - plan.i : 0; },
         /**
@@ -1141,21 +2018,48 @@ export function createRuntimeSolver({
         owesTrailingTick(run) {
             return Boolean(plan?.trailingEquip && plan.run === run && plan.i === plan.solution.length - 1);
         },
-        get stats() { return { ...stats, refutations: stats.refutations, current: refutations, lastRefutation, budgetWork: budget }; },
+        get stats() {
+            return { ...stats, fallbacks: stats.fallbacks.map((f) => ({ ...f })), refutations: stats.refutations, current: refutations,
+                lastRefutation, budgetWork: budget };
+        },
         /** ⛓ DETERMINISTIC BUDGET — one solve's budget, in work units (a test knob and the page's `?solverBudgetWork=`). */
         get budgetWork() { return budget; },
-        set budgetWork(n) { if (Number.isFinite(n) && n > 0) budget = n; },
+        /**
+         * ⛓ SOLVER LIMIT OFF — `budgetKnob`'s rule: a positive number is the budget, 0 = no work limit, null /
+         * undefined = the construction's own budget again; anything else leaves the budget as it is.
+         */
+        set budgetWork(n) { budget = n === null || n === undefined ? budgetKnob(budgetWork, SOLVER_BUDGET_WORK) : budgetKnob(n, budget); },
         /** The upgrade window in work units (`upgradeWindowWork`; null / non-positive = the whole budget). */
         get upgradeWindowWork() { return upgradeWindow; },
         set upgradeWindowWork(n) { const v = Number(n); upgradeWindow = n !== null && Number.isFinite(v) && v > 0 ? v : null; },
         /** The wall-clock backstop, in ms (a test knob; it only ever FAILS a goal by name). */
         get backstopMs() { return backstopMs; },
-        set backstopMs(ms) { if (Number.isFinite(ms) && ms > 0) backstopMs = ms; },
+        /** ⛓ SOLVER LIMIT OFF — positive = that many ms, 0 = off, null / undefined = the construction's own. */
+        set backstopMs(ms) { backstopMs = ms === null || ms === undefined ? ownBackstopMs : backstopKnob(ms, backstopMs); },
+        /**
+         * ⛓ SOLVER LIMIT OFF — Stop: TERMINATE the solve in flight (its worker goes; the next solve gets a fresh
+         * one) and fail the goal by name at the next tick (`SOLVE_STOPPED_BY_PLAYER`). false = no solve in flight.
+         */
+        stop() {
+            const p = pending;
+            if (!p || p.stopped) return false;
+            p.stopped = true;
+            stats.stops += 1;
+            // `take` fails the goal at the next tick (`p.stopped`), whatever the handle settles to
+            try { p.handle.stop ? p.handle.stop(SOLVE_STOPPED_BY_PLAYER) : p.handle.cancel(); } catch { /* already gone */ }
+            emit({ type: 'stopped', message: `[js runtime] ${SOLVE_STOPPED_BY_PLAYER} on ${p.solverGoal.kind} in level ${p.goal.level}` });
+            return true;
+        },
         /** ⛓ S2 — swap the solve service (the page's worker; null = in place). Cancels a solve in flight. */
         setSolveService(next) { cancel(); service = next ?? null; if (enabled) service?.warm?.(); },
         get solveService() { return service; },
         /** A new goal (or none): forget the plan, the solve in flight and the refutation count. */
-        clear() { plan = null; cancel(); refutations = 0; lastRefutation = null; },
+        clear() {
+            plan = null; cancel(); refutations = 0; lastRefutation = null;
+            // ⛓ seedling-js-held-retry — a new goal: its asks and its one fallback start again (a re-arrival asked for
+            // the old goal is the page's to land; the new goal does not wait on it).
+            goalSeq += 1; asks = 0; fallbacks = 0; awaiting = null;
+        },
         /** ⛓ S2 — the walk left this goal's room or settled: a solve in flight is dropped (named). */
         cancel(why) { cancel(why); },
         /**
@@ -1169,7 +2073,14 @@ export function createRuntimeSolver({
             const mapped = solverGoalFor(goal, {
                 run, resolved, placement: goal?.kind === 'location' ? placementOf(goal) : null, levelSource: getLevelSource(),
             });
+            // ⛓ EVENT GOALS — an event's refusal (`wrong-level`, `no-verb`) FAILS the goal by that name: no walk sets a flag.
+            if (mapped.walker && goal?.event && mapped.refusal) { cancel(); return { failed: mapped.walker }; }
             if (mapped.walker) { cancel(); return null; }
+            // ⛓ W7 — a forced re-arrival is pending: HOLD until the page has replaced the session, then solve fresh.
+            if (awaiting !== null) {
+                if (getSession() === awaiting) return { solving: true };
+                awaiting = null;
+            }
             if (plan) {
                 if (plan.run !== run) refute('the run was re-booted (an item flag or a host teleport) — a new session');
                 else if (plan.i >= plan.solution.length) refute('the plan played out and the goal is not complete');
@@ -1208,6 +2119,8 @@ export function createRuntimeSolver({
             const held = new Set(plan.solution[plan.i]);
             plan.i += 1;
             stats.played += 1;
+            // ⛓ W7 — where a plan was played: the next goal's first solve on this run, in this level, is a continuation.
+            lastPlayed = { run, level: run.level, goalSeq };
             return { held };
         },
     };

@@ -46,8 +46,13 @@
  */
 
 import { RESTART_WARP } from '../procgenCore/restartWarp.js';
+import { settleSeedlingPlayClock } from './seedlingPlayClock.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
+import {
+    drawSeedlingCompositeRegion, drawSeedlingSolverRoute, SEEDLING_SOLVER_ROUTES, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
+    seedlingRegionExtent, seedlingRemoteLocationTiles,
+} from './seedlingCompositeMap.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
 import { GENERATION_COST } from '../procgenCore/substratePredicates.js';
@@ -61,7 +66,11 @@ import {
     seedlingFlashPanelBlock,
 } from './flashSeedlingLibrary.js';
 import {
-    GEN_ROOM_BIOME_NAMES, GEN_ROOM_DEFAULTS, GEN_ROOM_SUBSTRATE_ID, deserializeGenRoom, genRoomApLocationNames,
+    BOSS_KEY_ITEM_NAMES, GEN_ROOM_BIOME_NAMES, GEN_ROOM_DEFAULTS, GEN_ROOM_GOAL_CHEST, GEN_ROOM_REFUSALS,
+    GEN_ROOM_SUBSTRATE_ID,
+    deserializeGenRoom,
+    genRoomApLocationNames,
+    goalContainerNoteOf,
 } from '../seedlingDemo/seedlingGenRoomPayload.js';
 
 /** ⛓ Spelled ONCE, in the light payload module — the play-time assembler reads it there (G2). */
@@ -69,7 +78,7 @@ export const FLASH_SEEDLING_GEN_SUBSTRATE_ID = GEN_ROOM_SUBSTRATE_ID;
 
 /** The room module's build functions this entry delegates to — the install seam's contract. */
 export const SEEDLING_GEN_ROOM_EXPORTS = Object.freeze([
-    'generateGenRoom', 'placeGenItems', 'placeGenRules', 'extractGenRules', 'serializeGenRoom',
+    'generateGenRoom', 'placeGenItems', 'placeGenRules', 'extractGenRules', 'serializeGenRoom', 'introducibleGenItems',
 ]);
 
 /** Where the live app loads the room module from (relative to the document) — a computed specifier. */
@@ -182,14 +191,25 @@ export const FLASH_SEEDLING_GEN_SIDECAR_FIELDS = Object.freeze({
             + 'its locations (0 = the first draw; `seed` is the one used) — and `rerollCause` (only when '
             + '`rerolls` > 0) which case caused the last one (`doors`, `engine-added door`, `locations`); and '
             + '`grownFrom` (G8, only when the room GREW: `{width, height}`, the size the pipeline asked for — '
-            + '`size` is the final one; `rerolls` counts across the sizes): a record, not a knob.',
+            + '`size` is the final one; `rerolls` counts across the sizes): a record, not a knob. `goal` (only when '
+            + 'asked: `chest`) is the goal\'s container, and `goalChestRefused` (only when the kept draw refused the goal '
+            + 'chest, the generator\'s name) why the room kept the torch.',
     }),
     locations: Object.freeze({
         type: 'array', required: true, derived: true,
-        description: `The room's AP locations \`{name, item?, cell, tag, access_rule?}\`, written by ${WRITER}: `
+        description: `The room's AP locations \`{name, item?, cell, tag, access_rule?, kind?}\`, written by ${WRITER}: `
             + '`name` the AP location name, `cell` where its `apitem` stands (location 0 on `goal_cell`), '
             + '`tag` its persistence tag (`procgenSeedling.placementTagId`, allocated against the record '
-            + 'without its goal pickup).',
+            + 'without its goal pickup). `kind: \'chest-door\'` (only on a door-chest row, `seedlingGenRoom.'
+            + 'chestDoorRows`, always LAST): the location is the room\'s chest itself, at the chest\'s fixed tag, '
+            + 'and the assembler keeps the chest (no `apitem`). `kind: \'chest-loot\'` (seedling gen B1, only on a '
+            + 'loot-chest row, `seedlingGenRoom.chestRows`, LAST after any door chest): the same, for a chest standing '
+            + 'off the main path. `kind: \'boss-key\'` (strategy elements r2, only on a key gate\'s key-spot row, '
+            + '`seedlingGenRoom.bossKeyRows`, LAST): the key\'s vanilla location at its fixed cell and tag, holding the '
+            + 'key item; the assembler REPLACES its `bosskey` with an `apitem` like any location. `kind: \'chest-goal\'` '
+            + '(goal-chest-pipeline, only on LOCATION 0 of a room whose `generation.goal` is `chest` and whose draw placed '
+            + 'one): the location is the room\'s GOAL CHEST on `goal_cell`, at the chest\'s own tag, and the assembler '
+            + 'keeps the chest (no `apitem`).',
         schema: Object.freeze({
             items: Object.freeze({
                 type: 'object',
@@ -201,6 +221,7 @@ export const FLASH_SEEDLING_GEN_SIDECAR_FIELDS = Object.freeze({
                     cell: CELL,
                     tag: Object.freeze({ type: 'integer' }),
                     access_rule: Object.freeze({ type: 'object' }),
+                    kind: Object.freeze({ type: 'string', enum: Object.freeze(['chest-door', 'chest-loot', 'boss-key', 'chest-goal']) }),
                 }),
             }),
         }),
@@ -262,6 +283,49 @@ export const SEEDLING_GEN_HOST_CHILDREN_KEY = 'seedlingGenHostChildren';
 
 /** ⛓ S1, D4 — the bag key of the room's `require` directive (`--require=`'s grammar). */
 export const SEEDLING_GEN_REQUIRE_KEY = 'seedlingGenRequire';
+
+/**
+ * ⛓ seedling-js-panel-look — the bag key of the room's LOOK (`procgenLook.GEN_LOOKS`,
+ * seedling-gen-biomes-1 C1). Like `require` it is NOT in `KNOB_OF` or the defaults:
+ * absent (or `''`, the row's "(none)") builds no `look`, so every old region is
+ * byte-identical.
+ */
+export const SEEDLING_GEN_LOOK_KEY = 'seedlingGenLook';
+/**
+ * ⛓ goal-chest-pipeline (⚖ the user 2026-11-04, rule 2: OPT-IN) — the bag key of the room's GOAL CONTAINER: `chest`
+ * asks B3's goal chest (location 0 becomes the chest). Like `look` it is NOT in `KNOB_OF` or the defaults: absent (or
+ * `''`, the row's "torch") builds no `goal`, so every old region is byte-identical.
+ */
+export const SEEDLING_GEN_GOAL_KEY = 'seedlingGenGoal';
+
+/** The look row's absent choice: value `''`, shown as this. */
+export const SEEDLING_GEN_LOOK_NONE_LABEL = '(none)';
+
+/** Where the live app loads the look names from (relative to the document) — a computed specifier. */
+export const SEEDLING_GEN_LOOK_MODULE_PATH = 'modules/seedlingDemo/procgenLook.js';
+
+/**
+ * ⛓ THE LOOK NAMES, INSTALLED — read off `procgenLook.GEN_LOOK_NAMES`, never a
+ * second list. ⛔ Not imported: `procgenLook.js` reaches `levelWorld.js`, and a
+ * static path to it adds ~21 files / ~1.09 MB to `flashPanel/index.js`'s closure
+ * (measured, seedling-js-panel-look). The two install doors are the room's
+ * (`flashSeedlingGenBuild.js` headless; `loadSeedlingGenerator` in the live app,
+ * where the room module already holds it, so the load is a cache hit). Until
+ * then the row offers "(none)" and the region's own look, so a round trip keeps it.
+ */
+let installedLookNames = null;
+export function installSeedlingGenLooks(lookModule) {
+    const names = lookModule?.GEN_LOOK_NAMES;
+    if (!Array.isArray(names) || names.some((n) => typeof n !== 'string' || n === '')) {
+        throw new Error(`${FLASH_SEEDLING_GEN_SUBSTRATE_ID}: the module handed to installSeedlingGenLooks is `
+            + `not the look module — it lacks \`GEN_LOOK_NAMES\` (install \`${SEEDLING_GEN_LOOK_MODULE_PATH}\`).`);
+    }
+    installedLookNames = Object.freeze([...names]);
+    return installedLookNames;
+}
+
+/** The installed look names, or null before either door ran. */
+export const seedlingGenLookNames = () => installedLookNames;
 export const hostsChildren = (regionParams) => regionParams?.seedlingGen?.hostChildren !== false;
 
 /**
@@ -282,6 +346,14 @@ export function buildSeedlingGenRegionParams({ params = {} } = {}) {
     if (String(params[SEEDLING_GEN_REQUIRE_KEY] ?? '').trim() !== '') {
         seedlingGen.require = String(params[SEEDLING_GEN_REQUIRE_KEY]).trim();
     }
+    /** ⛓ seedling-js-panel-look — the look, ONLY WHEN GIVEN, as `require`. */
+    if (String(params[SEEDLING_GEN_LOOK_KEY] ?? '').trim() !== '') {
+        seedlingGen.look = String(params[SEEDLING_GEN_LOOK_KEY]).trim();
+    }
+    /** ⛓ goal-chest-pipeline — the goal container, ONLY WHEN GIVEN, as `look`. */
+    if (String(params[SEEDLING_GEN_GOAL_KEY] ?? '').trim() !== '') {
+        seedlingGen.goal = String(params[SEEDLING_GEN_GOAL_KEY]).trim();
+    }
     return { seedlingGen };
 }
 
@@ -292,6 +364,8 @@ export function seedlingGenProcgenParamsFromPayload(payload) {
     const out = {};
     for (const [bagKey, knob] of Object.entries(KNOB_OF)) if (knob in g) out[bagKey] = g[knob];
     if ('require' in g) out[SEEDLING_GEN_REQUIRE_KEY] = g.require;
+    if ('look' in g) out[SEEDLING_GEN_LOOK_KEY] = g.look;
+    if ('goal' in g) out[SEEDLING_GEN_GOAL_KEY] = g.goal;
     return out;
 }
 
@@ -315,6 +389,47 @@ function textRow(params, key, label, title, onChange) {
     input.placeholder = 'the generator\'s default';
     input.addEventListener('change', () => { params[key] = input.value.trim(); onChange(); });
     return fieldRow(label, title, input);
+}
+
+/**
+ * The look row's choices `[value, label]`: "(none)" (`''`), then the installed
+ * looks, then the bag's own look if the list lacks it (not installed yet, or a
+ * name the room will refuse by name at build) — so the select never drops it.
+ */
+export function seedlingGenLookOptions(current = '') {
+    const names = installedLookNames ?? [];
+    const own = String(current ?? '').trim();
+    return [['', SEEDLING_GEN_LOOK_NONE_LABEL], ...names.map((n) => [n, n]),
+        ...(own !== '' && !names.includes(own) ? [[own, own]] : [])];
+}
+
+function lookRow(params, onChange) {
+    const select = document.createElement('select');
+    for (const [value, label] of seedlingGenLookOptions(params[SEEDLING_GEN_LOOK_KEY])) {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = label;
+        select.appendChild(o);
+    }
+    select.value = String(params[SEEDLING_GEN_LOOK_KEY] ?? '').trim();
+    select.addEventListener('change', () => { params[SEEDLING_GEN_LOOK_KEY] = select.value; onChange(); });
+    return fieldRow('Look', 'The tileset the finished room\'s floor and walls are painted in (cosmetic); '
+        + '(none) = today\'s Ground / Stone', select);
+}
+
+/** ⛓ goal-chest-pipeline — the goal row: "torch" (`''`, absent) or `chest`. */
+function goalRow(params, onChange) {
+    const select = document.createElement('select');
+    for (const [value, label] of [['', 'torch'], [GEN_ROOM_GOAL_CHEST, GEN_ROOM_GOAL_CHEST]]) {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = label;
+        select.appendChild(o);
+    }
+    select.value = String(params[SEEDLING_GEN_GOAL_KEY] ?? '').trim();
+    select.addEventListener('change', () => { params[SEEDLING_GEN_GOAL_KEY] = select.value; onChange(); });
+    return fieldRow('Goal', 'The goal\'s container: torch (the default), or a chest that is the room\'s first AP '
+        + 'location (a room that cannot fit one keeps the torch, reported in procgen_metadata.goalContainers)', select);
 }
 
 /** The per-substrate controls (drawn by the shared per-region form). Call-time DOM only. */
@@ -341,6 +456,8 @@ export function renderSeedlingGenProcgenParams({ params, onChange = () => {} } =
         + 'REQUIRED; empty = no directive', onChange));
     wrap.appendChild(selectRow(params, 'seedlingGenFill', 'Fill',
         'dense keeps every wall; shell strips walls no floor touches', ['dense', 'shell'], onChange));
+    wrap.appendChild(lookRow(params, onChange));
+    wrap.appendChild(goalRow(params, onChange));
     return wrap;
 }
 
@@ -421,8 +538,34 @@ export const substrateRegistryEntry = Object.freeze({
         executeVia: 'solver',
         playClock: true,
     }),
+    // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
+    settlePlayClock: settleSeedlingPlayClock,
 
     /** A generated room's exits are SIDES — labels; the door stands where the flood put it. */
+    /**
+     * ⛓⛓⛓ region-map step 1 — **THE COMPOSITE-MAP DECLARATION** (⚖ user 2026-09-04: *"each substrate declares
+     * whether it supports map rendering … I don't want to hardcode support for map rendering for specific
+     * substrates."*). `drawRegion` paints the region's level as the JS Seedling renderer draws it
+     * (`seedlingCompositeMap.js`: a cached bake; the generic box until it lands, then the host's `requestRedraw`).
+     * `artwork: true` puts it behind the renderer's "Substrate art" switch (`substrateArt: false` → the generic box).
+     * `locationTiles` / `displayRegionOf` are pure data hooks for the Region Map panel (steps 2–3); `layoutGraph` is
+     * step 3a's Seedling adapter (`procgenCore/regionLayoutResolve.js`). Step 3b's Region Map panel adds
+     * `regionExtent` (a level's size in tiles, for cells sized by level) and `remoteLocationTiles` (an event whose
+     * object is in another level, placed there).
+     * ⛔ DATA: this file stays `loadable: true` in the generated matrix — nothing here touches a DOM at load.
+     */
+    compositeMap: Object.freeze({
+        drawRegion: drawSeedlingCompositeRegion,
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — the solver's route over the art, same transform (seedlingSolveRoutes.js)
+        drawRoute: drawSeedlingSolverRoute,
+        solverRoutes: SEEDLING_SOLVER_ROUTES,
+        artwork: true,
+        locationTiles: (region, ctx = {}) => seedlingLocationTiles(region, ctx),
+        displayRegionOf: seedlingDisplayRegionOf,
+        layoutGraph: (ctx = {}) => seedlingLayoutGraph(ctx),
+        regionExtent: (region, ctx = {}) => seedlingRegionExtent(region, ctx),
+        remoteLocationTiles: seedlingRemoteLocationTiles,
+    }),
     regionGeometry: REGION_GEOMETRY.SIDES,
     exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
     /**
@@ -475,6 +618,25 @@ export const substrateRegistryEntry = Object.freeze({
      * CERTAIN one, not the worst case: `seedlingDemo/seedlingGenCapacity.js`.
      */
     locationCapacity: Object.freeze({ kind: LOCATION_CAPACITY_KINDS.TILES, capacityAt: genRoomCapacityAt }),
+
+    /**
+     * ⛓ keygate colours (slice 2) — Item introduction (`procgenCore/itemIntroduction.js`): the key items a room's
+     * KEY GATE may introduce under the world's params, in colour order (`seedlingGenRoom.introducibleGenItems`),
+     * so the sphere planner REQUESTS a distinct colour per room before any room is drawn. `[]` without a key
+     * gate, so a world without one is untouched. A sixth key-gate room is refused by the substrate's own name.
+     * `replayableItems`: all five, so a regenerate whose spec carries a key request rebuilds that key gate.
+     */
+    /**
+     * ⛓ goal-chest-pipeline — the GOAL-CONTAINERS report's note (`procgenCore/goalContainer.js`), read off the
+     * shipped payload by the light payload module: `null` unless the room asked for a goal chest.
+     */
+    goalContainer: Object.freeze({ noteOf: (payload) => goalContainerNoteOf(payload) }),
+
+    itemIntroduction: Object.freeze({
+        introducibleItems: (params) => roomFor('itemIntroduction').introducibleGenItems(params),
+        replayableItems: () => [...BOSS_KEY_ITEM_NAMES],
+        exhaustedRefusal: (regionId, items) => GEN_ROOM_REFUSALS.keygateExhausted(regionId, items),
+    }),
 
     defaultProcgenParams: DEFAULT_SEEDLING_GEN_PROCGEN_PARAMS,
     buildRegionParams: buildSeedlingGenRegionParams,

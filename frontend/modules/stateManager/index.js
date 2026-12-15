@@ -92,6 +92,7 @@ import { resolvePlayerId } from '../../utils/playerInference.js';
 import { resolveFirstPresetPath } from '../../utils/presetResolver.js';
 import { FALLBACK_RULES } from '../../data/fallbackRules.js';
 import { persistLastWorld } from './worldPersistence.js';
+import { buildSelectedPlayerInfo } from './selectedPlayerInfo.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -155,6 +156,7 @@ function register(registrationApi) {
   registrationApi.registerEventBusPublisher('stateManager:workerQueueStatus'); // Updates on the worker's internal queue status
   registrationApi.registerEventBusPublisher('stateManager:workerError'); // Non-critical errors reported by the worker during processing
   registrationApi.registerEventBusPublisher('stateManager:error'); // Critical errors (e.g., worker init failure, communication failure)
+  registrationApi.registerEventBusPublisher('stateManager:loadFailed'); // A loadRules the worker could not complete: {game, player, phase, where, message} (rulesLoadFailed)
   registrationApi.registerEventBusPublisher('stateManager:loadingRules'); // Status updates during rule loading
   registrationApi.registerEventBusPublisher('stateManager:pongReceived'); // Response to ping requests
   registrationApi.registerEventBusPublisher('stateManager:inventoryChanged'); // Inventory changes
@@ -263,10 +265,10 @@ async function initialize(moduleId, priorityIndex, initializationApi) {
       if (!eventData || !eventData.jsonData || eventData.selectedPlayerId === undefined) {
         return;
       }
-      const selectedPlayerInfo = eventData.playerInfo || {
-        playerId: String(eventData.selectedPlayerId),
-        playerName: `Player${eventData.selectedPlayerId}`,
-      };
+      // A given playerInfo is MERGED over the default, never substituted for it: a
+      // name-only playerInfo (the server-built loads sent one) used to leave
+      // selectedPlayerInfo.playerId undefined, and every reader fell back to '1'.
+      const selectedPlayerInfo = buildSelectedPlayerInfo(eventData);
       lastRawJsonPayload = {
         source: eventData.sourceName || eventData.filename || eventData.source || 'userLoadedFile',
         rawJsonData: eventData.jsonData,

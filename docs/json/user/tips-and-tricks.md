@@ -6,7 +6,7 @@ This guide provides a collection of useful tips, advanced interactions, and answ
 
 In the [Playback Bot](modules/playbackBot.md) panel, set **Check next** to **Any reachable location (timer)**. Its buttons then automate location checks, whether you are connected to an Archipelago server or playing offline with a loaded `rules.json` file.
 
-- **⏯ (Step):** Immediately finds one accessible, unchecked location and checks it for you. This is useful for quickly clearing out a known check without having to find it in the list.
+- **▶| (Step):** Immediately finds one accessible, unchecked location and checks it for you. This is useful for quickly clearing out a known check without having to find it in the list.
 
 - **▶ (Play):** Starts a timer that keeps checking accessible locations, with a random delay between checks. **⏹ (Stop)** halts it.
 
@@ -72,11 +72,11 @@ A: It depends on what you want to do:
 - **Just want to use the tracker with your existing Archipelago installation?**
   Install the **[JSON Tools Installer APWorld](../../../worlds/json_tools_installer/README.md)**. Download [`json_tools_installer.apworld`](https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworlds/json_tools_installer.apworld) and place it in your Archipelago `worlds/` directory. After restarting Archipelago, new components appear in the Launcher for installing and managing the JSON Tools. The installer automatically configures your `host.yaml` with the necessary export settings - choose the "Minimal spoilers" preset during installation to enable JSON export. This adds JSON export to your existing installation without needing to clone anything - generate games normally and the `rules.json` files will be created automatically.
 
-- **Want to run a local development setup from source?**
-  Clone **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (JSONExport branch). This is a clean snapshot that's periodically updated. Recommended for most users who need the full source code.
+- **Want to run a local setup from source, or contribute to this project?**
+  Clone **[PeerInfinity/Archipelago-CC](https://github.com/PeerInfinity/Archipelago-CC)** with `--recurse-submodules`. This is the repository where the project is developed, with full commit history. Note: the history includes large files from development sessions, so the clone is large.
 
-- **Want to contribute to this project's development?**
-  Clone **[PeerInfinity/Archipelago-CC](https://github.com/PeerInfinity/Archipelago-CC)**. This is the active development repository with full commit history. Note: The history includes large files from development sessions, so clone size is larger.
+- **Want an older, smaller snapshot instead?**
+  Clone **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (`JSONExport` branch). It is copied from the development repository from time to time, with no git history, so it is behind it.
 
 - **Want to contribute features back to the main Archipelago project?**
   Fork **[ArchipelagoMW/Archipelago](https://github.com/ArchipelagoMW/Archipelago)** and copy the relevant directories. See [Repository Changes](../developer/diffs/repository-changes.md) for details on what to copy.

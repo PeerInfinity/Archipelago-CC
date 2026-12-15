@@ -44,8 +44,9 @@
  * named status (`PlaybackBotUI.onWalkFailed`).
  *
  * Name → cell maps come from the generated arm's assembly REPORT
- * (`assembleGeneratedSeedlingSet(...).report`: `apitems` and `doors`), which
- * the panel keeps from its load. Exit names arrive in either spelling the
+ * (`assembleGeneratedSeedlingSet(...).report`: `apitems` and `doors`, and
+ * ⛓ `chestDoors`, `lootChests` and `goalChests` — a door, loot or goal chest is a location too), which the panel keeps
+ * from its load. Exit names arrive in either spelling the
  * graph uses — bare `exit_0` or `{regionId}__{exitName}` — as
  * `flashSubstrate/bridge.js` `_translateWalkTo` accepts them; a bare name is
  * read against the room the player is IN (the live level), the one fact that
@@ -98,9 +99,11 @@
 
 // ⛓ VANILLA MAP — both import-free, so the controller still imports no model.
 import { RANDOMIZER_ARMS } from './seedlingRandomizerEligibility.js';
-import { ATLAS_CHECK_PLAYER, atlasRoomRegions } from '../seedlingDemo/seedlingAtlasCheckTable.js';
+import { ATLAS_CHECK_PLAYER, atlasRoomRegions, roomPlayerOf } from '../seedlingDemo/seedlingAtlasCheckTable.js';
 // ⛓ WAVE-6 CONSUMER — import-free too (an arrival-inside-solid's way out, translated to AP exits).
 import { arrivalEscape } from './seedlingArrivalEscape.js';
+// ⛓ SOLVE AHEAD — model-free: the route → goals helper (the chain itself lives beside each runtime's solve service).
+import { aheadGoalsOf } from '../seedlingDemo/solveAheadCore.js';
 // ⛓ OBSTACLE EVENTS — import-free (the rules' game-state events, read off the raw rules).
 import { GAME_STATE_EVENT_KIND } from '../procgenCore/eventRoute.js';
 // ⛓ ENCOUNTERS — data, not a model: the playthrough atlas is where an encounter location's tile is written (the
@@ -109,6 +112,7 @@ import SEEDLING_PLAYTHROUGH_ATLAS_DOC from './atlases/seedling-playthrough.json'
 // ⛓ LIGHTS WIRING — import-free (the model's switches as data; the panel's closure already holds it through
 // `seedlingContactSettings.js`): a wired boss fight is walked only while its switch is ON (`BOUND_BOSS_FIGHTS`).
 import { CONTACT_FIDELITY } from '../seedlingDemo/contactFidelity.js';
+import { pitExitsField, pitSiblingsField } from '../seedlingDemo/pitLandingPick.js';
 
 /** The substrate this controller walks (the default instance; J3 builds a second for the atlas rooms). */
 export const SEEDLING_PLAYBACK_SUBSTRATE = 'flash_seedling_gen';
@@ -122,7 +126,7 @@ export const PENDING_GIVE_UP_MS = 60000;
  * Map an AP-vocabulary target to a goal in the generated set's own terms.
  *
  * @param {{kind:string, name?:string, x?:number, y?:number}} target
- * @param {{apitems:Array, doors:Array}} report  the assembly report
+ * @param {{apitems:Array, doors:Array, chestDoors?:Array, lootChests?:Array, goalChests?:Array}} report  the assembly report
  * @param {{liveLevel?:number|null, region?:string|null}} [where]
  * @returns {{goal:object}|{refused:string}}
  */
@@ -130,8 +134,18 @@ export function resolveSeedlingGoal(target, report, { liveLevel = null, region =
     const name = target?.name;
     if (target?.kind === 'location') {
         const a = (report?.apitems ?? []).find((x) => x.location === name);
-        if (!a) return { refused: `"${name}" is not an AP location of the generated Seedling rooms` };
-        return { goal: { kind: 'location', level: a.room, tag: a.tag, name } };
+        if (a) return { goal: { kind: 'location', level: a.room, tag: a.tag, name } };
+        // ⛓ DOOR CHESTS — a door chest is no apitem (`seedlingGeneratedSet.placeApItems` keeps the chest): its check
+        // is the chest's own clear at its FIXED tag, so the goal names the entity, and the page and the wasm engine
+        // walk it as a real room's chest (`locationEntityOf` → the solver's `collect-placement` → strategy `chest`).
+        // ⛓ LOOT CHESTS (seedling gen B1) — the same: no apitem, its own fixed tag, kept in `report.lootChests`.
+        // ⛓ GOAL CHESTS (goal-chest-pipeline) — the same: a room's location 0 when its goal is a chest, kept in
+        // `report.goalChests`.
+        const c = (report?.chestDoors ?? []).find((x) => x.location === name)
+            ?? (report?.lootChests ?? []).find((x) => x.location === name)
+            ?? (report?.goalChests ?? []).find((x) => x.location === name);
+        if (c) return { goal: { kind: 'location', level: c.room, tag: c.tag, entityType: 'chest', name } };
+        return { refused: `"${name}" is not an AP location of the generated Seedling rooms` };
     }
     if (target?.kind === 'exit') {
         const doors = report?.doors ?? [];
@@ -207,7 +221,9 @@ export function resolveSeedlingAtlasGoal(target, atlas, { liveLevel = null, regi
             if (!Array.isArray(exit.exit_tiles) || exit.exit_tiles.length === 0) {
                 return { refused: `the atlas exit "${name}" marks no exit tiles to walk onto` };
             }
-            return { goal: { kind: 'exit', level: payload.level, tiles: exit.exit_tiles, name } };
+            // ⛓ PIT PIN SOURCE GUARD: `atlas.pitExits` exists only with `PIT_LANDING_PICK` ON (`realRoomPlaybackMap`).
+            return { goal: { kind: 'exit', level: payload.level, tiles: exit.exit_tiles, name,
+                ...pitSiblingsField(atlas?.pitExits, name) } };
         }
         // ⛓ VANILLA MAP — a rules exit between two sub-regions of ONE level is a LOGICAL link (it carries a
         // rule, not a door): no sidecar marks a tile for it. ⛓ LOGICAL LINKS (§5.17) — it is answered as a
@@ -360,6 +376,9 @@ export const BOUND_BOSS_FIGHTS = Object.freeze({
     // `solid:tentaclebeast` → `tentaclebeast`, both switch-gated rows): L82's King of Fire {82,0} and L57's beast {57,0}.
     lavaboss: 'kingOfFireFight',
     tentaclebeast: 'tentacleBeastFight',
+    // ⛓ fidelity L67BK4 (wave 31; js-11's wiring, in the harvest): L43's Totem of Lacste {43,5} (`solid:bosstotem` →
+    // `totem`, a switch-gated row), bound only while `totemBossFight` is ON.
+    bosstotem: 'totemBossFight',
 });
 
 /**
@@ -452,9 +471,10 @@ export function rulesAtlasOf(rules, atlases = [SEEDLING_PLAYTHROUGH_ATLAS_DOC], 
  * @param {object} o.rules       the raw rules.json (for the links)
  * @param {object} [o.atlasDoc]  ⛓ ENCOUNTERS — the atlas the rules name (`rulesAtlasOf`): the encounters' anchors
  * @param {string} [o.atlasId]   the id the rules name (for the refusal's wording)
+ * @param {string|number|null} [o.playerId]  the loaded slot whose events are read (default `ATLAS_CHECK_PLAYER`)
  */
 export function vanillaArmPlaybackMap({ entries = [], encounters = [], reports = [], set = null, regions, rules = null,
-    atlasDoc = null, atlasId = null }) {
+    atlasDoc = null, atlasId = null, playerId = null }) {
     const rooms = new Map((set?.rooms ?? []).map((r) => [r.id, r]));
     const bound = [];
     const refused = reports.map((r) => ({ location: r.location, why: BOSS_REPORT_REFUSAL(r) }));
@@ -487,7 +507,7 @@ export function vanillaArmPlaybackMap({ entries = [], encounters = [], reports =
         }
         bound.push({ location: e.location, level: e.level, tag: e.tag, entityType: held.type });
     }
-    const ev = runtimeEventsOf(rules);
+    const ev = runtimeEventsOf(rules, roomPlayerOf(playerId));
     return { arm: RANDOMIZER_ARMS.VANILLA, entries: bound, refused: [...refused, ...ev.refused], events: ev.events, regions,
         links: realRoomLinks(rules, regions), ...(bosses.length ? { bosses } : {}) };
 }
@@ -504,21 +524,29 @@ export function vanillaArmPlaybackMap({ entries = [], encounters = [], reports =
  * @param {object} rawRules  the raw rules.json
  * @param {object} [o]
  * @param {object[]} [o.atlases]  ⛓ ENCOUNTERS — the atlases this page carries (the encounters' anchors)
+ * @param {string|number|null} [o.playerId]  the loaded slot (`staticData.playerId`): a room's server-built rules
+ *   are keyed under the ROOM slot, so its sidecars, regions, events and atlas are read there (default
+ *   `ATLAS_CHECK_PLAYER`, the slot every committed preset is keyed under)
  */
-export function realRoomPlaybackMap(loaded, rawRules, { atlases = [SEEDLING_PLAYTHROUGH_ATLAS_DOC] } = {}) {
+export function realRoomPlaybackMap(loaded, rawRules, { atlases = [SEEDLING_PLAYTHROUGH_ATLAS_DOC], playerId = null } = {}) {
     if (!loaded?.eligibility?.eligible || loaded.arm === RANDOMIZER_ARMS.GENERATED) return null;
-    const regions = new Map(atlasRoomRegions(rawRules).map(({ region }) => [region,
-        rawRules.preset_sidecars[ATLAS_CHECK_PLAYER][region].playable_payload]));
+    const player = roomPlayerOf(playerId);
+    const regions = new Map(atlasRoomRegions(rawRules, player).map(({ region }) => [region,
+        rawRules.preset_sidecars[player][region].playable_payload]));
+    // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only, read on this MAIN thread): the AP pit exits' source and
+    // target regions, for the exit resolve's `pitSiblings`. OFF `{}`: the map is byte-identical.
+    const pit = pitExitsField(rawRules, player);
     if (loaded.arm === RANDOMIZER_ARMS.ATLAS) {
-        const ev = runtimeEventsOf(rawRules);
+        const ev = runtimeEventsOf(rawRules, player);
         return { arm: RANDOMIZER_ARMS.ATLAS, entries: loaded.entries ?? [], refused: ev.refused.length ? [...(loaded.refused ?? []), ...ev.refused] : loaded.refused ?? [],
-            events: ev.events, regions, links: realRoomLinks(rawRules, regions) };
+            events: ev.events, regions, links: realRoomLinks(rawRules, regions), ...pit };
     }
     // The vanilla arm's result carries no `arm` field (its shape predates the other two): it is the arm
     // whose load DELIVERED a rewritten set.
     if (!loaded.set) return null;
-    return vanillaArmPlaybackMap({ entries: loaded.entries ?? [], encounters: loaded.encounters ?? [],
-        reports: loaded.reports ?? [], set: loaded.set, regions, rules: rawRules, ...rulesAtlasOf(rawRules, atlases) });
+    return { ...vanillaArmPlaybackMap({ entries: loaded.entries ?? [], encounters: loaded.encounters ?? [],
+        reports: loaded.reports ?? [], set: loaded.set, regions, rules: rawRules, playerId: player,
+        ...rulesAtlasOf(rawRules, atlases, player) }), ...pit };
 }
 
 const ROOMS_OF = Object.freeze({ flash_seedling_gen: 'generated rooms', flash_seedling: 'atlas rooms' });
@@ -544,6 +572,9 @@ export function notJsRuntimeRefusal(transport, setting, substrate = SEEDLING_PLA
         + `Runtime to 'js'${wasm ? " or 'wasm'" : ''} to let the Playback Bot walk ${ROOMS_OF[substrate] ?? 'these rooms'}`;
 }
 
+/** ⛓ SOLVE AHEAD — which controller relays a chain's events (one per chain; see `_listenAhead`). */
+const AHEAD_RELAYS = new WeakMap();
+
 export class SeedlingPlaybackController {
     /**
      * @param {object} deps
@@ -552,8 +583,9 @@ export class SeedlingPlaybackController {
      *   — or null when no panel is mounted
      * @param {(msg:string, level?:string) => void} [deps.log]
      * @param {(e:{substrate:string, target:object, reason:string}) => void} [deps.onWalkFailed]
-     * @param {(e:{substrate:string, target:object, note:string|null}) => void} [deps.onWalkNote]  ⛓ S2 —
-     *   the page's solver-mode notes ("solving…", a decline, a retry; null clears)
+     * @param {(e:{substrate:string, target:object, note:string|null, hold?:object}) => void} [deps.onWalkNote]  ⛓ S2 —
+     *   the page's solver-mode notes ("solving…", a decline, a retry; null clears); ⛓ SHOW THE HOLD — a held JS
+     *   solve's note also carries `hold: {elapsedMs, limitMs, budgetWork}` (the bot's Stop rides on it)
      * @param {object} [deps.timers] `{setInterval, clearInterval}` (tests)
      * @param {() => number} [deps.now]
      * @param {string} [deps.substrate]  ⛓ J3 — which substrate this instance walks
@@ -568,7 +600,7 @@ export class SeedlingPlaybackController {
      *   (`seedlingWasmPlayback.loadWasmPlaybackEngine`'s shape); tests inject a fake
      */
     constructor({
-        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, now = () => Date.now(),
+        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, onAheadEvent = () => {}, getLastPlan = () => null, hostArrivals = () => false, now = () => Date.now(),
         timers = { setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (h) => clearInterval(h) },
         substrate = SEEDLING_PLAYBACK_SUBSTRATE, resolve = resolveSeedlingGoal, mapOf = (surface) => surface?.report ?? null,
         wasm = false, loadWasmEngine = defaultLoadWasmEngine, wasmLevelSetOf = null, wasmDeliveredSetOf = null,
@@ -594,8 +626,16 @@ export class SeedlingPlaybackController {
         this._log = log;
         this._onWalkFailed = onWalkFailed;
         this._onWalkNote = onWalkNote;
+        /** ⛓ SOLVE AHEAD — the chain's events reach the host bus through this (`flashPanel/index.js`). */
+        this._onAheadEvent = onAheadEvent;
+        this._getLastPlan = getLastPlan;
+        this._hostArrivals = hostArrivals;
+        this._aheadListened = null;
+        this._aheadOff = null;
         /** ⛓ S2 — the last note relayed (null = none). */
         this.lastNote = null;
+        /** ⛓ SHOW THE HOLD — the held solve's `{elapsedMs, limitMs, budgetWork}` with the last note, or null. */
+        this.lastHold = null;
         this._now = now;
         this._watched = null;
         this._unwatch = null;
@@ -633,14 +673,14 @@ export class SeedlingPlaybackController {
     }
 
     play() { this._playing = true; this._instant = false; this._page()?.play(); }
-    stop() { this._playing = false; this._instant = false; this._clearPending(); this._page()?.stop(); this._wasmEngine?.stop(); }
+    stop() { this._playing = false; this._instant = false; this._clearPending(); this.cancelAhead('stop'); this._page()?.stop(); this._wasmEngine?.stop(); }
     step() { this._page()?.step(); }
     instant() {
         this._playing = true;
         this._instant = true;
         this._go(this._page());
     }
-    reset() { this._playing = false; this._instant = false; this._clearPending(); this._page()?.reset(); this._wasmEngine?.stop(); }
+    reset() { this._playing = false; this._instant = false; this._clearPending(); this.cancelAhead('reset'); this._page()?.reset(); this._wasmEngine?.stop(); }
     setRate() { /* the game's own 30 tick/s clock is the only clock */ }
 
     /**
@@ -660,9 +700,99 @@ export class SeedlingPlaybackController {
         return this._wasmEngine?.expectArrival?.() === true;
     }
 
+    /**
+     * ⛓ SOLVER LIMIT OFF — the panel's Stop: stop the solve in flight on whichever runtime walks (the JS page's
+     * `stopSolve`, the wasm engine's). Each TERMINATES its worker and FAILS the goal by name. false = none in flight.
+     */
+    stopSolve() {
+        const p = this._page();
+        if (p?.stopSolve) return p.stopSolve() === true;
+        return this._wasmEngine?.stopSolve?.() === true;
+    }
+
+    /** ⛓ SOLVER LIMIT OFF — is a solve in flight on this instance's runtime (Stop is enabled only then)? */
+    get solving() {
+        const p = this._page();
+        if (p) return p.solving === true;
+        return this._wasmEngine?.solving === true;
+    }
+
     /** ⛓ SOLVE PROGRESS — the wasm engine's solve service, or null (no engine built: nothing has solved here). */
     wasmSolveService() {
         try { return this._wasmEngine?.solveService ?? null; } catch { return null; }
+    }
+
+    /**
+     * ⛓ SOLVE AHEAD (slice `seedling-solve-ahead`) — the runtime's ahead chain (`solveAheadCore.createSolveAhead`'s
+     * `api`): the JS page's (`jsRuntime.solveAhead`), or this instance's wasm engine's; null = none (no page, no engine
+     * built yet, a runtime that does not solve).
+     */
+    aheadApi(s = this._getSurface?.() ?? null) {
+        try {
+            if (s?.transport === 'js') return s.jsRuntime?.solveAhead ?? null;
+            if (s?.transport === 'wasm' && this.wasm) return this._wasmEngine?.solveAhead ?? null;
+        } catch { /* gone */ }
+        return null;
+    }
+
+    /**
+     * ⛓ SOLVE AHEAD — the Playback Bot's route (`playbackBot:planUpdated`'s payload; DISPLAY-ONLY for the bot's choices,
+     * read here and nothing chosen from it) handed to the runtime's ahead chain as goals in rooms, read through THIS
+     * instance's resolver (the mapping its `walkTo` uses). A route none of whose hops this instance resolves is not its
+     * own: nothing is touched ('not-mine'). An empty plan cancels the chain. Returns the chain's answer or a reason.
+     */
+    setAheadRoute(plan) {
+        const s = this._getSurface?.() ?? null;
+        const api = this.aheadApi(s);
+        if (!api) return 'no-runtime';
+        if (!plan || !Array.isArray(plan.path) || plan.path.length === 0) return api.setGoals([]);
+        const map = this._mapOf(s);
+        if (!map) return 'no-map';
+        let goals = aheadGoalsOf(plan, (target, region) => this._resolve(target, map, { liveLevel: null, region }));
+        if (goals.length === 0) return 'not-mine';
+        // ⛓ the JS page under a host that re-boots every arrival (the region glue's arrival teleport): each room after
+        // the first is asked from that BOOT (`solveAheadPredict.predictJsArrivalRequest`), not as a continuation.
+        // The head (goals[0], the room the player is in) is solved live either way; the flag rides on the goals.
+        let hostReboots = false;
+        try { hostReboots = s?.transport === 'js' && this._hostArrivals() === true; } catch { hostReboots = false; }
+        if (hostReboots) goals = goals.map((g) => ({ ...g, arrivalBoot: true }));
+        this._listenAhead(api);
+        return api.setGoals(goals);
+    }
+
+    /** ⛓ SOLVE AHEAD — the wasm engine's ahead service (the route store's tap listens to it too), or null. */
+    wasmAheadService() {
+        try { return this._wasmEngine?.solveAhead?.aheadService ?? null; } catch { return null; }
+    }
+
+    /** ⛓ SOLVE AHEAD — a goal was handed over: a runtime that holds no route yet takes the bot's last one. */
+    _aheadCatchUp(s) {
+        try {
+            const api = this.aheadApi(s);
+            if (api && api.goals.length === 0) { const plan = this._getLastPlan?.() ?? null; if (plan) this.setAheadRoute(plan); }
+        } catch { /* the chain is an addition: never the walk's failure */ }
+    }
+
+    /** ⛓ SOLVE AHEAD — stop / reset / a source change: the chain is cancelled (named). */
+    cancelAhead(why) {
+        const api = this.aheadApi();
+        return api ? api.cancel(why) : false;
+    }
+
+    /** ⛓ SOLVE AHEAD — relay the chain's events (`deps.onAheadEvent`), once per api (a new page or engine re-listens). */
+    _listenAhead(api) {
+        if (this._aheadListened === api) return;
+        // ONE relay per chain: the JS page's chain is shared by every controller on that page (the generated rooms' and the
+        // atlas's); the one whose route it is relays it, and a second relay would publish each event twice.
+        const relay = AHEAD_RELAYS.get(api);
+        if (relay && relay !== this) { try { relay._aheadOff?.(); } catch { /* gone */ } relay._aheadOff = null; relay._aheadListened = null; }
+        try { this._aheadOff?.(); } catch { /* gone */ }
+        const runtime = this._getSurface?.()?.transport ?? null;
+        this._aheadOff = api.listen?.((e) => {
+            try { this._onAheadEvent({ substrate: this.substrate, runtime, ...e }); } catch { /* a listener's bug */ }
+        }) ?? null;
+        this._aheadListened = api; // only once listening: a throw above leaves the next call to try again
+        AHEAD_RELAYS.set(api, this);
     }
 
     /** The page's walk state, for readouts and rows: `{state, reason, goal}` or null. */
@@ -714,6 +844,11 @@ export class SeedlingPlaybackController {
             getWin: () => this._getSurface?.()?.wasm?.getWin?.() ?? null,
             teleport: (p) => this._getSurface?.()?.wasm?.teleport?.(p) ?? false,
             getCheckBinding: () => this._getSurface?.()?.checkBinding ?? null,
+            // ⛓ seedling-p4h-beside — the running build's manifest `capabilities` (the adoption reads AP chests by them).
+            getCapabilities: () => this._getSurface?.()?.wasm?.capabilities ?? [],
+            // ⛓ seedling-p4h-capability-plumbing — the same build's capabilities FOR THE MODEL (null = unknown → the default
+            // build's answer, p4g): every shadow, delivery model and solve request the engine makes is built for them.
+            getModelCapabilities: () => this._getSurface?.()?.wasm?.modelCapabilities ?? null,
             // ⛓ W7 — the glue query: may the engine hold the arrival it just saw (no redirect in flight)?
             getSwapState: () => this._getSurface?.()?.swapState?.() ?? null,
             // ⛓ ARRIVAL JITTER — push that teleport now (the door's room runs unheld until it lands).
@@ -722,6 +857,8 @@ export class SeedlingPlaybackController {
             getBudgetWork: () => this._getSurface?.()?.wasm?.solverBudgetWork ?? null,
             // ⛓ SHOULD-STOP — the upgrade window (work units), read live at each solve's start (null = the engine's own).
             getUpgradeWindowWork: () => this._getSurface?.()?.solverUpgradeWindowWork ?? null,
+            // ⛓ SOLVER LIMIT OFF — the backstop (ms; 0 = off), read live at each solve's start (null = the engine's own).
+            getBackstopMs: () => this._getSurface?.()?.solverBackstopMs ?? null,
             // ⛓ AXE_DODGE HOOK — `on` / `off` / `default`, applied to the engine's own model at each solve.
             getAxeDodgeAskPerPreview: () => this._getSurface?.()?.wasm?.axeDodgeAskPerPreview ?? null,
             // ⛓ DASH-ONLY WINDOW — `on` / `off` / `default`, applied to the engine's own solver at each solve.
@@ -752,6 +889,7 @@ export class SeedlingPlaybackController {
 
     _relayNote(note) {
         this.lastNote = note ?? null;
+        this.lastHold = null;   // ⛓ SHOW THE HOLD — the wasm engine's notes carry no hold (JS runtime only)
         try { this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote }); } catch { /* a listener's bug */ }
     }
 
@@ -784,6 +922,7 @@ export class SeedlingPlaybackController {
         const answer = engine.walkTo(r.goal);
         if (!answer?.ok) return this._refuse(`the wasm runtime refused ${JSON.stringify(r.goal)}: ${answer?.reason ?? 'no answer'}`);
         this.lastGoal = r.goal;
+        this._aheadCatchUp(s);
         return true;
     }
 
@@ -842,6 +981,8 @@ export class SeedlingPlaybackController {
         const map = this._mapOf(s);
         if (s?.transport && !map) return this._noMap(s);
         if (!s || !s.transport || !page || !map) return 'pending';
+        const delivered = this._deliveredSetGate(s);
+        if (delivered !== true) return delivered;
         const liveLevel = s.jsRuntime?.run?.level ?? null;
         const r = this._resolve(target, map, { liveLevel, region: s.region ?? null });
         if (r.refused) return this._refuse(r.refused);
@@ -852,13 +993,42 @@ export class SeedlingPlaybackController {
         if (s.solverUpgradeWindowWork !== undefined && s.solverUpgradeWindowWork !== null) {
             page.setSolverUpgradeWindowWork?.(s.solverUpgradeWindowWork);
         }
+        // ⛓ SOLVER LIMIT OFF — and the two limits, once the panel has read them: "no work limit" hands the page 0,
+        // un-ticked hands it null (the page's own budget: 640, or its URL knob); the backstop hands its ms (0 = off),
+        // or null at the setting's default (the page's own: 300 s, or its URL knob). The wasm engine reads the same
+        // values through `getBudgetWork` / `getBackstopMs`. undefined = the panel has not read them yet.
+        if (s.solverNoWorkLimit !== undefined && s.solverNoWorkLimit !== null) {
+            page.setSolverBudgetWork?.(s.solverNoWorkLimit ? 0 : null);
+        }
+        if (s.solverBackstopMs !== undefined) page.setSolverBackstopMs?.(s.solverBackstopMs);
         const answer = page.walkTo(r.goal);
         if (!answer?.ok) return this._refuse(`the JS runtime refused ${JSON.stringify(r.goal)}: ${answer?.reason ?? 'no answer'}`);
         this.lastGoal = r.goal;
         this._lastTarget = target;
+        this._aheadCatchUp(s);
         this._watch(page);
         if (this._playing) this._go(page);
         return true;
+    }
+
+    /**
+     * ⛓ THE DELIVERED ROOMS FIRST (JS runtime) — true once the page PLAYS the set the AP load delivers; 'pending'
+     * until then; a refusal by the delivery's own reason if it was refused. The name → cell map is bound BEFORE the
+     * delivery runs (`flashPanelUI._startSeedlingRandomizer`), and the page's mount clears any goal it holds
+     * (`jsRuntimeCore.mount` → `walker.setGoal(null)`), so a walk handed over in that window was dropped and the
+     * bot waited on it forever (measured on CI: `bot: waiting` → `bot: idle` → `level set … mounted`). The wasm
+     * engine waits the same way: it is built for the set the game plays (`_engineFor`). No delivery = nothing to wait for.
+     */
+    _deliveredSetGate(s) {
+        const delivery = s?.levelSetDelivery ?? null;
+        const want = delivery?.set?.set_id ?? null;
+        if (!want) return true;
+        if (s.jsRuntime?.mounted?.set?.set_id === want) return true;
+        if (delivery.state === 'refused') {
+            return this._refuse(`the ${ROOMS_OF[this.substrate] ?? this.substrate} were not delivered to the JS runtime: `
+                + `${delivery.result?.why ?? 'the level-set delivery was refused'}`);
+        }
+        return 'pending';
     }
 
     /** Start the page's walk: `instant` (a solved plan in one burst) when asked and offered, else `play`. */
@@ -876,7 +1046,13 @@ export class SeedlingPlaybackController {
         this._unwatch = typeof page.onWalk === 'function' ? page.onWalk((e) => {
             if (e?.type === 'solver') {
                 this.lastNote = e.message ?? null;
-                try { this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote }); } catch { /* a listener's bug */ }
+                // ⛓ SHOW THE HOLD — while the room is held, the note carries `hold` ({elapsedMs, limitMs, budgetWork}):
+                // the bot shows Stop beside it, which calls this controller's `stopSolve` (the panel's Stop).
+                this.lastHold = this.lastNote && e.hold ? { ...e.hold } : null;
+                try {
+                    this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote,
+                        ...(this.lastHold ? { hold: { ...this.lastHold } } : {}) });
+                } catch { /* a listener's bug */ }
                 return;
             }
             if (e?.state !== 'failed') return;

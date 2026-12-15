@@ -42,13 +42,25 @@ Panels are organized into **stacks** (tabbed groups) arranged in **rows** and **
 
 The file defines named presets. Each preset specifies a tree of rows, columns, and stacks:
 
-**`default` preset** - 3-column layout (a panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`):
+**`default` preset** - what a plain address opens: 3 columns, 11 panels (the last of the first column is Mobile Layout, which `full` does not list). Every other panel opens on demand (Quick Launch, or any `ui:activatePanel` / `ensurePanel`). A panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`.
+
+| Column | Width | Panels |
+|--------|-------|--------|
+| Left stack | 20% | Quick Launch, Inventory, Tutorial |
+| Middle stack | 35% | Console, Region Graph, Presets, Options |
+| Right stack | 45% | Regions, Locations, Exits |
+
+**`default+loops` and `default+flash` presets** - the `default` set plus the panels the named mode needs, at the end of their columns: `?mode=loops` adds Loop Stats (left), Loops and Menu (right); loop mode is entered from the Loops panel, so the mode needs its tab; on a layout without it, the loops module opens the Loops tab (without taking focus) once panels can be opened (`frontend/modules/loops/loopModeEntry.js`). `?mode=flash` adds Flash Panel, Tile Map Analyzer and Region Marking Tool (right). A mode named `X` with a `default+X` preset gets it in place of `default`; the other named modes (`discovery-entrance`, `discovery-fog`, `check-all-from-graph`) open the plain `default`.
+
+**Dungeons** is in no small preset: on a small preset (`default`, `default+<mode>`) its tab opens (without taking focus) when the loaded rules list dungeons for the active player, which today means A Link to the Past and worlds derived from it, and closes on a world without (the module stays on; Quick Launch still opens it). Only a change into a world with dungeons opens it, so a tab closed by hand stays closed while such worlds are loaded. `full` keeps it for every world (`frontend/modules/dungeons/dungeonsTabFollower.js`).
+
+**`full` preset** - every panel; the `default` list before the small default. Test modes load it (below).
 
 | Column | Width | Panels |
 |--------|-------|--------|
 | Left stack | 20% | Quick Launch, Tutorial, Inventory, JSON, Storage, Modules, Loop Stats, Spoiler Checklist, Tests, Events |
-| Middle stack | 35% | Console, Region Graph, Timer, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
-| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Runner Demo, Noiz2sa, Procgen Pipeline, Bounce Region Editor, Playback Bot |
+| Middle stack | 35% | Console, Region Graph, Playback Bot, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
+| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
 
 **`compact` preset** - 2-column layout:
 
@@ -57,7 +69,17 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 | Left stack | 50% | Console, Inventory |
 | Right stack | 50% | Locations, Regions |
 
-The active preset is selected via the `activeLayout` application setting (defaults to `"default"`).
+The active preset is selected via the `activeLayout` application setting (defaults to `"default"`), resolved at boot by `app/layout/layoutPresetChoice.js`:
+
+1. `?layoutPreset=<id>` in the address loads that preset (`?layout=` is a different parameter: it forces `mobile` or `desktop`).
+2. When the setting is a small set (`default` or a `default+<mode>`), a test mode (any `?mode=test…`) loads `full`, so the in-app tests see every panel.
+3. The same for a page driven by automation (`navigator.webdriver`: every Playwright script, the box and CI gates included): it loads `full`; such a script passes `?layoutPreset=default` (or `default%2Bloops`; a typed `+` works too) to see a small set.
+4. When the setting is `default` and a preset `default+<mode>` exists for the boot's mode, that preset.
+5. Otherwise the setting is used as it is; an explicit preset (`compact`, `metamath`, …) is never replaced.
+
+The mobile layout resolves the same way: a phone opens the small set (plus the mode's extras), and tests and automation get `full`.
+
+The boot logs its choice and leaves it on `window.G_layoutPresetChoice` (`{id, reason}`).
 
 ### Key Features
 
@@ -76,19 +98,57 @@ The mobile layout replaces the multi-panel Golden Layout with a single-panel vie
 
 ### How It Works
 
-1. The `MobileLayoutManager` (a singleton) receives all panel component registrations
+1. The `MobileLayoutManager` (a singleton) receives all panel component registrations, and gives every panel its place
+   in a column (the preset's columns; a panel the preset does not list goes right after its `mobileAfter` panel, or at
+   the end of the middle column)
 2. On `initialize()`, it builds a mobile-specific DOM structure:
    - A **content area** that fills the viewport (minus the bottom bar)
    - A **bottom bar** with left/right navigation buttons and a scrollable tab bar
-3. All registered panels are created synchronously at startup (matching desktop behavior so event subscriptions work correctly)
+3. The panels that open at startup are created synchronously (matching desktop behavior so event subscriptions work
+   correctly). On a small preset (`default`, `default+<mode>`) those are the preset's panels; on any other preset
+   (`full` for tests and automation, or a named one) they are every registered panel
 4. Only one panel is visible at a time; switching panels hides all others and shows the selected one
+
+### Opening and Closing Panels
+
+- **Open on demand.** `panelManager.ensurePanel` (Quick Launch, the welcome card, `ui:activatePanel`, the tutorials)
+  opens a panel that has no tab: it gets its tab in its column, its instance if it has none (a panel created late
+  catches up on the boot events through `subscribeWithReplay`), and is shown. As on the desktop, a module switched off
+  in Modules is refused unless the opener may switch it back on (Quick Launch), and a module never imported is
+  imported first (`moduleManager.enableModule`).
+- **Close.** With the Mobile Layout panel's **Show close (×) on tabs** on (it is off by default), every tab has a
+  **×** (titled "Close <panel>"). Closing hides the panel and takes its tab away; the panel and its module keep
+  running, and Quick Launch shows it as "running (no tab)" and opens the same panel again.
+- **The Modules checkbox.** Switching a module off destroys its panel (its container's `destroy` runs the panel's own
+  teardown) and takes its tab away, as on the desktop; switching it on creates a new one.
+
+### The Saved Arrangement (the Mobile Layout panel)
+
+The **Mobile Layout** panel (`frontend/modules/mobileLayout/`) saves an arrangement in localStorage
+(`mobileLayout_arrangement`; pure store `frontend/app/layout/mobileArrangement.js`): 1–6 groups of panel types, in
+order, and whether the tabs show their ×. One arrangement serves every mode.
+
+- **Where it applies.** On a small preset (`default`, `default+<mode>`) the saved groups replace the preset's columns.
+  Tests and automation boot `full` and ignore them; the × option holds on every preset.
+- **What it decides.** Grouping and order only. Which panels open at startup is still the small preset's list.
+- **A panel it does not list** goes after its `mobileAfter` panel when that one is placed, else at the end of the
+  **middle** group, `floor(n / 2)` (0-based: the right-of-centre group for an even count).
+- **A panel it lists that this page lacks** (a mode without it) is skipped and keeps its saved place: registered
+  later, it goes back before the first saved-later panel of its group.
+- **On a phone** a change applies at once (`applyArrangement`, reached through the store's `onArrangementSaved`; the
+  panel imports neither `panelManager.js` nor `mobileLayoutManager.js`). Nothing opens, closes, is created or
+  destroyed; the panel showing stays shown.
+- **On the desktop** the panel edits the saved arrangement only, in this browser's storage, and links to the mobile
+  view (`?layout=mobile`, in a new tab).
+- **Reset** (after a confirm) removes the saved groups, so the small preset decides again; the × option is kept.
+- An unreadable saved value is ignored (the default is used, nothing throws) and left as it is until the next change.
 
 ### Column Navigation
 
 The mobile layout preserves the desktop's column grouping concept. Panels are organized into the same columns defined in `layout-configs/layout_presets.json`:
 
 - The **tab bar** shows tabs only for panels in the **current column**
-- **Left/right arrow buttons** switch between columns
+- **Left/right arrow buttons** switch between columns, skipping a column with no open panel
 - Each column remembers its last active panel
 - On first load, the **middle column** is shown with its first panel active
 
@@ -101,9 +161,10 @@ The mobile layout preserves the desktop's column grouping concept. Panels are or
   .mobile-bottom-bar             (fixed at bottom)
     .mobile-nav-btn.mobile-nav-left   (column left arrow)
     .mobile-tab-bar              (horizontally scrollable tabs for current column)
-      .mobile-tab                (one per panel in current column)
+      .mobile-tab                (one per open panel in current column)
         .mobile-tab-icon
         .mobile-tab-label
+        .mobile-tab-close        (the × that closes the tab; only with "Show close (×) on tabs" on)
     .mobile-nav-btn.mobile-nav-right  (column right arrow)
 ```
 
@@ -112,7 +173,7 @@ The mobile layout preserves the desktop's column grouping concept. Panels are or
 Since panels expect a Golden Layout container object, the mobile layout manager creates a **mock container** for each panel with:
 - `element` - the panel's DOM element
 - `width` / `height` - content area dimensions
-- `on(event, handler)` - event listener (supports `'destroy'`)
+- `on(event, handler)` - event listener (supports `'destroy'`, fired when the Modules checkbox switches the module off)
 - `emit(event)` - event emitter
 
 This allows panel classes to work identically in both layout modes.

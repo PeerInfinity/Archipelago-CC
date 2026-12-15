@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
-import { STANCE_ROCKS, SolverRefusal, stanceHypothesisProbe, withStanceRocks } from './solverBot.js';
+import { STANCE_ROCKS, SolverRefusal, stanceHypothesisProbe, withLatchedHoldMove, withStanceRocks } from './solverBot.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, runTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -55,8 +55,11 @@ describe('L40BUTTON D2 — the switch and the hypothesis', () => {
     it('OFF the hypothesis at leg 378\'s arrival holds the cluster\'s wandlocks and no rock; ON it adds the three', async () => {
         const staging = await l40buttonStaging(L40BUTTON_WITNESSES[0].boot);
         const run = createRunForStaging(staging, levelSource);
-        const off = withStanceRocks(false, () => stanceHypothesisProbe(run));
-        const on = withStanceRocks(true, () => stanceHypothesisProbe(run));
+        // ⛓ control since planning-13's wave-31 flip: `weighHypothesisChain` ON lists the chained t2/t5 holders too
+        // (fidelityL40Bk2's hypothesis row); this row pins the rocks' own delta with it OFF.
+        const probe = () => withContactFidelity({ weighHypothesisChain: false }, () => stanceHypothesisProbe(run));
+        const off = withStanceRocks(false, probe);
+        const on = withStanceRocks(true, probe);
         expect(rocksIn(off)).toEqual([]);
         expect(off.map((h) => h.id)).toEqual(expect.arrayContaining(
             ['wandlock@176,80', 'wandlock@176,208', 'wandlock@208,128', 'wandlock@208,144', 'wandlock@208,160']));
@@ -81,7 +84,10 @@ describe('L40BUTTON D2 — the switch and the hypothesis', () => {
     // row pins the STILL hold's refusal, so it names the pair OFF.
     it('from the cluster\'s own boot, bombPusherLive ON (the default), movingWait + bombBlastBody OFF: the still hold inside the lobber\'s reach is refused by name', async () => {
         let refusal = null;
-        try { await withContactFidelity({ movingWait: false, bombBlastBody: false }, () => solveFrom(CLUSTER_BOOT, true)); } catch (e) { refusal = e; }
+        // ⛓ `holdWaitPriced` named OFF (planning-14's wave-32 flip: ON the still hold is priced at its stance walk and
+        // the ladder is EXHAUSTED on the tail's bomb — the same obstacle, new text); this row pins the executor's refusal.
+        // ⛓ LHM FLIP (⚖ the user 2026-11-26): LATCHED_HOLD_MOVE held OFF — this row witnesses the hold's refusal in a non-default model config; LHM ON moves past it.
+        try { await withLatchedHoldMove(false, () => withContactFidelity({ movingWait: false, bombBlastBody: false, holdWaitPriced: false }, () => solveFrom(CLUSTER_BOOT, true))); } catch (e) { refusal = e; }
         expect(refusal).toBeInstanceOf(SolverRefusal);
         expect(refusal.message).toMatch(/inside bombpusher@112,128's 256 px reach/);
     }, 360_000);
@@ -113,6 +119,9 @@ describe('L40BUTTON D3 — the two arrivals\' witnesses (recorded on the game; 0
         it(`${w.name} (leg ${w.leg}): the model replays it to the part, through the cluster, with no hit`, () => {
             const t = tape(w.name);
             expect(t.boot).toEqual(w.boot);
+            // ⛓ L40REREC (wave 31): re-recorded on p4g at the shipped defaults with DAMAGE ON — the hold paced out of
+            // `bombpusher@112,128`'s blasts — so the no-hit row below is a claim, not the `noDamage` gate.
+            expect(t.noDamage).toBe(false);
             const out = runTape(t, { levelSource });
             const last = out.ticks.at(-1);
             expect(last.level).toBe(40);

@@ -1,5 +1,5 @@
 /**
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -20,12 +20,14 @@ import { takeBoxLockOrExit } from './boxLock.js';
 // through. `--wait-for-box=<sec>` queues instead of refusing.
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-bounce-touch.mjs', kind: 'browser' });
 
-const URL = 'http://localhost:8000/frontend/modules/bounceDemo/game/index.html?touch=1';
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
+const URL = `${HOST}/frontend/modules/bounceDemo/game/index.html?touch=1`;
 const browser = await chromium.launch();
 let failures = 0;
 failOnCrash(() => failures);

@@ -203,7 +203,14 @@ describe('⛔ mazeRoom imports nothing from the pipeline ENGINE', () => {
         expect(MAZE_FILES).toContain('mazeSetAdapter.js');
         // ⛔ non-vacuity: the scanner really reads specifiers out of these files.
         expect(importsOf('mazeSerializer.js')).toContain('./mazeGeometry.js');
-        expect(importsOf('mazeSetAdapter.js')).toContain('./mazeSerializer.js');
+        // ⛓ lab-maze-refused-rooms-fix (⚖ lab-14 2026-12-04): mazeSetAdapter's capture deps moved to
+        //   `mazeLabCapture.js` (which imports this serializer); the probe follows them.
+        expect(importsOf('mazeSetAdapter.js')).toContain('./mazeLabCapture.js');
+        expect(importsOf('mazeLabCapture.js')).toContain('./mazeSerializer.js');
+        // ⛔ the law this file guards, on the two files the move touched
+        for (const name of ['mazeSetAdapter.js', 'mazeLabCapture.js']) {
+            expect(importsOf(name).some((spec) => spec.includes('procgenPipelineEngine')), name).toBe(false);
+        }
     });
 
     it.each(MAZE_FILES)('%s imports no procgenPipelineEngine', (name) => {

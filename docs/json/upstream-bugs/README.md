@@ -1,6 +1,8 @@
 # Upstream Bugs
 
-This directory documents bugs discovered in the upstream Archipelago repository during development and testing of this fork. These bugs exist in the official Archipelago codebase and may or may not have been reported or fixed upstream.
+This directory documents bugs found in the upstream Archipelago repository while this fork was developed and tested. **None of them has been reported upstream.** They are recorded here, in this repository, and nothing has been filed with ArchipelagoMW. The bug-report pages are drafts in upstream's issue format, kept for anyone who wants to use them.
+
+Each page opens with a "Live upstream as of `<sha>`" line, which says whether the bug is still in upstream main and names the file and lines that were checked. All pages were last checked against ArchipelagoMW/Archipelago main `8d0b7201c8` (2026-11-26): every bug below is still live there, except the Landstalker memory leak, which was never an upstream bug. The APWorld Manager bug is in silasary's package, not ArchipelagoMW, and is still live in its release 0.0.26.
 
 ## Bug Index
 
@@ -26,7 +28,7 @@ This directory documents bugs discovered in the upstream Archipelago repository 
 
 | Bug | Status | Description |
 |-----|--------|-------------|
-| [flake8 F821 Errors](./apworld-manager/flake8.md) | Upstream | `md_app.py` references Kivy classes without importing them |
+| [flake8 F821 Errors](./apworld-manager/flake8.md) | Not fixed (silasary package) | `md_app.py` references Kivy classes without importing them |
 
 ### Landstalker
 
@@ -54,7 +56,7 @@ For each bug, we maintain up to three types of documentation:
 | Type | Purpose | Example |
 |------|---------|---------|
 | **Technical doc** | Detailed analysis for developers | [bunny-rules.md](./alttp/bunny-rules.md) |
-| **Bug report** | Formatted for upstream submission | [bunny-rules-bug-report.md](./alttp/bunny-rules-bug-report.md) |
+| **Bug report** | A draft in upstream's issue format (not filed) | [bunny-rules-bug-report.md](./alttp/bunny-rules-bug-report.md) |
 | **Diff file** | Patch to fix the bug | [alttp-bunny-rules.diff](../developer/diffs/diff-files/alttp-bunny-rules.diff) |
 
 ## Related Documentation

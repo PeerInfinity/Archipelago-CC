@@ -16,6 +16,7 @@
 // literal node: imports — this module is in the bundled browser graph.
 
 import { computeContentHash, stampIdentity } from '../procgenCore/contentIdentity.js';
+import { itemNamesInRule } from '../procgenCore/ruleItemNames.js';
 
 export const REGION_LIBRARY_SCHEMA_VERSION = 1;
 
@@ -30,14 +31,14 @@ export const REGION_LIBRARY_SCHEMA_VERSION = 1;
 // ⛓ PRESET SIDECARS G1 — deliberately NOT folded onto the registry (⚖ planner, G1, option B):
 // this validator runs where nothing is registered — the maze lab's `?library=` door, the
 // validate CLI (no runner), its own tests — so a registry read would refuse the bounce and
-// runner packs there. Its guard is `procgenCore/sidecarFieldsRegistry.test.js` § *G1 —
+// cloudberry packs there. Its guard is `procgenCore/sidecarFieldsRegistry.test.js` § *G1 —
 // LIBRARY_V1_SUBSTRATES agrees with the registry*: members ⇔ `instantiateLibraryEntry`,
 // 'procedural' ⇔ `generateRegionCore` ⇔ `regionGeometry` tiles (the kind that requires
 // `region_size`), over every registered entry.
 export const LIBRARY_V1_SUBSTRATES = Object.freeze({
     maze: 'procedural',
     bounce: 'content',
-    runner: 'content',
+    cloudberry: 'content',
 });
 
 const VALID_SIDES = new Set(['N', 'E', 'S', 'W']);
@@ -147,9 +148,29 @@ export function validateRegionLibrary(library, opts = {}) {
         } else {
             substrateCounts[entry.substrate] = (substrateCounts[entry.substrate] ?? 0) + 1;
         }
-        // exit_sides — non-empty, valid, no duplicates.
+        // interior_exits (F1, ⚖ Robert R3) — how many INTERIOR exits (side null: teleporter, door, seam) the payload
+        // holds. Optional; when present a positive integer, and only on a procedural (tile) substrate, whose
+        // capability check counts them in the payload. A content substrate's exits are its portals' sides.
+        const interior = entry.interior_exits;
+        const hasInterior = Number.isInteger(interior) && interior > 0;
+        if (interior !== undefined && !hasInterior) {
+            err(`${where}.interior_exits must be a positive integer when present`);
+        } else if (interior !== undefined && kind !== undefined && kind !== 'procedural') {
+            err(`${where}.interior_exits is a tile (procedural) substrate's field; '${entry.substrate}' declares exits by side only`);
+        }
+        // hand_rules (lab-maze-hand-rules F7, ⚖ the maintainer R8 / 9696ab76) — how many hand-entered lock rules the payload holds.
+        // Optional; when present a positive integer, and only on a procedural (tile) substrate, whose capability check
+        // holds it equal to the payload.
+        const hand = entry.hand_rules;
+        if (hand !== undefined && !(Number.isInteger(hand) && hand > 0)) {
+            err(`${where}.hand_rules must be a positive integer when present`);
+        } else if (hand !== undefined && kind !== undefined && kind !== 'procedural') {
+            err(`${where}.hand_rules is a tile (procedural) substrate's field; '${entry.substrate}' carries no hand rules`);
+        }
+        // exit_sides — EDGE sides only: valid, no duplicates; non-empty unless the entry has interior exits
+        // (≥ 1 exit of either kind).
         const sides = entry.exit_sides;
-        if (!Array.isArray(sides) || sides.length === 0) {
+        if (!Array.isArray(sides) || (sides.length === 0 && !(hasInterior && kind === 'procedural'))) {
             err(`${where}.exit_sides must be a non-empty array`);
         } else {
             const seen = new Set();
@@ -195,6 +216,64 @@ export function validateRegionLibrary(library, opts = {}) {
         }
     });
 
+    // ⛓ BOUNCE-1 (⚖ Robert 2026-12-07) — a WARNING, never an error: sphere growth reassigns every captured item,
+    // so a pack that carries only some of its gate items is fine there; a shuffled spiral keeps them, and cannot
+    // be finished (its compile refuses it — spiralSteps `unreachableSentence`).
+    for (const { entry_id, items } of uncarriedGateItems(library)) {
+        warn(`entry "${entry_id}" gates on ${items.map((n) => `"${n}"`).join(', ')}, which no entry of this pack `
+            + 'carries — fine for sphere growth, which reassigns items; a shuffled spiral keeps each entry\'s '
+            + 'captured items, so a spiral world built from this pack alone cannot reach what it gates');
+    }
+
     const stats = { entries: entries.length, substrates: substrateCounts };
     return { ok: errors.length === 0, errors, warnings, stats };
+}
+
+/**
+ * The item names one content entry's carried rules GATE on: every item a referenced obstacle's `clear_set` names
+ * (location `paths`, `exitPaths`), plus every item an `access_rule` / `exitRules` rule names. In first-seen order.
+ */
+function gateItemsOf(entry) {
+    const cr = entry?.carried_rules;
+    if (cr == null || typeof cr !== 'object') return [];
+    const names = new Set();
+    const defs = cr.obstacleDefs ?? {};
+    const addPaths = (paths) => {
+        for (const path of Array.isArray(paths) ? paths : []) {
+            for (const id of path?.obstacles ?? []) {
+                for (const set of defs[id]?.clear_set ?? []) for (const n of set ?? []) names.add(n);
+            }
+        }
+    };
+    for (const loc of Array.isArray(cr.locations) ? cr.locations : []) {
+        addPaths(loc?.paths);
+        if (loc?.access_rule) itemNamesInRule(loc.access_rule).forEach((n) => names.add(n));
+    }
+    for (const paths of Object.values(cr.exitPaths ?? {})) addPaths(paths);
+    for (const rule of Object.values(cr.exitRules ?? {})) itemNamesInRule(rule).forEach((n) => names.add(n));
+    return [...names];
+}
+
+/**
+ * ⛓ BOUNCE-1 — each content entry's gate items that NO entry of the same pack carries (a captured location
+ * `item`): `[{entry_id, items}]`, entries in pack order, `[]` when the pack is closed over its gates. A procedural
+ * entry (`carried_rules` null) re-derives its rules and contributes nothing.
+ *
+ * @param {object} library
+ * @returns {Array<{entry_id: string, items: string[]}>}
+ */
+export function uncarriedGateItems(library) {
+    const entries = Array.isArray(library?.entries) ? library.entries : [];
+    const carried = new Set();
+    for (const e of entries) {
+        for (const loc of Array.isArray(e?.carried_rules?.locations) ? e.carried_rules.locations : []) {
+            if (typeof loc?.item === 'string') carried.add(loc.item);
+        }
+    }
+    const out = [];
+    for (const e of entries) {
+        const items = gateItemsOf(e).filter((n) => !carried.has(n));
+        if (items.length) out.push({ entry_id: e.entry_id, items });
+    }
+    return out;
 }

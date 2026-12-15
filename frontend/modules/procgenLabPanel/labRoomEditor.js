@@ -178,6 +178,10 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @param {number} opts.room       0-based index into the document's rooms
  * @param {object} opts.record     the SET document to hand in
  * @param {(record:object)=>void} opts.onSave  called ONCE, on the close
+ * @param {{lineageId: string, parent: string}} [opts.library]  F3: the library version this edit continues
+ *   (a Lab sets version the game is playing); the page checks it in its own library before using it
+ * @param {{region_id: string, playable_payload: object, map_document?: string}} [opts.original]  F2: a VIEW-ONLY
+ *   room 0's ORIGINAL room, beside the document (never inside it), for the page's "Make an editable copy"
  * @param {object} [opts.bus]      the event bus. Absent, the APP's registered one
  *   (`registerAppEventBus`, called by `procgenLabPanelUI` at its import) — ⛔ this
  *   module does not IMPORT it, see the registry docblock
@@ -188,7 +192,7 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @returns {{ok:boolean, why?:string, close:()=>void}}
  */
 export function openLabRoomEditor({
-    page, arm, room = 0, record, onSave, bus = null, transport = null,
+    page, arm, room = 0, record, onSave, bus = null, transport = null, library = null, original = null,
 } = {}) {
     const theBus = bus ?? APP_BUS;
     if (!SUBSTRATES.includes(page)) {
@@ -245,7 +249,12 @@ export function openLabRoomEditor({
 
     let sent;
     try {
-        sent = panel.load(record);
+        // ⛓ F3 — the library version this edit continues travels BESIDE the document, never inside it (its hash is
+        //   pinned); absent, the call is the one-argument call every host made before
+        // ⛓ F2 lab-maze-derived-view-copy — a VIEW-ONLY room's ORIGINAL travels beside it the same way (the round trip
+        //   puts it on the session only for such a room, so every other load is the call it was)
+        const beside = { ...(library ? { library } : {}), ...(original ? { original } : {}) };
+        sent = Object.keys(beside).length ? panel.load(record, beside) : panel.load(record);
     } catch (e) {
         return refuse(`labRoomEditor: the ${page} lab refused the document — ${e.message}`);
     }

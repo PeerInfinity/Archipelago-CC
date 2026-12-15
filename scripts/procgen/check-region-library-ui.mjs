@@ -27,7 +27,7 @@
  *
  * Prereq: dev server on :8000, or `--host=<origin>` (localhost → unbundled ES modules, so source edits
  * are picked up). Run: node scripts/procgen/check-region-library-ui.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default and it reads `--host=` by hand, not in the roster's one flag spelling, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import fs from 'node:fs';
@@ -48,7 +48,9 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { failOnCrash, totalLine } from './gateTotal.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-region-library-ui.mjs', kind: 'browser' });
@@ -59,8 +61,7 @@ takeBoxLockOrExit({ name: 'check-region-library-ui.mjs', kind: 'browser' });
  * behaves as before, and a worktree serving its own port can run this gate
  * against ITS OWN tree (:8000 serves the primary, trap 1003).
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -69,10 +70,12 @@ const LIBRARY_FILE = path.join(repoRoot, 'frontend/region-libraries/demo-maze-pa
 // Substrate libraries register on import (maze = the procedural, rng-consuming
 // substrate; its adapter also instantiates the library entries).
 await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/mazeRoom/mazeRoomLibrary.js')));
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 const engine = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/procgenPipelineEngine.js')));
 const loader = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/regionLibraryLoader.js')));
 const validator = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/regionLibraryValidator.js')));
 const { substrateRegistry } = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/shared/procgen/substrateRegistry.js')));
+const { panelDefaultParams } = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/presetRun.js')));
 
 const SEED = 1;
 const REGION = { width: 11, height: 11 };
@@ -106,7 +109,6 @@ function monolithRulesJson() {
             maxItemsPerRegion: MAX_ITEMS,
             ...(Object.keys(substrateConfig).length ? { substrateConfig } : {}),
         },
-        hazardOpts: null,
     };
     const { grid, stats, startCell } = engine.arrangeShuffledSpiral(config);
     return engine.buildRulesJson(grid, {
@@ -116,6 +118,9 @@ function monolithRulesJson() {
         regionXpEffect: 'cost',
         completionConditionItem: maze?.victoryItem ?? null,
         procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },
+        // ⛓ tutorial-bugs (14a7f86429): the panel's compile input stamps maze rooms' `arrival` from the
+        //   panel default `mazeArrival` (presetRun.js compileIn); the monolith mirrors it, read, not typed.
+        ...(panelDefaultParams().mazeArrival === 'zone' ? { arrival: 'zone' } : {}),
     });
 }
 

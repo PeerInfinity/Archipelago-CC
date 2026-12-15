@@ -8,12 +8,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
-    crossRoomButtonsOf, crossRoomPrerequisitesOf, deriveButtonEvents, deriveLockEvents, deriveTalkEvents, deriveObstacleEvents, persistenceEffect, OBSTACLE_EVENT_KIND, obstacleEventId, obstacleEventName, parseObstacleEventId,
+    crossRoomButtonsOf, inRoomLatchButtonsOf, IN_ROOM_PRESS_GATE_KIND, crossRoomPrerequisitesOf, deriveButtonEvents, deriveLockEvents, deriveTalkEvents, deriveObstacleEvents, persistenceEffect, OBSTACLE_EVENT_KIND, obstacleEventId, obstacleEventName, parseObstacleEventId,
     parseSolidId, poleKillsOf, poleLightReaches, POLE_LIGHT_ARM, rowVerdict, ruleItemNames,
-    deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, ropePeerEffect, ropesOf, ropeVerdict,
+    deriveInRoomPoleEvents, inRoomPolesOf, poleThrustStances, BUTTON_GATE_KIND, IN_ROOM_POLE_GATE_KIND,
+    deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, ropePeerEffect, ropesOf, ropeVerdict, encounterLockSides,
 } from './seedlingObstacleEvents.js';
 import { patchedMapDocument } from '../seedlingDemo/seedlingSetPatches.js';
-import { buildLevelWorld, combatCensusOf } from '../seedlingDemo/levelWorld.js';
+import { buildLevelWorld, combatCensusOf, rectsOverlap } from '../seedlingDemo/levelWorld.js';
+import { pressRectTouches, spearHitRect } from '../seedlingDemo/presses.js';
 import { contactRect } from '../seedlingDemo/combat.js';
 import { DARKTRAP_LIGHT_DEATH } from '../seedlingDemo/enemyDamage.js';
 
@@ -160,6 +162,86 @@ describe('lock events (deriveLockEvents)', () => {
     });
 });
 
+describe('encounter-lock sides (encounterLockSides) — RULES rocklock-pocket', () => {
+    // A 1-tile-high corridor, tile 16: [0 1] L [3 4 ... ] with the lock at x=2. The west side holds the body.
+    const corridor = (width, body, extra = {}) => encounterLockSides({
+        width, height: 1, tile: 16, passable: () => true, lockTiles: [[2, 0]], closed: new Set(['2,0']),
+        bodies: [{ at: 'b@0,0', centre: body, runRange: null, ...extra }], reach: 20,
+    });
+    it('the side the body stands in CLEARS; the far side, out of every arm\'s reach, CANNOT', () => {
+        const sides = corridor(8, [8, 8]);
+        expect(sides.map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+        // the steps INTO the lock: from the west moving E, from the east moving W
+        expect(sides.map((s) => s.steps)).toEqual([[{ tile: [2, 0], dir: 'E' }], [{ tile: [2, 0], dir: 'W' }]]);
+        expect(sides[1].beyond).toEqual(['b@0,0']);
+        expect(sides.map((s) => s.size)).toEqual([2, 5]);
+    });
+    it('a body the across-the-cut reach covers, or a chaser whose runRange covers the side, is reached ACROSS', () => {
+        // 24 px from the east side's nearest tile point (x=48): beyond the default reach 20, inside the body's own 30
+        expect(corridor(8, [24, 8]).map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+        expect(corridor(8, [24, 8], { reach: 30 }).map((s) => s.verdict)).toEqual(['clears', 'across']);
+        // 40 px: a chaser whose runRange is 40 comes to the lock's face
+        const chaser = corridor(8, [8, 8], { runRange: 40 });
+        expect(chaser.map((s) => s.verdict)).toEqual(['clears', 'across']);
+        expect(chaser[1]).toMatchObject({ across: ['b@0,0'], beyond: [] });
+        expect(corridor(8, [8, 8], { runRange: 39 }).map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+    });
+    it('a body no arm that passes a Solid hurts is never reached across (RULES l60-l71-killlock)', () => {
+        expect(corridor(8, [8, 8], { runRange: 40, through: false }).map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+        expect(corridor(8, [24, 8], { reach: 30, through: false }).map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+    });
+    it('a body whose own solid fills its tile stands in the side of a 4-neighbour', () => {
+        const sides = encounterLockSides({
+            width: 5, height: 1, tile: 16, passable: (x) => x !== 0, lockTiles: [[2, 0]], closed: new Set(['2,0']),
+            bodies: [{ at: 'turret@0,0', centre: [8, 8], runRange: null }], reach: 0,
+        });
+        expect(sides.map((s) => s.verdict)).toEqual(['clears', 'cannot']);
+    });
+    it('a lock with no counted body clears from every side; a side the flood never reaches is not a side', () => {
+        const none = encounterLockSides({
+            width: 5, height: 1, tile: 16, passable: (x) => x !== 4, lockTiles: [[2, 0]], closed: new Set(['2,0']), bodies: [], reach: 0,
+        });
+        expect(none.map((s) => [s.verdict, s.size])).toEqual([['clears', 2], ['clears', 1]]);
+    });
+    // ⛓⛓ RULES l99-sided-killlock — `reachable`: a side is a component of the player's reachable CENTRES, and a body's
+    // distance is measured from them. A 2-row room, tile 16: the lock at (2,0); every cell passable by tile, so the tile
+    // flood is ONE side round row 1. The stub's "solid" fills column 2 (no centre in (2,1)): the points split the room in
+    // two, and (2,1), the cell under the lock, holds no player position, so it is no step into the lock.
+    describe('with `reachable` (the 1 px side flood)', () => {
+        const centresOf = (start, tiles) => {
+            if (start[0] === 2) return [];
+            const west = start[0] < 2;
+            const pts = [];
+            for (const k of tiles) {
+                const [tx, ty] = k.split(',').map(Number);
+                if (tx === 2 || (west ? tx > 2 : tx < 2)) continue;
+                for (let y = ty * 16 + 4; y < (ty + 1) * 16 - 4; y += 1) for (let x = tx * 16 + 4; x < (tx + 1) * 16 - 4; x += 1) pts.push([x, y]);
+            }
+            return pts;
+        };
+        const room = (body, runRange, reachable) => encounterLockSides({
+            width: 5, height: 2, tile: 16, passable: () => true, lockTiles: [[2, 0]], closed: new Set(['2,0']),
+            bodies: [{ at: 'runner@64,0', centre: body, runRange }], reach: 10, reachable,
+        });
+        it('without it the tile flood joins the two sides round the cut (the old reading)', () => {
+            expect(room([72, 8], 30).map((s) => s.verdict)).toEqual(['clears']);
+        });
+        it('with it the cut makes two sides, and each step names the side its start cell\'s points are in', () => {
+            const sides = room([72, 8], 30, centresOf);
+            expect(sides.map((s) => s.steps)).toEqual([[{ tile: [2, 0], dir: 'E' }], [{ tile: [2, 0], dir: 'W' }]]);
+            expect(sides.map((s) => s.size)).toEqual([4, 4]);
+        });
+        it('a chaser wakes on a reachable centre within its runRange, never on a tile corner no centre reaches', () => {
+            // the west side's nearest centre to (72,8) is (27,8): 45 px. A tile-corner reading would say 40 (x = 32).
+            const asleep = room([72, 8], 44, centresOf);
+            expect(asleep.map((s) => s.verdict)).toEqual(['cannot', 'clears']);
+            expect(asleep[0]).toMatchObject({ beyond: ['runner@64,0'], across: [], nearest: { 'runner@64,0': 45 } });
+            const awake = room([72, 8], 45, centresOf);
+            expect(awake.map((s) => s.verdict)).toEqual(['across', 'clears']);
+        });
+    });
+});
+
 describe('cross-room button events (deriveButtonEvents) — RULES l38-button-event', () => {
     const MAP = JSON.parse(readFileSync(new URL('./atlases/seedling-map.json', import.meta.url), 'utf8'));
     const presser = { level: 38, x: 32, y: 48, t: 8, tag: 4, flip: true, room: 39 };
@@ -189,8 +271,8 @@ describe('cross-room button events (deriveButtonEvents) — RULES l38-button-eve
         // the obstacle's level is NOT the side's: the collector keys off the flag the game writes
         expect(parseObstacleEventId(e.fields.event_id)).toEqual({ level: 39, tag: 8 });
         expect(out.exitGates).toEqual([
-            { region_id: 'level_38', exit_id: 'out_teleporter_144_0', rule: { rule: 'Has', args: { item_name: NAME } } },
-            { region_id: 'level_39', exit_id: 'out_teleporter_144_624', rule: { rule: 'Has', args: { item_name: NAME } } },
+            { region_id: 'level_38', exit_id: 'out_teleporter_144_0', kind: 'cross-room-press', rule: { rule: 'Has', args: { item_name: NAME } } },
+            { region_id: 'level_39', exit_id: 'out_teleporter_144_624', kind: 'cross-room-press', rule: { rule: 'Has', args: { item_name: NAME } } },
         ]);
     });
 
@@ -247,6 +329,90 @@ describe('cross-room button events (deriveButtonEvents) — RULES l38-button-eve
         const l38 = rows.find((r) => r.presser.level === 38 && r.presser.x === 32 && r.presser.y === 48);
         expect(l38.write).toEqual({ level: 39, tag: 8, value: false });
         expect(l38.targets).toEqual([plug]);
+    });
+});
+
+// ⛓ RULES l20-button-latch — an IN-ROOM latching ButtonRoom through the same derivation: its flag is its OWN tag
+// (`ButtonRoom.as:96`), its gates are INTERNAL crossings (`internalExitGates`), and a target no crossing passes through
+// mints nothing.
+describe('in-room latching button events (inRoomLatchButtonsOf + deriveButtonEvents) — RULES l20-button-latch', () => {
+    const MAP = JSON.parse(readFileSync(new URL('./atlases/seedling-map.json', import.meta.url), 'utf8'));
+    const rows = inRoomLatchButtonsOf(MAP);
+    const l20 = rows.find((r) => r.presser.level === 20);
+    const NAME = 'L20 flag 4: lock@32,80 cleared';
+    const ictx = (over = {}) => ({
+        effect: (t) => (t.type === 'lock' && t.publish ? { effect: 'opens', why: 'latched' } : { effect: null, why: 'not a lock' }),
+        pricedByButton: () => ({ free: true, why: 'only opener' }),
+        place: (p) => ({ region_id: `level_${p.level}`, sub_region: 'r1c12', side: `level_${p.level}__r1c12` }),
+        reach: () => null,
+        gates: (t) => (t.level === 20 ? [{ region_id: 'level_20', from: 'r1c4', to: 'r3c1' }, { region_id: 'level_20', from: 'r3c1', to: 'r1c4' }] : []),
+        ...over,
+    });
+
+    it('the census: every room == -1 ButtonRoom with a tset and a tag; the write is its OWN tag, cleared; targets share its tset', () => {
+        const all = MAP.levels.flatMap((l) => l.entities.filter((e) => e.type === 'buttonroom' && Number(e.attrs.room) === -1
+            && Number(e.attrs.tset) >= 0 && Number(e.attrs.tag) >= 0));
+        expect(rows).toHaveLength(all.length);
+        expect(rows.every((r) => r.presser.room === -1 && r.write.level === r.presser.level && r.write.value === false)).toBe(true);
+        expect(l20.presser).toEqual({ level: 20, x: 192, y: 16, t: 0, tag: 4, flip: false, room: -1 });
+        expect(l20.write).toEqual({ level: 20, tag: 4, value: false });
+        expect(l20.targets).toEqual([{ level: 20, type: 'lock', x: 32, y: 80, tset: 0, tag: 4, inRoom: true, publish: true }]);
+        // the cross-room census is unchanged by it: the two sets are disjoint
+        expect(crossRoomButtonsOf(MAP).some((r) => r.presser.room === -1)).toBe(false);
+    });
+
+    it('one event in the BUTTON\'s flag at the button, its gates on the INTERNAL crossings; no exit gate', () => {
+        const out = deriveButtonEvents([l20], ictx());
+        expect(out.events).toHaveLength(1);
+        expect(out.events[0]).toMatchObject({ region_id: 'level_20', sub_region: 'r1c12', name: NAME, access_rule: null });
+        expect(out.events[0].fields).toMatchObject({
+            event_id: 'flag:L20:4', obstacle: { level: 20, tag: 4, class: 'lock', x: 32, y: 80 },
+            action: { verb: 'press', item: null, presser: { level: 20, class: 'buttonroom', x: 192, y: 16 } },
+            side: 'level_20__r1c12', across: [],
+        });
+        expect(out.exitGates).toEqual([]);
+        const has = { rule: 'Has', args: { item_name: NAME } };
+        expect(out.internalExitGates).toEqual([
+            { region_id: 'level_20', from: 'r1c4', to: 'r3c1', kind: IN_ROOM_PRESS_GATE_KIND, rule: has },
+            { region_id: 'level_20', from: 'r3c1', to: 'r1c4', kind: IN_ROOM_PRESS_GATE_KIND, rule: has },
+        ]);
+    });
+
+    it('⛓ tile-lay-l40-latches: a target no crossing passes through still MINTS its press\'s event, with NO gate; a non-lock target is skipped by its effect', () => {
+        const l40 = rows.filter((r) => r.presser.level === 40);
+        expect(l40.length).toBe(3);
+        const out = deriveButtonEvents(l40, ictx({ effect: () => ({ effect: 'opens', why: 'latched' }) }));
+        expect(out.internalExitGates).toEqual([]);
+        expect(out.exitGates).toEqual([]);
+        expect(out.skipped).toEqual([]);
+        // ONE PRESS, ONE EVENT: in the BUTTON's flag (the N in "flag N" is the button's own tag, not a target's), named after
+        // its FIRST target in map order, and its record lists EVERY target when there are several (rules-4, 2026-11-03)
+        expect(out.events.map((e) => [e.fields.event_id, e.name, e.fields.targets?.length ?? 1])).toEqual([
+            ['flag:L40:1', 'L40 flag 1: wandlock@176,80 cleared', 2],
+            ['flag:L40:7', 'L40 flag 7: wandlock@208,128 cleared', 3],
+            ['flag:L40:12', 'L40 flag 12: wandlock@480,560 cleared', 1],
+        ]);
+        const t0 = out.events.find((e) => e.fields.event_id === 'flag:L40:7');
+        expect(t0.fields.targets.map((t) => `${t.class}@${t.x},${t.y}`)).toEqual(['wandlock@208,128', 'wandlock@208,144', 'wandlock@208,160']);
+        expect(t0.fields.targets.every((t) => t.tag === 7)).toBe(true);
+        expect(out.events.find((e) => e.fields.event_id === 'flag:L40:12').fields.targets).toBeUndefined();
+        const l38 = deriveButtonEvents(rows.filter((r) => r.presser.level === 38), ictx());
+        expect(l38.events).toEqual([]);
+        expect(l38.skipped.every((x) => /solid in neither state \(not a lock\)/.test(x))).toBe(true);
+    });
+
+    it('two DIFFERENT in-room pressers on one flag are refused by name (one ButtonRoom writes one tag)', () => {
+        const t0 = rows.find((r) => r.presser.level === 40 && r.presser.tag === 7);
+        const twin = { ...t0, presser: { ...t0.presser, x: t0.presser.x + 16 } };
+        expect(() => deriveButtonEvents([t0, twin], ictx({ effect: () => ({ effect: 'opens', why: 'latched' }) })))
+            .toThrow(/flag:L40:7 is already this slice's event for another button/);
+    });
+    it('a CROSS-ROOM target no crossing passes through is still skipped by name (its gates() is the one that throws)', () => {
+        const t0 = rows.find((r) => r.presser.level === 40 && r.presser.tag === 7);
+        const cross = { ...t0, targets: t0.targets.map((t) => ({ ...t, inRoom: false })) };
+        const out = deriveButtonEvents([cross], ictx({ effect: () => ({ effect: 'opens', why: 'x' }) }));
+        expect(out.events).toEqual([]);
+        expect(out.skipped.every((x) => /: no crossing passes through it$/.test(x))).toBe(true);
     });
 });
 
@@ -406,7 +572,7 @@ describe('a cross-room press that LIGHTS a pole (deriveButtonEvents ctx.kills / 
             action: { verb: 'press', item: null, presser: { level: 63, class: 'buttonroom', x: 32, y: 64 } }, side: 'level_63__r0c1',
         });
         const rule = { rule: 'Or', children: [{ rule: 'Has', args: { item_name: NAME } }, SPEAR] };
-        expect(out.exitGates).toEqual(GATES.map((g) => ({ ...g, rule })));
+        expect(out.exitGates).toEqual(GATES.map((g) => ({ ...g, kind: 'cross-room-press', rule })));
         // no in-room arm → the event alone
         expect(deriveButtonEvents([button()], bctx({ inRoom: () => null })).exitGates.map((g) => g.rule))
             .toEqual([{ rule: 'Has', args: { item_name: NAME } }, { rule: 'Has', args: { item_name: NAME } }]);
@@ -529,5 +695,75 @@ describe('rope cuts as events (ropesOf / ropePeerEffect / deriveRopeEvents / rop
     it('…but a door in the lane with a neighbour OUTSIDE it is refused by name (the pocket would leak)', () => {
         const g = grid(['#...#', '#...#', '#.R.#', '#...#', '##.##', '#####']);
         expect(() => ropeLaneCharges(g, LANE, C, new Set(['2,1']), 16)).toThrow(/the door \[2,1\] stands in a lane, but its neighbour \[3,1\]/);
+    });
+});
+
+describe('a pole only its own room\'s Spear lights (deriveInRoomPoleEvents / poleThrustStances / inRoomPolesOf) — RULES l63-darktrap', () => {
+    const MAP = JSON.parse(readFileSync(new URL('./atlases/seedling-map.json', import.meta.url), 'utf8'));
+    const levelOf = (n) => MAP.levels.find((l) => l.level === n);
+    const SPEAR = { rule: 'Has', args: { item_name: 'Ghost Spear' } };
+
+    it('inRoomPolesOf: every tagged pole no cross-room press writes — the two Dungeon 6 presses\' poles are left out', () => {
+        const poles = inRoomPolesOf(MAP).map((p) => `L${p.level}@${p.x},${p.y}#${p.tag}`);
+        expect(poles).toEqual(expect.arrayContaining(['L63@48,272#6', 'L63@112,272#7', 'L65@128,168#0', 'L101@144,64#0']));
+        expect(poles).not.toContain('L62@120,200#0');
+        expect(poles).not.toContain('L63@64,88#1');
+    });
+
+    it('poleThrustStances: L63\'s pole@112,272 is reached from the trap\'s NORTH side only (the probe), never from the trap\'s own tile', () => {
+        const L = levelOf(63);
+        const pole = buildLevelWorld(L).pressResponders.find((r) => r.as3 === 'LightPole' && r.x === 112 && r.y === 272);
+        // every tile walkable, so the geometry alone decides
+        const trap = { x: 128, y: 272, w: 16, h: 16, right: 144, bottom: 288 };
+        const st = poleThrustStances(pole.rect, { width: L.width, height: L.height, tile: 16, walkable: () => true,
+            avoid: [trap], spearHitRect, pressRectTouches, rectsOverlap });
+        const tiles = st.map((x) => x.tile.join(','));
+        expect(tiles).toContain('8,16');
+        expect(tiles).not.toContain('8,18');
+        expect(tiles).not.toContain('8,17');
+        // [8,16] thrusts WEST (direction 2), as the probe's north-thrust-leave did
+        expect(st.find((x) => x.tile.join(',') === '8,16').dirs).toContain(2);
+    });
+
+    it('ONE event in the pole\'s flag where the cut places it; Has(event) on a door with no stance, Or(event, arm) on one with', () => {
+        const pole = { level: 63, type: 'lightpole', x: 112, y: 272, tag: 7 };
+        const NAME = 'L63 flag 7: lightpole@112,272 cleared';
+        const cut = () => ({
+            place: { region_id: 'level_63', sub_region: 'r6c9', side: 'level_63__r6c9' }, reach: SPEAR,
+            gates: [{ region_id: 'level_65', exit_id: 'out_teleporter_128_0', arm: false },
+                { region_id: 'level_63', exit_id: 'out_teleporter_128_304', arm: true }],
+        });
+        const ctx = { kills: () => ({ bodies: ['darktrap@128,272'], why: 'lit' }), cut, arm: SPEAR,
+            action: { verb: POLE_LIGHT_ARM.verb, item: POLE_LIGHT_ARM.item } };
+        const out = deriveInRoomPoleEvents([pole], ctx);
+        expect(out.events.map((e) => [e.name, e.region_id, e.sub_region, e.access_rule])).toEqual([[NAME, 'level_63', 'r6c9', SPEAR]]);
+        expect(out.events[0].fields).toEqual({ event_id: 'flag:L63:7', event_kind: OBSTACLE_EVENT_KIND,
+            obstacle: { level: 63, tag: 7, class: 'lightpole', x: 112, y: 272 },
+            action: { verb: 'lit by a Spear thrust', item: 'hasSpear' }, side: 'level_63__r6c9', across: [] });
+        const has = { rule: 'Has', args: { item_name: NAME } };
+        expect(out.exitGates).toEqual([
+            { region_id: 'level_63', exit_id: 'out_teleporter_128_304', kind: 'in-room-pole', rule: { rule: 'Or', children: [has, SPEAR] } },
+            { region_id: 'level_65', exit_id: 'out_teleporter_128_0', kind: 'in-room-pole', rule: has },
+        ]);
+        expect(IN_ROOM_POLE_GATE_KIND).toBe('in-room-pole');
+        // a pole that kills nothing is skipped by name; a flag already minted is refused
+        expect(deriveInRoomPoleEvents([pole], { ...ctx, kills: () => null }).skipped[0]).toMatch(/kills no body/);
+        expect(() => deriveInRoomPoleEvents([pole], { ...ctx, existing: [{ fields: { event_id: 'flag:L63:7' } }] }))
+            .toThrow(/already another event/);
+    });
+
+    it('deriveButtonEvents: a gate marked arm: false costs the event alone (the cross-room presses\' doors keep the Or)', () => {
+        const presser = { level: 63, x: 32, y: 64, t: 0, tag: 0, flip: true, room: 62 };
+        const target = { level: 62, type: 'lightpole', x: 120, y: 200, tset: -1, tag: 0 };
+        const out = deriveButtonEvents([{ presser, write: { level: 62, tag: 0, value: false }, targets: [target] }], {
+            effect: () => ({ effect: null, why: 'light' }), kills: () => ({ bodies: ['darktrap@112,208'], why: 'lit' }),
+            inRoom: () => SPEAR, pricedByButton: () => ({ free: true, why: '' }),
+            place: () => ({ region_id: 'level_63', sub_region: 'r0c1', side: 'level_63__r0c1' }), reach: () => null,
+            gates: () => [{ region_id: 'a', exit_id: 'out_x', arm: false }, { region_id: 'b', exit_id: 'out_y', arm: true }],
+        });
+        const has = { rule: 'Has', args: { item_name: 'L62 flag 0: lightpole@120,200 cleared' } };
+        expect(out.exitGates).toEqual([{ region_id: 'a', exit_id: 'out_x', kind: BUTTON_GATE_KIND, rule: has },
+            { region_id: 'b', exit_id: 'out_y', kind: BUTTON_GATE_KIND, rule: { rule: 'Or', children: [has, SPEAR] } }]);
+        expect(BUTTON_GATE_KIND).toBe('cross-room-press');
     });
 });

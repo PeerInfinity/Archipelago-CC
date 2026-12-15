@@ -44,7 +44,8 @@ export class WorldWarehouse {
  * player should stay out of the way.
  *
  * Skips (with a warning) sidecar entries whose substrate isn't in the
- * registry or whose registry entry is missing `deserializeWorld`.
+ * registry (recorded on `warehouse.refused` by name) or whose registry
+ * entry is missing `deserializeWorld`.
  * That's a defensive log rather than an error so a partial warehouse
  * can still drive the regions whose substrates are wired up. A payload
  * whose substrate REFUSES it (its `deserializeWorld` throws) is skipped
@@ -84,7 +85,12 @@ export function buildWarehouse(rulesJson, playerId, registry, opts = {}) {
         }
         const adapter = registry.get(entry.substrate);
         if (!adapter) {
+            // ⛓ Cloudberry P4b — a world saved before a substrate was deleted
+            //   (runner) names one this app does not have: the region is REFUSED
+            //   BY NAME (kept on `warehouse.refused`), the tracker keeps the rest.
             logger.warn?.(`procgenPlayer: unknown substrate '${entry.substrate}' for region ${regionId}; skipping`);
+            warehouse.refused.set(regionId, `region ${regionId} names substrate '${entry.substrate}', `
+                + 'which is not registered in this app (deleted, or its module is not loaded)');
             continue;
         }
         if (typeof adapter.deserializeWorld !== 'function') {
@@ -186,4 +192,30 @@ export function findStartRegion(rulesJson, playerId, warehouse) {
         }
     }
     return null;
+}
+
+/**
+ * ⛓ procgenPlayer's `arrivedFrom` for a `user:regionMove` (factored out so a test builds it exactly as play does):
+ * `exit_id` = the source exit's `targetExitId` when it carries one, else the source exit's own name; `source_region`;
+ * `source_exit` (the source exit's name); `source_regions` (the source's shared world's regions, when shared); and
+ * `arrival_tile` = the source exit's `arrivalTile` (the game's landing), when it carries one. `null` when the move
+ * names no exit.
+ *
+ * @param {Map<string, {world?: object}>|null} warehouse region → entry
+ * @param {{sourceRegion?: string, exitName?: string}} data the move event
+ */
+export function arrivedFromFor(warehouse, data) {
+    let arrivedExitId = data?.exitName ?? null;
+    if (!arrivedExitId) return null;
+    const sourceWorld = data?.sourceRegion ? warehouse?.get?.(data.sourceRegion)?.world : null;
+    const srcExit = sourceWorld?.exits?.has?.(data.exitName) ? sourceWorld.exits.get(data.exitName) : null;
+    if (srcExit?.targetExitId) arrivedExitId = srcExit.targetExitId;
+    const a = srcExit?.arrivalTile;
+    return {
+        exit_id: arrivedExitId,
+        ...(data?.sourceRegion ? { source_region: data.sourceRegion } : {}),
+        ...(srcExit ? { source_exit: data.exitName } : {}),
+        ...(sourceWorld?.sharedWorld?.regions ? { source_regions: [...sourceWorld.sharedWorld.regions] } : {}),
+        ...(a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { arrival_tile: { x: a.x, y: a.y } } : {}),
+    };
 }

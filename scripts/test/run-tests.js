@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { listBatchNames } from '../../frontend/modules/tests/testBatches.js';
 import { resolveTestPort } from './testServer.js';
 import { runNeedsWebgpu } from './testWebgpu.js';
+import { CLOUDBERRY_ZIP_ENV, CLOUDBERRY_ZIP_FLAG, refusalIfNoZip } from './cloudberryTestZip.js';
 import {
   WAIT_FOR_BOX_FLAG, endTreeState, resultsFiles, runLockName, stampResults, takeRunBox,
   trackChild, waitSecFrom
@@ -35,6 +36,7 @@ const { values } = parseArgs({
     bundled: { type: 'boolean' },
     webgpu: { type: 'boolean' },
     'no-build': { type: 'boolean' },
+    'cloudberry-zip': { type: 'string' },
     headed: { type: 'boolean' },
     debug: { type: 'boolean' },
     ui: { type: 'boolean' }
@@ -69,7 +71,9 @@ const config = {
   // instead of the ES modules. It is rebuilt first, from this tree, unless
   // --no-build: a stale bundle would measure somebody else's code.
   bundled: !!(values.bundled || process.env.npm_config_bundled),
-  noBuild: !!(values['no-build'] || process.env.npm_config_no_build)
+  noBuild: !!(values['no-build'] || process.env.npm_config_no_build),
+  // YOUR Cloudberry build ZIP, for the rows that play it (scripts/test/cloudberryTestZip.js).
+  cloudberryZip: values['cloudberry-zip'] || process.env.npm_config_cloudberry_zip || process.env[CLOUDBERRY_ZIP_ENV] || ''
 };
 
 if (config.port) {
@@ -86,18 +90,30 @@ if (config.port) {
 // knowledge and a JS row keeps --disable-gpu. A row whose batch cannot be
 // resolved is refused here, before the lock, like a bad --batch.
 let webgpu;
+let testBatches = [];
 try {
   const decision = runNeedsWebgpu({
     explicit: !!(values.webgpu || process.env.npm_config_webgpu),
     batch: config.batch, testIds: config.testIds, mode: config.mode
   });
   webgpu = decision.webgpu;
+  testBatches = decision.batches;
   if (decision.batches.length > 0) {
     console.log(`--test: ${decision.batches.map((b) => `${b.id} → batch ${b.batch}${b.webgpu ? ' (WebGPU)' : ''}`).join('; ')}`);
   }
 } catch (err) {
   console.error(err.message);
   process.exit(2);
+}
+
+// The Cloudberry rows play the user's own build (⚖ Robert 2026-12-01): a run that needs one and has
+// none is REFUSED here, by name, before the lock — never a green run with no build.
+{
+  const refusal = refusalIfNoZip({ batch: config.batch, testBatches, zip: config.cloudberryZip });
+  if (refusal) {
+    console.error(refusal);
+    process.exit(1);
+  }
 }
 
 // Build environment variables
@@ -117,7 +133,8 @@ const env = {
   // declares `webgpu: true` (its rows boot the Seedling wasm game), or a
   // `--test=` row whose batch does.
   TEST_WEBGPU: webgpu ? '1' : '0',
-  ...(config.port ? { TEST_PORT: config.port } : {})
+  ...(config.port ? { TEST_PORT: config.port } : {}),
+  ...(config.cloudberryZip ? { TEST_CLOUDBERRY_ZIP: path.resolve(config.cloudberryZip) } : {})
 };
 
 // Validate the batch name HERE rather than letting the in-app filter throw.
@@ -200,6 +217,7 @@ const additionalArgs = process.argv.slice(2).filter(arg =>
   arg !== '--bundled' &&
   arg !== '--webgpu' &&
   arg !== '--no-build' &&
+  !arg.startsWith(CLOUDBERRY_ZIP_FLAG) &&
   !arg.startsWith(WAIT_FOR_BOX_FLAG) &&
   arg !== '--headed' &&
   arg !== '--debug' &&

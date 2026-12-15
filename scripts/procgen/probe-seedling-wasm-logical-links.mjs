@@ -5,7 +5,7 @@
  * p4f, headless logic-only, under the box lock; every session on a FRESH page.
  *
  *   H  A HUMAN WALK (no bot): keys pressed on the game canvas, the region glue reading the position. From a
- *      tile of `level_0__r8c0` the player walks west through the pond into `level_0__r14c0` and back (the
+ *      tile of `level_0__r7c6` the player walks west through the pond into `level_0__r14c0` and back (the
  *      tiles DERIVED from the committed partition: a row where the two sub-regions face each other across
  *      tiles of neither). First WITHOUT the link's item (`Progressive Swim`): no move, however far the
  *      player gets. Then WITH it: exactly ONE logical `user:regionMove` each way, `logical: true`, no
@@ -14,7 +14,7 @@
  *      false` since `9a35ad8989`: the proxy's source reads `explicit`, no in-page override): the sphere queue's
  *      first goal (the Sword, level 10) in 9 hops through DOORS ONLY — since the rules' logical-links recompile
  *      (`ce1cba867a`) L0's stairs bind to r8c0 and the model-sealed `level_0__r8c0 -> level_0__r1c6` link is
- *      gone, so the route opens with `level_0__r8c0 -> level_2` and nothing is credited at r1c6. The Sword
+ *      gone, so the route opens with `level_0__r7c6 -> level_2` and nothing is credited at r1c6. The Sword
  *      CHECKED, and the walk continues to the next named refusal (`ROW B reach`), within `--budget-s`. ⚠ On a base without fidelity F4 (the sandtraps' arrow death) the solver declines
  *      L8 → L9 by name before the Sword; the check accepts exactly that decline there.
  *      ⛓ ANYTIME (solver-walk anytime): every solver leg is named by the PASS that made its plan (`dashless` / `full`), and
@@ -29,11 +29,15 @@
  *      pass tripped is listed by the site that tripped first and the bound that tripped (`ROW B passes` →
  *      `deadlines`), and checked to play on plan (0 divergences); 0 backstops.
  *      A Restart B takes in its budget is checked as R's is (since rope events it takes none: R is the subject).
- *   R  THE FORCED RESTART (§5.125) — the restart-hold check's GUARANTEED subject: the new game, a warm-up leg to
+ *   R  THE FORCED RESTART (§5.125) — the restart check's GUARANTEED subject: the new game, a warm-up leg to
  *      level_2 (the wasm engine is built by the first walk), then an AP move into a
  *      Restart-only pocket (`--pocket=`, default `level_17`, probe-seedling-restart-route.mjs's), the bot plays from
  *      there, its route BEGINS with RESTART, and it walks on from the start. The Restart is TAKEN (else a hard FAIL),
- *      and its start-hop arrival is HELD: ≥ 1 expected arrival, each ends `held`, 0 `no-held-arrival` fallbacks.
+ *      and, Bot-driven, it arms NO arrival hold (§5.169 F1: 0 expected arrivals, no `expect` rows, 0 `no-held-arrival`
+ *      fallbacks, no fallback on the start hop).
+ *
+ * A final Restart that B's budget cut off before any later move is exempt from B's walk-on jump count, and named
+ * (`budgetCutRestart`, `judgeWalksOn`; ⚖ Robert 2026-12-03); every other Restart is still checked.
  *
  * B also prints ONE `B ENDED: <refusal at <goal> | finished | budget exhausted> (…)` line: why its walk stopped (§5.128).
  *
@@ -89,6 +93,25 @@ export function facingTiles(partitionRegion, from, to, walkable = () => true) {
         }
     }
     return null;
+}
+
+/**
+ * B's "walks on from the start" check, PURE (the mutants' subject). A jump = a move out of `start` that does not follow
+ * a move into it (the Restart's warp is no glue move). At least one jump per Restart taken — but the LAST Restart is
+ * BUDGET-CUT, and exempt, when B ended on the budget (not finished, not refused), the glue's `lastRestart` is that taken
+ * Restart, and NO glue move came at or after its `at` (every move timed: `moveAts[k]` for `moves[k]`), so the walk had
+ * no chance to go on. A Restart with any later move is never exempt. → `{pass, jumps, movesAfterLastRestart,
+ * budgetCutRestart: {from, atMs} | null}` (`from`: the region the last move reached; `atMs`: `lastRestart.at - t0`).
+ */
+export function judgeWalksOn({ start, moves, moveAts, restartsTaken, lastRestart, endedOnBudget, t0 = 0 }) {
+    const hops = moves.map((m) => m.replace(/^~/, '').split(' -> '));
+    const jumps = hops.filter(([from], k) => from === start && k > 0 && hops[k - 1][1] !== start).length;
+    const timed = Array.isArray(moveAts) && moveAts.length === moves.length && moveAts.every(Number.isFinite);
+    const at = lastRestart?.taken === true && Number.isFinite(lastRestart.at) ? lastRestart.at : null;
+    const movesAfterLastRestart = timed && at !== null ? moveAts.filter((t) => t >= at).length : null;
+    const budgetCut = restartsTaken >= 1 && endedOnBudget === true && movesAfterLastRestart === 0;
+    const budgetCutRestart = budgetCut ? { from: hops.at(-1)?.[1] ?? null, atMs: at - t0 } : null;
+    return { pass: restartsTaken >= 1 && jumps >= restartsTaken - (budgetCut ? 1 : 0), jumps, movesAfterLastRestart, budgetCutRestart };
 }
 
 /** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
@@ -185,14 +208,14 @@ async function main() {
             const MAP_DOC = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
             const { walkableCellsFrom } = await import('../../frontend/modules/seedlingDemo/levelSetExits.js');
             const L0 = MAP_DOC.levels.find((l) => l.level === 0);
-            // Flooded from the first tile of r8c0 (the start's sub-region).
-            const d = entry.sub_regions.indexOf('r8c0');
+            // Flooded from the first tile of r7c6 (the start's sub-region).
+            const d = entry.sub_regions.indexOf('r7c6');
             const ch = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[d];
             const fy = entry.rows.findIndex((r) => r.includes(ch));
             const flood = walkableCellsFrom(L0, { tx: entry.rows[fy].indexOf(ch) + entry.origin[0], ty: fy + entry.origin[1] });
-            const cross = facingTiles(entry, 'r8c0', 'r14c0', (x, y) => flood.has(`${x},${y}`));
+            const cross = facingTiles(entry, 'r7c6', 'r14c0', (x, y) => flood.has(`${x},${y}`));
             out('H crossing', cross);
-            check('H: the partition has a row where r8c0 and r14c0 face each other', !!cross, JSON.stringify(cross));
+            check('H: the partition has a row where r7c6 and r14c0 face each other', !!cross, JSON.stringify(cross));
             if (!cross) return;
             const g0 = await rp.waitFor('the binding holds the start sub-region and the sub-region map', async () => {
                 const g = await glue();
@@ -260,7 +283,7 @@ async function main() {
             // 1. WITHOUT the item.
             const stood = await standOn(cross.fromTile);
             out('H stand', stood);
-            check('H: the player stands on the crossing\'s r8c0 tile', JSON.stringify(stood.tile) === JSON.stringify(cross.fromTile),
+            check('H: the player stands on the crossing\'s r7c6 tile', JSON.stringify(stood.tile) === JSON.stringify(cross.fromTile),
                 JSON.stringify(stood));
             await rp.focusGame();
             const before = await movesNow();
@@ -281,7 +304,7 @@ async function main() {
             await rp.waitFor('the game can swim', async () => ((await rp.readGameState()).canSwim === true ? true : null), 20000);
             out('H stand again', await standOn(cross.fromTile));
             const g1 = await glue();
-            check('H: back on r8c0 after the jump, the AP region unmoved', g1.region === START, JSON.stringify(g1));
+            check('H: back on r7c6 after the jump, the AP region unmoved', g1.region === START, JSON.stringify(g1));
             await rp.focusGame();
             const base = (await movesNow()).length;
             const teleports0 = g1.stats.teleports;
@@ -447,28 +470,36 @@ async function main() {
         }
 
         /**
-         * ⛓ RESTART HOLD — every Restart's start-hop arrival is HELD: no `no-held-arrival` fallback, at least one
-         * expected arrival, and each expected arrival ends in a `held` row (measured before the fix: 3/10 runs fell back
-         * at the L19 Restart, whose route opens on a logical link, so its goal came in the landing's own turn and the
-         * watch was re-based over the landing). ⛔ An empty set is a FAIL here (expectedArrivals ≥ 1, held ≥ 1).
+         * ⛓ RESTART, NO HOLD (§5.169 F1) — a Bot-driven Restart arms NO arrival hold: the Playback Bot stops the old
+         * substrate's walk itself on its move to `Menu`, so the glue's Restart counts 0 stopped walks and expects no
+         * arrival (`expectedArrivals === 0`, no `expect` rows; ⚖ the hold there is unwanted). It still has 0
+         * `no-held-arrival` fallbacks, and the start hop it pushes plays without ANY fallback (a fallback on a leg out of
+         * START is the cost a missing hold would show). That the walk then goes on from the start is the caller's
+         * `walksOn` check, named in this row. Other fallbacks (e.g. a continuation's own `continuation-declined`, on a
+         * leg that is not the start hop) are listed in the detail, not judged here: the divergence and end checks own them.
+         * ⛔ The subject is never empty: the caller runs this only when a Restart was TAKEN (R: hard FAIL if not).
          */
-        function restartHeld(tag, eng) {
+        function restartUnheld(tag, eng, walksOn) {
             const rows = eng.arrivalWatch ?? [];
             const expect = rows.filter((r) => r.at === 'expect').length;
-            const held = rows.filter((r) => r.at === 'held').length;
-            check(`${tag}: every Restart's start-hop arrival is HELD (0 \`no-held-arrival\` fallbacks; ≥ 1 expected arrival, each ends \`held\`)`,
-                !(eng.forcedBy?.['no-held-arrival'] > 0) && (eng.expectedArrivals ?? 0) >= 1 && expect >= 1 && expect === held,
-                JSON.stringify({ forcedBy: eng.forcedBy, expectedArrivals: eng.expectedArrivals, expect, held, rows: rows.map((r) => r.at) }));
+            const fallbacks = (eng.history ?? []).filter((h) => h.outcome === 'fallback')
+                .map((h) => ({ goal: h.goal, level: h.level, reason: (h.reason ?? '').slice(0, 80) }));
+            const startHop = fallbacks.filter((f) => f.goal?.startsWith(`${START} -> `));
+            check(`${tag}: every Bot-driven Restart arms NO arrival hold (0 expected arrivals, no \`expect\` rows, 0 \`no-held-arrival\` fallbacks) and its start hop plays with no fallback — the walk on from the start: "${walksOn}"`,
+                !(eng.forcedBy?.['no-held-arrival'] > 0) && (eng.expectedArrivals ?? 0) === 0 && expect === 0 && startHop.length === 0,
+                JSON.stringify({ expectedArrivals: eng.expectedArrivals, expect, rows: rows.map((r) => r.at), forcedBy: eng.forcedBy,
+                    startHopFallbacks: startHop, otherFallbacks: fallbacks.filter((f) => !startHop.includes(f)) }));
         }
 
         /**
-         * R — THE FORCED RESTART (§5.125): the restart-hold check's GUARANTEED subject. The new game at the start; the bot
+         * R — THE FORCED RESTART (§5.125): the restart check's GUARANTEED subject. The new game at the start; the bot
          * plays the first leg (B's own first move, `START -> level_2`) so the wasm engine EXISTS (it loads on the first walk:
          * measured, a Restart before it is expected by nobody — `watching: 0`), then stops; an AP move into a Restart-only
          * pocket (`--pocket=`, default `level_17`: probe-seedling-restart-route.mjs's pocket, whose planner route BEGINS with
          * RESTART on a fresh game's inventory), then the bot plays the derived sphere queue from there: it
-         * takes the Menu panel's Restart (nothing playing, so in that turn), the glue stops the engines and EXPECTS the
-         * start hop's arrival, and the bot walks on from the start. Deterministic: a fresh page, a fixed pocket, a fresh
+         * takes the Menu panel's Restart (nothing playing, so in that turn), the glue stops the engines and arms NO
+         * arrival hold (§5.169 F1: the Bot has already stopped its walk, so 0 stopped walks, `watching: 0`), and the bot
+         * walks on from the start. Deterministic: a fresh page, a fixed pocket, a fresh
          * game's inventory; no wall-clock trigger. A Restart that is not taken is a hard FAIL, never a skip.
          */
         async function runRestart() {
@@ -528,13 +559,13 @@ async function main() {
                 held: eng.held, divergences: eng.divergences, history: eng.history, lastRefusal: eng.lastRefusal });
             out('R walk', { seconds: Math.round((Date.now() - t0) / 1000), status: end.status, region: end.region, restartDeferrals: end.restartDeferrals,
                 glue: g, moves });
-            // ⛔ The SUBJECT: a Restart not taken is a hard FAIL (the check below would otherwise read an empty set).
+            // ⛔ The SUBJECT: a Restart not taken is a hard FAIL (the restart check would otherwise judge no Restart at all).
             check(`R: the bot TOOK the Restart out of ${POCKET} (the glue's Restart was taken and the start hop pushed)`,
                 g.lastRestart?.taken === true && (g.restarts ?? 0) >= 1, JSON.stringify(g));
-            check('R: the bot walks on from the start after the Restart (a region past the start, no error)',
-                !!walked && !walked.status.startsWith('error'), JSON.stringify(walked ?? end));
-            restartHeld('R', eng);
-            check('R: 0 divergences (the leg solved from the held start hop stayed on plan)', eng.divergences === 0,
+            const walksOn = 'R: the bot walks on from the start after the Restart (a region past the start, no error)';
+            check(walksOn, !!walked && !walked.status.startsWith('error'), JSON.stringify(walked ?? end));
+            restartUnheld('R', eng, walksOn);
+            check('R: 0 divergences (the leg solved from the start hop stayed on plan)', eng.divergences === 0,
                 JSON.stringify({ divergences: eng.divergences }));
         }
 
@@ -563,11 +594,22 @@ async function main() {
                 const m = await import('./modules/seedlingDemo/jsRuntimeSolver.js');
                 return { budgetWork: m.SOLVER_BUDGET_WORK, upgradeWindowWork: m.SOLVER_UPGRADE_WINDOW_WORK };
             });
+            // Every glue move TIMED on the page clock (`lastRestart.at`'s), in glueMoves' order: the budget-cut Restart rule.
+            await page.evaluate(async () => {
+                const d = (await import('./modules/flashPanel/index.js')).getDispatcher();
+                window.__bMoveAts = [];
+                window.__bT0 = Date.now();
+                const publish = d.publish.bind(d);
+                d.publish = (event, data, opts) => {
+                    if (event === 'user:regionMove' && data?.source === 'seedlingRegionGlue') window.__bMoveAts.push(Date.now());
+                    return publish(event, data, opts);
+                };
+            });
             const booted = await startBot();
             out('B boot', booted);
             check(`B: the bot is mounted in ${START}, its first goal in level 10`, booted.ok && booted.region === START
                 && /^level_10(__|$)/.test(booted.head?.region ?? ''), JSON.stringify(booted));
-            check('B: the Sword\'s route is 9 hops, opening with r8c0\'s OWN stairs (`level_0__r8c0 -> level_2`), never through r1c6',
+            check('B: the Sword\'s route is 9 hops, opening with r7c6\'s OWN stairs (`level_0__r7c6 -> level_2`), never through r1c6',
                 booted.route?.length === 9 && booted.route?.nextExit === `${START} -> level_2`
                     && !(booted.route?.steps ?? []).some((r) => r.startsWith('level_0__r1c6')), JSON.stringify(booted.route));
             await clickPanelTab(page, FLASH_PANEL).catch(() => null);
@@ -662,17 +704,30 @@ async function main() {
             out('B restart deferrals', { deferrals });
             check('B: every Restart that met a playing leg waited for its end (none cut)', deferrals.every((d) => d.ended),
                 JSON.stringify(deferrals));
-            // ⛓ RESTART HOLD — every Restart's start-hop arrival is HELD: no `no-held-arrival` fallback, and each expected
-            // arrival ends in a `held` row (measured before the fix: 3/10 runs fell back at the L19 Restart, whose route opens
-            // on a logical link, so its goal came in the landing's own turn and the watch was re-based over the landing).
-            const watchRows = eng.arrivalWatch ?? [];
-            // ⛓ RESTART SUBJECT (§5.125) — B's own walk no longer Restarts in its budget since rope events (L16's rope
-            // opens L17 → L16, so L19 → L36 needs no Restart). When it does, its Restart is checked here; the GUARANTEED
-            // subject is session R (a forced Restart out of a pocket), never an empty set read as green.
-            if ((eng.expectedArrivals ?? 0) === 0 && watchRows.length === 0 && deferrals.length === 0
+            // ⛓ RESTART, NO HOLD (§5.169 F1) — B's Restarts are Bot-driven, so each arms no arrival hold (`restartUnheld`).
+            // ⛓ RESTART SUBJECT (§5.125) — the glue's own count of Restarts TAKEN; when B took none in its budget the
+            // GUARANTEED subject is session R (a forced Restart out of a pocket), never an empty set read as green.
+            const restartsTaken = g.stats?.restarts ?? 0;
+            if (restartsTaken === 0 && deferrals.length === 0 && (eng.expectedArrivals ?? 0) === 0
                 && !(eng.forcedBy?.['no-held-arrival'] > 0)) {
-                console.log(`INFO: B took no Restart in its budget — the restart-hold check's subject is session R${SESSIONS.includes('R') ? '' : ' (NOT selected: --only lacks R, so the check does not run)'}`);
-            } else restartHeld('B', eng);
+                console.log(`INFO: B took no Restart in its budget — the restart check's subject is session R${SESSIONS.includes('R') ? '' : ' (NOT selected: --only lacks R, so the check does not run)'}`);
+            } else {
+                // The walk goes on from the start after each Restart: a move out of START that does not follow a move into
+                // it (the Restart's jump) — at least one per Restart taken, but a final Restart the budget cut off before
+                // any later move (`judgeWalksOn`; ⚖ Robert 2026-12-03), printed in the detail as `budgetCutRestart`.
+                const timing = await page.evaluate(async () => {
+                    const gl = (await import('./modules/flashPanel/index.js')).getSeedlingRegionGlue();
+                    return { moveAts: window.__bMoveAts ?? null, t0: window.__bT0 ?? 0,
+                        lastRestart: gl?.lastRestart ? { taken: gl.lastRestart.taken, at: gl.lastRestart.at } : null };
+                });
+                const endedOnBudget = !endStatus.startsWith('error') && !endStatus.startsWith('finished');
+                const j = judgeWalksOn({ start: START, moves, moveAts: timing.moveAts, restartsTaken, lastRestart: timing.lastRestart,
+                    endedOnBudget, t0: timing.t0 });
+                const walksOn = 'B: the walk goes on from the start after every Restart (one jump out of START per Restart taken)';
+                check(walksOn, j.pass, JSON.stringify({ restartsTaken, jumps: j.jumps, movesAfterLastRestart: j.movesAfterLastRestart,
+                    budgetCutRestart: j.budgetCutRestart, deferrals }));
+                restartUnheld('B', eng, walksOn);
+            }
             // ⛓ CROSS-LEVEL END — a location leg whose plan ends in another level (L32 Bob Boss → L30) is HELD at its
             // landing (no `held-end` / `unheld-end` fallback, no `cross-level-end` re-arrival), and its own check SETTLES.
             const cross = eng.crossLevelEnds ?? [];

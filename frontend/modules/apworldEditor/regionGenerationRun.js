@@ -26,6 +26,10 @@
  */
 
 import { SUBSTRATE_LIBRARIES } from '../procgenCore/substrateLibraries.js';
+import {
+    CONTENT_SET_KEY, RECORDED_CONTENT_KEY, RECORDED_EXISTS_KEY, assertPackListParam, attachContentSet, browserPackIo,
+    documentContentOf, existsForRebuild,
+} from '../procgenPipeline/worldContent.js';
 
 /** ⛓ The setting's key under the module's block, and its full settings path. */
 export const REGION_GENERATION_TIMEOUT_KEY = 'regionGenerationTimeoutSeconds';
@@ -102,6 +106,18 @@ export function initialiseTimeoutSentence(seconds, substrate, player, progress =
         + 'The worker was stopped; nothing was recorded.';
 }
 
+/**
+ * ⛓ P5d — an initialise FINISHED ON THE PAGE stopped no worker (the page cannot
+ * stop a generation it started): its own timeout sentence.
+ */
+export function initialisePageTimeoutSentence(seconds, substrate, player, progress = null) {
+    const got = progress && Number.isInteger(progress.index)
+        ? ` after building ${progress.index} / ${progress.total} regions` : '';
+    return `apworld: initialising player ${player}'s slot as \`${substrate}\` on this page ${REGION_GENERATION_GAVE_UP} `
+        + `${seconds} s${got} — \`${INITIALISE_TIMEOUT_KEY}\` = ${seconds} (${REGION_GENERATION_TIMEOUT_WHERE}). `
+        + 'Nothing was recorded; the generation already started keeps running and is cached.';
+}
+
 /** ⛓ The job kind the worker dispatches an initialise on. */
 export const INITIALISE_JOB = 'initialise';
 
@@ -171,14 +187,16 @@ export function resolveRegenerateWorkerUrl() {
  * libraries do not register — `{ok: false, unavailable: true, threw, …}`.
  *
  * @param {object} args `{doc, player, region, substrate, seed, regionParams,
- *   hazardOpts, size, freeItems}`
+ *   size, freeItems}`
  * ⛓ R7 — `regenerate(args, {progress})`: a job may post `{type: 'progress', event}`
  * messages (an initialise posts one per region) before its result.
  *
  * @param {{post: Function, loadLibraries: Function, regenerate: Function,
  *   now?: Function}} io
  */
-export async function runRegenerateJob(args, { post, loadLibraries, regenerate, now = () => performance.now() }) {
+export async function runRegenerateJob(args, {
+    post, loadLibraries, regenerate, now = () => performance.now(), attachContent = attachJobContent,
+}) {
     const t0 = now();
     const { registered, failed } = await loadLibraries();
     post({ type: 'ready', registered, failed, loadMs: now() - t0 });
@@ -197,7 +215,9 @@ export async function runRegenerateJob(args, { post, loadLibraries, regenerate, 
         // ⛓ R5c — a zone job may FETCH (the atlas intake) before it extracts, so it
         //   answers a promise; a realiser job answers synchronously, and awaiting a
         //   value is that value.
-        res = await regenerate(args, { progress: (event) => post({ type: 'progress', event }) });
+        // ⛓ CONTENT SETS C4 — the job's own content set, loaded HERE (the posted args carry none).
+        const job = await attachContent(args);
+        res = await regenerate(job, { progress: (event) => post({ type: 'progress', event }) });
     } catch (e) {
         // ⛓ `regenerateRegionEntry` answers a realiser throw itself; a throw that
         //   escapes it is a defect of the op's own code, reported as the realiser's.
@@ -316,4 +336,230 @@ export function runRegenerateInWorker(args, {
         /** ⛓ Whether this run `terminate()`d its worker. */
         terminated: () => terminated,
     };
+}
+
+/* ── P5c: a generation the worker cannot wait on, finished on the PAGE ─── */
+
+/**
+ * ⛓⛓ **A REALISER WHOSE GENERATION RUNS OUTSIDE JS** (cloudberry's game page)
+ * yields the promise of that work and, drained synchronously, refuses: it could not
+ * wait. The worker has no such generator (it lives on the page), so it answers the
+ * refusal with `pendingGeneration: true`; the page then runs the same job itself
+ * (`runRegenerateOnPage`), awaiting what the realiser yielded. Derived from what the
+ * realiser DID, not declared: a substrate that never yields `await` is never flagged.
+ *
+ * @param {Function} run a synchronous job answering `{ok, …}`
+ * @param {Function} collect `procgenPipelineEngine.collectPendingGenerations`
+ * @returns {object} the job's answer, with `pendingGeneration: true` on a refusal that left work pending
+ */
+export function flagPendingGeneration(run, collect) {
+    const { value, pending } = collect(run);
+    return value && !value.ok && pending.length > 0 ? { ...value, pendingGeneration: true } : value;
+}
+
+/**
+ * ⛓⛓ **THE WORKER'S DISPATCH** (`regionRegenerateWorker.js`; here so it is pinned
+ * without a Worker): an initialise (R7) and a region regenerate are each flagged
+ * when they left work pending (P5c; P5d for the initialise), so the page finishes
+ * them; a ZONE source (R5b) is answered as it stands (its realise is the zone fetch).
+ *
+ * @param {object} args the job
+ * @param {{progress?: Function, initialiseSlot: Function, zoneJobAnswer: Function,
+ *   regenerateRegionEntry: Function, collect: Function, fetchJson: Function}} libs
+ */
+export function workerJobAnswer(args, { progress, initialiseSlot, zoneJobAnswer, regenerateRegionEntry, collect, fetchJson }) {
+    if (args?.job === INITIALISE_JOB) {
+        return flagPendingGeneration(() => initialiseSlot({ ...args, onProgress: progress }), collect);
+    }
+    return args?.source?.kind === 'zone'
+        ? zoneJobAnswer(args, { fetchJson })
+        : flagPendingGeneration(() => regenerateRegionEntry(args), collect);
+}
+
+/** ⛓ The refusal when the retries the bound allows still find work pending. EXPORTED for the rows. */
+export const REGION_GENERATION_STILL_PENDING = 'the generation finished, but the realiser asked again still found '
+    + 'work pending';
+
+/** ⛓ P5d — the refusal when a retry yields work it ALREADY awaited (it settled, yet the realiser is still waiting on it). */
+export const REGION_GENERATION_NO_PROGRESS = 'the realiser asked again yielded the same work it had already '
+    + 'awaited (no progress)';
+
+/**
+ * ⛓⛓⛓ **AWAIT THE YIELDED WORK, THEN ASK AGAIN — WITHIN A NAMED BOUND.** Runs
+ * `run` under `collect`; a success, or a refusal with nothing pending, is the
+ * answer as it stands (a synchronous substrate: one call, its own answer). A
+ * refusal with work pending awaits EXACTLY that work (the promises the realiser
+ * yielded — no timer, no poll) and runs `run` again.
+ *
+ * **The bound** is `maxRetries` (P5c: 1 — one region's regenerate yields one
+ * generation). P5d: a whole-slot Initialise stops at the FIRST region still
+ * generating, so each ask finishes one more region; its bound is the slot's
+ * region count (`initialisePageRetryBound`). A retry still pending once the
+ * bound is spent is refused as `REGION_GENERATION_STILL_PENDING`; a retry that
+ * yields a promise it ALREADY awaited is refused at once as
+ * `REGION_GENERATION_NO_PROGRESS` (that work settled and the realiser did not
+ * advance — never re-awaited). A generation that FAILED is the retry's own named
+ * refusal (the substrate reports it; cloudberry: `CloudberryLevelRefused`, or the
+ * generator's failure).
+ *
+ * @param {Function} run a synchronous job answering `{ok, threw?|why?, …}`
+ * @param {{collect: Function, onPending?: Function, maxRetries?: number}} io
+ *   `onPending(promises)` is told each time it waits
+ * @returns {Promise<object>} the job's answer, `retried: true` and `retries: n` when it waited
+ */
+export async function regenerateAwaitingGeneration(run, { collect, onPending = () => {}, maxRetries = 1 }) {
+    let res = collect(run);
+    if (res.value?.ok || res.pending.length === 0) return res.value;
+    const awaited = new Set();
+    let retries = 0;
+    const refuse = (head) => {
+        const last = res.value?.threw ?? res.value?.why ?? 'none';
+        const threw = `${head} (retried ${retries} of its bound ${maxRetries}); its last refusal: ${last}`;
+        return { ...res.value, ok: false, retried: true, retries, stillPending: true, threw, ...(res.value && 'why' in res.value ? { why: threw } : {}) };
+    };
+    while (retries < maxRetries) {
+        onPending(res.pending);
+        for (const p of res.pending) awaited.add(p);
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.all(res.pending);
+        retries += 1;
+        res = collect(run);
+        if (res.value?.ok || res.pending.length === 0) return { ...res.value, retried: true, retries };
+        if (res.pending.some((p) => awaited.has(p))) return refuse(REGION_GENERATION_NO_PROGRESS);
+    }
+    return refuse(REGION_GENERATION_STILL_PENDING);
+}
+
+/**
+ * ⛓ P5d — **THE BOUND OF A WHOLE-SLOT INITIALISE FINISHED ON THE PAGE**: the
+ * number of regions the slot has. Each ask realises the regions in placement
+ * order and stops at the first still generating, so each awaited generation
+ * moves it at least one region on; a slot of N regions needs at most N retries.
+ */
+export function initialisePageRetryBound(doc, player) {
+    return Math.max(1, Object.keys(doc?.regions?.[String(player)] ?? {}).length);
+}
+
+/** ⛓ The Cancel and timeout sentences of a page run (the page cannot stop the generation it started). */
+export const REGION_GENERATION_CANCELLED_ON_PAGE = 'generation cancelled — nothing was recorded (the generation '
+    + 'already started keeps running and is cached)';
+export function regionGenerationPageTimeoutSentence(seconds, substrate, region) {
+    return `apworld: the \`${substrate}\` generation ${REGION_GENERATION_GAVE_UP} ${seconds} s on region `
+        + `"${region}" — \`${REGION_GENERATION_TIMEOUT_KEY}\` = ${seconds} (${REGION_GENERATION_TIMEOUT_WHERE}). `
+        + 'Nothing was recorded; the generation already started keeps running and is cached.';
+}
+
+/**
+ * ⛓⛓⛓ **THE PAGE'S RUN** — `runRegenerateInWorker`'s handle shape, for a job the
+ * worker flagged `pendingGeneration`: `regenerateAwaitingGeneration` on the page,
+ * whose own registry has the generator. One outcome: the job's answer (with `ms`
+ * and `onPage: true`); `{ok: false, timedOut: true, onPage: true}` when the budget
+ * (the same setting) runs out while it waits; `{ok: false, cancelled: true,
+ * onPage: true}` on `cancel()`. After any outcome a late answer is ignored.
+ *
+ * @param {object} args the job
+ * @param {{timeoutMs: number, regenerate: Function, collect: Function, now?: Function,
+ *   setTimer?: Function, clearTimer?: Function, onPhase?: Function, maxRetries?: number}} opts
+ *   `maxRetries` = `regenerateAwaitingGeneration`'s bound (1; an initialise: `initialisePageRetryBound`)
+ */
+export function runRegenerateOnPage(args, {
+    timeoutMs,
+    regenerate,
+    collect,
+    now = () => performance.now(),
+    setTimer = (fn, ms) => setTimeout(fn, ms),
+    clearTimer = (t) => clearTimeout(t),
+    onPhase = () => {},
+    maxRetries = 1,
+    attachContent = attachJobContent,
+} = {}) {
+    let phase = 'running';
+    const startedAt = now();
+    let settled = false;
+    let late = 0;
+    let timer = null;
+    let settle = null;
+    const promise = new Promise((resolve) => { settle = resolve; });
+    const finish = (outcome) => {
+        if (settled) {
+            late += 1;
+            return;
+        }
+        settled = true;
+        if (timer !== null) clearTimer(timer);
+        timer = null;
+        phase = 'done';
+        settle({ ...outcome, onPage: true });
+    };
+    timer = setTimer(() => finish({ ok: false, timedOut: true, phase: 'running', ms: now() - startedAt, budgetMs: timeoutMs }),
+        timeoutMs);
+    onPhase(phase);
+    // ⛓ CONTENT SETS C4 — the job's content set, attached once before the first ask.
+    Promise.resolve()
+        .then(() => attachContent(args))
+        .then((job) => regenerateAwaitingGeneration(() => regenerate(job), { collect, maxRetries }))
+        .catch((e) => ({ ok: false, threw: String(e?.message ?? e), freeItems: [], hostsSurplus: false }))
+        .then((res) => finish({ ...res, ms: now() - startedAt }));
+    return {
+        promise,
+        cancel: () => finish({ ok: false, cancelled: true, phase, ms: now() - startedAt }),
+        phase: () => phase,
+        startedAt: () => startedAt,
+        budgetMs: timeoutMs,
+        late: () => late,
+        terminated: () => false,
+    };
+}
+
+/* ── ⛓⛓ CONTENT SETS C4 — a regenerate job's content set ─────────────── */
+
+/**
+ * ⛓⛓ **ATTACH A REGENERATE JOB'S CONTENT SET WHERE THE JOB RUNS** (the worker,
+ * or the page for a job it finishes). A loaded set cannot cross `postMessage`
+ * (its readers are functions), so `composeRegenerateArgs` posts none; here the
+ * world's own list — the args' `regionParams.content`, else the document's
+ * `procgen_metadata[p].content` — is loaded with `attachContentSet` over the
+ * target's mix, and the job gets `regionParams` carrying both.
+ *
+ * Returns `args` ITSELF (no read) when the document names no content: a stack of
+ * default packs only is built from the process's preload cache at the region
+ * seam. Not attached: an initialise (it refuses a slot that already carries a
+ * `procgen_metadata` block, so no document list can exist; its defaults come
+ * from the cache), a zone source and a library source (neither reaches a
+ * placer), and args with no `regionParams` object (the op's own defaults; the
+ * seam refuses such a job by name when the document names content).
+ *
+ * @param {object} args the job (`runRegenerateJob`'s)
+ * @param {{base, readJson}} io the pack io (default `browserPackIo()`)
+ */
+export async function attachJobContent(args, io = browserPackIo()) {
+    if (!args) return args;
+    if (args.job === INITIALISE_JOB) return attachInitialiseContent(args, io);
+    // The two source kinds `workerJobAnswer` and `regenerateRegionEntry` hand to no placer.
+    if (args.source?.kind === 'zone' || args.source?.kind === 'library') return args;
+    const rp = args.regionParams;
+    if (!rp || typeof rp !== 'object') return args;
+    const own = rp[RECORDED_CONTENT_KEY] ?? documentContentOf(args.doc, args.player);
+    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06) — and the world's "what exists" packs: the job's own, else the
+    //   document's recorded list (`existsForRebuild`), loaded the same way. Neither named: `args` itself, as before.
+    const exists = existsForRebuild(rp, args.doc, args.player);
+    if (!own.length && !exists.length) return args;
+    const regionParams = await attachContentSet({
+        ...rp,
+        ...(own.length ? { [RECORDED_CONTENT_KEY]: [...own] } : {}),
+        ...(exists.length ? { [RECORDED_EXISTS_KEY]: [...exists] } : {}),
+    }, { substrateIds: [args.substrate], ...io });
+    return { ...args, regionParams };
+}
+
+/**
+ * ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Work like the pipeline") — an INITIALISE whose settings bag names
+ * packs under "what exists" gets the loaded set as `args.contentSet` (the initialise hands it to
+ * `assembleRegionParams`, as the pipeline's entry points do). A bag that names none: `args` itself (no read).
+ */
+async function attachInitialiseContent(args, io) {
+    const exists = assertPackListParam(RECORDED_EXISTS_KEY, args.bag?.[RECORDED_EXISTS_KEY]);
+    if (!exists.length) return args;
+    const rp = await attachContentSet({ [RECORDED_EXISTS_KEY]: [...exists] }, { substrateIds: [args.substrate], ...io });
+    return { ...args, [CONTENT_SET_KEY]: rp[CONTENT_SET_KEY] };
 }

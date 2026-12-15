@@ -114,6 +114,76 @@ const REFUSAL_SOURCES = [
             + 'on both pages, and the ELEMENTS CENSUS counts them',
     },
     {
+        id: 'rope-gate',
+        title: 'The ROPE GATE — an armed arrow trap on a cut and the rope that silences it',
+        kind: 'constant',
+        constant: 'ROPE_GATE_REFUSALS',
+        names: M.ropeGate.ROPE_GATE_REFUSALS,
+        file: SOURCES.ropeGate,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'chest-door',
+        title: 'The CHEST DOOR — a chest in the only gap of a wall, opened from the south',
+        kind: 'constant',
+        constant: 'CHEST_DOOR_REFUSALS',
+        names: M.chestDoor.CHEST_DOOR_REFUSALS,
+        file: SOURCES.chestDoor,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'burn-gate',
+        title: 'The BURN GATE — a burnable tree (2x2) on a main-path cut, burned with Fire',
+        kind: 'constant',
+        constant: 'BURN_GATE_REFUSALS',
+        names: M.burnGate.BURN_GATE_REFUSALS,
+        file: SOURCES.burnGate,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'strategy-gate',
+        title: 'The HOLD GATE and the WEIGH GATE — a lock on a cut and its presser off the main path',
+        kind: 'constant',
+        constant: 'STRATEGY_GATE_REFUSALS',
+        names: M.strategyGate.STRATEGY_GATE_REFUSALS,
+        file: SOURCES.strategyGate,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'chest-loot',
+        title: 'The LOOT CHEST — a chest off the main path, opened from the cell below it',
+        kind: 'constant',
+        constant: 'CHEST_LOOT_REFUSALS',
+        names: M.chestLoot.CHEST_LOOT_REFUSALS,
+        file: SOURCES.chestLoot,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'key-gate',
+        title: 'The KEY GATE — a lock in a wall\'s only gap, its key on the start side',
+        kind: 'constant',
+        constant: 'KEY_GATE_REFUSALS',
+        names: M.keyGate.KEY_GATE_REFUSALS,
+        file: SOURCES.keyGate,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
+        id: 'bait-gate',
+        title: 'The BAIT GATE — a chaser on a cut and a water lure on its start side',
+        kind: 'constant',
+        constant: 'BAIT_GATE_REFUSALS',
+        names: M.baitGate.BAIT_GATE_REFUSALS,
+        file: SOURCES.baitGate,
+        channel: 'the element\'s `{refused:{reason, detail}}` → `summary.elementInfo.refused` '
+            + 'on both pages, and the ELEMENTS CENSUS counts them',
+    },
+    {
         id: 'open-chamber',
         title: 'The OPEN CHAMBER element',
         kind: 'constant',

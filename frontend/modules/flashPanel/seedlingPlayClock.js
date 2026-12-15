@@ -39,14 +39,36 @@
  * ── CADENCE ───────────────────────────────────────────────────────────────────────────────────────────────────────
  *
  * One `botStatus` read every `PLAY_CLOCK_POLL_MS` (wasm: 14–16 ms of the page's main thread, ~1.5 %), plus one on a
- * region change and one when Loop mode turns on; only in Loop mode, only on the JS or wasm runtime, only while the region binding is not parked. A
+ * region change, one when Loop mode turns on, and one when Loops SETTLES a visit (`settle`, below); only in Loop mode, only on the JS or wasm runtime, only while the region binding is not parked. A
  * report goes out on a running edge, on a new visit, and once per read while the clock runs — never per frame, and
  * nothing while a stopped clock stays stopped.
+ *
+ * ── THE VISIT'S TAIL: Loops reads it when the visit ends ──────────────────────────────────────────────────────────
+ *
+ * A poll a WALL second apart leaves up to a wall second of play unreported when a visit ends — at 4× that is 4 game
+ * seconds (measured: the generated room's Bot walk was charged 2 game seconds short at 1×). The region change's own
+ * read already belongs to the NEW region. So Loops, where a play-clock park ends (a Bot walk completed, stopped or
+ * failed; a live park left by a region change), calls the substrate's `settlePlayClock(region)` =
+ * `settleSeedlingPlayClock`: one read of the game FOR THE VISIT STILL OPEN, reported before Loops charges what is due
+ * (`loopState._settlePlayClockTail`). The region change's read then starts the next visit at the same frame, so no
+ * frame is counted in two visits.
  *
  * ⛔ The Flash (Ruffle) runtime gets NO report from here: its SWF does not call `setPlayClock`, and a report off its
  * `botStatus` would be a second, unmeasured reader of a game this file has not validated. A Flash-runtime region is
  * charged per queued action only (the coarse rule without a clock).
  */
+
+/** The clock `settleSeedlingPlayClock` reads (the one `start()`ed; flashPanel runs one). */
+let activeClock = null;
+
+/**
+ * Report the play clock of the visit to `region` NOW, if that visit is the one the clock is counting (the visit
+ * end's read, above): the substrates' `settlePlayClock`. → the report published, or null (another region, no game,
+ * a new page, not in Loop mode).
+ */
+export function settleSeedlingPlayClock(region) {
+    return activeClock?.settle(region) ?? null;
+}
 
 /** The event (`flashSubstrate/bridge.js` `_onSetPlayClock`; `loopState` subscribes). */
 export const PLAY_CLOCK_EVENT = 'substrate:playClock';
@@ -156,6 +178,7 @@ export class SeedlingPlayClock {
     }
 
     start() {
+        activeClock = this;
         if (this._timer) return;
         this._timer = this._timers.setInterval(() => this.sampleNow(), this.pollMs);
         if (this.eventBus?.subscribe) {
@@ -170,6 +193,7 @@ export class SeedlingPlayClock {
     }
 
     stop() {
+        if (activeClock === this) activeClock = null;
         if (this._timer) { this._timers.clearInterval(this._timer); this._timer = null; }
         for (const off of this._unsubs) off();
         this._unsubs = [];
@@ -197,6 +221,21 @@ export class SeedlingPlayClock {
             this._game = game;
             this.reporter.reset();
         }
+        let frames = null;
+        try { frames = gameFramesOf(game?.botStatus?.()); } catch { frames = null; }
+        this.stats.reads += 1;
+        return this._publish(this.reporter.sample({ region, frames }));
+    }
+
+    /**
+     * One read of the game for the visit to `region`, if it is the visit being counted (Loops settles a visit's tail;
+     * see the header). Never starts a visit: another region, a new page or a clock not read now → null.
+     */
+    settle(region) {
+        if (typeof region !== 'string' || !region || region !== this.reporter.region) return null;
+        if (!this.wants()) return null;
+        const game = this.getGame();
+        if (game !== this._game) return null;
         let frames = null;
         try { frames = gameFramesOf(game?.botStatus?.()); } catch { frames = null; }
         this.stats.reads += 1;

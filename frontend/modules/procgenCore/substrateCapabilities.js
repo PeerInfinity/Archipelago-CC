@@ -40,6 +40,7 @@ import { declaredStartingNeeds } from './startingInventory.js';
 import { LOCATION_CAPACITY_KINDS, locationCapacityKind, locationCeiling } from './locationCapacity.js';
 import { SIDE_SHARING, sideMayHoldAnotherExit } from './exitSides.js';
 import { CONCEPTS, conceptsRealisedBy } from './concepts.js';
+import { contentRolesOf } from './contentRoles.js';
 
 /** ⛓ The four groups, in reading order. */
 export const CAPABILITY_GROUPS = Object.freeze([
@@ -101,6 +102,7 @@ export const QUEUE_ACTION_WORDING = Object.freeze({
     regionMove: 'moves between regions',
     locationCheck: 'location checks',
     explore: 'exploring',
+    act: "performing each node's action",
 });
 
 /** ⛓ The capture shapes in words (L4) — how a replay of a recorded visit works. */
@@ -137,6 +139,7 @@ export const CELL_WORDING = Object.freeze({
     itemTypesPreview: (types) => `${CELL_WORDING.itemTypes(types.length)}${types.length
         ? `: ${types.slice(0, LIST_PREVIEW).join(', ')}${types.length > LIST_PREVIEW ? ', …' : ''}` : ''}`,
     itemTypesLive: 'its list comes from the running game — see the Substrate Registry panel',
+    sharedTypesFromWorld: "its list comes from the loaded world's own data",
     concepts: (n) => `${n} concept${n === 1 ? '' : 's'}`,
     conceptTier: (concept, tier) => `${concept} (${tier})`,
     conceptsPreview: (names) => `${CELL_WORDING.concepts(names.length)}: ${names.slice(0, LIST_PREVIEW).join(', ')}${
@@ -214,6 +217,13 @@ const conceptsCell = (e) => {
  * every field in `fields`, shaped by `registryShape.cellOf`) and applies
  * `requires`. ⚖ The sentences are the user's (approved 2026-09-27).
  */
+/** ⛓ L12/L13: a type-list sharing category (`stats`, `resources`): its static list, or "from the loaded world". */
+function sharedTypesCell(decl) {
+    if (!decl || typeof decl !== 'object') return cell(CELL_KINDS.NO);
+    if (Array.isArray(decl.types)) return cell(CELL_KINDS.YES, decl.types.join(', '));
+    return cell(CELL_KINDS.YES, CELL_WORDING.sharedTypesFromWorld);
+}
+
 export const CAPABILITY_STATEMENTS = Object.freeze([
     {
         id: 'P1', group: 'play', universal: true,
@@ -271,6 +281,19 @@ export const CAPABILITY_STATEMENTS = Object.freeze([
         answer: conceptsCell,
     },
     {
+        /* ⛓ CONTENT SETS R5 (⚖ the user, 2026-11-14: "Themeable: <roles>" — yes, that wording, derived per
+         * substrate, blank where an entry declares no roles). The roles an entry declares (`contentRoles`, the
+         * contract `contentRoles.js`), in its declared order, are the cell's text, so a card line reads
+         * *Play — Themeable: <roles>*. An entry that declares none answers ✗, which a card leaves out. */
+        id: 'P7', group: 'play',
+        statement: 'Themeable',
+        fields: ['contentRoles'],
+        answer: (e) => {
+            const roles = Object.keys(contentRolesOf(e));
+            return roles.length ? cell(CELL_KINDS.YES, roles.join(', ')) : cell(CELL_KINDS.NO);
+        },
+    },
+    {
         id: 'L1', group: 'loop', universal: true,
         statement: 'You can play it in loop mode',
         fields: ['loopSupport.manual'],
@@ -310,11 +333,13 @@ export const CAPABILITY_STATEMENTS = Object.freeze([
         },
     },
     {
-        id: 'L6', group: 'loop', universal: true,
+        id: 'L6', group: 'loop',
         statement: 'A Bot block can play it for you',
         fields: ['loopSupport.executeVia', 'sharing.mana.loopActionDelegation'],
-        /* ⛓ UNIVERSAL since 2026-10-18: ta-loop-bot gave the text adventure a Bot
-         * block and the generic `flash` entry (the last ✗) was removed. */
+        /* ⛓ Universal from 2026-10-18 (ta-loop-bot gave the text adventure a Bot
+         * block and the generic `flash` entry, the last ✗, was removed) until
+         * 2026-11-15: ActionNodes registers its data half in slice AN-1 and gets
+         * its Bot block in slice AN-3, so it is the one ✗ in between. */
         answer: (e) => {
             const kind = solverKindOf(e);
             return kind ? cell(CELL_KINDS.YES, SOLVER_WORDING[kind] ?? kind) : cell(CELL_KINDS.NO);
@@ -361,6 +386,20 @@ export const CAPABILITY_STATEMENTS = Object.freeze([
         fields: ['describeAction'],
         answer: (e) => yesNo(isFn(e.describeAction)),
     },
+    /* ⛓ ActionNodes design §5 (slice AN-2): the host ledger keeps per-loop
+     * stats and resources for a substrate that declares the two categories. */
+    {
+        id: 'L12', group: 'loop',
+        statement: 'The host keeps its per-loop stats',
+        fields: ['sharing.stats'],
+        answer: (e) => sharedTypesCell(e.sharing?.stats),
+    },
+    {
+        id: 'L13', group: 'loop',
+        statement: 'The host keeps its per-loop resources',
+        fields: ['sharing.resources'],
+        answer: (e) => sharedTypesCell(e.sharing?.resources),
+    },
     {
         id: 'G1', group: 'generate',
         statement: 'The pipeline can build regions of it',
@@ -372,13 +411,14 @@ export const CAPABILITY_STATEMENTS = Object.freeze([
         },
     },
     {
-        id: 'G2', group: 'generate', universal: true,
+        id: 'G2', group: 'generate',
         statement: 'How many ready-made rooms / levels it brings',
         fields: ['zoneCount', 'zoneSourceLabel', 'generateRegionCore'],
         /* ⛓ n/a where the pipeline grows its rooms to order (G1): there is no
          * ready-made set to count. ✗ only where nothing is declared.
-         * ⛓ UNIVERSAL since the generic `flash` entry went (⚖ user, 2026-10-18):
-         * it was the only ✗; every real entry now counts or grows its rooms. */
+         * ⛓ It was UNIVERSAL from the generic `flash` entry's removal (⚖ user,
+         * 2026-10-18) until 2026-10-30: a substrate whose levels come only from a
+         * region-library pack declares no zone table, and is ✗. */
         answer: (e) => {
             if (regionRealiserKind(e) === REALISER_KINDS.PROCEDURAL) return cell(CELL_KINDS.NA);
             const n = e.zoneCount;

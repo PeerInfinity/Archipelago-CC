@@ -1,5 +1,6 @@
 // MainContentUI - Central panel containing console and connection status
 
+import { subscribeWithReplay } from '../../../app/core/eventBus.js';
 import ConsoleUI from './consoleUI.js';
 import { stateManagerProxySingleton as stateManager } from '../../stateManager/index.js';
 import messageHandler from '../core/messageHandler.js';
@@ -12,6 +13,8 @@ import {
 import { centralRegistry } from '../../../app/core/centralRegistry.js'; // RE-ADD import
 import { docsBase } from '../../../app/config/docsBase.js';
 import { mountChecksLine } from '../../commonUI/checksLine.js';
+import { createOfferTabMarker } from './offerTabMarker.js';
+import { getSlotRulesPending, RULES_PENDING_EVENTS, rulesPendingText } from '../../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -107,6 +110,38 @@ class MainContentUI {
       this.setConnectionState('error', `Connection refused: ${reason}`);
     });
 
+    // Logged in while this slot's rules are pending (a build, an overlay, or the wait for the player's
+    // rules.json): game:connected comes only once they load, so the status line says what it waits for
+    // instead of "Connecting..." (sdc-waiting-screen-2 (b)). Repainted on the pending events and at login.
+    for (const event of [...RULES_PENDING_EVENTS, 'client:slotLoggedIn']) {
+      this.eventBus.subscribe(event, () => this.updateConnectionStatus(this._connectionState));
+    }
+
+    // The game picker: RoomInfo's games are its options; it shows itself
+    // when the loaded rules don't fit the room and the handler needs a pick.
+    this._roomGames = [];
+    this._gamePickerShown = false;
+    this.eventBus.subscribe('game:roomInfo', (data) => {
+      this._roomGames = [...(data?.games || [])].filter((g) => g !== 'Archipelago');
+      this._renderGamePicker();
+    });
+    this.eventBus.subscribe('client:offlineProgressOffer', (offer) => this._renderOfflineProgress(offer));
+    this.eventBus.subscribe('client:offlineProgressOfferClosed', () => this._renderOfflineProgress(null));
+    // While an offer waits and this panel is another tab, its tab shows " •" (DOM only; never
+    // setTitle, which would write the marker into the saved layout). Its own subscriptions,
+    // dropped in dispose(), so a remounted panel's dead instance marks nothing.
+    this.offerTabMarker = createOfferTabMarker({
+      container: this.container,
+      bus: this.eventBus,
+      getOffer: () => this.messageHandler?.getOfflineProgressOffer?.() ?? null,
+    });
+    this.eventBus.subscribe('client:gameChoiceNeeded', (data) => {
+      if (Array.isArray(data?.games)) this._roomGames = data.games;
+      this._gamePickerShown = true;
+      this._renderGamePicker();
+      this.gameInput?.focus();
+    });
+
     // ADDED: Subscribe to the game:connected event to show the final success message
     this.eventBus.subscribe('game:connected', (data) => {
       // The AP handshake completed — this, and only this, is "connected".
@@ -166,7 +201,8 @@ class MainContentUI {
       this.initializeElements(this.container.element);
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup
@@ -202,6 +238,19 @@ class MainContentUI {
               <input id="server-address" value="ws://localhost:38281" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
               <button class="connect-button" style="padding: 4px 10px;">Connect</button>
             </div>
+            <div id="client-game-picker" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
+              <label for="client-game" title="Used when the loaded rules are not for a game in this room">Game:</label>
+              <input id="client-game" list="client-game-options" placeholder="Choose your game" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
+              <datalist id="client-game-options"></datalist>
+            </div>
+          </div>
+
+          <div id="client-offline-progress" role="group" aria-label="Offline progress" style="display: none; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 8px; background-color: #3a3522; border: 1px solid #8a7a3a; border-radius: 3px;">
+            <span class="offline-progress-message" style="flex: 1 1 280px;"></span>
+            <span class="offline-progress-goal" style="display: none; flex: 1 1 100%; color: #ffb366;"></span>
+            <button class="offline-progress-send" style="padding: 4px 10px;">Send</button>
+            <button class="offline-progress-later" style="padding: 4px 10px;">Not now</button>
+            <button class="offline-progress-discard" style="padding: 4px 10px;">Discard</button>
           </div>
           
           <div id="console-checks-line" style="font-size: 0.9em;"></div>
@@ -245,6 +294,10 @@ class MainContentUI {
     this.statusIndicator = root.querySelector('#server-status');
     this.connectButton = root.querySelector('.connect-button');
     this.serverAddressInput = root.querySelector('#server-address');
+    this.gamePicker = root.querySelector('#client-game-picker');
+    this.gameInput = root.querySelector('#client-game');
+    this.gameOptions = root.querySelector('#client-game-options');
+    this.offlineProgressBar = root.querySelector('#client-offline-progress');
 
     this.attachEventListeners();
     this.initializeConsole();
@@ -253,6 +306,9 @@ class MainContentUI {
     // arrived before the elements existed (updateConnectionStatus keeps the
     // state but has nothing to draw on until now).
     this.updateConnectionStatus(this._connectionState, this._connectionDetail);
+    this._renderGamePicker();
+    // An offer made before this panel existed (or while it was another tab) is still open on the handler.
+    this._renderOfflineProgress(this.messageHandler?.getOfflineProgressOffer?.() ?? null);
 
     this.checksLine?.dispose();
     this.checksLine = mountChecksLine(root.querySelector('#console-checks-line'), {
@@ -302,7 +358,64 @@ class MainContentUI {
     return slotName;
   }
 
+  _renderGamePicker() {
+    if (this.gameOptions) {
+      this.gameOptions.replaceChildren(
+        ...this._roomGames.map((game) => {
+          const option = document.createElement('option');
+          option.value = game;
+          return option;
+        })
+      );
+    }
+    if (this.gamePicker) {
+      this.gamePicker.style.display = this._gamePickerShown ? 'flex' : 'none';
+    }
+  }
+
+  /**
+   * The offline-progress offer (messageHandler._offerOfflineProgress): its text, the goal
+   * warning when the goal is in it, and Send / Not now / Discard. Hidden when there is none.
+   */
+  _renderOfflineProgress(offer) {
+    const bar = this.offlineProgressBar;
+    if (!bar) return;
+    if (!offer) {
+      bar.style.display = 'none';
+      return;
+    }
+    // The bar shows the summary; the goal sentence gets its own line, so it can't be missed.
+    const [summary, goalPart] = offer.message.split(/ (?=This includes your goal)/);
+    bar.querySelector('.offline-progress-message').textContent = summary;
+    const goal = bar.querySelector('.offline-progress-goal');
+    goal.textContent = goalPart ? `⚠ ${goalPart}` : '';
+    goal.style.display = goalPart ? 'block' : 'none';
+    bar.style.display = 'flex';
+  }
+
+  /** Hands the Game field's value to the handler (connects if it is waiting). */
+  _submitGameChoice() {
+    const game = this.gameInput?.value?.trim();
+    if (!game) return;
+    this.messageHandler?.chooseGame?.(game);
+  }
+
   attachEventListeners() {
+    if (this.offlineProgressBar) {
+      for (const [cls, choice] of [['send', 'send'], ['later', 'later'], ['discard', 'discard']]) {
+        this.offlineProgressBar.querySelector(`.offline-progress-${cls}`)?.addEventListener('click', () => {
+          this.messageHandler?.respondToOfflineProgress?.(choice);
+        });
+      }
+    }
+
+    if (this.gameInput) {
+      this.gameInput.addEventListener('change', () => this._submitGameChoice());
+      this.gameInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') this._submitGameChoice();
+      });
+    }
+
     if (this.connectButton && this.serverAddressInput) {
       this.connectButton.addEventListener('click', () => {
         log('info',
@@ -321,6 +434,7 @@ class MainContentUI {
         } else {
           const slotName = this._promptPlayerName();
           if (!slotName) return; // User cancelled the prompt
+          if (this._gamePickerShown) this._submitGameChoice();
 
           // A deliberate retry: report its outcome even if it fails the same
           // way the last attempt did.
@@ -1139,8 +1253,21 @@ class MainContentUI {
     this._connectionState = state;
 
     if (!this.statusIndicator) return;
+    let waiting = null;
 
-    if (state === 'connected') {
+    if ((state === 'connecting' || state === 'connected') && (waiting = this._loggedInRulesPending())) {
+      // Logged in (the server has the slot), the slot's rules not loaded yet: not "Connecting...".
+      const game = waiting.game ? `${waiting.game} ` : '';
+      this.statusIndicator.textContent =
+        waiting.kind === 'wait'
+          ? `Logged in; waiting for ${game}rules`
+          : waiting.kind === 'lookup'
+            ? "Logged in; looking for this room's rules..."
+            : `Logged in; loading ${game}rules...`;
+      this.statusIndicator.style.color = '#7fc8ff';
+      this.statusIndicator.title = rulesPendingText(waiting);
+      if (this.connectButton) this.connectButton.textContent = 'Disconnect';
+    } else if (state === 'connected') {
       this.statusIndicator.textContent = 'Connected';
       this.statusIndicator.style.color = 'lightgreen';
       this.statusIndicator.title = '';
@@ -1167,12 +1294,21 @@ class MainContentUI {
     }
   }
 
+  /** The pending slot rules, when the server has logged this client in (a slot), else null. */
+  _loggedInRulesPending() {
+    const pending = getSlotRulesPending();
+    const slot = this.messageHandler?.getClientSlot?.();
+    return pending && slot !== null && slot !== undefined ? pending : null;
+  }
+
   dispose() {
     log('info', '[MainContentUI] Disposing...');
     setMainContentUIInstance(null); // Clear instance on dispose
 
     this.checksLine?.dispose();
     this.checksLine = null;
+    this.offerTabMarker?.dispose();
+    this.offerTabMarker = null;
 
     // Detach any DOM elements this UI created if necessary
     if (this.rootElement && this.rootElement.parentNode) {

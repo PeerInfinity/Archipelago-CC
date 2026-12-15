@@ -9,6 +9,7 @@
  */
 
 import { createRng } from '../shared/rng.js';
+import { cellExtent, isSignedCell, recordedGridBox } from '../procgenCore/cellExtent.js';
 import { regionsOf, startRegionsOf, walkRulesGraph } from '../procgenCore/rulesGraph.js';
 import { namespaceNamed } from '../procgenCore/apIdNamespaces.js';
 import { makeLocationName } from '../procgenCore/apLocationNaming.js';
@@ -36,10 +37,12 @@ import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 import { exitSidesOf, sideMayHoldAnotherExit } from '../procgenCore/exitSides.js';
 import { itemNamesInDocument, undefinedRuleItems } from '../procgenCore/ruleItemNames.js';
+import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
+import { authoredRuleOf } from '../procgenCore/authoredRule.js';
 import {
     GOAL_ITEM, isVictoryItem, goalItemPool, withGoalItemDef,
 } from '../procgenCore/goalItem.js';
@@ -47,6 +50,17 @@ import {
     exceedsCeiling, locationCeilingRefusal, locationDemandOf, sizeForLocations,
 } from '../procgenCore/locationCapacity.js';
 import { isAtlasSourceId, atlasSourceGame, requirementDnf } from './regionAtlasPool.js';
+import {
+    ITEM_INTRODUCTION_REFUSALS, INTRODUCTION_NOT_PLACED_REASONS, freezeIntroduced, introductionReport,
+    introductionRequestOf, markRegionIntroduction, regionIntroductionNote, regionIntroductionOf,
+    unrequestedIntroductions,
+} from '../procgenCore/itemIntroduction.js';
+import { goalContainerReportOfSidecars } from '../procgenCore/goalContainer.js';
+import { scheduleSphereIntroductions } from './sphereIntroductions.js';
+import { assertContentLoaded, RECORDED_CONTENT_KEY, recordedContentOf, recordedRegionParamKeys, recordedWorldSettingsOf } from './worldContent.js';
+
+/** The registry entry for an id, or `undefined` (a library / atlas source id): the planner's lookup. */
+const registryEntryOf = (substrateId) => substrateRegistry.get(substrateId);
 
 function getAdapter(substrateId) {
     const adapter = substrateRegistry.get(substrateId);
@@ -248,14 +262,46 @@ export const DEFAULT_REGION_SIZE = Object.freeze({ width: 8, height: 6 });
 // Cell-to-region storage for the grid-growth pipeline. Each cell
 // holds a Region = the driver-composed output of a substrate (see
 // buildSubstrateRegion below) augmented with its grid position.
+//
+// ⛓⛓ THE BOX (unbounded grid, slice S2; ⚖ user 2026-11-15/16, Q1: signed storage, the start room at (0,0)).
+// Cells are SIGNED `{gx, gy}`; nothing here assumes the top-left cell is (0,0). A Grid is one of two kinds:
+//   · BOUNDED — `new Grid({width, height, minX = 0, minY = 0})`: the box `[minX, minX + width) × [minY, minY +
+//     height)`. Omitting `minX/minY` is exactly the Grid every driver builds today. `width`, `height`, `minX`,
+//     `minY` are plain own fields.
+//   · UNBOUNDED — `new Grid(null)`: every integer cell is in bounds, so `neighborCell` never answers null. `width`,
+//     `height`, `minX`, `minY` are DERIVED from the placed cells (`procgenCore/cellExtent`); an EMPTY unbounded
+//     grid is 0×0 at (0,0), so no loop ever iterates or divides by NaN. `null` and not `{unbounded: true}`
+//     because the survey's engine-side setting is "a `gridDims` of null = unbounded" (§5): a driver's existing
+//     `new Grid(gridDims)` then takes it with no branch at the call site. S2 builds none; S3 turns it on.
+// `grid.bounded` says which. `procgenCore/cellExtent.gridOriginOf(grid)` reads `minX/minY` (S1's readers).
+
+/** The unbounded Grids (`new Grid(null)`): a side table, so a bounded Grid's own fields stay exactly today's. */
+const UNBOUNDED_GRIDS = new WeakSet();
 
 export class Grid {
-    constructor({ width, height }) {
-        if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
-            throw new Error(`Grid: invalid dimensions ${width}x${height}`);
+    constructor(box) {
+        if (box === null) {
+            UNBOUNDED_GRIDS.add(this);
+            // Own accessors, so a bounded Grid keeps plain data fields (its shape is unchanged).
+            Object.defineProperties(this, {
+                width: { enumerable: true, get: () => this._extent()?.width ?? 0 },
+                height: { enumerable: true, get: () => this._extent()?.height ?? 0 },
+                minX: { enumerable: true, get: () => this._extent()?.minX ?? 0 },
+                minY: { enumerable: true, get: () => this._extent()?.minY ?? 0 },
+            });
+        } else {
+            const { width, height, minX = 0, minY = 0 } = box ?? {};
+            if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+                throw new Error(`Grid: invalid dimensions ${width}x${height}`);
+            }
+            if (!Number.isInteger(minX) || !Number.isInteger(minY)) {
+                throw new Error(`Grid: invalid origin (${minX},${minY})`);
+            }
+            this.width = width;
+            this.height = height;
+            this.minX = minX;
+            this.minY = minY;
         }
-        this.width = width;
-        this.height = height;
         this.cells = new Map();
         // Teleporter mappings keyed by EXIT — `${fromCellKey}:${exitId}`
         // (built by teleporterKey, the one spelling) → toCellKey. Used
@@ -269,29 +315,62 @@ export class Grid {
         this.teleporters = new Map();
     }
 
+    /** True for a box (`{width, height, minX, minY}`), false for `new Grid(null)`. */
+    get bounded() {
+        return !UNBOUNDED_GRIDS.has(this);
+    }
+
+    /** The placed cells' extent (`cellExtent`), or null for an empty grid. Read from the KEYS, the one spelling. */
+    _extent() {
+        return cellExtent([...this.cells.keys()].map((k) => {
+            const [gx, gy] = k.split(',').map(Number);
+            return { gx, gy };
+        }));
+    }
+
     isInBounds(cell) {
-        return cell.gx >= 0 && cell.gx < this.width
-            && cell.gy >= 0 && cell.gy < this.height;
+        if (!this.bounded) return Number.isInteger(cell?.gx) && Number.isInteger(cell?.gy);
+        return cell.gx >= this.minX && cell.gx < this.minX + this.width
+            && cell.gy >= this.minY && cell.gy < this.minY + this.height;
     }
 
     // Grow-only resize (sphere-append: a new wave may need cells beyond the
-    // original bounds). Cells and teleporters are keyed by "gx,gy" and bounded
-    // only by width/height via isInBounds, so bumping the dimensions keeping the
-    // origin is lossless — every existing region / teleporter stays at the same
-    // coordinate, no re-keying or re-realisation. Shrinking is rejected (it
-    // could orphan cells); a symmetric "add margin on all sides" would need to
-    // translate every cell and isn't required for append (growth extends from
-    // the existing origin and the placement pre-pass finds the new cells).
-    resize({ width, height }) {
-        if (!Number.isInteger(width) || !Number.isInteger(height)) {
-            throw new Error(`Grid.resize: invalid dimensions ${width}x${height}`);
+    // original bounds). Cells and teleporters are keyed by their SIGNED
+    // "gx,gy" and bounded only by the box via isInBounds, so growing the box
+    // is lossless — every existing region / teleporter stays at the same
+    // coordinate, no re-keying or re-realisation.
+    //
+    // ⛓ S2: the box may grow on EITHER side. `minX/minY` default to the
+    // current origin (today's callers pass only `{width, height}` and keep
+    // it); the new box must CONTAIN the old one on every side, so growing to
+    // the negative side is "lower minX and raise width by as much". Shrinking
+    // any side is rejected (it could orphan cells). An UNBOUNDED grid has no
+    // box to grow: resize throws, so a caller that believes it set a cap
+    // finds out.
+    resize({ width, height, minX = this.minX, minY = this.minY }) {
+        if (!this.bounded) {
+            throw new Error('Grid.resize: an unbounded grid has no box to resize');
         }
-        if (width < this.width || height < this.height) {
+        if (!Number.isInteger(width) || !Number.isInteger(height)
+                || !Number.isInteger(minX) || !Number.isInteger(minY)) {
+            throw new Error(`Grid.resize: invalid dimensions ${width}x${height} at (${minX},${minY})`);
+        }
+        if (minX === this.minX && minY === this.minY
+                && (width < this.width || height < this.height)) {
+            // Today's message, byte for byte, for today's (origin-keeping) call.
             throw new Error(`Grid.resize is grow-only: ${width}x${height} < `
                 + `${this.width}x${this.height}`);
         }
+        if (minX > this.minX || minY > this.minY
+                || minX + width < this.minX + this.width
+                || minY + height < this.minY + this.height) {
+            throw new Error(`Grid.resize is grow-only: ${width}x${height} at (${minX},${minY}) does not contain `
+                + `${this.width}x${this.height} at (${this.minX},${this.minY})`);
+        }
         this.width = width;
         this.height = height;
+        this.minX = minX;
+        this.minY = minY;
         return this;
     }
 
@@ -526,9 +605,14 @@ export function serializeGrid(grid) {
     if (!grid || !(grid instanceof Grid)) {
         throw new Error('serializeGrid: expected a Grid instance');
     }
+    // ⛓ S2: the box as today (`width`, `height`) — plus `minX/minY` ONLY when the origin is not (0,0), so every
+    //   min-0 grid serialises byte for byte as before — or `unbounded: true` (no size: it is derived).
+    const box = !grid.bounded ? { unbounded: true }
+        : (grid.minX !== 0 || grid.minY !== 0)
+            ? { width: grid.width, height: grid.height, minX: grid.minX, minY: grid.minY }
+            : { width: grid.width, height: grid.height };
     return {
-        width: grid.width,
-        height: grid.height,
+        ...box,
         teleporters: [...grid.teleporters.entries()],
         cells: [...grid.cells.entries()].map(
             ([key, region]) => [key, _encodeGridValue(region)]),
@@ -545,7 +629,9 @@ export function deserializeGrid(obj) {
     if (!obj || typeof obj !== 'object') {
         throw new Error('deserializeGrid: expected an object');
     }
-    const grid = new Grid({ width: obj.width, height: obj.height });
+    // ⛓ S2: a grid serialised before S2 carries no origin and reads as min (0,0).
+    const grid = obj.unbounded === true ? new Grid(null)
+        : new Grid({ width: obj.width, height: obj.height, minX: obj.minX ?? 0, minY: obj.minY ?? 0 });
     for (const [key, region] of obj.cells ?? []) {
         grid.cells.set(key, _decodeGridValue(region));
     }
@@ -569,13 +655,17 @@ export function deserializeGrid(obj) {
  */
 export function findDisconnectedCell(grid, rng, minGap = 2) {
     const built = grid.allRegions();
+    // ⛓ S2: the scan runs over the box FROM ITS ORIGIN (min (0,0) for every driver today, so the same cells in the
+    //   same order). An unbounded grid's box is its placed cells' extent; an empty one is 0×0 at (0,0), so the
+    //   empty branch answers (0,0), the start cell. The window an unbounded grid should search is S3's.
+    const { minX: x0, minY: y0, width: W, height: H } = grid;
     if (built.length === 0) {
         // Anywhere in the grid is fine; pick a deterministic cell.
-        return { gx: Math.floor(grid.width / 2), gy: Math.floor(grid.height / 2) };
+        return { gx: x0 + Math.floor(W / 2), gy: y0 + Math.floor(H / 2) };
     }
     const candidates = [];
-    for (let gx = 0; gx < grid.width; gx++) {
-        for (let gy = 0; gy < grid.height; gy++) {
+    for (let gx = x0; gx < x0 + W; gx++) {
+        for (let gy = y0; gy < y0 + H; gy++) {
             if (grid.hasRegion({ gx, gy })) continue;
             let minDist = Infinity;
             for (const r of built) {
@@ -603,12 +693,15 @@ function findDisconnectedCellFromOccupied(occupiedKeys, dims, rng, minGap = 2) {
         const [gx, gy] = k.split(',').map(Number);
         return { gx, gy };
     });
+    // ⛓ S2: `dims` may carry an origin (`minX/minY`, as a Grid box does); absent, it is (0,0) as before.
+    const x0 = dims.minX ?? 0;
+    const y0 = dims.minY ?? 0;
     if (built.length === 0) {
-        return { gx: Math.floor(dims.width / 2), gy: Math.floor(dims.height / 2) };
+        return { gx: x0 + Math.floor(dims.width / 2), gy: y0 + Math.floor(dims.height / 2) };
     }
     const candidates = [];
-    for (let gx = 0; gx < dims.width; gx++) {
-        for (let gy = 0; gy < dims.height; gy++) {
+    for (let gx = x0; gx < x0 + dims.width; gx++) {
+        for (let gy = y0; gy < y0 + dims.height; gy++) {
             if (occupiedKeys.has(`${gx},${gy}`)) continue;
             let minDist = Infinity;
             for (const r of built) {
@@ -754,6 +847,148 @@ export function accumulatedInventory(grid) {
         }
     }
     return inv;
+}
+
+// ⛓ REGION HELD ITEMS (procgen-region-held-items) — the ONE optional,
+// substrate-agnostic field every region generator is handed: what the player is
+// expected to HOLD on FIRST reaching the region being generated, under the
+// world's logic.
+//
+//   held = { items: { [item]: count }, source: 'sphere' | 'arrival-approx',
+//            exact: boolean, sphere?: number }
+//
+// - `items` is keyed by the identifier the growth mode deals and gates on (AP
+//   item names for sphere growth's plan; the item ids a procedural pool places
+//   for grid growth / spiral), with instance counts.
+// - ABSENT means UNKNOWN — never a guess, never `{}` standing in for "don't
+//   know". Top-down (`realiseTopDownGen`) passes NONE yet: its waves are
+//   attributed in ③ (`buildTopDownSphereMetadata`), after ② built the regions.
+//   The source sphere log it attributes from IS known in ① (`layout.logEntries`),
+//   so a follow-up can compute it in ② — `sphereLogToWavesAndPlan` up front,
+//   held = the log's items through the region's first-reach sphere minus one —
+//   and must still pass none for a source with no log.
+// - It consumes NO rng, it is never written into a region, rules.json or a
+//   sidecar, and today NO substrate acts on it (generators destructure their
+//   input, so an unread key is free). It is frozen so a reader cannot edit a
+//   shared count.
+//
+// The sphere form is EXACT (sphere-sweep semantics: `sphereHeldItems`) — the
+// exact SWEEP answer, not a guaranteed per-player inventory and not a lower
+// bound (a player may arrive holding only the gate items, or late, holding
+// more); the
+// grid-growth / spiral form is the `accumulatedInventory` approximation above
+// with counts (`heldFromArrivalInventory`), marked `exact: false`.
+const freezeHeld = (held) => Object.freeze({ ...held, items: Object.freeze(held.items) });
+
+/**
+ * The approximate held form for grid growth and the shuffled spiral: every item
+ * placed in an already-built region, with instance counts. Its key set is
+ * exactly `accumulatedInventory(grid)` (the same walk) — the arrival-inventory
+ * approximation the placer already uses, NOT a logic answer (`exact: false`).
+ */
+export function heldFromArrivalInventory(grid) {
+    const items = {};
+    for (const region of grid.allRegions()) {
+        for (const p of region.placed_items ?? []) {
+            items[p.item_id] = (items[p.item_id] ?? 0) + 1;
+        }
+    }
+    return freezeHeld({ items, source: 'arrival-approx', exact: false });
+}
+
+/**
+ * ⛓⛓ REGION INTRODUCED ITEMS (slice 2b; vocabulary `procgenCore/itemIntroduction.js`) — the items standing at the
+ * locations of every OTHER region of `grid`, EXCLUDING `regionId` (the region being (re)generated), with instance
+ * counts: an extracted location's item, else the pool item `placed_items` put on it. Exact (a fact of the run, not a
+ * logic estimate). Handed to the region generators of the PLAN-LESS modes beside `held`; draws no rng.
+ *
+ * ⛓ REGENERATE: the RECORD of a region's introduction is the region itself, its location holding the item and the
+ * location ruled `Has(<item>)`. A regenerate from a document REPLAYS it (`introductionRequestOf` derives the request
+ * from those locations), never recomputes it from `introduced`.
+ */
+export function introducedFromGrid(grid, regionId) {
+    const items = {};
+    for (const region of grid.allRegions()) {
+        if (region.region_id === regionId) continue;
+        const atLocation = new Map();
+        for (const l of region.extracted_rules?.locations ?? []) {
+            if (l.item != null) atLocation.set(l.id, typeof l.item === 'string' ? l.item : l.item?.name);
+        }
+        for (const p of region.placed_items ?? []) {
+            if (!atLocation.has(p.location_id) && p.item_id != null) atLocation.set(p.location_id, p.item_id);
+        }
+        for (const item of atLocation.values()) if (item != null) items[item] = (items[item] ?? 0) + 1;
+    }
+    return freezeIntroduced(items);
+}
+
+/**
+ * ⛓ THE INTRODUCTIONS REPORT — note a built region for `procgen_metadata[p].introductions`: is its substrate
+ * configured to introduce an item under `params`, and did it (`regionIntroductionNote`)? A symbol-keyed mark on
+ * the descriptor, so nothing serialises it. A region of a substrate configured for nothing is left unmarked.
+ */
+function noteRegionIntroduction(region, params, opts = {}) {
+    const entry = substrateRegistry.get(region?.substrate);
+    if (!entry) return region;
+    return markRegionIntroduction(region,
+        regionIntroductionNote(entry, params, region.extracted_rules?.locations, opts));
+}
+
+/**
+ * The EXACT held form for a sphere-growth node: every item instance of spheres
+ * 1..k, where k is the first sphere after which the node becomes reachable — the
+ * least sphere whose cumulative counts satisfy EVERY entry gate on the node's
+ * path from the root (its own and each ancestor's, `gateCounts` honoured). For a
+ * wave-w region gated on a sphere-w item, k = w (wave-w regions host sphere-w+1
+ * items, reachable once spheres 1..w are collectable); the start region and
+ * ungated wave-0 regions get k = 0 (`{}` — exactly nothing); a wave-0 FILLER is
+ * gated on a sphere-1 item, so k = 1. An atlas node's `gate` is the item-level
+ * view of its authored rule (what the grower's accounting sees).
+ *
+ * Returns null (unknown — the caller then passes no `held`) when there is no
+ * plan or a gate names an item/count the plan never supplies.
+ *
+ * ⚠ SEMANTICS: `held` is the SWEEP's cumulative set at the arrival sphere. It
+ * is NOT a per-player guarantee in either direction — a player may arrive
+ * holding only the gate items, or arrive late holding items from spheres > k.
+ * `exact: true` means "the exact sweep answer", not "a guaranteed inventory"
+ * and not a lower bound.
+ */
+export function sphereHeldItems(plan, node, nodes) {
+    const spheres = plan?.spheres;
+    if (!Array.isArray(spheres) || !node) return null;
+    const cum = [new Map()];
+    {
+        const running = new Map();
+        for (const s of spheres) {
+            for (const item of s.items ?? []) running.set(item, (running.get(item) ?? 0) + 1);
+            // ⛓ ITEM INTRODUCTION — a substrate item the planner REQUESTED is a sphere item too
+            //   (`sphereIntroductions.js`); absent everywhere else, so nothing moves.
+            for (const item of s.introduced ?? []) running.set(item, (running.get(item) ?? 0) + 1);
+            cum.push(new Map(running));
+        }
+    }
+    const firstSphereHolding = (item, need) => {
+        for (let k = 1; k < cum.length; k++) {
+            if ((cum[k].get(item) ?? 0) >= need) return k;
+        }
+        return -1;
+    };
+    const byIndex = (i) => (nodes?.[i]?.index === i ? nodes[i] : nodes?.find((n) => n.index === i));
+    let sphere = 0;
+    let n = node;
+    for (let guard = 0; n && guard <= (nodes?.length ?? 0); guard++) {
+        for (const item of n.gate ?? []) {
+            const k = firstSphereHolding(item, n.gateCounts?.[item] ?? 1);
+            if (k < 0) return null;
+            if (k > sphere) sphere = k;
+        }
+        n = n.parent == null ? null : byIndex(n.parent);
+    }
+    if (n) return null; // a parent chain that never reached the root
+    return freezeHeld({
+        items: Object.fromEntries(cum[sphere]), source: 'sphere', exact: true, sphere,
+    });
 }
 
 // Drop exits whose target_region is null from the extracted rules,
@@ -985,10 +1220,18 @@ function buildSubstrateRegion({
     rng,
     params,
     biome = null,
-    hazardOpts = null,
     consumableTileOpts = null,
+    // ⛓ REGION HELD ITEMS — optional; handed to the core, read by none today.
+    held = null,
+    // ⛓ REGION INTRODUCED ITEMS (slice 2b) — optional; handed to the core (`introducedFromGrid`).
+    introduced = null,
 }) {
     const adapter = getAdapter(substrate);
+    // ⛓ CONTENT SETS C3 — a region whose packs were never loaded is refused by name (no-op when none are needed).
+    //   C4: a region needing only its default pack, handed no set, takes it from the preload cache.
+    params = assertContentLoaded(params, substrate);
+    // ⛓ CONTENT SETS GEN-1 — the world's biome for a region that names none (see `generateRegionProcedural`).
+    if (biome == null) biome = adapter.regionBiomeOf?.({ params, regionId: region_id }) ?? null;
     if (typeof adapter.generateRegionCore !== 'function') {
         throw new Error(
             `Substrate '${substrate}' has no generateRegionCore — it is a `
@@ -1007,6 +1250,8 @@ function buildSubstrateRegion({
         rng,
         params,
         biome,
+        ...(held ? { held } : {}),
+        ...(introduced ? { introduced } : {}),
     });
     const placement = adapter.placeFromItems(core.world, {
         items_to_place,
@@ -1019,7 +1264,7 @@ function buildSubstrateRegion({
     // Content-module pass: stamp substrate-specific content (maze hazards)
     // onto the world after the base layout. No-op for substrates that don't
     // declare the hook — the engine names no substrate here.
-    adapter.applyContentModules?.(core.world, { hazardOpts, consumableTileOpts }, rng);
+    adapter.applyContentModules?.(core.world, { consumableTileOpts }, rng);
     return {
         substrate,
         region_id,
@@ -1134,7 +1379,6 @@ export function* growMazeGen(config) {
         growthParams = {},
         // Content-module options. Passed through to buildSubstrateRegion
         // — null disables. See mazeRoomLibrary's applyMazeContentModules for the option shape.
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
 
@@ -1255,9 +1499,11 @@ export function* growMazeGen(config) {
         items_to_place: [],
         obstacles_to_place: [],            // start region — no obstacles
         itemLib, obstacleLib, rng, params: regionParams,
-        hazardOpts,
         consumableTileOpts,
+        held: heldFromArrivalInventory(grid),
+        introduced: introducedFromGrid(grid, startRegionId),
     });
+    noteRegionIntroduction(startRegion, regionParams);
     grid.placeRegion(startCell, startRegion);
     pool.markPlaced({
         placed_items: startRegion.placed_items,
@@ -1371,9 +1617,11 @@ export function* growMazeGen(config) {
             items_to_place: plan.items_to_place,
             obstacles_to_place: plan.obstacles_to_place,
             itemLib, obstacleLib, rng, params: regionParams,
-            hazardOpts,
             consumableTileOpts,
+            held: heldFromArrivalInventory(grid),
+            introduced: introducedFromGrid(grid, childRegionId),
         });
+        noteRegionIntroduction(region, regionParams);
 
         grid.placeRegion(childCell, region);
         if (isTeleporter) {
@@ -1448,6 +1696,19 @@ export function growMaze(config) {
 }
 
 /**
+ * What an ASYNCHRONOUS driver waits for between two progress events: the event's
+ * own `await` (a promise a substrate yields while work it cannot do synchronously
+ * runs — cloudberry's level generation in the game page), else one macrotask so the
+ * UI can repaint. A synchronous drain ignores `await` and resumes at once; the
+ * substrate then finds its work not done and refuses by name.
+ */
+export function yieldedWait(event) {
+    const pending = event?.await;
+    if (pending && typeof pending.then === 'function') return pending;
+    return new Promise((resolve) => { setTimeout(resolve, 0); });
+}
+
+/**
  * Grid-growth, asynchronous: forwards each progress event to `onProgress` and
  * yields to the event loop between events so the panel's Generate progress
  * indicator can repaint. Identical output to growMaze.
@@ -1458,7 +1719,7 @@ export async function growMazeAsync(config, onProgress = null) {
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
     return r.value;
@@ -1540,6 +1801,26 @@ export function isVirtualStart(region) {
  */
 export const TOPDOWN_START_REFUSALS = Object.freeze({
     multiStart: (count) => `topDownFromRulesJson: ${count} start regions declared; the top-down layout takes one`,
+});
+
+/**
+ * ⛓ ER E4b — **A RELAYOUT OF AN ENTRANCE-RANDOMIZED SOURCE IS REFUSED BY NAME.** The layout rebuilds every exit (the
+ * BFS's payload exits, the back exits, the kept Menu exits), and an exit's `er` and the slot's
+ * `entrance_randomization[p]` block name exits BY NAME (E2): a relayout would drop the `er`s and leave the block naming
+ * exits that no longer exist, a document the loader refuses. Re-deriving `er` over a relayout is not built; until it
+ * is, the source is refused rather than silently un-randomized. `entranceRandomizedFacts` is the one reader.
+ */
+export function entranceRandomizedFacts(rulesJson, playerId = '1') {
+    const p = String(playerId);
+    const block = rulesJson?.entrance_randomization?.[p] !== undefined;
+    const er = Object.values(rulesJson?.regions?.[p] ?? {})
+        .reduce((n, r) => n + (r?.exits ?? []).filter((e) => e && Object.hasOwn(e, 'er')).length, 0);
+    return { block, er, randomized: block || er > 0 };
+}
+export const TOPDOWN_SOURCE_REFUSALS = Object.freeze({
+    entranceRandomized: (p, { block, er }) => `topDownFromRulesJson: player ${p}'s source is entrance-randomized `
+        + `(${block ? 'an entrance_randomization block' : 'no block'}, ${er} exit(s) carrying \`er\`) — the layout rebuilds `
+        + 'every exit, and `er` / the placements name exits by name, so a relayout would drop the shuffle; re-deriving it is not built',
 });
 
 /**
@@ -1714,6 +1995,9 @@ export function layoutTopDown(rulesJson, opts, rng) {
     if (Object.keys(sourceRegions).length === 0) {
         throw new Error(`topDownFromRulesJson: no regions for player '${playerId}'`);
     }
+    // ⛓ ER E4b: an entrance-randomized source is refused by name (`entranceRandomizedFacts`).
+    const erFacts = entranceRandomizedFacts(rulesJson, playerId);
+    if (erFacts.randomized) throw new Error(TOPDOWN_SOURCE_REFUSALS.entranceRandomized(String(playerId), erFacts));
 
     // Locate the declared start.
     // ⛓ Both start_regions shapes, through the ONE reader. These two sites were
@@ -2060,7 +2344,6 @@ export function* realiseTopDownGen(layout, opts) {
         // source's locations/exits/entrance). Callers can override.
         regionParams = { maxIterations: 0 },
         biomeByRegion,
-        hazardOpts = null,
         consumableTileOpts = null,
         freeItems = null,
     } = opts;
@@ -2073,6 +2356,9 @@ export function* realiseTopDownGen(layout, opts) {
     // re-realise) re-runs ② over the same layout, so reset the per-run counter
     // rather than accumulate across runs. No-op (0→0) on the first run.
     stats.regionsBuilt = 0;
+    // ⛓ P5d — the free items this realise drifted onto (the grant is narrowed to
+    //   them). A hand-edited room clears it to null: "unknown", grant them all.
+    stats.freeItemsUsed = [];
 
     // ⛓ F2: refuse UP FRONT, by name, a region a zone substrate cannot hold —
     // before any region builds (see zoneExitCeilingRefusal).
@@ -2135,25 +2421,30 @@ export function* realiseTopDownGen(layout, opts) {
         // the exit/location access rules onto substrate geometry, sets
         // global_name from the AP-canonical source ids, applies the
         // hazard module (maze only), and returns the region descriptor.
-        const region = generateRegion({
+        // ⛓ REGION INTRODUCED ITEMS (slice 2b): what stands at every OTHER region realised so far. A re-roll or a
+        // substrate edit replays the recording from a fresh ① (`topDownSteps.js`), so this pass sees exactly the
+        // regions before this one in placement order — determined by config + seed + edits, never a hidden record.
+        const introduced = introducedFromGrid(grid, name);
+        const { value: region, used: freeUsed } = collectUsedFreeItems(() => generateRegion({
             substrate: substrateId,
             region_id: name,
             size,
             entrances,
             exits: exitSpecs,
             locations: locationSpecs,
+            introduced,
             itemLib,
             obstacleLib,
             rng: regionRng,
             params: regionParams,
             biome: regionBiome,
-            hazardOpts,
             consumableTileOpts,
             useSourceLocationName: true,
             stampEntrance: true,
             freeItems,
             zoneOrdinal: (zoneOrdinals[substrateId] = (zoneOrdinals[substrateId] ?? -1) + 1),
-        });
+        }));
+        for (const item of freeUsed) if (!stats.freeItemsUsed.includes(item)) stats.freeItemsUsed.push(item);
 
         for (const placed of region.exits_placed) {
             exitSidesByExit.set(`${name}:${placed.exit_id}`, {
@@ -2184,6 +2475,10 @@ export function* realiseTopDownGen(layout, opts) {
             sidecar_filename: region.sidecar_filename,
             biome: region.biome,
             grow_telemetry: region.grow_telemetry,
+        });
+        // ⛓ THE INTRODUCTIONS REPORT — the source's own items are the driver's, never the room's introductions.
+        noteRegionIntroduction(stub, regionParams, {
+            driverItems: locationSpecs.map((l) => l.item).filter((i) => i != null),
         });
 
         stats.regionsBuilt += 1;
@@ -3039,6 +3334,7 @@ export function perimeterMidpoint(side, size) {
  */
 function synthesizeZoneRegion({
     substrate, region_id, zoneIdx, regionSize, exitSides, adapter, itemsToPlace = [], goalOwned = false,
+    held = null, introduced = null,
 }) {
     // `itemsToPlace`: the pool items the spiral dealt this cell (the goal among
     // them on the goal cell). `goalOwned`: the engine places the world's goal,
@@ -3048,6 +3344,8 @@ function synthesizeZoneRegion({
             region_id, exitSides, regionSize,
             ...(itemsToPlace.length ? { itemsToPlace } : {}),
             ...(goalOwned ? { goalOwned: true } : {}),
+            ...(held ? { held } : {}),
+            ...(introduced ? { introduced } : {}),
         })
         : null;
     // Zone payload comes entirely from the extractZoneRules channel now
@@ -3164,13 +3462,21 @@ export function assembleZoneRegion({
 //
 // spec = {
 //   substrate, region_id, size, rng, params, biome, itemLib, obstacleLib,
-//   hazardOpts, consumableTileOpts,
+//   consumableTileOpts,
 //   entrances: [{ side, tile }],                                  // 0 or 1
 //   exits:     [{ exit_id?, exitName?, side?, tile?, target_region?,
 //                 access_rule? }],
 //   locations: [{ id, item?, access_rule? }],
 //   useSourceLocationName,   // stamp loc.global_name = id (top-down)
 //   sizeFromCapacity,        // default true; false = start at `size` (C2)
+//   held,                    // optional REGION HELD ITEMS (see
+//                            // heldFromArrivalInventory): forwarded as
+//                            // generateRegionCore's `held` / zoneCtx.held;
+//                            // absent = unknown (top-down passes none)
+//   introduced,              // optional REGION INTRODUCED ITEMS (see
+//                            // introducedFromGrid): forwarded as
+//                            // generateRegionCore's `introduced` /
+//                            // zoneCtx.introduced (top-down passes it)
 // }
 //
 // Two branches by substrate kind:
@@ -3200,6 +3506,17 @@ const LOCATION_FIT_MAX_ATTEMPTS = 10;
 
 function generateRegionProcedural(spec) {
     const adapter = getAdapter(spec.substrate);
+    // ⛓ CONTENT SETS C3 — the region's content packs must be in `params.contentSet` (no-op when none are needed).
+    //   C4: a region needing only its default pack, handed no set, takes it from the preload cache.
+    const contentParams = assertContentLoaded(spec.params, spec.substrate);
+    if (contentParams !== spec.params) spec = { ...spec, params: contentParams };
+    // ⛓ CONTENT SETS GEN-1 — a region whose spec names no biome takes the world's, through the substrate's own
+    //   hook (the maze's `regionBiomeOf`: one biome, or a mix picked by hash of the seed and the region id; no rng
+    //   draw). No hook, or no world setting, leaves it null, so the sizing below and the core see what they saw.
+    if (spec.biome == null) {
+        const picked = adapter.regionBiomeOf?.({ params: spec.params, regionId: spec.region_id }) ?? null;
+        if (picked) spec = { ...spec, biome: picked };
+    }
 
     // Core exit specs — size-independent, so reused across retry-grow
     // attempts below.
@@ -3223,6 +3540,10 @@ function generateRegionProcedural(spec) {
             item_placements.push({ item_id: loc.item, location_id: loc.id });
         }
     }
+    // ⛓ ITEM INTRODUCTION — the items this spec asks the region to introduce, DERIVED from its locations
+    //   (`procgenCore/itemIntroduction.js`), so a regenerate from a document replays the first request.
+    //   `null` for a substrate that declares nothing: its core input is unchanged.
+    const introduce = introductionRequestOf(adapter, spec);
     // Every location id placeFromRules is responsible for realising.
     const requestedLocIds = new Set([
         ...Object.keys(location_rules),
@@ -3277,6 +3598,9 @@ function generateRegionProcedural(spec) {
             rng: spec.rng,
             params: spec.params,
             biome: spec.biome ?? null,
+            ...(spec.held ? { held: spec.held } : {}),
+            ...(spec.introduced ? { introduced: spec.introduced } : {}),
+            ...(introduce ? { introduce } : {}),
         });
         // exit_rules maps the core's resolved exit_id (by side) to the
         // spec's access rule — rebuilt per attempt since exits_placed is
@@ -3292,6 +3616,7 @@ function generateRegionProcedural(spec) {
         }
         // ⛓ CONCEPT LIBRARY T1 — `params` carries the world's concept list
         // (`params.concepts`) to the placer that realises a gate as one.
+        // ⛓ CONTENT SETS C3 — and the world's loaded content set (`params.contentSet`).
         placement = adapter.placeFromRules(core.world, {
             exit_rules, location_rules, item_placements, rng: spec.rng, params: spec.params,
         });
@@ -3334,15 +3659,14 @@ function generateRegionProcedural(spec) {
         loc.id = specLocId;
         if (spec.useSourceLocationName) loc.global_name = specLocId;
         const sl = specById.get(specLocId);
-        if (sl?.access_rule) loc.access_rule = sl.access_rule;
-        else if (spec.defaultLocationRuleToTrue) loc.access_rule = { rule: 'True_' };
+        if (sl?.access_rule) loc.access_rule = keepAuthoredRule(loc, sl.access_rule);
+        else if (spec.defaultLocationRuleToTrue) loc.access_rule = keepAuthoredRule(loc, { rule: 'True_' });
     }
     for (const ex of extracted_rules.exits) {
-        if (exit_rules[ex.id]) ex.access_rule = exit_rules[ex.id];
+        if (exit_rules[ex.id]) ex.access_rule = keepAuthoredRule(ex, exit_rules[ex.id]);
     }
 
     adapter.applyContentModules?.(core.world, {
-        hazardOpts: spec.hazardOpts ?? null,
         consumableTileOpts: spec.consumableTileOpts ?? null,
     }, spec.rng);
 
@@ -3496,7 +3820,10 @@ function* generateRegionZoneGen(spec) {
             const hasNonDriftableTop = arrowless.length > driftable.length;
             const toDrift = hasNonDriftableTop ? driftable : driftable.slice(1);
             toDrift.forEach(({ s }, k) => {
-                s.requirement = [...s.requirement, freeDrifts[k % freeDrifts.length]];
+                const item = freeDrifts[k % freeDrifts.length];
+                s.requirement = [...s.requirement, item];
+                // ⛓ P5d — the free item this region LEANS ON (only these are granted).
+                noteFreeItemUsed(item);
             });
         }
     }
@@ -3518,7 +3845,12 @@ function* generateRegionZoneGen(spec) {
     // keeps the gated back portal (it has the width for a back-portal branch
     // tip), so column output stays byte-identical.
     const ent = spec.entrances?.[0];
-    if (ent && (ent.requirement !== undefined || ent.access_rule !== undefined)) {
+    // ⛓ P5d — a caller that supplies the back exit itself (the APWorld Editor's
+    //   regenerate: the document's exit to the parent, pinned on the entrance side,
+    //   realised as below) gets no second one. Sphere growth never puts an exit on
+    //   the entrance side, so its regions are unchanged.
+    if (ent && (ent.requirement !== undefined || ent.access_rule !== undefined)
+        && !exitSpecs.some((s) => s.side === ent.side)) {
         // Gated back portal (column) vs ungated (braid) — the substrate
         // decides from its regionParams; default gated.
         const backGated = adapter.backPortalGated?.(spec.params) ?? true;
@@ -3546,8 +3878,16 @@ function* generateRegionZoneGen(spec) {
         : baseZoneSpecs;
     // `ordinal`: which of the substrate's zones this region is (sphere growth's
     // `sphereZoneOrdinal`; 0 for a caller that names none) — read by a zone
-    // source whose regions are content (jta, noiz2sa).
-    const zoneCtx = { ordinal: spec.zoneOrdinal ?? 0 };
+    // source whose regions are content (jta, noiz2sa). `entrance`: the way back
+    // and the region's entry gate (the requirement every player inside holds) —
+    // read by cloudberry, whose way back is a door of its own. `held` (only when
+    // the driver knows it): the REGION HELD ITEMS — read by no substrate yet.
+    const zoneCtx = {
+        ordinal: spec.zoneOrdinal ?? 0,
+        entrance: ent?.side ? { side: ent.side, ...requirementOf(ent) } : null,
+        ...(spec.held ? { held: spec.held } : {}),
+        ...(spec.introduced ? { introduced: spec.introduced } : {}),
+    };
     const zoneRules = typeof adapter.generateZoneForSpecsGen === 'function'
         ? yield* adapter.generateZoneForSpecsGen(zoneSpecs, zoneCtx)
         : adapter.generateZoneForSpecs(zoneSpecs, zoneCtx);
@@ -3702,8 +4042,74 @@ export function* generateRegionGen(spec) {
 export function generateRegion(spec) {
     const gen = generateRegionGen(spec);
     let r = gen.next();
-    while (!r.done) r = gen.next();
+    while (!r.done) {
+        notePendingGeneration(r.value);
+        r = gen.next();
+    }
     return r.value;
+}
+
+// --- Free items a realise LEANED ON (P5d, ⚖ Robert 2026-11-05) ---
+//
+// A top-down caller hands the realiser `freeItems` (the slot's starting items +
+// the target's library items the source does not define, `grantedLibraryItems`).
+// The ONE reader is the surplus-exit drift above: a drifted exit's geometry needs
+// the item, its logic does not, so the item must be held from the start. Every
+// other free item is never leaned on. `collectUsedFreeItems(fn)` runs `fn` and
+// answers the free items the realises inside it drifted onto an exit (unique, in
+// first-use order), so the grant can be narrowed to exactly those. Nests: an
+// inner call's items are also reported to the outer one.
+
+let _freeItemCollector = null;
+
+function noteFreeItemUsed(item) {
+    if (_freeItemCollector && !_freeItemCollector.includes(item)) _freeItemCollector.push(item);
+}
+
+/** Run `fn` synchronously; answer `{ value, used }` — `fn`'s value and the free items it drifted onto. */
+export function collectUsedFreeItems(fn) {
+    const outer = _freeItemCollector;
+    const used = [];
+    _freeItemCollector = used;
+    try {
+        return { value: fn(), used };
+    } finally {
+        _freeItemCollector = outer;
+        if (outer) for (const item of used) if (!outer.includes(item)) outer.push(item);
+    }
+}
+
+// --- Pending generations (a synchronous drain that could not wait) ---
+//
+// A substrate whose generation runs outside JS (cloudberry's game page) yields an
+// event carrying `await` and, drained synchronously, refuses by name: it could not
+// wait. `collectPendingGenerations(fn)` runs `fn` and hands back every such promise
+// the synchronous drains inside it skipped, so a caller that CAN wait (the APWorld
+// Editor's Generate ▸) awaits exactly that work and asks once more. A substrate
+// that never yields `await` leaves the list empty: its callers are unchanged.
+
+let _pendingCollector = null;
+
+function notePendingGeneration(event) {
+    const pending = event?.await;
+    if (_pendingCollector && pending && typeof pending.then === 'function') _pendingCollector.push(pending);
+}
+
+/**
+ * Run `fn` synchronously; answer `{ value, pending }` — `fn`'s return value and the
+ * promises the synchronous region drains inside it yielded but could not wait on
+ * (`[]` for a substrate that generates synchronously). Nests: an inner call
+ * collects its own, and they are not reported to the outer one.
+ */
+export function collectPendingGenerations(fn) {
+    const outer = _pendingCollector;
+    const pending = [];
+    _pendingCollector = pending;
+    try {
+        return { value: fn(), pending };
+    } finally {
+        _pendingCollector = outer;
+    }
 }
 
 // Phase ① of shuffled-spiral (the "arrange" step): validate the config, build
@@ -3985,7 +4391,7 @@ function resolveSpiralContentSource(id, config = {}) {
     if (adapter && typeof adapter.zoneCount === 'number') {
         return {
             poolSize: adapter.zoneCount,
-            instantiate: ({ region_id, ordinal, regionSize, exitSides, itemsToPlace, goalOwned }) =>
+            instantiate: ({ region_id, ordinal, regionSize, exitSides, itemsToPlace, goalOwned, held, introduced }) =>
                 synthesizeZoneRegion({
                     substrate: id,
                     region_id,
@@ -3995,6 +4401,8 @@ function resolveSpiralContentSource(id, config = {}) {
                     adapter,
                     itemsToPlace,
                     goalOwned,
+                    held,
+                    introduced,
                 }),
         };
     }
@@ -4040,9 +4448,13 @@ function buildLibraryContentSource(sourceId, doc) {
     const usage = new Map(); // entry_id -> times used
     return {
         poolSize: entries.length,
-        instantiate: ({ region_id, regionSize, exitSides }) => {
+        instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
+                //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
+                //   such entry is a Seedling-derived room. Identity on every library without the field.
+                if (e.interior_exits > 0) return false;
                 const has = new Set(e.exit_sides ?? []);
                 for (const s of need) if (!has.has(s)) return false;
                 return true;
@@ -4067,7 +4479,9 @@ function buildLibraryContentSource(sourceId, doc) {
                     `${sourceId}: substrate '${pick.substrate}' (entry '${pick.entry_id}') `
                     + 'has no instantiateLibraryEntry hook');
             }
-            const region = sub.instantiateLibraryEntry(pick, { region_id, exitSides, regionSize });
+            const region = sub.instantiateLibraryEntry(pick, {
+                region_id, exitSides, regionSize, ...(held ? { held } : {}), ...(introduced ? { introduced } : {}),
+            });
             // The engine owns items on "pure geometry" slots: stamp a filler on
             // any slot the substrate left un-itemed so the compiled pool balances
             // 1:1 with locations (a slot with no item is an unfillable location).
@@ -4094,7 +4508,6 @@ export function realiseSpiralRegions(plan, config) {
         obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     const { regionSize } = config;
@@ -4154,12 +4567,17 @@ export function realiseSpiralRegions(plan, config) {
 
         const region_id = regionIdForCell(cell);
         const source = (sourceCache[substrate] ??= resolveSpiralContentSource(substrate, config) ?? null);
+        // REGION HELD ITEMS: the arrival approximation, for content cells and
+        // procedural cells alike (no rng; the grid as it stands before this cell).
+        const held = heldFromArrivalInventory(grid);
+        // ⛓ REGION INTRODUCED ITEMS (slice 2b): what stands at every other cell built so far.
+        const introduced = introducedFromGrid(grid, region_id);
         let region;
         if (source) {
             // Content source: instantiate its Nth entry from the items it was
             // dealt. It draws no rng.
             region = source.instantiate({
-                region_id, ordinal, regionSize, exitSides, itemsToPlace, goalOwned: goalCell >= 0,
+                region_id, ordinal, regionSize, exitSides, itemsToPlace, goalOwned: goalCell >= 0, held, introduced,
             });
             if (region.notes?.length) contentNotes.push(...region.notes);
         } else {
@@ -4177,11 +4595,13 @@ export function realiseSpiralRegions(plan, config) {
                 items_to_place: itemsToPlace,
                 obstacles_to_place: pairedObstacles(itemsToPlace, pool.obstacles, obstacleLib),
                 itemLib: i === goalCell ? itemLib : baseItemLib, obstacleLib, rng, params: regionParams,
-                hazardOpts,
                 consumableTileOpts,
+                held,
+                introduced,
             });
             pool.markPlaced({ placed_obstacles: region.placed_obstacles });
         }
+        noteRegionIntroduction(region, regionParams);
         assertSpiralCellItemsPlaced(region, itemsToPlace, substrate);
         grid.placeRegion(cell, region);
     }
@@ -4925,10 +5345,22 @@ export function recordedConceptsOf(regionParams) {
 /**
  * The rebuild's `regionParams`: the caller's (or `{}`), with a recorded
  * concept list laid UNDER it — a caller that passes its own `concepts` wins.
+ * ⛓ CONTENT SETS C3 — the recorded content list (`procgen_metadata[p].content`)
+ * comes back the same way, as `regionParams.content`; a caller's own wins. The
+ * loaded set does not: the rebuild is synchronous, so its caller awaits
+ * `worldContent.attachContentSet` before it generates (an append).
+ * ⛓ CONTENT SETS PL-1 — `exists` and `numbers` (Z.5) come back the same way, validated by name.
  * Nothing recorded ⇒ exactly `opts.regionParams ?? {}`, as before T0b.
  */
 export function rebuildRegionParams(meta, optsRegionParams) {
-    const recorded = recordedConceptsOf({ concepts: meta?.[RECORDED_CONCEPTS_KEY] });
+    const recorded = {
+        ...recordedConceptsOf({ concepts: meta?.[RECORDED_CONCEPTS_KEY] }),
+        ...recordedContentOf({
+            [RECORDED_CONTENT_KEY]: meta?.[RECORDED_CONTENT_KEY], ...recordedWorldSettingsOf(meta),
+            // ⛓ CONTENT SETS GEN-1 — a substrate's own recorded settings (the maze's biome) come back as they went.
+            ...Object.fromEntries(recordedRegionParamKeys().filter((k) => meta?.[k] !== undefined).map((k) => [k, meta[k]])),
+        }),
+    };
     if (!Object.keys(recorded).length) return optsRegionParams ?? {};
     return { ...recorded, ...(optsRegionParams ?? {}) };
 }
@@ -4958,12 +5390,24 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     const nodes = treeMeta.nodes.map((n) => ({ ...n, usedSides: new Set(n.usedSides ?? []) }));
 
     // Size the grid from grid_dims (or the node cells), then rebuild each region.
-    let width = meta.grid_dims?.width ?? 0;
-    let height = meta.grid_dims?.height ?? 0;
+    // ⛓ S2: the box is anchored at the slot's `grid_origin` (else (0,0), as `grid_dims` is written), spans
+    //   `grid_dims` from there, and is widened to every node cell on either side; floored at 5 as before. For a
+    //   document without `grid_origin` (every committed one) that is width = max(grid_dims, gx + 1): unchanged.
+    const origin = isSignedCell(meta.grid_origin) ? meta.grid_origin : { gx: 0, gy: 0 };
+    let minX = origin.gx;
+    let minY = origin.gy;
+    let maxX = origin.gx + (meta.grid_dims?.width ?? 0) - 1;
+    let maxY = origin.gy + (meta.grid_dims?.height ?? 0) - 1;
     for (const n of nodes) {
-        if (n.cell) { width = Math.max(width, n.cell.gx + 1); height = Math.max(height, n.cell.gy + 1); }
+        if (!n.cell) continue;
+        minX = Math.min(minX, n.cell.gx);
+        minY = Math.min(minY, n.cell.gy);
+        maxX = Math.max(maxX, n.cell.gx);
+        maxY = Math.max(maxY, n.cell.gy);
     }
-    const grid = new Grid({ width: Math.max(5, width), height: Math.max(5, height) });
+    const grid = new Grid({
+        width: Math.max(5, maxX - minX + 1), height: Math.max(5, maxY - minY + 1), minX, minY,
+    });
     let regionSize = opts.regionSize ?? null;
     for (const node of nodes) {
         if (!node.cell) continue;
@@ -5012,7 +5456,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     }
     const root = nodes.find((n) => n.parent == null);
     const startCell = root?.cell
-        ?? { gx: Math.floor(grid.width / 2), gy: Math.floor(grid.height / 2) };
+        ?? { gx: grid.minX + Math.floor(grid.width / 2), gy: grid.minY + Math.floor(grid.height / 2) };
 
     // Recover the config from the rules.json (overridable via opts).
     const victoryItem = rulesJson.game_info?.[playerId]?.completion_condition?.item ?? null;
@@ -5030,7 +5474,6 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         itemLib,
         // ⛓ T0b — the world's recorded concepts come back (`rebuildRegionParams`).
         regionParams: rebuildRegionParams(meta, opts.regionParams),
-        hazardOpts: opts.hazardOpts ?? undefined,
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,
@@ -5085,7 +5528,10 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         placed: new Set(nodes.map((n) => n.index)),
         batchStart: plan.spheres.length,
         totalNodes: nodes.length,
-        dims: { width: grid.width, height: grid.height },
+        // ⛓ S2: the origin only when it is not (0,0) (the envelope's `dims` is unchanged for every document today).
+        dims: grid.minX !== 0 || grid.minY !== 0
+            ? { width: grid.width, height: grid.height, minX: grid.minX, minY: grid.minY }
+            : { width: grid.width, height: grid.height },
         startCell,
     };
 }
@@ -5101,6 +5547,7 @@ export function buildSphereTree(plan, opts = {}, rng) {
     const { allocation } = allocateSphereTree(plan, opts, rng);
     const wired = wireSphereTree(plan, allocation, opts, rng);
     placeSphereTreeItems(plan, wired.nodes);
+    scheduleSphereIntroductions(plan, wired.nodes, { regionParams: opts.regionParams ?? {}, entryOf: registryEntryOf });
     return {
         nodes: wired.nodes,
         substrateCounts: wired.substrateCounts,
@@ -5150,6 +5597,9 @@ export function compactSphereTree(tree) {
             // disjunct and narrow an OR. Omitted otherwise, so every other
             // world's compacted tree is byte-identical.
             ...(n.gateRule ? { gateRule: n.gateRule } : {}),
+            // ⛓ ITEM INTRODUCTION — the planner's recorded decision (`sphereIntroductions.js`), ONLY on a node
+            //   of a substrate that declares `itemIntroduction`, so every other world's tree is byte-identical.
+            ...(Array.isArray(n.introduces) ? { introduces: n.introduces.map((d) => ({ ...d })) } : {}),
             usedSides: [...(n.usedSides ?? [])],
             childGates: n.childGates,
             isFiller: n.isFiller,
@@ -5276,7 +5726,7 @@ export function rebuildSphereTopology(plan, nodes, opts = {}) {
 // is left to makeLocationName (sphere ids aren't AP-canonical names).
 function buildSphereProceduralRegion({
     substrate, region_id, size, entrances, exitPlans, locations,
-    itemLib, obstacleLib, rng, params, hazardOpts, consumableTileOpts,
+    itemLib, obstacleLib, rng, params, consumableTileOpts, held = null, introductionRequests = false,
 }) {
     return generateRegion({
         substrate,
@@ -5287,7 +5737,6 @@ function buildSphereProceduralRegion({
         biome: null,
         itemLib,
         obstacleLib,
-        hazardOpts,
         consumableTileOpts,
         entrances,
         exits: exitPlans.map((e) => ({
@@ -5297,6 +5746,8 @@ function buildSphereProceduralRegion({
             id: l.id, item: l.item, ...(l.rule ? { access_rule: l.rule } : {}),
         })),
         defaultLocationRuleToTrue: true,
+        ...(held ? { held } : {}),
+        ...(introductionRequests ? { introductionRequests: true } : {}),
     });
 }
 
@@ -5336,7 +5787,7 @@ function zoneExitGate(e) {
 function* buildSphereZoneRegion({
     substrate, region_id, regionSize, exitPlans, locations,
     entranceSide, entryGate = [], entryGateCounts = {},
-    regionParams = {}, seed, zoneOrdinal = 0,
+    regionParams = {}, seed, zoneOrdinal = 0, held = null,
 }) {
     if (!entranceSide && exitPlans.length === 0) {
         throw new Error(`growSpheres: zone region '${region_id}' has neither `
@@ -5361,6 +5812,7 @@ function* buildSphereZoneRegion({
             ? [{ side: entranceSide, requirement: entryGate, counts: entryGateCounts }]
             : [],
         zoneOrdinal,
+        ...(held ? { held } : {}),
     });
 }
 
@@ -5412,7 +5864,7 @@ function buildSphereLibrarySource(sourceId, doc) {
         instantiate: (specs) => {
             const {
                 region_id, regionSize, exitPlans, locations, entranceSide,
-                entryGate = [], entryGateCounts = {}, regionParams = {},
+                entryGate = [], entryGateCounts = {}, regionParams = {}, held = null,
             } = specs;
             // Sides this region needs, ORDERED (entrance first so its portal
             // assignment is stable, then children in exit-plan order). The
@@ -5425,15 +5877,31 @@ function buildSphereLibrarySource(sourceId, doc) {
             // Fit (v1, bounce): enough re-keyable portals for every needed side
             // AND enough location slots for the node's items. (No ⊆-by-side match
             // — bounce relabels; count is the constraint.)
-            const fitting = entries.filter((e) =>
-                (e.exit_sides?.length ?? 0) >= neededSides.length
-                && (e.location_slots ?? 0) >= nLocs);
+            // The entry's own substrate may REFUSE the slot (`libraryEntryRefusal`, the
+            // precheck the APWorld editor's picker asks): its hook would throw, or (cloudberry,
+            // P3a) its level's real geometry — coins and end door needing the level's own
+            // items — is not sound behind these gates. Refused entries are not picked;
+            // a substrate that declares none is asked nothing.
+            const refusals = [];
+            const fitting = entries.filter((e) => {
+                if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
+                if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
+                const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
+                const why = typeof refuse === 'function' ? refuse(e, {
+                    region_id, regionSize, exitSides: neededSides,
+                    locationSpecs: locations.map((l) => ({ item: l.item })), regionParams,
+                    entranceSide: entranceSide ?? null, entryGate, exitPlans,
+                }) : null;
+                if (why) refusals.push(why);
+                return !why;
+            });
             if (fitting.length === 0) {
                 throw new Error(
                     `${sourceId}: no entry fits sphere slot (needs ${neededSides.length} `
                     + `side(s) [${neededSides.join(',')}] + ${nLocs} location(s)) for region `
                     + `'${region_id}' (library '${doc.name ?? doc.library_id}', `
-                    + `${entries.length} entries)`);
+                    + `${entries.length} entries${refusals.length ? `; ${refusals.length} refused by their `
+                        + `substrate, e.g. ${refusals[0]}` : ''})`);
             }
             // Least-used-then-declaration-order — rng-free.
             let pick = fitting[0];
@@ -5445,7 +5913,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             usage.set(pick.entry_id, (usage.get(pick.entry_id) ?? 0) + 1);
             return buildSphereLibraryRegion(sourceId, pick, {
                 region_id, regionSize, exitPlans, locations, entranceSide,
-                entryGate, entryGateCounts, regionParams, neededSides,
+                entryGate, entryGateCounts, regionParams, neededSides, held,
             });
         },
     };
@@ -5457,7 +5925,7 @@ function buildSphereLibrarySource(sourceId, doc) {
 // assembleZoneRegion tail. Draws no rng.
 function buildSphereLibraryRegion(sourceId, entry, {
     region_id, regionSize, exitPlans, locations, entranceSide,
-    entryGate = [], entryGateCounts = {}, regionParams = {}, neededSides,
+    entryGate = [], entryGateCounts = {}, regionParams = {}, neededSides, held = null,
 }) {
     const adapter = getAdapter(entry.substrate);
     if (typeof adapter.instantiateLibraryEntryForSpecs !== 'function') {
@@ -5482,6 +5950,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
             locationSpecs: locations.map((l) => ({ item: l.item })),
             fillerItem: LIBRARY_SLOT_FILLER_ITEM,
             regionParams,
+            ...(held ? { held } : {}),
         });
         // Overlay each child exit's gate onto its extracted exit (matched by side via
         // exits_placed). The ENTRANCE side has no forward exit in the tile branch —
@@ -5495,7 +5964,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
             const r = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
             if (!r) continue;
             const ex = exitById.get(sideToExitId.get(e.side));
-            if (ex) ex.access_rule = r;
+            if (ex) ex.access_rule = keepAuthoredRule(ex, r);
         }
         region.placed_logic_gates = region.placed_logic_gates ?? [];
         return region;
@@ -5510,6 +5979,11 @@ function buildSphereLibraryRegion(sourceId, entry, {
         locationSpecs: locations.map((l) => ({ item: l.item })),
         fillerItem: LIBRARY_SLOT_FILLER_ITEM,
         regionParams,
+        // What a requirement-aware hook needs to place items soundly (cloudberry):
+        // the side it is entered by and what every player entering holds.
+        entranceSide: entranceSide ?? null,
+        entryGate,
+        ...(held ? { held } : {}),
     });
 
     // Gate OVERLAY: each child exit carries its gate rule; the entrance side
@@ -5527,6 +6001,24 @@ function buildSphereLibraryRegion(sourceId, entry, {
         if (r) exitRules[entranceSide] = r;
     }
     if (Object.keys(exitRules).length) zoneRules.exitRules = exitRules;
+    // A hook that returns its own exit PATHS (a requirement the level really has —
+    // cloudberry's end door) keeps them: assembleZoneRegion prefers paths over
+    // exitRules, so the overlay gate is ANDed onto every path as a logic_gate
+    // obstacle instead of being dropped. Bounce and runner return no exitPaths
+    // here, so their regions are unchanged.
+    for (const [side, rule] of Object.entries(exitRules)) {
+        const paths = zoneRules.exitPaths?.[side];
+        if (!paths) continue;
+        const gateId = `sphere_gate_${region_id}_${side}`;
+        zoneRules.obstacleDefs = {
+            ...(zoneRules.obstacleDefs ?? {}),
+            [gateId]: { id: gateId, name: `Sphere gate (${side})`, clear_set_type: 'rule', clear_rule: rule },
+        };
+        zoneRules.exitPaths = {
+            ...zoneRules.exitPaths,
+            [side]: paths.map((p) => ({ ...p, obstacles: [...(p.obstacles ?? []), gateId] })),
+        };
+    }
 
     const region = assembleZoneRegion({
         substrate: entry.substrate,
@@ -5706,12 +6198,25 @@ function andComposeRules(a, b) {
 }
 
 /**
+ * ⛓⛓ procgen-region-authored-rules — **THE RULE A SITE THAT OVERRIDES AN EXTRACTED RULE WRITES** (⚖ the user
+ * 2026-11-03, *"A: Fix, marked rules only"*). `pipelineRule` is what the site wrote before: the spec's rule, the
+ * sphere default `True_`, or the driver's gate. An entry the substrate did NOT mark (`procgenCore/authoredRule.js`)
+ * gets exactly that, as before — path-walk pollution still never leaks. A MARKED entry gets the pipeline's rule AND
+ * the substrate's own (`andComposeRules`; a `True_` pipeline rule is no rule, so it yields the authored rule alone).
+ */
+function keepAuthoredRule(entry, pipelineRule) {
+    const authored = authoredRuleOf(entry);
+    if (!authored) return pipelineRule;
+    return andComposeRules(pipelineRule?.rule === 'True_' ? null : pipelineRule, authored);
+}
+
+/**
  * Realise ONE atlas node: hand the entry to the substrate's atlas hook for
  * geometry + authored rules, then AND the driver's per-child gate onto each
  * retained exit. Draws no rng. Returns { region, notes }.
  */
 function buildSphereAtlasRegion(sourceId, entry, {
-    region_id, exitPlans, locations, neededSides,
+    region_id, exitPlans, locations, neededSides, held = null,
 }) {
     const adapter = getAdapter(entry.substrate);
     if (typeof adapter.instantiateAtlasEntryForSpecs !== 'function') {
@@ -5730,6 +6235,7 @@ function buildSphereAtlasRegion(sourceId, entry, {
         exitRules,
         locationSpecs: locations.map((l) => ({ item: l.item })),
         fillerItem: LIBRARY_SLOT_FILLER_ITEM,
+        ...(held ? { held } : {}),
     });
 
     // The driver's gate rides ON TOP of the atlas's own rule for that exit —
@@ -5898,7 +6404,8 @@ function buildNodeRealiserSpecs(node, tree, grid, regionSize, deps = {}) {
         entrances = [{ side: entranceSide, tile: entranceTile }];
     }
 
-    const locations = node.items.map((it) => ({ id: it.id, item: it.item, rule: null }));
+    // ⛓ ITEM INTRODUCTION — a location the planner put behind an introduced item carries its rule.
+    const locations = node.items.map((it) => ({ id: it.id, item: it.item, rule: it.rule ?? null }));
 
     return {
         region_id, cell, parentNode, parentExitPlaced,
@@ -5940,6 +6447,9 @@ function applySphereBackExit(grid, node, specs, region, { assumeBidirectional = 
  */
 export function reRollSphereRegion(grid, node, tree, {
     seed, regionSize, regionParams = {}, assumeBidirectional = true,
+    // The world's sphere plan, for the REGION HELD ITEMS the re-rolled zone is
+    // handed (as the first build was). Absent → no `held` (unknown).
+    spherePlan = null,
 } = {}) {
     if (!regionSize || !regionSize.width || !regionSize.height) {
         throw new Error('reRollSphereRegion: regionSize.{width,height} required');
@@ -5955,6 +6465,7 @@ export function reRollSphereRegion(grid, node, tree, {
         throw new Error(`reRollSphereRegion: substrate '${node.substrate}' has no zone realiser`);
     }
     const specs = buildNodeRealiserSpecs(node, tree, grid, regionSize);
+    const held = spherePlan ? sphereHeldItems(spherePlan, node, tree.nodes) : null;
     const gen = buildSphereZoneRegion({
         substrate: node.substrate,
         region_id: specs.region_id,
@@ -5968,6 +6479,7 @@ export function reRollSphereRegion(grid, node, tree, {
         seed,
         zoneOrdinal: sphereZoneOrdinal(node, tree),
         adapter,
+        ...(held ? { held } : {}),
     });
     let r = gen.next();
     while (!r.done) r = gen.next();
@@ -6480,13 +6992,13 @@ function placeSphereTreeCells(grid, nodes, rng, {
  */
 function* realiseSphereNodes(grid, nodes, tree, rng, {
     fromIndex = 0, total = nodes.length,
-    regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
-    assumeBidirectional, childrenByParent, stats, librarySources = null,
+    regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
+    assumeBidirectional, childrenByParent, stats, librarySources = null, spherePlan = null,
 }) {
     for (let i = fromIndex; i < nodes.length; i++) {
         yield* realiseOneSphereNode(grid, nodes[i], tree, rng, {
-            total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
-            assumeBidirectional, childrenByParent, stats, librarySources,
+            total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
+            assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
         });
     }
 }
@@ -6503,10 +7015,14 @@ function* realiseSphereNodes(grid, nodes, tree, rng, {
  * replace=false this is byte-identical to the prior inline loop body.
  */
 function* realiseOneSphereNode(grid, node, tree, rng, {
-    total = 0, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    total = 0, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, childrenByParent, stats, replace = false,
-    librarySources = null,
+    librarySources = null, spherePlan = null,
 }) {
+    // REGION HELD ITEMS: exact, from the plan (null — and so no `held` — when
+    // the caller has no plan to hand). Pure; draws no rng.
+    const held = spherePlan ? sphereHeldItems(spherePlan, node, tree.nodes) : null;
+    const heldSpec = held ? { held } : {};
     // Cell + side were resolved by the placement pre-pass
     // (occupancy-aware adjacency, remote only when fully surrounded).
     const isTeleporter = node.isTeleporter;
@@ -6550,7 +7066,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
         const placed = atlasSource.instantiate({
             region_id, regionSize, exitPlans, locations, entranceSide,
             entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams,
-            atlasEntryId: node.atlasEntry,
+            atlasEntryId: node.atlasEntry, ...heldSpec,
         });
         region = placed.region;
         if (stats && placed.notes.length > 0) {
@@ -6574,7 +7090,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
         }
         region = source.instantiate({
             region_id, regionSize, exitPlans, locations, entranceSide,
-            entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams,
+            entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams, ...heldSpec,
         });
     } else {
         const adapter = getAdapter(node.substrate);
@@ -6586,8 +7102,17 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
                 entrances,
                 exitPlans,
                 locations,
-                itemLib, obstacleLib, rng, params: regionParams, hazardOpts, consumableTileOpts,
+                itemLib, obstacleLib, rng, params: regionParams, consumableTileOpts,
+                ...heldSpec,
+                ...(Array.isArray(node.introduces) ? { introductionRequests: true } : {}),
             });
+            // ⛓ ITEM INTRODUCTION — requests are the GATE here: a declared item the planner did not
+            //   request would move every later sphere (the plan IS the oracle), so it is refused by name.
+            if (Array.isArray(node.introduces)) {
+                const extra = unrequestedIntroductions(adapter, regionParams, region.extracted_rules?.locations,
+                    { items: Object.fromEntries(node.introduces.map((d) => [d.item, 1])) });
+                if (extra.length) throw new Error(ITEM_INTRODUCTION_REFUSALS.unrequested(region_id, extra));
+            }
         } else if (typeof adapter.generateZoneForSpecs === 'function'
                 || typeof adapter.generateZoneForSpecsGen === 'function') {
             region = yield* buildSphereZoneRegion({
@@ -6603,6 +7128,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
                 seed: (rng.next() * 0x7fffffff) | 0,
                 zoneOrdinal: sphereZoneOrdinal(node, tree),
                 adapter,
+                ...heldSpec,
             });
         } else {
             throw new Error(`growSpheres: substrate '${node.substrate}' has neither `
@@ -6610,6 +7136,14 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
         }
     }
 
+    // ⛓ THE INTRODUCTIONS REPORT — a node the planner decided NONE carries the planner's reason; a filler is never
+    //   asked. The plan's own items (the spec's) are the driver's, never the region's introductions.
+    noteRegionIntroduction(region, regionParams, {
+        driverItems: locations.map((l) => l.item).filter((i) => i != null && !(node.introduces ?? [])
+            .some((d) => d.item === i)),
+        reasonIfNone: node.isFiller ? INTRODUCTION_NOT_PLACED_REASONS.filler
+            : (node.introductionNone ?? INTRODUCTION_NOT_PLACED_REASONS.notDrawn),
+    });
     if (replace) grid.replaceRegion(cell, region);
     else grid.placeRegion(cell, region);
     if (isTeleporter) {
@@ -6656,7 +7190,6 @@ export function* growSpheresGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -6759,8 +7292,8 @@ export function* growSpheresGen(config) {
     // the prior inline loops.
     placeSphereTreeCells(grid, tree.nodes, rng, { startCell, teleporterMinGap, dims });
     yield* realiseSphereNodes(grid, tree.nodes, tree, rng, {
-        regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
-        assumeBidirectional, childrenByParent, stats, librarySources,
+        regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
+        assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     });
 
     // Every exit was allocated to a specific child (or teleporter), so
@@ -6804,8 +7337,8 @@ function resolveBatchSize(spheresPerBatch, waves) {
  */
 export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     prevCount, placed, startCell, teleporterMinGap, dims,
-    total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
-    assumeBidirectional, stats, librarySources = null,
+    total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
+    assumeBidirectional, stats, librarySources = null, spherePlan = null,
 }) {
     // childrenByParent over ALL nodes, in index order (== stable exit-plan
     // order); touchedPriorHosts = earlier-batch hosts that gained a child now.
@@ -6824,8 +7357,8 @@ export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     let realiseStart = prevCount;
     for (const h of touchedPriorHosts) realiseStart = Math.min(realiseStart, h);
     const realiseOpts = {
-        total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
-        assumeBidirectional, childrenByParent, stats, librarySources,
+        total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
+        assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     };
     for (let i = realiseStart; i < nodes.length; i++) {
         const node = nodes[i];
@@ -6865,7 +7398,6 @@ export function* growSpheresBatchedGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -6968,12 +7500,13 @@ export function* growSpheresBatchedGen(config) {
         // already-realised waves; the new waves' items land on their nodes).
         for (const nd of nodes) nd.items = [];
         placeSphereTreeItems(spherePlan, nodes);
+        scheduleSphereIntroductions(spherePlan, nodes, { regionParams, entryOf: registryEntryOf });
 
         // ③ — place + realise this batch (and re-realise the affected tail).
         yield* realiseSphereBatchGen(grid, nodes, tree, rng, {
             prevCount, placed, startCell, teleporterMinGap, dims,
             total: totalNodes, regionSize, itemLib, obstacleLib, regionParams,
-            hazardOpts, consumableTileOpts, assumeBidirectional, stats, librarySources,
+            consumableTileOpts, assumeBidirectional, stats, librarySources, spherePlan,
         });
     }
 
@@ -7000,7 +7533,7 @@ export async function growSpheresBatchedAsync(config, onProgress = null) {
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
     return r.value;
@@ -7029,7 +7562,7 @@ export async function growSpheresAsync(config, onProgress = null) {
     let r = gen.next();
     while (!r.done) {
         onProgress?.(r.value);
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
     return r.value;
@@ -7319,9 +7852,12 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
  * `start_regions`, `items`, `itempool_counts`, `canonical_placements`,
  * `preset_sidecars`, the identity keys (`game_name`, `seed_name`, …); carried by
  * their own opts: `item_groups`, `starting_items`, `exporter`'s
- * `assume_bidirectional_exits`. `game_info`: its completion condition names the
- * source's goal, which the compiled world inherits as the scaffold default (see
- * `completionConditionItem`). The rest of `exporter` (alttp's
+ * `assume_bidirectional_exits`. `game_info`: the compile writes its own, but an
+ * `item_check` completion condition of the source is carried onto it when the
+ * compiled world holds that item (`sourceGoalItemOf`; ⚖ Robert 2026-12-08 —
+ * Adventure/APCalc complete on `Victory`, ALttP on `Triforce`); a goal item the
+ * layout did not place, or a non-item goal, keeps the scaffold's constant-true.
+ * The rest of `exporter` (alttp's
  * `use_auto_indirect_conditions`): a hint to the Python exporter about the
  * SOURCE world's entrances, which the compile re-cut.
  */
@@ -7330,6 +7866,15 @@ export const TOPDOWN_SOURCE_CARRY = Object.freeze({
     worldIdentityKeys: Object.freeze(['game', 'world_class_name', 'world_directory']),
     regionGraphKeys: Object.freeze(['name', 'exits', 'locations', 'entrances']),
 });
+
+/**
+ * The SOURCE world's goal item, when its completion condition is a plain `item_check` (`{type:'item_check', item}`);
+ * null for no source, a constant goal, or any other rule shape. Read off the source, never named per game.
+ */
+export function sourceGoalItemOf(source, playerId) {
+    const cond = source?.game_info?.[String(playerId)]?.completion_condition;
+    return cond?.type === 'item_check' && typeof cond.item === 'string' ? cond.item : null;
+}
 
 /** Write the `TOPDOWN_SOURCE_CARRY` blocks of `source` onto `scaffold` (slot `playerId`). */
 function carrySourceBlocks(scaffold, source, playerId) {
@@ -7436,7 +7981,9 @@ export function buildRulesJson(grid, opts = {}) {
         // this item (state.has(itemName) at runtime). Grid-growth
         // passes the scenario's victory item here so the generated
         // worldgen package satisfies AP's test_completion_condition.
-        // Top-down leaves this null and inherits the scaffold default.
+        // Top-down leaves this null: with a `source`, the source's own
+        // `item_check` goal is carried instead (`sourceGoalItemOf`), when the
+        // compiled world holds that item; otherwise constant-true stays.
         completionConditionItem = null,
         // ⛓ M1 (R8) — the SOURCE Menu a top-down layout stripped
         // (`finalizeTopDown`'s `menuRegion`), emitted IN PLACE OF the synthetic
@@ -7543,6 +8090,19 @@ export function buildRulesJson(grid, opts = {}) {
             .filter((name) => Object.hasOwn(scaffold.items[playerId], name));
         const pool = scaffold.itempool_counts[playerId];
         for (const name of scaffold.starting_items[playerId]) pool[name] = (pool[name] || 0) + 1;
+    }
+
+    // A top-down compile completes on its SOURCE's goal item (⚖ Robert 2026-12-08), written only now that the
+    // compiled regions and starting items are on the scaffold, so `unplacedGoalSentence` can tell whether this
+    // world holds it. Not held (a partial layout cut it off) → the scaffold's constant-true stands, as before.
+    // An explicit `completionConditionItem` (grid growth) was written above and is never overridden here.
+    const sourceGoal = completionConditionItem ? null : sourceGoalItemOf(source, playerId);
+    if (sourceGoal) {
+        const before = scaffold.game_info[playerId].completion_condition;
+        scaffold.game_info[playerId].completion_condition = { type: 'item_check', item: sourceGoal };
+        if (unplacedGoalSentence(scaffold, playerId) !== null) {
+            scaffold.game_info[playerId].completion_condition = before;
+        }
     }
 
     // The slot's flag: every back-exit inherits the forward exit's rule.
@@ -7676,23 +8236,32 @@ export function buildRulesJson(grid, opts = {}) {
     // don't care continue to produce identical output.
     if (procgenMetadata) {
         const allRegions = [...grid.allRegions()];
-        let maxGx = -1, maxGy = -1;
-        for (const region of allRegions) {
-            const cell = region.cell;
-            if (!cell) continue;
-            if (cell.gx > maxGx) maxGx = cell.gx;
-            if (cell.gy > maxGy) maxGy = cell.gy;
-        }
+        // ⛓ S2 (unbounded grid): `grid_dims` is the cells' box widened to (0,0), and `grid_origin` its top-left ONLY
+        //   when that is negative (`procgenCore/cellExtent.recordedGridBox`). With every cell ≥ 0 that is max + 1
+        //   and no origin, byte for byte what this block wrote before — including the slots whose lowest cell is
+        //   above 0 (`seedling_atlas_sphere` AP_1 starts at (4,4)). The readers (`compositeMapDocument.mapBoundsFor`,
+        //   `sidecarIssues` GRID_CELL_OUTSIDE, the sphere-tree rebuild) anchor `grid_dims` at `grid_origin`, else (0,0).
+        const recorded = recordedGridBox(allRegions.map((r) => r.cell));
         // ⛓ P1a (⚖ user 2026-09-27) — the block is the SLOT's: `{[playerId]: block}`,
         //   the shape `preset_sidecars` has.
         const slotMetadata = {
             ...procgenMetadata,
             region_count: allRegions.length,
-            grid_dims: {
-                width: maxGx >= 0 ? maxGx + 1 : 0,
-                height: maxGy >= 0 ? maxGy + 1 : 0,
-            },
+            grid_dims: recorded.grid_dims,
+            ...(recorded.grid_origin ? { grid_origin: recorded.grid_origin } : {}),
         };
+        // ⛓⛓ THE INTRODUCTIONS REPORT (slice 2b; `procgenCore/itemIntroduction.js`) — how many regions configured to
+        // introduce an item got one, and why the rest did not, folded from the notes each driver left on the
+        // regions it built. ABSENT (never empty) when no region was configured, so every other world's metadata is
+        // what it was. The SLOT's, like the rest of this block.
+        const introductions = introductionReport(allRegions.map(regionIntroductionOf));
+        if (introductions) slotMetadata.introductions = introductions;
+        // ⛓⛓ THE GOAL-CONTAINERS REPORT (goal-chest-pipeline; `procgenCore/goalContainer.js`) — how many regions
+        // configured for a goal container got one, and why the rest kept their default goal, read off the slot's
+        // OWN serialised sidecars through each substrate's declared `goalContainer.noteOf`. ABSENT when none was.
+        const goalContainers = goalContainerReportOfSidecars(scaffold.preset_sidecars?.[String(playerId)],
+            (id) => substrateRegistry.get(id));
+        if (goalContainers) slotMetadata.goalContainers = goalContainers;
         scaffold.procgen_metadata = { [String(playerId)]: slotMetadata };
         // ⛓⛓ APWORLD SUBSTRATE CHANGE R6b — the config each content source was
         // installed with, for every source that declares

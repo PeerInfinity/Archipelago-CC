@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "_comment": "WHAT EXISTS where a generated maze room has moving hazards (content sets HAZ-1): two hazard kinds, one that goes back and forth along a path (linear) and one that goes round a closed loop (loop), each with the cell counts the generator may give it. A hazard's cycle follows from its shape and length (hazardPathGen's computeCycleLength). Both say generate: true, so a world that names this pack under \"what exists\" (params.exists) gets hazards in its maze rooms, kept only where every entrance, exit and item of the room stays reachable exactly as without them, with waiting allowed (mazeRoom/mazeHazardLaw.js). Never offered by a theme or by the maze's default pack.",
+  "provenance": {
+    "sources": {
+      "haz1": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-05",
+        "note": "the hazards pack, content sets HAZ-1 (Co-Authored-By: Claude Opus 5.5). Its shapes and lengths are the maze's built-in hazard shapes (hazardPathGen). No approval of its names is recorded"
+      }
+    },
+    "default": "haz1"
+  },
+  "entries": {
+    "hazards:hazard/linear": { "kind": "hazard", "shape": "linear", "lengths": [2, 3, 5], "generate": true },
+    "hazards:hazard/loop": { "kind": "hazard", "shape": "loop", "lengths": [4, 8], "generate": true }
+  }
+}

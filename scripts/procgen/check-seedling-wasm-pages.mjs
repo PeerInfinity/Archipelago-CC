@@ -113,12 +113,11 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-wasm-pages.mjs', kind: 'browser' });
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(n.length + 3);
 const ROOT = arg('root', '').replace(/\/+$/, '');
 const LABEL = arg('label', ROOT);
 const EXPECT_MISSING = process.argv.includes('--expect-missing');
@@ -149,7 +148,7 @@ if (!ROOT) { console.log('FAIL: --root=<siteRoot> is required'); process.exit(1)
  * another build is `check-seedling-bot-differential.mjs`'s job; it honours
  * `SEEDLING_PAGE` for real, because it opens the game page itself.
  */
-const BUILD = 'seedling_bot_ap_p4g';
+const BUILD = 'seedling_bot_ap_p4h';
 const GAME = `${ROOT}/modules/flashPanel/wasm/${BUILD}/game.html`;
 const WASM = `${ROOT}/modules/flashPanel/wasm/${BUILD}/${BUILD}.wasm`;
 const TAPE = 'frontend/modules/seedlingDemo/fixtures/tapes/pit-fall-chain-85.json';

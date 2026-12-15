@@ -31,6 +31,7 @@
  * driven that way.
  */
 
+import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { OVERVIEW, inertRulesOf, overlayLocationCount } from '../procgenCore/setEditorCore.js';
@@ -42,13 +43,14 @@ import { deriveWorldAtlasOf, worldRulesJsonOf } from '../procgenCore/worldDeriva
  */
 import { MAZE_SUBSTRATE } from '../procgenPipeline/regionAtlasMazeProjection.js';
 import {
-    WORLD_FIELDS, exitsOfWorldRoom, isWorldSetRefusal, partAt, partRecordOf,
+    WORLD_FIELDS, exitsOfWorldRoom, isWorldSetRefusal, partAt, partRecordOf, partSpans,
     validateWorldForDownload, worldAdapterFns,
 } from '../procgenCore/worldSetAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { slotName } from './mazeLibraryEntry.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
-import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { MazeAtlasDerivationError, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { interiorExitCount } from './mazeLibraryEntry.js';
 import {
     LIBRARY_FIELDS, ROOM_FIELDS, SET_OP_KINDS as MAZE_SET_OP_KINDS, blankMazeRoomPayload,
     closeRoomSession, createMazeSetAdapter, downloadLibrary, exitRuleKey, exitsOfRoom,
@@ -78,6 +80,7 @@ import {
     exitRuleKey as seedlingExitRuleKey, locationRuleKey as seedlingLocationRuleKey,
 } from '../seedlingDemo/seedlingSetOverlay.js';
 import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
+import { SEEDLING_ATLAS_GAME, labAtlasDoor } from '../seedlingDemo/seedlingAtlasDerivation.js';
 /**
  * ⛓⛓ **THE SEEDLING LINK-SCAN BOUND IS IMPORTED, NOT RE-DERIVED.** `LINK_SCAN`
  * and `linkScanCost` are facts about the SEEDLING substrate — measured over the
@@ -87,6 +90,17 @@ import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.
  * a second cost model that would part company on the first re-measurement.
  */
 import { linkScanBound as seedlingLinkScanBound } from '../seedlingDemo/watchSetEditor.js';
+
+/**
+ * ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07; design-13 ruling (C)): a set holding a pocketed maze room is not USED —
+ * its download, bundle and report refuse with the same sentence the won't-play draft carries
+ * (`mazeExitPocket.exitPocketRefusalOf`), until the pocket is carved. The room still OPENS (the lab's open doors).
+ */
+const withExitPockets = (validate) => (session, ...rest) => {
+    const res = validate(session, ...rest);
+    const why = exitPocketRefusalOf(session.record());
+    return why ? { ...res, ok: false, errors: [...(res.errors ?? []), why] } : res;
+};
 
 /**
  * ⛓ THE SUBSTRATE THIS ARM CAN OPEN. ⛔ Read off the library index's own
@@ -284,6 +298,60 @@ export function roomBaseTag(library, room, entry) {
  *   the two elements, because this file may not touch a DOM (the docblock's own
  *   law) — the page reads its own inputs and hands back a plain object.
  */
+/**
+ * ⛓⛓ MAZE WORLD MAP (step A) — **WHAT A MAZE `disconnect` WILL DO**, the sentence the map's DISCONNECT pick says
+ * before the press (`setEditorView`'s optional `exits.disconnectEffect`; Seedling's is `disconnectEffectOf`).
+ * ⛔ A maze `disconnect` removes the ONE overlay LINK the exit is an end of — both directions of a two-way link —
+ * and deletes no door: the exit stays in its entry's payload, unlinked, and nothing renumbers, because a maze exit
+ * is addressed by `exit_id` and not by an ordinal.
+ * @param {object[]} rows  the mount's rows (`exitList` from `exitsOfRoom`)
+ */
+export function mazeDisconnectEffectOf(rows, room, value) {
+    const list = rows[room]?.exitList ?? [];
+    const ex = list.find((e) => String(e.exit_id) === String(value));
+    if (!ex) return `room ${room} has no exit ${JSON.stringify(value)} — the op would be refused`;
+    if (ex.to === null) return `exit ${ex.exit_id} of room ${room} is not linked — the op would be refused`;
+    const way = ex.one_way ? 'one-way' : 'two-way';
+    const others = list.filter((e) => e !== ex && e.to === ex.to).length;
+    const left = others > 0 ? `room ${room} keeps ${others} other link(s) to room ${ex.to}`
+        : `no link remains between rooms ${room} and ${ex.to}`;
+    return `removes the ${way} link ${room}/${ex.exit_id} — ${ex.to}/${ex.toExit}; both doors stay, unlinked, and `
+        + `no exit renumbers (a maze exit is addressed by exit_id); ${left}.`;
+}
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS DOES NOT EXPORT** (⚖ Robert 920710cc-753b-46a7-8568-
+ * 2d2444cb1dee, 2026-12-06, STOP A "Refuse by name"). Its exits are teleporters / doors / seams (today: every
+ * Seedling-derived room and every editable copy of one), and the lab cannot yet derive rules for interior exits, so a
+ * rules file would be LOOSER than the room. The whole export is refused by name — the REPORT's compile row, the
+ * `rules.json` download and the writer's version (a won't-play draft, as for every refused set) — until F7's export.
+ * Every set with no such room exports exactly as before. ⛓ F2 (⚖ Robert Q3 "Correct it", 2026-12-07): the sentence
+ * no longer says the capture drops the shared-world fields (since F2 it keeps them); the refusal is unchanged.
+ * ⛓ F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3 "Add the clause"): a maze-native room with interior exits the
+ * lab's Exit tool placed is named too ("…or a room with authored interior exits…"); the refusal and its rooms are
+ * unchanged.
+ * @returns {string|null} the sentence, or null
+ */
+export function interiorExportRefusal(entries) {
+    const rooms = (entries ?? []).map((e, i) => ({ e, i }))
+        .filter(({ e }) => e?.substrate === MAZE_SUBSTRATE && interiorExitCount(e?.payload?.exits) > 0);
+    if (rooms.length === 0) return null;
+    const { e, i } = rooms[0];
+    const more = rooms.length > 1 ? ` (and ${rooms.length - 1} more room(s) like it)` : '';
+    const name = e.name && e.name !== e.entry_id ? ` ("${e.name}")` : '';
+    return `the room "${e.entry_id ?? `#${i}`}"${name} cannot be exported: it carries interior exits `
+        + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room, `
+        + 'an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive rules for '
+        + 'interior exits, so a rules file would be '
+        // ⛓ F7 (⚖ the maintainer 4cebe8b7, "Drop '(F7)'"): F7 does not lift interior-exit export (design-16 E5).
+        + 'LOOSER than the room. REFUSED by name (the whole export, never a partial file) until interior-exit export '
+        + 'lands.';
+}
+const refuseInterior = (entries) => {
+    const why = interiorExportRefusal(entries);
+    if (why) throw new MazeAtlasDerivationError(why);
+};
+
 export function mazeSetBindings({
     rulesSchema = null, drawRoomStill = null, blankSize = null,
 } = {}) {
@@ -293,9 +361,14 @@ export function mazeSetBindings({
             exitsOfRoom,
             whatLinksHere,
             bounds: (record) => ({ w: (record?.library?.entries ?? []).length, h: 1 }),
-            validateForDownload,
-            deriveAtlasOf,
-            rulesJsonOf,
+            validateForDownload: withExitPockets(validateForDownload),
+            // ⛓ lab-maze-export-derived-rules: the report's atlas IS the export's (the engine's rules on its rooms).
+            deriveAtlasOf: deriveExportAtlasOf,
+            // ⛓ F1 (⚖ Robert 920710cc): a set holding a room with interior exits is refused BY NAME before the compile
+            rulesJsonOf: (session, d, o) => {
+                refuseInterior(session.record()?.library?.entries);
+                return rulesJsonOf(session, d, o);
+            },
             closeRoomSession,
             download: (session) => {
                 const out = downloadLibrary(session);
@@ -345,13 +418,17 @@ export function mazeSetBindings({
          */
         exits: {
             valueOf: (ex) => ex.exit_id,
-            labelOf: (ex) => `${ex.exit_id} (${ex.side ?? '·'}) → `
+            // ⛓ F1 lab-maze-interior-exits — a side-null exit is an INTERIOR exit (teleporter / door / seam), and the
+            //   label says so rather than a bare `·`; no side is shown or inferred for it.
+            labelOf: (ex) => `${ex.exit_id} (${ex.side ?? 'interior'}) → `
                 + `${ex.to === null ? 'unlinked' : `room ${ex.to} ${ex.toExit}`}`,
             addressOf: (value) => String(value),
             targetOptions: (rows) => [...new Set(
                 rows.flatMap((r) => r.exitList.map((e) => e.exit_id)))]
                 .map((id) => ({ value: id, label: id })),
             disconnectOp: (room, value) => ({ op: 'disconnect', room, exit_id: String(value) }),
+            /** ⛓ MAZE WORLD MAP (step A) — what the map's DISCONNECT will do, said before the press. */
+            disconnectEffect: (rows, room, value) => mazeDisconnectEffectOf(rows, room, value),
         },
         locations: {
             /** ⛓ DEDUP M13 — the fallback label is `mazeLibraryEntry`'s OWN slot
@@ -448,10 +525,12 @@ export function mazeSetBindings({
  * cannot be DERIVED from the substrate id; it is PINNED against it instead —
  * `mazeSetLab.test.js` asserts `substrateIdFor(SEEDLING_ATLAS_GAME)` is
  * `flashSeedlingLibrary`'s own registry id, so the day either moves the row
- * says so. ⚠ It is deliberately NOT `watch.html`'s `'seedling-watch-edit'`,
- * which slugs to `flash_seedling_watch_edit` — a substrate nothing plays.
+ * says so. ⛓ HOISTED (lab-set-seedling-identity): the ONE spelling now lives
+ * on the Seedling side, `seedlingDemo/seedlingAtlasDerivation.js`, which the
+ * watch page's set adapter reads too; this file re-exports it so its own
+ * importers and its row did not move.
  */
-export const SEEDLING_ATLAS_GAME = 'seedling';
+export { SEEDLING_ATLAS_GAME };
 
 /**
  * ⛓⛓⛓ **THE PART DESCRIPTORS FOR ONE LOADED WORLD — ONE PER DECLARED PART.**
@@ -589,7 +668,7 @@ function mazePartDescriptor(id, rulesSchema) {
         isRefusal: isMazeSetRefusal,
         /** ⛓ …and the maze's substrate is the ENTRY's own field, PER ROOM (W1 §7.3). */
         substrateOfRoom: (record, room) => record.library.entries[room]?.substrate ?? null,
-        validateForDownload,
+        validateForDownload: withExitPockets(validateForDownload),
         deriveAtlasOf,
         closeRoomSession,
         download: downloadLibrary,
@@ -810,10 +889,11 @@ export function worldSetBindings({
                 .map((ex) => ({ ...ex, part: partAt(record, room, parts).part.id })),
             validateForDownload: (session) => validateWorldForDownload(session, parts),
             deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, { parts, deps: d ?? deps }),
-            rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => worldRulesJsonOf(
-                session, d ?? deps,
-                { compileRegionAtlas, parts, gameName, compileOptions },
-            ),
+            rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
+                // ⛓ F1 (⚖ Robert 920710cc): a world holding a maze room with interior exits is refused by name too
+                for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
+                return worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts, gameName, compileOptions });
+            },
             /**
              * ⛓⛓⛓ **A ROOM CLOSES INTO ITS OWN PART, THROUGH THE PART'S OWN
              * FUNCTION, AGAINST A SESSION SHIM.** ⛔ Not re-implemented here:
@@ -1020,7 +1100,7 @@ export function drawRoomCard(canvas, cell, index) {
  * graph does not close), and this function is what says which documents the
  * press produces regardless of it.
  */
-export function worldDownloadMembers(session, parts) {
+export function worldDownloadMembers(session, parts, { validate = true } = {}) {
     const record = session.record();
     const members = [];
     const notes = [];
@@ -1029,7 +1109,8 @@ export function worldDownloadMembers(session, parts) {
     const warnings = [];
     for (const part of parts) {
         const at = { record: partRecordOf(record, part), offset: 0 };
-        const out = part.download({ record: () => at.record, ops: () => session.ops() });
+        // ⛓ B4: `validate: false` is the library DRAFT's (stamped, not validated); every press passes nothing.
+        const out = part.download({ record: () => at.record, ops: () => session.ops() }, { validate });
         const doc = out.set ?? out.library;
         overlays[part.id] = out.overlay;
         members.push({
@@ -1319,6 +1400,8 @@ export function worldDoorDisconnectOp(from) {
 export function worldAllMazeRulesJson(session, deps, {
     parts = [], compileRegionAtlas, mazeProjection, gameName = 'World (all-maze)',
 } = {}) {
+    // ⛓ F1 (⚖ Robert 920710cc): a maze room with interior exits refuses the all-maze download as well
+    for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
     return worldRulesJsonOf(session, deps, {
         compileRegionAtlas,
         parts,
@@ -1480,4 +1563,48 @@ export function worldPartReportRows(record, parts, deps, {
         });
     }
     return rows;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ DOCUMENT LIBRARY B4 — THE MAZE LAB'S ATLAS DOOR (its own fingerprint)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** ⛓ The id base of every atlas that leaves the maze lab's SET arm through a door: `maze-lab-<8 hex>`. */
+export const MAZE_LAB_ATLAS_BASE = 'maze-lab';
+/** ⛓ The prefix of the rooms' fingerprint in `tile_space.map_source`. */
+export const MAZE_LAB_ROOMS_SOURCE = 'maze-lab-rooms';
+
+/**
+ * ⛓ WHAT THE FINGERPRINT COVERS: the documents the rooms are in. A LIBRARY's entries (every payload: tiles,
+ * entrance, exits, items), or a WORLD's part documents (`worldRecord`'s `parts`, keyed by part id).
+ * ⛔ MEASURED (B4 Phase 0): the derived atlas does not see a maze room's tiles — the demo-maze-pack with one wall tile
+ * opened derives a BYTE-IDENTICAL atlas (`Demo Maze Pack` both times) — so an id made from the atlas alone would give
+ * two versions one fingerprint.
+ */
+export function mazeRoomsOf(record) {
+    if (record?.world) return record.parts ?? {};
+    if (Array.isArray(record?.library?.entries)) return record.library.entries;
+    throw new Error('mazeSetLab: the maze lab\'s atlas is stamped over its ROOMS, and this record holds neither a '
+        + 'region library nor a world');
+}
+
+/**
+ * ⛓⛓ **THE MAZE LAB'S DOOR**: `labAtlasDoor` (the Seedling lab's, one copy) with the maze's arguments. The mount
+ * takes its `compileRegionAtlas` (so `region_atlas[p].atlas_id` is `maze-lab-<8 hex>` at every door: rules.json, the
+ * bundle, the APWorld Editor, the library's version) and its `atlasAtDoor` (the stamped atlas the rules name: the
+ * bundle's `region-atlas` member, the door's `atlases`, the library's `atlas` member). The REPORT's own atlas stays
+ * unstamped, as on the watch page. The maze adds no slot field to the rules (B4 licence: nothing new embedded).
+ * ⛔ `stampAtlasIdentity` is INJECTED (`procgenPipeline/regionAtlasValidator.js`), never re-implemented.
+ * @param {{compileRegionAtlas: Function, stampAtlasIdentity: Function, recordOf: Function}} o
+ *   `recordOf()` → the set session's record NOW (the compile is over the current set)
+ */
+export function mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf }) {
+    if (typeof recordOf !== 'function') throw new Error('mazeSetLab: mazeLabAtlasDoor needs `recordOf`');
+    return labAtlasDoor({
+        compileRegionAtlas,
+        stampAtlasIdentity,
+        base: MAZE_LAB_ATLAS_BASE,
+        roomsSource: MAZE_LAB_ROOMS_SOURCE,
+        roomsOf: () => mazeRoomsOf(recordOf()),
+    });
 }

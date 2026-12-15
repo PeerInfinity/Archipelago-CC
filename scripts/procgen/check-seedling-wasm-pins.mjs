@@ -171,6 +171,18 @@ import {
     BUILD_ROLES, buildsTableMarkdown, checkReadme, checkReadmeText, manifestFieldProblems,
     playUrl, roleProblems,
 } from './seedlingWasmReadme.js';
+/**
+ * ⛓ PROSE AND LICENCES, NOT BUILDS (slice W2; `licenses/` added by slice
+ * wasm-pins-licenses-dir). View 3 reads the FIRST PATH SEGMENT of every
+ * tracked file as a build directory — which is exact while every directory in
+ * the submodule is one. `docs/` and `licenses/` are not: they are DECLARED, by
+ * exact file list, in `seedlingWasmCarveOuts.js`, and the two rows that would
+ * otherwise mis-read them say so by name: view 3 skips them, and row (d)
+ * refuses any file there that is not on the list. `docs/` is REQUIRED;
+ * `licenses/` is ALL-OR-NONE (absent → pass, exactly the 14 → pass, a subset
+ * → fail naming the missing, an extra → fail) — see the module's header.
+ */
+import { carveOutProblems, isCarvedOut } from './seedlingWasmCarveOuts.js';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -178,18 +190,6 @@ const REPO = join(HERE, '..', '..');
 const SUB = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm');
 const SCAN_ROOTS = ['frontend', 'scripts', 'docs'];
 const TOP_LEVEL_FILES = ['.gitignore', 'LICENSE', 'README.md', 'builds.json'];
-/**
- * ⛓ PROSE, NOT A BUILD (slice W2). View 3 reads the FIRST PATH SEGMENT of every
- * tracked file as a build directory — which is exact while every directory in
- * the submodule is one. `docs/` is not: it holds the pin law and the history
- * that the 199-line README used to carry inline. So the two files are DECLARED
- * here, and the two rows that would otherwise mis-read them say so by name:
- * view 3 skips them, and row (d) refuses a THIRD file appearing there rather
- * than letting it pass as prose.
- */
-const DOC_DIR = 'docs';
-const DOC_FILES = [`${DOC_DIR}/pin-policy.md`, `${DOC_DIR}/history.md`];
-const isDocFile = (p) => p.startsWith(`${DOC_DIR}/`);
 
 const problems = [];
 const fail = (m) => problems.push(m);
@@ -707,7 +707,7 @@ const WHITELIST = set([...ignoreText.matchAll(/^!\/(seedling_[a-z0-9_]+)\/$/gm)]
 
 // ── view 3: TRACKED (in the submodule) ──────────────────────────────
 const subTracked = git(['ls-files', '-z'], SUB).split('\0').filter(Boolean);
-const TRACKED = set(subTracked.filter((p) => p.includes('/') && !isDocFile(p))
+const TRACKED = set(subTracked.filter((p) => p.includes('/') && !isCarvedOut(p))
     .map((p) => p.split('/')[0]));
 
 // ── view 4: MANIFEST ────────────────────────────────────────────────
@@ -1220,20 +1220,18 @@ function orderedBuildsForPrint() {
 // ── (d) nothing else is tracked in the submodule ────────────────────
 const strays = subTracked.filter((p) => !p.includes('/') && !TOP_LEVEL_FILES.includes(p));
 for (const s of strays) fail(`the submodule tracks an unexpected top-level file: ${s}`);
-for (const f of [...TOP_LEVEL_FILES, ...DOC_FILES]) {
+for (const f of TOP_LEVEL_FILES) {
     if (!subTracked.includes(f)) fail(`the submodule does not track ${f}`);
 }
 /**
- * ⛔ AND `docs/` IS EXACTLY THOSE TWO FILES. Without this the declaration above
- * would be a HOLE rather than a carve-out: view 3 skips the whole prefix, so a
- * `docs/anything.md` — or a build directory somebody moved under it — would be
- * tracked, unwhitelisted by no rule, and invisible to all four views.
+ * ⛔ AND EACH CARVE-OUT IS EXACTLY ITS DECLARED FILES. Without this the
+ * declaration would be a HOLE rather than a carve-out: view 3 skips the whole
+ * prefix, so a `docs/anything.md` — or a build directory somebody moved under
+ * `licenses/` — would be tracked, unwhitelisted by no rule, and invisible to
+ * all four views. `docs/` must be complete; `licenses/` must be complete OR
+ * absent. The judgement is `carveOutProblems`, which its vitest drives.
  */
-for (const d of subTracked.filter(isDocFile).filter((p) => !DOC_FILES.includes(p))) {
-    fail(`the submodule tracks ${d}, which is not one of the declared prose files `
-        + `[${DOC_FILES.join(', ')}] — view 3 skips this prefix, so anything else here `
-        + 'is a tracked file no view can see');
-}
+for (const m of carveOutProblems(subTracked)) fail(m);
 
 // ── verdict ─────────────────────────────────────────────────────────
 console.log('');

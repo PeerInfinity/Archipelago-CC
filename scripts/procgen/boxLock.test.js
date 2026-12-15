@@ -432,6 +432,8 @@ describe('who takes the box', () => {
          * location, `check-seedling-atlas-location-play.mjs`; swim T1 the
          * water-gated generated room, `check-seedling-generated-swim-play.mjs`;
          * concept library T4 the joined concept world, `check-concept-trial-play.mjs`;
+         * content sets R3 its theme-world arm, `check-meta-trial-play.mjs` (the same gate on `meta_trial`);
+         * nes-maze-rom S4 the maze-only concept world, `check-concept-maze-play.mjs`;
          * solver-walk W0 the wasm host-tape probe, `probe-seedling-wasm-host-tape.mjs`, and
          * W1 its arrival → staging → solve sibling, `probe-seedling-wasm-arrival-solve.mjs`;
          * W2 the wasm PlaybackController's witness, `probe-seedling-wasm-playback.mjs`;
@@ -466,11 +468,14 @@ describe('who takes the box', () => {
          * RULES game-truth-gaps the lethal-landing witness, `probe-seedling-lethal-landings.mjs`, and L57's
          * death-spawned mouth, `probe-seedling-tentacle-mouth.mjs`;
          * RULES lock-events the BossLock latch witness, `probe-seedling-bosslock-latch.mjs`;
+         * RULES rocklock-pocket the encounter-lock latch witness, `probe-seedling-encounter-latch.mjs`;
+         * RULES l60-l71-killlock the kill-lock arms witness, `probe-seedling-killlock-arms.mjs`;
          * the persistence-vs-reuse-path matrix, `probe-seedling-persistence-rebuild.mjs`;
          * LOOP RESTART the loop-mode Restart's first-move witness, `probe-seedling-loop-restart.mjs`;
          * fidelity CLEARTAG the clear-tag goal's write witness, `probe-seedling-cleartag.mjs`;
          * fidelity LADDER2 the grenade / lava chain / beam tower clock witness,
          * `probe-seedling-ladder2-phase.mjs`;
+         * seedling-js-l107-investigate the L107 lane walk on the game, `probe-seedling-l107-lane.mjs`;
          * fidelity BOBSOLDIER the body-per-tick witness, `probe-seedling-bobsoldier-mobiles.mjs`;
          * fidelity WALLFLYER the body-and-death witness, `probe-seedling-wallflyer-mobiles.mjs`;
          * fidelity STATICLADDER the DarkTrap light-death witness, `probe-seedling-darktrap-mobiles.mjs`, and the
@@ -493,6 +498,7 @@ describe('who takes the box', () => {
          * RULES block-path L15's lock held by the block (Sword), shut without a weapon, the diagonal button, the swim, `probe-seedling-l15-block-path.mjs`;
          * RULES rope-events the rope cuts: L16's from the L15 side, L28's rock holding its lock on a later visit (+ the controls), `probe-seedling-rope-events.mjs`;
          * RULES rules-l39 L39's pulser (armed by the cut) and rope run, and L43's open doorway after the Wand, `probe-seedling-l39-pulser.mjs`;
+         * ER E5 the entrance retarget's witness (shuffled stairs walked on the delivered rooms), `probe-seedling-wasm-er-retarget.mjs`;
          * fidelity BOMBPUSHER the lobber/Bomb witness, `probe-seedling-bombpusher.mjs` (its `--reuse` arm runs no browser);
          * fidelity BOMBBLAST the blast-on-a-body witness, `probe-seedling-bomb-blast-body.mjs` (its `--reuse` arm, likewise);
          * ci-skip-rules RULE 3 the full-tier differential, `check-seedling-bot-differential.mjs`, whose
@@ -511,7 +517,45 @@ describe('who takes the box', () => {
          * fidelity TIMEDPASS the timed-pass witnesses, `probe-seedling-timed-pass.mjs`; tile-l19-bosskey L19's boss key under
          * the ShieldBoss body, with and without the sword, `probe-seedling-l19-bosskey.mjs`;
          * fidelity PITPORT the doors on a Pit tile (L43, L100, L58 live and shut), `probe-seedling-pit-doors.mjs`;
-         * fidelity SEARCHGAPS L41's crusher bait on the game, `probe-seedling-crusher-press.mjs`.)
+         * fidelity SEARCHGAPS L41's crusher bait on the game, `probe-seedling-crusher-press.mjs`;
+         * fidelity FIREPUSH the L40 pulser-shove witness, `probe-seedling-fire-push.mjs`;
+         * fidelity FIREMOVE the L41 fire-route witness, `probe-seedling-fire-move.mjs`;
+         * fidelity CORPSEBUMP the block/corpse sweep and corpse-weigh witnesses, `probe-seedling-corpse-bump.mjs`;
+         * fidelity TURRETCIRCLE the L40 circling-kill and shield witnesses, `probe-seedling-turret-circle.mjs`;
+         * fidelity FROZENPRESS the L40 press-in-a-freeze witnesses, `probe-seedling-frozen-press.mjs`;
+         * fidelity CEREMONY126 L64's Ghostspear ceremony witnesses (the solved step, a lost press), `probe-seedling-ceremony126.mjs`;
+         * fidelity KNOCKBACK376 the L40 rock-cell witnesses (a plain swing, a dash), `probe-seedling-rock-gone.mjs`;
+         * fidelity TURRETSNAP the L40 live turret's snapped-body contact witnesses, `probe-seedling-turret-snap.mjs`;
+         * rules-l55-waterfall L52's pools into L55, with and without the Feather, `probe-seedling-l55-waterfall.mjs`;
+         * rules-l0-tighter-probe L0's lake to the L89 door, past the house and up the falls, `probe-seedling-l0-tighter.mjs`;
+         * fidelity L39SHAFT the three-block shaft's witnesses (the scripted solution, the solver's plan), `probe-seedling-l39-shaft.mjs`;
+         * fidelity L39PHANTOM a Pulser's kill of `spinner@112,88`, its fade and its removal, `probe-seedling-l39-pulser-kill.mjs`;
+         * fidelity L40BK2 L40's Boss Key 2 chain from inside the lock room, `probe-seedling-l40bk2.mjs`;
+         * rules-l66-l57-probe L66's door into Dungeon 6 under the off-grid Yellow-Key lock, `probe-seedling-l66-door.mjs`;
+         * rules-collider-mismatch the six sealed-with-room cells on the game (moonrockpile, snowhill notch, ice turrets), `probe-seedling-collider-cells.mjs`;
+         * tile-primitives-pixelmask-l86 L93's door into L98 up the waterfall, with and without the Feather, `probe-seedling-l93-door.mjs`;
+         * fidelity CHESTSEAL L15's chest removed by `checkBySeal()` (sixteen seals) and its one-seal control, `probe-seedling-chestseal.mjs`;
+         * fidelity L40LATCH L40's S-door latch under the BobSoldier (the still holder, the orbit chain), `probe-seedling-l40latch.mjs`;
+         * rules-l63-darktrap-probe L63's darktraps over the two L65 arrivals, their poles and flags, `probe-seedling-l63-darktrap.mjs`;
+         * the same slice's L65 and L101 in-room darktraps and the sides their poles are lit from, `probe-seedling-inroom-darktraps.mjs`;
+         * tile-primitives-whole-game-tools L3's water door into L111, without and with the Conch, `probe-seedling-l3-water-door.mjs`;
+         * rules-l12-bosslock-probe L12's sealed bosslock@112,192 and the stacked key + wand doors into L83, `probe-seedling-l12-bosslock.mjs`;
+         * fidelity L40BK2B L40's BobSoldier in its notch above the corridor (the shipped and the projected orbit), `probe-seedling-l40bk2b.mjs`;
+         * rules-oneway-event-census L82's boss rock (top entry, the L71 pit pocket shut and its lock exit) and L43's apitem wand, `probe-seedling-oneway-census.mjs`;
+         * rules-l89-waterfall-probe L89's teleporter to L91 atop the waterfall, Swim-only and with the Feather, `probe-seedling-l89-waterfall.mjs`;
+         * rules-ghostsword-probe the Ghost Sword Fusion with and without the Spear and the Sword (rock, pole, spear block), `probe-seedling-ghostsword-items.mjs`;
+         * rules-weapon-reach-census the Spear thrust vs the Ghost Sword swing at the census's pole stances, `probe-seedling-weapon-reach.mjs`;
+         * rules-l63-pole-crossings L63's spear block against its DarkTrap, `probe-seedling-l63-spear-block.mjs`;
+         * rules-block-stoppers L65's spear block against its Bob (alive, and killed first), `probe-seedling-l65-bob-block.mjs`;
+         * rules-l16-holder-enemies L16's walk-in block against its Bobs on the way to the button, `probe-seedling-l16-holder-bobs.mjs`;
+         * tile-primitives-sphere-order-10 L78's LavaTraps on one step into two discs (the disc entered first wins), `probe-seedling-l78-pull-order.mjs`;
+         * hammer-phase GHOSTROPE the ghost sword's rope cut on the game, `probe-seedling-ghost-rope.mjs`;
+         * rules-er-c1-c3-witness three shuffled-world landings the solver refuses (L12's chest, L22 swordless, L40's pit), `probe-seedling-er-landings.mjs`;
+         * fidelity FIRESPINNER a Fire press reaching a spinner (L39) on the game, `probe-seedling-fire-spinner.mjs`;
+         * fidelity ROCKFIRE a Fire press reaching a BreakableRock (L40, L101) on the game, `probe-seedling-rock-fire.mjs`;
+         * rules-no-hit-l22 the no-hit crossings of the wallflyer rooms, per door pair and item arm, `probe-seedling-wallflyer-nohit.mjs`;
+         * fidelity FIREBREAK the solver's Fire break (a run with Fire and no Sword, L0) on the game, `probe-seedling-fire-break.mjs`;
+         * fidelity ROCKBUTTON L28's landed rock on its button (the walk, its control, the live fall) on the game, `probe-seedling-rock-button.mjs`.)
          */
         const guarded = ['derive-seedling-tick0.mjs', 'plan-seedling-r7-ends-meet.mjs',
             'solve-seedling-r8-d2-chain.mjs', 'solve-seedling-r8-tail.mjs',
@@ -521,7 +565,7 @@ describe('who takes the box', () => {
             'check-seedling-generated-room-play.mjs', 'check-seedling-generated-leaf-play.mjs',
             'check-seedling-generated-host-play.mjs', 'check-seedling-atlas-host-play.mjs',
             'check-seedling-atlas-location-play.mjs', 'check-seedling-generated-swim-play.mjs',
-            'check-concept-trial-play.mjs',
+            'check-concept-trial-play.mjs', 'check-meta-trial-play.mjs', 'check-concept-maze-play.mjs',
             'probe-seedling-wasm-host-tape.mjs', 'probe-seedling-wasm-arrival-solve.mjs',
             'probe-seedling-wasm-playback.mjs', 'probe-seedling-wasm-generated-playback.mjs',
             'probe-seedling-wasm-arrival-composites.mjs', 'probe-seedling-wasm-level0.mjs',
@@ -534,10 +578,10 @@ describe('who takes the box', () => {
             'probe-seedling-restart-warp.mjs', 'probe-seedling-divergence-sweep.mjs', 'probe-seedling-slot-order.mjs',
             'probe-seedling-contact-divergence.mjs', 'probe-seedling-axe-phase.mjs', 'probe-seedling-arrival-solid.mjs',
             'probe-seedling-restart-route.mjs', 'probe-seedling-walk-order.mjs', 'probe-seedling-restart-held-items.mjs', 'probe-seedling-arrival-escape.mjs',
-            'probe-seedling-obstacle-events.mjs', 'probe-seedling-lethal-landings.mjs', 'probe-seedling-tentacle-mouth.mjs', 'probe-seedling-loop-restart.mjs', 'probe-seedling-bosslock-latch.mjs', 'probe-seedling-persistence-rebuild.mjs', 'probe-seedling-killlock.mjs', 'probe-seedling-iceturret-spear.mjs', 'probe-seedling-cleartag.mjs', 'probe-seedling-ladder2-phase.mjs', 'probe-seedling-bobsoldier-mobiles.mjs', 'probe-seedling-wallflyer-mobiles.mjs', 'probe-seedling-darktrap-mobiles.mjs', 'probe-seedling-chaser-mobiles.mjs', 'probe-seedling-static-sword-mobiles.mjs', 'probe-seedling-cross-room-button.mjs',
+            'probe-seedling-obstacle-events.mjs', 'probe-seedling-lethal-landings.mjs', 'probe-seedling-tentacle-mouth.mjs', 'probe-seedling-loop-restart.mjs', 'probe-seedling-bosslock-latch.mjs', 'probe-seedling-encounter-latch.mjs', 'probe-seedling-killlock-arms.mjs', 'probe-seedling-persistence-rebuild.mjs', 'probe-seedling-killlock.mjs', 'probe-seedling-iceturret-spear.mjs', 'probe-seedling-cleartag.mjs', 'probe-seedling-ladder2-phase.mjs', 'probe-seedling-l107-lane.mjs', 'probe-seedling-bobsoldier-mobiles.mjs', 'probe-seedling-wallflyer-mobiles.mjs', 'probe-seedling-darktrap-mobiles.mjs', 'probe-seedling-chaser-mobiles.mjs', 'probe-seedling-static-sword-mobiles.mjs', 'probe-seedling-cross-room-button.mjs',
             'probe-seedling-encounter-ticks.mjs',
             'probe-seedling-wand-mobiles.mjs', 'probe-seedling-l37-fallrock.mjs', 'probe-seedling-rock-remove.mjs', 'probe-seedling-l32-rock-move.mjs', 'probe-seedling-l15-block-path.mjs',
-            'probe-seedling-rope-events.mjs', 'probe-seedling-l39-pulser.mjs',
+            'probe-seedling-rope-events.mjs', 'probe-seedling-l39-pulser.mjs', 'probe-seedling-wasm-er-retarget.mjs',
             'probe-seedling-bombpusher.mjs', 'probe-seedling-staged-hits.mjs', 'probe-seedling-seal-delivery.mjs',
             'probe-seedling-bomb-blast-body.mjs',
             'probe-seedling-lights.mjs',
@@ -554,7 +598,116 @@ describe('who takes the box', () => {
             'probe-seedling-timed-pass.mjs',
             'probe-seedling-l19-bosskey.mjs',
             'probe-seedling-pit-doors.mjs',
-            'probe-seedling-crusher-press.mjs'];
+            'probe-seedling-crusher-press.mjs',
+            'probe-seedling-fire-push.mjs',
+            'probe-seedling-fire-move.mjs',
+            'probe-seedling-corpse-bump.mjs',
+            'probe-seedling-turret-circle.mjs',
+            'probe-seedling-frozen-press.mjs',
+            'probe-seedling-ceremony126.mjs',
+            'probe-seedling-l25-apitem.mjs',
+            'probe-seedling-rock-gone.mjs',
+            'probe-seedling-l55-waterfall.mjs',
+            'probe-seedling-l0-tighter.mjs',
+            'probe-seedling-shake-exact.mjs',
+            'probe-seedling-l39-shaft.mjs',
+            'probe-seedling-l39-pulser-kill.mjs',
+            'probe-seedling-l40bk2.mjs',
+            'probe-seedling-l66-door.mjs',
+            'probe-seedling-collider-cells.mjs',
+            'probe-seedling-l93-door.mjs',
+            'probe-seedling-chestseal.mjs',
+            'probe-seedling-l40latch.mjs',
+            'probe-seedling-l63-darktrap.mjs',
+            'probe-seedling-inroom-darktraps.mjs',
+            'probe-seedling-l3-water-door.mjs',
+            'probe-seedling-l12-bosslock.mjs',
+            'probe-seedling-l40bk2b.mjs',
+            'probe-seedling-oneway-census.mjs',
+            'probe-seedling-l89-waterfall.mjs',
+            'probe-seedling-ghostsword-items.mjs',
+            'probe-seedling-weapon-reach.mjs',
+            'probe-seedling-l63-spear-block.mjs',
+            'probe-seedling-l65-bob-block.mjs',
+            // rules-l16-holder-enemies: L16's walk-in block against its Bobs on the way to the button (import door: `isEntryPoint` → main())
+            'probe-seedling-l16-holder-bobs.mjs',
+            'probe-seedling-l78-pull-order.mjs',
+            'probe-seedling-ghost-rope.mjs',
+            // seedling-js-mobile-polish: the phone-viewport fit witness (import door: `isEntryPoint` → main())
+            'probe-seedling-mobile-fit.mjs',
+            // seedling-js-inventory-menu: the V menu's game witness (import door: `isEntryPoint` → main())
+            'probe-seedling-inventory-menu.mjs',
+            // fidelity L12DOORS: the solver's L12 → L83 plans on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-l12doors.mjs',
+            // fidelity TURRETSNAP: which box of L40's live ice turret the game touches (import door: `isEntryPoint` → main())
+            'probe-seedling-turret-snap.mjs',
+            // fidelity SECUSE: the X+C tick's game witness (import door: `isEntryPoint` → main())
+            'probe-seedling-secondary-use.mjs',
+            // fidelity FIRESPINNER: a Fire press reaching a spinner on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-fire-spinner.mjs',
+            // fidelity ROCKFIRE: a Fire press reaching a BreakableRock on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-rock-fire.mjs',
+            // fidelity FIREBREAK: the solver's Fire break on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-fire-break.mjs',
+            // fidelity ROCKBUTTON: L28's rock on its button on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-rock-button.mjs',
+            // seedling-lab-static-art: the lab page's art row (import door: `isEntryPoint` → main())
+            'check-seedling-lab-art.mjs',
+            // seedling-lab-load-in-js: the lab page's ▶ load in JS row (import door: `isEntryPoint` → main())
+            'check-seedling-lab-load-in-js.mjs',
+            // seedling-editor-e1: the lab editor's everyday-editing row (import door: `isEntryPoint` → main())
+            'check-seedling-editor-e1.mjs',
+            // seedling-editor-e2: the lab editor's entity-links row (import door: `isEntryPoint` → main())
+            'check-seedling-editor-e2.mjs',
+            // seedling-editor-e3: the lab editor's world-map row (import door: `isEntryPoint` → main())
+            'check-seedling-editor-e3.mjs',
+            // maze-world-map: the maze lab's set-arm map row (import door: `isEntryPoint` → main())
+            'check-maze-world-map.mjs',
+            // seedling-js-tape-bridge: one tape on the JS core and the wasm game, drains diffed (import door: `isEntryPoint` → main())
+            'probe-seedling-js-vs-wasm-tape.mjs',
+            // cloudberry P2a: the embed gate and the pack maker (import door: `isEntryPoint` → main())
+            'check-cloudberry-embed.mjs',
+            'make-demo-cloudberry-pack.mjs',
+            // cloudberry P2b: the sphere gate (generation + Generate.py + play), same door
+            'check-cloudberry-sphere.mjs',
+            // cloudberry P3a: the touch-↑ probe (real pointer taps at the doors), same door
+            'probe-cloudberry-touch-up.mjs',
+            // cloudberry P7a: the status-strip probe (shots at desktop and phone width), same door
+            'probe-cloudberry-status-strip.mjs',
+            // rules-certifier-tail: L3's water door and L25's apitem on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-certifier-tail.mjs',
+            // hammer CHEST-INCIDENTAL: two chests opened on one visit, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-chest-incidental.mjs',
+            // fidelity DRILLWATER: the drill-drowns-in-water witnesses (import door: `isEntryPoint` → main())
+            'probe-seedling-drill-water.mjs',
+            // rules-no-hit-l22: the wallflyer rooms' no-hit crossings on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wallflyer-nohit.mjs',
+            // fidelity BOBIFRAME: L40's bob under the Chest ← L39 plans, the spinner wall (import door: `isEntryPoint` → main())
+            'probe-seedling-bobiframe.mjs',
+            // rules-er-c1-c3-witness: three shuffled-world landings on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-er-landings.mjs',
+            // tile-rules-automation-r-a5: L40's flag-12 wand lock shut / open on the game and the model (import door: `isEntryPoint` → main())
+            'probe-seedling-l40-flag12-lock.mjs',
+            // rules-landing-contact-census: every landing inside an enemy's contact reach, booted on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-landing-contact.mjs',
+            // lab document library B3: the Seedling lab's save points, reload, Recent sets, two tabs (import door: `isEntryPoint` → main())
+            'check-seedling-lab-library.mjs',
+            // seedling-fidelity-apchest: the p4h AP chest witness (import door: `isEntryPoint` → main())
+            'probe-seedling-apchest.mjs',
+            // fidelity WANDTRAPBODIES: a wand shot at a darktrap or a placed grenade, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandtrapbodies.mjs',
+            // fidelity WANDENEMYBODIES: a wand shot at the six Enemy classes, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandenemybodies.mjs',
+            // tile-l80-armed-start: L80's LavaTrap armed on a fresh start at (4,8), on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-l80-armed-start.mjs',
+            // fidelity WANDSWINGDRILL: a wand/fire press during a swing and a drill's first-tick line, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandswingdrill.mjs',
+            // fidelity WANDKILL: the plain wand's kill of the six Enemy classes, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandkill.mjs',
+            // fidelity WANDKILLBLAST: the wand kill's Explosion — its player half and a staged second body, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandkillblast.mjs',
+            // fidelity WANDCHASERKILL: the wand kill of the six non-Bulb bridged chasers, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandchaserkill.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')

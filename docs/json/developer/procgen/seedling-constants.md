@@ -295,25 +295,25 @@ The region below is rendered by `--write`; do not edit it by hand.
 
 <!-- CENSUS:seedling-constants BEGIN — by scripts/procgen/census-seedling-constants.mjs --write; do not edit; regenerate -->
 
-**82 files, 6913 literals.** Class × position:
+**88 files, 7359 literals.** Class × position:
 
 | class | scalar | table | inline | total |
 |---|---|---|---|---|
-| physics | 7 | 1718 | 605 | 2330 |
-| rule | 14 | 1197 | 584 | 1795 |
+| physics | 7 | 1720 | 610 | 2337 |
+| rule | 15 | 1200 | 629 | 1844 |
 | cosmetic | 0 | 62 | 14 | 76 |
-| structural | 15 | 387 | 2310 | 2712 |
+| structural | 17 | 404 | 2681 | 3102 |
 | unclassified | 0 | 0 | 0 | 0 |
-| total | 36 | 3364 | 3513 | 6913 |
+| total | 39 | 3386 | 3934 | 7359 |
 
 Class × kind (physics and rule rows only):
 
 | class | magnitude | count | bound | sign | sentinel | derivation | total |
 |---|---|---|---|---|---|---|---|
-| physics | 1809 | 0 | 97 | 123 | 4 | 297 | 2330 |
-| rule | 663 | 141 | 243 | 22 | 617 | 109 | 1795 |
+| physics | 1813 | 0 | 97 | 123 | 4 | 300 | 2337 |
+| rule | 672 | 148 | 247 | 22 | 628 | 127 | 1844 |
 
-Rows whose note starts `REVIEW:`: **116**.
+Rows whose note starts `REVIEW:`: **127**.
 
 ### The 0 names declared in more than one file
 
@@ -464,7 +464,7 @@ None: a name declared in several files now reads one profile key (the table belo
 | `levelCount` | 116 | rule | count |  | tapeFormat.js `LEVEL_COUNT` |
 | `wandSpeed` | 3 | physics | magnitude | Player.as:wandSpeed | wandVerb.js `WAND_SPEED` |
 
-### The 43 derived or aliased top-level constants
+### The 45 derived or aliased top-level constants
 
 | name | file | initialiser |
 |---|---|---|
@@ -510,11 +510,13 @@ None: a name declared in several files now reads one profile key (the table belo
 | `CHECK_OFFSET_Y` | seedlingDemo/playerPhysicsV1.js | `-HITBOX.originY + HITBOX.height - PROFILE.checkOffsetYInset` |
 | `DAY_LENGTH_FRAMES` | seedlingDemo/gameClock.js | `160 * GAME_FPS` |
 | `PAGE_BOOT_TIME` | seedlingDemo/gameClock.js | `DAY_LENGTH_FRAMES / 2` |
+| `PARTIAL_MASK_REASON` | flashPanel/seedlingSemantics.js | `'per-pixel collision mask (Scenery/Building.as:22) covers this tile in part, ...` |
+| `ENTRANCE_SHUFFLE_NOT_PLAYABLE` | flashPanel/seedlingRandomizerEligibility.js | `'ENTRANCE RANDOMIZATION: this world\'s stairs are shuffled, and the ' + 'game...` |
 | `TOINT` | seedlingDemo/runtimeLibm.js | `1.5 / EPS` |
 
 ### The profile candidates outside the profile
 
-**21 named scalars** are `physics` or `rule` (16 with an AS3 anchor), and **184 small tables** (at most 16 literals) hold at least one (106 with an AS3 reference).
+**22 named scalars** are `physics` or `rule` (16 with an AS3 anchor), and **185 small tables** (at most 16 literals) hold at least one (107 with an AS3 reference).
 
 | name | file | value | class | kind | AS3 |
 |---|---|---|---|---|---|
@@ -533,6 +535,7 @@ None: a name declared in several files now reads one profile key (the table belo
 | `WEAPON_LENGTH` | seedlingDemo/bobBossFight.js | 24 | physics | magnitude | Enemies/BobBoss.as:weaponLength |
 | `DEATH_LIFT` | seedlingDemo/bobBossFight.js | 1.2 | physics | magnitude | Enemies/BobBoss.as:death |
 | `SHIELD_FORCE` | seedlingDemo/bobBossFight.js | 5 | physics | magnitude | Player.as:shieldForce |
+| `ROCK_GONE_FENCEPOST_TICKS` | seedlingDemo/breakableRocks.js | 2 | rule | count |  |
 | `YETI_PORTAL_TAG` | seedlingDemo/dialogue.js | 1 | rule | sentinel | NPCs/Yeti.as:createdPortal |
 | `STATUE_TALK_RANGE` | seedlingDemo/endingChain.js | 32 | rule | bound | NPCs/Statue.as:talkRange |
 | `NO_FORCE_CAP` | seedlingDemo/enemyDamage.js | -1 | physics | sentinel | Enemies/Enemy.as:maxForce |
@@ -664,6 +667,7 @@ None: a name declared in several files now reads one profile key (the table belo
 | `STATIC_SWORD_DEATH` | seedlingDemo/enemyDamage.js | 2 | 2 | rule | count/magnitude | Enemies/Turret.as:sprTurret |
 | `DARKTRAP_LIGHT_DEATH` | seedlingDemo/enemyDamage.js | 8 | 8 | rule | bound/count/derivation/magnitude | Enemies/DarkTrap.as:deathCounter Enemies/DarkTrap.as:die1 Scenery/Light.as:radiusMin Scenery/LightPole.as:originY Scenery/LightPole.as:render Game.as:timePerFrame |
 | `IGNEOUS` | seedlingDemo/igneousLava.js | 9 | 9 | physics/rule | count/derivation/magnitude/sentinel | Scenery/Tile.as:render Scenery/Tile.as:igneousCounterMax Game.as:sprIgneousLava Scenery/Tile.as:w Scenery/Tile.as:h |
+| `DRILL_TERRAIN` | seedlingDemo/drill.js | 5 | 5 | physics/rule | magnitude/sentinel | Drill.as Enemy.as:33 Enemy.as:62-112 |
 | `SLASH_SPRITES` | seedlingDemo/combatVerbs.js | 6 | 6 | physics | magnitude | Player.as:41-45 |
 | `SLASH_SCALE_NORMAL` | seedlingDemo/combatVerbs.js | 2 | 2 | physics | magnitude | Player.as:1258-1265 |
 | `SLASH_SCALE_DASH` | seedlingDemo/combatVerbs.js | 2 | 2 | physics | magnitude |  |
@@ -681,7 +685,6 @@ None: a name declared in several files now reads one profile key (the table belo
 | `ARROW_ENEMY_HIT` | seedlingDemo/arrowTrap.js | 7 | 7 | physics/rule | count/derivation/magnitude | Enemies/Enemy.as:hitsMax Enemies/Enemy.as:hitsTimerMax |
 | `ARROW_PLAYER_ARM` | seedlingDemo/arrowTrap.js | 2 | 2 | physics/rule | magnitude | Arrow.as:51 |
 | `ARROW_KILL_PLAN` | seedlingDemo/arrowTrap.js | 10 | 9 | rule | derivation/magnitude |  |
-| `BUILD_SPAWN` | seedlingDemo/tapeFormat.js | 3 | 3 | physics/rule | magnitude/sentinel | Main.as:51 Bot.as |
 | `KEY_CODES` | seedlingDemo/tapeFormat.js | 8 | 8 | rule | sentinel | Player.as:59 Key.as |
 | `HAZARD_STATES` | seedlingDemo/tapeFormat.js | 5 | 5 | rule | sentinel |  |
 | `ITEM_PROPERTIES` | seedlingDemo/tapeFormat.js | 2 | 2 | rule | count/magnitude | Player.as:hitsMaxDef |
@@ -725,6 +728,7 @@ None: a name declared in several files now reads one profile key (the table belo
 | `ATANLO` | seedlingDemo/runtimeLibm.js | 8 | 8 | physics | derivation |  |
 | `PI` | seedlingDemo/runtimeLibm.js | 2 | 2 | physics | derivation |  |
 | `PI_LO` | seedlingDemo/runtimeLibm.js | 2 | 2 | physics | derivation |  |
+| `BUILD_SPAWN` | seedlingDemo/seedlingBootSpawn.js | 3 | 3 | physics/rule | magnitude/sentinel | Main.as:51 Bot.as |
 | `BLOCK_FATAL_TILES` | flashPanel/seedlingBlockPaths.js | 3 | 3 | rule | sentinel | Puzzlements/PushableBlock.as:destroy |
 
 <!-- CENSUS:seedling-constants END -->

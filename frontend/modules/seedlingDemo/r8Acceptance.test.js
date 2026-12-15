@@ -409,6 +409,12 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             // ⛓ Seedling fidelity ENCOUNTERS2 D2: the live-arrival witness ended in L30 too — ⛓ APFLIP: in L32 now.
             // ⛓ Seedling fidelity L12KEYLINE: the way round the sealed lock, in L12 (a puncher room).
             'l12keyline-134-round',
+            // ⛓ Seedling fidelity L40REREC: the two L40BUTTON witnesses retire `noDamage` (re-recorded damage on, L40).
+            'l40button-l41-part0', 'l40button-l42-part0',
+            // ⛓ Seedling fidelity L100: the rock door's 8 px stance, booted in the sliver (L100's jellyfish and flyer).
+            'l100-sliver-rock',
+            // ⛓ Seedling fidelity LIGHTPOLE: L101's in-room pole, lit through the wall (L101's flyers).
+            'lightpole-l101-ghost', 'lightpole-l101-spear',
         ]);
         // ⛓ 13 -> 11 -> 12 -> 13 -> 12 -> 13: `r7-act2-3` and `r7-act2-4` are
         // off the roster, so the measurement cannot find them; slice 12's
@@ -466,15 +472,20 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
         // ⛓ Seedling fidelity L30KEYLOCK adds three (90) — `l30keylock-pit224-before`, `l30keylock-pit224`,
         // ⛓ fidelity APFLIP: −5 +6 (91) — `enc-l32-fallen-door`, `enc-l32-live-arrival`, `r9-solve-32`,
         // `swim-u5-bobboss-encounter` end in L32 now, `enc-l32-fire-return` is retired; the six `apb-*` above.
-        expect(out.exposed).toBe(91);
+        // ⛓ Seedling fidelity L40REREC adds two (93) — `l40button-l41-part0`, `l40button-l42-part0` (L40, damage on).
+        // ⛓ Seedling fidelity L100 adds one (94) — `l100-sliver-rock` (L100, L101).
+        // ⛓ Seedling fidelity LIGHTPOLE adds two (96) — `lightpole-l101-ghost`, `lightpole-l101-spear` (L101).
+        expect(out.exposed).toBe(96);
         expect(out.tapes).toEqual([
             'apb-l12-witch-reported', 'apb-l12-witch-server-sword', 'apb-l12-witch-slot-held',
             'apb-l32-both-reported', 'apb-l32-fresh-fire-held', 'apb-l43-totem-no-parts',
             'axe-l61-reach-l63',
             'bobsoldier-corpse', 'bobsoldier-kill', 'bobsoldier-sword',
             'bobsoldier2-l30-dash-stance', 'bobsoldier2-l30-torch', 'burn-l24-reach-exit', 'burn-l44-reach-exit', 'cancross-l16-sword-none', 'crusher-l42-round-trip', 'dash-l16-sword-all', 'enc-l12-witch', 'f1-l5-lock-removal', 'f1-l5-open-lock-bait', 'f6-l17-reentry', 'f7-l16-reentry', 'f7-l16-walkin',
-            'ghostsword-l30-bobsoldier', 'l12keyline-134-round', 'l14-swordless-detour', 'l30keylock-pit224', 'l30keylock-pit224-before', 'l30keylock-pit240',
+            'ghostsword-l30-bobsoldier', 'l100-sliver-rock', 'l12keyline-134-round', 'l14-swordless-detour', 'l30keylock-pit224', 'l30keylock-pit224-before', 'l30keylock-pit240',
+            'l40button-l41-part0', 'l40button-l42-part0',
             'ladder2-l104-beam',
+            'lightpole-l101-ghost', 'lightpole-l101-spear',
             'prox-l29-key-return', 'prox-l40-turret-contact', 'prox-l40-turret-volley',
             'pushblock-l65-reach-l63', 'pushblock-l65-reach-l68',
             'r1-dark-shield-kill', 'r1-dark-suit-bob', 'r1-dark-suit-kill',
@@ -688,6 +699,14 @@ describe('R8_ENEMY_BRIDGE — the prediction, stated first', () => {
             'apb-l43-totem-no-parts': { tape: {}, levels: [40] },
             // ⛓ fidelity L12KEYLINE's L12 witness — the mirror rule.
             'l12keyline-134-round': { tape: {}, levels: [12] },
+            // ⛓ fidelity L40REREC's two L40 witnesses — the mirror rule.
+            'l40button-l41-part0': { tape: {}, levels: [40] },
+            'l40button-l42-part0': { tape: {}, levels: [40] },
+            // ⛓ fidelity L100's witness — the mirror rule.
+            'l100-sliver-rock': { tape: {}, levels: [100, 101] },
+            // ⛓ fidelity LIGHTPOLE's two witnesses — the mirror rule.
+            'lightpole-l101-ghost': { tape: {}, levels: [101] },
+            'lightpole-l101-spear': { tape: {}, levels: [101] },
             // ⛓ KILLLOCK K1 at the wave-8 harvest: the three jellyfish-room tapes — the mirror rule.
             'axe-l61-reach-l63': { tape: {}, levels: [63] },
             'burn-l44-reach-exit': { tape: {}, levels: [45] },
@@ -938,7 +957,8 @@ function syntheticExposureIo(rows) {
         // ⛓ Seedling fidelity BOBSOLDIER: L30 joins — its six exposed tapes are declared there.
         // ⛓ KILLLOCK K1 at the wave-8 harvest: L45, L63, L104 and L105 join — the jellyfish rooms' declared tapes.
         // ⛓ Seedling fidelity PUSHBLOCK: L65 joins — its two spear-thrust witnesses are declared there.
-        bridgedLevels: () => new Set([4, 5, 6, 12, 14, 16, 17, 22, 30, 40, 45, 53, 63, 65, 104, 105]),
+        // ⛓ Seedling fidelity L100: L100 and L101 join — `l100-sliver-rock` is declared exposed there.
+        bridgedLevels: () => new Set([4, 5, 6, 12, 14, 16, 17, 22, 30, 40, 45, 53, 63, 65, 100, 101, 104, 105]),
     };
 }
 
@@ -1320,7 +1340,10 @@ describe('R8_D2_SHIELD — slice 6\'s prediction, stated before the press arm mo
      * prediction turns on WHICH tapes the arm can move, and a room list would
      * have named ten where the gates name two.
      */
-    it('⛔ the two exposed tapes are DERIVED by driving the roster, not declared', () => {
+    // ⛓ wave-38 joint flip (⚖ user 2026-11-10): slice 6's prediction was measured on the model BEFORE `fireSpinnerArm`
+    // (a Fire press then moved no spinner), so it is re-asked on THAT model; the shipped default's own measurement is
+    // the next row, stated separately rather than editing a prediction after its measurement.
+    it('⛔ the two exposed tapes are DERIVED by driving the roster, not declared (the model it was stated on: fireSpinnerArm OFF)', () => withContactFidelity({ fireSpinnerArm: false }, () => {
         const tapeDir = join(HERE, 'fixtures', 'tapes');
         const names = readdirSync(tapeDir).filter((f) => f.endsWith('.json'))
             .map((f) => f.replace(/\.json$/, ''))
@@ -1348,6 +1371,25 @@ describe('R8_D2_SHIELD — slice 6\'s prediction, stated before the press arm mo
         const added = new Set(R8_D2_SHIELD.pressExposure.reachingAdded.map((a) => a.name));
         expect(measured.tapes.filter((n) => !added.has(n) && n !== 'r8-l18-spinner-press'))
             .toEqual(['r5-press-glide', 'r5-press-repeat']);
+    }), 300000);
+
+    /**
+     * ⛓ wave-38 joint flip (⚖ user 2026-11-10) — THE SAME SHADOW AT THE SHIPPED DEFAULT, MEASURED (not a prediction).
+     * With `fireSpinnerArm` ON the L39 tapes' Fire presses knock `spinner@112,88` where the game does (game-witnessed at
+     * 0 px, `fixtures/firespinner-witness/firespinner-r5-press-*.json`), so the counterfactual SWORD shadow over
+     * `r5-press-repeat` now reaches that body three times and would kill it; `r5-press-glide`'s single landing is unchanged.
+     * The tapes' presses are Fire (no damage): no committed tape kills a spinner, only the sword shadow would.
+     */
+    it('the sword shadow at the shipped default (fireSpinnerArm ON): r5-press-glide unchanged, r5-press-repeat lands 3 on spinner@112,88', () => {
+        const tapeDir = join(HERE, 'fixtures', 'tapes');
+        const pick = (l) => l.map((x) => ({ t: x.t, id: x.id, hits: x.hits, killed: x.killed }));
+        expect(pick(spinnerLandingsFor(tapeDir, 'r5-press-glide')))
+            .toEqual([{ t: 108, id: 'spinner@112,88', hits: 1, killed: false }]);
+        expect(pick(spinnerLandingsFor(tapeDir, 'r5-press-repeat'))).toEqual([
+            { t: 108, id: 'spinner@112,88', hits: 1, killed: false },
+            { t: 192, id: 'spinner@112,88', hits: 2, killed: false },
+            { t: 276, id: 'spinner@112,88', hits: 3, killed: true },
+        ]);
     // 300s, not 120s: this drives the whole disk-derived roster synchronously,
     // and the quiet-machine cost was already 113.8s at 153 tapes (2026-08-11,
     // twice red under load at 120s). The bound must survive roster growth and

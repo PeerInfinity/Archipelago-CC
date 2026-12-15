@@ -289,13 +289,21 @@ export function sameValue(a, b) {
  * refused once (0 of 66 asks) — the derivation's forecast already holds the stance — and alone neither removes the hit
  * (the re-derivation picks the same stance). Unmeasured behaviour is not shipped (the BW report, D1).
  *
- * ⛓ THE SWITCH — `PRESS_KILL_BOMBS`, OFF (`SEEDLING_PRESS_KILL_BOMBS=1` opts a process in, or
- * `withPressKillBombs(true, fn)`). OFF, nothing here is asked and every walk is byte-identical. It reads nothing
+ * ⛓ THE SWITCH — `PRESS_KILL_BOMBS`, ON by default since the user's flip (hammer-phase PKB, 2026-10-24: *"Please
+ * queue a slice for both of the tasks you described"*, answering BW's licence question on L371's measurement: divergence
+ * leg `level_40__r0c53 <- in_L42_240_336 -> location:Level 040 - Totem Part 64,144`, whose answer is a function of
+ * `seam.time mod 45`, solves 22 of 45 hammer phases OFF and 30 of 45 ON at PKB's base, losing none; its press kill's
+ * strike dwell stood in `bombpusher@112,128#11`'s blast OFF). Its preconditions are ON: fidelity's `bombBlastBody`
+ * (wave 28) and `MOVING_WAIT`. `SEEDLING_PRESS_KILL_BOMBS=0` opts a node process out (the page's worker has no
+ * `process`, so it is ON there; before the flip the env-only switch never reached the page, BW residue 6), and
+ * `withPressKillBombs(false, fn)` is for a test or a witness about the OFF kill. OFF, nothing here is asked and every
+ * walk is byte-identical to the pre-PKB solver. It reads nothing
  * while the room holds no lobber and no bomb (`solverBot.bombsInPlay`), and the forecast is `null` while
  * `CONTACT_FIDELITY.bombPusherLive` is OFF, so ON it is inert outside the lobber's rooms too.
  *
  * ⛔ A BEHAVIOUR SWITCH IN A COST FILE, AND WHY HERE. P1/P2 above move not one plan; this one does, so it is its own
- * switch, OFF, and the P1/P2 A/B stays theirs alone. It lives in this file because of the solver's door
+ * switch (shipped OFF by BW, flipped ON by PKB, OFF again since PKB-OFF), and the P1/P2 A/B stays theirs alone. It lives
+ * in this file because of the solver's door
  * (`solverView.js`): the door re-exports only modules in `levelRun.js`'s import closure, and this file is one; a new
  * module only `solverBot` imports would be a solver-FAMILY file instead (`census-seedling-solver-surface`). The two
  * reads (`solverBot.bombsInPlay`, `solverBot.firstBlastOn`) read the run, so they live in the solver.
@@ -303,10 +311,20 @@ export function sameValue(a, b) {
  * is a COPY" has nothing to copy here).
  */
 
+/**
+ * ⚖ PKB-OFF (user, 2026-10-26, *"Turn it back off"*): the default is OFF again. Measured on hammer-measure/pkb-off
+ * against main 08aa042aa3: the whole-route sweep 835 = 835 done and the survey 0 / 70 movers; on the page leg 371
+ * (`level_40__r0c53 <- in_L42_240_336`) solved 3 / 3 OFF (1,736–1,888 t, 0 deaths, 0 divergences, 5.5–12 s) against 1 / 3
+ * ON (1,915 t, 17–19 s, two leg-budget timeouts).
+ *
+ * ⚖ WBA SPLIT FLIP (user, 2026-12-08, *"Add to WBA split flip (Recommended)"*, after the pkb-wba census: on the page PKB
+ * alone makes survey step 152 (L40 Totem 64,144) hitless, 2,388 t, game 0 hits; no other survey or L40 mover): ON by
+ * default again, with the WBA split flip's four. `SEEDLING_PRESS_KILL_BOMBS=0` or `withPressKillBombs(false, …)` opts out.
+ */
 export const PRESS_KILL_BOMBS = {
-    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS !== '0',
 };
-export const PRESS_KILL_BOMBS_DEFAULT = false;
+export const PRESS_KILL_BOMBS_DEFAULT = true;
 
 /** Run `fn` with `PRESS_KILL_BOMBS` set to `enabled`, restoring the previous value (`withPressKillCost`'s shape). */
 export function withPressKillBombs(enabled, fn) {
@@ -334,6 +352,201 @@ export const PRESS_KILL_BOMBS_COUNTS = {
 };
 export function resetPressKillBombsCounts() {
     for (const k of Object.keys(PRESS_KILL_BOMBS_COUNTS)) PRESS_KILL_BOMBS_COUNTS[k] = 0;
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE PKC — THE PRESS KILL'S STEP SEES THE CHASERS (`PRESS_KILL_CHASERS`, OFF).
+ * ⛓ fidelity L40BK2 D3 (its hand-over to the hammer arc).
+ *
+ * The press kill's per-tick step is `safeStep`: the planned key set, else the first of the stand and the eight moves,
+ * that lands the player clear of every spinner's rect and hammer one tick on (`landsClearOfHammers`). Nothing on that
+ * path asked about a CHASER. `deriveStrike`'s walk preview prices the chasers (`dangerDuringTransit` over the samples'
+ * own forecast bodies), but the executor does not walk the preview: `stepToward` dodges the spinners and `safeStep`
+ * overrides, and a chaser is PLAYER-COUPLED, so a walk that leaves the preview by a pixel meets a body the preview
+ * missed by three. MEASURED (survey step 67, L40 Boss Key 2, from `fixtures/l40bk2-witness/step67-boot.json`): at t604
+ * the kill derives the strike (744,776) +733 down the x≈744 corridor; its preview passes `bob@736,752` 2.9 px clear at
+ * +54, the live walk runs 1.4 px ahead of it, and the bob lands its contact at t660; the strike's 637-tick dwell beside
+ * the same bob then takes t749 and t780 — the death `PRESS_KILL_REBOOT_GUARD` refuses.
+ *
+ * ⇒ ON, `safeStep` PREFERS a key set that also lands clear of every chaser one tick on (`solverBot.landsClearOfChasers`:
+ * the run's own chaser forecast, stepped once against the player as this tick starts and once against the stepped
+ * player, then `dangerMap.chaserDanger`'s per-tick arm — the transit question every walk preview asks, contact gate,
+ * sword lines and punches included). The order is OFF's: the planned set, then the alternatives. When no hammer-clear
+ * set is also chaser-clear, OFF's choice is taken unchanged (`unavoidable`), so ON never refuses where OFF steps, and a
+ * press tick is never swapped (OFF's rule). A forecast the camera's shake band cannot answer is OFF's answer too
+ * (`banded`): the shake value is never modelled.
+ *
+ * Two treatments were MEASURED and are not here (PKC § M2): pricing the strike's STAND against the chasers (a walk then
+ * a stand to the train's end, the chaser forecast stepped along it) refused 20,940 of 20,947 candidates at step 67 and
+ * took 237 s against 49 s, because a chaser closes on any player who stands; pricing the refuge's walk and wait the same
+ * way, alone, moved nothing at step 67 (0 refuges refused; the death at t780 stands). Unmeasured behaviour is not shipped.
+ *
+ * ⛓ THE SWITCH — `PRESS_KILL_CHASERS`, ON by default since the PKC flip (⚖ the user, 2026-11-20: *"Flip PKC alone, with
+ * FH (Recommended)"*, after L40-PAIR: it alone answers the L40 spinner corner, hitless, and moves nothing else).
+ * `SEEDLING_PRESS_KILL_CHASERS=0` turns it off in a node process or the page's solve worker (`solverEnvChannel`), and
+ * `withPressKillChasers(enabled, fn)` is for a test or a witness. OFF, `safeStep` asks exactly what it asked before and no forecast is built: every walk is byte-identical.
+ * ON in a room with no chaser forecast (`run.chaserForecast()` null) it reads nothing more.
+ */
+export const PRESS_KILL_CHASERS = {
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_CHASERS !== '0',
+};
+export const PRESS_KILL_CHASERS_DEFAULT = true;
+
+/** Run `fn` with `PRESS_KILL_CHASERS` set to `enabled`, restoring the previous value (`withPressKillCost`'s shape). */
+export function withPressKillChasers(enabled, fn) {
+    const was = PRESS_KILL_CHASERS.enabled;
+    PRESS_KILL_CHASERS.enabled = enabled === true;
+    const restore = () => { PRESS_KILL_CHASERS.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * The switch's instrument (`PRESS_KILL_BOMBS_COUNTS`' shape), written only with it ON and read by nothing that decides:
+ * `asked` landing tests, `swapped` steps where ON took another key set than OFF, `unavoidable` steps where no
+ * hammer-clear set was chaser-clear (OFF's taken), `banded` tests the shake band left to OFF.
+ */
+export const PRESS_KILL_CHASERS_COUNTS = {
+    asked: 0, swapped: 0, unavoidable: 0, banded: 0,
+};
+export function resetPressKillChasersCounts() {
+    for (const k of Object.keys(PRESS_KILL_CHASERS_COUNTS)) PRESS_KILL_CHASERS_COUNTS[k] = 0;
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE OPP — OPPORTUNISTIC STRIKES IN THE EXECUTORS THAT RUN THEIR OWN TICKS
+ * (`OPPORTUNISTIC_STRIKE`, OFF).
+ *
+ * ⚖ The user, 2026-10-26: *"Currently, when the solver decides to attack an enemy, it plans all of the hits for that
+ * enemy until it is defeated, treating other enemies as obstacles to move around. One feature that I would like to add,
+ * if possible, is opportunistic attacking. If an enemy ever happens to be within attacking range, then the solver
+ * should attack it immediately, even if it isn't the current priority. We might already have this at least partly
+ * working. This might help with level 40."*
+ *
+ * It was partly working: every walk built through `previewWalk` / `drive` is handed `solverBot.strikePolicyFor`'s policy
+ * (⚖ ruling 30(b)/(c)), and `guardedChaserDwell`, `execBreak`'s idle and `runDwell`/`runShove` ask it too. The press
+ * kill (`execKillByPressOnce`) did not: it drives its own ticks (`chooseHeld` → `stepToward` → `safeStep`), and its
+ * strike and refuge previews (`deriveStrike`, `deriveRefuge`) walk with no policy. MEASURED (OPP § W0, survey step 67,
+ * L40 Boss Key 2): 95 ticks with `bob@736,752` / `bob@736,800` inside the sword's reach, every one in the press kill.
+ *
+ * ⇒ ON, the press kill asks the ONE policy (`strikePolicyFor`, the single construction site) on its walk and refuge
+ * ticks, and its strike and refuge previews are walked with a policy from the same site, so the corridor they certify
+ * strikes as the drive does (⚖ 30(c)). The policy keeps every cost it already prices (the aim tick, the talk circle of
+ * ⚖ 53, the Bulb veto, the dash rules, the i-frame lapse). The executor offers it only the bodies whose aim and press
+ * both land clear of the spinners' rects and hammers (`safeStep`'s own test, one and two ticks on), never takes an
+ * aim on a tick it presses the spinner, and defers its own spinner aim while a press would DASH because of an
+ * opportunistic swing (the train it certified is a plain swing's).
+ *
+ * ⛓ THE SWITCH — `OPPORTUNISTIC_STRIKE`, OFF by default. `SEEDLING_OPPORTUNISTIC_STRIKE=1` turns it on in a node
+ * process (the page's worker has no `process`, so it is OFF there), and `withOpportunisticStrike(enabled, fn)` is for
+ * a test or a witness. OFF, nothing new is read or built and every walk is byte-identical. ON in a room with no
+ * strikeable body (`strikePolicyFor` null) nothing new is asked either.
+ */
+// ⚖ ON in the L40 flip (hammer L40-FLIP-BUILD, for the planner's harvest): `SEEDLING_OPPORTUNISTIC_STRIKE=0` opts out.
+export const OPPORTUNISTIC_STRIKE = {
+    enabled: globalThis.process?.env?.SEEDLING_OPPORTUNISTIC_STRIKE !== '0',
+};
+export const OPPORTUNISTIC_STRIKE_DEFAULT = true;
+
+/** Run `fn` with `OPPORTUNISTIC_STRIKE` set to `enabled`, restoring the previous value (`withPressKillCost`'s shape). */
+export function withOpportunisticStrike(enabled, fn) {
+    const was = OPPORTUNISTIC_STRIKE.enabled;
+    OPPORTUNISTIC_STRIKE.enabled = enabled === true;
+    const restore = () => { OPPORTUNISTIC_STRIKE.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * The switch's instrument (`PRESS_KILL_CHASERS_COUNTS`' shape), written only with it ON and read by nothing that
+ * decides: `asked` ticks the press kill consulted the policy, `aimed` / `pressed` the aims and presses it took,
+ * `withheld` bodies in reach the executor did not offer (an aim or a press that would land in a hammer), `deferred`
+ * ticks the kill's own spinner aim waited out a swing window an opportunistic press opened, `strikePreviews` /
+ * `refugePreviews` the strike and refuge walks previewed with a policy.
+ */
+export const OPPORTUNISTIC_STRIKE_COUNTS = {
+    asked: 0, aimed: 0, pressed: 0, withheld: 0, deferred: 0, strikePreviews: 0, refugePreviews: 0,
+};
+/**
+ * The switch's trace (`HAMMER_FIGHT_FALLBACK_TRACE`'s shape): `sink` is `null` (nothing is built) unless a row or a
+ * measurement sets it; ON, the press kill hands it `{kind: 'strike', t, cell, pressAt, previewStrikes}` for every strike
+ * it adopts and `{kind: 'drive', t, decision, target}` for every aim and press the policy took on the kill's ticks.
+ */
+export const OPPORTUNISTIC_STRIKE_TRACE = { sink: null };
+export function resetOpportunisticStrikeCounts() {
+    for (const k of Object.keys(OPPORTUNISTIC_STRIKE_COUNTS)) OPPORTUNISTIC_STRIKE_COUNTS[k] = 0;
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE AXIS — STRIKES ON AXIS-ALIGNED WALKS, AIMED ONLY ALONG THE WALK'S OWN AXIS
+ * (`AXIS_STRIKE`, OFF).
+ *
+ * ⚖ The user queued this on 2026-10-31 (the hammer-phase AXIS slice), from OPP's hand-over: *"Axis-aligned walks (a new
+ * hand-over): 262 missed ticks on the L40 legs. A grid-preserving strike (aim only along the held axis, or only at
+ * bodies the walk already faces) would be a new policy row, needing its own measurement against the skirted-lane rows
+ * (L29, survey step 57)."* OPP's ruling was that these walks are *"not safe as the policy stands"*: `walkToUnder`'s
+ * `axisAligned` walks (Swim U2's skirt approach, fidelity PROXIMITY's `skirtGridKept`, RULESREF's puncher exit) are
+ * strike-free on purpose, because the policy's aim key toward a body OFF the walk's axis adds back the second axis,
+ * and the lane admits one x exactly (L29: 126.000).
+ *
+ * ⇒ ON, every axis-aligned walk that was strike-free (its drive and every preview that certifies it, ⚖ 30(c)) is
+ * handed `solverBot.strikePolicyFor(run, {axisAlong: true})`: the ONE policy, offered on each aim tick only the bodies
+ * whose facing (`facingToward`, the direction the aim key would take) lies on the walk's axis. That axis is the
+ * velocity's (one component nonzero), or at rest the walk's own held key's. With no single axis (a diagonal velocity,
+ * or a two-axis or empty held set at rest) nothing is offered. Then the aim key is the walk's own axis (forward or
+ * back), the press holds no direction key (friction on one axis is exact), and the other coordinate never moves. Every
+ * cost the policy prices stays: the aim tick, ⚖ 53's talk circle, the Bulb veto (re-asked with every body at the
+ * press), the dash refusal and the i-frame lapse.
+ *
+ * ⛓ THE SWITCH: `SEEDLING_AXIS_STRIKE=1` in a node process (or the page's `?seedlingSolverEnv=SEEDLING_AXIS_STRIKE=1`
+ * through `solverEnvChannel`), `withAxisStrike(enabled, fn)` for a row or a witness. OFF, nothing new is read or
+ * built: every axis-aligned walk keeps `strike: null` and is byte-identical.
+ */
+export const AXIS_STRIKE = {
+    enabled: globalThis.process?.env?.SEEDLING_AXIS_STRIKE === '1',
+};
+export const AXIS_STRIKE_DEFAULT = false;
+
+/** Run `fn` with `AXIS_STRIKE` set to `enabled`, restoring the previous value (`withOpportunisticStrike`'s shape). */
+export function withAxisStrike(enabled, fn) {
+    const was = AXIS_STRIKE.enabled;
+    AXIS_STRIKE.enabled = enabled === true;
+    const restore = () => { AXIS_STRIKE.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * The switch's instrument, written only with it ON and read by nothing that decides: `policies` axis-along policies
+ * built, `asked` aim ticks offered to one, `withheld` bodies left out because their facing is off the walk's axis,
+ * `noAxis` aim ticks with no single axis (nothing offered), `aimed` / `pressed` the aims and presses taken.
+ */
+export const AXIS_STRIKE_COUNTS = {
+    policies: 0, asked: 0, withheld: 0, noAxis: 0, aimed: 0, pressed: 0,
+};
+export function resetAxisStrikeCounts() {
+    for (const k of Object.keys(AXIS_STRIKE_COUNTS)) AXIS_STRIKE_COUNTS[k] = 0;
 }
 
 /**

@@ -31,10 +31,10 @@ Beside **Run all** is a button for the NEXT step only. Each step's output shows 
 ## The Playback Bot
 
 1. Open the **Playback Bot** tab: "Sphere log loaded".
-2. Press **⏯** (Step): the bot takes one action and stops. Its status line says what it is doing.
+2. Press **▶|** (Step): the bot takes one action and stops. Its status line says what it is doing.
 3. Press **▶** (Play) and open the **Maze Room** to watch it walk the rest of the way. **⏹** stops it.
 
-- **⏭** (Instant) plays the rest at once, without walking; **↺** (Reset) starts the bot over; locations already checked stay checked, and it skips them.
+- **Instant** (the box beside the buttons): while it is ticked, **▶** and **▶|** run every leg at once, without walking; only the box turns it off.
 - **Manual walk-to**: pick a region, type a cell's **x** and **y**, press **Go**, and the bot walks the player there — handy for looking at one room. It is off while a sphere run is going.
 - **Route clicks to bot**: with it on, a click on a location in the **Locations** panel sends the bot there instead of checking it at once, and a click on an exit in the **Exits** panel sends it through that exit.
 - You can always walk yourself: click into the **Maze Room** and use the arrow keys.

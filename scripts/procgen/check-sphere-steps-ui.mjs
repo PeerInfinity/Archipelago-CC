@@ -28,7 +28,7 @@
  * elsewhere with PROCGEN_UI_HOST (e.g. PROCGEN_UI_HOST=http://localhost:8129)
  * or --host=<url>, so a session that does not own :8000 can run it.
  * Run: node scripts/procgen/check-sphere-steps-ui.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it reads `--host=` by hand rather than via `arg('host')`, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -45,6 +45,7 @@ import { findPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
@@ -52,9 +53,7 @@ failOnCrash();
 takeBoxLockOrExit({ name: 'check-sphere-steps-ui.mjs', kind: 'browser' });
 
 // Derived host: --host=<url> wins, then PROCGEN_UI_HOST, then the :8000 default.
-const HOST = (process.argv.find((a) => a.startsWith('--host='))?.slice(7)
-    ?? process.env.PROCGEN_UI_HOST
-    ?? 'http://localhost:8000').replace(/\/$/, '');
+const HOST = arg('host', process.env.PROCGEN_UI_HOST ?? 'http://localhost:8000').replace(/\/$/, '');
 
 const SEED = 1;
 const ITEM_POOL = {

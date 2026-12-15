@@ -38,12 +38,14 @@ import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.
 import { compileRegionAtlas } from './regionAtlasCompiler.js';
 import {
     projectRegionToMaze,
+    projectLevelWorld,
     projectAtlasToMaze,
     formatMazeProjectionNotes,
     MAZE_TILE_FLOOR,
     MAZE_TILE_WALL,
     MAZE_SUBSTRATE,
     ATLAS_LOCATION_SLOT_ITEM,
+    unifyEntityGates,
 } from './regionAtlasMazeProjection.js';
 
 const read = (relative) => JSON.parse(readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8'));
@@ -70,6 +72,10 @@ const CHARS = {
     '?': () => ({ kind: 'manual', manual: ['a puzzle nobody transcribed'] }),
     v: () => ({ kind: 'sink', labels: ['pit'] }),
     m: () => ({ kind: 'gated', conditions: [MYSTERY], labels: ['mystery mist'] }),
+    // ⛓ ENTRY GATES (session tile-primitives-water-exits): a waterfall (climbing north needs the key) and a cliff
+    // whose WEST face refuses both ways.
+    w: () => ({ kind: 'directional', dirs: { N: [KEY] }, labels: ['waterfall'] }),
+    c: () => ({ kind: 'directional', faces: { W: null }, labels: ['cliff'] }),
 };
 
 /**
@@ -368,6 +374,19 @@ describe('a boundary exit', () => {
         });
     });
 
+    it('carries the compiler\'s arrivalTile (maze-arrival-spawns) when wiredExit names one, and nothing when it does not', () => {
+        const region = corridorRegion({
+            exits: [{
+                exit_id: 'south_gate', kind: 'edge', side: 'S', exit_tiles: [[3, 1]], entrance_tile: [3, 1], sub_region: 'r1c2',
+            }],
+            subgraph: { sub_regions: ['r1c0', 'r1c2'], internal_exits: [] },
+        });
+        const withArrival = { wiredExit: (r, e) => ({ ...wired.wiredExit(r, e), arrivalTile: { x: 5, y: 0 } }) };
+        expect(exitOf(project(region, CORRIDOR_ROWS, withArrival).sidecars.vault__r1c2.playable_payload, 'south_gate').arrivalTile)
+            .toEqual({ x: 5, y: 0 });
+        expect('arrivalTile' in exitOf(project(region, CORRIDOR_ROWS, wired).sidecars.vault__r1c2.playable_payload, 'south_gate')).toBe(false);
+    });
+
     it('is OMITTED entirely when the vanilla layout does not wire it', () => {
         const region = corridorRegion({
             exits: [{
@@ -531,6 +550,65 @@ describe('a location', () => {
             name: 'Vault - Chest', tile: [2, 1], vanilla_item: 'Ruby', access_rule: HAS_KEY,
         }), ROOM).sidecars.vault.playable_payload;
         expect(p.obstacleLib[obstacleAt(p, 2, 1).id].clear_rule).toEqual(HAS_KEY);
+    });
+
+    // ⛓ ONE CELL, ONE LOCATION (session tile-primitives-sphere-order-4, ⚖ 2026-10-27 "Spill to nearest floor"): L32's Times
+    // and Bob Boss share the boss rock's tile, and the second write silently dropped the first.
+    const stacked = (rule) => locRegion({ name: 'Vault - Kill', tile: [2, 1], vanilla_item: 'Seal', access_rule: rule });
+    const withDrop = (region, rule) => {
+        region.locations.push({ name: 'Vault - Drop', tile: [2, 1], vanilla_item: 'Fire', access_rule: rule });
+        return region;
+    };
+
+    it('a second location on a taken cell SPILLS to the nearest free floor cell, gated by its own rule, by name', () => {
+        const { sidecars, notes } = project(withDrop(stacked(HAS_KEY), HAS_KEY), ROOM);
+        const p = sidecars.vault.playable_payload;
+        expect(p.items).toEqual([
+            { x: 3, y: 1, id: 'Fire', locationName: 'Vault - Drop' },
+            { x: 2, y: 1, id: 'Seal', locationName: 'Vault - Kill' },
+        ].sort((a, b) => a.x - b.x));
+        expect(p.obstacleLib[obstacleAt(p, 3, 1).id].clear_rule).toEqual(HAS_KEY);
+        const spill = notes.filter((n) => n.kind === 'location_stacked');
+        expect(spill).toHaveLength(1);
+        expect(spill[0].message).toMatch(/"Vault - Drop".*"Vault - Kill".*\[3,1\]/);
+    });
+
+    it('a spilled location with no rule of its own takes no gate', () => {
+        const p = project(withDrop(stacked(HAS_KEY), undefined), ROOM).sidecars.vault.playable_payload;
+        expect(obstacleAt(p, 3, 1)).toBeUndefined();
+    });
+
+    it('no free floor cell beside a stacked location THROWS — never a silent drop', () => {
+        expect(() => project(withDrop(stacked(HAS_KEY), HAS_KEY), ['#####', '##.##', '#####']))
+            .toThrow(/"Vault - Drop".*"Vault - Kill".*no free floor cell/);
+    });
+
+    it('a spill never crosses a gate: it takes the farther cell on the open side, or throws', () => {
+        // A level world floors a gated cell (K) in the same world. (2,0) holds both; the gate (3,0) has a free cell (4,0)
+        // behind it, nearer than the open side's (0,0) — two steps west, past (1,0), which a third location holds.
+        const region = (rows) => ({ region_id: 'falls', bounds: { x: 0, y: 0, w: rows[0].length, h: 1 }, map_ref: 9, exits: [], locations: [
+            ...(rows[0][1] === '.' ? [{ name: 'Falls - Chest', tile: [1, 0], vanilla_item: 'Ruby' }] : []),
+            { name: 'Falls - Kill', tile: [2, 0], vanilla_item: 'Seal' },
+            { name: 'Falls - Drop', tile: [2, 0], vanilla_item: 'Fire' },
+        ] });
+        const spilled = (rows) => projectLevelWorld(region(rows), gridFromAscii(rows), noWiring, []).sidecars.falls.playable_payload;
+        const p = spilled(['...K.']);
+        expect(obstacleAt(p, 3, 0)).toBeDefined();
+        expect(p.items.find((i) => i.locationName === 'Falls - Drop')).toMatchObject({ x: 0, y: 0 });
+        expect(() => spilled(['##.K.'])).toThrow(/no free floor cell/);
+    });
+
+    it('a level world spills the same way', () => {
+        const region = { region_id: 'falls', bounds: { x: 0, y: 0, w: 3, h: 1 }, map_ref: 9, exits: [], locations: [
+            { name: 'Falls - Kill', tile: [1, 0], vanilla_item: 'Seal' },
+            { name: 'Falls - Drop', tile: [1, 0], vanilla_item: 'Fire' },
+        ] };
+        const out = projectLevelWorld(region, gridFromAscii(['#..']), noWiring, []);
+        expect(out.sidecars.falls.playable_payload.items).toEqual([
+            { x: 1, y: 0, id: 'Seal', locationName: 'Falls - Kill' },
+            { x: 2, y: 0, id: 'Fire', locationName: 'Falls - Drop' },
+        ]);
+        expect(noteKinds(out.notes)).toContain('location_stacked');
     });
 });
 
@@ -776,6 +854,26 @@ describe('the real Seedling starter atlas as a maze world', () => {
         }
     });
 
+    it('every boundary exit\'s arrivalTile is the flash compile\'s target_spawn in tiles (maze-arrival-spawns)', () => {
+        const flash = compileRegionAtlas(clone(STARTER), { mapDoc: MAP_DOC }).rules.preset_sidecars['1'];
+        const spawn = new Map();
+        for (const sc of Object.values(flash)) {
+            const p = sc.playable_payload;
+            for (const e of p?.exits ?? []) if (e.target_spawn) spawn.set(`${p.atlas_region}/${e.exit_id}`, [e.target_spawn, p.tile_size]);
+        }
+        let n = 0;
+        for (const [name, sc] of Object.entries(sidecars)) {
+            const p = sc.playable_payload;
+            for (const e of p.exits) {
+                if (e.atlas_exit_id.startsWith('cross_')) { expect(e.arrivalTile, `${name}/${e.exit_id}`).toBeUndefined(); continue; }
+                const [s, ts] = spawn.get(`${p.atlas_region}/${e.atlas_exit_id}`);
+                expect(e.arrivalTile, `${name}/${e.exit_id}`).toEqual({ x: s.x / ts, y: s.y / ts });
+                n += 1;
+            }
+        }
+        expect(n).toBeGreaterThan(0);
+    });
+
     it('every obstacle id resolves in its own payload\'s obstacleLib', () => {
         for (const [name, sc] of Object.entries(sidecars)) {
             const p = sc.playable_payload;
@@ -986,5 +1084,148 @@ describe('⛓⛓⛓ M2 — the generated 2-room ring survives its own tile colli
         expect(RING.report.connections).toBe(2);
         expect(RING.report.unwired_exits).toEqual([]);
         expect(RING.report.substrates).toEqual({ [MAZE_SUBSTRATE]: 2 });
+    });
+});
+
+// ─── ⛓ session tile-primitives-water-exits ──────────────────────────────────
+const HAS_LANTERN = { rule: 'Has', args: { item_name: 'Lantern' } };
+// A key door every way out of r1c0 starts on: east to r1c2, south to r2c1 — two crossings, ONE first cell (1,1).
+const FORK_ROWS = [
+    '#####',
+    '.K.##',
+    '#.###',
+];
+const forkRegion = (rows = {}) => clone({
+    region_id: 'fork',
+    bounds: { x: 0, y: 0, w: 5, h: 3 },
+    map_ref: 8,
+    exits: [],
+    locations: [],
+    subgraph: {
+        sub_regions: ['r1c0', 'r1c2', 'r2c1'],
+        internal_exits: [
+            { from: 'r1c0', to: 'r1c2', source: 'analyzer', access_rule: HAS_KEY },
+            { from: 'r1c0', to: 'r2c1', source: 'analyzer', access_rule: { rule: 'And', children: [HAS_KEY, HAS_LANTERN] } },
+            ...(rows.extra ?? []),
+        ],
+    },
+});
+const FORK_PARTITION = () => ({ origin: [0, 0], sub_regions: ['r1c0', 'r1c2', 'r2c1'], rows: ['.....', 'A.B..', '.C...'] });
+const crossings = { internalExitName: (r, f, t) => `${r}__${f} -> ${r}__${t}` };
+
+describe('colliding crossings (session tile-primitives-water-exits)', () => {
+    it('LOOSER first: the survivor\'s tile carries its OWN rule, never the dropped crossing\'s', () => {
+        // Was: the first exit name kept the tile, the LAST crossing's gate overwrote it (L89 r11c12's tile named r1c10,
+        // Swim×2, and carried r6c16's Swim). Here the dropped crossing's rule is the STRICTER one, so the wrong gate
+        // shows as a lantern on a door the key alone opens.
+        const { sidecars, notes } = project(forkRegion(), FORK_ROWS, crossings);
+        const p = sidecars.fork__r1c0.playable_payload;
+        expect(p.exits.map((e) => [e.x, e.y, e.targetRegion])).toEqual([[1, 1, 'fork__r1c2']]);
+        expect(p.obstacleLib[obstacleAt(p, 1, 1).id].clear_rule).toEqual(HAS_KEY);
+        expect(noteKinds(notes)).toContain('exit_tile_collision');
+    });
+
+    it('a dropped BOUNDARY exit leaves the tile as it found it', () => {
+        const region = corridorRegion({
+            exits: [{
+                exit_id: 'on_the_door', kind: 'teleporter', exit_tiles: [[1, 1]], entrance_tile: [1, 1], sub_region: 'r1c0',
+                access_rule: HAS_LANTERN,
+            }],
+        });
+        const { sidecars } = project(region, CORRIDOR_ROWS, {
+            wiredExit: () => ({ apExitName: 'AP:x', targetApRegion: 'elsewhere', targetExitId: 'back' }),
+        });
+        const p = sidecars.vault__r1c0.playable_payload;
+        expect(p.exits.map((e) => e.atlas_exit_id)).toEqual(['on_the_door']);
+        // ⛓ Since session tile-rules-automation-r-a2 (fix 2) the door's rule JOINS its cell's own TERRAIN gate: the door is
+        // drawn on K, a key-gated cell, so standing on it costs the key AND the lantern (L56's pit inside bosslock@96,16).
+        // The key is the GRID cell's own condition, laid by the opener — not the dropped crossing's obstacle, which the
+        // exit's gate replaces.
+        expect(p.obstacleLib[obstacleAt(p, 1, 1).id].clear_rule).toEqual({ rule: 'And', children: [HAS_KEY, HAS_LANTERN] });
+    });
+
+    it('with a level-world builder, the level is ONE level world (the walk is the crossing)', () => {
+        const out = project(forkRegion(), FORK_ROWS, { ...crossings, levelEntitiesFor: () => [], partitionFor: FORK_PARTITION });
+        expect(out.sharedWorld).toBe('fork');
+        expect(noteKinds(out.notes)[0]).toBe('colliding_crossings');
+        const p = out.sidecars.fork__r1c0.playable_payload;
+        expect(p.obstacleLib[obstacleAt(p, 1, 1).id].clear_rule).toEqual(HAS_KEY);
+    });
+
+    it('…unless a crossing row is hand- or model-priced: the level world would have nothing to walk (L80)', () => {
+        const region = forkRegion({ extra: [{ from: 'r2c1', to: 'r1c2', source: 'manual', access_rule: HAS_KEY }] });
+        const out = project(region, FORK_ROWS, { ...crossings, levelEntitiesFor: () => [], partitionFor: FORK_PARTITION });
+        expect(out.sharedWorld).toBeUndefined();
+        expect(noteKinds(out.notes)).not.toContain('colliding_crossings');
+    });
+});
+
+describe('a level world lays the terrain\'s direction physics as ENTRY GATES (session tile-primitives-water-exits)', () => {
+    // (1,1) a waterfall: climbing it north needs the key. (1,0) a cliff whose west face refuses both ways.
+    const ROWS = ['.c.', '#w#', '#.#'];
+    const region = () => ({ region_id: 'falls', bounds: { x: 0, y: 0, w: 3, h: 3 }, map_ref: 9, exits: [], locations: [] });
+    const out = projectLevelWorld(region(), gridFromAscii(ROWS), { ...noWiring, levelEntitiesFor: () => [] }, []);
+    const p = out.sidecars.falls.playable_payload;
+
+    it('the directional cells are floor; their gates are folded into the cell each step enters', () => {
+        expect(at(p, 1, 0)).toBe(TILE_FLOOR);
+        expect(at(p, 1, 1)).toBe(TILE_FLOOR);
+        const gate = 'atlas_gate_0';
+        expect(p.obstacleLib[gate].clear_rule).toEqual(HAS_KEY);
+        expect(p.entry_gates).toEqual([
+            { x: 0, y: 0, dir: 'W', gate: null },
+            { x: 1, y: 0, dir: 'N', gate },
+            { x: 1, y: 0, dir: 'E', gate: null },
+            { x: 1, y: 1, dir: 'N', gate },
+        ]);
+    });
+
+    it('the world plays it: up the fall with the key only, down it free', () => {
+        const world = deserializeMazeWorld(p);
+        const from = (x, y, inv) => ({ player_pos: { x, y }, turn: 0, inventory: new Set(inv) });
+        expect(step(world, from(1, 2, []), 'N')).toBeNull();
+        expect(step(world, from(1, 2, ['Master Key']), 'N')?.player_pos).toEqual({ x: 1, y: 1 });
+        expect(step(world, from(1, 0, []), 'S')?.player_pos).toEqual({ x: 1, y: 1 });
+        expect(step(world, from(0, 0, ['Master Key']), 'E')).toBeNull();
+    });
+
+    it('a room-clear lock (no button in the level) is laid as the grid has its cell, not walled', () => {
+        // Seedling's kill-locks (tset -1): ⚖ enemies are not holders, and the grid already gates the cell.
+        const lock = [{ kind: 'lock', tiles: [[1, 1]], group: '-1', label: 'lock@16,16' }];
+        const world = projectLevelWorld(region(), gridFromAscii(['...', '.K.', '...']), noWiring, lock).sidecars.falls.playable_payload;
+        expect(at(world, 1, 1)).toBe(TILE_FLOOR);
+        expect(world.obstacleLib[obstacleAt(world, 1, 1).id].clear_rule).toEqual(HAS_KEY);
+    });
+});
+
+
+// ⛓ ONE ENTITY, ONE GATE (session tile-primitives-sphere-order-13; designer review): an event's body cells share the And of their
+// gates, but a cell carrying two events is two STACKED entities (L12's magical lock on its boss lock), so it never welds them.
+describe('unifyEntityGates', () => {
+    const has = (item) => ({ rule: 'Has', args: { item_name: item } });
+    const gate = (id, item) => ({ id, name: id, clear_set_type: 'rule', clear_rule: has(item) });
+    const builderOf = (cells, lib) => ({ obstacles: new Map(Object.entries(cells)), obstacleLib: { ...lib } });
+    const ev = (name) => ({ name, mode: 'open' });
+
+    it('one event over cells with different gates: every cell takes the And', () => {
+        const b = builderOf({ '0,0': 'a', '1,0': 'b' }, { a: gate('a', 'X'), b: gate('b', 'Y') });
+        unifyEntityGates(b, new Map([['0,0', [ev('E')]], ['1,0', [ev('E')]]]));
+        expect(b.obstacles.get('0,0')).toBe('a&b');
+        expect(b.obstacles.get('1,0')).toBe('a&b');
+        expect(b.obstacleLib['a&b'].clear_rule).toEqual({ rule: 'And', children: [has('X'), has('Y')] });
+    });
+
+    it('a stacked cell (two events) joins neither body: the other entity\'s cells keep their gates', () => {
+        // E1 = cells (0,0) [gate X] + (1,0) [stacked, gate Z]; E2 = (1,0) + (2,0) [gate Y]. Welding would And X, Y and Z everywhere.
+        const b = builderOf({ '0,0': 'a', '1,0': 'z', '2,0': 'c' }, { a: gate('a', 'X'), z: gate('z', 'Z'), c: gate('c', 'Y') });
+        unifyEntityGates(b, new Map([['0,0', [ev('E1')]], ['1,0', [ev('E1'), ev('E2')]], ['2,0', [ev('E2')]]]));
+        expect([...b.obstacles.values()]).toEqual(['a', 'z', 'c']);
+    });
+
+    it('a struck body is left alone', () => {
+        const rock = { id: 'r', name: 'r', struck_by: ['Sword'], clear_set: [['Sword']] };
+        const b = builderOf({ '0,0': 'r', '1,0': 'a' }, { r: rock, a: gate('a', 'X') });
+        unifyEntityGates(b, new Map([['0,0', [ev('E')]], ['1,0', [ev('E')]]]));
+        expect([...b.obstacles.values()]).toEqual(['r', 'a']);
     });
 });

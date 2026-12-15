@@ -45,6 +45,7 @@ import {
     wireSphereWaves,
     placeSphereTreeItems,
     realiseSphereBatchGen,
+    yieldedWait,
     resolveSphereLibrarySources,
     resolveSphereAtlasSources,
     compactSphereTree,
@@ -61,6 +62,7 @@ import {
     parentExitIdTowardChild,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { recordedContentOf } from './worldContent.js';
 import {
     planSpheres,
     computeItemSpheres,
@@ -88,6 +90,8 @@ import {
 // SPHERE binding (below); layoutEdits.js stays envelope-agnostic.
 import { deriveSphereRerollSeed, reRollCountFor } from './layoutEdits.js';
 import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { scheduleSphereIntroductions } from './sphereIntroductions.js';
 
 /** Step names in run order; index === the `completed` value the step yields. */
 export const SPHERE_STEPS = Object.freeze([
@@ -127,7 +131,6 @@ export function growConfigFrom(config, plan) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         consumableTileOpts: config.consumableTileOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
@@ -325,6 +328,10 @@ function stepTopology(env) {
 function stepItems(env) {
     for (const nd of env.nodes) nd.items = [];
     placeSphereTreeItems(env.plan, env.nodes);
+    // ⛓ ITEM INTRODUCTION — the planner's requests, after the deal and before ③ (`sphereIntroductions.js`).
+    scheduleSphereIntroductions(env.plan, env.nodes, {
+        regionParams: env.config.regionParams ?? {}, entryOf: (id) => substrateRegistry.get(id),
+    });
     env.tree = {
         nodes: env.nodes,
         substrateCounts: env.substrateCounts,
@@ -352,7 +359,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     const batchStart = env.grow?.grid ? (env.batchStart ?? 0) : 0;
     const {
         regionSize, itemLib = DEFAULT_ITEMS, obstacleLib = DEFAULT_OBSTACLES,
-        regionParams = {}, hazardOpts = null, consumableTileOpts = null,
+        regionParams = {}, consumableTileOpts = null,
     } = growConfig;
     const { teleporterMinGap = 2, assumeBidirectional = true } = growConfig.growthParams;
 
@@ -429,17 +436,17 @@ async function stepRegions(env, { onProgress = null } = {}) {
         itemLib,
         obstacleLib,
         regionParams,
-        hazardOpts,
         consumableTileOpts,
         assumeBidirectional,
         stats,
         librarySources: env.librarySources,
+        spherePlan: env.plan,
     });
     let r = gen.next();
     while (!r.done) {
         onProgress?.(r.value);
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        await yieldedWait(r.value);
         r = gen.next();
     }
 
@@ -514,6 +521,8 @@ function stepCompile(env) {
             // ⛓ T0b — the world's concept list, so a rebuild realises its
             // appended gates as the concepts (omitted when it names none).
             ...recordedConceptsOf(c.regionParams),
+            // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
+            ...recordedContentOf(c.regionParams),
         },
     });
     const oracleErrors = compareSpheresToPlan(computeItemSpheres(rulesJson), env.plan);
@@ -778,6 +787,7 @@ function sphereReRoll(env, edit) {
         regionSize: growConfig.regionSize,
         regionParams: growConfig.regionParams,
         assumeBidirectional: growConfig.growthParams?.assumeBidirectional ?? true,
+        spherePlan: env.plan,
     });
     return `Re-rolled "${node.region_id}" (#${edit.n})`;
 }

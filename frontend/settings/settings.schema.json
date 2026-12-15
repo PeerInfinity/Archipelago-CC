@@ -5,7 +5,7 @@
   "properties": {
     "activeGame": {
       "type": ["string", "null"],
-      "description": "Identifier for the currently active game (e.g., ALTTP, SMZ3)."
+      "description": "Identifier for the currently active game (e.g., ALTTP)."
     },
     "activeLayout": {
       "type": ["string", "null"],

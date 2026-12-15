@@ -6,7 +6,11 @@
  *   node scripts/test/list-test-batches.js --on-push   # what test-templates.yml runs per push
  *   node scripts/test/list-test-batches.js --on-push --changed=<file>
  *                                                      # …less the `pushPaths` batches no pushed path hits
- *   node scripts/test/list-test-batches.js --manual    # the `manual: true` batches (`all` in the manual workflow)
+ *   node scripts/test/list-test-batches.js --manual    # every `manual: true` batch, local-only ones included
+ *   node scripts/test/list-test-batches.js --ci-manual # the manual batches CI can run (`all` in the manual
+ *                                                      # workflow, the nightly): not the LOCAL-ONLY ones
+ *                                                      # (`needsCloudberryZip`: cloudberry plays your own build)
+ *                                                      # nor the `byNameOnly` ones (dispatched by name only)
  *   node scripts/test/list-test-batches.js --dispatchable  # what test-substrates-manual.yml accepts by name
  *   node scripts/test/list-test-batches.js             # every batch
  *
@@ -26,7 +30,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-    TEST_BATCHES, listBatchNames, listManualBatches, listOnPushBatches, listPathFilteredBatches,
+    TEST_BATCHES, batchNeedsCloudberryZip, listBatchNames, listByNameOnlyBatches, listCiManualBatches, listManualBatches,
+    listOnPushBatches, listPathFilteredBatches,
 } from '../../frontend/modules/tests/testBatches.js';
 
 const REPO = join(import.meta.dirname, '..', '..');
@@ -37,15 +42,18 @@ const args = process.argv.slice(2);
 const changedArg = args.find((a) => a.startsWith('--changed='));
 const flags = args.filter((a) => a !== changedArg);
 if (flags.length > 1 || (changedArg && flags[0] !== '--on-push')) {
-    console.error('list-test-batches: one flag at most (--on-push [--changed=<file>] | --manual | --dispatchable)');
+    console.error('list-test-batches: one flag at most (--on-push [--changed=<file>] | --manual | --ci-manual | --dispatchable | --ci-all)');
     process.exit(2);
 }
 const [flag] = flags;
-const dispatchable = () => [...listManualBatches(), ...listPathFilteredBatches()];
-const pick = { '--on-push': listOnPushBatches, '--manual': listManualBatches, '--dispatchable': dispatchable,
-    undefined: listBatchNames }[flag];
+// What CI may run by name: never a local-only batch (it would only refuse: no CI job has a Cloudberry build);
+// a `byNameOnly` batch (out of `all` and the nightly) only this way.
+const dispatchable = () => [...listCiManualBatches(), ...listByNameOnlyBatches(), ...listPathFilteredBatches()];
+const ciAll = () => listBatchNames().filter((name) => !batchNeedsCloudberryZip(name));
+const pick = { '--on-push': listOnPushBatches, '--manual': listManualBatches, '--ci-manual': listCiManualBatches,
+    '--dispatchable': dispatchable, '--ci-all': ciAll, undefined: listBatchNames }[flag];
 if (!pick) {
-    console.error(`list-test-batches: unknown flag '${flag}' (--on-push | --manual | --dispatchable)`);
+    console.error(`list-test-batches: unknown flag '${flag}' (--on-push | --manual | --ci-manual | --dispatchable | --ci-all)`);
     process.exit(2);
 }
 

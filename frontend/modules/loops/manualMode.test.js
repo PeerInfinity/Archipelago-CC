@@ -141,7 +141,7 @@ describe('Manual mode — processFrame handling', () => {
         });
         tick(loopState);
         off?.();
-        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('stops processing on entering a manual entry (queue parks)', () => {
@@ -183,6 +183,18 @@ describe('Manual mode — processFrame handling', () => {
         expect(loopState.currentActionIndex).toBe(2);
         expect(loopState._manualActionEntered).toBe(false);
         expect(loopState._queuePausedUntilReset).toBe(false);
+    });
+
+    it('ignores a resync regionChanged (a newly connected page told where the player is)', () => {
+        setupManualQueue();
+        loopState.currentActionIndex = 1;
+        loopState.currentAction = loopState.getActionQueue()[1];
+        loopState.isProcessing = true;
+        tick(loopState);
+        const entered = loopState._manualActionEntered;
+        bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion', oldRegion: null, resync: true });
+        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._manualActionEntered).toBe(entered);
     });
 
     it('sets _queuePausedUntilReset on mismatched regionChanged', () => {
@@ -315,7 +327,7 @@ describe('Per-region manual mode (Manual checkbox)', () => {
             expectedNextRegion: 'nextRegion',
             manualRegion: true,
         }]);
-        expect(activated).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activated).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('parks even when the cursor is on the leaving regionMove itself', () => {

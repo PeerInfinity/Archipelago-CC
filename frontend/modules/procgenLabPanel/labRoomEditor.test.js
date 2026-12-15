@@ -63,7 +63,8 @@ function fakePanel({ substrate = 'maze', iframeId = IFRAME_ID, onNavigate = null
         navigates: [],
         raised: 0,
         notes: [],
-        load(record) { this.loads.push(record); return true; },
+        loadArgs: [],
+        load(...args) { this.loads.push(args[0]); this.loadArgs.push(args); return true; },
         navigate(search) {
             if (onNavigate) onNavigate(search);
             this.navigates.push(search);
@@ -163,6 +164,48 @@ describe('labRoomEditor — it refuses by name and never throws', () => {
  * ══════════════════════════════════════════════════════════════════════ */
 
 describe('labRoomEditor — document in, ONE room, folded document out', () => {
+    /**
+     * ⛓ F3 — the library version an edit continues travels BESIDE the document, as `load`'s second argument, and only
+     * when given: without it the panel gets the ONE-argument call every host made before (the maze page included).
+     * MUTANT: always pass `{library}` (or never) reds one of the two.
+     */
+    it('⛓ F3: `library` reaches panel.load as a second argument only when given; the document is untouched', () => {
+        const plain = fakePanel();
+        mod.registerLabPanelInstance(plain);
+        expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {} }).ok).toBe(true);
+        expect(plain.loadArgs).toEqual([[LIBRARY]]);
+        mod.clearLabPanelInstances();
+        const named = fakePanel({ substrate: 'seedling' });
+        mod.registerLabPanelInstance(named);
+        const library = { lineageId: 'L', parent: 'E' };
+        const before = JSON.stringify(LIBRARY);
+        expect(mod.openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: LIBRARY, onSave() {}, library }).ok).toBe(true);
+        expect(named.loadArgs).toEqual([[LIBRARY, { library }]]);
+        expect(JSON.stringify(LIBRARY)).toBe(before);
+    });
+
+    /**
+     * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 (a)) — a VIEW-ONLY room's `original` travels beside the document the same
+     * way, only when given (with or without `library`); the document is untouched. MUTANT: always pass it (or never).
+     */
+    it('⛓ F2: `original` reaches panel.load beside the document only when given', () => {
+        const original = { region_id: 'level_4', playable_payload: { level: 4 } };
+        const p1 = fakePanel();
+        mod.registerLabPanelInstance(p1);
+        const before = JSON.stringify(LIBRARY);
+        expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, original }).ok)
+            .toBe(true);
+        expect(p1.loadArgs).toEqual([[LIBRARY, { original }]]);
+        mod.clearLabPanelInstances();
+        const p2 = fakePanel();
+        mod.registerLabPanelInstance(p2);
+        const library = { lineageId: 'L', parent: 'E' };
+        expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, library, original })
+            .ok).toBe(true);
+        expect(p2.loadArgs).toEqual([[LIBRARY, { library, original }]]);
+        expect(JSON.stringify(LIBRARY)).toBe(before);
+    });
+
     it('⛓⛓⛓ loads the document, navigates to the room, and calls onSave ONCE on the '
         + 'room → null transition', () => {
         const panel = fakePanel();
@@ -388,7 +431,7 @@ describe('labRoomEditor — what it is allowed to know', () => {
          * documentation of the rule it is checking.
          */
         for (const dir of ['mazeRoom', 'seedlingDemo', 'bounceDemo', 'flashPanel',
-            'bounceRegionEditor', 'runnerDemo', 'procgenPipeline']) {
+            'bounceRegionEditor', 'cloudberryDemo', 'procgenPipeline']) {
             expect(specs.some((s) => s.includes(`${dir}/`))).toBe(false);
         }
         // ⛓ …and there is no DYNAMIC one either — the same rule, the other spelling.

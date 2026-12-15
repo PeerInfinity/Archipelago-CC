@@ -72,58 +72,35 @@ The **GameLogic** column indicates whether a game uses custom frontend logic or 
 
 ### What is Game Logic?
 
-The **game logic** is JavaScript code that runs in the frontend to evaluate whether locations are accessible based on the player's current items and game state. The generic Rule Builder can evaluate most access rules, but some games have complex logic that requires custom JavaScript.
+The **game logic** is JavaScript code that runs in the frontend to evaluate whether locations are accessible based on the player's current items and game state. The generic rule engine evaluates the access rules; game-specific helpers are exported as JSON definitions in the rules file.
 
 ### Generic vs Custom Game Logic
 
 | Type | Indicator | Description |
 |------|-----------|-------------|
-| **Generic** | ✅ | Uses only the Rule Builder engine in `frontend/modules/shared/ruleBuilder/` |
-| **Custom** | File size (e.g., "10.7KB") | Has custom logic in `frontend/modules/shared/gameLogic/{world}/` |
+| **Generic** | ✅ | Uses only the generic helpers in `frontend/modules/shared/gameLogic/generic/`, plus the JSON helper definitions in the rules file's `helpers` block |
+| **Custom** | File size | Had a JavaScript module in `frontend/modules/shared/gameLogic/{world}/`. **No game has one any more** (see below) |
 
-### Why Custom Game Logic Exists
+### There is no per-game JavaScript logic now
 
-Some games need custom JavaScript because:
-- **Complex state tracking**: Logic depends on state that can't be expressed as simple item counts (e.g., Lingo's door/panel puzzle solving)
-- **Dynamic calculations**: Access rules depend on runtime calculations (e.g., Starcraft 2's mission order dependencies)
-- **Game-specific mechanics**: Unique mechanics that the generic Rule Builder can't handle (e.g., Super Metroid's physics-based tricks)
+The 12 games that had a per-game module were dropped on 2026-11-29 (js-helpers-removal, Robert's ruling): Bomb
+Rush Cyberfunk, Jak and Daxter, Lingo, Pokemon Red and Blue, Pokemon Emerald, Secret of Evermore, SMZ3,
+Starcraft 2, Stardew Valley, Super Metroid, Yacht Dice and Yu-Gi-Oh! 2006. Their JS module, their committed
+preset and their custom Python exporter were removed, with no port. They are on `generation_exclude_list`,
+`main_test_exclude_list` and `worldgen_test_exclude_list` in `scripts/data/template-exclude-list.json`.
+`worlds/<game>/` and their templates are original Archipelago files and stay.
 
-### Example: Lingo Custom Logic
-
-```javascript
-// frontend/modules/shared/gameLogic/lingo/lingoLogic.js
-export function lingo_can_use_entrance(snapshot, staticData, room, door) {
-    // Lingo doors have complex requirements based on:
-    // - Which panels have been solved
-    // - Which doors have been opened
-    // - Room-specific access conditions
-
-    const doorReqs = settings?.door_reqs?.[effectiveRoom]?.[doorName];
-    if (doorReqs) {
-        if (!_lingo_can_satisfy_requirements(snapshot, staticData, doorReqs)) {
-            return false;
-        }
-    }
-    // ... more complex logic
-}
-```
+`gameLogicRegistry.js` now registers Generic only. A game's own helpers travel as JSON definitions:
+`snapshotInterface.js` `executeHelper` evaluates the rules file's `helpers[player][name]` body first, and falls
+back to the generic JS helpers (`has`, `count`, …) only when there is no body. ALttP has always worked this way.
 
 ### Key Files
 
 | File/Directory | Purpose |
 |----------------|---------|
-| `frontend/modules/shared/ruleBuilder/` | Generic Rule Builder engine |
+| `frontend/modules/shared/ruleEngine/` | The rule engine |
 | `frontend/modules/shared/gameLogic/generic/` | Generic game logic functions |
-| `frontend/modules/shared/gameLogic/{world}/` | Custom game-specific logic |
-
-### Games with Custom Logic
-
-As of the current test results, games with custom JavaScript logic include:
-- **Lingo** (10.7KB) - Complex puzzle panel and door logic
-- **Starcraft 2** (87.4KB) - Mission dependencies and tech trees
-- **Super Metroid** (114.5KB) - Physics tricks and item combinations
-- **Bomb Rush Cyberfunk** (40.3KB) - Graffiti and character abilities
-- **Secret of Evermore** (6.9KB) - Alchemy and progression logic
+| `frontend/modules/shared/gameLogic/gameLogicRegistry.js` | The registry (Generic only) |
 
 ## Statistics
 

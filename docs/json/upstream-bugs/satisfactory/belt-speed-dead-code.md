@@ -1,5 +1,7 @@
 # [Satisfactory] Belt Speed Rule Never Evaluated
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/satisfactory/StateLogic.py:129,140,151,160` (ArchipelagoMW/Archipelago main) still reference `self.belt_rule[recipe.minimal_belt_speed - 1]` without `(state)`. Not reported upstream.
+
 **Status:** Workaround in fork (exporter skips belt speed checks)
 
 **Files:** `worlds/satisfactory/StateLogic.py`

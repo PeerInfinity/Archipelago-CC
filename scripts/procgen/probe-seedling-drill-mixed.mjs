@@ -91,7 +91,7 @@ async function main() {
     const RECORD = process.argv.includes('--record');
     const PLAN = arg('plan');
     takeBoxLockOrExit({ name: 'probe-seedling-drill-mixed.mjs', kind: 'browser' });
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
         + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     let failures = 0;

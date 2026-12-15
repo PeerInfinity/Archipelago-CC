@@ -7,6 +7,9 @@ import panelManagerInstance from '../../app/core/panelManager.js';
 // Cost generation and management
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
+import { openLoopsPanelForLoopMode } from './loopModeEntry.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 
 // --- Module Info ---
 export const moduleInfo = {
@@ -104,6 +107,8 @@ function log(level, message, ...data) {
 // and stale costs used to survive a switch to a preset WITHOUT
 // loop_costs (and re-trigger the loop-mode auto-enable there).
 let _freshInMemoryCostLoad = false;
+// ⛓ sdc-tidy-4 item 9 — the loaded slot's loop_costs block of this cycle's in-memory document (null: none).
+let _inMemoryLoopCosts = null;
 // Bumped by every in-memory load (files:jsonLoaded). handleRulesLoaded awaits
 // a fetch for a rules file with a real path; a newer load that arrives during
 // that await makes the waiting handler STALE: it must not consume the newer
@@ -129,9 +134,11 @@ function handleFilesJsonLoaded(eventData) {
   if (embedded) {
     _costDataManager.applyEmbeddedLoopCosts(embedded, sourceName);
     _freshInMemoryCostLoad = true;
+    _inMemoryLoopCosts = embedded;
   } else {
     _costDataManager.clear();
     _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
   }
 }
 
@@ -156,12 +163,14 @@ async function handleRulesLoaded(eventData) {
     let loadedNow = false;
     const generation = _loadGeneration;
     const isCurrent = () => generation === _loadGeneration;
-    if (typeof rulesPath === 'string' && rulesPath.length > 0) {
-      try {
-        loadedNow = await _costDataManager.tryLoadEmbedded(rulesPath, eventData?.playerId, { isCurrent });
-      } catch (err) {
-        log('warn', '[Loops Module] tryLoadEmbedded threw:', err);
-      }
+    // ⛓ sdc-tidy-4 item 9 — the in-memory document's loop_costs (applied by files:jsonLoaded this cycle) win;
+    // the rules file is refetched only when that document carried none for the loaded slot.
+    try {
+      loadedNow = await _costDataManager.loadForRulesCycle({
+        rulesPath, playerId: eventData?.playerId, inMemoryLoopCosts: _freshInMemoryCostLoad ? _inMemoryLoopCosts : null, isCurrent,
+      });
+    } catch (err) {
+      log('warn', '[Loops Module] loadForRulesCycle threw:', err);
     }
     if (!isCurrent()) {
       log('info', `[Loops Module] A newer world arrived while ${rulesPath} loaded; leaving it to that world's rulesLoaded`);
@@ -174,6 +183,7 @@ async function handleRulesLoaded(eventData) {
     // into a preset without loop_costs.
     const fresh = loadedNow || _freshInMemoryCostLoad;
     _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
     if (!fresh) {
       _costDataManager.clear();
       log('info', '[Loops Module] No embedded loop_costs; cost data cleared for new rules');
@@ -320,6 +330,9 @@ export function register(registrationApi) {
   // substrate loadRegion), so a loops-side receiver could not block the
   // substrate-visible move. Returns true when the action may proceed;
   // publishes loops:clickIgnored feedback when blocking.
+  // The last start-gate refusal (or null): what stopped the queue, and why.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'getLastActionRefusal',
+    () => (loopStateSingleton?.lastActionRefusal ? { ...loopStateSingleton.lastActionRefusal } : null));
   registrationApi.registerPublicFunction(moduleInfo.name, 'gateSubstrateAction', ({ kind, regionName, eventName = null, data = null } = {}) => {
     const verdict = loopStateSingleton.evaluateActionGate?.({ kind, regionName, eventName, data });
     if (!verdict || verdict.allowed) return true;
@@ -481,6 +494,11 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopUI:clickToQueueChanged');
   registrationApi.registerEventBusPublisher('loops:setLoopMode');
   registrationApi.registerEventBusPublisher('loops:clickIgnored');
+  // ActionNodes design §3: a start-gate refusal (which entry, which region,
+  // why), and the `act` verb's completion (the named-action table's
+  // event-bus row; the substrate's runtime applies the results).
+  registrationApi.registerEventBusPublisher('loops:actionRefused');
+  registrationApi.registerEventBusPublisher('loop:actionCompleted');
   // N4: a summary Playback applied (a substrate that earns from play earns the recorded visit)
   registrationApi.registerEventBusPublisher('loops:summaryApplied');
   // bulletml N5: every mana spend with its region and substrate (Noiz2sa trains from it)
@@ -550,6 +568,14 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   
   // Store the API for access by loopUI
   _gameStateAPI = gameStateAPI;
+
+  // A substrate that declares `loopSupport.strictQueueActions` (ActionNodes)
+  // refuses a custom action its `queueActions` does not list AT QUEUE TIME,
+  // whatever control queued it (strictQueueActions.js). Every other region is
+  // waved through by the guard, exactly as before.
+  initializationApi.getModuleFunction('gameState', 'setCustomActionGuard')?.(
+    (actionName, regionName) => loopStateSingleton.customActionRefusal(actionName, regionName),
+  );
   
   if (!gameStateAPI.getPath) {
     log('error', '[Loops Module] Could not get gameState API functions');
@@ -715,6 +741,20 @@ loops.queue          - Current action queue
       '[Loops Module] EventBus not available during initialization.'
     );
   }
+
+  // ?mode=loops (or the loopModeEnabled setting) asks for loop mode. Loop mode is entered by LoopUI, the Loops panel,
+  // so a layout without its tab opens it here, once panels can be opened (frontend-firstload-fixes; ⚖ the maintainer
+  // 2026-12-13, Q4 "Auto-open the Loops tab").
+  const bootBus = _moduleEventBus;
+  whenPanelsCanOpen(() => {
+    openLoopsPanelForLoopMode({
+      search: typeof window !== 'undefined' ? window.location?.search ?? '' : '',
+      loopModeEnabled: moduleSettings?.loopModeEnabled === true,
+      opener: getPanelOpener(),
+    }).then((outcome) => {
+      if (outcome === 'opened') log('info', '[Loops Module] Loop mode asked for and the layout had no Loops tab: opened it');
+    }, (error) => log('warn', '[Loops Module] Could not open the Loops tab for loop mode:', error));
+  }, (handler) => subscribeWithReplay(bootBus, 'app:readyForUiDataLoad', handler));
 
   log('info', '[Loops Module] Initialization complete.');
 

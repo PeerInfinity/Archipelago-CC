@@ -91,7 +91,24 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
         || !!process.env.SEEDLING_FLYER_LIVE
         || !!process.env.SEEDLING_BEAMTOWER_DRIFT || !!process.env.SEEDLING_BEAMTOWER_BEAM_HIT
         || !!process.env.SEEDLING_SPINNING_AXE_PLAYER_HIT || !!process.env.SEEDLING_PARTIAL_DODGE_REPROBE
-        || !!process.env.SEEDLING_CORRIDOR_BODY_PRICING
+        || !!process.env.SEEDLING_CORRIDOR_BODY_PRICING || !!process.env.SEEDLING_CORRIDOR_FORECAST_MEMO
+        || !!process.env.SEEDLING_WALLFLYER_CORPSE_GONE
+        || !!process.env.SEEDLING_DARK_SUIT_STATIC_RETALIATION || !!process.env.SEEDLING_DARK_SUIT_BOSS_RETALIATION
+        || !!process.env.SEEDLING_OWL_CONTACT_IN_STEP || !!process.env.SEEDLING_TURRET_SUIT_RETALIATION
+        || !!process.env.SEEDLING_PICKUP_TICK_FREEZE || !!process.env.SEEDLING_DIALOGUE_FRAME_FREEZE
+        || !!process.env.SEEDLING_FROZEN_TICK_UNGATED
+        || !!process.env.SEEDLING_FREEZE_EDGE_FRAMES
+        || !!process.env.SEEDLING_FREEZE_RELEASE_TICK
+        || !!process.env.SEEDLING_FREEZE_SPAN_UPDATES
+        || !!process.env.SEEDLING_NESTED_ROCK_CEREMONY
+        || !!process.env.SEEDLING_PLAIN_PICKUP_IN_FREEZE
+        || !!process.env.SEEDLING_CHEST_COVER_FENCEPOST
+        || !!process.env.SEEDLING_PRESSER_RECURSION_HANG
+        || !!process.env.SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER
+        || !!process.env.SEEDLING_RESPONDER_STEP_AFTER_READERS
+        || !!process.env.SEEDLING_DEAD_FRAME_RESPONDER_STEP || !!process.env.SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON
+        || !!process.env.SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS || !!process.env.SEEDLING_PULSER_DEAD_FRAME_UPDATE
+        || !!process.env.SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME
         || !!process.env.SEEDLING_ARROW_LANE_CROSSING
         || !!process.env.SEEDLING_AXE_TIMING_RUNG || !!process.env.SEEDLING_AXE_GATE_TRANSIT
         || !!process.env.SEEDLING_STATUE_TALK_RANGE
@@ -100,7 +117,13 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
         || !!process.env.SEEDLING_SHAKE_BAND_MOOT || !!process.env.SEEDLING_SPINNER_SWING_LOS
         || !!process.env.SEEDLING_KING_OF_FIRE_FIGHT || !!process.env.SEEDLING_TENTACLE_BEAST_FIGHT
         || !!process.env.SEEDLING_LIGHTS_SORTIE_PORTFOLIO
-        || !!process.env.SEEDLING_CRUSHER_BAIT_PRESS_GOAL || !!process.env.SEEDLING_FORCED_HIT_WITNESS_FIRST)('the shipped defaults: all three ON', () => {
+        || !!process.env.SEEDLING_CRUSHER_BAIT_PRESS_GOAL || !!process.env.SEEDLING_FORCED_HIT_WITNESS_FIRST
+        || !!process.env.SEEDLING_WEIGH_HYPOTHESIS_CHAIN || !!process.env.SEEDLING_DASH_SPINNER_FORECAST
+        || !!process.env.SEEDLING_ENCOUNTER_SWING_IN_FLIGHT
+        || !!process.env.SEEDLING_BAIT_COMPONENT_MEMO || !!process.env.SEEDLING_BAIT_ALIGN_SAFE_MEMO
+        || !!process.env.SEEDLING_BAIT_PARKED_TAIL
+        || !!process.env.SEEDLING_CORPSE_BUMP_REST_READ || !!process.env.SEEDLING_SPINNER_ROSTER_GONE
+        || !!process.env.SEEDLING_PULSER_FORECAST_PULSE)('the shipped defaults: all three ON', () => {
         // ⛓ fidelity BOBSOLDIER: W4 `bobSoldierLive` ships ON as well; W5 `chaserPointExact` was retired as a switch at
         // the wave-8 harvest (its OFF arm was a second `Point.length` spelling — the one-spelling law).
         // ⛓ fidelity WALLFLYER: W6 `wallFlyerKill` and W7 `wallFlyerShieldBump` ship ON (nothing committed moved).
@@ -156,11 +179,12 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity SPINNINGAXE D2: `partialDodgeReprobe` (a phase dodge's partial stall re-probed) ships OFF.
             partialDodgeReprobe: false,
 
-            // ⛓ fidelity L40CONTACT D1: `chaserSpinnerWalls` (a live spinner walls a chaser whose list holds "Enemy") ships OFF.
-            chaserSpinnerWalls: false,
+            // ⛓ fidelity L40CONTACT D1: `chaserSpinnerWalls` (a live spinner walls a chaser whose list holds "Enemy") — ON since the BOBIFRAME flip (⚖ user 2026-11-11).
+            chaserSpinnerWalls: true,
 
-            // ⛓ fidelity CORRIDOR D2: `corridorBodyPricing` (the walk corridor prices the live wallflyers and drills) ships OFF.
-            corridorBodyPricing: false,
+            // ⛓ fidelity CORRIDOR D2: `corridorBodyPricing` (the walk corridor prices the live wallflyers and drills) shipped OFF;
+            // ⛓ CORRIDORFLIP D1 (wave 42): ON on the measurement branch (not licensed).
+            corridorBodyPricing: true,
 
             // ⛓ fidelity SEALDOOR D2: `sealDoorApproach` (the solver steps the FinalDoor's open-on-approach) ships OFF.
             // ⛓ planning-9's flip (⚖ user "Build the flip", 2026-10-17) turns it ON.
@@ -260,7 +284,195 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             drillTimedPassExit: true,
             // ⛓ seedling-fidelity-residue D-B (wave 28): a whirlpool's drown transcribed, its pull priced; shipped OFF;
             // ⛓ planning-11's flip (⚖ user "Harvest + flip both ON", 2026-10-23) turns it ON.
-            whirlpoolDrown: true });
+            whirlpoolDrown: true,
+            // ⛓ fidelity FIREPUSH (wave 28): a fire block shoved by the room's pulser, a Fire press reaching a turret
+            // where it is now, a pulser reading its button's last-tick publish — shipped OFF;
+            // ⛓ planning-12's flip (⚖ user "Flip all 3 ON if A/B clean", 2026-10-24) turns them ON.
+            fireBlockPulseShove: true,
+            fireLiveTurretReach: true,
+            pulserPublishLag: true,
+            // ⛓ fidelity FIREMOVE (wave 29): the solver moves a fire block by Fire presses, and weighs with it — OFF.
+            fireBlockRoute: true,
+            // ⛓ fidelity CORPSEBUMP (wave 29): the block's glide and the corpse's slide see the stepped bodies — shipped OFF.
+            blockSweepBodies: true,
+            // ⛓ fidelity CORPSEBUMP D2 (wave 29): an ice turret's corpse bumped onto a button as a weigh's holder — shipped OFF.
+            corpseBumpWeigh: true,
+            // ⛓ planning-12's flip (⚖ user 2026-10-24) turns the wave-29 MISCRES + L40RES keys ON.
+            // ⛓ fidelity MISCRES D1 (wave 29): REMBODY's rule for drills / wallflyers / ice turrets, and the forecast
+            // fading a corpse — shipped OFF.
+            nonChaserRemovalBlocks: true,
+            forecastCorpseFade: true,
+            // ⛓ fidelity MISCRES D3 (wave 29): the phase arm stalls at the walk's start first in an igneous room — OFF.
+            phaseDodgeArrivalStall: true,
+            // ⛓ fidelity L40RES (wave 29): a stance walk that re-enters its own order walks on along its frontier; a
+            // spinner sees a responder's turn-off one tick later — shipped OFF.
+            stanceReentryNextDoor: true,
+            spinnerLockLag: true,
+            // ⛓ planning-13's flip turns the wave-30 BEAMLANE + TURRETCIRCLE keys ON.
+            // ⛓ fidelity BEAMLANE (wave 29): a corridor along a beam band rides the band-to-band lane — shipped OFF.
+            beamLaneWalk: true,
+            // ⛓ fidelity TURRETCIRCLE (wave 29): a blast stops on the shield, the Sword kills on the move, a death stops
+            // the shot — shipped OFF.
+            iceBlastShield: true,
+            turretCircleKill: true,
+            iceTurretDeathAnim: true,
+            // ⛓ fidelity SHAKEEXACT (wave 31): a split run's camera shake stepped exactly — shipped OFF.
+            shakeExactSplit: true,
+            // ⛓ fidelity L67BK4 (wave 31): a spear block that holds an armed lane's button is parked, not sunk; and the
+            // Totem is fought — both shipped OFF.
+            laneWeigh: true,
+            totemBossFight: true,
+            // ⛓ fidelity L39SHAFT (wave 31): L39's three-block shaft as a licensed solver special case — shipped OFF.
+            l39ShaftPress: true,
+            // ⛓ fidelity L39SHAFT D2b (wave 31): a collect from a stance in the pickup's span closes on one axis — OFF.
+            collectSpanAim: true,
+            // ⛓ fidelity L39SHAFT D2c (wave 31): `Spinner.friction()` in the runtime's `Point` spelling — OFF.
+            spinnerPointExact: true,
+            // ⛓ fidelity L40BK2 (wave 31): a weigh's holder derived under the rest of the stance hypothesis (D1), and a
+            // struck spinner priced where the walk's strike left it (D2, ⛓ hammer hand-over 368) — shipped OFF.
+            // ⛓ planning-13's wave-31 flip (⚖ user 2026-10-25): SHAKEEXACT, L67BK4, L39SHAFT, and L40BK2's D1 turn ON;
+            // dashSpinnerForecast waits on L18's wall time ("Chain ON; forecast after L18").
+            weighHypothesisChain: true,
+            // ⛓ and dashSpinnerForecast after the L18 wall-time check (OFF 6,192 vs ON 6,116 ms; hammer-2 signed).
+            dashSpinnerForecast: true,
+            // ⛓ planning-14's wave-32 flip (⚖ user 2026-10-26): CHESTSEAL, L40LATCH, L32BOB and RULESREF turn ON.
+            // ⛓ fidelity CHESTSEAL (wave 32): a chest `checkBySeal()` removed is open and its flag banked — shipped OFF.
+            chestSealRemoval: true,
+            // ⛓ fidelity L40LATCH D1 (wave 32): a hold's still wait priced as its stance walk's tail — shipped OFF.
+            holdWaitPriced: true,
+            // ⛓ fidelity L40LATCH D1b (wave 32): a BobSoldier killed on the move, behind its blade — shipped OFF.
+            chaserOrbitKill: true,
+            // ⛓ fidelity L32BOB (wave 32): the Bob Boss forecast carries the swing in flight — ships OFF.
+            encounterSwingInFlight: true,
+            // ⛓ fidelity RULESREF D2 (wave 32): a closed spear bridge on the frontier opened by a thrust — ships OFF.
+            spearBridgeVerb: true,
+            // ⛓ fidelity RULESREF D3 (wave 32): a frontier with no actionable entry flooded again at 8 px — ships OFF.
+            fineFrontierFlood: true,
+            // ⛓ fidelity RULESREF D1 (wave 32): the walk's gate times a puncher's punch — ships OFF.
+            punchGateTimed: true,
+            // ⛓ fidelity DETERM (c) F1 (wave 33): a released Cover under a hitable keeps its faded alpha — ON since the W33 flip.
+            coverHeldFade: true,
+            // ⛓ fidelity DETERM (c) F2 (wave 33): a Lock re-closes at alpha 0, restored a step later — ON since the W33 flip.
+            lockRecloseLag: true,
+            // ⛓ fidelity L41TOTEM D1 (wave 33): the bait search floods each component once (a cost key) — ON since the W33 flip.
+            baitComponentMemo: true,
+            // ⛓ fidelity L41TOTEM D1b (wave 33): the bait alignment asks each position once (a cost key) — ON since the W33 flip.
+            baitAlignSafeMemo: true,
+            // ⛓ fidelity L41TOTEM D3 (wave 33): a bait's idle ends when the crusher has parked — ON since the W33 flip.
+            baitParkedTail: true,
+            // ⛓ fidelity L100 (wave 33): a swing stance asked on the 8 px lattice once every 16 px cell fails — OFF at the W33 flip (leg 371's L42→L40 walk refused with it ON); L100FIX (wave 34) asks only the cells the 16 px ring cannot name — ON since the W34 flip.
+            fineSwingStance: true,
+            // ⛓ fidelity L40BK2B D1 (wave 33): the orbit kill steers to a point the player can stand on — ships OFF.
+            orbitFreeAim: false,
+            // ⛓ fidelity L40BK2B D2 (wave 33): the strategy bound counts distinct applications — ships OFF.
+            strategyBoundDistinct: false,
+            // ⛓ seedling-js-inventory-menu C4: a C press is `useItem(Main.secondary)` — held OFF at the W36 flip, then ⚖ (user,
+            // 2026-11-02, "Flip after W36 lands") ON once seedling-js-help-dismiss-press witnessed the Help-dismiss swing.
+            secondaryUse: true,
+            // ⛓ fidelity LIGHTPOLE D2 (wave 34): an in-room pole's clear-tag is a Spear thrust — ON since the W34 flip.
+            inRoomPoleThrust: true,
+            // ⛓ fidelity L12DOORS D1 (wave 34): a WandShot in a room with a stepped chaser — ON since the W34 flip.
+            wandShotChaserBodies: true,
+            // ⛓ fidelity L12DOORS D2 (wave 34): a hidden door nearer the aim asks the 8 px frontier — ON since the W34 flip.
+            fineFrontierHiddenDoor: true,
+            // ⛓ fidelity L12DOORS D3 (wave 34): a wand stance the 8 px lattice reaches — ON since the W34 flip.
+            fineWandStance: true,
+            // ⛓ fidelity TURRETSNAP D1 (wave 35): a live ice turret priced at its snapped two-cycle — ON since the W35 flip.
+            turretSnapPricing: true,
+            // ⛓ fidelity WATERFALL D1 (wave 35): the corridor planner prices the waterfall's push — ON since the W35 flip.
+            waterfallPushPricing: true,
+            // ⛓ fidelity L32ROCK D1 (wave 35): the BobBoss arena rock's arm banks its {32,1} clear — ON since the W35 flip.
+            bobArenaRockClear: true,
+            // ⛓ fidelity REFUSALS D1 (wave 36): a chest placement is probed at its body's centre — ON since the W36 flip.
+            chestBodyPlacementProbe: true,
+            // ⛓ fidelity REFUSALS D2 (wave 36): a run standing in a pit falls out with no input — ON since the W36 flip.
+            inPitFallOut: true,
+            // ⛓ fidelity CORPSEBUMP2 D1 (wave 36): a bumped corpse is re-read at the stance after the walk — ON since the W36 flip.
+            corpseBumpRestRead: true,
+            // ⛓ fidelity SHIELDBUMP D1 (wave 36): the spinner forecasts step the plain shield bump — ships OFF.
+            forecastShieldBump: false,
+            // ⛓ fidelity L100LATTICE D1 (wave 36): a walk to an 8 px arm's stance plans on the 8 px lattice — HELD 2026-11-03;
+            // ⚖ (user, 2026-11-05) ON since the W37b flip (L105's hit was the preview's frozen BeamTower, fixed by previewBeamTowerDrift).
+            fineStanceWalk: true,
+            // ⛓ fidelity FROZENPRESS D1 (wave 37): the walk's strike stands down on a refused input tick — ON since the L100 joint flip.
+            frozenPressForecast: true,
+            // ⛓ fidelity L105 D1 (wave 37): a preview steps the drifting BeamTower Solid per previewed tick — ON since the W37b flip.
+            previewBeamTowerDrift: true,
+            // ⛓ fidelity CEREMONY126 D1 (wave 37b), made EXACT by CEREMONYEXACT (wave 37c): the walk's strike stands down only on a
+            // tick whose one-tick stepped forecast starts a pickup ceremony — ON since the CEREMONYEXACT flip (⚖ user 2026-11-05).
+            ceremonyPressForecast: true,
+            // ⛓ fidelity CEREMONY126 D2 (wave 37b): a collect stance walk hands its pickup's ceremony to the verb — ON since the W37b flip.
+            ceremonyWalkHandoff: true,
+            // ⛓ fidelity L25APITEM D1 (wave 37d): the survey stages a playthrough AP chest as its delivered apitem — ON since its flip (⚖ user 2026-11-06).
+            apChestItem: true,
+            // ⛓ fidelity KNOCKBACK376 D1 (wave 37c): a broken rock's cell opens on the game's tick — ON since its flip (⚖ user 2026-11-05).
+            rockGoneFencepost: true,
+            // ⛓ fidelity DRILLWATER D1 (wave 37e): a drill's `Enemy.update` terrain switch (water/lava/pit) — ON since its flip (⚖ user 2026-11-08).
+            drillTerrainSwitch: true,
+            // ⛓ fidelity L39PHANTOM D1 (wave 38): a spinner the run's roster lost is not priced at its placement — ON since the wave-38 joint flip (⚖ user 2026-11-10).
+            spinnerRosterGone: true,
+            // ⛓ fidelity FIRESPINNER D1 (wave 38): a Fire press that reaches a spinner knocks it back (no damage) — ON since the wave-38 joint flip (⚖ user 2026-11-10).
+            fireSpinnerArm: true,
+            // ⛓ fidelity ROCKFIRE D1 (wave 39): a Fire press that reaches a BreakableRock breaks it as a swing would — ON since the ROCKFIRE flip (⚖ user 2026-11-11).
+            fireRockArm: true,
+            // ⛓ fidelity FIREBREAK D1 (wave 40): the solver's `break` verb takes Fire for a run with no Sword — ON since the FIREBREAK flip (⚖ user 2026-11-11).
+            fireBreakArm: true,
+            // ⛓ fidelity FENCEPOST D1 (wave 40): a faded-out spinner leaves the roster on the read the game's world has dropped it by — OFF.
+            spinnerRemoveRead: false,
+            // ⛓ fidelity ROCKBUTTON D1 (wave 41): a landed FallRock is a Solid that holds a Button down — ON since the ROCKBUTTON flip (⚖ user 2026-11-12).
+            fallRockHoldsButton: true,
+            // ⛓ fidelity CORRIDORFLIP D2 (wave 42): the corridor forecast memoises its frozen geometry reads — ON since the CORRIDORFLIP flip (⚖ user 2026-11-12).
+            corridorForecastMemo: true,
+            // ⛓ fidelity WALLFLYERCORPSE D2 (wave 45): a wallflyer the run no longer holds live is not priced at its placement — ON since the WALLFLYERCORPSE flip.
+            wallFlyerCorpseGone: true,
+            // ⛓ fidelity DARKSUITSTATIC D2 (wave 46): the dark suit retaliates into a static body — OFF.
+            darkSuitStaticRetaliation: false,
+            // ⛓ fidelity L39HIT D2 (wave 47): a spinner forecast steps the room's pulsers and their pulse on the bodies — OFF.
+            pulserForecastPulse: false,
+            // ⛓ fidelity DARKSUITBOSSES D2 (wave 48): the dark suit retaliates into a boss — OFF.
+            darkSuitBossRetaliation: false,
+            // ⛓ fidelity OWLSUIT D2 (wave 49): the Owl's body contact is billed at its AS3 slot, with its "Suit" retaliation — OFF.
+            owlContactInStep: false,
+            // ⛓ fidelity TURRETSUIT D2 (wave 50): a Turret's body contact is billed at its AS3 slot, with its "Suit" retaliation — OFF.
+            turretSuitRetaliation: false,
+            // ⛓ fidelity PICKUPFREEZE D2 (wave 51): a pickup's first frame freezes the families that update after it — OFF.
+            pickupTickFreeze: false,
+            // ⛓ fidelity DIALOGUEFREEZE D2 (wave 52): a dialogue's later frames freeze the families that update after the NPC — OFF.
+            dialogueFrameFreeze: false,
+            // ⛓ fidelity FROZENTICK D2 (wave 53): the chasers' and the blocks' ungated update runs on the frozen frames too — OFF.
+            frozenTickUngated: false,
+            // ⛓ fidelity CEREMONYTOWER D2 (wave 54): a texted ceremony's later frames step the beam tower once, and a rock's release frame steps the families after it — OFF.
+            freezeEdgeFrames: false,
+            // ⛓ fidelity RELEASETICK D2 (wave 55): a texted ceremony's finishing tick steps the four families once more, unfrozen (the release frame) — OFF.
+            freezeReleaseTick: false,
+            // ⛓ fidelity RELEASEPICKUP D2 (wave 56): the beam tower's graphic through a texted pickup's phase A, and a pickup inside a rock's span refused — OFF.
+            freezeSpanUpdates: false,
+            // ⛓ fidelity NESTEDFREEZE D2 (wave 57): a pickup ceremony that starts on a button's frame A runs as the union with the rock's span — OFF.
+            nestedRockCeremony: false,
+            // ⛓ fidelity PLAINSPAN D2 (wave 59): every plain pickup (APItem) under the box a freeze's frame tests is taken on that frame — ON (flipped 2026-11-27).
+            plainPickupInFreeze: true,
+            // ⛓ fidelity CHESTCOVER D2 (wave 61): the vanilla chest reads a responder over it one step older (the game's update order) — ON (flipped 2026-11-27).
+            chestCoverFencepost: true,
+            // ⛓ fidelity PRESSERLOOP D2 (wave 62): a group whose re-publishing setters reach each other hangs the game — OFF.
+            presserRecursionHang: false,
+            // ⛓ fidelity BUTTONROOMCLEAR D2 (wave 63): a ButtonRoom reached by another presser's publish runs its whole setter — OFF.
+            publishedButtonRoomSetter: false,
+            // ⛓ fidelity RESPONDERORDER D2 (wave 65): the responders step after the readers, on the previous frame's publish (the game's frame order) — OFF.
+            responderStepAfterReaders: false,
+            // ⛓ fidelity DEADFRAME D2 (wave 66): the responders step on the dead frames (pickup lumps, a button rock's span) — OFF.
+            deadFrameResponderStep: false,
+            // ⛓ fidelity DEADFRAME D2 (wave 66): a spinner or wallflyer on a FallRock's Button drops the rock, in the enemy's frame — OFF.
+            enemyPressesFallRockButton: false,
+            // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
+            wandShotTrapBodies: true, wandShotEnemyBodies: false,
+            // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — OFF.
+            freezeFramesStepResponders: false, pulserDeadFrameUpdate: false, blockPressesFallRockButtonSameFrame: false,
+            // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — OFF.
+            wandShotChaserHit: false,
+            // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped; a drill's first-tick line sees no tile — OFF.
+            itemPressHeldBySlash: false, drillSightLineGame: false,
+            // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death — OFF.
+            wandShotKill: false, wandKillBlastBodies: false, wandShotChaserKill: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

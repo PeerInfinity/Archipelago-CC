@@ -57,9 +57,10 @@ import {
 // IMPORTS `mazeRoom/` AT ALL — the maze painter's `TILE_WALL`/`getTile` went
 // with it to `mazeRoom/mazeCompositeMap.js`.
 import {
-    TILE_PX, drawCompositeMap, resolveExitTilePositions,
-    canvasPointOf, cellAtPoint,
+    TILE_PX, drawCompositeMap, resolveExitTilePositions, substrateArtToggle,
+    canvasPointOf, cellAtPoint, cellOriginPx,
 } from '../procgenCore/compositeMapRenderer.js';
+import { gridOriginOf } from '../procgenCore/cellExtent.js';
 import { reconstructResultFromSidecars, refusedRegionsNote } from './compositeMapDocument.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -78,19 +79,22 @@ import { CONCEPTS, isConceptRow, realisationsOf } from '../procgenCore/concepts.
 import {
     panelDefaultParams, sourceSizedParams, pinnedGridKeys, TOPDOWN_GRID_KEYS,
     TOPDOWN_GRID_INPUT_MAX, GRID_GROWTH_INPUT_MAX,
-    effectiveSubstrateMix, effectiveSubstrateQuotas, effectiveHazardOpts,
+    effectiveSubstrateMix, effectiveSubstrateQuotas,
     activeSubstrateDict, mergedItemLib, resolveVictoryItemId,
     substrateSphereCapable, librarySphereCapable, sphereRegionLibraries,
     sphereLibrarySubstrateIds, buildSphereConfig, buildSphereRun,
-    buildSpiralRun, buildTopDownRun, buildGridRun, compileGridRun,
+    buildSpiralRun, buildTopDownRun, buildGridRun, compileGridRun, worldContentStackOf, worldContentSubstrateIds,
 } from './presetRun.js';
+import {
+    assertWorldNumbers, attachEnvelopeContent, browserPackIo, loadContentSet, loadSelectableContentPacks, pickedContentList,
+} from './worldContent.js';
 import { getRegionEditor, openRoomEditor, roomEditorKindOf } from './regionEditors.js';
 import { openPipelineRoom, regionFromPipelineSave } from './pipelineRoomEdit.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
 import {
     SHIPPED_PRESETS, capturePresetState, applyPresetState,
     getPresetById, loadUserPresets, saveUserPreset, deleteUserPreset,
-    restoredActivePresetId, groupShippedPresets, LS_PRESETS_KEY,
+    restoredActivePresetId, groupShippedPresets, LS_PRESETS_KEY, droppedSubstratesWarning,
 } from './presetDefs.js';
 // Region-library (F3/F5) — the headless loader core (fetch/parse/validate served
 // + ad-hoc libraries; selection → spiral config) plus the identity stamper the
@@ -103,6 +107,8 @@ import { stampLibraryIdentity, REGION_LIBRARY_SCHEMA_VERSION } from './regionLib
 import { reportStorageWriteFailure } from '../../app/core/storageQuota.js';
 
 const LS_KEY = 'procgenPipeline_params';
+/** ⛓ CONTENT SETS R3 — the class of the Parameters section's content-set row (`_renderContentField`). */
+export const CONTENT_FIELD_CLASS = 'procgen-pipeline-field procgen-pipeline-content';
 // View preferences (toggle states etc.) live under a separate key so
 // they don't churn the saved scenario state on every render.
 const LS_VIEW_KEY = 'procgenPipeline_view';
@@ -300,6 +306,13 @@ export class ProcgenPipelineUI {
         // Persistence rides the hybrid shape (regionLibraryLoader
         // serializeLibrarySelection); served refs re-fetch on load into this list.
         this.regionLibraries = [];
+        // ⛓ CONTENT SETS C3 — the world's loaded content set (`_loadWorldContent`); runtime only, never saved.
+        this.contentSet = null;
+        // ⛓ CONTENT SETS R3 — the content picker's choices (`selectableContentPacks`, from packs.json). null = not
+        // yet fetched; `_renderContentField` kicks the fetch on first render and re-renders when it lands.
+        this._contentPackChoices = null;
+        this._contentPackError = null;
+        this._contentPackFetching = false;
         // Persisted `libraries` refs awaiting the async resolve kicked off by a
         // load/preset-apply. Held so a save during the (ms-long) fetch window
         // round-trips the untouched refs instead of clobbering them with an
@@ -745,7 +758,7 @@ export class ProcgenPipelineUI {
         this._stepState = null;
         this._tdState = null;
         this._spiralState = null;
-        this.warning = '';
+        this.warning = next.droppedSubstrates.length ? droppedSubstratesWarning(next.droppedSubstrates) : '';
         this.activePresetId = id;
         this._saveToLocalStorage({ fromPreset: true });
         this.message = `Preset "${preset.label}" applied.`;
@@ -2079,6 +2092,64 @@ export class ProcgenPipelineUI {
         return row;
     }
 
+    /**
+     * ⛓ CONTENT SETS R3 — the world's content set (`params.content`): one box per
+     * pack a world may ADD (`selectableContentPacks`: the packs `packs.json`'s
+     * `content` table names, never a substrate's default pack, which is always in
+     * the stack), in stack order. None ticked (the default) is the world as
+     * before. Persists with the params (C3 pinned the round trip).
+     */
+    _renderContentField() {
+        const row = document.createElement('div');
+        row.className = CONTENT_FIELD_CLASS;
+        const label = document.createElement('label');
+        label.textContent = 'Content set';
+        label.title = 'Themes added on top of each substrate\'s built-in content, in the order shown (a later one '
+            + 'wins where two present the same thing). A theme changes the names, words and looks, never the logic. '
+            + 'None ticked = the built-in content only.';
+        row.appendChild(label);
+        if (this._contentPackChoices == null) {
+            this._ensureContentPackChoices();
+            row.appendChild(document.createTextNode(this._contentPackError ? ` (unavailable: ${this._contentPackError})` : ' …'));
+            return row;
+        }
+        if (!this._contentPackChoices.length) {
+            row.appendChild(document.createTextNode(' (none available)'));
+            return row;
+        }
+        row.appendChild(document.createTextNode(' built-in →'));
+        const chosen = new Set(Array.isArray(this.params.content) ? this.params.content : []);
+        for (const { id, title } of this._contentPackChoices) {
+            const opt = document.createElement('label');
+            opt.title = title;
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = id;
+            box.checked = chosen.has(id);
+            box.addEventListener('change', () => {
+                const now = new Set(Array.isArray(this.params.content) ? this.params.content : []);
+                if (box.checked) now.add(id); else now.delete(id);
+                this.params.content = pickedContentList(this._contentPackChoices, now, this.params.content);
+                this._saveToLocalStorage();
+            });
+            opt.appendChild(box);
+            opt.appendChild(document.createTextNode(` ${id}`));
+            row.appendChild(opt);
+        }
+        return row;
+    }
+
+    // Lazily fetch the content picker's choices once; re-render when they land.
+    _ensureContentPackChoices() {
+        if (this._contentPackChoices != null || this._contentPackFetching) return;
+        if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+        this._contentPackFetching = true;
+        loadSelectableContentPacks()
+            .then((choices) => { this._contentPackChoices = choices; this._contentPackError = null; })
+            .catch((e) => { this._contentPackChoices = []; this._contentPackError = e.message; })
+            .finally(() => { this._contentPackFetching = false; this.render(); });
+    }
+
     _renderParams() {
         const section = document.createElement('div');
         section.className = 'procgen-pipeline-params';
@@ -2159,6 +2230,7 @@ export class ProcgenPipelineUI {
         section.appendChild(xpEffectRow);
 
         section.appendChild(this._renderConceptsField());
+        section.appendChild(this._renderContentField());
 
         // Stop-on-pool-empty toggle. When on, growMaze ends the
         // moment the item pool is exhausted; when off (default),
@@ -2617,7 +2689,12 @@ export class ProcgenPipelineUI {
     _renderSphereSteps() {
         const wrap = document.createElement('div');
         const st = this._stepState;
-        if (!st) return wrap;
+        // ⛓ A plan that FAILED (planSpheres threw — its sentence is already the
+        //   panel's ERROR line) leaves no draft; drawing the editor over it threw
+        //   `Cannot read properties of null (reading 'spheres')` out of the
+        //   render, uncaught. Found by Cloudberry P4b's old-save probe; not
+        //   runner-specific (a maze bundle whose pool is too small does it too).
+        if (!st?.draft) return wrap;
         wrap.appendChild(this._renderStepBlock('1 Plan — edit, then run the next step',
             this._renderPlanEditor()));
         if (st.completed >= 1 && st.allocation) {
@@ -3600,8 +3677,18 @@ export class ProcgenPipelineUI {
         // to a canvas click without re-deriving TILE_PX.
         canvas.dataset.gridW = String(grid.width);
         canvas.dataset.gridH = String(grid.height);
+        // ⛓ unbounded grid S1: the grid's top-left CELL (signed; 0 for every grid
+        //   today). Canvas column c is cell `gridMinX + c` — the scripts' scans read it.
+        canvas.dataset.gridMinX = String(gridOriginOf(grid).minX);
+        canvas.dataset.gridMinY = String(gridOriginOf(grid).minY);
         canvas.dataset.cellW = String(regionSize.width * TILE_PX);
         canvas.dataset.cellH = String(regionSize.height * TILE_PX);
+        // ⛓ region-map step 1 (D4) — the old/new switch (in memory, per panel): off draws every region whose
+        //   painter declares `compositeMap.artwork` (Seedling) as the generic box, as before.
+        section.appendChild(substrateArtToggle(this._substrateArt !== false, 'procgen-pipeline-substrate-art', (on) => {
+            this._substrateArt = on;
+            this._drawGrid(canvas, grid, regionSize);
+        }));
         this._drawGrid(canvas, grid, regionSize);
         if (interactive) {
             canvas.style.cursor = 'pointer';
@@ -3730,10 +3817,10 @@ export class ProcgenPipelineUI {
     _mapClickMoveExit(canvas, grid, regionSize, evt, cell) {
         const px = this._canvasPx(canvas, evt);
         if (!px) return;
-        const cellW = regionSize.width * TILE_PX;
-        const cellH = regionSize.height * TILE_PX;
-        const wx = px.cx - cell.gx * cellW;
-        const wy = px.cy - cell.gy * cellH;
+        // ⛓ S1: the cell is signed; its pixel corner is the renderer's mapping.
+        const o = cellOriginPx(grid, regionSize, cell);
+        const wx = px.cx - o.x;
+        const wy = px.cy - o.y;
 
         if (!this._mapSel || this._mapSel.kind !== 'exit') {
             const region = grid.getRegion(cell);
@@ -3910,7 +3997,31 @@ export class ProcgenPipelineUI {
         } else if (sel && this._mapMode === 'moveRegion') {
             selection = { kind: 'region', cell: sel.cell };
         }
-        drawCompositeMap(canvas, grid, regionSize, { selection });
+        // ⛓ region-map step 1 (D3) — an async painter (the Seedling cell's baked level) asks for a repaint through
+        //   `onCellArtReady` (coalesced to one per frame by the painter): repaint THIS canvas, with the selection as
+        //   it stands then; a canvas a later render replaced is left alone.
+        canvas.dataset.substrateArt = String(this._substrateArt !== false);
+        drawCompositeMap(canvas, grid, regionSize, {
+            selection,
+            substrateArt: this._substrateArt !== false,
+            source: this._mapSource(),
+            onCellArtReady: () => { if (canvas.isConnected) this._drawGrid(canvas, grid, regionSize); },
+        });
+    }
+
+    /**
+     * ⛓ region-map step 1 — the document the drawn map came from, for a painter that reads per-document content
+     * (the Seedling cell's `region_atlas[p].map_document`): the loaded preset when the loaded map is shown, else the
+     * last run's rules. The slot is the loaded map's own; a run's is its first `region_atlas` slot (none → the
+     * painter's default map document).
+     */
+    _mapSource() {
+        const loaded = this._showingLoadedMap && this.loadedMap;
+        const rules = loaded ? this.loadedRulesJson : (this.result?.rulesJson ?? null);
+        if (!rules) return null;
+        const playerId = (loaded ? this.loadedMap.playerId : null)
+            ?? Object.keys(rules.region_atlas ?? {})[0] ?? null;
+        return { rules, playerId };
     }
 
     // --- rules.json export ---
@@ -4020,6 +4131,28 @@ export class ProcgenPipelineUI {
 
     // --- Run ---
 
+    /**
+     * ⛓ CONTENT SETS C3 — load the world's content set BEFORE any step builds or
+     * realises regions: `this.contentSet` for a fresh run (the builders read it
+     * off the panel as `state.contentSet`), and the set re-attached to any
+     * pipeline already in flight (a loaded envelope or a rebuilt rules.json
+     * carries the list, not the set). An empty stack reads nothing and changes
+     * nothing. Awaited by Generate, each "Run next step" and Append.
+     */
+    async _loadWorldContent() {
+        const io = browserPackIo();
+        // ⛓ CONTENT SETS PL-1 — a numbers pack for another substrate or `exists` is refused by name (Z.5); the
+        //   panel has no picker for either setting, so this reads nothing unless a loaded config names one.
+        await assertWorldNumbers(this.params,
+            { substrateIds: worldContentSubstrateIds(this, { resolvedLibraries: this.regionLibraries }), ...io });
+        this.contentSet = await loadContentSet(
+            worldContentStackOf(this, { resolvedLibraries: this.regionLibraries }), { ...io, exists: this.params?.exists ?? [] });
+        for (const st of [this._stepState, this._tdState, this._spiralState]) {
+            // eslint-disable-next-line no-await-in-loop
+            if (st) await attachEnvelopeContent(st, io);
+        }
+    }
+
     async _runGeneration() {
         if (this.isGenerating) return;
         if (this.mode === 'topDown' && !this.topDownSource) {
@@ -4051,6 +4184,7 @@ export class ProcgenPipelineUI {
         this.render();
 
         try {
+            await this._loadWorldContent();
             if (this.mode === 'topDown') {
                 // async: yields per region so the progress indicator repaints
                 await this._runTopDownAll();
@@ -4279,6 +4413,7 @@ export class ProcgenPipelineUI {
         this.isGenerating = true;
         this.render();
         try {
+            await this._loadWorldContent();
             await this._advanceSpiralStep();
         } catch (e) {
             this.message = `ERROR: ${e.message}`;
@@ -4539,6 +4674,7 @@ export class ProcgenPipelineUI {
         this.isGenerating = true;
         this.render();
         try {
+            await this._loadWorldContent();
             await this._advanceSphereStep();
         } catch (e) {
             this.message = `ERROR: ${e.message}`;
@@ -4600,6 +4736,7 @@ export class ProcgenPipelineUI {
         this.render();
         try {
             const st = this._stepState;
+            await this._loadWorldContent();
             await appendSphere(st, { items }, {
                 onProgress: (ev) => this._onGenerationProgress(ev),
             });
@@ -4802,7 +4939,6 @@ export class ProcgenPipelineUI {
             enableLoopMode: !!config.enableLoopMode,
             regionXpEffect: config.regionXpEffect ?? 'cost',
             ...discoveryModeConfig(config.discoveryMode),
-            hazardOpts: config.hazardOpts ?? null,
         };
         const prep = {
             startingItems: config.startingItems ?? [],
@@ -4892,7 +5028,7 @@ export class ProcgenPipelineUI {
     // The shared buildTopDownEnvelope (topDownSteps.js) owns the preamble (grant
     // each in-mix substrate's ability items as free starting items, pack the
     // engine opts + compile inputs); the panel just resolves the UI-state inputs
-    // (mix, regionParams via the substrate hooks, hazardOpts, sphere log).
+    // (mix, regionParams via the substrate hooks, sphere log).
     _buildTDEnvelope() {
         return buildTopDownEnvelope(buildTopDownRun(this, {
             topDownSource: this.topDownSource,
@@ -5013,6 +5149,7 @@ export class ProcgenPipelineUI {
         this.isGenerating = true;
         this.render();
         try {
+            await this._loadWorldContent();
             await this._advanceTDStep();
         } catch (e) {
             this.message = `ERROR: ${e.message}`;
@@ -5254,6 +5391,10 @@ export class ProcgenPipelineUI {
                 + '(the world was re-run while the editor was open), so the edit was not written back.', 'Save');
         }
         grid.replaceRegion(cell, editedRegion);
+        // ⛓ P5d — a hand-edited room may lean on any item the editor assumed held
+        //   (`expectedItems`), so what the realise used is no longer known: the
+        //   compile then grants every candidate (`grantsUsedBy` with null).
+        if (layout.stats) layout.stats.freeItemsUsed = null;
         // _invalidateFromTD clears this.message, so set it AFTER it.
         this._invalidateFromTD(1);
         const status = this._editStatusOf(editedRegion);
@@ -5348,15 +5489,6 @@ export class ProcgenPipelineUI {
      */
     _effectiveSubstrateQuotas() {
         return effectiveSubstrateQuotas(this.substrateQuotas);
-    }
-
-    /**
-     * Build the hazardOpts payload for growMaze / topDownFromRulesJson
-     * from the panel's UI state. Returns null when hazards are
-     * disabled — both engine entries treat null as "no hazards."
-     */
-    _effectiveHazardOpts() {
-        return effectiveHazardOpts(this.params);
     }
 
     /**
@@ -5460,6 +5592,11 @@ export class ProcgenPipelineUI {
             this.substrateMode = next.substrateMode;
             this.mode = next.mode;
             this._setPersistedLibraries(next.libraries);
+            // ⛓ Cloudberry P4b — a saved setup naming a substrate this app no
+            //   longer has (runner, deleted) is REFUSED BY NAME on the panel.
+            if (next.droppedSubstrates.length) {
+                this.warning = droppedSubstratesWarning(next.droppedSubstrates);
+            }
             // Keep the preset selection across refreshes — but only if
             // the id still resolves (the preset may have been deleted).
             this.activePresetId = restoredActivePresetId(

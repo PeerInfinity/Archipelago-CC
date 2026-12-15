@@ -238,21 +238,21 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `openChests` | — | `botDriverV2`, `solverBot` |
 | `strikeBodies` | `hp` | `botDriverV2`, `solverBot` |
 | `spinnerBodies` | `rebound`, `contact`, `sweep`, `hp` | `dangerMap`, `solverBot` |
-| `armedPulsers` | `stationary`, `pulse`, `channel` | `botDriverV2`, `solverBot` |
-| `turrets` | `stationary`, `pushable` | `botDriverV2`, `solverBot` |
-| `chasers` | `chase`, `contact` | `dangerMap`, `solverBot` |
+| `armedPulsers` | `stationary`, `pulse`, `channel` | `botDriverV2`, `dangerMap`, `solverBot` |
+| `turrets` | `stationary`, `pushable` | `botDriverV2`, `dangerMap`, `solverBot` |
+| `chasers` | `chase`, `contact` | `bulbPlacement`, `bulbShove`, `dangerMap`, `solverBot`, `wandChaserWindow` |
 | `brokenRocks` | — | `botDriverV2`, `crusherBait`, `solverBot` |
 | `crushersParked` | `lane-charge` | `botDriverV2`, `crusherBait`, `solverBot` |
 | `pushesSettled` | `pushable` | `botDriverV2`, `solverBot` |
-| `openBridges` | — | `botDriverV2` |
+| `openBridges` | — | `botDriverV2`, `solverBot` |
 | `arrowsInFlight` | `emitter` | `dangerMap`, `solverBot` |
 | `burnedTrees` | — | `botDriverV2`, `solverBot` |
-| `latchedGroups` | `channel` | `solverBot` |
+| `latchedGroups` | `channel` | `dangerMap`, `solverBot` |
 | `pulledRopes` | — | `botDriverV2`, `solverBot` |
-| `turretDamage` | `hp`, `emitter` | `botDriverV2` |
-| `turretsSettled` | `pushable` | `botDriverV2` |
+| `turretDamage` | `hp`, `emitter` | `botDriverV2`, `solverBot` |
+| `turretsSettled` | `pushable` | `botDriverV2`, `solverBot` |
 | `arrowFlights` | `emitter` | `dangerMap` |
-| `bosses` | — | `botDriverV2` |
+| `bosses` | — | `botDriverV2`, `solverBot` |
 | `talkCircles` | — | `solverBot` |
 | `bobBoss` | `chase`, `contact`, `hp` | `solverBot` |
 | `pulls` | `stationary` | `solverBot` |
@@ -261,11 +261,12 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `darkTraps` | `stationary`, `light` | `dangerMap`, `solverBot` |
 | `bombPushers` | `stationary`, `emitter`, `proximity` | `dangerMap`, `solverBot` |
 | `bombs` | `explode` | `dangerMap`, `solverBot` |
-| `igneousTiles` | `stationary`, `proximity` | `dangerMap` |
+| `igneousTiles` | `stationary`, `proximity` | `dangerMap`, `solverBot` |
 | `lightsFight` | `hp`, `emitter`, `contact` | `dangerMap`, `lightsVerb` |
 | `lavaBossFight` | — | `solverBot` |
 | `tentacleBeastFight` | — | `dangerMap`, `solverBot` |
 | `drillBodies` | `contact`, `proximity` | `dangerMap`, `solverBot` |
+| `wallFlyerBodies` | `wall-launch`, `contact`, `hp` | `dangerMap`, `solverBot` |
 | `volume:crusher` | `lane-charge`, `contact` | `encounters` |
 | `volume:spinningaxe` | `stationary`, `sweep` | `dangerMap`, `encounters` |
 | `volume:pulser` | `stationary`, `pulse` | `dangerMap`, `encounters` |
@@ -276,11 +277,11 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `volume:pull` | `stationary` | `dangerMap`, `encounters` |
 | `volume:pod` | `stationary`, `contact` | `dangerMap`, `encounters` |
 
-**Modelled.** A block counts as modelled when some `run.entities` family that a solver-family file reads realises it. These blocks are modelled, with the families behind each: `stationary` (`armedArrowTraps`, `armedPulsers`, `turrets`, `pulls`, `shooters`, `staticBodies`, `darkTraps`, `bombPushers`, `igneousTiles`), `chase` (`chasers`, `bobBoss`), `rebound` (`spinnerBodies`), `pushable` (`pushables`, `turrets`, `pushesSettled`, `turretsSettled`), `lane-charge` (`crushers`, `crushersParked`), `contact` (`crushers`, `spinnerBodies`, `chasers`, `bobBoss`, `lightsFight`, `drillBodies`), `emitter` (`armedArrowTraps`, `arrowsInFlight`, `turretDamage`, `arrowFlights`, `shooters`, `bombPushers`, `lightsFight`), `sweep` (`spinnerBodies`), `pulse` (`armedPulsers`), `explode` (`bombs`), `hp` (`strikeBodies`, `spinnerBodies`, `turretDamage`, `bobBoss`, `staticBodies`, `lightsFight`), `proximity` (`bombPushers`, `igneousTiles`, `drillBodies`), `channel` (`openActivators`, `armedArrowTraps`, `armedPulsers`, `latchedGroups`), `light` (`darkTraps`).
+**Modelled.** A block counts as modelled when some `run.entities` family that a solver-family file reads realises it. These blocks are modelled, with the families behind each: `stationary` (`armedArrowTraps`, `armedPulsers`, `turrets`, `pulls`, `shooters`, `staticBodies`, `darkTraps`, `bombPushers`, `igneousTiles`), `chase` (`chasers`, `bobBoss`), `rebound` (`spinnerBodies`), `pushable` (`pushables`, `turrets`, `pushesSettled`, `turretsSettled`), `lane-charge` (`crushers`, `crushersParked`), `contact` (`crushers`, `spinnerBodies`, `chasers`, `bobBoss`, `lightsFight`, `drillBodies`, `wallFlyerBodies`), `emitter` (`armedArrowTraps`, `arrowsInFlight`, `turretDamage`, `arrowFlights`, `shooters`, `bombPushers`, `lightsFight`), `sweep` (`spinnerBodies`), `pulse` (`armedPulsers`), `explode` (`bombs`), `hp` (`strikeBodies`, `spinnerBodies`, `turretDamage`, `bobBoss`, `staticBodies`, `lightsFight`, `wallFlyerBodies`), `proximity` (`bombPushers`, `igneousTiles`, `drillBodies`), `channel` (`openActivators`, `armedArrowTraps`, `armedPulsers`, `latchedGroups`), `light` (`darkTraps`), `wall-launch` (`wallFlyerBodies`).
 
 **Only avoided.** These blocks reach the solver only as an avoid volume: `beam` (`volume:beamtower`), `tether` (`volume:lavachain`).
 
-**Not modelled.** No family the solver reads realises these blocks. A concept whose realisation uses one of them needs that block modelled before a solve can certify it: `patrol`, `seek`, `ballistic`, `wall-launch`, `tile-hop`, `rise`, `melee`, `stomp`, `matrix`, `terrain`, `onDeath`, `lineOfSight`, `persistence`, `onHit`, `allEnemiesDead`, `itemHeld`, `schedule`, `facingAway`.
+**Not modelled.** No family the solver reads realises these blocks. A concept whose realisation uses one of them needs that block modelled before a solve can certify it: `patrol`, `seek`, `ballistic`, `tile-hop`, `rise`, `melee`, `stomp`, `matrix`, `terrain`, `onDeath`, `lineOfSight`, `persistence`, `onHit`, `allEnemiesDead`, `itemHeld`, `schedule`, `facingAway`.
 
 `certifiableBlocks(realisation.blocks)` returns `{modelled, unmodelled, avoidedOnly}` for one realisation, so certifiability is a lookup. `blocksTheSolverModels()` returns the first list, `blocksOnlyAvoided()` the second, and `blocksNoFamilyModels()` the second and third together.
 

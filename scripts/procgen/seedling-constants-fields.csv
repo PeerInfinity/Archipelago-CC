@@ -160,10 +160,10 @@ frontend/modules/seedlingDemo/levelRun.js|createLevelRun|publishRopeGroup|5,phys
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|publishRopeGroup|1,structural,,,
 frontend/modules/seedlingDemo/levelRun.js|applyFire|ha9f0d85f|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|applyFire|-1,rule,sentinel,,-1 = no persistTag
-frontend/modules/seedlingDemo/levelRun.js|applyThrust|h727dcf9b|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
+frontend/modules/seedlingDemo/levelRun.js|hitBreakableRock|h727dcf9b|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|applyThrust|hf2ca60d1|0|0,rule,bound,,i-frame timer gate
 frontend/modules/seedlingDemo/levelRun.js|applyThrust|hd859c130|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
-frontend/modules/seedlingDemo/levelRun.js|createLevelRun|applyThrust|-1,rule,sentinel,,-1 = no persistTag
+frontend/modules/seedlingDemo/levelRun.js|createLevelRun|hitBreakableRock|-1,rule,sentinel,,-1 = no persistTag
 frontend/modules/seedlingDemo/levelRun.js|stepChestsNow|hc9a4f741|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|stepChestsNow|8,physics,magnitude,,seal piece spawns at chest centre (half tile)
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|solidOver,physics,magnitude,,chest 16px solid box
@@ -229,20 +229,21 @@ frontend/modules/seedlingDemo/levelRun.js|stepWatchersNow|hdb450094|1|0,rule,mag
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|talkerStateFor,rule,sentinel,,-1 = no persistTag
 frontend/modules/seedlingDemo/levelRun.js|stepFinalDoorsNow|h37890f51|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|finalDoorGateNow|-1,rule,sentinel,,-1 = seal part not collected
+frontend/modules/seedlingDemo/levelRun.js|createLevelRun|hasAllSealPartsNow|-1,rule,sentinel,,-1 = seal part not collected
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|earnedClearsNow,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|earnedClearsNow|h79b2fd5f|0|0,rule,sentinel,Puzzlements/MagicalLock.as:setPersistence,MagicalLock tag sign test: <0 means no tag (the wand fold)
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|crushersParkedNow,physics,bound,,crusher at rest
 frontend/modules/seedlingDemo/levelRun.js|createLevelRun|crusherScans,physics,bound,,crusher at rest
-frontend/modules/seedlingDemo/levelRun.js|createLevelRun|previewStepper,rule,bound,,i-frame timer gate
-frontend/modules/seedlingDemo/levelRun.js|previewStepper|h87e0089d|0|0,rule,bound,,i-frame timer gate (R4-swim D3: a preview started inside one carries it)
-frontend/modules/seedlingDemo/levelRun.js|previewStepper|h87e0089d|0|1,rule,sentinel,,directionFace >= 0 is a parked facing; -1 is unset
-frontend/modules/seedlingDemo/levelRun.js|advance|hd5e683f5|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
+frontend/modules/seedlingDemo/levelRun.js|createLevelRun|previewStepperNow,rule,bound,,i-frame timer gate
+frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h87e0089d|0|0,rule,bound,,i-frame timer gate (R4-swim D3: a preview started inside one carries it)
+frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h87e0089d|0|1,rule,sentinel,,directionFace >= 0 is a parked facing; -1 is unset
+frontend/modules/seedlingDemo/levelRun.js|bankSpinnerRemovals|hd5e683f5|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|advance|hf2ca60d1|0|0,rule,bound,,i-frame timer gate
 frontend/modules/seedlingDemo/levelRun.js|advance|hd4727287|0|0,rule,bound,,i-frame timer gate
 frontend/modules/seedlingDemo/levelRun.js|advance|h2bf0a6f8|0|0,rule,sentinel,,persistTag sign test: <0 means no tag
 frontend/modules/seedlingDemo/levelRun.js|advance|he3f57faf|0|0,rule,bound,,i-frame timer gate (the acting gate; swim U5 added bobNoInput)
-frontend/modules/seedlingDemo/levelRun.js|advance|hee37f6e1|0|0,rule,bound,,i-frame timer gate
-frontend/modules/seedlingDemo/levelRun.js|advance|h5e6f118d|0|0,rule,bound,,i-frame timer gate
+frontend/modules/seedlingDemo/levelRun.js|advance|hbd00b10c|0|0,rule,bound,,i-frame timer gate
+frontend/modules/seedlingDemo/levelRun.js|advance|h6f391c11|0|0,rule,bound,,i-frame timer gate
 frontend/modules/seedlingDemo/levelRun.js|advance|hb16ea419|0|0,physics,magnitude,,cutscene walk vy clamped to 0
 frontend/modules/seedlingDemo/levelRun.js|advance|h659f58d7|1|0,rule,magnitude,,timer decrements one per tick
 frontend/modules/seedlingDemo/levelRun.js|advance|h997443db|1|0,rule,magnitude,,cutscene hold tick counter step
@@ -452,7 +453,7 @@ frontend/modules/seedlingDemo/finalBossFight.js|finalBossCoast|hb2adf150|0|0,phy
 frontend/modules/seedlingDemo/finalBossFight.js|finalBossCoast|h616edd73|0|0,physics,bound,,maxForce >= 0 clamp test
 frontend/modules/seedlingDemo/finalBossFight.js|createOwlRoom|createOwlRoom|72,physics,magnitude,,finalboss@64;96 entity point x
 frontend/modules/seedlingDemo/finalBossFight.js|createOwlRoom|createOwlRoom|104,physics,magnitude,,finalboss@64;96 entity point y
-frontend/modules/seedlingDemo/finalBossFight.js|createOwlRoom|h7022acb1|0|0,rule,sentinel,,default persistence tag
+frontend/modules/seedlingDemo/finalBossFight.js|createOwlRoom|h1cc8298e|0|0,rule,sentinel,,default persistence tag
 frontend/modules/seedlingDemo/finalBossFight.js|stepOwlRoom|stepOwlRoom|40,physics,magnitude,,REVIEW: default player position when the caller passes none; a test convenience
 frontend/modules/seedlingDemo/finalBossFight.js|stepOwlRoom|stepOwlRoom|216,physics,magnitude,,REVIEW: default player position when the caller passes none; a test convenience
 frontend/modules/seedlingDemo/finalBossFight.js|stepOwlRoom|stepOwlRoom|5,rule,count,,five death rocks
@@ -462,9 +463,9 @@ frontend/modules/seedlingDemo/finalBossFight.js|stepOwlRoom|hc132f264|0|0,rule,b
 frontend/modules/seedlingDemo/finalBossFight.js|stepOwlRoom|h4bc360d2|1|0,rule,magnitude,,shake decays 1 per frame; each frame of shake costs jiggle draws
 frontend/modules/seedlingDemo/tapeFormat.js|*|*,structural,,,default: versions / parser limits / validation floors / indices
 frontend/modules/seedlingDemo/tapeFormat.js|RNG_FP_SEED_MAX|(module),structural,,,FP.randomSeed setter clamp (FP.as:392) as a parser limit
-frontend/modules/seedlingDemo/tapeFormat.js|BUILD_SPAWN|(module)|0,rule,sentinel,,boot level id (Main.as:51)
-frontend/modules/seedlingDemo/tapeFormat.js|BUILD_SPAWN|(module)|80,physics,magnitude,,boot spawn x (Main.as:51)
-frontend/modules/seedlingDemo/tapeFormat.js|BUILD_SPAWN|(module)|128,physics,magnitude,,boot spawn y (Main.as:51)
+frontend/modules/seedlingDemo/seedlingBootSpawn.js|BUILD_SPAWN|(module)|0,rule,sentinel,,boot level id (Main.as:51)
+frontend/modules/seedlingDemo/seedlingBootSpawn.js|BUILD_SPAWN|(module)|80,physics,magnitude,,boot spawn x (Main.as:51)
+frontend/modules/seedlingDemo/seedlingBootSpawn.js|BUILD_SPAWN|(module)|128,physics,magnitude,,boot spawn y (Main.as:51)
 frontend/modules/seedlingDemo/tapeFormat.js|KEY_CODES|(module),rule,sentinel,,Player.as keys[] codes the game input reads
 frontend/modules/seedlingDemo/tapeFormat.js|FORBIDDEN_KEYS|(module),structural,,,REVIEW: key codes used only by the validator to refuse a tape; never fed to the sim
 frontend/modules/seedlingDemo/tapeFormat.js|HAZARD_STATES|(module),rule,sentinel,,tile types the noHazards coercion branches on
@@ -646,6 +647,7 @@ frontend/modules/seedlingDemo/iceTurret.js|iceTurretAim|iceTurretAim|10,physics,
 frontend/modules/seedlingDemo/iceTurret.js|iceTurretAim|iceTurretAim|0,structural,,,
 frontend/modules/seedlingDemo/iceTurret.js|iceTurretAim|iceTurretAim|1,structural,,,
 frontend/modules/seedlingDemo/iceTurret.js|iceTurretAnimStep|iceTurretAnimStep,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|interceptIceTurretDeath|interceptIceTurretDeath,structural,,,
 frontend/modules/seedlingDemo/iceTurret.js|stepIceTurret|h9cc43ce0|1|0,structural,,,
 frontend/modules/seedlingDemo/iceTurret.js|stepIceTurret|h88927f2f|1|0,rule,bound,,alpha clamp and <= 0 removal test
 frontend/modules/seedlingDemo/iceTurret.js|stepIceTurret|h88927f2f|1|1,rule,bound,,alpha clamp and <= 0 removal test
@@ -906,6 +908,8 @@ frontend/modules/seedlingDemo/activators.js|stepActivators|hb00a3eca|0|0,rule,bo
 frontend/modules/seedlingDemo/activators.js|stepActivators|h10cb00f9|0|0,rule,bound,,alpha <= 0 opens Cover
 frontend/modules/seedlingDemo/activators.js|stepActivators|h8b114b82|1|0,rule,magnitude,,alpha reset to 1
 frontend/modules/seedlingDemo/activators.js|stepActivators|h8b114b82|1|1,rule,magnitude,,alpha reset to 1
+frontend/modules/seedlingDemo/activators.js|stepActivators|h317cb9ca|0.1|0,rule,sentinel,Puzzlements/Cover.as:reset,fade value used as Cover class discriminator (DETERM F1 coverHeldFade)
+frontend/modules/seedlingDemo/activators.js|stepActivators|hd0fdb151|0.1|0,rule,sentinel,Puzzlements/Lock.as:returnToNormal,fade value used as Cover class discriminator (DETERM F2 lockRecloseLag: Locks only)
 frontend/modules/seedlingDemo/camera.js|*|*,structural,,,centre halves / zero defaults / loop bounds
 frontend/modules/seedlingDemo/camera.js|INVENTORY_TERM|(module),rule,derivation,,INVENTORY_WIDTH / 2 + INVENTORY_OFFSET_X / 2
 frontend/modules/seedlingDemo/camera.js|stepCamera|stepCamera|-1,rule,sentinel,,cameraTarget (-1 -1) = none
@@ -1078,6 +1082,8 @@ frontend/modules/seedlingDemo/spinner.js|SPINNER|(module)|20,rule,magnitude,,pit
 frontend/modules/seedlingDemo/spinner.js|SPINNER_CTOR_RNG|(module),rule,count,,RNG draws per ctor (inert but phase-relevant)
 frontend/modules/seedlingDemo/spinner.js|spinnerFriction|h6e9b004f|0|0,physics,magnitude,,velocity snapped to zero in dead band
 frontend/modules/seedlingDemo/spinner.js|spinnerFriction|hcfb3654e|0|0,physics,magnitude,,velocity snapped to zero in dead band
+frontend/modules/seedlingDemo/spinnerPoint.js|spinnerFrictionExact|h3f608299|0|0,physics,magnitude,,velocity snapped to zero in dead band (vx)
+frontend/modules/seedlingDemo/spinnerPoint.js|spinnerFrictionExact|h3f608299|0|1,physics,magnitude,,velocity snapped to zero in dead band (vy)
 frontend/modules/seedlingDemo/spinner.js|reflectAxis|h10b9a735|1|0,physics,magnitude,,1 px movement step
 frontend/modules/seedlingDemo/spinner.js|newSpinner|h8a45366c|-1|0,rule,sentinel,,persistTag -1 = none
 frontend/modules/seedlingDemo/spinner.js|newSpinner|h73ca37f1|1|0,rule,magnitude,,REVIEW: initial alpha; the fade from it gates removal
@@ -1203,6 +1209,8 @@ frontend/modules/seedlingDemo/breakableRocks.js|outOfBandFlagFor|outOfBandFlagFo
 frontend/modules/seedlingDemo/breakableRocks.js|rockBreaksUnder|rockBreaksUnder,rule,sentinel,,rock type tiers vs ghost sword
 frontend/modules/seedlingDemo/breakableRocks.js|hitRock|hitRock,rule,sentinel,,tag -1 default / rockType 0 default
 frontend/modules/seedlingDemo/breakableRocks.js|hitRock|h8fb253f4|0|0,structural,,,firedTick validation
+frontend/modules/seedlingDemo/breakableRocks.js|(module)|ha636728c|2|0,rule,count,,KNOCKBACK376 ROCK_GONE_FENCEPOST_TICKS: the query's +1 frees the cell an update before endAnim (+1) and endAnim's remove lands at its update's end (+1); measured on p4g
+frontend/modules/seedlingDemo/breakableRocks.js|brokenRockIds|ha6daaa39|0|0,rule,sentinel,,KNOCKBACK376 lag default 0 = the OFF arithmetic
 frontend/modules/seedlingDemo/chest.js|CHEST|(module)|60,rule,magnitude,Chest.as:openTimerMax,REVIEW: fade after desolidify; removal after it may be presentation only
 frontend/modules/seedlingDemo/chest.js|CHEST|(module)|2,physics,magnitude,Chest.as:m,probe line inset
 frontend/modules/seedlingDemo/chest.js|CHEST|(module)|8,physics,magnitude,,setHitbox origin / half-tile offset
@@ -1538,8 +1546,8 @@ frontend/modules/seedlingDemo/levelRun.js|step|ha550babb|0|1,rule,magnitude,,U10
 frontend/modules/seedlingDemo/levelRun.js|step|ha550babb|0|2,rule,bound,,U10 forecast punch: attackPlayer returns if hitsTimer > 0
 frontend/modules/seedlingDemo/levelRun.js|stepOptsFor|h14b15328|-1|0,rule,sentinel,Player.as:directionFace,directionFace -1 = not parked (U11-swim D2: stepOptsFor's default; the drive passes damage.directionFace)
 frontend/modules/seedlingDemo/bobBossFight.js|bobBossShieldBump|h7d55bf85|0|0,rule,bound,Player.as:shieldBump,the dark arm fires only when o.hitsTimer <= 0 (R1-swim D3: BobBoss.hit there; inside the i-frame it is the plain shove)
-frontend/modules/seedlingDemo/levelRun.js|previewStepper|h2e35f0c8|0|0,structural,,,U12-swim D1: a room with no pull gets the same closure (empty test)
-frontend/modules/seedlingDemo/levelRun.js|previewStepper|h00e3c357|0|0,structural,,,U12-swim D1: no pull pushed this preview tick (empty test)
+frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h2e35f0c8|0|0,structural,,,U12-swim D1: a room with no pull gets the same closure (empty test)
+frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h00e3c357|0|0,structural,,,U12-swim D1: no pull pushed this preview tick (empty test)
 frontend/modules/seedlingDemo/pull.js|createPulls|hea6d6684|2|0,structural,,Puzzlements/Pull.as:direction,turn-to-radian conversion (_d * Math.PI * 2)
 frontend/modules/seedlingDemo/pull.js|*|*,structural,,,empty tests / the unit-axis test / the hop bound
 frontend/modules/seedlingDemo/turret.js|(module)|hd6a24b4a|8|0,physics,magnitude,Enemies/Turret.as:super,ctor centre: _x + Tile.w/2
@@ -1725,10 +1733,38 @@ frontend/modules/seedlingDemo/drill.js|newDrill|h6e0aab05|0|1,structural,,,initi
 frontend/modules/seedlingDemo/drill.js|newDrill|h6e0aab05|1|0,structural,,,initial alpha 1
 frontend/modules/seedlingDemo/drill.js|newDrill|h6e0aab05|0|2,structural,,,initial state zero
 frontend/modules/seedlingDemo/drill.js|stepDrill|h5b4e3662|0|0,structural,,,alpha <= 0 removal (Mobile.as:66)
+frontend/modules/seedlingDemo/drill.js|(module)|h3f2d5163|1|0,rule,sentinel,,DRILL_TERRAIN.water: tile type 1 Water (Enemy.as:68 case 1)
+frontend/modules/seedlingDemo/drill.js|(module)|h341cef68|6|0,rule,sentinel,,DRILL_TERRAIN.pit: tile type 6 Pit (Enemy.as:74 case 6)
+frontend/modules/seedlingDemo/drill.js|(module)|h323a67e1|17|0,rule,sentinel,,DRILL_TERRAIN.lava: tile type 17 Lava (Enemy.as:81 case 17)
+frontend/modules/seedlingDemo/drill.js|(module)|h5e686931|0.05|0,physics,magnitude,,pit fall alpha step a tick; gates destroy/fell
+frontend/modules/seedlingDemo/drill.js|(module)|hcd4bfdea|10|0,physics,magnitude,,pit centring pull divisor (x += (centre - x) / 10)
+frontend/modules/seedlingDemo/drill.js|stepDrill|hdc02b159|0|0,rule,sentinel,,getState() default 0 (no Tile)
+frontend/modules/seedlingDemo/drill.js|stepDrill|h8f152c4e|2|0,structural,,,TILE / 2 cell centre (Enemy.as:96 x)
+frontend/modules/seedlingDemo/drill.js|stepDrill|hf585ffd4|2|0,structural,,,TILE / 2 cell centre (Enemy.as:97 y)
+frontend/modules/seedlingDemo/drill.js|stepDrill|h4b02baf0|0|0,rule,bound,,Image.alpha clamp floor 0
+frontend/modules/seedlingDemo/drill.js|stepDrill|h5b4e3662|0|1,rule,bound,,alpha <= 0 ends the pit fall (destroy + fell)
 frontend/modules/seedlingDemo/iceTurret.js|(module)|h379c4c3e|1|0,rule,magnitude,Enemies/Enemy.as:damage,ICE_TURRET_CONTACT: Enemy.damage = 1; the live turret body's contact damage (Enemy.hitPlayer)
 frontend/modules/seedlingDemo/iceTurret.js|stepIceTurret|he88721a0|0|0,rule,bound,Enemies/Enemy.as:hitPlayer,hitsTimer <= 0 gate on the live body's contact (Enemy.hitPlayer)
-frontend/modules/seedlingDemo/levelRun.js|terrainAt|hb402bd13|0|0,rule,sentinel,,tile type default when no walkable tile
 frontend/modules/seedlingDemo/iceTurret.js|(module)|h4f0b044e|3|0,rule,magnitude,Enemies/Enemy.as:hitPlayer,ICE_TURRET_CONTACT: the live body's contact force (p.hit(this; 3; ...))
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|ha14438b8|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|ha14438b8|0|1,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h60d0f44f|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h4c3ed7c0|3|0,rule,count,,the cycle check's three input() ticks: the third must equal the first
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h4c3ed7c0|1|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h9558086d|2|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h9558086d|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h9558086d|2|1,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h9558086d|0|1,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h2797839f|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h2797839f|1|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h7f80fa16|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h7f80fa16|1|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h740156d1|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h740156d1|1|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h976418ff|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h976418ff|1|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h6f08bd57|0|0,structural,,,
+frontend/modules/seedlingDemo/iceTurret.js|iceTurretLiveContactCycle|h6f08bd57|1|0,structural,,,
 frontend/modules/seedlingDemo/placedGrenade.js|*|*,structural,,,default: initial state / update counters / loop bounds (LADDER2 placed grenade)
 frontend/modules/seedlingDemo/placedGrenade.js|(module)|h79f1aaf5|32|0,rule,magnitude,Enemies/Grenade.as:fallTriggerDistance,fallTriggerDistance: the player's entity point within 32 px of (x; endY) arms it
 frontend/modules/seedlingDemo/placedGrenade.js|(module)|h097576a2|0.1|0,physics,magnitude,Enemies/Grenade.as:g,g: the fall's v.y += 0.1 per update
@@ -1770,6 +1806,7 @@ frontend/modules/seedlingDemo/chasers.js|(module)|h628063d2|0|0,physics,magnitud
 frontend/modules/seedlingDemo/chasers.js|(module)|hf3d441fc|0|0,physics,magnitude,,targetOffset leash centre (BobSoldier: none)
 frontend/modules/seedlingDemo/chasers.js|deathTicks|h05bb1004|0|0,rule,count,,no die animation: Enemy.startDeath sets destroy at the blow (0 ticks)
 frontend/modules/seedlingDemo/levelRun.js|step|hee10ba2a|0|0,rule,bound,,a forecast corpse is removed at alpha <= 0 (Mobile.death)
+frontend/modules/seedlingDemo/levelRun.js|step|hee10ba2a|0|1,rule,bound,,a forecast corpse is removed at alpha <= 0 (Mobile.death; fidelity MISCRES D1 forecastCorpseFade: a plain corpse too)
 frontend/modules/seedlingDemo/ghostSword.js|(module)|he2cadb9a|0|0,cosmetic,,,ghost sword slash frame index (Player.as:399-400): which sprite frame is drawn; only the LIST LENGTH is a rule (ghostSlashHitTicksFor)
 frontend/modules/seedlingDemo/ghostSword.js|(module)|he2cadb9a|1|0,cosmetic,,,ghost sword slash frame index (Player.as:399-400): which sprite frame is drawn; only the LIST LENGTH is a rule (ghostSlashHitTicksFor)
 frontend/modules/seedlingDemo/ghostSword.js|(module)|he2cadb9a|2|0,cosmetic,,,ghost sword slash frame index (Player.as:399-400): which sprite frame is drawn; only the LIST LENGTH is a rule (ghostSlashHitTicksFor)
@@ -1865,6 +1902,7 @@ frontend/modules/seedlingDemo/beamTower.js|*|line,physics,magnitude,Puzzlements/
 frontend/modules/seedlingDemo/beamTower.js|createBeamTower|createBeamTower,structural,,,the ctor's state: index/timer/frame zeroes and the attrs' defaults (direction 0 / rate 1 / speed 1)
 frontend/modules/seedlingDemo/beamTower.js|stepBeamTower|stepBeamTower,rule,sentinel,Puzzlements/BeamTower.as:animEnd,animEnd: direction = (direction + rate + 4) % 4 after each sit
 frontend/modules/seedlingDemo/beamTower.js|stepBeamTowerFrame|stepBeamTowerFrame,rule,sentinel,Puzzlements/BeamTower.as:animEnd,animEnd: direction = (direction + rate + 4) % 4 after each sit (fidelity BEAMTOWER's simulation step)
+frontend/modules/seedlingDemo/beamTower.js|beamTowerDriftedY|beamTowerDriftedY,physics,derivation,Puzzlements/BeamTower.as:update,"y += 0.3*sin(worldFrame(100,2)/100*2*pi) once per unfrozen update, summed from the k=0 update (fidelity L105: the preview forecast of the drift)"
 frontend/modules/seedlingDemo/beamTower.js|beamTowerReachRects|beamTowerReachRects,rule,sentinel,Puzzlements/BeamTower.as:animEnd,the sides rate visits: (d + rate + 4) % 4 over four sits; the span doubles for both ways
 frontend/modules/seedlingDemo/beamTower.js|beamTowerSolidRect|beamTowerSolidRect,physics,magnitude,Puzzlements/BeamTower.as:setHitbox,setHitbox(16 32 8 24) about the entity point — the drifting Solid
 frontend/modules/seedlingDemo/spinningAxe.js|SPINNING_AXE|(module),rule,magnitude,,SpinningAxe: blade length 32 / hub rect side 12 / force 5 / damage 1 (SpinningAxe.as:19-24; SPINNINGAXE: simulation since levelRun bills the axe on the player)
@@ -1902,10 +1940,9 @@ frontend/modules/seedlingDemo/igneousLava.js|igneousRendersToLava|h384e863a|1|0,
 frontend/modules/seedlingDemo/playerPhysicsV2.js|step|ha2374fd8|-1|0,rule,sentinel,Player.as:directionFace,directionFace -1 = not parked (U11-swim D2: the facing a hit parks; sprites() pins direction to it while >= 0)
 frontend/modules/seedlingDemo/lightBoss.js|LIGHT_BOSS|(module),physics,magnitude,,fidelity LIGHTS: the fight's AS3 numbers — radius 48..64 (an int) on worldFrame(180; 4); the shot frames; spawn y -32; FP.RAD = pi/-180; flier hitbox 12x12/6; steer divisor 20; cap 1.5; lightLength 4; shotSpeed 1; hitsMax 3; i-frames 30; contact force 3; die 9 frames at rate 20; shot 4x4/2 with f 0; intro talkingSpeed 4 / lineLength 34 / talkRange 24
 frontend/modules/seedlingDemo/lightBoss.js|SPEAR_FORCE|(module),physics,magnitude,Player.as:spearForce,fidelity LIGHTS: Player.spearForce 7 — the push a spear thrust hands Enemy.hit
-frontend/modules/seedlingDemo/lightBoss.js|createLightBossFlier|createLightBossFlier|-1,rule,sentinel,Enemies/Enemy.as:maxForce,fidelity LIGHTS: Enemy.maxForce -1 = no force clamp
-frontend/modules/seedlingDemo/lightBoss.js|createLightBossFlier|createLightBossFlier,structural,,,fidelity LIGHTS: zero inits and the flier sequence counter
+frontend/modules/seedlingDemo/lightBoss.js|createLightBossFlier|h07b5d855|-1|0,rule,sentinel,Enemies/Enemy.as:maxForce,fidelity LIGHTS: Enemy.maxForce -1 = no force clamp (DETERM (a) moved the line)
+frontend/modules/seedlingDemo/lightBoss.js|createLightBossFlier|createLightBossFlier,structural,,,fidelity LIGHTS: zero inits; DETERM (a): the flier ordinal is fid + 1 / bodies.length + 1 (no counter)
 frontend/modules/seedlingDemo/lightBoss.js|createLightsFight|createLightsFight,structural,,,"fidelity LIGHTS: zero inits (spin, state, updates)"
-frontend/modules/seedlingDemo/lightBoss.js|flierSeq|(module),structural,,,fidelity LIGHTS: a monotonic id counter (not a game field)
 frontend/modules/seedlingDemo/lightBoss.js|flyPattern|flyPattern,rule,sentinel,,fidelity LIGHTS: the pattern ids (state 1 flyCircleInvert; 2 flyCircleDouble); i % 2 picks the even fliers; 2*PI
 frontend/modules/seedlingDemo/lightBoss.js|fpSign|fpSign,structural,,,FP.sign
 frontend/modules/seedlingDemo/lightBoss.js|lightsShieldBump|lightsShieldBump,structural,,,fidelity LIGHTSARR: the dark shield's gate hitsTimer <= 0 (Player.shieldBump)
@@ -1967,6 +2004,25 @@ frontend/modules/seedlingDemo/tentacleBeast.js|tentacleStreamRefusal|tentacleStr
 frontend/modules/seedlingDemo/tentacleBeast.js|tentacleSwipeRect|tentacleSwipeRect,rule,derivation,Enemies/Tentacle.as:hitRect,the swipe rect's arithmetic (bosskills D3)
 frontend/modules/seedlingDemo/tentacleBeast.js|whirlpoolRect|whirlpoolRect,rule,derivation,Puzzlements/Whirlpool.as:spinRate,the whirlpool box arithmetic (bosskills D3)
 frontend/modules/seedlingDemo/levelWorld.js|withRuntimeTeleporters|withRuntimeTeleporters,structural,,,an empty runtime-teleporter list is a no-op (bosskills D3)
+frontend/modules/seedlingDemo/levelRun.js|terrainAt|h424d5e72|0|0,rule,sentinel,,tile type default when no walkable tile
+frontend/modules/flashPanel/seedlingRandomizerEligibility.js|*|*,structural,,,a manifest reader (capability words / build-name parsing / gate order) reached through modelBuild.js (p4hport); decides no simulation value
+frontend/modules/seedlingDemo/finalBossRng.js|vdc|vdc,rule,derivation,,src/Pattern.as:vdc: p4h Pattern.vdc digit loop (r = 0; f = 1 / b; while n > 0)
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.constructor,structural,,,p4h counter / ledger init (rockIndex walkTicks deathIndex)
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream._book,structural,,,per-site counter increment
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.barrageRoll,rule,sentinel,,Enemies/FinalBoss.as (p4h) barrage: rockfallTime % rockFrequency == 0
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.spawnX,rule,derivation,,Enemies/FinalBoss.as (p4h) aim x: rockIndex++ then vdc(rockIndex 2); ROCK_RADIUS * 2 scatter width
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.spawnY,rule,derivation,,Enemies/FinalBoss.as (p4h) aim y: vdc(rockIndex 3); ROCK_RADIUS * 2 scatter width
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.rockScale,rule,magnitude,,Scenery/RockFall.as (p4h) _scale: vdc(k 5) / 2 + 0.25: the HIT box 32s x 16s
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.grenadeRoll,rule,count,,Enemies/FinalBoss.as (p4h) grenade: walkTicks++ then walkTicks % grenadeFrequency == 0
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.deathRockX,rule,magnitude,,Enemies/FinalBoss.as (p4h) death rocks: 120 + (i + 0.5) / n * 8 - 4; next scale key i + 1
+frontend/modules/seedlingDemo/finalBossRng.js|OwlPatternStream|OwlPatternStream.podSnap,rule,sentinel,,Enemies/FinalBoss.as (p4h) pod snap: rockIndex = 0; walkTicks = 0
+frontend/modules/seedlingDemo/tentacleBeast.js|TentaclePatternStream|TentaclePatternStream.constructor,structural,,,p4h per-site counters and whirlIndex / tentacleIndex init
+frontend/modules/seedlingDemo/tentacleBeast.js|TentaclePatternStream|TentaclePatternStream.draw,rule,derivation,,Enemies/TentacleBeast.as (p4h) candidates: whirlIndex++ / tentacleIndex++ then the Halton (2 3) point; coins/build book 0
+frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h1aac7f78|0|0,rule,sentinel,,ButtonRoom room >= 0 is cross-room (ButtonRoom.as:79 room == -1 publishes locally)
+frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h7b38d482|2|0,rule,count,,two re-publishers reach each other (Button.as:42-61 RopeStart.as:79-91 ButtonRoom.as:67-98)
+frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h7e8b7427|2|0,rule,count,,two pass-throughs loop a false (Button.as:42-61 RopeStart.as:79-91)
+frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h3a45b1a8|1|0,rule,count,,a Button publishes every frame (Button.as:27-40 update)
+frontend/modules/seedlingDemo/levelRun.js|applyLockEvents|h6d4dbb3a|0|0,structural,,,findIndex found-test (u >= 0)
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|h2bab640f|16|0,physics,magnitude,Scenery/Tile.as:w,tile size
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|h9f68d7e1|0|0,physics,magnitude,,headPos.x always 0
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|hb1551ba9|30|0,rule,count,Game.as:tagsPerLevel,

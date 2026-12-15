@@ -50,11 +50,16 @@ on:
       - 'frontend/**'
       - 'vitest.config.js'
       - 'vitest.slow.config.js'
+      - 'vitest.train.config.js'
       - 'package.json'
       - 'package-lock.json'
       # ⛓ H2: the CI arm costs re-shard the browser plan, so a costs-only
       # commit must run this workflow (H1 had to dispatch one by hand).
       - 'scripts/procgen/ci-arm-costs.json'
+      # The train-tier shard plan's prices: a costs-only commit moves the partition.
+      - 'scripts/test/train-shard-costs.json'
+      # The slow-tier shard plan's prices, the same reason (⚖ the maintainer 2026-12-13).
+      - 'scripts/test/slow-shard-costs.json'
       # ⛓ 2026-09-13 (the sixth time, for the BANK): `standingValues.test.js`
       # and the bank-reading gate rows READ standing-values.json, so a
       # bank-only commit owes this suite a run — a bank push at d4f7a31e43
@@ -110,11 +115,16 @@ on:
       - 'frontend/**'
       - 'vitest.config.js'
       - 'vitest.slow.config.js'
+      - 'vitest.train.config.js'
       - 'package.json'
       - 'package-lock.json'
       # ⛓ H2: the CI arm costs re-shard the browser plan, so a costs-only
       # commit must run this workflow (H1 had to dispatch one by hand).
       - 'scripts/procgen/ci-arm-costs.json'
+      # The train-tier shard plan's prices: a costs-only commit moves the partition.
+      - 'scripts/test/train-shard-costs.json'
+      # The slow-tier shard plan's prices, the same reason (⚖ the maintainer 2026-12-13).
+      - 'scripts/test/slow-shard-costs.json'
       # ⛓ 2026-09-13 (the sixth time, for the BANK): `standingValues.test.js`
       # and the bank-reading gate rows READ standing-values.json, so a
       # bank-only commit owes this suite a run — a bank push at d4f7a31e43
@@ -122,6 +132,23 @@ on:
       - 'scripts/procgen/standing-values.json'
       - '.github/workflows/unittests_frontend.yml'
   workflow_dispatch:
+    inputs:
+      # ⚖ Robert 2026-11-02 CI manual-only P1–P3, P5 — run the TRAIN Vitest tier on this ref too.
+      # A slice touching the solver bot, hammer, fidelity, the generator or tileStep owes its packet
+      # one such run at its tip: `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC
+      # --ref <branch> -f train=true`.
+      train:
+        description: 'Also run the train Vitest tier (npm run test:unit:train)'
+        type: boolean
+        default: false
+      # ⚖ Robert 2026-11-08 — ONLY the train shards: the default tier, the slow tier and every gate
+      # job skip, because a slice's dispatch usually sits beside a push run doing that work at the same
+      # SHA. ⛔ Such a run concludes `success` with its suite SKIPPED; the already-green guard must not
+      # read it as "suite passed" (`ciSummary.decideAlreadyGreen`).
+      train_only:
+        description: 'Run ONLY the train Vitest shards (skips the default tier, the slow tier and all gates)'
+        type: boolean
+        default: false
 
 # ⛓ ci-workflow-policy-review F3 (2026-10-10): a push to a branch other than
 # main supersedes the in-progress run of the previous push to that SAME branch
@@ -152,6 +179,9 @@ jobs:
   # for a required check, and a path-filtered workflow never reports at all.
   # ⛓ FAIL-OPEN: an API error, a dispatch, a branch push and a run with no
   # earlier green run all run the suite.
+  # ⛔ "Green" is decided per JOB, not from the run's conclusion
+  # (`ciSummary.decideAlreadyGreen`, ⚖ Robert 2026-11-08): a `train_only` dispatch,
+  # or an earlier skipped main run, concludes `success` with the suite SKIPPED.
   # ══════════════════════════════════════════════════════════════════════
   already-green:
     name: Same SHA already green?
@@ -160,30 +190,27 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
     outputs:
       green: ${{ steps.q.outputs.green }}
+      # ⚖ Robert 2026-11-02 CI manual-only — did an earlier run at this SHA also PASS the train tier,
+      # in ALL of its shards? A slice-branch run skips it, so "already green" alone does not say so.
+      train_green: ${{ steps.q.outputs.train_green }}
     steps:
-      - name: Look for an earlier successful run at this SHA
+      # ⛓ FAIL-OPEN, both steps: with no output every job's `!= 'true'` holds and the suite runs,
+      # and a guard that broke must not turn the run red. No npm ci: the reader is dependency-free.
+      - name: Checkout repository
+        continue-on-error: true
+        uses: actions/checkout@v6.0.2
+
+      - name: Look for an earlier run at this SHA whose suite passed
         id: q
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
-        run: |
-          if ! R=$(gh api "repos/$REPO/actions/workflows/unittests_frontend.yml/runs?head_sha=$SHA&status=success&per_page=20" \
-              --jq "[.workflow_runs[] | select(.id != $RUN_ID)] | map(\"\\(.id) \\(.event) \\(.head_branch)\") | .[]"); then
-            echo "MEASURED: could not list the runs at $SHA — the suite runs (fail-open)"
-            echo "green=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if [ -n "$R" ]; then
-            echo "MEASURED: $SHA already has a successful run — the suite and gates are SKIPPED here:"
-            printf '%s\n' "$R" | sed 's/^/  run /'
-            echo "green=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "MEASURED: no earlier successful run at $SHA — the suite runs"
-            echo "green=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/test/ci-already-green.mjs
 
   # ══════════════════════════════════════════════════════════════════════
   # ⛓⛓ ci-jsut-split (⚖ user, 2026-10-17: "Vitest + headless") — THE SUITE IS
@@ -195,7 +222,8 @@ jobs:
   # back as `strategy.job-total`. `ciSummary.suiteJobs` reads `k/N` off the job
   # NAMES, so a shard missing from a run is named, never summed away.
   # ⛔ THE NAMES ARE READ — `JavaScript Unit Tests (Vitest shard k/N)` and
-  # `JavaScript Unit Tests (slow Vitest)` (`SUITE_SHARD_JOB` / `SUITE_SLOW_JOB`).
+  # `JavaScript Unit Tests (slow Vitest shard k/N)` (`SUITE_SHARD_JOB` /
+  # `SUITE_SLOW_SHARD_JOB`; `SUITE_SLOW_JOB`, the single slow job, reads pre-2026-12-13 runs).
   # ⛔ `fail-fast: false`: a red shard must not cancel its siblings, or the
   # reader could only say "incomplete" where it can say "red, in shard 2".
   # ══════════════════════════════════════════════════════════════════════
@@ -205,7 +233,7 @@ jobs:
     # ⛓ RULE 1. `!cancelled()`, not `always()`: the guard is SKIPPED off main,
     # and a cancelled run (F3's supersede) must not start the suite.
     needs: already-green
-    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' }}
+    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -248,16 +276,29 @@ jobs:
       - name: Run Vitest tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: npm run test:unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # ⛓ ci-jsut-split — the slow tier, alone and UNSHARDED: it runs serially
+  # ⛓ ci-jsut-split — the slow tier, in its own jobs: each runs serially
   # (`fileParallelism: false`, vitest.slow.config.js) because its synchronous
-  # CPU-bound suites flake under contention, and at 351–591 s it is already
-  # shorter than a headless shard — splitting it would buy a runner, not wall.
+  # CPU-bound suites flake under contention.
+  # ⚖ the maintainer 2026-12-13 ("Maybe 4"): FOUR SERIAL JOBS. Unsharded it had
+  # grown to 1881–3321 s (60 files, trains 381–392), the slice push's critical
+  # path (it read 351–591 s when this job was split off). The partition is the
+  # train tier's: `scripts/test/run-slow-shard.mjs`, longest-first off
+  # `scripts/test/slow-shard-costs.json`, recomputed by each shard; a new
+  # `*.slow.test.js` with no row runs in the lightest shard (a warning).
+  # ⛔ THE NAME IS READ: `JavaScript Unit Tests (slow Vitest shard k/N)`
+  # (`SUITE_SLOW_SHARD_JOB`, ciSummary.js) — every k/N is owed, like the
+  # default shards; N is the matrix length, typed once.
   javascript-tests-slow:
-    name: JavaScript Unit Tests (slow Vitest)
+    name: JavaScript Unit Tests (slow Vitest shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     # ⛓ RULE 1 — the same guard as the suite's.
     needs: already-green
-    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' }}
+    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
+    strategy:
+      # ⛔ A red shard must not cancel its siblings: the reader names the red one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout repository
@@ -287,8 +328,70 @@ jobs:
 
       # Heavy generate-and-test suites (*.slow.test.js), run serially so they
       # don't flake under parallel CPU contention. See vitest.slow.config.js.
-      - name: Run slow Vitest tests
-        run: npm run test:unit:slow
+      - name: Run slow Vitest tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: node scripts/test/run-slow-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # ══════════════════════════════════════════════════════════════════════
+  # ⚖ Robert 2026-11-02 CI manual-only P1, P2, P3, P5 — THE TRAIN TIER
+  # (*.train.test.js, vitest.train.config.js): the Seedling solver behaviour
+  # pins, the generator-capacity census, the maze certifier's scripted sample
+  # and two heavy hammer pins, moved off the slice push. It RUNS on:
+  #   - a push to js-land/** (the landing train);
+  #   - a push to main whose SHA has no earlier run that PASSED this job (a
+  #     harvest's `git push <sha>:main` of a slice-branch SHA lands here);
+  #   - `workflow_dispatch -f train=true` or `-f train_only=true` (a slice's packet run at its tip).
+  # It SKIPS on every other push (slice branches), PRs and plain dispatches.
+  # ⛔ What a slice push no longer catches: a behaviour change those pins hold,
+  # caught at the train (js-16's packet rule asks the slice to dispatch first).
+  # ⚖ Robert 2026-11-08: serial jobs, planned; ⚖ the maintainer 2026-12-13: FIVE ("Refresh + 5
+  # shards", was three). N is the matrix length, typed once; the
+  # partition is `scripts/test/trainShardPlan.js`, longest-first off the committed
+  # cost table, recomputed by each shard. The guard's `train_green` needs every k/N.
+  # ⛔ THE NAME MUST NOT MATCH `/JavaScript Unit Tests/` (`VITEST_JOB`,
+  # ciSummary.js): the suite reader would count a skipped train job as a member
+  # of the suite family and read a slice push's suite as incomplete or skipped.
+  # The ⚖ 52 suite row is the default tier's, with or without this job.
+  # ══════════════════════════════════════════════════════════════════════
+  train-tier:
+    name: Train-tier Vitest (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    needs: already-green
+    # ⛓ one line, `!cancelled()` first: the rule-1 pin reads it so (a skipped guard must not skip this job).
+    if: ${{ !cancelled() && ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/js-land/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.already-green.outputs.train_green != 'true') || (github.event_name == 'workflow_dispatch' && (inputs.train || inputs.train_only))) }}
+    strategy:
+      # ⛔ A red shard must not cancel its siblings: the reader names the red one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      # ⛓ G1 — the same step as the Vitest shards' (see the comment there).
+      - name: Unshallow the Seedling source submodule
+        run: |
+          S=$(date +%s)
+          if [ "$(git -C vendor/seedling rev-parse --is-shallow-repository)" = "true" ]; then
+            git -C vendor/seedling fetch --unshallow --quiet
+            echo "MEASURED: vendor/seedling unshallowed to $(git -C vendor/seedling rev-list --count HEAD) commit(s) in $(( $(date +%s) - S ))s"
+          else
+            echo "MEASURED: vendor/seedling already full ($(git -C vendor/seedling rev-list --count HEAD) commit(s)) — nothing fetched"
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run train-tier Vitest tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: node scripts/test/run-train-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # ══════════════════════════════════════════════════════════════════════
   # ⛓ ci-split C2 (⚖ user, 2026-09-27) — THE HEADLESS GATES ARE THEIR OWN JOB.
@@ -325,7 +428,7 @@ jobs:
     runs-on: ubuntu-latest
     # ⛓ RULE 1 — the same guard as the suite's.
     needs: already-green
-    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' }}
+    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
     # The step's own 30-minute deadline below, plus the ~30 s of setup.
     timeout-minutes: 35
     strategy:
@@ -462,21 +565,30 @@ jobs:
   # makes". At `d8fa8e0b19` seven of them were red on main — two since
   # 2026-08-06, one since its own introducing commit — and nothing ran them.
   #
-  # ⛔ The roster is a GLOB inside `ci-producer-checks.mjs` (`plan-seedling-*`
-  # and the `regenerate-*-tapes` regenerators), never typed here; a producer
+  # ⛔ The roster is a GLOB inside `ci-producer-checks.mjs` (`plan-seedling-*`,
+  # the `regenerate-*-tapes` regenerators, `scripts/utils/regenerate-*-presets`,
+  # the procgen_topdown preset check, `action-nodes-compile.mjs`, whose
+  # `--check` covers every committed ActionNodes preset, and the
+  # `make-demo-*-pack.mjs` region-library pack makers), never typed here; a producer
   # that cannot run on a runner is named in its `EXCLUDED` table WITH its
   # reason and printed as `## PRODUCER-SKIPPED`. A stale exclusion, a file that
   # names neither `--check` nor `--write`, or a `--check` that moves the tree
-  # is red. No submodules: every enrolled producer is pure node over the
-  # atlas and the committed fixtures (measured in a worktree with none
-  # initialised).
+  # is red. ONE submodule, `frontend/modules/shared` (public, depth 1): the
+  # procgen_topdown preset check runs `generate-topdown-preset.js`, which
+  # imports `shared/procgen/substrateRegistry.js` (ERR_MODULE_NOT_FOUND on
+  # all 12 rows without it, run 43069592563), and `action-nodes-compile.mjs`
+  # imports `shared/rulesJsonBuilder.js` and the shared rule engine (AN-OMSI-2,
+  # import closure measured: `shared/` is its only submodule). Every other enrolled producer is
+  # pure node over the atlas and the committed fixtures (measured in a worktree
+  # with none initialised); the topdown check was measured green on a
+  # `git archive` copy with `shared` alone.
   # ══════════════════════════════════════════════════════════════════════
   producer-checks:
     name: Producer --checks
     runs-on: ubuntu-latest
     # ⛓ RULE 1 — the same guard as the suite's.
     needs: already-green
-    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' }}
+    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
     timeout-minutes: 40
     steps:
       - name: Checkout repository
@@ -490,6 +602,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # AN-MYST-2: action-nodes-compile --check reads a mystery-linked graph's case export
+      # (<case>/visits.json in the mystery-clue-game submodule): the world's goal question rules come from it.
+      - name: Init the shared + mystery-clue-game submodules (procgen_topdown preset, AN mystery case export)
+        run: git submodule update --init --depth 1 frontend/modules/shared frontend/modules/mystery-clue-game
 
       - name: Run every producer --check
         timeout-minutes: 35
@@ -534,7 +651,7 @@ jobs:
     runs-on: ubuntu-latest
     # ⛓ RULE 1 — the same guard; the shard matrix `needs` this job, so it skips too.
     needs: already-green
-    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' }}
+    if: ${{ !cancelled() && needs.already-green.outputs.green != 'true' && !inputs.train_only }}
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -596,11 +713,13 @@ jobs:
             fi
             n=$(printf '%s\n' "$files" | grep -c . || true)
             if [ "$n" -ge 300 ]; then echo "run: $n changed files (list may be truncated)" >&2; echo true; return; fi
-            printf '%s\n' "$files" > /tmp/changed.txt
             echo "$n changed file(s) in $base...$SHA:" >&2; printf '%s\n' "$files" | sed 's/^/  /' >&2
+            # ⚖ Robert 2026-11-02 CI manual-only P4 — main and a js-land/** TRAIN push keep `ALL`, so every
+            # path-filtered shard (seedling-wasm-ship) runs there whatever the change list says.
             if [ "$REF" = "refs/heads/main" ]; then
-              echo "run: main always runs the browser shards" >&2; echo true; return
+              echo "run: main always runs the browser shards, path-filtered ones included" >&2; echo true; return
             fi
+            case "$REF" in refs/heads/js-land/*) ;; *) printf '%s\n' "$files" > /tmp/changed.txt ;; esac
             printf '%s\n' "$files" | node --input-type=module -e "import { docsOnly } from './scripts/procgen/ciDocsOnly.js'; let d = ''; process.stdin.on('data', (c) => { d += c; }).on('end', () => console.log(docsOnly(d.split('\\n')) ? 'false' : 'true'));"
           }
           needed=$(decide | tail -1)
@@ -610,14 +729,25 @@ jobs:
 
       - name: Derive the shard partition from the runner's own measured cost
         id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           set -o pipefail
+          # ⚖ Robert 2026-11-02 CI manual-only P4 — a push to a SLICE branch (not main, not js-land/**)
+          # is `--push-scope=slice`: a gate declaring `@ci-paths-slice declared` is then filtered by its
+          # declared globs alone, not its import closure (ci-gates.mjs, gateRoster.ciPathsIn).
+          SCOPE=full
+          if [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ]; then
+            case "$REF" in refs/heads/js-land/*) ;; *) SCOPE=slice ;; esac
+          fi
+          echo "MEASURED: push scope $SCOPE ($EVENT on $REF)"
           # ⛓ the human table goes in the log; the JSON goes to the matrix.
-          node scripts/procgen/ci-gates.mjs --plan --set=browser --changed=/tmp/changed.txt
+          node scripts/procgen/ci-gates.mjs --plan --set=browser --changed=/tmp/changed.txt --push-scope=$SCOPE
           # ⛓ ci-manual-moves — a `@ci-paths` gate's shard (seedling-wasm-ship)
           # is in the matrix only when a pushed path hits its filter, and on
           # every non-push run; the stderr lines say which, and why.
-          SHARDS=$(node scripts/procgen/ci-gates.mjs --plan --set=browser --json --changed=/tmp/changed.txt)
+          SHARDS=$(node scripts/procgen/ci-gates.mjs --plan --set=browser --json --changed=/tmp/changed.txt --push-scope=$SCOPE)
           echo "shards=$SHARDS" >> "$GITHUB_OUTPUT"
           echo "MEASURED: $SHARDS"
 
@@ -629,8 +759,7 @@ jobs:
     # push (measured on the probe run 39056958592: the shards never ran).
     # ⛓ RULE 2 — and a docs-only branch push skips the shards (see the plan job).
     if: ${{ !cancelled() && needs.browser-gate-plan.result == 'success' && needs.browser-gate-plan.outputs.needed == 'true' }}
-    # Pinned, not ubuntu-latest: Playwright refuses chromium on ubuntu-26.04 (2026-10-22). Un-pin once Playwright supports 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # ⛔ WITHOUT THIS LINE THE GITHUB DEFAULT IS 360 MINUTES, and this job
     # holds the one row whose runner cost is genuinely unknown:
     # `seedling-wasm-element` is 934.7 s of headless SwiftShader on the box.
@@ -768,6 +897,21 @@ jobs:
       - name: Expected reds only? (shard ${{ matrix.shard.id }})
         if: ${{ !cancelled() }}
         run: node scripts/procgen/ci-expected-red.mjs /tmp/gates.log
+
+      # ⛓ export-flake-evidence: check-seedling-editor-export.mjs keeps both
+      # pictures of a failed byte-identity row (and a diff mask) here.
+      # ⛓ lab-load-flake-evidence: check-seedling-lab-load-in-js.mjs keeps the
+      # evidence.json and the page/frame DOM of a failed touch T1/T2 load.
+      - name: 'Keep the gate-flake pictures (shard ${{ matrix.shard.id }})'
+        if: failure()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: seedling-gate-flake-${{ matrix.shard.id }}
+          path: |
+            test-results/seedling-editor-export-flake/
+            test-results/seedling-lab-load-flake/
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: 'Shard ${{ matrix.shard.id }} — summary'
         if: always()

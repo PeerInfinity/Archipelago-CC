@@ -371,25 +371,108 @@ export const collectGoal = (x, y) => ({ kind: 'collect-placement', placement: { 
  */
 export function certifyCollects(goals, records) {
     const missing = [];
+    const rows = records ?? [];
+    /** The goal-chest records, each the one a goal named (a door chest is not one of them). */
+    const goalChests = new Set();
     for (const goal of goals) {
         if (goal.kind !== 'collect-placement') continue;
-        const found = (records ?? []).find((r) => r.goal === 'collect-placement'
-            && r.pickup && r.pickup.x === goal.placement.x
-            && r.pickup.y === goal.placement.y);
+        const at = (p) => p && p.x === goal.placement.x && p.y === goal.placement.y;
+        const found = rows.find((r) => r.goal === 'collect-placement' && r.pickup && at(r.pickup))
+            ?? rows.find((r) => isChestCollect(r) && at(r.chest));
         if (!found) missing.push(`place:${goal.placement.x},${goal.placement.y}`);
+        else if (!found.pickup) goalChests.add(found);
     }
     return {
         certified: missing.length === 0,
         missing,
-        collected: (records ?? [])
-            .filter((r) => r.goal === 'collect-placement' && r.pickup)
-            .map((r) => ({
+        collected: rows
+            .filter((r) => (r.goal === 'collect-placement' && r.pickup) || goalChests.has(r))
+            .map((r) => (r.pickup ? {
                 tag: r.pickup.tag,
                 x: r.pickup.x,
                 y: r.pickup.y,
                 item: r.item ?? null,
                 strategy: r.strategy,
+            } : {
+                tag: 'chest',
+                x: r.chest.x,
+                y: r.chest.y,
+                // `Chest.open()` spawns the SealPiece (`Chest.as:78`); a seal-removed chest spawns none (`:47-57`).
+                item: r.arm === 'seal-removed' ? null : 'sealpiece',
+                strategy: r.strategy,
+                id: r.chest.id,
+                ...(r.arm ? { arm: r.arm } : {}),
             })),
+    };
+}
+
+/**
+ * ⛓⛓ seedling-js-chest-goal-collect — **A CHEST NAMED AS THE GOAL IS CERTIFIED BY ITS OWN `chest` RECORD.**
+ *
+ * `collect-placement` is ONE goal kind with three verbs (`solverBot.resolveCollectStrategy`: a chest at the
+ * placement selects `chest`, a pickup `collect`, an apitem `apitem`), and the record each verb writes names its
+ * target under its own key. The `collect` record carries `pickup:{tag,x,y}`; the `chest` record carries
+ * `chest:{id,x,y,persistTag}` and NO `pickup` — so a goal on a loot chest's placement, which the solve DID take,
+ * was read as "no collect record" and threw the seam error (lab, 4/4).
+ *
+ * What the `chest` record attests is the collect itself: `runChest` (`botDriverV2.js`) returns only after the
+ * SealPiece `Chest.open()` spawns at the chest's own position (`Chest.as:78`) was collected — its `collectedAt`
+ * is the `sealCollections` row whose `from` is THIS chest, and it `fail`s otherwise. The seal-removed arm
+ * (`CONTACT_FIDELITY.chestSealRemoval`) is the game's `checkBySeal()` writing the same persistence flag the open
+ * would (`Chest.as:47-57` vs `:89`), which is the location's check with no piece to take.
+ *
+ * ⛔ A DOOR CHEST IS NOT A GOAL: its record is keyed at the door cell, which no goal names, so it certifies
+ * nothing and stays out of `collected` (its certificate is unchanged byte for byte). ⛔ A chest record with no
+ * collect (no `collectedAt`, not seal-removed) certifies nothing either, and the seam throw stands for it.
+ */
+function isChestCollect(r) {
+    return r.goal === 'collect-placement' && r.strategy === 'chest' && Boolean(r.chest)
+        && (Number.isInteger(r.collectedAt) || r.arm === 'seal-removed');
+}
+
+/**
+ * The ARROW hits a finished run took — its own `playerHits` rows whose source
+ * is an arrow (`levelRun`'s `applyArrowHit` → `applyPlayerHit({source:
+ * 'arrow'})`). `[]` for a run with none, or a run object without the field.
+ */
+export function arrowHitsOf(run) {
+    return (run?.playerHits ?? []).filter((h) => h?.source === 'arrow')
+        .map((h) => Object.freeze({ t: h.t ?? null, id: h.id ?? null }));
+}
+
+/**
+ * ⛓ seedling-gen-new-biomes (C4) — the LAVA DEATHS a finished run took: its own
+ * `playerDeaths` rows whose source is lava (`playerPhysicsV2`'s `die()` after the
+ * lava drown). Before the dark suit a lava tick latches the drown and the player
+ * cannot leave it, so this is also every pre-suit lava entry that ran to its end.
+ * `[]` for a run with none, or a run object without the field.
+ */
+export function lavaDeathsOf(run) {
+    return (run?.playerDeaths ?? []).filter((d) => d?.source === 'lava')
+        .map((d) => Object.freeze({ t: d.t ?? null, id: d.id ?? null }));
+}
+
+/**
+ * ⛓⛓ **NO CERTIFICATE DIES IN LAVA** (seedling-gen-new-biomes, C4: `caldera`) —
+ * the refusal fields for a run that took a lava death, or null. An igneous crust
+ * (`melt`) breaks 36 in-range renders after the player first comes near it
+ * (`igneousLava.js`), so a route that WAITS on one dies there; the run respawns and
+ * may still reach its goals, which would certify a route that lingered. The
+ * generator's rooms are certified by a route that never dies, so it is refused.
+ *
+ * ⛔ It reads the RUN's own `playerDeaths` rows, never refusal prose. A room with
+ * no lava and no melt cannot produce one, and a dark-suit run never drowns in lava.
+ */
+export function lavaDeathRefusal(run) {
+    const deaths = lavaDeathsOf(run);
+    if (deaths.length === 0) return null;
+    return {
+        reasonText: `procgenOracle: the solve reached its goals after ${deaths.length} LAVA death(s) `
+            + `[${deaths.map((d) => `t${d.t} ${d.id}`).join(', ')}]. A generated level is certified by a `
+            + 'route that never dies; a death in lava is a route that lingered on a melting crust '
+            + '(or walked into lava without the dark suit), so this certificate is refused.',
+        classifiedBy: 'the certificate dies in LAVA — refused by the oracle\'s no-linger rule, not by the solver',
+        obstacle: Object.freeze({ kind: 'lava-death', deaths: deaths.length, id: deaths[0].id }),
     };
 }
 
@@ -574,6 +657,13 @@ export function solve(levelRecord, staging, goals, budget = DEFAULT_BUDGET, {
      * every procgen certification that SOLVES").
      */
     dashMode,
+    /**
+     * ⛓ STRATEGY SWITCH r1 — the per-solve `disable:` list, FORWARDED to `solveForPage` → `solveSegment` (absent:
+     * nothing forwarded, the solve and its result are today's byte for byte). A non-empty list stamps the result
+     * `disable` (the list asked) and `disabled` (the solve's `{asked, hits, first, absent}`, or the refusal's), even
+     * when the solve refuses — with the flag OFF the refusal is `STRATEGY_SWITCH_OFF`, with `hits` empty.
+     */
+    disable,
 } = {}) {
     const b = assertBudget(budget);
     if (!Array.isArray(goals) || goals.length === 0) {
@@ -586,6 +676,7 @@ export function solve(levelRecord, staging, goals, budget = DEFAULT_BUDGET, {
         name,
         goals: goals.map((g) => ({ ...g })),
         budget: b,
+        ...(Array.isArray(disable) && disable.length > 0 ? { disable: [...disable] } : {}),
     };
     const t0 = now();
     let result = null;
@@ -599,6 +690,7 @@ export function solve(levelRecord, staging, goals, budget = DEFAULT_BUDGET, {
             // in 134 ticks before the pass-through existed).
             maxTicksPerTarget: b.maxTicksPerTarget,
             dashMode,
+            ...(disable === undefined ? {} : { disable }),
             // ⛓⛓ Slice 4b: THIS is the one caller that turns the scratch
             // persistence layer on. See the docblock above `DEFAULT_BUDGET`'s
             // neighbour below and `levelRun`'s own.
@@ -631,6 +723,8 @@ export function solve(levelRecord, staging, goals, budget = DEFAULT_BUDGET, {
         }
     }
     const ms = now() - t0;
+    // ⛓ STRATEGY SWITCH r1 — the gate's own count beside the list (the refusal's, or the solved segment's)
+    if (base.disable) base.disabled = (thrown ? thrown.disabled : result?.out?.disabled) ?? null;
 
     if (thrown) {
         /**
@@ -711,6 +805,59 @@ export function solve(levelRecord, staging, goals, budget = DEFAULT_BUDGET, {
             + `no collect record for ${cert.missing.join(', ')}. \`solveSegment\` is `
             + 'supposed to refuse rather than return short, so this is a seam defect, '
             + 'not a rejected candidate.');
+    }
+    /**
+     * ⛓⛓⛓ **NO CERTIFICATE TANKS AN ARROW** (seedling gen A1, the rope gate;
+     * ⚖ L16, 2026-10-21: *"the logic shouldn't expect the player to have to
+     * do this"*). With `ARROW_LANE_CROSSING` on, the walk crosses a lane by
+     * BILLING the arrows that reach it — a true model of the game, and an
+     * inadmissible route for a GENERATED level: the generator's rooms are
+     * certified by their intended route, and a hit is never one. ⇒ a solve
+     * that reached its goals while the player took ANY arrow hit is REFUSED
+     * here, whichever arm let it through (the crossing's billed rows, a
+     * forced hit, or an unbilled graze the drive took).
+     *
+     * ⛔ It reads the RUN's own `playerHits` rows (`source: 'arrow'`), never the
+     * refusal prose. A level with no arrow trap cannot produce one, so every
+     * committed room's verdict is unchanged by a branch that never fires.
+     */
+    const arrowHits = arrowHitsOf(result.run);
+    if (arrowHits.length > 0) {
+        return {
+            ...base,
+            verdict: VERDICT.REFUSED,
+            ms,
+            reasonText: `procgenOracle: the solve reached its goals by TANKING ${arrowHits.length} `
+                + `arrow hit(s) [${arrowHits.map((h) => `t${h.t} ${h.id}`).join(', ')}]. ⚖ L16: a `
+                + 'generated level is certified by a route that takes no arrow, so this '
+                + 'certificate is refused (`ARROW_LANE_CROSSING` off is the grading default).',
+            errorName: null,
+            classifiedBy: 'the certificate bills an ARROW hit — refused by the oracle\'s '
+                + 'no-tank rule (⚖ L16), not by the solver',
+            refusalGoal: null,
+            obstacle: Object.freeze({ kind: 'arrow-hit', hits: arrowHits.length,
+                id: arrowHits[0].id }),
+            considered: [],
+            pending: null,
+            rows: [],
+            ticksSpent: result.out.perTick.length,
+        };
+    }
+    /** ⛓ seedling-gen-new-biomes (C4) — the no-linger rule (`lavaDeathRefusal`). */
+    const lavaDeath = lavaDeathRefusal(result.run);
+    if (lavaDeath) {
+        return {
+            ...base,
+            verdict: VERDICT.REFUSED,
+            ms,
+            ...lavaDeath,
+            errorName: null,
+            refusalGoal: null,
+            considered: [],
+            pending: null,
+            rows: [],
+            ticksSpent: result.out.perTick.length,
+        };
     }
     /**
      * ⛓⛓⛓ NOTHING STANDS BETWEEN A CERTIFIED SOLVE AND `SOLVED` — THE FIX.

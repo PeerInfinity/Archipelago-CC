@@ -261,7 +261,9 @@ describe('procgenPlayer index', () => {
         const newLoadEvents = eventBus.published.slice(baseline)
             .filter((p) => p.event === 'maze:loadRegion');
         expect(newLoadEvents).toHaveLength(1);
-        expect(newLoadEvents[0].data.arrivedFrom).toEqual({ exit_id: 'A', source_region: 'A' });
+        // ⛓ tile-arrival-fix: + `source_exit` (the source exit's name, the key of ARRIVAL_TILE_EXCEPTIONS, EMPTY since tile-door-sink);
+        //   no `arrival_tile` / `source_regions`: this exit carries no `arrivalTile` and the world is not shared.
+        expect(newLoadEvents[0].data.arrivedFrom).toEqual({ exit_id: 'A', source_region: 'A', source_exit: 'exit' });
     });
 
     it('does not publish loadRegion for region moves to non-warehoused regions, but still forwards', () => {

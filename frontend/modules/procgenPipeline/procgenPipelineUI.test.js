@@ -10,12 +10,12 @@ import { fileURLToPath } from 'node:url';
 // TEST's imports, not about the document.
 import '../mazeRoom/mazeRoomLibrary.js';
 import '../bounceDemo/bounceDemoLibrary.js';
-import '../runnerDemo/runnerDemoLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
 import {
-    groupLibraryByFeature, ProcgenPipelineUI, HANDOFF_REALISED_SLOT, HANDOFF_TOPDOWN_COST,
+    groupLibraryByFeature, ProcgenPipelineUI, HANDOFF_REALISED_SLOT, HANDOFF_TOPDOWN_COST, CONTENT_FIELD_CLASS,
 } from './procgenPipelineUI.js';
+import { selectableContentPacks } from './worldContent.js';
 import { sphereRebuildRefusal } from './procgenPipelineEngine.js';
 import { panelDefaultParams, buildRunFromState } from './presetRun.js';
 import { CONCEPTS, itemRowsOf, markConceptRow } from '../procgenCore/concepts.js';
@@ -23,7 +23,7 @@ import { MAZE_CONCEPT_REALISATIONS } from '../mazeRoom/mazeConcepts.js';
 import { TEXT_ADVENTURE_CONCEPT_REALISATIONS }
     from '../textAdventureSubstrateWrapper/textAdventureConceptRealisations.js';
 import { DOCUMENT_KEY_EDITORS } from '../apworldEditor/documentKeys.js';
-import { MAZE_ARRIVAL_ROW_CLASS } from '../mazeRoom/mazeProcgenParams.js';
+import { MAZE_ARRIVAL_ROW_CLASS, MAZE_BIOME_ROW_CLASS, mazeBiomeRows } from '../mazeRoom/mazeProcgenParams.js';
 
 /**
  * ⛓ APWORLD EDITOR HUB H3 — three suites LEFT this file with the code they
@@ -456,23 +456,27 @@ const PROBES = ['', '-3', '0', '2.7', '0.5', '99', 'abc'];
 // `defaultProcgenParams` (the maze twice: hazards on, and off); the behaviour
 // rows are, per control, [typed, bag keys that moved off the defaults, the
 // box afterwards, onChange calls]; the key lists are every bag key a
-// Parameters-section control writes, per mode, with maze + bounce + runner
-// active and hazards on (so the maze's sub-fields are drawn).
+// Parameters-section control writes, per mode, with maze + bounce (+ runner,
+// until its deletion in Cloudberry P4b) active and hazards on (so the maze's sub-fields are drawn).
+// ⛓ RE-RECORDED by CONTENT SETS HAZ-2 (2026-12-06; ⚖ Robert 2026-12-05 Q1/Q2/Q4): "hazards on" is now the
+// world naming the hazards pack (`exists: ['hazards']`). The whole delta: the hazard row is the hazards-pack
+// shortcut (its label, its title and the checkbox's class), the *Allow wall overlap* row is gone, its
+// `hazardWallOverlapAllowed` and the old `enableHazards` keys left every key list, and the maze-on toggle row
+// records `{}` (unticking DELETES `exists`, which this probe's "moved" filter cannot show; the shortcut's own rows
+// in `mazeRoomLibrary.test.js` hold the write). The four section hashes moved for exactly those rows.
 const HOOKS_BEFORE_R1 = Object.freeze({
-    'maze-on': "<div><div class=\"procgen-pipeline-field\"><label title=\"Procgen places hazards (2/3/5-tile linear paths or 4/8-tile loops) on every region\">Enable hazards</label><input type=\"checkbox\"{checked=true}></input></div><div class=\"procgen-pipeline-hazard-fields\"><div class=\"procgen-pipeline-field\"><label title=\"Target hazard count for each region (0 disables)\">Hazards per region</label><input type=\"number\" min=\"0\" step=\"1\"{value=3}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Stop early after this many failed placement attempts in a row\">Max consecutive fails</label><input type=\"number\" min=\"1\" step=\"1\"{value=10}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Hazard paths may include wall tiles (still must contain ≥1 floor tile)\">Allow wall overlap</label><input type=\"checkbox\"{checked=false}></input></div></div></div>",
-    'maze-off': "<div><div class=\"procgen-pipeline-field\"><label title=\"Procgen places hazards (2/3/5-tile linear paths or 4/8-tile loops) on every region\">Enable hazards</label><input type=\"checkbox\"{checked=false}></input></div></div>",
+    'maze-on': "<div><div class=\"procgen-pipeline-field\"><label title=\"Names the \"hazards\" pack under what exists: maze rooms get moving hazards (2/3/5-tile lines, 4/8-tile loops), each kept only where every exit and item stays reachable by waiting\">Hazards (the hazards pack)</label><input type=\"checkbox\" class=\"procgen-pipeline-hazards-pack\"{checked=true}></input></div><div class=\"procgen-pipeline-hazard-fields\"><div class=\"procgen-pipeline-field\"><label title=\"Target hazard count for each region (0 disables)\">Hazards per region</label><input type=\"number\" min=\"0\" step=\"1\"{value=3}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Stop early after this many failed placement attempts in a row\">Max consecutive fails</label><input type=\"number\" min=\"1\" step=\"1\"{value=10}></input></div></div></div>",
+    'maze-off': "<div><div class=\"procgen-pipeline-field\"><label title=\"Names the \"hazards\" pack under what exists: maze rooms get moving hazards (2/3/5-tile lines, 4/8-tile loops), each kept only where every exit and item stays reachable by waiting\">Hazards (the hazards pack)</label><input type=\"checkbox\" class=\"procgen-pipeline-hazards-pack\"{checked=false}></input></div></div>",
     'bounce': "<div><div class=\"procgen-pipeline-field\"><label title=\"What falling off the level bottom does. Routing never depends on it — every non-start region has a real back portal.\">Fall behavior</label><select{value=current}><option{value=current}>Restart current region</option><option{value=previous}>Return to previous region</option><option{value=start,disabled=true}>Return to starting region (v2)</option></select></div><div class=\"procgen-pipeline-field\"><label title=\"Logic-affecting: access rules derive from the profile's physics, and the profile is stamped into every bounce payload so the world plays under the constants it was generated with. dj is provisional until probe calibration.\">Physics profile</label><select{value=dj}><option{value=dj}>Doodle Jump (measured, 20Hz)</option><option{value=experimental}>Experimental (original model)</option></select></div><div><div class=\"procgen-pipeline-field\"><label title=\"Wrap-ring width in px. 240 is DJ-authentic and fits two simultaneous branches; three need ≥318.\">Braid width</label><input type=\"number\" min=\"0\" step=\"1\"{value=240}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-row horizontal meander in px (clamped to ~one hop's reach). 0 = straight lanes.\">Max jitter</label><input type=\"number\" min=\"0\" step=\"1\"{value=40}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Extra plain climb rows added per region AFTER the logic-gating content (sphere-growth / gated braid only). Spread across the gate segments to make levels taller and lift the hardest exit to the summit. 0 = minimal gated chain.\">Platform rows</label><input type=\"number\" min=\"0\" step=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-eligible-platform probability (0–1) of a blue platform (moving, full-width sweep; 1-lane rows only). Capped per level so the reachability check stays fast.\">Blue chance</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0.3}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-eligible-platform probability (0–1) of a brown platform (breaks on landing; terminal only — a pre-merge branch or the top). Capped per level.\">Brown chance</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0.3}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-eligible-platform probability (0–1) of a spring (1-lane rows; launches higher, so the gap above grows to the spring window).\">Spring chance</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0.3}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-eligible-platform probability (0–1) of a jetpack (1-lane rows). Launches FAR higher — under dj the gap is ~6200px, making very tall levels. Default 0.\">Jetpack chance</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Per-extra-row probability (0–1) of a decorative 2-wide fork/merge beside the gated spine (sphere growth). Adds companion platforms BEYOND the platform-rows target; the terminal merge branch breaks at Brown chance. Default 0.\">Fork chance</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div></div></div>",
-    'runner': "<div><div class=\"procgen-pipeline-field\"><label title=\"Logic-affecting: access rules derive from the profile's physics, and the profile is stamped into every runner payload. Profiles that saturate the calibration sweep cannot host physics gates (double-jump / blue-platform gaps are vetoed there).\">Physics profile</label><select{value=celeste}><option{value=toolkit}>Toolkit defaults</option><option{value=celeste}>Celeste-like</option><option{value=nsmbu}>NSMBU-like</option><option{value=sonic}>Sonic-like (no physics gates)</option><option{value=meatboy}>Meat Boy-like (no physics gates)</option></select></div><div class=\"procgen-pipeline-field\"><label title=\"How close plain run gaps sit to the max grounded jump (0–1). 0 = the calibrated default window; 1 = gaps up to the 0.75×reach structural cap. Gate windows never move.\">Gap margin</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Spike-patch probability per eligible plain floor (0–1). Spiked floors always get a flush partner floor.\">Hazard density</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0.35}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Max plain floors between features (1 + random·N) — longer strips per region.\">Length steps</label><input type=\"number\" min=\"0\" step=\"1\" max=\"8\"{value=2}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Vertical placement jitter (0–1): plain floors rise up to jitter × 1.2 units above the base line. Gates and branch tips stay flat — gap windows never move.\">Jitter</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Split-segment probability per plains slot (0–1): a rising ramp forks into a one-way top lane (jump) over a bottom lane (no jump / drop), merging where the lane ends. Route texture only — requirements never change.\">Splits</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Ceiling-hazard probability per plains slot (0–1): a kill slab hung over its own short gap — full jumps clip it, short holds cross underneath. Difficulty texture only — requirements never change. Some physics profiles have no safe ceiling window and skip these.\">Ceiling hazards</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=0}></input></div><div class=\"procgen-pipeline-field\"><label title=\"Margin of error under ceiling hazards (0–1). 1 (default): a plain short hop pressed before the lip crosses — no coyote-time tricks needed. 0: expert — gaps widen so only a late run-off tap fits under the slab. Mid and full jumps are punished at every setting.\">Ceiling margin</label><input type=\"number\" min=\"0\" step=\"0.01\" max=\"1\"{value=1}></input></div></div>",
 });
 const BEHAVIOUR_BEFORE_R1 = Object.freeze({
     'maze-on': [
-        [["", {"enableHazards": false}, "", 1]],
+        [["", {}, "", 1]],
         [["", {"hazardCount": 0}, "", 1], ["-3", {"hazardCount": 0}, "-3", 1], ["0", {"hazardCount": 0}, "0", 1], ["2.7", {"hazardCount": 2}, "2.7", 1], ["0.5", {"hazardCount": 0}, "0.5", 1], ["99", {"hazardCount": 99}, "99", 1], ["abc", {"hazardCount": 0}, "abc", 1]],
         [["", {"hazardMaxConsecutiveFails": 1}, "", 1], ["-3", {"hazardMaxConsecutiveFails": 1}, "-3", 1], ["0", {"hazardMaxConsecutiveFails": 1}, "0", 1], ["2.7", {"hazardMaxConsecutiveFails": 2}, "2.7", 1], ["0.5", {"hazardMaxConsecutiveFails": 1}, "0.5", 1], ["99", {"hazardMaxConsecutiveFails": 99}, "99", 1], ["abc", {"hazardMaxConsecutiveFails": 1}, "abc", 1]],
-        [["", {"hazardWallOverlapAllowed": true}, "", 1]],
     ],
     'maze-off': [
-        [["", {"enableHazards": true}, "", 1]],
+        [["", {"exists": ["hazards"]}, "", 1]],
     ],
     'bounce': [
         [["", {"bounceFallBehavior": "previous"}, "previous", 1]],
@@ -486,50 +490,35 @@ const BEHAVIOUR_BEFORE_R1 = Object.freeze({
         [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"bounceJetpackChance": 1}, "1", 1], ["0.5", {"bounceJetpackChance": 0.5}, "0.5", 1], ["99", {"bounceJetpackChance": 1}, "1", 1], ["abc", {}, "0", 1]],
         [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"bounceForkChance": 1}, "1", 1], ["0.5", {"bounceForkChance": 0.5}, "0.5", 1], ["99", {"bounceForkChance": 1}, "1", 1], ["abc", {}, "0", 1]],
     ],
-    'runner': [
-        [["", {"runnerPhysicsProfile": "toolkit"}, "toolkit", 1]],
-        [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"runnerGapMargin": 1}, "1", 1], ["0.5", {"runnerGapMargin": 0.5}, "0.5", 1], ["99", {"runnerGapMargin": 1}, "1", 1], ["abc", {}, "0", 1]],
-        [["", {"runnerHazardDensity": 0}, "0", 1], ["-3", {}, "0.35", 1], ["0", {"runnerHazardDensity": 0}, "0", 1], ["2.7", {"runnerHazardDensity": 1}, "1", 1], ["0.5", {"runnerHazardDensity": 0.5}, "0.5", 1], ["99", {"runnerHazardDensity": 1}, "1", 1], ["abc", {}, "0.35", 1]],
-        [["", {"runnerLengthSteps": 0}, "0", 1], ["-3", {}, "2", 1], ["0", {"runnerLengthSteps": 0}, "0", 1], ["2.7", {"runnerLengthSteps": 2.7}, "2.7", 1], ["0.5", {"runnerLengthSteps": 0.5}, "0.5", 1], ["99", {"runnerLengthSteps": 8}, "8", 1], ["abc", {}, "2", 1]],
-        [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"runnerJitter": 1}, "1", 1], ["0.5", {"runnerJitter": 0.5}, "0.5", 1], ["99", {"runnerJitter": 1}, "1", 1], ["abc", {}, "0", 1]],
-        [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"runnerSplitChance": 1}, "1", 1], ["0.5", {"runnerSplitChance": 0.5}, "0.5", 1], ["99", {"runnerSplitChance": 1}, "1", 1], ["abc", {}, "0", 1]],
-        [["", {}, "0", 1], ["-3", {}, "0", 1], ["0", {}, "0", 1], ["2.7", {"runnerCeilingDensity": 1}, "1", 1], ["0.5", {"runnerCeilingDensity": 0.5}, "0.5", 1], ["99", {"runnerCeilingDensity": 1}, "1", 1], ["abc", {}, "0", 1]],
-        [["", {"runnerCeilingMargin": 0}, "0", 1], ["-3", {}, "1", 1], ["0", {"runnerCeilingMargin": 0}, "0", 1], ["2.7", {}, "1", 1], ["0.5", {"runnerCeilingMargin": 0.5}, "0.5", 1], ["99", {}, "1", 1], ["abc", {}, "1", 1]],
-    ],
 });
 const PARAMETER_KEYS_BEFORE_R1 = Object.freeze({
     gridGrowth: [
         'asymmetricExits', 'bounceBlueChance', 'bounceBraidWidth', 'bounceBrownChance', 'bounceFallBehavior',
         'bounceForkChance', 'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows',
-        'bounceSpringChance', 'enableHazards', 'enableLoopMode', 'gridHeight', 'gridWidth', 'hazardCount',
-        'hazardMaxConsecutiveFails', 'hazardWallOverlapAllowed', 'maxItemsPerRegion', 'regionHeight', 'regionWidth',
-        'regionXpEffect', 'runnerCeilingDensity', 'runnerCeilingMargin', 'runnerGapMargin', 'runnerHazardDensity',
-        'runnerJitter', 'runnerLengthSteps', 'runnerPhysicsProfile', 'runnerSplitChance', 'seed', 'stopOnPoolEmpty',
+        'bounceSpringChance', 'enableLoopMode', 'gridHeight', 'gridWidth', 'hazardCount',
+        'hazardMaxConsecutiveFails', 'maxItemsPerRegion', 'regionHeight',
+        'regionWidth', 'regionXpEffect', 'seed', 'stopOnPoolEmpty',
     ],
     sphereGrowth: [
         'bounceBlueChance', 'bounceBraidWidth', 'bounceBrownChance', 'bounceFallBehavior', 'bounceForkChance',
-        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows', 'bounceSpringChance',
-        'enableHazards', 'enableLoopMode', 'fillerCount', 'hazardCount', 'hazardMaxConsecutiveFails',
-        'hazardWallOverlapAllowed', 'maxItemsPerRegion', 'regionHeight', 'regionWidth', 'regionXpEffect',
-        'revisitPercent', 'runnerCeilingDensity', 'runnerCeilingMargin', 'runnerGapMargin', 'runnerHazardDensity',
-        'runnerJitter', 'runnerLengthSteps', 'runnerPhysicsProfile', 'runnerSplitChance', 'seed', 'sphereCount',
-        'spheresPerBatch',
+        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows',
+        'bounceSpringChance', 'enableLoopMode', 'fillerCount', 'hazardCount',
+        'hazardMaxConsecutiveFails', 'maxItemsPerRegion', 'regionHeight',
+        'regionWidth', 'regionXpEffect', 'revisitPercent', 'seed', 'sphereCount', 'spheresPerBatch',
     ],
     shuffledSpiral: [
         'bounceBlueChance', 'bounceBraidWidth', 'bounceBrownChance', 'bounceFallBehavior', 'bounceForkChance',
-        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows', 'bounceSpringChance',
-        'enableHazards', 'enableLoopMode', 'hazardCount', 'hazardMaxConsecutiveFails', 'hazardWallOverlapAllowed',
-        'maxItemsPerRegion', 'regionHeight', 'regionWidth', 'regionXpEffect', 'runnerCeilingDensity',
-        'runnerCeilingMargin', 'runnerGapMargin', 'runnerHazardDensity', 'runnerJitter', 'runnerLengthSteps',
-        'runnerPhysicsProfile', 'runnerSplitChance', 'seed',
+        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows',
+        'bounceSpringChance', 'enableLoopMode', 'hazardCount', 'hazardMaxConsecutiveFails',
+        'maxItemsPerRegion', 'regionHeight', 'regionWidth', 'regionXpEffect',
+        'seed',
     ],
     topDown: [
         'bounceBlueChance', 'bounceBraidWidth', 'bounceBrownChance', 'bounceFallBehavior', 'bounceForkChance',
-        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows', 'bounceSpringChance',
-        'enableHazards', 'enableLoopMode', 'gridHeight', 'gridWidth', 'hazardCount', 'hazardMaxConsecutiveFails',
-        'hazardWallOverlapAllowed', 'maxItemsPerRegion', 'regionHeight', 'regionWidth', 'regionXpEffect',
-        'runnerCeilingDensity', 'runnerCeilingMargin', 'runnerGapMargin', 'runnerHazardDensity', 'runnerJitter',
-        'runnerLengthSteps', 'runnerPhysicsProfile', 'runnerSplitChance', 'seed',
+        'bounceJetpackChance', 'bounceJitter', 'bouncePhysicsProfile', 'bouncePlatformRows',
+        'bounceSpringChance', 'enableLoopMode', 'gridHeight', 'gridWidth', 'hazardCount',
+        'hazardMaxConsecutiveFails', 'maxItemsPerRegion', 'regionHeight',
+        'regionWidth', 'regionXpEffect', 'seed',
     ],
 });
 
@@ -539,16 +528,17 @@ const PARAMETER_KEYS_BEFORE_R1 = Object.freeze({
  * `withoutConceptsRow` move), and its own rows follow them.
  */
 function withoutArrivalRow(el) {
-    el.children = el.children.filter((c) => !String(c.className).includes(MAZE_ARRIVAL_ROW_CLASS));
+    // ⛓ CONTENT SETS GEN-1 — the *Maze biome* block is newer still, spliced out the same way; its own rows follow.
+    el.children = el.children.filter((c) => !String(c.className).includes(MAZE_ARRIVAL_ROW_CLASS)
+        && !String(c.className).includes(MAZE_BIOME_ROW_CLASS));
     for (const c of el.children) withoutArrivalRow(c);
     return el;
 }
 
 const HOOK_CASES = Object.freeze([
-    ['maze-on', 'maze', { enableHazards: true }],
+    ['maze-on', 'maze', { exists: ['hazards'] }],
     ['maze-off', 'maze', {}],
     ['bounce', 'bounce', {}],
-    ['runner', 'runner', {}],
 ]);
 
 describe('R1 — the substrate hooks draw with the shared helpers exactly as their own copies did', () => {
@@ -602,6 +592,15 @@ function withoutConceptsRow(el) {
 }
 
 /**
+ * ⛓ CONTENT SETS R3 — the *Content set* row is NEW after the R1 capture: the
+ * same splice, and its own rows are the `content picker` suite.
+ */
+function withoutContentRow(el) {
+    el.children = el.children.filter((c) => c.className !== CONTENT_FIELD_CLASS);
+    return el;
+}
+
+/**
  * ⛓ DISCOVERY × LOOPS (2026-10-18) — the *Discovery mode* row is NEW after the
  * R1 capture: the same splice, and its own rows are the `Discovery mode` suite.
  */
@@ -614,15 +613,15 @@ function withoutDiscoveryRow(el) {
 describe('R1 — the Parameters section binds the same bag keys it bound before the split', () => {
     it.each(Object.keys(PARAMETER_KEYS_BEFORE_R1))('⛓ %s: every control\'s key, against the captured fixture', (mode) => {
         const written = new Set();
-        const bag = { ...panelDefaultParams(), enableHazards: true };
+        const bag = { ...panelDefaultParams(), exists: ['hazards'] };
         const ctx = Object.create(ProcgenPipelineUI.prototype);
         ctx.mode = mode;
         ctx.params = new Proxy(bag, { set(t, k, v) { written.add(k); t[k] = v; return true; } });
-        ctx._activeSubstrateDict = () => ({ maze: 1, bounce: 1, runner: 1 });
+        ctx._activeSubstrateDict = () => ({ maze: 1, bounce: 1 });
         ctx._saveToLocalStorage = () => {};
         ctx._handEditedGridKeys = new Set();
         withFakeDocument(() => {
-            for (const c of controls(withoutDiscoveryRow(withoutArrivalRow(withoutConceptsRow(ctx._renderParams()))))) { perturb(c); c.fire('change'); }
+            for (const c of controls(withoutDiscoveryRow(withoutArrivalRow(withoutContentRow(withoutConceptsRow(ctx._renderParams())))))) { perturb(c); c.fire('change'); }
         });
         expect([...written].sort()).toEqual(PARAMETER_KEYS_BEFORE_R1[mode]);
         // ⛓ F1: a changed grid control records its key as hand-edited (a
@@ -642,12 +641,19 @@ describe('R1 — the Parameters section binds the same bag keys it bound before 
  * inputs' `max` moved 10 → `TOPDOWN_GRID_INPUT_MAX` by design. With that
  * constant set back to 10 the R1 capture `666aeec3…` held — the attribute is
  * the whole delta.
+ * ⛓ ALL FOUR RE-RECORDED by Cloudberry P4b (2026-11-02): the runner substrate
+ * (and its form) was deleted, so the active set is maze + bounce. CONTROL: at
+ * the parent tree `b9512ad4a7` (runner still registered) the same render with
+ * `{ maze: 1, bounce: 1 }` active gave exactly these four hashes — the delete
+ * changes nothing in the section but runner's own form. The key lists above
+ * lost exactly the `runner*` keys, and the runner hook/behaviour fixtures went
+ * with the hook.
  */
 const PARAMETERS_SECTION_SHA256_BEFORE_R1 = Object.freeze({
-    gridGrowth: 'f49e89f68ba8a5cb858d3abd74e9b4d1825b42a0f0e98b5d238fb83067e1c298',
-    sphereGrowth: 'd19a7149611d9cd1289e8f9fac457b81da16df18742771c6ff57b049834ea71a',
-    shuffledSpiral: 'cbd1d83f8490db92a82331113efd87544be267f2471c54f6dbe7e9b0f3eecf9b',
-    topDown: '55923d59e185ecb8aeb3ca78347ef9e514d5017888fc651f261b04f2ac9c1585',
+    gridGrowth: 'eba7fd1fbf5e1877c53a5c29ff557aa033030c7ac4787bad7f8a83a693c2667b',
+    sphereGrowth: 'ad4d542c2479aad975004084a9a828c44b806ccdba7fe275127352ad0d0dbc79',
+    shuffledSpiral: '442333bd6261a18430d464c69372ab31d244759e128e75a72ef1b74549447565',
+    topDown: 'b554d9ce6415a8f46f82e957b08fece1da7716a938a29b2804c8a47f912d038d',
 });
 /**
  * ⛓ TUTORIAL CATALOGUE C2 (2026-10-10) — each number box now carries
@@ -670,17 +676,17 @@ describe('R1 — the Parameters section draws the DOM it drew before the split',
     it.each(Object.keys(PARAMETERS_SECTION_SHA256_BEFORE_R1))('⛓ %s: the section\'s serialised DOM hash is the captured fixture', (mode) => {
         const ctx = Object.create(ProcgenPipelineUI.prototype);
         ctx.mode = mode;
-        ctx.params = { ...panelDefaultParams(), enableHazards: true };
-        ctx._activeSubstrateDict = () => ({ maze: 1, bounce: 1, runner: 1 });
+        ctx.params = { ...panelDefaultParams(), exists: ['hazards'] };
+        ctx._activeSubstrateDict = () => ({ maze: 1, bounce: 1 });
         ctx._saveToLocalStorage = () => {};
-        const html = withFakeDocument(() => serialize(withoutParamKeys(unwrapForms(withoutDiscoveryRow(withoutArrivalRow(withoutConceptsRow(ctx._renderParams())))))));
+        const html = withFakeDocument(() => serialize(withoutParamKeys(unwrapForms(withoutDiscoveryRow(withoutArrivalRow(withoutContentRow(withoutConceptsRow(ctx._renderParams()))))))));
         expect(createHash('sha256').update(html).digest('hex')).toBe(PARAMETERS_SECTION_SHA256_BEFORE_R1[mode]);
     });
 
     it.each(Object.keys(PARAMETERS_SECTION_SHA256_BEFORE_R1))('⛓ %s: every number box names the bag key it edits (data-param-key)', (mode) => {
         const ctx = Object.create(ProcgenPipelineUI.prototype);
         ctx.mode = mode;
-        ctx.params = { ...panelDefaultParams(), enableHazards: true };
+        ctx.params = { ...panelDefaultParams(), exists: ['hazards'] };
         ctx._activeSubstrateDict = () => ({ maze: 1 });
         ctx._saveToLocalStorage = () => {};
         ctx._handEditedGridKeys = new Set();
@@ -743,6 +749,54 @@ describe('TUTORIAL BUGS — *Maze rooms play as* (`mazeArrival`) on the maze hoo
     });
 });
 
+describe('CONTENT SETS GEN-1 — *Maze biome* (`mazeBiome`, `tileKinds`) on the maze hook', () => {
+    const biomeBlock = (wrap) => wrap.children.find((c) => String(c.className).includes(MAZE_BIOME_ROW_CLASS));
+    const buttons = (el) => (el.children ?? []).flatMap((c) => [...(c.tagName === 'BUTTON' ? [c] : []), ...buttons(c)]);
+
+    it('one row, classic, by default, and nothing written until it is edited; picking scattered writes the id and shows its three numbers', () => {
+        const entry = substrateRegistry.get('maze');
+        const bag = { ...entry.defaultProcgenParams };
+        let calls = 0;
+        withFakeDocument(() => {
+            const block = biomeBlock(entry.renderProcgenParams({ params: bag, onChange: () => { calls += 1; } }));
+            let [select, ...rest] = controls(block);
+            expect(rest).toEqual([]);
+            expect(select.dataset.paramKey).toBe('mazeBiome');
+            expect(select.value).toBe('classic');
+            expect(select.children.map((o) => o.value)).toContain('scattered');
+            expect('mazeBiome' in bag).toBe(false);
+            select.value = 'scattered';
+            select.fire('change');
+            expect(bag.mazeBiome).toBe('scattered');
+            const numbers = controls(block).filter((c) => c.type === 'number');
+            expect(numbers.map((c) => c.dataset.paramKey)).toEqual(['tileKinds.percent', 'tileKinds.cap', 'tileKinds.min']);
+            expect(numbers.map((c) => c.value)).toEqual(['5', '8', '1']);
+            numbers[1].value = '99';
+            numbers[1].fire('change');
+            expect(bag.tileKinds).toEqual({ cap: 32 });
+            [select] = controls(block);
+            expect(select.value).toBe('scattered');
+        });
+        expect(calls).toBe(2);
+    });
+
+    it('+ biome makes a mix (each row a biome and a weight); − takes a row out; one row left is the single id', () => {
+        const entry = substrateRegistry.get('maze');
+        const bag = { ...entry.defaultProcgenParams };
+        withFakeDocument(() => {
+            const block = biomeBlock(entry.renderProcgenParams({ params: bag, onChange: () => {} }));
+            buttons(block).find((b) => b.textContent === '+ biome').fire('click');
+            expect(bag.mazeBiome).toEqual([{ id: 'classic', weight: 1 }, { id: mazeBiomeRows(bag)[1].id, weight: 1 }]);
+            const weight = controls(block).find((c) => c.type === 'number');
+            weight.value = '3';
+            weight.fire('change');
+            expect(bag.mazeBiome[0]).toEqual({ id: 'classic', weight: 3 });
+            buttons(block).find((b) => b.textContent === '−').fire('click');
+            expect(typeof bag.mazeBiome).toBe('string');
+        });
+    });
+});
+
 describe('CONCEPT LIBRARY T1 — the concept list (`params.concepts`) on the Parameters section', () => {
     const conceptsRow = (section) => section.children
         .filter((c) => c.className === 'procgen-pipeline-field procgen-pipeline-concepts');
@@ -766,6 +820,72 @@ describe('CONCEPT LIBRARY T1 — the concept list (`params.concepts`) on the Par
             byId.water.checked = false; byId.water.fire('change');
             expect(ctx.params.concepts).toEqual(['sword']);
             expect(saves).toBe(3);
+        });
+    });
+});
+
+describe('CONTENT SETS R3 — the content picker (`params.content`) on the Parameters section', () => {
+    const PACKS_JSON = JSON.parse(readFileSync(new URL('../../packs/packs.json', import.meta.url), 'utf8'));
+    const CHOICES = selectableContentPacks(PACKS_JSON);
+    const contentRow = (section) => section.children.filter((c) => c.className === CONTENT_FIELD_CLASS);
+    const ctxOf = (mode, choices) => {
+        const ctx = Object.create(ProcgenPipelineUI.prototype);
+        ctx.mode = mode;
+        ctx.params = { ...panelDefaultParams() };
+        ctx._activeSubstrateDict = () => ({ maze: 1 });
+        ctx._contentPackChoices = choices;
+        ctx.saves = 0;
+        ctx._saveToLocalStorage = () => { ctx.saves += 1; };
+        return ctx;
+    };
+
+    it('the choices are the packs packs.json\'s content table names, less every declared default pack', () => {
+        const named = [...new Set(Object.values(PACKS_JSON.content ?? {}).flat())];
+        expect(CHOICES.length).toBeGreaterThan(0);
+        expect(CHOICES.map((c) => c.id)).toEqual(named.filter((id) => !substrateRegistry.getAll()
+            .some((e) => e.defaultContentPack === id)));
+        for (const c of CHOICES) expect(c.title).toBe(PACKS_JSON.packs.find((p) => p.id === c.id).title);
+    });
+
+    it.each(Object.keys(PARAMETERS_SECTION_SHA256_BEFORE_R1))('⛓ %s: ONE row after the concepts row, a box per choice, none ticked; ticking writes the ids in the choices\' order', (mode) => {
+        const ctx = ctxOf(mode, CHOICES);
+        withFakeDocument(() => {
+            const section = ctx._renderParams();
+            const rows = contentRow(section);
+            expect(rows).toHaveLength(1);
+            const i = section.children.indexOf(rows[0]);
+            expect(section.children[i - 1].className).toBe('procgen-pipeline-field procgen-pipeline-concepts');
+            const boxes = controls(rows[0]);
+            expect(boxes.map((b) => b.value)).toEqual(CHOICES.map((c) => c.id));
+            expect(boxes.every((b) => b.checked === false)).toBe(true);
+            for (const b of [...boxes].reverse()) { b.checked = true; b.fire('change'); }
+            expect(ctx.params.content).toEqual(CHOICES.map((c) => c.id));
+            boxes[0].checked = false; boxes[0].fire('change');
+            expect(ctx.params.content).toEqual(CHOICES.slice(1).map((c) => c.id));
+            expect(ctx.saves).toBe(boxes.length + 1);
+        });
+    });
+
+    it('a pack the world names but the picker does not offer is kept, in front, through a pick', () => {
+        const ctx = ctxOf('sphereGrowth', CHOICES);
+        ctx.params.content = ['elsewhere'];
+        withFakeDocument(() => {
+            const [box] = controls(contentRow(ctx._renderParams())[0]);
+            box.checked = true; box.fire('change');
+        });
+        expect(ctx.params.content).toEqual(['elsewhere', CHOICES[0].id]);
+    });
+
+    it('before the choices load the row draws no box (and asks for them); with none it says so', () => {
+        withFakeDocument(() => {
+            const asked = [];
+            const pending = ctxOf('sphereGrowth', null);
+            pending._ensureContentPackChoices = () => asked.push(1);
+            expect(controls(contentRow(pending._renderParams())[0])).toEqual([]);
+            expect(asked).toHaveLength(1);
+            const none = contentRow(ctxOf('sphereGrowth', [])._renderParams())[0];
+            expect(controls(none)).toEqual([]);
+            expect(none.textContent).toMatch(/none available/);
         });
     });
 });

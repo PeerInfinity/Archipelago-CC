@@ -13,9 +13,14 @@ import {
   syncStateFromSnapshot,
   ensureStateLoaded,
   dispatchLocationCheck,
+  isLogicUnreachable,
+  refusalNamesStep,
 } from '../proofShared/proofUIHelpers.js';
 import { renderMetamathExpression } from '../proofShared/metamathRender.js';
 import proofGraphState from './proofGraphStateSingleton.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice,
+} from '../commonUI/rulesPendingNotice.js';
 
 // Module-level references set by index.js
 let _moduleEventBus = null;
@@ -144,6 +149,28 @@ export class ProofGraphUI {
     subscribe('stateManager:snapshotUpdated', this._handleSnapshotUpdated);
     subscribe('stateManager:inventoryChanged', this._handleInventoryChanged);
     subscribe('proofQueue:hypAssigned', this._handleHypAssigned);
+    subscribe('client:locationCheckRefused', this._handleCheckRefused);
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+    subscribe('client:slotRulesPending', this._applyRulesPending);
+    subscribe('client:slotRulesPendingCleared', this._applyRulesPending);
+    this._applyRulesPending();
+  }
+
+  /**
+   * While this slot's rules are pending (sdc-waiting-screen-3) the proof graph is the LOADED world's, and its Check
+   * button / node clicks act on it: header, toolbar and status hidden, the graph covered (its box kept, so Cytoscape
+   * keeps its size), under the notice. Cleared: exactly those come back.
+   */
+  _applyRulesPending() {
+    if (!this.rootElement) return;
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, {
+        hide: [this._headerEl, this._toolbarEl, this._statusEl],
+        cover: [this._graphContainer],
+      });
+    } else {
+      clearRulesPendingNotice(this.rootElement);
+    }
   }
 
   destroy() {
@@ -1218,6 +1245,16 @@ export class ProofGraphUI {
     this._syncAndLayout();
   }
 
+  /** The client refused our in-flight check (out of logic, connected): no snapshot follows, so clear the guard here. */
+  _handleCheckRefused(refusal) {
+    if (this._checkingStep === null) return;
+    if (!refusalNamesStep(proofGraphState.steps.get(this._checkingStep), refusal)) return;
+    log('info', `Check of "${refusal.locationName}" refused (${refusal.reason}); clearing the in-flight step`);
+    this._checkingStep = null;
+    this._updateNodeClasses();
+    this._updateStatus();
+  }
+
   /**
    * Sync visible nodes, auto-connect edges, and run a single layout pass.
    * Prevents double animation when both add nodes and draw edges.
@@ -1290,9 +1327,9 @@ export class ProofGraphUI {
       return;
     }
 
-    // Find first checkable step
-    for (const [index] of proofGraphState.steps) {
-      if (proofGraphState.isStepCheckable(index)) {
+    // Find first checkable step that logic does not call unreachable (that one would be refused)
+    for (const [index, step] of proofGraphState.steps) {
+      if (proofGraphState.isStepCheckable(index) && !isLogicUnreachable(step.locationName)) {
         this._checkStep(index);
         return;
       }

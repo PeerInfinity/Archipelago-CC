@@ -9,20 +9,28 @@ import {
     projectRegionToMaze, projectLevelWorld, levelHasInteraction, MAZE_TILE_FLOOR, SHARED_WORLD_ALPHABET,
 } from './regionAtlasMazeProjection.js';
 import { seedlingMazeProjectionDeps, seedlingLevelEntities } from '../flashPanel/seedlingAtlasAnalysis.js';
+import { weaponFootprint } from '../flashPanel/seedlingWeaponFootprints.js';
 import {
-    buildPlaythroughMaze, OUT_FILE, LEVELS, restrictAtlas,
+    buildPlaythroughMaze, OUT_FILE, LEVELS, restrictAtlas, completionItemFor,
 } from '../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import {
     PLAYTHROUGH_MAP, playthroughGridFor, playthroughAnalyzerOptions,
 } from '../../../scripts/procgen/make-seedling-playthrough-rules.mjs';
+import { playthroughRockFireSides, playthroughLavaTrapPullMap } from '../../../scripts/procgen/make-seedling-playthrough-rules.mjs';
 import { compileRegionAtlas } from './regionAtlasCompiler.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { nativeReachUnder } from '../mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { regionItems } from '../mazeRoom/tileSpike/deriveTileLogic.js';
 
+// ⛓ WEAPON FOOTPRINTS (session tile-primitives-weapon-footprints): each strike carries its action's derived footprint.
+const SWORD_STRIKE = { action: 'sword', item: 'Progressive Sword', footprint: weaponFootprint('sword') };
+const SPEAR_STRIKE = { action: 'spear', item: 'Ghost Spear', footprint: weaponFootprint('spear') };
 const J = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const ATLAS = J('../flashPanel/atlases/seedling-playthrough.json');
 const MAP = J('../flashPanel/atlases/seedling-map.json');
+// ⛓ tile-fire-breaks-rocks: a level-world compile takes the rocks' flame stances from the rules producer (one map).
+const ROCK_FIRE = playthroughRockFireSides();
+const LAVA_PULLS = playthroughLavaTrapPullMap();
 const CONFIG = J('../flashPanel/games/seedling.json');
 const PARTITION = J('../flashPanel/atlases/seedling-subregion-partition.json').atlases[ATLAS.atlas_id];
 const L15 = ATLAS.regions.find((r) => r.region_id === 'level_15');
@@ -41,8 +49,8 @@ describe('Seedling level-world entity rows — from the semantics tables', () =>
         const rows = seedlingLevelEntities(LEVEL15, deps.resolveCondition);
         expect(rows.map(({ label, ...r }) => r)).toEqual([
             { kind: 'block', tiles: [[4, 4]] },
-            { kind: 'rock', tiles: [[6, 5]], strike: [{ action: 'sword', item: 'Progressive Sword' }, { action: 'spear', item: 'Ghost Spear' }] },
-            { kind: 'rock', tiles: [[6, 1]], strike: [{ action: 'sword', item: 'Progressive Sword' }, { action: 'spear', item: 'Ghost Spear' }] },
+            { kind: 'rock', tiles: [[6, 5]], strike: [SWORD_STRIKE, SPEAR_STRIKE] },
+            { kind: 'rock', tiles: [[6, 1]], strike: [SWORD_STRIKE, SPEAR_STRIKE] },
             { kind: 'button', tiles: [[7, 2]], group: '0' },
             { kind: 'lock', tiles: [[8, 3]], group: '0' },
         ]);
@@ -59,7 +67,7 @@ describe('Seedling level-world entity rows — from the semantics tables', () =>
 });
 
 describe('projectLevelWorld — L15', () => {
-    const deps = seedlingMazeProjectionDeps({ mapDoc: MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION } });
+    const deps = seedlingMazeProjectionDeps({ mapDoc: MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION }, rockFire: ROCK_FIRE, lavaPulls: LAVA_PULLS });
     const grid = deps.gridFor(L15);
     const out = projectRegionToMaze(L15, grid, ctxFor(deps));
     const payload = out.sidecars.level_15__r1c5.playable_payload;
@@ -89,24 +97,46 @@ describe('projectLevelWorld — L15', () => {
 
     it('the rocks are strike obstacles and the lock is held by the button\'s token', () => {
         const idAt = (x, y) => payload.obstacles.find((p) => p.x === x && p.y === y)?.id;
-        expect(payload.obstacleLib[idAt(6, 5)]).toMatchObject({ clear_set: [], struck_by: ['sword', 'spear'] });
-        expect(idAt(6, 1)).toBe(idAt(6, 5));
+        // ⛓ tile-fire-breaks-rocks: each rock also breaks to Fire, from its OWN flame stances only (`struck_from.fire`; the
+        // swing still strikes through the cell), so each is its own entry at its own cell.
+        for (const [x, y] of [[6, 5], [6, 1]]) {
+            const rock = payload.obstacleLib[idAt(x, y)];
+            expect(rock).toMatchObject({ id: `rock_${x}_${y}`, clear_set: [], struck_by: ['sword', 'spear', 'fire'], at: `${x},${y}` });
+            expect(Object.keys(rock.struck_from)).toEqual(['fire']);
+            expect(rock.struck_from.fire.length > 0).toBe(true);
+        }
+        expect(idAt(6, 1)).not.toBe(idAt(6, 5));
         expect(payload.obstacleLib[idAt(8, 3)].clear_set).toEqual([['sw_0']]);
         expect(payload.buttonLib).toEqual({ button_0: { kind: 'button', holds: 'sw_0' } });
-        expect(payload.action_lib.sword).toEqual({ item: 'Progressive Sword', primitive: 'strike', condition: 'strikes', key: 'z' });
+        expect(payload.action_lib.sword).toEqual({
+            item: 'Progressive Sword', primitive: 'strike', condition: 'strikes', key: 'z', footprint: weaponFootprint('sword'),
+        });
         expect(payload.action_lib.spear.key).toBe('x');
     });
 
     it('ownership = the partition on every floor cell, "no news" elsewhere', () => {
         const part = PARTITION.regions.level_15;
+        // ⛓ rules-ap-chest-solid: a LOCATION on a cell the partition leaves unowned (the AP chest's one-sided crossing at
+        // (9,6)) is owned by the sub-region its location is bound to (`projectLevelWorld`'s `boundAt`), as a rope's cells are.
+        const boundLetter = (x, y) => {
+            const item = payload.items.find((i) => i.x === x && i.y === y);
+            const loc = item && L15.locations.find((l) => l.name === item.locationName);
+            const i = loc ? payload.shared_world.regions.indexOf(`level_15__${loc.sub_region}`) : -1;
+            return i === -1 ? '.' : SHARED_WORLD_ALPHABET[i];
+        };
+        const bound = [];
         for (let y = 0; y < payload.height; y += 1) {
             for (let x = 0; x < payload.width; x += 1) {
-                const want = at(x, y) === MAZE_TILE_FLOOR ? part.rows[y][x] : '.';
+                const floor = at(x, y) === MAZE_TILE_FLOOR;
+                const want = !floor ? '.' : part.rows[y][x] !== '.' ? part.rows[y][x] : boundLetter(x, y);
+                if (floor && part.rows[y][x] === '.' && want !== '.') bound.push(`${x},${y}`);
                 expect(payload.shared_world.rows[y][x], `(${x},${y})`).toBe(want);
             }
         }
+        expect(bound).toEqual(['9,6']);
+        // ⛓ tile-door-sink: r1c9's entrance moved off its sunk door (9,1) onto the game landing below it (9,2)
         expect(payload.shared_world.entrances).toEqual({
-            level_15__r1c5: { x: 3, y: 4 }, level_15__r1c9: { x: 9, y: 1 }, level_15__r6c8: { x: 8, y: 6 },
+            level_15__r1c5: { x: 3, y: 4 }, level_15__r1c9: { x: 9, y: 2 }, level_15__r6c8: { x: 8, y: 6 },
         });
     });
 
@@ -135,31 +165,60 @@ describe('the atlas\'s own grid — every playthrough region, compiled alone', (
         resolveCondition: playthroughAnalyzerOptions.resolveCondition,
     };
     const deps = seedlingMazeProjectionDeps({
-        mapDoc: PLAYTHROUGH_MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION }, analysis: ownGrid,
+        mapDoc: PLAYTHROUGH_MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION }, rockFire: ROCK_FIRE, lavaPulls: LAVA_PULLS, analysis: ownGrid,
     });
     const compileAlone = (id) => compileRegionAtlas(restrictAtlas(ATLAS, [id]), {
         mapDoc: MAP, embedSphereLog: true, sidecarFlavor: 'maze', mazeProjection: deps,
     });
 
-    it('every region projects but the ghost rocks, which refuse by name (an And has no single strike item)', () => {
+    // ⛓ The ghost rocks (L3, L101) once refused by name — a strike was one item. Since session
+    // tile-primitives-sphere-order-1 (⚖ 2026-10-25 "action_lib `rule`") they bind the fusion's And.
+    it('every region projects — the ghost rocks bind a rule strike (And of the fusion\'s items)', () => {
         const refused = {};
+        const ghost = {};
         for (const r of ATLAS.regions) {
-            try { compileAlone(r.region_id); } catch (e) { refused[r.region_id] = e.message; }
+            try {
+                const sc = compileAlone(r.region_id).rules.preset_sidecars['1'];
+                for (const s of Object.values(sc)) {
+                    const lib = s.playable_payload?.action_lib;
+                    if (lib?.ghostsword) ghost[r.region_id] = lib.ghostsword.rule.children.map((c) => c.args.item_name);
+                }
+            } catch (e) { refused[r.region_id] = e.message; }
         }
-        expect(Object.keys(refused)).toEqual(['level_3', 'level_101']);
-        for (const m of Object.values(refused)) expect(m).toMatch(/hasGhostSword.*not one Has — a strike needs exactly one item/);
+        expect(refused).toEqual({});
+        // ⛓ RULES l63-pole-crossings: and every pole a Ghost Sword swing reaches (`POLE_GHOST_ARM`) binds the same And.
+        const FUSION = ['Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword'];
+        expect(ghost).toEqual(Object.fromEntries(Object.keys(ghost).map((k) => [k, FUSION])));
+        expect(Object.keys(ghost).sort()).toEqual(['level_101', 'level_3', 'level_62', 'level_63', 'level_65']);
     }, 120_000);
 
-    it('an ALL-WATER level (L50: no dry cell) is one level world, every cell of it Swim', () => {
-        const { rules } = compileAlone('level_50');
-        const sc = rules.preset_sidecars['1'].level_50;
-        expect(sc.shared_world).toBe('level_50');
+    // ⛓ RULES l55-waterfall: L50 and L52 are FLOORED by their entry gate now (Swim, charged at every door), so the
+    // all-water level this row reads is L57 — its bindings stand on mixed gates (the tentacle beast), so no floor.
+    it('an ALL-WATER level the entry gate does not floor (L57) is one level world, its water Swim', () => {
+        const { rules } = compileAlone('level_57');
+        const sc = rules.preset_sidecars['1'].level_57;
+        expect(sc.shared_world).toBe('level_57');
         const p = sc.playable_payload;
-        expect(p.shared_world.regions).toEqual(['level_50']);
+        expect(p.shared_world.regions).toEqual(['level_57']);
         const floor = p.tiles.filter((t) => t === MAZE_TILE_FLOOR).length;
         expect(floor).toBeGreaterThan(0);
         const rules_ = new Set(p.obstacles.map((o) => JSON.stringify(p.obstacleLib[o.id].clear_rule ?? p.obstacleLib[o.id].clear_set)));
         expect([...rules_].some((r) => r.includes('Progressive Swim'))).toBe(true);
+    });
+
+    it('an all-water level FLOORED by its entry gate projects as plain regions: L50 one, L52 its three pools', () => {
+        const fifty = compileAlone('level_50').rules.preset_sidecars['1'].level_50;
+        expect(fifty.shared_world).toBeUndefined();
+        expect(fifty.playable_payload.obstacles).toEqual([]);
+        const pools = compileAlone('level_52').rules.preset_sidecars['1'];
+        expect(Object.keys(pools).sort()).toEqual(['level_52__r0c7', 'level_52__r2c2', 'level_52__r5c10']);
+        // The top pool climbs nothing; the middle and bottom pools climb a waterfall: the Feather.
+        const climbs = (id) => [...new Set(pools[id].playable_payload.obstacles
+            .map((o) => JSON.stringify(pools[id].playable_payload.obstacleLib[o.id].clear_rule)))];
+        expect(climbs('level_52__r0c7')).toEqual([]);
+        for (const id of ['level_52__r2c2', 'level_52__r5c10']) {
+            expect(climbs(id)).toEqual([JSON.stringify({ rule: 'Has', args: { item_name: 'Progressive Swim', count: 2 } })]);
+        }
     });
 
     it('a level world emits no ARRIVAL-ONLY exit: a landing spot is not a trigger (it would end a walk)', () => {
@@ -212,11 +271,13 @@ describe('the atlas\'s own grid — every playthrough region, compiled alone', (
         for (const e of pits) expect(p.shared_world.rows[e.y][e.x], `pit ${e.atlas_exit_id}`).toBe(r1c9);
     });
 
-    it('CONTROL: the raw transcription is refused where the overlay moves a tile (L12\'s chest), by the partition check', () => {
-        const raw = seedlingMazeProjectionDeps({ mapDoc: MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION } });
+    it('CONTROL: the raw transcription is refused for L12 (the overlay moves its chest, the Pixelmask its buildings)', () => {
+        const raw = seedlingMazeProjectionDeps({ mapDoc: MAP, gameConfig: CONFIG, levelWorlds: { partition: PARTITION }, rockFire: ROCK_FIRE, lavaPulls: LAVA_PULLS });
         const l12 = ATLAS.regions.find((r) => r.region_id === 'level_12');
+        // ⛓ tile-primitives-pixelmask-l86: refused one check EARLIER than the partition's tile count (r42c29 226 vs 227):
+        //   without the building footprints the raw grid's sub-regions are not the atlas's at all.
         expect(() => projectRegionToMaze(l12, raw.gridFor(l12), ctxFor(raw)))
-            .toThrow(/"r42c29" computes 226 tile\(s\) but the persisted partition holds 227/);
+            .toThrow(/declares sub_regions \[r0c19, r0c37, r13c6, r40c4, r42c28, r43c21\] but its tile map computes/);
         expect(() => projectRegionToMaze(l12, deps.gridFor(l12), ctxFor(deps))).not.toThrow();
     });
 });
@@ -279,4 +340,22 @@ describe('the committed seedling_playthrough_maze preset', () => {
         expect(LEVELS).toContain('level_15');
         expect(readFileSync(OUT_FILE, 'utf8')).toBe(buildPlaythroughMaze().text);
     }, 60_000);
+
+    // ⛓ THE GOAL (session tile-primitives-completion, ⚖ the user 2026-11-02: "Derived Seed goal"): the maze preset's goal is
+    // the RULES preset's own, derived off the atlas row that places it, never typed here.
+    it('has the rules preset\'s goal (item_check The Seed), and its sphere log ends on collecting it', () => {
+        const maze = JSON.parse(readFileSync(OUT_FILE, 'utf8'));
+        const rules = JSON.parse(readFileSync(OUT_FILE.replace('seedling_playthrough_maze', 'seedling_playthrough'), 'utf8'));
+        const goal = rules.game_info['1'].completion_condition;
+        expect(goal.type).toBe('item_check');
+        expect(maze.game_info['1'].completion_condition).toEqual(goal);
+        const last = maze.sphere_log.at(-1).player_data['1'].new_inventory_details.base_items;
+        expect(Object.keys(last)).toContain(goal.item);
+    });
+
+    it('a restriction that leaves the ending out keeps the constant goal (no unplaceable goal item)', () => {
+        expect(completionItemFor(restrictAtlas(ATLAS, LEVELS, { start: 'level_14' }))).toBe('The Seed');
+        const partial = restrictAtlas(ATLAS, ['level_15', 'level_16', 'level_17'], { start: 'level_15' });
+        expect(completionItemFor(partial)).toBeUndefined();
+    });
 });

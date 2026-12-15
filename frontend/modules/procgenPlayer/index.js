@@ -29,7 +29,7 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
+import { arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 
@@ -273,22 +273,10 @@ function handleRegionMove(data) {
         // exitName when the source exit doesn't carry the link (e.g.
         // pre-bidirectional sidecars or initial-load synthesized
         // events).
-        let arrivedExitId = data?.exitName ?? null;
-        const sourceEntry = data?.sourceRegion ? warehouse.get(data.sourceRegion) : null;
-        const sourceWorld = sourceEntry?.world;
-        if (sourceWorld?.exits && data?.exitName && sourceWorld.exits.has(data.exitName)) {
-            const srcExit = sourceWorld.exits.get(data.exitName);
-            if (srcExit?.targetExitId) arrivedExitId = srcExit.targetExitId;
-        }
-        // ⛓ `source_region` rides along (additive — every consumer reads
-        // `exit_id` as before): a world whose exits carry no `targetExitId`
-        // (the shuffled spiral never links reverse exits) leaves `exit_id` as
-        // the SOURCE region's own exit name, which names nothing in the target.
-        // The source region is then the only fact that says which of the
-        // target's exits the player came through — the one leading back.
-        const arrivedFrom = arrivedExitId
-            ? { exit_id: arrivedExitId, ...(data?.sourceRegion ? { source_region: data.sourceRegion } : {}) }
-            : null;
+        // ⛓ tile-arrival-fix: `arrivedFromFor` (procgenPlayerEngine.js) builds it — the same `exit_id` / `source_region` as
+        // before, plus `source_exit`, `source_regions` (a shared source world) and `arrival_tile`, the source exit's
+        // `arrivalTile` (where the GAME lands this crossing), which `resolveMazeArrival` puts first.
+        const arrivedFrom = arrivedFromFor(warehouse, data);
         // ⛓ `startHop`: this move is the declared start → the resolved start
         // (the load's hop, a Restart's re-take, or the Menu panel's own exit
         // button with skip off) — the arrival a NEW GAME makes, which a

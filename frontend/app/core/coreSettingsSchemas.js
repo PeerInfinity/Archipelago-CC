@@ -64,6 +64,12 @@ export const CORE_SETTINGS_SCHEMAS = {
         label: 'Restore Last World',
         description: 'Save the most recently loaded world and automatically restore it after a page reload (off by default)',
       },
+      showWelcome: {
+        type: 'boolean',
+        default: true,
+        label: 'Show Welcome Card',
+        description: "Show the welcome card (six ways to start) when the app opens with a plain address. Never shown for test modes, tutorial links or addresses that name a game. The card's \"Don't show this again\" turns this off; Quick Launch's Welcome button shows the card at any time.",
+      },
     },
   },
   colorblindMode: {

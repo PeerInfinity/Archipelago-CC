@@ -40,10 +40,10 @@ name: Seedling divergence sweep (manual)
 run-name: >-
   Divergence sweep ${{ inputs.mode }}/${{ inputs.producer }}/${{ inputs.page }}
   legs=${{ inputs.page_legs }} stage=${{ inputs.stage_events }} capture=${{ inputs.capture_requests }}
-  ids=${{ inputs.ids }} keys=${{ inputs.keys }} flags=${{ inputs.stage_flags }}
+  ids=${{ inputs.ids }} keys=${{ inputs.keys }} flags=${{ inputs.stage_flags }} carry=${{ inputs.carry_route_flags }} edge=${{ inputs.stage_edge_events }}
   contact=${{ inputs.contact_fidelity }} axe=${{ inputs.axe_dodge }} window=${{ inputs.upgrade_window_work }}
-  dashonly=${{ inputs.dash_only_window }} dash=${{ inputs.dash_shape }} budget=${{ inputs.leg_budget_ms }}
-  census=${{ inputs.seam_census }} mem=${{ inputs.memory_probe_ms }} fault=${{ inputs.test_fault }}
+  dashonly=${{ inputs.dash_only_window }} dash=${{ inputs.dash_shape }} env=${{ inputs.solver_env }} budget=${{ inputs.leg_budget_ms }}
+  census=${{ inputs.seam_census }} mem=${{ inputs.memory_probe_ms }} trace=${{ inputs.arrival_trace_ms }} fault=${{ inputs.test_fault }}
 on:
   workflow_dispatch:
     inputs:
@@ -54,7 +54,7 @@ on:
       page:
         description: The wasm build to drive (a directory under frontend/modules/flashPanel/wasm).
         type: string
-        default: seedling_bot_ap_p4g
+        default: seedling_bot_ap_p4h
       mode:
         description: inv (the AP route's inventory, granted through the AP path) or bare (no grants).
         type: string
@@ -93,6 +93,23 @@ on:
           by name. Pair it with `keys` to run only the staged leg(s).
         type: string
         default: ''
+      carry_route_flags:
+        description: >-
+          MEASUREMENT ONLY, false for every real sweep and baseline (false = today's leg list, byte-identical).
+          true = the leg list is built with --carry-route-flags (hammer DOOR-CARRY): every leg ALSO stages the
+          game_state flags the AP route cleared before it (its level's persistence, in the route's collection
+          order, never its own goal) through the event staging's channel; those rows carry `carriedFlags`.
+        type: boolean
+        default: false
+      stage_edge_events:
+        description: >-
+          false = today's leg list, byte-identical. true = the leg list is built with --stage-edge-events: each leg
+          ALSO stages the game_state events its arrival path's edge rules cannot be crossed without at the leg's
+          sphere (an Or whose event-free arm is held adds nothing). ⚖ Robert 2026-11-14 (hammer replan): the hammer's
+          full sweeps run this arm instead of carry_route_flags (hammer CARRY-DROP: with it no seed-1 leg needs
+          the route carry, and full carry costs a hit on L40 Chest from L43).
+        type: boolean
+        default: false
       contact_fidelity:
         description: >-
           Empty = the model's contact switches at their defaults (today's run). Otherwise the ON keys of
@@ -133,6 +150,15 @@ on:
           every row and on the plan; the merge refuses a mixed merge by name.
         type: string
         default: ''
+      solver_env:
+        description: >-
+          MEASUREMENT ONLY, empty for every real sweep. The solver's OFF switches by their env names, set in the page's
+          solve worker for this run: 'NAME=VALUE;…' (e.g. SEEDLING_CHOOSER_PAIR=1;SEEDLING_CHOOSER_PAIR_SIZE=3; the
+          names are solverEnvChannel.SOLVER_ENV_NAMES, an unknown one fails the plan by name). Rides the page URL as
+          ?seedlingSolverEnv= (never a setting), read back as a SOLVER_ENV line, stamped solverEnv on each plan the
+          worker solved, on every row and on the plan; the merge refuses a mixed merge by name.
+        type: string
+        default: ''
       leg_budget_ms:
         description: >-
           Empty = the harness's 90000 ms per leg (today's run). Otherwise the leg budget in ms (S5-1: a LONG search
@@ -155,6 +181,13 @@ on:
           — each leg samples the game's o1heap arena, its clock and the engine's phase, the bridge calls and the
           parent's JS heap (MEMPROBE lines in shard.log); rows gain `memory` + `memoryProbeMs`, and each shard writes
           memory-<i>.jsonl (the whole curves) into its artifact.
+        type: string
+        default: ''
+      arrival_trace_ms:
+        description: >-
+          Empty = off (today's run). Otherwise a sample interval in ms (>= 10): MEASUREMENT ONLY (slice
+          seedling-js-l82-arrival-race) — each row gains `arrivalTrace`: the game frame's queue drains, tape calls,
+          jump marks and checkpoint/live-player samples from the leg's host jump to its serve's end.
         type: string
         default: ''
       seam_census:
@@ -184,6 +217,9 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       timeout: ${{ steps.plan.outputs.timeout }}
       legs: ${{ steps.plan.outputs.legs }}
+      # ⛓ THE SHARD COUNT the partition was made with: the input, or on a KEYED run min(input, legs). The shard and
+      # merge jobs read THIS, never `inputs.shards` — each shard re-partitions with `--shard=i/n`, so n must match.
+      shards: ${{ steps.plan.outputs.shards }}
       census: ${{ steps.plan.outputs.census }}
     steps:
       # ⛓ NOT the wasm: the leg list reads the committed rules and the map document. ⛔ But it DOES import
@@ -212,10 +248,13 @@ jobs:
           KEYS: ${{ inputs.keys }}
           PAGE_LEGS: ${{ inputs.page_legs }}
           STAGE_FLAGS: ${{ inputs.stage_flags }}
+          CARRY: ${{ inputs.carry_route_flags && 'on' || '' }}
+          EDGE: ${{ inputs.stage_edge_events && 'on' || '' }}
           LEG_BUDGET: ${{ inputs.leg_budget_ms }}
           UPGRADE_WINDOW: ${{ inputs.upgrade_window_work }}
           DASH_ONLY: ${{ inputs.dash_only_window }}
           DASH_SHAPE: ${{ inputs.dash_shape }}
+          SOLVER_ENV: ${{ inputs.solver_env }}
           CENSUS: ${{ inputs.seam_census }}
           CAPTURE: ${{ inputs.capture_requests && 'on' || '' }}
         run: |
@@ -223,19 +262,28 @@ jobs:
           if [ -n "$CENSUS" ] && [ -z "$CAPTURE" ]; then echo "::error::seam_census needs capture_requests on"; exit 1; fi
           mkdir -p test-results/divergence-sweep
           L=test-results/divergence-sweep/legs.jsonl
-          node scripts/procgen/seedling-divergence-legs.mjs --out="$L" --presets=seedling_playthrough --blocks | tee plan.txt
+          node scripts/procgen/seedling-divergence-legs.mjs --out="$L" --presets=seedling_playthrough --blocks ${CARRY:+--carry-route-flags} ${EDGE:+--stage-edge-events} | tee plan.txt
           P=scripts/procgen/probe-seedling-divergence-sweep.mjs
           if [ -n "$IDS$KEYS" ]; then
             # ⛓ an id / key list is partitioned too (the subset, by the same price); `pickLegs` throws on an unknown key
             node --input-type=module -e "import fs from 'node:fs';import {pickLegs} from './scripts/procgen/seedling-divergence-legs.mjs';const legs=fs.readFileSync('$L','utf8').split('\n').filter(Boolean).map((l)=>JSON.parse(l));const pick=pickLegs(legs,{ids:(process.env.IDS||'').split(',').filter(Boolean).map(Number),keys:(process.env.KEYS||'').split('|').filter(Boolean)});console.log('SELECTED: '+pick.length+' leg(s)');fs.writeFileSync('$L.sub',pick.map((l)=>JSON.stringify(l)).join('\n')+'\n')"
             mv "$L.sub" "$L"
+            # ⛓ KEYED RUNS: min(shards, legs) (⚖ Robert 2026-11-11, "the js planner's keyed-shard fix") — a 3-leg
+            # keyed sweep runs 3 shard jobs, not 10 with 7 empty. An unkeyed sweep keeps the input as it is.
+            # No max-parallel and no concurrency group (⚖ 11-08: ≤ 10 shards, never waiting for runners).
+            N=$(grep -c . "$L" || true)
+            if [ "$N" -ge 1 ] && [ "$N" -lt "$SHARDS" ]; then
+              echo "SHARDS: ${SHARDS} requested, ${N} keyed leg(s) -> ${N} shard(s)" | tee -a plan.txt
+              SHARDS=$N
+            fi
           fi
+          echo "shards=$SHARDS" >> "$GITHUB_OUTPUT"
           node "$P" --legs="$L" --shard-plan="$SHARDS" --page-legs="$PAGE_LEGS" --stage-flags="$STAGE_FLAGS" ${LEG_BUDGET:+--leg-budget-ms="$LEG_BUDGET"} \
             ${UPGRADE_WINDOW:+--upgrade-window-work="$UPGRADE_WINDOW"} ${DASH_ONLY:+--dash-only-window="$DASH_ONLY"} \
-            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} | tee -a plan.txt
+            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} ${SOLVER_ENV:+--solver-env="$SOLVER_ENV"} | tee -a plan.txt
           node "$P" --legs="$L" --shard-plan="$SHARDS" --page-legs="$PAGE_LEGS" --stage-flags="$STAGE_FLAGS" ${LEG_BUDGET:+--leg-budget-ms="$LEG_BUDGET"} \
             ${UPGRADE_WINDOW:+--upgrade-window-work="$UPGRADE_WINDOW"} ${DASH_ONLY:+--dash-only-window="$DASH_ONLY"} \
-            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} --json > plan.json
+            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} ${SOLVER_ENV:+--solver-env="$SOLVER_ENV"} --json > plan.json
           # ⛓ the partition travels with the leg list: the merge compares each shard's ids against its rows
           cp plan.json test-results/divergence-sweep/plan.json
           echo "matrix=$(node -p "JSON.stringify(require('./plan.json').matrix)")" >> "$GITHUB_OUTPUT"
@@ -263,10 +311,9 @@ jobs:
           retention-days: 90
 
   shard:
-    name: Divergence sweep — shard ${{ matrix.shard }}/${{ inputs.shards }}
+    name: Divergence sweep — shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards }}
     needs: plan
-    # Pinned, not ubuntu-latest: Playwright refuses chromium on ubuntu-26.04 (2026-10-22). Un-pin once Playwright supports 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
     strategy:
       # ⛓ every shard reports; one red shard must not cancel the others' evidence.
@@ -311,10 +358,10 @@ jobs:
           name: divergence-legs
           path: test-results/divergence-sweep
 
-      - name: 'Run shard ${{ matrix.shard }}/${{ inputs.shards }} (${{ inputs.mode }}, ${{ inputs.producer }}, ${{ inputs.page }})'
+      - name: 'Run shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards }} (${{ inputs.mode }}, ${{ inputs.producer }}, ${{ inputs.page }})'
         id: sweep
         env:
-          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
+          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards }}
           I: ${{ matrix.shard }}
           MODE: ${{ inputs.mode }}
           PRODUCER: ${{ inputs.producer }}
@@ -327,9 +374,11 @@ jobs:
           UPGRADE_WINDOW: ${{ inputs.upgrade_window_work }}
           DASH_ONLY: ${{ inputs.dash_only_window }}
           DASH_SHAPE: ${{ inputs.dash_shape }}
+          SOLVER_ENV: ${{ inputs.solver_env }}
           LEG_BUDGET: ${{ inputs.leg_budget_ms }}
           CAPTURE: ${{ inputs.capture_requests && 'on' || '' }}
           MEM: ${{ inputs.memory_probe_ms }}
+          ARRIVAL_TRACE: ${{ inputs.arrival_trace_ms }}
           TEST_FAULT: ${{ inputs.test_fault }}
         run: |
           set -o pipefail
@@ -356,7 +405,8 @@ jobs:
             --producer="$PRODUCER" --page="$PAGE" --page-legs="$PAGE_LEGS" --out=$D/rows-$I.jsonl $DUMP $STAGE ${CONTACT:+--contact-fidelity="$CONTACT"} \
             --stage-flags="$STAGE_FLAGS" ${AXE_DODGE:+--axe-dodge="$AXE_DODGE"} ${LEG_BUDGET:+--leg-budget-ms="$LEG_BUDGET"} \
             ${UPGRADE_WINDOW:+--upgrade-window-work="$UPGRADE_WINDOW"} ${DASH_ONLY:+--dash-only-window="$DASH_ONLY"} \
-            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} ${CAPTURE:+--capture-requests=$D/requests-$I.jsonl} ${MEM:+--memory-probe-ms="$MEM" --memory-out=$D/memory-$I.jsonl} 2>&1 | tee "$L"
+            ${DASH_SHAPE:+--dash-shape="$DASH_SHAPE"} ${SOLVER_ENV:+--solver-env="$SOLVER_ENV"} ${CAPTURE:+--capture-requests=$D/requests-$I.jsonl} ${MEM:+--memory-probe-ms="$MEM" --memory-out=$D/memory-$I.jsonl} \
+            ${ARRIVAL_TRACE:+--arrival-trace-ms="$ARRIVAL_TRACE"} 2>&1 | tee "$L"
           RC=$?
           set -e
           echo "MEASURED: shard $SHARD rc=$RC wall $(( $(date +%s) - S ))s load $(cut -d' ' -f1-3 /proc/loadavg) nproc $(nproc) at ${GITHUB_SHA}"
@@ -371,7 +421,7 @@ jobs:
       - name: Summary
         if: always()
         env:
-          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
+          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards }}
           I: ${{ matrix.shard }}
         run: |
           D=test-results/divergence-sweep
@@ -395,7 +445,7 @@ jobs:
           retention-days: 90
 
   merge:
-    name: Divergence sweep — merge (${{ inputs.shards }} shards)
+    name: Divergence sweep — merge (${{ needs.plan.outputs.shards }} shards)
     needs: [plan, shard]
     # ⛓ ALWAYS, so a failed or missing shard is NAMED here.
     if: always() && needs.plan.result == 'success'
@@ -427,7 +477,7 @@ jobs:
         env:
           LEGS: ${{ needs.plan.outputs.legs }}
           MATRIX: ${{ needs.plan.outputs.matrix }}
-          SHARDS: ${{ inputs.shards }}
+          SHARDS: ${{ needs.plan.outputs.shards }}
         run: |
           mkdir -p merged
           : > merged/rows.jsonl

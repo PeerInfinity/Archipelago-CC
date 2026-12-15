@@ -52,6 +52,7 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { gridOriginOf } from './cellExtent.js';
 
 /** Pixels per substrate tile in the composite view. */
 export const TILE_PX = 14;
@@ -182,15 +183,55 @@ export function canvasPointOf(canvas, evt) {
  * The grid cell a canvas-backing pixel falls in, or null when it falls outside
  * the grid. `wx`/`wy` are the pixel WITHIN the cell, which is what an exit-square
  * hit-test needs next.
+ *
+ * ⛓ Unbounded grid S1: the canvas's column 0 is the grid's `minX`
+ * (`gridOriginOf`; 0 for an engine `Grid`), so the cell returned is SIGNED —
+ * the document's own coordinates, never a canvas index.
  */
 export function cellAtPoint(grid, regionSize, point, tilePx = TILE_PX) {
     if (!point) return null;
     const cellW = regionSize.width * tilePx;
     const cellH = regionSize.height * tilePx;
-    const gx = Math.floor(point.cx / cellW);
-    const gy = Math.floor(point.cy / cellH);
-    if (gx < 0 || gy < 0 || gx >= grid.width || gy >= grid.height) return null;
-    return { gx, gy, wx: point.cx - gx * cellW, wy: point.cy - gy * cellH };
+    const col = Math.floor(point.cx / cellW);
+    const row = Math.floor(point.cy / cellH);
+    if (col < 0 || row < 0 || col >= grid.width || row >= grid.height) return null;
+    const { minX, minY } = gridOriginOf(grid);
+    return { gx: col + minX, gy: row + minY, wx: point.cx - col * cellW, wy: point.cy - row * cellH };
+}
+
+/**
+ * ⛓ Unbounded grid S1 — **THE CANVAS PIXEL OF A CELL'S TOP-LEFT CORNER**: cell
+ * (gx, gy) sits at `((gx − minX)·cellW, (gy − minY)·cellH)`. The one spelling for
+ * the draw loop, the connection lines, the selection and a host's click maths.
+ */
+export function cellOriginPx(grid, regionSize, cell, tilePx = TILE_PX) {
+    const { minX, minY } = gridOriginOf(grid);
+    return {
+        x: (cell.gx - minX) * regionSize.width * tilePx,
+        y: (cell.gy - minY) * regionSize.height * tilePx,
+    };
+}
+
+/**
+ * ⛓ region-map step 1 (D4) — **THE "Substrate art" SWITCH**, one spelling for
+ * both maps (the APWorld Editor's Map tab and the Procgen Pipeline's map). A
+ * labelled checkbox; `onChange(checked)` is the host's repaint with
+ * `substrateArt: checked`. The DOM is made at CALL time from `doc`, so this
+ * module stays node-importable.
+ */
+export function substrateArtToggle(checked, className, onChange, doc = globalThis.document) {
+    const label = doc.createElement('label');
+    label.className = className;
+    label.title = 'Draw each region in its substrate\'s own art where it declares some '
+        + '(compositeMap.artwork — Seedling today); off draws those regions as the generic box';
+    Object.assign(label.style, { color: '#9ab', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' });
+    const box = doc.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !!checked;
+    box.addEventListener('change', () => onChange(box.checked));
+    label.appendChild(box);
+    label.appendChild(doc.createTextNode('Substrate art'));
+    return label;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -295,8 +336,21 @@ export function compositeMapPainterFor(region, registry = substrateRegistry) {
     return typeof draw === 'function' ? draw : null;
 }
 
+/**
+ * ⛓ region-map step 1 (D4) — does this region's painter draw ARTWORK (a
+ * picture of the substrate's own content, declared `compositeMap.artwork:
+ * true`), as opposed to a schematic? The "Substrate art" switch
+ * (`drawCompositeMap`'s `substrateArt: false`) skips exactly these painters, so
+ * their cells fall back to the generic box — the view they had before — while a
+ * schematic painter (maze, text adventure) is unaffected.
+ */
+export function compositeMapDrawsArtwork(region, registry = substrateRegistry) {
+    const id = compositeMapIdOf(region);
+    return !!id && registry?.get?.(id)?.compositeMap?.artwork === true;
+}
+
 /** One cell: stub, declared painter, or generic-by-name. */
-function drawRegionCell(ctx, region, geom, registry) {
+function drawRegionCell(ctx, region, geom, registry, substrateArt) {
     // Stub region: placed in 1 Layout (top-down) but not yet realised in 2,
     // so it has no playable_payload. Draw a labelled placeholder instead of
     // dispatching to a substrate painter (which assumes a payload).
@@ -305,7 +359,7 @@ function drawRegionCell(ctx, region, geom, registry) {
         return;
     }
     const painter = compositeMapPainterFor(region, registry);
-    if (painter) painter(ctx, region, geom);
+    if (painter && (substrateArt || !compositeMapDrawsArtwork(region, registry))) painter(ctx, region, geom);
     else drawGenericRegion(ctx, region, geom);
 }
 
@@ -317,8 +371,6 @@ function drawRegionCell(ctx, region, geom, registry) {
  * so the lines sit on top of the cells.
  */
 function drawConnections(ctx, grid, regionSize, tilePx, colors) {
-    const cellW = regionSize.width * tilePx;
-    const cellH = regionSize.height * tilePx;
     // Global green-square center for every (region_id, exit_id).
     const centers = new Map();
     for (const region of grid.allRegions()) {
@@ -327,9 +379,10 @@ function drawConnections(ctx, grid, regionSize, tilePx, colors) {
         const placed = resolveExitTilePositions(exitsOf(region) ?? [], regionSize);
         for (const p of placed) {
             if (!p?.exit?.exit_id) continue;
+            const o = cellOriginPx(grid, regionSize, cell, tilePx);
             centers.set(`${region.region_id} ${p.exit.exit_id}`, {
-                px: cell.gx * cellW + (p.x + 0.5) * tilePx,
-                py: cell.gy * cellH + (p.y + 0.5) * tilePx,
+                px: o.x + (p.x + 0.5) * tilePx,
+                py: o.y + (p.y + 0.5) * tilePx,
             });
         }
     }
@@ -374,19 +427,34 @@ function drawConnections(ctx, grid, regionSize, tilePx, colors) {
  * @param {number} [opts.tilePx]
  * @param {object} [opts.colors]
  * @param {{get:Function}} [opts.registry] test seam — the substrate registry.
+ * @param {boolean} [opts.substrateArt=true] ⛓ region-map D4 — false skips every
+ *   painter that declares `compositeMap.artwork: true` (its cells get the
+ *   generic box: the old view). Schematic painters are unaffected.
+ * @param {{rules:object, playerId:string|number|null}|null} [opts.source] the
+ *   document the grid was rebuilt from, passed to every painter as
+ *   `geom.source` (a painter that loads per-document content — the Seedling
+ *   cell's map document — reads its slot's block from it). Optional.
+ * @param {Function|null} [opts.onCellArtReady] ⛓ region-map D3 — passed to
+ *   every painter as `geom.requestRedraw`. A painter whose content loads
+ *   asynchronously draws a fallback, then calls it once the content is ready
+ *   (coalesced by the painter); the host repaints. Optional: without it a
+ *   pending cell keeps its fallback.
  */
 export function drawCompositeMap(canvas, grid, regionSize, {
     selection = null, tilePx = TILE_PX, colors = COLORS, registry = substrateRegistry,
+    substrateArt = true, source = null, onCellArtReady = null,
 } = {}) {
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = colors.emptyCell;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    for (let gy = 0; gy < grid.height; gy++) {
-        for (let gx = 0; gx < grid.width; gx++) {
+    // ⛓ S1: the cells are SIGNED; canvas column 0 is the grid's `minX`.
+    const { minX, minY } = gridOriginOf(grid);
+    for (let gy = minY; gy < minY + grid.height; gy++) {
+        for (let gx = minX; gx < minX + grid.width; gx++) {
             const region = grid.getRegion({ gx, gy });
-            const offX = gx * regionSize.width * tilePx;
-            const offY = gy * regionSize.height * tilePx;
+            const offX = (gx - minX) * regionSize.width * tilePx;
+            const offY = (gy - minY) * regionSize.height * tilePx;
             if (!region) {
                 ctx.strokeStyle = colors.cellBorder;
                 ctx.lineWidth = 1;
@@ -394,7 +462,9 @@ export function drawCompositeMap(canvas, grid, regionSize, {
                     regionSize.width * tilePx - 1, regionSize.height * tilePx - 1);
                 continue;
             }
-            drawRegionCell(ctx, region, { offX, offY, regionSize, tilePx, colors }, registry);
+            drawRegionCell(ctx, region, {
+                offX, offY, regionSize, tilePx, colors, source, requestRedraw: onCellArtReady,
+            }, registry, substrateArt);
         }
     }
 
@@ -428,16 +498,17 @@ export function drawCompositeMap(canvas, grid, regionSize, {
         if (hit) {
             ctx.strokeStyle = colors.selection;
             ctx.lineWidth = 3;
+            const o = cellOriginPx(grid, regionSize, selection.cell, tilePx);
             ctx.strokeRect(
-                selection.cell.gx * cw + hit.x * tilePx - 1.5,
-                selection.cell.gy * ch + hit.y * tilePx - 1.5,
+                o.x + hit.x * tilePx - 1.5,
+                o.y + hit.y * tilePx - 1.5,
                 tilePx + 3, tilePx + 3,
             );
         }
     } else if (selection?.kind === 'region') {
-        const { gx, gy } = selection.cell;
+        const o = cellOriginPx(grid, regionSize, selection.cell, tilePx);
         ctx.strokeStyle = colors.selection;
         ctx.lineWidth = 3;
-        ctx.strokeRect(gx * cw + 1.5, gy * ch + 1.5, cw - 3, ch - 3);
+        ctx.strokeRect(o.x + 1.5, o.y + 1.5, cw - 3, ch - 3);
     }
 }

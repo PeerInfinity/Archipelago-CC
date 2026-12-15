@@ -19,6 +19,11 @@
  *   b3c-m2 the takes keyed on the RUN clock (`takesAt.get(r.ticksCompleted)`) -> the b3c dead-frame TAKE row
  *   m2 the "replace only if it solves" check removed (a failed retry adopted) -> the refusal-stands row
  *   m3 the trigger widened to every refusal -> the trigger row
+ *   ff-m1 (FF-HARNESS) `solveFromTape` reads the SHADOW's recording whatever `liveRun` says (FF § 6.2's step 2 dropped)
+ *      -> the tape-solver row: *"the solve returned 349 key set(s) but the shadow advanced 266 time(s)"*
+ *   sdc-m1 (SDC) `withSolveDeadline` re-spreads a tripped result without its `liveRun` (FF-HARNESS hand-over 1's
+ *      carry dropped) -> the deadline-tripped tape-solver row: *"the solve returned 381 key set(s) but the shadow
+ *      advanced 266 time(s)"*, and the unit row
  */
 import { readFileSync } from 'node:fs';
 
@@ -28,16 +33,18 @@ import { loadTape } from './fixtures/index.js';
 import { atlasLevelSource } from './levelSource.js';
 import { ENTITY_FAMILY_NAMES, LEDGER_KIND_NAMES, PROGRESS_FIELD_NAMES } from './levelRun.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
-import { forkRunFor, replayTape } from './jsRuntimeSolver.js';
+import { forkRunFor, liveOf, replayTape, solveFromTape } from './jsRuntimeSolver.js';
 import { CRUSHER_WITNESSES, crusherStaging } from '../../../scripts/procgen/plan-seedling-crusher-witness.mjs';
 import { twoPassSolve } from './twoPassSolve.js';
 import { solve } from './procgenOracle.js';
 import { SPINNER } from './spinner.js';
 import {
-    FIGHT_FALLBACK_CODES, HAMMER_ESCAPE, HAMMER_FIGHT, HAMMER_FIGHT_BOUNDS, HAMMER_FIGHT_FALLBACK, HAMMER_SAFETY, REWIND_PROBE,
-    STRIKE_BOUND_EXHAUSTED, SolverBotError, SolverRefusal, isFightFallbackRefusal, replayOntoFork, withHammerEscape,
-    withHammerFight, withHammerFightFallback,
+    FIGHT_FALLBACK_CODES, HAMMER_ESCAPE, HAMMER_FIGHT, HAMMER_FIGHT_BOUNDS, HAMMER_FIGHT_FALLBACK, HAMMER_FIGHT_FALLBACK_TRACE,
+    HAMMER_SAFETY, REWIND_PROBE, STRIKE_BOUND_EXHAUSTED, SolverBotError, SolverRefusal, isFightFallbackRefusal,
+    planSwordDash, replayOntoFork, withHammerEscape, withHammerFight, withHammerFightFallback, withPressKillHold,
+    withPressKillHoldModelUndo, withSolveDeadline,
 } from './solverBot.js';
+import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
 
 const SOURCE = atlasLevelSource();
 const R9 = stagingFromTape(loadTape('r9-solve-18'));
@@ -46,13 +53,17 @@ const seamAt = (residue) => {
     const was = ((R9.seam.time % P) + P) % P;
     return { ...R9.seam, time: R9.seam.time + ((((residue - was) % P) + P) % P) - P };
 };
-const solveR9At = (residue) => {
+// ⛓ PKH+MU flip (2026-11-27): `PRESS_KILL_HOLD` (+ `_MODEL_UNDO`), ON by default since the flip, SOLVES this fixture's
+// residue-4 refusal (how `press-kill-hold`, wait 45: 640 t, 0 hits, 0 deaths, to L19 — measured at the flip tip). It is
+// FF's REFUSING fixture, so its solves hold both OFF.
+const holdOff = (fn) => withPressKillHold(false, () => withPressKillHoldModelUndo(false, fn));
+const solveR9At = (residue) => holdOff(() => {
     const seam = seamAt(residue);
     const makeRun = (persistence) => createRunForStaging({ ...R9, seam, persistence, equips: [] }, SOURCE);
     return twoPassSolve({ makeRun, goals: [{ kind: 'reach-exit', exit: { x: 176, y: 112 } }], name: 'r9-solve-18',
         boot: R9.boot, persistence: R9.persistence.filter((c) => c.at === undefined),
         gameTick: async () => { throw new Error('no game oracle here'); } });
-};
+});
 const keys = (perTick) => perTick.map((h) => [...h].sort().join('+')).join(',');
 const refusalOf = async (p) => p.then(() => null, (e) => e);
 
@@ -203,11 +214,13 @@ describe('hammer-phase B3 — HAMMER_FIGHT_FALLBACK (OFF by default)', () => {
             const off = await refusalOf(solveR9At(4));
             expect(off).toBeInstanceOf(SolverBotError);
             expect(off.code).toBe(HAMMER_SAFETY);
-            expect(off.message).toMatch(/There is no step out\. The corner formed/);
+            // `STRIKE_ETA_FLOOR` OFF: "There is no step out. The corner formed …"; ON (hammer-phase SFF) the rung names it first
+            expect(off.message).toMatch(/There is no step out\. the HAMMER-PHASE rung first saw this corner at t263/);
             expect(off.message).not.toMatch(/HAMMER_FIGHT_FALLBACK/);
             expect(off.fightFallback).toBe(undefined);
             const on = await withHammerFightFallback(true, () => solveR9At(4));
-            expect(on.out.fightFallbacks).toEqual([{ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 267,
+            // refusedAt 267 with `STRIKE_ETA_FLOOR` OFF, 266 ON (SFF); the retry's ticks and the solve are unmoved
+            expect(on.out.fightFallbacks).toEqual([{ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 266,
                 bodies: ['spinner@48,96', 'spinner@112,48'], verdict: 'solved', ticks: 324, fights: 1 }]);
             const kill = on.out.records.find((r) => r.strategy === 'kill');
             expect(kill.fightFallback.verdict).toBe('solved');
@@ -224,7 +237,7 @@ describe('hammer-phase B3 — HAMMER_FIGHT_FALLBACK (OFF by default)', () => {
         });
     }, 300_000);
 
-    it('⛓⛓⛓ a retry that does not solve is UNDONE: the original refusal stands, its words unchanged plus one sentence', async () => {
+    it('⛓⛓⛓ a retry that does not solve is UNDONE: the original refusal stands, its words unchanged plus one sentence', async () => withL40Flip(false, async () => {
         await withHammerEscape(false, async () => {
             const off = await refusalOf(solveR9At(4));
             HAMMER_FIGHT.bounds = { ...HAMMER_FIGHT_BOUNDS, maxExpansions: 1 };
@@ -239,10 +252,10 @@ describe('hammer-phase B3 — HAMMER_FIGHT_FALLBACK (OFF by default)', () => {
             expect(on.message.startsWith(`${off.message} The fight fallback (\`HAMMER_FIGHT_FALLBACK\`) rewound to `
                 + 'the kill\'s first tick (t0) and redid the kill with the fight on; it did not solve (HAMMER_SAFETY: '))
                 .toBe(true);
-            expect(on.fightFallback).toMatchObject({ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 267,
+            expect(on.fightFallback).toMatchObject({ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 266,
                 verdict: 'refused', retryRefused: HAMMER_SAFETY });
         });
-    }, 300_000);
+    }), 300_000);
 
     it('⛓⛓⛓ a success never asks it: ON, a solve that succeeds today is byte-identical and records nothing', async () => {
         expect(HAMMER_ESCAPE.enabled).toBe(true);
@@ -285,5 +298,123 @@ describe('hammer-phase B3 — HAMMER_FIGHT_FALLBACK (OFF by default)', () => {
         expect(on.ticks).toBe(withHammerFight(true, solveKillLock).ticks);
         expect(on.fightFallbacks).toEqual([{ t: 0, how: 'admission', refused: 'PRESS_ADMISSION',
             bodies: ['spinner@80,80', 'spinner@80,112'], verdict: 'solved', ticks: 569, fights: 1 }]);
+    }, 300_000);
+});
+
+/**
+ * ⛓⛓ FF-HARNESS — the fallback through the WORKER's solve (`jsRuntimeSolver.solveFromTape`, which `solveAnytime` runs
+ * per pass). The tape is the fixture above at residue 4 with `HAMMER_ESCAPE` off, its kill-lock clear at the tick the
+ * ON two-pass loop measures (323: the removal at 223 + the fade's 100); the prefix is empty, so the plan is the solve.
+ */
+const R9_TAPE_AT_4 = (() => {
+    const seam = seamAt(4);
+    const persistence = R9.persistence.map((c) => (c.at === undefined ? c : { ...c, at: 323 }));
+    return { ...R9, seam, persistence, equips: [] };
+})();
+const solveTapeR9At4 = (shouldStop = null) => holdOff(() => solveFromTape({ staging: R9_TAPE_AT_4, perTick: [],
+    live: liveOf(createRunForStaging(R9_TAPE_AT_4, SOURCE)), levelSource: SOURCE,
+    solverGoal: { kind: 'reach-exit', exit: { x: 176, y: 112 } }, shouldStop }));
+/** `jsRuntimeSolver`'s per-tick row, read off a run. */
+const rowAt = (run) => ({ level: run.level, x: run.state.x, y: run.state.y, deaths: run.playerDeaths.length });
+
+describe('FF-HARNESS — the tape solver\'s recorder follows a rewound run (`liveRun`)', () => {
+    it('⛓⛓⛓ ON: the rewind that solves is a plan whose `expected` IS a replay of its keys, row by row', () => {
+        withHammerEscape(false, () => {
+            const off = (() => { try { solveTapeR9At4(); return null; } catch (e) { return e; } })();
+            expect(off).toBeInstanceOf(SolverBotError);
+            expect(off.code).toBe(HAMMER_SAFETY);
+            const fallbacks = [];
+            HAMMER_FIGHT_FALLBACK_TRACE.sink = (row) => fallbacks.push(row);
+            let plan;
+            try {
+                plan = withHammerFightFallback(true, solveTapeR9At4);
+            } finally {
+                HAMMER_FIGHT_FALLBACK_TRACE.sink = null;
+            }
+            // the segment was rewound at the kill (t0) and the retry solved: the plan ends on the adopted fork
+            expect(fallbacks).toMatchObject([{ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 266, verdict: 'solved' }]);
+            expect(plan.solution.length).toBe(349);
+            expect(plan.expected.length - 1).toBe(plan.solution.length);
+            // a replay of the plan, from the tape's own boot: one row before the first tick, one after each
+            const replay = createRunForStaging(R9_TAPE_AT_4, SOURCE);
+            const rows = [rowAt(replay)];
+            for (const h of plan.solution) {
+                replay.advance(h);
+                rows.push(rowAt(replay));
+            }
+            expect(plan.expected).toEqual(rows);
+            expect(plan.equipsAt.size).toBe(0);
+        });
+    }, 300_000);
+});
+
+/** A plan's rows, replayed from the tape's own boot: one before the first tick, one after each. */
+const replayRowsR9At4 = (solution) => {
+    const replay = createRunForStaging(R9_TAPE_AT_4, SOURCE);
+    const rows = [rowAt(replay)];
+    for (const h of solution) {
+        replay.advance(h);
+        rows.push(rowAt(replay));
+    }
+    return rows;
+};
+
+/**
+ * ⛓⛓ SDC — FF-HARNESS hand-over 1: a REWOUND segment whose deadline TRIPS keeps its `liveRun`. `withSolveDeadline`
+ * re-spreads a tripped result (`{ ...out, deadline }`), and a spread drops B3's non-enumerable mark, so the tape
+ * solver read the shadow and threw ShadowDivergence on a plan that replays (371's seam 5251, its full pass).
+ */
+describe('SDC — a tripped deadline keeps a rewound run\'s `liveRun`', () => {
+    it('⛓⛓⛓ ON, the deadline tripping AFTER the rewind solved: the plan\'s `expected` IS a replay of its keys', () => {
+        withHammerEscape(false, () => {
+            const fallbacks = [];
+            const asked = [];
+            // trips every site asked once the fallback has answered: the first is the full pass's `sword-dash`
+            const shouldStop = (site) => { asked.push([site, fallbacks.length]); return fallbacks.length > 0; };
+            const off = (() => { try { solveTapeR9At4(shouldStop); return null; } catch (e) { return e; } })();
+            expect(off).toBeInstanceOf(SolverBotError);
+            expect(off.code).toBe(HAMMER_SAFETY);
+            asked.length = 0;
+            HAMMER_FIGHT_FALLBACK_TRACE.sink = (row) => fallbacks.push(row);
+            let plan;
+            try {
+                plan = withHammerFightFallback(true, () => solveTapeR9At4(shouldStop));
+            } finally {
+                HAMMER_FIGHT_FALLBACK_TRACE.sink = null;
+            }
+            expect(fallbacks).toMatchObject([{ t: 0, how: 'rewind', refused: HAMMER_SAFETY, refusedAt: 266, verdict: 'solved' }]);
+            // the deadline tripped, and only after the rewind: every ask before it answered false
+            expect(plan.deadline).toMatchObject({ tripped: true, first: 'sword-dash' });
+            expect(asked.filter(([, n]) => n > 0).length).toBeGreaterThan(0);
+            expect(asked.findIndex(([, n]) => n > 0)).toBeGreaterThan(0);
+            expect(plan.solution.length).toBe(381);
+            expect(plan.expected.length - 1).toBe(plan.solution.length);
+            expect(plan.expected).toEqual(replayRowsR9At4(plan.solution));
+            expect(plan.equipsAt.size).toBe(0);
+        });
+    }, 300_000);
+
+    it('⛓⛓ `withSolveDeadline` keeps a non-enumerable `liveRun` across a tripped deadline, and adds none without one', () => {
+        const run = createRunForStaging(R9_TAPE_AT_4, SOURCE);
+        const wps = [{ x: run.state.x + 32, y: run.state.y }];
+        // `planSwordDash` asks `sword-dash` before any work: a `shouldStop` of true trips it at once
+        const tripping = (fn) => withSolveDeadline({ shouldStop: () => true }, () => {
+            expect(planSwordDash(run, wps).why).toBe('deadline');
+            return fn();
+        });
+        const fork = {};
+        const marked = { perTick: [] };
+        Object.defineProperty(marked, 'liveRun', { value: fork });
+        const kept = tripping(() => marked);
+        expect(kept).not.toBe(marked);
+        expect(kept.deadline).toEqual({ tripped: true, first: 'sword-dash', sites: { 'sword-dash': 1 } });
+        expect(kept.liveRun).toBe(fork);
+        expect(Object.getOwnPropertyDescriptor(kept, 'liveRun')).toMatchObject({ enumerable: false, writable: false });
+        expect(Object.keys(kept)).toEqual(['perTick', 'deadline']);
+        const plain = tripping(() => ({ perTick: [] }));
+        expect(plain.deadline.tripped).toBe(true);
+        expect(Object.getOwnPropertyNames(plain)).toEqual(['perTick', 'deadline']);
+        // untripped: the result is handed back as it was, mark and all
+        expect(withSolveDeadline({ shouldStop: () => false }, () => marked)).toBe(marked);
     }, 300_000);
 });

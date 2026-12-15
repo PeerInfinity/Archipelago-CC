@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { autoCollectsEvent, EVENT_KIND_POLICY } from './eventKinds.js';
+import { autoCollectsEvent, playerChecksEvent, EVENT_KIND_POLICY } from './eventKinds.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const PRESETS = join(REPO, 'frontend', 'presets');
@@ -25,8 +25,18 @@ describe('autoCollectsEvent — the policy', () => {
         expect(autoCollectsEvent({ name: 'Victory' })).toBe(true);
         expect(autoCollectsEvent({ name: 'v', event_kind: null })).toBe(true);
         expect(autoCollectsEvent({ name: 'rock', event_kind: 'game_state' })).toBe(false);
+        expect(autoCollectsEvent({ name: 'learns', event_kind: 'substrate_state' })).toBe(false);
         expect(autoCollectsEvent({ name: 'x', event_kind: 'some_future_kind' })).toBe(false);
         expect(autoCollectsEvent({ name: 'x', event_kind: 'toString' })).toBe(false);
+    });
+
+    it('playerChecksEvent: only a kind whose row says so (goal); none, game_state and unknown kinds are not', () => {
+        expect(playerChecksEvent({ event_kind: 'goal' })).toBe(true);
+        expect(playerChecksEvent({ event_kind: 'game_state' })).toBe(false);
+        expect(playerChecksEvent({ event_kind: 'substrate_state' })).toBe(false);
+        expect(playerChecksEvent({ name: 'Victory' })).toBe(false);
+        expect(playerChecksEvent({ event_kind: 'some_future_kind' })).toBe(false);
+        expect(playerChecksEvent({ event_kind: 'toString' })).toBe(false);
     });
 
     it('every kind the schema allows has a policy row', () => {
@@ -103,6 +113,8 @@ describe('the committed events — measured and pinned', () => {
             // ⛓ The maze projection of the playthrough carries its rope event (session tile-primitives-arrow-rope):
             // NOT auto-collected, because the player cuts the rope in the maze and the cut checks it.
             'seedling_playthrough_maze/AP_1/AP_1_rules.json',
+            // ⛓ ER E4b: the stairs-shuffled playthrough is the same producer's compile, so it carries the same events.
+            'seedling_er/AP_1/AP_1_rules.json',
         ].sort());
         for (const f of carrying) {
             const d = JSON.parse(readFileSync(join(PRESETS, f), 'utf8'));

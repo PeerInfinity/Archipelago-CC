@@ -4,7 +4,8 @@ name: Substrate tests — manual batches
 #
 # Every batch marked `manual: true` in frontend/modules/tests/testBatches.js
 # runs here and never on push: the real-time omsi bot walks (`bot-walks`), and
-# since slice tests-batch-split (2026-10-09) `noiz2sa` and `runner` too.
+# since slice tests-batch-split (2026-10-09) `noiz2sa` too (`runner` was one
+# until the runner substrate was deleted, Cloudberry P4b 2026-11-02).
 # test-templates.yml runs every other batch on push, one matrix job each; one
 # smoke row of each manual substrate stays on push through its config `batch`
 # field (testBatches.js batchOfTest).
@@ -12,13 +13,35 @@ name: Substrate tests — manual batches
 # ⚖ USER RULINGS: 2026-09-27 "make the slow batch manual only, and also move
 # it to either a different workflow or a separate job" (bot-walks);
 # 2026-10-09 "move the noiz2sa tests out of the main set of tests … make them
-# manual" (and the runner rows with them). ⇒ `workflow_dispatch:` and NOTHING
-# ELSE — never push, pull_request or schedule. A separate workflow rather than
-# manual-only jobs inside test-templates.yml, because such a job would show as
-# `skipped` on every push run of that workflow.
+# manual" (and the runner rows with them). ⇒ never push or pull_request. A
+# separate workflow rather than manual-only jobs inside test-templates.yml,
+# because such a job would show as `skipped` on every push run of that workflow.
+#
+# ⛓ ci-nightly-manual-batches (⚖ Robert 2026-11-11, option C: "nightly manual
+# batches"): ONE scheduled run a night, `all` at main, as a drift SIGNAL — never
+# landing evidence. The cron lives in test-substrates-nightly.yml, which CALLS
+# this file (`workflow_call:` below, the same inputs) and adds the morning
+# summary; this file still has no `schedule:` of its own, so a dispatch here
+# is exactly what it was.
 #
 # This file was test-substrates-bot-walks.yml (slice ci-batches-C1); it now
 # takes any manual batch, or `all` of them as parallel jobs.
+#
+# ⛓ ci-bundled-manual (⚖ user, 2026-10-24: "I want to keep these CI jobs
+# manual" + "Add both as manual; fast stays on push"): the `bundled` input runs
+# the picked batch(es) on the BUNDLED boot (`npm test -- --bundled`, what a
+# deployed site serves), mirroring test-templates.yml's on-push
+# `substrates-bundled` job (fast only). With it, ANY batch is accepted by name —
+# an on-push batch such as seedling-js or apworld too, because its bundled
+# flavour runs nowhere on push.
+#
+# ⛓ cloudberry-drag-in-zip (⚖ Robert 2026-12-01, Q3 "C: e2e manual-only, run
+# locally with your own ZIP"): the `cloudberry` and `cloudberry-walks` batches play the user's OWN
+# Cloudberry build (`--cloudberry-zip=`); nothing of the game enters CI, so they
+# are LOCAL-ONLY — not in `all` (list-test-batches.js --ci-manual), not by name
+# here, and the nightly does not run them. Run them on your machine:
+#   npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>
+#   npm test -- --mode=test-substrates --batch=cloudberry-walks --cloudberry-zip=<your build ZIP>
 #
 # `npm test` serves the tree itself: playwright.config.js's `webServer` runs
 # `python -m http.server <TEST_PORT>` (scripts/test/testServer.js), so no
@@ -30,11 +53,29 @@ on:
       batch:
         description: >-
           A manual test-substrates batch (testBatches.js `manual: true`:
-          bot-walks, noiz2sa, runner, tutorials, tutorials-procgen, tutorials-procgen-loops, tutorials-tracker, tutorials-seedling, tutorials-seedling-whole-game, feature-checks),
+          bot-walks, noiz2sa, tutorials, tutorials-procgen, tutorials-procgen-loops, tutorials-tracker, tutorials-seedling, tutorials-seedling-whole-game, feature-checks, seedling-wasm-solve-ahead),
           a path-filtered on-push batch (`pushPaths`: apworld), or `all` to run every manual batch as
-          parallel jobs.
+          parallel jobs (but tutorials-seedling-whole-game, `byNameOnly`: by name only, not in `all` nor the nightly).
+          Not cloudberry or cloudberry-walks: they play your own build, locally only.
         type: string
         default: all
+      bundled:
+        description: >-
+          Run on the BUNDLED boot (`npm test -- --bundled`: builds
+          frontend/dist/bundle.js and drives `?bundled=true`). Any batch is
+          then accepted by name, on-push ones included (seedling-js, apworld, …).
+        type: boolean
+        default: false
+  # ⛓ ci-nightly-manual-batches — test-substrates-nightly.yml calls this with
+  # batch=all; the inputs mirror workflow_dispatch's so `inputs.*` reads the same.
+  workflow_call:
+    inputs:
+      batch:
+        type: string
+        default: all
+      bundled:
+        type: boolean
+        default: false
 
 jobs:
   # Resolve the input against testBatches.js: `all` = every manual batch; a
@@ -54,10 +95,15 @@ jobs:
         id: list
         env:
           BATCH: ${{ inputs.batch || 'all' }}
+          BUNDLED: ${{ inputs.bundled }}
         run: |
-          manual=$(node scripts/test/list-test-batches.js --manual)
+          # ⛓ cloudberry-drag-in-zip — --ci-manual/--dispatchable/--ci-all leave out the LOCAL-ONLY batches
+          # (cloudberry, cloudberry-walks: they play the user's own build, which no CI job has; they would only refuse here).
+          manual=$(node scripts/test/list-test-batches.js --ci-manual)
           # ⛓ ci-manual-moves — by name, a path-filtered on-push batch too.
           named=$(node scripts/test/list-test-batches.js --dispatchable)
+          # ⛓ ci-bundled-manual — bundled, every batch (no on-push job runs it) but the local-only one.
+          if [ "$BUNDLED" = true ]; then named=$(node scripts/test/list-test-batches.js --ci-all); fi
           if [ "$BATCH" = all ]; then
             list="$manual"
           elif node -e 'process.exit(JSON.parse(process.argv[1]).includes(process.argv[2]) ? 0 : 1)' "$named" "$BATCH"; then
@@ -70,10 +116,9 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
   manual:
-    name: Substrate tests — ${{ matrix.batch }} batch
+    name: Substrate tests — ${{ matrix.batch }} batch${{ inputs.bundled && ' (bundled boot)' || '' }}
     needs: batches
-    # Pinned, not ubuntu-latest: Playwright refuses chromium on ubuntu-26.04 (2026-10-22). Un-pin once Playwright supports 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # Sized so the in-app runner's own budget fires first (AUTO_START_TIMEOUT_MS,
     # 600 s, testLogic.js): measured 2026-09-27 the bot-walks batch took 366 s
     # in-app on the runner and the setup steps ~83 s — so a run at the full
@@ -124,23 +169,25 @@ jobs:
       - name: Run substrate tests (${{ matrix.batch }} batch)
         env:
           BATCH: ${{ matrix.batch }}
+          BUNDLED: ${{ inputs.bundled && '--bundled' || '' }}
         run: |
-          npm test -- --mode=test-substrates --batch="$BATCH"
+          npm test -- --mode=test-substrates --batch="$BATCH" $BUNDLED
 
       # scripts/test/check-batch-headroom.js — see test-templates.yml.
       - name: Budget headroom (${{ matrix.batch }} batch)
         if: ${{ !cancelled() }}
         env:
           BATCH: ${{ matrix.batch }}
+          FLAVOUR: ${{ inputs.bundled && 'bundled' || 'unbundled' }}
         run: |
-          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch="$BATCH"
+          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch="$BATCH" --flavour="$FLAVOUR"
 
       # always(): a run cancelled at its cap still uploads what it produced.
       - name: Upload test results
         if: ${{ always() }}
         uses: actions/upload-artifact@v7.0.0
         with:
-          name: test-results-${{ matrix.batch }}
+          name: test-results-${{ matrix.batch }}${{ inputs.bundled && '-bundled' || '' }}
           path: |
             test-results/
             playwright-report.json

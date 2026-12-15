@@ -1,5 +1,7 @@
 # [Lufia II AC] Non-Deterministic Boss Random-Group Ordering
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/lufia2ac/Options.py:222` (ArchipelagoMW/Archipelago main) still has `extra_options = set(random_groups)`. Not reported upstream.
+
 **Status:** Fixed in fork
 
 **Files:** `worlds/lufia2ac/Options.py`

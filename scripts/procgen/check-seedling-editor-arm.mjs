@@ -99,9 +99,10 @@
  * ── SLICE E1c — MINIFY, AND THE BUNDLE ────────────────────────────────
  *
  * 28. **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are
- *     `stringifyRulesJson`'s at that indent (asked in node over the document
- *     the page wrote), under half the indented size, and UNCHECKING the box
- *     returns the DEFAULT bytes exactly. The default does not move.
+ *     `stringifyLabRulesJson`'s at that indent, which are `stringifyRulesJson`'s
+ *     (asked in node over the document the page wrote), smaller than the
+ *     indented size, and UNCHECKING the box returns the DEFAULT bytes exactly.
+ *     The default does not move.
  * 29. **ONE PRESS, ONE `.zip`, FOUR MEMBERS** — read back in node through the
  *     page's own `readBundle`, classified BY SHAPE; §21.9 holds (the ids inside
  *     the container are the three-blob press's ids — a fourth WAY to press, not
@@ -126,7 +127,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
@@ -140,14 +141,13 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-arm.mjs', kind: 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const M = (p) => import(join(REPO, 'frontend/modules/seedlingDemo', p));
 const { createSeedlingEditAdapter } = await M('seedlingEditAdapter.js');
@@ -162,7 +162,7 @@ const {
 const {
     ROOM_FLAG_TAGS, ROOM_GEOMETRY_BOSSES, flagModelReach, roomFlagsIn,
 } = await M('watchEdit.js');
-const { buildLevelSet, vanillaRecordSet } = await M('levelSetExporter.js');
+const { buildLevelSet } = await M('levelSetExporter.js');
 const {
     NAMED_ROOM_KEYS, indexRoom, planLevelSetChunks, validateLevelSet,
 } = await M('levelSetValidator.js');
@@ -174,7 +174,7 @@ const {
     setRecord, whatLinksHere,
 } = await M('seedlingSetAdapter.js');
 const {
-    OVERVIEW, exitArrowShapes, freeEdgesOf, linkScanBound, linkScanCost, reportOf, roomRowsOf,
+    OVERVIEW, editorVanillaSet, exitArrowShapes, freeEdgesOf, linkScanBound, linkScanCost, reportOf, roomRowsOf,
 } = await M('watchSetEditor.js');
 const { emptyOverlay } = await M('seedlingSetOverlay.js');
 const { tileTypeForPlacement } = await import(
@@ -183,10 +183,25 @@ const { loadRulesSchema } = await import(
     join(REPO, 'frontend/modules/procgenCore/jsonSchemaFiles.js'));
 const { stringifyRulesJson } = await import(
     join(REPO, 'frontend/modules/shared/rulesJsonBuilder.js'));
-const { compileRegionAtlas } = await import(
+const { stringifyLabRulesJson } = await import(
+    join(REPO, 'frontend/modules/procgenCore/labRulesText.js'));
+const { compileRegionAtlas, FLASH_PANEL_WIRING } = await import(
     join(REPO, 'frontend/modules/procgenPipeline/regionAtlasCompiler.js'));
-const { validateRegionAtlas } = await import(
+const { stampAtlasIdentity, validateRegionAtlas } = await import(
     join(REPO, 'frontend/modules/procgenPipeline/regionAtlasValidator.js'));
+/**
+ * ⛓⛓ lab-set-seedling-identity — **THE PAGE'S OWN IDENTITY MODULE, NOT A COPY OF IT.**
+ * The set adapter's `deps.atlas` (game `seedling`, the map-document LABEL) and the
+ * compile the mount runs (a `seedling-lab-<8 hex>` stamped copy; ⛓ S4: WITH the
+ * compiler's own `flash_panel` block again) are read from `watchSetIdentity.js`, the file `watchViewer.js` reads, so
+ * node's answer cannot drift from the page's choice.
+ */
+const { LAB_SET_ATLAS_BASE, WATCH_SET_ATLAS, labSetIdentity } = await M('watchSetIdentity.js');
+const LAB = labSetIdentity({ compileRegionAtlas, stampAtlasIdentity });
+const LAB_COMPILE = LAB.compileRegionAtlas;
+const SERVED_ATLAS_IDS = new Set(JSON.parse(readFileSync(
+    join(REPO, 'frontend/modules/flashPanel/atlases/atlas_files.json'), 'utf8'))
+    .atlases.map((a) => a.atlas_id));
 const { TILE_COLUMN_TO_TYPE, TILE_TYPE_NAMES } = await import(
     join(REPO, 'frontend/modules/flashPanel/seedlingSemantics.js'));
 const { foldEdits, resolveBase } = await import(
@@ -199,6 +214,12 @@ const { foldEdits, resolveBase } = await import(
 const { readBundle } = await import(
     join(REPO, 'frontend/modules/presets/documentBundle.js'));
 const { loadJSZipNode } = await import(join(REPO, 'scripts/procgen/loadJSZipNode.mjs'));
+/** ⛓ S3 — the one spelling of a level set's content hash (the rules' `level_set.content_hash`). */
+const { levelSetContentHash } = await import(
+    join(REPO, 'frontend/modules/procgenCore/levelSetReference.js'));
+/** ⛓ (lab-stale-handover) the sentences the mount says once the set changed after REPORT — read, not copied. */
+const { STALE_REPORT_NOTE, STALE_DOOR_TITLE } = await import(
+    join(REPO, 'frontend/modules/procgenCore/setEditorView.js'));
 
 const PAGE_PATH = '/frontend/modules/seedlingDemo/watch.html';
 const ATLAS = JSON.parse(readFileSync(
@@ -212,6 +233,21 @@ const check = (ok, what, detail) => {
     if (!ok) failed++;
 };
 const json = (v) => JSON.stringify(v);
+const { stableStringify } = await import(
+    join(REPO, 'frontend/modules/procgenCore/contentIdentity.js'));
+/** ⛓ SC — a `region_atlas[p]` slot for a DETAIL string: its carried set named (id, hash, rooms), never printed. */
+const slotSummary = (slot) => {
+    if (!slot || typeof slot !== 'object') return slot;
+    const out = { ...slot };
+    if (slot.level_set_document) {
+        const doc = slot.level_set_document;
+        let hash = null;
+        try { hash = levelSetContentHash(doc); } catch { hash = 'unhashable'; }
+        out.level_set_document = `<${doc?.set_id} @ ${hash}, ${doc?.rooms?.length ?? 0} rooms>`;
+    }
+    if (slot.atlas_document) out.atlas_document = `<${slot.atlas_document?.atlas_id}, ${slot.atlas_document?.regions?.length ?? 0} regions>`;
+    return out;
+};
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ NODE'S OWN ANSWERS FIRST (trap 269) — every value claim below is
@@ -567,7 +603,7 @@ const SET_DEPS = {
     tileSize: TILE_SIZE,
     tileTypeForPlacement,
     rulesSchema: loadRulesSchema(),
-    atlas: { game: 'seedling-watch-edit', mapDocument: 'watch.html set editor' },
+    atlas: WATCH_SET_ATLAS,
 };
 const setAdapter = createSeedlingSetAdapter(SET_DEPS);
 const nodeSetSession = () => createSetSession(setAdapter,
@@ -586,8 +622,8 @@ check(D2_ROWS.length === D2_ROOMS && D2_ROWS.reduce((n, r) => n + r.exits, 0) > 
  * proof rather than a coincidence.
  * ══════════════════════════════════════════════════════════════════════ */
 
-// ⚖ MOONROCK: `{patches: []}`, exactly as the page's `#editLoadVanilla` passes it.
-const VANILLA_XML = vanillaRecordSet(VANILLA, ATLAS, { patches: [] }).set;
+// ⚖ MOONROCK: `editorVanillaSet` (the game's rooms, no delivery patches), the one call the page's `#editLoadVanilla` makes.
+const VANILLA_XML = editorVanillaSet(VANILLA, ATLAS).set;
 check(VANILLA_XML.rooms.length === VANILLA.rooms.length
     // ⛓⛓ EDITOR v3 E1b — EVERY ROOM IS A `record` NOW, and NOT ONE carries the
     //    rendered text: OEL appears only inside a chunk (claim 27b below).
@@ -638,7 +674,7 @@ check(VANILLA_XML_SCAN.ok === true && VANILLA_XML_SCAN.why === null
 const VANILLA_XML_SESSION = createSetSession(setAdapter, VANILLA_XML_RECORD,
     { base: { kind: 'set', set_id: VANILLA_XML.set_id } });
 const VANILLA_XML_REPORT = reportOf(VANILLA_XML_SESSION, SET_DEPS,
-    { compileRegionAtlas, validateRegionAtlas });
+    { compileRegionAtlas: LAB_COMPILE, validateRegionAtlas });
 const VANILLA_XML_FREE = freeEdgesOf(VANILLA_XML_REPORT.rules);
 /**
  * ⛓⛓⛓ **EDITOR v3 E5 — THE VERDICT ON THIS ROW FLIPPED, AND THAT IS THE SLICE.**
@@ -693,7 +729,7 @@ const VANILLA_OVERLAY_RECORD = setRecord(VANILLA_XML, VANILLA_OVERLAY);
 const VANILLA_OVERLAY_REPORT = reportOf(
     createSetSession(setAdapter, VANILLA_OVERLAY_RECORD,
         { base: { kind: 'set', set_id: VANILLA_XML.set_id } }),
-    SET_DEPS, { compileRegionAtlas, validateRegionAtlas });
+    SET_DEPS, { compileRegionAtlas: LAB_COMPILE, validateRegionAtlas });
 const VANILLA_OVERLAY_FREE = freeEdgesOf(VANILLA_OVERLAY_REPORT.rules);
 const VANILLA_OVERLAY_LOCS = VANILLA_OVERLAY_REPORT.atlas.regions
     .reduce((n, r) => n + (r.locations ?? []).length, 0);
@@ -720,7 +756,7 @@ check(VANILLA_OVERLAY_LOCS > 0
  * levels", the permuted map) and is not repeated in a browser.
  */
 const D2_FREE = freeEdgesOf(reportOf(nodeSetSession(), SET_DEPS,
-    { compileRegionAtlas, validateRegionAtlas }).rules);
+    { compileRegionAtlas: LAB_COMPILE, validateRegionAtlas }).rules);
 check(D2_FREE.length !== VANILLA_XML_FREE.length && D2_FREE.length > 0,
     '⛓ …and that count really is a function of the SET — the D2 subject\'s differs, so a '
     + 'hardcoded expectation would be red on whichever document it was not written for',
@@ -946,7 +982,8 @@ const clickCell = async (cell) => {
 };
 
 const load = async (search) => {
-    await page.goto(`${origin}${PAGE_PATH}?${search}`, { waitUntil: 'domcontentloaded' });
+    // ⛓ Seedling editor E3: the SET overview opens on the MAP; every claim here is about the STRIP's geometry.
+    await page.goto(`${origin}${PAGE_PATH}?${search}&setView=strip`, { waitUntil: 'domcontentloaded' });
     await settled(0);
 };
 
@@ -2359,8 +2396,8 @@ try {
     const nodeReport = reportOf(nodeSetSession(), {
         parseOel: parseOelLevel, tileSize: TILE_SIZE, tileTypeForPlacement,
         rulesSchema: loadRulesSchema(),
-        atlas: { game: 'seedling-watch-edit', mapDocument: 'watch.html set editor' },
-    }, { compileRegionAtlas, validateRegionAtlas });
+        atlas: WATCH_SET_ATLAS,
+    }, { compileRegionAtlas: LAB_COMPILE, validateRegionAtlas });
     check(report.report.length > 0
         && report.report.some((r) => /^\[free\]/.test(r))
         && report.report.some((r) => /^\[reach\]/.test(r))
@@ -2604,12 +2641,20 @@ try {
      * to what `region-atlas-compile` would have written for that atlas — a page
      * with its own `JSON.stringify` would produce a file that DIFFED against
      * every committed rules.json for reasons nobody meant.
+     * ⛓ lab-rules-tile-rows-compact (⚖ Robert 2026-12-03, "Tile rows on one line, lab side"; lab-14 + js-31
+     * re-pointed this claim): the lab's rules carry their level set and atlas, so the page writes them through
+     * `stringifyLabRulesJson` — the compiler's writer with those documents' arrays on one line. The claim is the
+     * same (the bytes are the writer's, asked in node), and the DATA is the compiler's: it parses equal.
      */
     const pageBytes = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
-    check(pageBytes !== null && pageBytes === stringifyRulesJson(rulesOut),
-        '⛓⛓⛓ **AND THEY ARE THE COMPILER\'S BYTES** — `stringifyRulesJson`, the marking tool\'s '
-        + 'own writer, asked here in node over the very document the page wrote',
+    check(pageBytes !== null && pageBytes === stringifyLabRulesJson(rulesOut),
+        '⛓⛓⛓ **AND THEY ARE THE LAB WRITER\'S BYTES** — `stringifyLabRulesJson` (the marking tool\'s '
+        + '`stringifyRulesJson`, with the carried documents\' arrays on one line), asked here in node over the very '
+        + 'document the page wrote',
         `${(pageBytes ?? '').length} bytes`);
+    check(pageBytes !== null && isDeepStrictEqual(JSON.parse(pageBytes), JSON.parse(stringifyRulesJson(rulesOut))),
+        '⛓⛓ …and they PARSE EQUAL to the compiler\'s own `stringifyRulesJson` text: only the layout differs',
+        `${(pageBytes ?? '').length} vs ${stringifyRulesJson(rulesOut).length} B`);
 
     /* ══ CLAIM 28 (E1c) — MINIFY, AND THE BUNDLE ═════════════════════ */
 
@@ -2628,10 +2673,14 @@ try {
     await pressDownload('#editDownloadRules', '__editorSetRulesPresses',
         { settleOn: '__editorSetRulesBytes' });
     const minBytes = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
-    check(minBytes !== null && minBytes === stringifyRulesJson(rulesOut, { indent: 0 })
-        && !minBytes.includes('\n') && minBytes.length < pageBytes.length / 2,
-        '⛓⛓⛓ **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are `stringifyRulesJson`\'s '
-        + 'at indent 0, they carry no newline, and they are under half the indented size',
+    // ⛓ lab-rules-tile-rows-compact: the indented lab text is ~2× MINIFY now (the 116 set: 1,773,681 vs 879,876 B),
+    // so "under half" became "smaller"; the exact pins carry the claim — the lab writer's indent 0 IS the shared one's.
+    check(minBytes !== null && minBytes === stringifyLabRulesJson(rulesOut, { indent: 0 })
+        && minBytes === stringifyRulesJson(rulesOut, { indent: 0 })
+        && !minBytes.includes('\n') && minBytes.length < pageBytes.length,
+        '⛓⛓⛓ **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are `stringifyLabRulesJson`\'s '
+        + 'at indent 0, which are `stringifyRulesJson`\'s, they carry no newline, and they are smaller than the '
+        + 'indented size',
         `${pageBytes.length} → ${minBytes.length} B `
         + `(${((minBytes.length / pageBytes.length) * 100).toFixed(1)}%)`);
     await page.uncheck('#editMinify');
@@ -2685,10 +2734,65 @@ try {
         '⛓⛓⛓ **§21.9 HOLDS — THE IDS INSIDE THE ZIP ARE THE THREE-BLOB PRESS\'S IDS.** The '
         + 'bundle is a fourth WAY TO PRESS, not a fourth STAMP',
         `${beforeBundle.set_id} · ${beforeBundle.overlay_id}`);
-    check(stringifyRulesJson(rulesMember.doc) === pageBytes,
+    check(stringifyLabRulesJson(rulesMember.doc) === pageBytes,
         '⛓⛓ **AND THE `rules.json` MEMBER IS THE SAME DOCUMENT `#editDownloadRules` WROTE**, '
         + 'byte for byte at the same indent',
         `${pageBytes.length} B`);
+    check(isDeepStrictEqual(rulesMember.doc, JSON.parse(stringifyRulesJson(rulesOut))),
+        '⛓⛓ …and the member PARSES EQUAL to the compiler\'s own `stringifyRulesJson` text of the document '
+        + '`#editDownloadRules` wrote: only the layout differs',
+        `${stringifyRulesJson(rulesOut).length} B`);
+    /**
+     * ⛓⛓⛓ lab-set-seedling-identity — **THE SET LEAVES AS SEEDLING, WITH ITS OWN
+     * FINGERPRINT.** Asked of the bytes the page wrote, read back in node: every room is
+     * `flash_seedling`; ⛓ RE-RECORDED by S4 (seedling-custom-set-arm, lab-7 reviewed): the
+     * `flash_panel` block is the compiler's own Seedling wiring (until S4: none — "offers
+     * nothing to play"; S4's player delivers a HELD set's own rooms, and the bundle carries
+     * the set);
+     * the rules name a `seedling-lab-<8 hex>` atlas that is NOT served; the bundle's
+     * `region-atlas` member IS that atlas (same id, a valid content hash), so the host
+     * atlas cache files it under the id the rules name.
+     */
+    const atlasMember = readBack.members.find((m) => m.kind === 'region-atlas');
+    const labRef = rulesMember?.doc?.region_atlas?.['1'] ?? null;
+    const labRows = Object.values(rulesMember?.doc?.preset_sidecars?.['1'] ?? {});
+    check(labRows.length > 0 && labRows.every((r) => r.substrate === 'flash_seedling')
+        && labRef?.game === WATCH_SET_ATLAS.game
+        && json(rulesMember?.doc?.flash_panel ?? null) === json({ 1: FLASH_PANEL_WIRING.seedling }),
+        '⛓⛓⛓ **THE BUNDLED RULES ARE SEEDLING\'S AND WIRED TO PLAY (S4)** — every room `flash_seedling`, '
+        + '`region_atlas[1].game` the shared `SEEDLING_ATLAS_GAME`, and the compiler\'s own Seedling '
+        + '`flash_panel` block (re-recorded by S4: was "no `flash_panel` block")',
+        // ⛓ SC — the slot carries the whole set now (`level_set_document`, ~0.5 MB): the detail names it, never prints it
+        `${labRows.length} room(s) · ${json(slotSummary(labRef))} · flash_panel ${json(rulesMember?.doc?.flash_panel ?? null)}`);
+    check(new RegExp(`^${LAB_SET_ATLAS_BASE}-[0-9a-f]{8}$`).test(labRef?.atlas_id ?? '')
+        && !SERVED_ATLAS_IDS.has(labRef.atlas_id)
+        && atlasMember?.doc?.atlas_id === labRef.atlas_id
+        && labRows.every((r) => r.playable_payload?.atlas_ref === labRef.atlas_id)
+        && validateRegionAtlas(atlasMember.doc).errors.length === 0,
+        '⛓⛓⛓ **…UNDER ITS OWN FINGERPRINT** — a `seedling-lab-<8 hex>` id that the served index '
+        + '(`atlas_files.json`) does not hold, named by `region_atlas`, by every sidecar\'s '
+        + '`atlas_ref` and by the bundle\'s own atlas member, whose content hash validates',
+        `${labRef?.atlas_id} · member ${atlasMember?.doc?.atlas_id} · served ${[...SERVED_ATLAS_IDS].join(',')}`);
+    /**
+     * ⛓⛓⛓ S3 (seedling-level-set-held) — **THE RULES NAME THE SET THE BUNDLE CARRIES.**
+     * `region_atlas[1].level_set` is `{set_id, content_hash}` of the bundle's own `level-set`
+     * member: its id, and the content hash recomputed in node from the member's bytes.
+     * ⛔ MUTANT: `seedlingSetAdapter.rulesJsonOf` stops handing `levelSet` → `level_set` is absent and this reds.
+     * ⛓ SC (the self-contained lab set; js-25 approved this re-record) — the slot ALSO carries the set itself,
+     * `level_set_document`: the bundle's `level-set` member, byte-equal in canonical form, whose recomputed hash is the
+     * reference's. ⛔ MUTANT: the compile writes the reference only → this reds.
+     */
+    check(labRef?.level_set?.set_id === setMember?.doc?.set_id
+        && labRef?.level_set?.content_hash === levelSetContentHash(setMember.doc)
+        && json(Object.keys(labRef ?? {}).sort()) === json(['atlas_document', 'atlas_id', 'game', 'level_set', 'level_set_document', 'map_document'])
+        && stableStringify(labRef?.atlas_document ?? null) === stableStringify(atlasMember?.doc ?? null)
+        && !!labRef?.level_set_document && levelSetContentHash(labRef.level_set_document) === labRef.level_set.content_hash
+        && stableStringify(labRef.level_set_document) === stableStringify(setMember.doc),
+        '⛓⛓⛓ **S3 — THE RULES NAME THE SET THE BUNDLE CARRIES** — `region_atlas[1].level_set` is the '
+        + '`level-set` member\'s own `set_id` and its content hash (recomputed in node), and it is the only '
+        + 'key S3 added beside the stamp; SC adds `level_set_document`, the member itself, which passes that hash, '
+        + 'and `atlas_document`, the `region-atlas` member itself',
+        `${json(labRef?.level_set)} · member ${setMember?.doc?.set_id}`);
     check(!/apmapping/i.test(json(kindsOf)) && /NOT a member/.test(bundled.note),
         '⛔ …and the `apMapping` companion is NOT a member — the note SAYS SO rather than '
         + 'leaving a person to notice it is missing',
@@ -3249,6 +3353,91 @@ try {
         + 'absence to explain. ⛓ The refused-bundle claim did not go with it — it is driven on '
         + 'the CUT set above, whose graph still does not close by construction',
         `${json(vanKinds)} · ${vanBundle.bytes.length} B · ${vanBundle.note.slice(0, 140)}`);
+
+    /**
+     * ⛓⛓⛓ lab-stale-handover (⚖ Robert 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT ONE ROOM, TAKE THE
+     * DOOR: THE BUNDLE CARRIES THE SET AS IT IS NOW.** The vanilla 116 was just REPORTed and bundled. One more tile
+     * is painted in room `VANILLA_OPEN_ROOM` and CLOSEd (a set change; the lab fingerprint covers the rooms'
+     * tiles), and the bundle is pressed WITHOUT pressing REPORT. Before this slice the door read the never-
+     * invalidated last REPORT, so the bundle's rules and atlas kept the PRE-edit `seedling-lab-<hash>`.
+     * ⛔ MUTANT: the doors read `lastReport ?? runReport()` again — `staleIds.after` equals `staleIds.before` and
+     * the first claim below reds.
+     */
+    const atlasIdsOf = (read) => ({
+        rules: read.members.find((m) => m.kind === 'rules')?.doc?.region_atlas?.['1']?.atlas_id ?? null,
+        member: read.members.find((m) => m.kind === 'region-atlas')?.doc?.atlas_id ?? null,
+        rulesBytes: stringifyRulesJson(read.members.find((m) => m.kind === 'rules')?.doc ?? null),
+        levelSet: json(read.members.find((m) => m.kind === 'rules')?.doc?.region_atlas?.['1']?.level_set ?? null),
+        setMember: read.members.find((m) => m.kind === 'level-set')?.doc?.set_id ?? null,
+    });
+    const STALE_PAINT = (() => {
+        const room = { ...vanOut.set.rooms[VANILLA_OPEN_ROOM].source.record, level: VANILLA_OPEN_ROOM };
+        const b = adapter.bounds(room);
+        for (let y = 1; y < b.h - 1; y += 1) {
+            for (let x = 1; x < b.w - 1; x += 1) {
+                const c = adapter.readCell(room, x, y);
+                if (c.tile && c.tile.column !== PAINT_COLUMN && c.entities.length === 0
+                    && !(x === VANILLA_PAINT.tx && y === VANILLA_PAINT.ty)) return { tx: x, ty: y };
+            }
+        }
+        return null;
+    })();
+    const staleBefore = atlasIdsOf(vanRead);
+    const setEditsBefore = (await setRead()).edit.set?.edits ?? null;
+    await page.selectOption('#editSetRoom', String(VANILLA_OPEN_ROOM));
+    await page.click('#editSetOpen');
+    await page.waitForFunction(() => window.__editorEdit?.baseKind === 'set-room', null, { timeout: 60000 });
+    await page.selectOption('#genEditTool', 'paint');
+    await page.selectOption('#genEditLayer', 'tiles');
+    await page.selectOption('#genEditTerrain', PAINT_TERRAIN);
+    await clickCell(STALE_PAINT);
+    await page.waitForFunction(() => (window.__editorEdit?.edits ?? 0) >= 1, null, { timeout: 60000 });
+    await page.click('#editRoomClose');
+    await page.waitForFunction((n) => window.__editorEdit?.set?.edits === n + 1, setEditsBefore,
+        { timeout: 60000 }).catch(() => {});
+    const staleState = await page.evaluate(() => ({
+        edits: window.__editorEdit?.set?.edits ?? null,
+        note: document.getElementById('editSetReportNote')?.textContent ?? null,
+        rulesDisabled: document.getElementById('editDownloadRules')?.disabled ?? null,
+        rulesTitle: document.getElementById('editDownloadRules')?.title ?? null,
+    }));
+    check(STALE_PAINT !== null && staleState.edits === setEditsBefore + 1
+        && staleState.note === STALE_REPORT_NOTE
+        && staleState.rulesDisabled === false && staleState.rulesTitle === STALE_DOOR_TITLE,
+        '⛓⛓ **lab-stale-handover — AFTER AN EDIT THE REPORT SAYS IT IS OUT OF DATE** — one painted tile, CLOSEd '
+        + 'into ONE more set op, and the REPORT note says its rows describe the EARLIER set; the rules button is '
+        + 'open with the sentence that a press runs REPORT again on the current set first',
+        `${json(STALE_PAINT)} · set edits ${setEditsBefore} → ${staleState.edits} · ${json(staleState.note)}`);
+    await pressDownload('#editDownloadBundle', '__editorSetBundlePresses', { settleOn: '__editorSetBundleKinds' });
+    const staleAfter = atlasIdsOf(await readBundle(Uint8Array.from(
+        await page.evaluate(() => Array.from(window.__editorSetBundleOut))), { jszip: loadJSZipNode() }));
+    await page.click('#editSetReport');
+    await page.waitForTimeout(2500);
+    await pressDownload('#editDownloadBundle', '__editorSetBundlePresses', { settleOn: '__editorSetBundleKinds' });
+    const staleFresh = atlasIdsOf(await readBundle(Uint8Array.from(
+        await page.evaluate(() => Array.from(window.__editorSetBundleOut))), { jszip: loadJSZipNode() }));
+    const labIdRe = new RegExp(`^${LAB_SET_ATLAS_BASE}-[0-9a-f]{8}$`);
+    check(labIdRe.test(staleBefore.rules ?? '') && labIdRe.test(staleAfter.rules ?? '')
+        && staleAfter.rules !== staleBefore.rules && staleAfter.member === staleAfter.rules
+        && staleAfter.rules === staleFresh.rules && staleAfter.member === staleFresh.member
+        && staleAfter.rulesBytes === staleFresh.rulesBytes,
+        '⛓⛓⛓ **lab-stale-handover — THE BUNDLE TAKEN AFTER THE EDIT CARRIES THE EDITED SET** — its rules and its '
+        + '`region-atlas` member name a NEW `seedling-lab-<8 hex>` (not the pre-edit one), and both, with the rules '
+        + 'bytes, equal what a fresh REPORT then bundles. ⛔ Before this slice the door handed over the last '
+        + 'REPORT\'s documents, so the id did not move',
+        `before ${staleBefore.rules} → door ${staleAfter.rules} (member ${staleAfter.member}) · fresh REPORT `
+        + `${staleFresh.rules}`);
+    /**
+     * ⛓⛓ S3 — **…AND SO DOES ITS `level_set`**: REPORT → edit → door names the EDITED set (a new
+     * `set_id`, the bundle's own `level-set` member), equal to what a fresh REPORT then bundles.
+     */
+    check(staleBefore.levelSet !== 'null' && staleAfter.levelSet !== staleBefore.levelSet
+        && staleAfter.levelSet === staleFresh.levelSet
+        && JSON.parse(staleAfter.levelSet)?.set_id === staleAfter.setMember,
+        '⛓⛓ **S3 — THE DOOR TAKEN AFTER THE EDIT NAMES THE EDITED SET** — `region_atlas[1].level_set` moved '
+        + 'with the edit, names the bundle\'s own `level-set` member, and equals a fresh REPORT\'s',
+        `before ${staleBefore.levelSet} → door ${staleAfter.levelSet} (member ${staleAfter.setMember}) · fresh `
+        + `${staleFresh.levelSet}`);
 
     /**
      * ⛓⛓⛓ **THE OVERVIEW ARROWS ARE PAINTED AT LOAD — D2's DEFECT, FOUND BY

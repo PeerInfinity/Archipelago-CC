@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { blockHolderSearch, blockHolderVerdict, selfHoldTiles } from './seedlingBlockPaths.js';
+import {
+    activatorReachCost, blockCrossingCost, blockHolderSearch, blockHolderVerdict, blockPushSearch, hitAwayStances, pulserShoveTarget, selfHoldTiles,
+} from './seedlingBlockPaths.js';
 import { anyOf, buildSeedlingRegionGrid, conditionKey, entitySemantics, flag } from './seedlingSemantics.js';
 import { ropeEventCondition } from './seedlingObstacleEvents.js';
 import {
@@ -85,6 +87,18 @@ describe('the block search on hand-built rooms', () => {
         const r = roomWith('.');
         expect(searchIn(r, { blocks: [{ tx: 1, ty: 2, kind: 'pushableblock' }], holders: [[0, 2]] })
             .entries(r.at(3, 2)).sets).toEqual([]);
+    });
+
+    // ⛓ RULES rules-l16-holder-enemies — the census's `stoppers` (the rules hand in none): a body parked on the
+    // block's only path costs one of its kill verbs, and a room priced without it is unchanged.
+    it('a STOPPER on the only path costs one of its keys; with none the price is the free control\'s', () => {
+        const r = roomWith('.');
+        const stoppers = [{ tx: 3, ty: 2, keys: [flag('hasSword'), flag('hasSpear')], label: 'bob' }];
+        const search = (extra) => blockHolderSearch(r.grid, {
+            blocks: [BLOCK], holders: [BUTTON], lockCells: new Set([r.lock]), tileTypes: r.tileTypes, keyOf: conditionKey, ...extra,
+        }).entries(r.at(1, 2)).sets;
+        expect(search({ stoppers })).toEqual([['flag:hasSpear'], ['flag:hasSword']]);
+        expect(search({ stoppers: [] })).toEqual([[]]);
     });
 
     it('a FIRE block costs Fire on top of its path', () => {
@@ -329,5 +343,105 @@ describe('the rope RUN is solid at the cut\'s condition — L39 (the corridor), 
     it('L28: the run (10..12, 4) costs the cut on every tile', () => {
         const grid = gridOf(MAP, 28);
         expect([10, 11, 12].map((x) => priced(grid, x, 4))).toEqual([CUT, CUT, CUT]);
+    });
+});
+
+/**
+ * ⛓ RULES l63-pole-crossings — a struck block's crossing, priced by its push paths: the block stops at a STOPPER (a static,
+ * unkillable body) unless one of its keys is held, is destroyed on a pit, and the crossing must reach the WHOLE far side.
+ */
+describe('blockCrossingCost — the far side behind a pushed block', () => {
+    // Row 1: the near side (x 5..6), the block (x 4), the far side (x 1..3), a pit at x 0. A stopper at x 2 when asked.
+    const SPEAR = flag('hasSpear');
+    const corridor = () => {
+        const r = room(['#######', '#......', '#######']);
+        r.grid.cells[r.at(4, 1)] = { ...r.grid.cells[r.at(4, 1)], kind: 'gated', conditions: [SPEAR] };
+        r.grid.cells[r.at(1, 1)].kind = 'sink';
+        r.tileTypes.set(r.at(1, 1), 6);
+        return r;
+    };
+    const behind = { N: [[0, -1]], E: [[1, 0]], S: [[0, 1]], W: [[-1, 0]] };
+    const cost = (r, { stoppers = [], stances = behind, start, goal }) => blockCrossingCost(r.grid, {
+        block: { tx: 4, ty: 1, condition: SPEAR }, stances, stoppers, tileTypes: r.tileTypes, keyOf: conditionKey,
+        held: [conditionKey(SPEAR)],
+    }, r.at(...start), new Set(goal.map((t) => r.at(...t))));
+    const WEST = [[2, 1], [3, 1]];
+
+    it('free beyond the push item when nothing stops the block: it goes on into the pit', () => {
+        expect(cost(corridor(), { start: [5, 1], goal: WEST }).sets).toEqual([[]]);
+    });
+
+    it('a stopper on the far side parks the block in the way: the crossing costs the stopper\'s key', () => {
+        const stoppers = [{ tx: 2, ty: 1, keys: ['lit'], label: 'darktrap' }];
+        expect(cost(corridor(), { stoppers, start: [5, 1], goal: WEST }).sets).toEqual([['lit']]);
+    });
+
+    it('a stopper no key removes: no way (the caller refuses it by name)', () => {
+        const stoppers = [{ tx: 2, ty: 1, keys: [], label: 'darktrap' }];
+        expect(cost(corridor(), { stoppers, start: [5, 1], goal: WEST }).sets).toEqual([]);
+    });
+
+    it('a thrust\'s stance two cells back (over a pit) still pushes, and the player stays on that stance', () => {
+        const r = corridor();
+        r.grid.cells[r.at(5, 1)].kind = 'sink';
+        expect(cost(r, { start: [6, 1], goal: WEST }).sets).toEqual([]);
+        const thrust = { N: [[0, -1], [0, -2]], E: [[1, 0], [2, 0]], S: [[0, 1], [0, 2]], W: [[-1, 0], [-2, 0]] };
+        // Pushed W from [6,1] across the pit [5,1]; the player cannot follow it, so the far side stays out of reach.
+        expect(cost(r, { stances: thrust, start: [6, 1], goal: WEST }).sets).toEqual([]);
+    });
+
+    // ⛓ RULES rules-block-stoppers — the one search, exported for the census: every cell the block stood on, and the
+    // fatal tiles it was pushed onto.
+    it('blockPushSearch with no goal: the cells the block stands on and the pit it is pushed into', () => {
+        const r = corridor();
+        const search = (stoppers) => blockPushSearch(r.grid, {
+            block: { tx: 4, ty: 1, condition: SPEAR }, stances: behind, stoppers, tileTypes: r.tileTypes, keyOf: conditionKey,
+            held: [conditionKey(SPEAR)],
+        }, r.at(5, 1), null);
+        const tiles = (set) => [...set].map((i) => [i % 7, Math.floor(i / 7)]).sort((a, b) => a[0] - b[0]);
+        const free = search([]);
+        expect(free.ok).toBe(false);
+        expect(tiles(free.cells)).toEqual([[2, 1], [3, 1], [4, 1]]);
+        expect(tiles(free.fatal)).toEqual([[1, 1]]);
+        const parked = search([{ tx: 2, ty: 1, keys: [], label: 'darktrap' }]);
+        expect(tiles(parked.cells)).toEqual([[3, 1], [4, 1]]);
+        expect(parked.fatal.size).toBe(0);
+    });
+});
+
+// ⛓ RULES rules-l40-bk2-witness / rules-l40-bk2-commit — the pulser path: a fire block is hit AWAY from the hitter, a
+// Pulser shoves it one tile away from its centre, and the walk to the Pulser group's activator is priced in the events of
+// the latched locks it must pass.
+describe('the pulser path (hit-away stances, the shove, the activator walk)', () => {
+    it('hitAwayStances: a push in a direction keeps only the stances on the far side of that axis', () => {
+        const stances = { N: [[0, -1], [0, 1], [-1, -1]], E: [[1, 0], [-1, 0], [1, 1]] };
+        expect(hitAwayStances(stances)).toEqual({ N: [[0, -1], [-1, -1]], E: [[1, 0], [1, 1]] });
+    });
+
+    it('pulserShoveTarget: the L40 geometry shoves the fire block one tile west; plain blocks and out-of-reach pulses are not shoved', () => {
+        // pushableblockfire@576,576 and pulser@592,576 (L40): centres (584,584) and (600,584), a = 0 → west.
+        expect(pulserShoveTarget({ tx: 36, ty: 36, type: 'pushableblockfire' }, { x: 592, y: 576 })).toEqual({ tx: 35, ty: 36 });
+        expect(pulserShoveTarget({ tx: 36, ty: 36, type: 'pushableblock' }, { x: 592, y: 576 })).toBe(null);
+        expect(pulserShoveTarget({ tx: 30, ty: 36, type: 'pushableblockfire' }, { x: 592, y: 576 })).toBe(null);
+    });
+
+    // A corridor: start (1,1), a latched door D at (3,1), the activator A at (5,1).
+    const corridor = () => room(['#######', '#.....#', '#######']);
+    const KEY = 'L9 flag 1: wandlock@48,16 cleared';
+    it('activatorReachCost: a latched door on the only way costs its event; a free corridor costs nothing', () => {
+        const r = corridor();
+        const args = { start: r.at(1, 1), activators: [r.at(5, 1)], keyOf: conditionKey };
+        expect(activatorReachCost(r.grid, { ...args, latched: [{ key: KEY, cells: [r.at(3, 1)] }] })).toEqual({ sets: [[KEY]], refused: null });
+        expect(activatorReachCost(r.grid, args)).toEqual({ sets: [[]], refused: null });
+    });
+
+    it('activatorReachCost: a cell the GRID gates on the same event ({event}, R-A5\'s in-room press rule) opens with that event', () => {
+        const r = corridor();
+        r.grid.cells[r.at(3, 1)] = { kind: 'gated', conditions: [{ event: KEY }], faces: {}, dirs: {}, manual: [], labels: [] };
+        const reach = activatorReachCost(r.grid, {
+            start: r.at(1, 1), activators: [r.at(5, 1)], keyOf: conditionKey, latched: [{ key: KEY, cells: [r.at(3, 1)] }],
+        });
+        // Mutant (the event held only by its bare name, not as the grid's `event:` key): no set opens it.
+        expect(reach).toEqual({ sets: [[KEY]], refused: null });
     });
 });

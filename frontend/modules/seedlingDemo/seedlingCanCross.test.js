@@ -11,10 +11,13 @@
  *   model-refused  the Ghost Sword on L14: `levelRun` refuses the press arm
  *
  * and D2's derivation over L16 → L18 (`stairsup@352,80`) from L15, pool
- * {sword, conch}: the block-route search's REAL `MAX_ROUTE_ORDERS` bound
- * (`undecided`, read off `SolverRefusal.bound`), a minimal set not proved
- * minimal, and — since ROBUST D3 — the Conch no longer turning the Sword's `can`
- * into `cannot` (the PULL rung probes past the sandtrap to the lane).
+ * {sword, conch}: until js route-census (2026-10-24) ∅ and {conch} were
+ * `undecided` on the block-route search's REAL `MAX_ROUTE_ORDERS` bound (8);
+ * at 48 that search EXHAUSTS at depth 11 (`blockRoute.test.js` pins its
+ * census), the frontier reaches the lock's hold stance and refuses on a real
+ * danger, so both are `cannot` and {sword} is minimal AND proved. Since
+ * ROBUST D3 the Conch no longer turns the Sword's `can` into `cannot` (the
+ * PULL rung probes past the sandtrap to the lane).
  *
  * ⛔ No clock is read: every budget here is the deterministic consult counter.
  */
@@ -72,11 +75,14 @@ describe('canCross — one real case per verdict', () => {
 
     // ⛓ LINEFLIP (W1 `collideLinePointsExact` ON): the wallflyer's untruncated ray re-plans the walk, and the refusal is
     // now the re-planned corridor's stall short of waypoint 0, not the wallflyer danger — still `cannot` (measured).
-    it('cannot: L22 from L25 toward L29, bare — the re-planned corridor stalls short of (88,88), a true refusal', () => {
+    // ⛓ CORRIDORFLIP (⚖ user 2026-11-12, the CORRIDORFLIP flip): the corridor now prices the live wallflyer, so the refusal names it (was: the re-planned
+    // corridor's stall short of (88,88) within 400 ticks, `obstacle: null`). Still `cannot`, still a true refusal.
+    it('cannot: L22 from L25 toward L29, bare — the combat ladder is exhausted on wallflyer@48,112, a true refusal', () => {
         const r = canCross({ level: 22, exit: 29, arrival: { from: 25 }, dashMode: 'none', witness: false });
         expect(r.verdict).toBe('cannot');
-        expect(r.cause).toMatchObject({ kind: 'refusal', basis: 'field', name: 'SolverRefusal', obstacle: null });
-        expect(r.why).toMatch(/the re-planned corridor failed too — .* waypoint 0 \(88,88\): not reached within 400 ticks/);
+        expect(r.cause).toMatchObject({ kind: 'refusal', basis: 'field', name: 'SolverRefusal',
+            obstacle: { kind: 'danger', id: 'wallflyer@48,112' } });
+        expect(r.why).toMatch(/the combat ladder is EXHAUSTED[\s\S]*wallflyer@48,112/);
         expect(r.witness).toBeUndefined();
     });
 
@@ -199,15 +205,17 @@ describe('canCross — deterministic, and stamped', () => {
 });
 
 describe('deriveMinimalSets — the derivation question, with its caveats visible', () => {
-    it('L16 → L18 from L15 over {sword, conch}: {sword} is minimal but unproved, and {sword, conch} also CAN (ROBUST D3)', () => {
+    it('L16 → L18 from L15 over {sword, conch}: {sword} is minimal and PROVED (route census), and {sword, conch} also CAN (ROBUST D3)', () => {
         const d = deriveMinimalSets({ level: 16, exit: { x: 352, y: 80 }, arrival: { from: 15 }, dashMode: 'none',
             pool: ['sword', 'conch'] });
         expect(d.rows.map((r) => [r.set.join('+') || '∅', r.verdict])).toEqual([
-            ['∅', 'undecided'], ['conch', 'undecided'], ['sword', 'can'], ['sword+conch', 'can']]);
-        expect(d.rows[0].why).toMatch(/^bound: .*hit `MAX_ROUTE_ORDERS`/);
-        expect(d.rows[0].cause).toMatchObject({ kind: 'bound', basis: 'field', bound: 'MAX_ROUTE_ORDERS', limit: 8 });
+            ['∅', 'cannot'], ['conch', 'cannot'], ['sword', 'can'], ['sword+conch', 'can']]);
+        // ⛔ Put `MAX_ROUTE_ORDERS` back to 8 and ∅ is `undecided` on that bound again.
+        expect(d.rows[0].why).not.toMatch(/MAX_ROUTE_ORDERS/);
+        expect(d.rows[0].cause).toMatchObject({ kind: 'refusal', basis: 'field',
+            obstacle: { kind: 'danger', id: 'bob@48,96' } });
         expect(d.minimal).toEqual([['sword']]);
-        expect(d.unprovedBelow).toEqual({ sword: [[]] });
+        expect(d.unprovedBelow).toEqual({});
         expect(d.nonMonotone).toEqual([]);
         expect(d.solver).toBe(solverStamp().id);
     }, 120_000);

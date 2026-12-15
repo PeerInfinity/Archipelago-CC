@@ -131,6 +131,7 @@
  */
 import { buildLevelWorld, ENTITY_CLASSES, LevelWorldError, TILE_SIZE } from './levelWorld.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
+import { routeDiffersLine } from './frontierReadout.js';
 /**
  * ⛓ THE ▶ LOAD-IN-WASM PAYLOAD BUILDERS — the ONE fold (`buildStagedTape`) and
  * the ONE exporter/validator/chunker the CLI rows already use. ⛔ All four are
@@ -138,8 +139,9 @@ import { levelSourceFromAtlas } from './atlasSource.js';
  * why a browser page may import them at all.
  */
 import { mapDocumentPath } from '../flashPanel/mapDocumentPath.js';
+import { findMazeCounterparts, mazeLinkFor } from './seedlingMazeLink.js';
 import { buildStagedTape } from './botDriverV1.js';
-import { buildLevelSet, vanillaRecordSet } from './levelSetExporter.js';
+import { buildLevelSet } from './levelSetExporter.js';
 import {
     planLevelSetChunks, roomSourceKind, stampLevelSetIdentity, validateLevelSet,
 } from './levelSetValidator.js';
@@ -171,7 +173,8 @@ import { goalEarnedWitness, R7_GOAL_LEDGER, seamBootFields } from './r7Acceptanc
 import {
     censusGoalOptions, censusWorld, defaultGoalsFromCensus, formatGoalsParam,
     harvestPresets, itemFlagsOf, ITEM_FORM_FIELDS, parseGoalsParam, readSolveParams,
-    solveForPage, stagingFromJson, TRUE_START_CHAIN, TRUE_START_SEGMENT, withItemFlag,
+    solveForPage, stagingFromJson, TRUE_START_CHAIN, TRUE_START_SEGMENT, withAllItemFlagsToggled,
+    withItemFlag,
 } from './watchSolve.js';
 import {
     activeTraceIndex, arrowLanesAt, ATTACK_HOLD_DEFAULT, attackHoldsAt, attackRectsAt,
@@ -188,16 +191,16 @@ import {
     traceSidecarPath, worldChangesAt, dialogueAt,
 } from './watchOverlays.js';
 import {
-    clampTick, createManualSession, foldRoundTrip, heldFromCodes, KEYBOARD_ROWS,
-    liveOverlaysFor, parseTapeText, readViewParams, serializeTapeText, tapeKeyForCode,
+    clampTick, createManualKeys, createManualSession, foldRoundTrip, KEYBOARD_ROWS,
+    liveOverlaysFor, parseTapeText, readViewParams, serializeTapeText, touchSendFor,
 } from './watchManual.js';
 import {
     agreementWithPayload, agreementWithTrace, BIOME_NAMES, describeState, displaySolve,
     DIRECTED_ANCHOR_TRIES, applyDirective, describeKeptKind, directedCost, displayStaging,
     ELEMENTS_CONTROL_DEFAULT, ELEMENTS_CONTROL_LIST, elementsAskSpelling, elementsControlValue,
     elementsFromControl,
-    generateStep, generationRows, ladderCost, paletteFor, readGenerateParams,
-    skeletonCatalogue, tileAtPoint, writeGenerateParams,
+    generateStep, generationRows, ladderCost, paletteWithTerrains, readGenerateParams,
+    skeletonCatalogue, terrainsSpelling, tileAtPoint, writeGenerateParams,
 } from './watchGenerate.js';
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
@@ -249,6 +252,7 @@ import {
 import {
     END_STATE_TOLERANCE, levelSetDisagreement, remapStreamRooms, roomOfGeneratedLevel,
     shipToWasm, stagesOf, VERDICT_SCOPE, verdictBlock, WASM_PAGE, WASM_STAGES, verdictOf,
+    WASM_MANIFEST, secondariesCapableOf, wasmPageFor,
 } from './watchWasm.js';
 import { foldLedger } from './procgenLedger.js';
 import {
@@ -257,7 +261,7 @@ import {
 // ⛓ SLICE 4: the catalogue is DATA (`catalogueRows`) and the restriction is a
 // palette operation (`restrictPalette`) — both live where palettes live, and
 // this file only renders and wires them.
-import { catalogueRows, restrictPalette } from './procgenPalette.js';
+import { TERRAIN_OFFERS, catalogueRows, restrictPalette } from './procgenPalette.js';
 // ⛓ EDITOR v3 C1: `TERRAIN_NAMES` LEFT with the picker it filled — the edit
 // section is shared with the EDIT arm now, and `watchEditor` mounts it, so
 // this file keeps no second list of what a terrain is.
@@ -289,6 +293,7 @@ import {
  * what made widening the roster a page change and not a data change.
  */
 import { DEFAULT_PLACE_TYPE, mountWatchEditor } from './watchEditor.js';
+import { EditSolveError, editSolveGoals, parseSolveItems, solveEditedRoom } from './editSolve.js';
 import { createSeedlingEditAdapter } from './seedlingEditAdapter.js';
 /**
  * ⛓⛓⛓ EDITOR v3 D2 — the SET session's DOM, and the three things it cannot
@@ -300,7 +305,7 @@ import { createSeedlingEditAdapter } from './seedlingEditAdapter.js';
  * for it). Both are headless-safe by their own headers — no `node:` imports, no
  * top-level await — which is what makes them loadable on this page at all.
  */
-import { mountWatchSetEditor } from './watchSetEditor.js';
+import { editorVanillaSet, mountWatchSetEditor } from './watchSetEditor.js';
 import {
     createSeedlingSetAdapter, createSetSession, downloadSet, setRecord, setSessionRoomSource,
 } from './seedlingSetAdapter.js';
@@ -310,10 +315,15 @@ import {
 } from '../presets/documentBundle.js';
 import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
-import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { WATCH_SET_ATLAS, handoverRefusalOf, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
+import { statusLineAtTake } from './watchSaveLine.js';
+import { atlasBaseTag, edgeSentence, neighbourLevel, pickLevel, roomDirtyOf, searchWithLevel } from './watchEditLevel.js';
+import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
-import { TOOLS, UNDO_COMMAND_ID } from '../procgenCore/editorView.js';
+import { REDO_COMMAND_ID, TOOLS, UNDO_COMMAND_ID } from '../procgenCore/editorView.js';
 import { createEditSession, foldEdits, resolveBase } from '../procgenCore/editCore.js';
+import { saveRefusal } from './entityLinks.js';
 /**
  * ⛓ THE ONE OEL READER AND THE ONE WRITER, which now sit in one file — EDITOR
  * v3 C1 moved `parseOelLevel` beside `recordToOel` so the EDIT arm's
@@ -330,6 +340,19 @@ import { parseOelLevel, recordToOel } from './procgenLevelOel.js';
  * the two can be armed at a time"*) would be a claim nothing kept.
  */
 const TEMPLATE_TOOL = 'template';
+
+/**
+ * ⛓ Seedling editor E1 — THE EDITOR PALETTE's tile art: the frame `watchArt.paletteTileFrame` names on the
+ * sheets this page decoded, or `null` (the chip is its swatch). ⛔ It follows the "Seedling art" toggle exactly
+ * as the canvas does, so a chip never shows art the room is not drawn in. `state()` keys the chips' redraw.
+ */
+function editorTileFrame(layer, column) {
+    if (!labArtActive()) return null;
+    const fr = paletteTileFrame(labArt.art, layer, column);
+    const image = fr ? labArt.images?.get(fr.sheetRef) : null;
+    return image ? { image, sx: fr.sx, sy: fr.sy, sw: fr.sw, sh: fr.sh } : null;
+}
+editorTileFrame.state = () => `${labArt.status}:${labArt.on}`;
 import { createLifetimeHolder } from './watchLifetime.js';
 // ⛓ SLICE 4 (constructive-mode arc): ONE summary of this page's state, in the
 // shape `procgenCore/labProtocol.js` asks for. ⛔ A PROJECTION of the readouts
@@ -362,7 +385,27 @@ import { applyGlossaryTips, legendTipFor } from '../procgenDocs/glossaryTips.js'
 import {
     FLOOR_COLOUR, OBJECT_SOLID_FAMILIES, SCENERY_COLOUR, SOLID_COLOUR, TILE_COLOURS, objectSolidColour,
 } from './rectPalette.js';
-
+// ⛓ LAB L2 (seedling-lab-static-art): the original graphics, static — see `watchArt.js`.
+import {
+    createLabArtPainter, labArt, labArtActive, labArtOps, mountLabArtToggle, publishLabArtDraw, rememberRoomRecord,
+    roomRecordOf, setLabArtRedraw, placementBodies, paletteTileFrame, loadLabArt,
+} from './watchArt.js';
+// ⛓ seedling-gen-biomes-1 (C1): the generated room's LOOK, drawn by the generate arm (never written to its record).
+import { LAB_LOOK_CHOICES, LAB_LOOK_OWN, applyLook, labLookOf } from './procgenLook.js';
+/**
+ * ⛓ THE ON-SCREEN CONTROLS (slice `seedling-lab-touch-controls`) — the flash panel's, imported AS IS: the d-pad and
+ * buttons Seedling's `games/seedling.json` declares, shown by the same auto/on/off rule (`?touch=1`, a coarse pointer).
+ */
+import { mountTouchControls, parseTouchLayout, touchControlsVisible } from '../flashPanel/touchControls.js';
+/**
+ * ⛓ THE "ON-SCREEN CONTROLS" OPTION (slice `seedling-lab-touch-visible`) — the panel's auto/on/off setting, its
+ * remembered per-browser value and the `?touch=` start; the visibility rule stays `touchControlsVisible`.
+ */
+import { initialLabTouchSetting, writeLabTouchSetting } from './watchTouchOption.js';
+// ⛓ LAB L3: ▶ load in JS — the same ship over the JS transport, and the key path into its frame.
+import { JS_STAGES, shipToJs } from './watchWasm.js';
+import { dispatchGameKey } from '../flashPanel/gameInput.js';
+import { FRAME_TAPE_NOTE, labTouchShownInitially, tapeHoldsFrame } from './watchTouchOption.js';
 
 /**
  * ⛓ REPO-RELATIVE PATHS ARE RESOLVED FROM THIS MODULE'S OWN URL, NOT FROM
@@ -621,6 +664,11 @@ function readParams() {
          * the parameter the same way and refuse the same values.
          */
         room: readRoomParam(q.get('room')),
+        /**
+         * ⛓ SEEDLING EDITOR E3 — the SET overview's view: the MAP (default) or, with `?setView=strip`, the one-row
+         * strip in index order. Any other value is the map.
+         */
+        setView: q.get('setView') === 'strip' ? 'strip' : 'map',
         side: (q.get('side') || 'js').toLowerCase(),
         speed: Number(q.get('speed') || 1),
         // ⚠ RAW. `parseLayersParam` is where it is decided, and it is pure so
@@ -754,6 +802,8 @@ function resetPageChrome() {
      * outlives the press that started it.
      */
     delete window.__editorWasm;
+    // ⛓ LAB L3: and the JS ship's, for the same reason.
+    delete window.__editorJs;
     $('wasmPanel').hidden = true;
     $('wasmStage').textContent = '';
     $('wasmStages').textContent = '';
@@ -881,6 +931,17 @@ async function stagingForMount(boxEl, params) {
  * `runTape` picks it — a viewer that consulted a different census could
  * refuse to draw a level the run happily walks through.
  */
+/**
+ * ⛓ LAB L2 — the art pass's painter, ONE per page: its tile-layer cache is per
+ * CANVAS, because `previewLevel` builds a new renderer for every still.
+ */
+const labArtPainter = createLabArtPainter((w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+});
+
 function makeRenderer(canvas) {
     const ctx = canvas.getContext('2d');
     const trail = [];
@@ -907,8 +968,13 @@ function makeRenderer(canvas) {
     function fit(world) {
         const w = world.width * TILE_SIZE;
         const h = world.height * TILE_SIZE;
+        // ⛓ LAB L2: a DETACHED canvas (the set editor's stills: `setEditorView`
+        // creates one and blits it) has no parent to measure — it is drawn at
+        // scale 1 and the strip scales the blit. Measured before: every still
+        // threw here (`null.clientWidth`), so the strip never showed a room.
+        const room = canvas.parentElement ? canvas.parentElement.clientWidth - 8 : w;
         scale = Math.max(1, Math.min(
-            Math.floor((canvas.parentElement.clientWidth - 8) / w),
+            Math.floor(room / w),
             Math.floor(560 / h),
         ));
         canvas.width = w * scale;
@@ -1049,6 +1115,8 @@ function makeRenderer(canvas) {
     };
 
     const unknownGlyphs = new Set();
+    // ⛓ LAB L2: what the last draw's art pass painted (`paintOps`' counts), or null for rectangles.
+    let artDrawn = null;
     function glyph(kind, x, y, colour, source) {
         const r = Math.max(3, 2 * scale);
         const px = Math.round(x * scale);
@@ -1094,31 +1162,57 @@ function makeRenderer(canvas) {
         fit,
         draw(world, state, opts) {
             if (!fitted(world)) fit(world);
-            ctx.fillStyle = '#101014';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Tiles. A SOLID leaves the getState candidate list, so it is
-            // drawn as a wall regardless of its type — that IS the fact the
-            // resolver acts on.
-            const solidRects = new Set(world.solids.map((s) => `${s.rect.x},${s.rect.y}`));
-            for (const t of world.tiles) {
-                const isSolid = solidRects.has(`${t.rect.x},${t.rect.y}`);
-                rect(t.rect, isSolid ? SOLID_COLOUR : (TILE_COLOURS[t.t] ?? FLOOR_COLOUR));
+            /**
+             * ⛓ LAB L2 — THE ORIGINAL GRAPHICS, STATIC (`watchArt.js`). With the
+             * art on, the room, its pickups, the sample's bodies and the player
+             * are ONE `roomOps` list at tick 0 over the cached tile layer; the
+             * rectangle fills below are the fallback (art off, or not loaded).
+             * ⛔ Every overlay after this point draws on top either way; only the
+             * FILLS change (the teleporter, pit and pixelmask outlines stay).
+             */
+            const artOn = labArtActive();
+            artDrawn = null;
+            if (artOn) {
+                // ⛓ LAB L2b: the sample at the cursor carries the run's changes (pushed blocks, broken
+                // rocks, opened locks…); a room the samples do not cover draws its placement bodies.
+                const sample = (opts.samples ?? [])[opts.cursor ?? 0] ?? null;
+                const ops = labArtOps(world, labArt.art, {
+                    record: roomRecordOf(world), state, sample,
+                    bodies: sample?.level === world.level
+                        ? bodiesAt(opts.samples, opts.cursor ?? 0, world.level).bodies
+                        : placementBodies(world),
+                });
+                artDrawn = labArtPainter.paint(ctx, canvas, world, ops, labArt.images, labArt.art);
+                if (ops.families) artDrawn = { ...artDrawn, families: ops.families };
             }
-            // A HOLE is a cell with no tile at all — walkable, and the only
-            // place the sticky resolver is observable. Left as background.
+            if (canvas.id === 'canvas') publishLabArtDraw(artDrawn);
+            if (!artOn) {
+                ctx.fillStyle = '#101014';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Object solids (buildings, statues, NPCs...) and pixelmasks.
-            // ⛓ GROUP B: coloured by the run's own family join, not by tag —
-            // see `OBJECT_SOLID_FAMILIES`. Scenery keeps the old grey.
-            for (const s of world.objectSolids) rect(s.rect, objectSolidColour(s), 0.85);
+                // Tiles. A SOLID leaves the getState candidate list, so it is
+                // drawn as a wall regardless of its type — that IS the fact the
+                // resolver acts on.
+                const solidRects = new Set(world.solids.map((s) => `${s.rect.x},${s.rect.y}`));
+                for (const t of world.tiles) {
+                    const isSolid = solidRects.has(`${t.rect.x},${t.rect.y}`);
+                    rect(t.rect, isSolid ? SOLID_COLOUR : (TILE_COLOURS[t.t] ?? FLOOR_COLOUR));
+                }
+                // A HOLE is a cell with no tile at all — walkable, and the only
+                // place the sticky resolver is observable. Left as background.
+
+                // Object solids (buildings, statues, NPCs...).
+                // ⛓ GROUP B: coloured by the run's own family join, not by tag —
+                // see `OBJECT_SOLID_FAMILIES`. Scenery keeps the old grey.
+                for (const s of world.objectSolids) rect(s.rect, objectSolidColour(s), 0.85);
+            }
             for (const p of world.pixelmasks) outline(p.rect, '#a06060');
 
             // Volumes. Teleporters and pits are TRANSPORT; the rest are
             // avoid volumes the planner routes around.
             for (const tp of world.teleporters) {
                 if (tp.deactivated) continue;
-                rect(tp.rect, '#2fa8a0', 0.35);
+                if (!artOn) rect(tp.rect, '#2fa8a0', 0.35);
                 outline(tp.rect, '#3fd8ce');
             }
             for (const t of world.tiles) {
@@ -1478,7 +1572,9 @@ function makeRenderer(canvas) {
              * a player can be collision-clear of a pit and reading `pit`.
              */
             outline(terrainProbeRect(state.x, state.y), '#ffd75f');
-            rect(playerBoxAt(state.x, state.y), '#ffffff', 0.9);
+            // ⛓ LAB L2: over the sprite the hitbox is an OUTLINE, so the art shows.
+            if (artOn) outline(playerBoxAt(state.x, state.y), '#ffffff');
+            else rect(playerBoxAt(state.x, state.y), '#ffffff', 0.9);
 
             // Markers LAST, so the one the player is standing on is not
             // painted over by the player.
@@ -1543,6 +1639,8 @@ function makeRenderer(canvas) {
         },
         /** Shapes met that this renderer has no arm for; empty is the norm. */
         get unknownShapes() { return [...unknownShapes]; },
+        /** ⛓ LAB L2: the last draw's art counts (`{sprites, rects, fallbacks}`), or null when it drew rectangles. */
+        get artDrawn() { return artDrawn; },
         /** Marker sources met that this renderer has no GLYPH for; same law. */
         get unknownGlyphs() { return [...unknownGlyphs]; },
     };
@@ -1828,6 +1926,14 @@ function publishCampaign(seq, parsedTapes, names, run) {
                 refusal: artifact.refusal,
                 complete: artifact.complete === true,
                 why: artifact.why,
+                /**
+                 * ⛓ TILE-FRONTIER-ROUTE — the route the chain was recorded on,
+                 * and where TODAY's route-only route leaves it. `undefined` (the
+                 * field absent) means the census had no survey to compare, which
+                 * the readout says rather than reading it as "the same route".
+                 */
+                recordingRoute: artifact.recordingRoute ?? null,
+                routeDiffers: artifact.coverage?.['route-only']?.differsFromRecorded,
                 source: FRONTIER_PATH,
             }
             : { chain: null, lastArrival: null, nextStep: null, refusal: null,
@@ -1882,6 +1988,8 @@ function renderCampaign(c) {
         // ⛓ R9 slice L18b: the chain walks EVERY route step — nothing is in front
         //   of it on this route, which is not the same sentence as "no work order".
         parts.push(`<b>ROUTE COMPLETE</b> — ${esc(c.frontier.why)}`);
+        const moved = routeDiffersLine(c.frontier);
+        if (moved) parts.push(esc(moved));
     } else {
         parts.push(`⚠ no work order — ${esc(c.frontier.why ?? 'the frontier artifact '
             + 'names no refused step')}`);
@@ -2216,6 +2324,13 @@ async function runJsSequence(params, lifetime) {
     const { levelSource } = await armPrelude(params, lifetime);
     const walked = await walkSequence(params, lifetime, levelSource);
     if (!walked || walked.stopped || !walked.seq.admitted) return walked?.seq ?? null;
+    // ⛓ seedling-js-replay-continuation: the admitted walk is what ▶ load in JS ships (`replayJsShipFor`).
+    if (lifetime.alive()) {
+        jsSequenceWalk = walked;
+        // ⛓ seedling-js-cloud-landings (lab review note 1): the button armed DISABLED at mount; the walk arms it.
+        replayJsShip = replayJsSequenceShip();
+        setJsShippable(replayJsShip);
+    }
     return replayTape(walked.combinedParsed, walked.label, params, levelSource, null, null,
         { precollected: walked.combined, sequence: walked.seq });
 }
@@ -2375,8 +2490,12 @@ function makeWorldFor(levelSource, staging) {
     return (n) => {
         if (!worlds.has(n)) {
             const cleared = clearedByLevel.get(n);
-            worlds.set(n, buildLevelWorld(levelSource(n),
-                cleared ? { roles, cleared } : { roles }));
+            const record = levelSource(n);
+            // ⛓ LAB L2: the record rides with the world, for the shown portals.
+            // ⛓ LAB L2b: and the room's context, for its tick-0 placement run (`watchArt.placementRunOf`).
+            worlds.set(n, rememberRoomRecord(buildLevelWorld(record,
+                cleared ? { roles, cleared } : { roles }), record,
+            { levelSource, staging, scratchPersistence: isHeldLevel(n) }));
         }
         return worlds.get(n);
     };
@@ -2525,6 +2644,9 @@ function mountLayerControls(on, redraw) {
     autoLabel.appendChild(document.createTextNode(
         ' auto-advance ceremony text while driving (records the X releases)'));
     knobBox.appendChild(autoLabel);
+    // ⛓ LAB L2: this arm's redraw is what an art change repaints (the toggle is
+    // `mountArm`'s, in its own box `#labArtBox`).
+    setLabArtRedraw(redraw);
     const swatch = (colour, text) =>
         `<span class="sw"><i style="background:${colour}"></i>${text}</span>`;
     $('legend').innerHTML = [
@@ -3509,6 +3631,18 @@ function mountBootForm(formEl, boxEl, noteEl, lifetime, onChange = () => {}) {
         fields.appendChild(label);
         return { f, input };
     });
+    /**
+     * ⛓ TOGGLE ALL (user, 2026-10-25) — every CHECKBOX item at once, through
+     * the same parse → edit-the-block → re-serialise path a single box uses
+     * (`withAllItemFlagsToggled` has the rule). Not a `data-boot-field`: it
+     * writes no field of its own, and the rows that count controls count those.
+     */
+    const toggleAll = document.createElement('button');
+    toggleAll.id = `${formEl.id}-toggleAll`;
+    toggleAll.textContent = 'toggle all';
+    toggleAll.title = 'all ticked → untick every item; otherwise tick every item (health is left alone)';
+    fields.appendChild(document.createTextNode(' '));
+    fields.appendChild(toggleAll);
     const why = document.createElement('span');
     fields.appendChild(why);
 
@@ -3531,6 +3665,7 @@ function mountBootForm(formEl, boxEl, noteEl, lifetime, onChange = () => {}) {
                     ? '' : String(flags[f.id]);
             }
         }
+        toggleAll.disabled = !staging;
         why.textContent = refusal
             ? `  ⚠ the block below will not parse, so these are disabled — ${refusal}`
             : writeRefusal ? `  ⚠ not written — ${writeRefusal}` : '';
@@ -3566,6 +3701,18 @@ function mountBootForm(formEl, boxEl, noteEl, lifetime, onChange = () => {}) {
             onChange();
         };
     }
+    toggleAll.onclick = () => {
+        let parsed;
+        try {
+            parsed = stagingFromJson(JSON.parse(boxEl.value));
+        } catch {
+            sync();
+            return;
+        }
+        boxEl.value = JSON.stringify(withAllItemFlagsToggled(parsed), null, 4);
+        sync();
+        onChange();
+    };
     /**
      * A block edited by hand re-derives the boxes — the other direction.
      *
@@ -3929,6 +4076,14 @@ let setArmSnapshot = () => null;
 const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
 
 /**
+ * ⛓⛓ S4 (seedling-custom-set-arm) — **A HOST'S SET NEVER SILENTLY REPLACES THE READER'S UNSAVED ONE.** Installed by
+ * the EDIT arm (`(set) => null | why`), asked by `hostLoad` BEFORE a handed-over level set is held; the rule is
+ * `watchSetIdentity.handoverRefusalOf` (pinned in node). A retired arm answers null (nothing to lose).
+ */
+let handoverRefusal = () => null;
+const installHandoverRefusal = (fn) => { handoverRefusal = fn; };
+
+/**
  * A source that answers for the held generated level and defers to the atlas
  * for everything else.
  *
@@ -4233,13 +4388,10 @@ async function mountBootPanel(params, lifetime, {
         }
         const here = block.boot.level;
         const at = atlasLevels.indexOf(here);
-        const next = at === -1
-            ? (dir > 0 ? atlasLevels[0] : atlasLevels[atlasLevels.length - 1])
-            : atlasLevels[at + dir];
+        // ⛓ lab-edit-level-picker: the walk and its edge sentence live in `watchEditLevel.js`, shared with EDIT's box.
+        const next = neighbourLevel(atlasLevels, here, dir);
         if (next === undefined) {
-            $('bootNote').textContent = `level ${here} is the ${dir > 0 ? 'last' : 'first'} `
-                + `level this atlas holds (${atlasLevels.length} of them), so there is no `
-                + `${dir > 0 ? 'next' : 'previous'} one`;
+            $('bootNote').textContent = edgeSentence(atlasLevels, here, dir);
             return;
         }
         await setLevel(next, at === -1
@@ -5049,7 +5201,13 @@ async function runManual(params, lifetime) {
     let session = null;
     let driving = false;
     let speed = params.speed;
-    const codes = new Set();
+    /**
+     * ⛓⛓ THE ONE WRITER of the held set (`createManualKeys`): the keyboard
+     * below and the on-screen controls both press through `keys.key`, behind
+     * the same `driving` gate, so a touch session folds to the tape the same
+     * presses on the keyboard would.
+     */
+    const keys = createManualKeys({ isDriving: () => driving });
     let renderer = null;
     let worldFor = null;
 
@@ -5062,10 +5220,7 @@ async function runManual(params, lifetime) {
      * typing a boot block into the textarea must not press X.
      */
     const onKey = (down) => (e) => {
-        if (!driving) return;
-        if (!tapeKeyForCode(e.code)) return;
-        e.preventDefault();
-        if (down) codes.add(e.code); else codes.delete(e.code);
+        if (keys.key(down, e.code)) e.preventDefault();
     };
     /**
      * ⛔⛔ THESE THREE ARE THE ARM-SWITCH HAZARD IN ITS SHARPEST FORM. They
@@ -5080,7 +5235,17 @@ async function runManual(params, lifetime) {
     lifetime.on(window, 'keyup', onKey(false));
     // A window that loses focus mid-press would otherwise hold that key for
     // the rest of the session — the tape would record a hold nobody made.
-    lifetime.on(window, 'blur', () => codes.clear());
+    lifetime.on(window, 'blur', () => keys.release('blur'));
+    // …and so would a page that is hidden or left mid-press (a phone's app
+    // switch is the common case once the on-screen controls are in play).
+    lifetime.on(document, 'visibilitychange', () => {
+        if (document.visibilityState === 'hidden') keys.release('hidden');
+    });
+    lifetime.on(window, 'pagehide', () => keys.release('pagehide'));
+    // ⛔ A RETIRED MANUAL LEAVES NO HELD KEY — and no controls (below).
+    lifetime.onRetire(() => keys.release('retire'));
+    await mountManualTouch(lifetime, keys, canvas, () => driving);
+    if (!lifetime.alive()) return;
 
     const drawLive = () => {
         const world = worldFor(session.run.level);
@@ -5119,7 +5284,7 @@ async function runManual(params, lifetime) {
             manualRow('tick', String(session.tick)),
             manualRow('level', `${last.level} (${world.width}x${world.height})`),
             manualRow('position', `${fmt(last.x)}, ${fmt(last.y)}`),
-            manualRow('held', [...heldFromCodes(codes)].sort().join(' + ') || '—'),
+            manualRow('held', [...keys.held()].sort().join(' + ') || '—'),
             manualRow('hits', `${session.run.playerHits.length}`),
             manualRow('deaths', `${session.run.playerDeaths.length}`),
             manualRow('clears', `${session.run.earnedClears.length}`),
@@ -5169,7 +5334,7 @@ async function runManual(params, lifetime) {
                      * because that is the part that can be wrong and therefore
                      * the part that has tests.
                      */
-                    const { held } = session.heldFor(heldFromCodes(codes),
+                    const { held } = session.heldFor(keys.held(),
                         { autoAdvanceText: autoAdvanceTextNow() });
                     session.step(held);
                     renderer.mark(session.run.state, session.run.level);
@@ -5179,6 +5344,7 @@ async function runManual(params, lifetime) {
             }
         } catch (e) {
             driving = false;
+            touchStrips.manualApply?.();
             // The run REFUSED (a soft-lock stance, an orphan clear). Its own
             // message, with the tick — and the session is kept, so STOP can
             // still fold what was driven up to it.
@@ -5213,9 +5379,18 @@ async function runManual(params, lifetime) {
                 + 'own message', e.message);
             return;
         }
+        /**
+         * ⛓ seedling-p4h-beside — the manifest is read now and asked at FOLD time: an inventory-menu C write folds
+         * into `secondaries` only for a `?wasm=` build that declares them (p4h); until the read lands, or on any
+         * other build, the fold refuses it by name.
+         */
+        let manualManifest = null;
+        fetch(WASM_MANIFEST, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+            .then((m) => { manualManifest = m; }, () => { manualManifest = null; });
         try {
             session = createManualSession({
                 levelSource, staging: block, name,
+                secondariesCapable: () => secondariesCapableOf(manualManifest, wasmPageFor(location.search)),
                 // ⛓ Same fork, same reason as SOLVE's — a generated room has
                 // no tape to declare a clear, and driving it is what would
                 // produce one.
@@ -5235,6 +5410,7 @@ async function runManual(params, lifetime) {
         renderer.reset();
         renderer.fit(worldFor(session.run.level));
         driving = true;
+        touchStrips.manualApply?.();
         acc = 0;
         $('manualStart').disabled = true;
         $('manualStop').disabled = false;
@@ -5248,6 +5424,12 @@ async function runManual(params, lifetime) {
     $('manualStop').onclick = async () => {
         if (!session) return;
         driving = false;
+        // ⛔ EVERY HELD KEY IS LET GO AT STOP — a key still down here would
+        // otherwise be down at the next START, held by nobody.
+        keys.release('stop');
+        // ⛓ read BEFORE the re-decide below takes the strip away (it exists only while the run drives)
+        const touchShown = Boolean(document.querySelector('#canvas + .flash-touch-controls'));
+        touchStrips.manualApply?.();
         $('manualStart').disabled = false;
         $('manualStop').disabled = true;
 
@@ -5286,6 +5468,10 @@ async function runManual(params, lifetime) {
             error: trip.error ? trip.error.message : null,
             inputs: trip.tape.inputs,
             clears: session.run.earnedClears.length,
+            // ⛓ the touch row reads these: the controls were mounted when STOP was pressed, and STOP released.
+            touch: touchShown,
+            released: keys.lastRelease(),
+            held: keys.codes(),
         };
         $('status').className = trip.ok ? 'ok' : 'bad';
         $('status').textContent = `${name} — ${session.tick} tick(s) driven, folded into `
@@ -5331,6 +5517,100 @@ async function runManual(params, lifetime) {
 
     $('status').textContent = `ready — level ${staging.boot.level} from ${origin}. `
         + 'Press START, then drive with the arrow keys and X/C.';
+}
+
+/**
+ * ⛓⛓ THE ON-SCREEN CONTROLS FOR MANUAL (slice `seedling-lab-touch-controls`).
+ *
+ * `flashPanel/touchControls.js` as is — the layout from `games/seedling.json`'s `touch_controls`, the buttons for the
+ * `js` transport (Esc is wasm-only: the JS run has no pause menu) — mounted under the canvas and wired to `keys`
+ * through `touchSendFor`, so a tap is a `keys.key` press like a keystroke. Shown by `touchControlsVisible` over the
+ * `#manualTouch` select — the panel's auto / on / off (auto = `?touch=1` or a coarse pointer; `?touch=0` hides them),
+ * remembered per browser (`initialLabTouchSetting`).
+ * ⚖ (seedling-lab-touch-fix; the user 2026-11-11: *"I think those controls should only appear after pressing
+ * Start."*) SHOWN ONLY WHILE THE RUN DRIVES (`isDriving`): mounted at START, unmounted at STOP and when the run
+ * refuses (held keys released, as on any unmount). This replaces L1b's "mounted at arm select, dimmed until START":
+ * a strip that showed before START did nothing, which is how it read as broken.
+ *
+ * ⛔ LIFETIME: the mount is destroyed on retire (its own listeners go with it, every held key released first), and
+ * it is `attach`ed to `keys`, so STOP / blur / hidden release a finger still on the d-pad too.
+ */
+async function mountManualTouch(lifetime, keys, canvas, isDriving) {
+    const box = $('manualTouch');
+    let layout = null;
+    try {
+        const r = await fetchArtifact(new URL('../flashPanel/games/seedling.json', import.meta.url));
+        layout = parseTouchLayout((await r.json()).touch_controls);
+    } catch (e) {
+        box.disabled = true;
+        box.parentNode.title = `on-screen controls unavailable — ${e.message}`;
+        return;
+    }
+    if (!lifetime.alive() || !layout) return;
+    let mounted = null;
+    let detach = null;
+    const unmount = () => {
+        detach?.();
+        mounted?.destroy();
+        mounted = null;
+        detach = null;
+    };
+    const apply = () => {
+        if (!lifetime.alive()) return;
+        if (!isDriving() || touchStrips.frameShip
+            || !touchControlsVisible(box.value, { matchMediaFn: window.matchMedia?.bind(window) })) {
+            unmount();
+            return;
+        }
+        if (mounted) return;
+        mounted = mountTouchControls({ doc: document, layout, send: touchSendFor(keys) });
+        mounted.setButtons('js');
+        mounted.setPlacement('below');
+        canvas.after(mounted.element);
+        detach = keys.attach(mounted);
+    };
+    box.disabled = false;
+    box.value = initialLabTouchSetting({ storage: labStorage(), search: location.search });
+    box.onchange = () => {
+        writeLabTouchSetting(labStorage(), box.value);
+        apply();
+    };
+    touchStrips.manualApply = apply;
+    lifetime.onRetire(unmount);
+    lifetime.onRetire(() => { if (touchStrips.manualApply === apply) touchStrips.manualApply = null; });
+    apply();
+}
+
+/**
+ * ⛓⛓ ONE STRIP AT A TIME (slice `seedling-lab-touch-fix`; ⚖ the user 2026-11-11: *"there are two copies of the
+ * touch controls on the lab page, and one of those copies never did anything"* — on a phone, the deployed site:
+ * *"a set of touchscreen controls above the js and wasm canvas that does nothing"*).
+ *
+ * MANUAL's strip drives the LAB's run (inert until START); a frame's strip drives the FRAME's game. With MANUAL as
+ * the source and a ship pressed, MANUAL's stayed mounted over the frame, and the person playing the frame pressed
+ * the one that only MANUAL's START wakes. So while a ship (▶ load in JS or ▶ load in wasm) holds the frame
+ * (`frameShip`), MANUAL's strip is UNMOUNTED (its held keys released, as on any unmount) and it comes back when the
+ * ship ends with the arm. `manualApply` is the live MANUAL mount's re-decide, or null.
+ */
+const touchStrips = { frameShip: false, manualApply: null };
+/** ⛓ Read-only diagnostics for the gates: which strip is owed, and why (no gate writes through this). */
+globalThis.__labTouch = {
+    get frameShip() { return touchStrips.frameShip; },
+    get manualApply() { return Boolean(touchStrips.manualApply); },
+};
+function setFrameShipHoldsTouch(on) {
+    if (touchStrips.frameShip === on) return;
+    touchStrips.frameShip = on;
+    touchStrips.manualApply?.();
+}
+
+/** `localStorage`, or null where even touching it throws (a sandboxed frame, blocked site data). */
+function labStorage() {
+    try {
+        return window.localStorage;
+    } catch {
+        return null;
+    }
 }
 
 const manualRow = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
@@ -5756,6 +6036,10 @@ function mountEdits(edits) {
  * and for the O(N²) price it costs, which is stated before it is spent.
  */
 async function runGenerate(params, lifetime) {
+    /** ⛓ E1 — GENERATE's redo list, and the state it is valid on. ⛔ At the TOP of the arm:
+     *  `updateEditButtons` is a hoisted function declaration that reads them. */
+    let genUndone = [];
+    let genUndoneFor = null;
     /**
      * ⛓ KICKED HERE AND AWAITED AT THE PALETTE, ~2,400 lines down: the fetch
      * overlaps the arm's own setup instead of standing in front of it. ⛔ Not
@@ -5808,6 +6092,8 @@ async function runGenerate(params, lifetime) {
      */
     let size = gp.size;
     let fill = gp.fill;
+    /** ⛓ seedling gen B3 — `?goal=chest` (URL-only; `watchGenerate.readGoalParam`). */
+    const goal = gp.goal ?? null;
 
     /**
      * ⛓ `?gen=` — a payload emitted by `generate-seedling-level.mjs`, whose
@@ -5824,6 +6110,8 @@ async function runGenerate(params, lifetime) {
      * control on this panel.
      */
     let roster = gp.roster;
+    /** ⛓ seedling-gen-terrains (C3) — the opted-in terrains (`?terrains=`), `''` = none. */
+    let terrains = gp.terrains ?? '';
     /**
      * ⛓ Set once, when a press takes the URL back off `?gen=` — so the detail
      * line can say the reproduction claim GONE rather than just stop printing
@@ -5875,6 +6163,7 @@ async function runGenerate(params, lifetime) {
          * run has.
          */
         roster = payload.roster ?? null;
+        terrains = terrainsSpelling(payload.terrains ?? '');
         /**
          * ⛓⛓⛓ SLICE 12 — THE PAYLOAD IS THE DIRECTIVE CHANNEL. ⚠ `?? null`
          * because a payload written before slice 5 names none, and "no
@@ -5929,6 +6218,46 @@ async function runGenerate(params, lifetime) {
     biomeSel.innerHTML = BIOME_NAMES
         .map((b) => `<option value="${b}">${b}</option>`).join('');
     biomeSel.value = biome;
+    /**
+     * ⛓ seedling-gen-biomes-1 (C1) — THE LOOK SELECT, built here beside the biome
+     * select rather than in watch.html. It defaults to the biome's OWN look; `none`
+     * is the generator's Ground / Stone. ⛔ It changes only what `show` DRAWS
+     * (`applyLook` over the displayed record): the state's record, the payload, the
+     * URL and the `?gen=` check are the generator's, whatever the select says.
+     */
+    const lookSel = document.createElement('select');
+    lookSel.id = 'genLook';
+    lookSel.title = 'The tileset the room is DRAWN in: the biome\'s own area, none (Ground / Stone), or any area';
+    lookSel.innerHTML = LAB_LOOK_CHOICES.map((l) => `<option value="${l}">${l === LAB_LOOK_OWN
+        ? '(biome\'s own)' : l}</option>`).join('');
+    lookSel.value = LAB_LOOK_OWN;
+    const lookLabel = document.createElement('label');
+    lookLabel.htmlFor = 'genLook';
+    lookLabel.textContent = 'look';
+    biomeSel.after(lookLabel, lookSel);
+    /**
+     * ⛓ seedling-gen-terrains (C3) — THE TERRAINS SELECT, built here like the look's. Its
+     * choices are the terrains the SELECTED biome offers opt-in (`TERRAIN_OFFERS`): none,
+     * each alone, and all of them. Unlike the look it is a GENERATOR input, so it is read
+     * at the press, written to the URL (`?terrains=`) and carried by the payload.
+     */
+    const terrainsSel = document.createElement('select');
+    terrainsSel.id = 'genTerrains';
+    terrainsSel.title = 'Walk-changing terrains the biome offers opt-in (ice, cliff stairs, ghost step)';
+    const fillTerrains = (forBiome, keep) => {
+        const offered = TERRAIN_OFFERS[forBiome] ?? [];
+        const choices = ['', ...offered, ...(offered.length > 1 ? [offered.join(',')] : [])];
+        terrainsSel.innerHTML = choices.map((c) => `<option value="${c}">${c === '' ? '(none)' : c}</option>`)
+            .join('');
+        terrainsSel.value = choices.includes(keep) ? keep : '';
+        terrainsSel.disabled = offered.length === 0;
+    };
+    fillTerrains(biome, terrains);
+    const terrainsLabel = document.createElement('label');
+    terrainsLabel.htmlFor = 'genTerrains';
+    terrainsLabel.textContent = 'terrains';
+    lookSel.after(terrainsLabel, terrainsSel);
+    const shownLook = () => labLookOf(lookSel.value, state?.biome ?? biome);
 
     /**
      * ── ⛓⛓⛓ CONSTRUCTIVE-MODE SLICE 5 — THE SKELETON SELECTOR ──────────
@@ -6411,7 +6740,7 @@ async function runGenerate(params, lifetime) {
      * draw rewrites.
      */
     const renderCatalogue = () => {
-        const full = paletteFor(biomeSel.value);
+        const full = paletteWithTerrains(biomeSel.value, terrainsSel.value);
         const selected = new Set(roster
             ? restrictPalette(full, roster).templates.map((t) => t.name)
             : full.templates.map((t) => t.name));
@@ -6528,6 +6857,13 @@ async function runGenerate(params, lifetime) {
      * this is that law applied to the roster.
      */
     biomeSel.onchange = () => {
+        roster = null;
+        fillTerrains(biomeSel.value, terrainsSel.value);
+        renderCatalogue();
+        updateRunButtons();
+    };
+    /** ⛓ seedling-gen-terrains (C3) — a terrain changes the roster, so it drops a restriction as the biome does. */
+    terrainsSel.onchange = () => {
         roster = null;
         renderCatalogue();
         updateRunButtons();
@@ -6829,6 +7165,8 @@ async function runGenerate(params, lifetime) {
              *  `dense` by the writer. */
             size: state.size,
             fill: state.fill,
+            // ⛓ seedling gen B3 — from the STATE; DELETED at the default by the writer.
+            goal: state.goal ?? null,
             // ⛓ CONSTRUCTIVE SLICE 5: from the STATE — the kind the room on
             // screen was really CARVED from, so a link cannot name a skeleton
             // the page did not build. DELETED at the open room by the writer.
@@ -6853,6 +7191,7 @@ async function runGenerate(params, lifetime) {
             // palette the record on screen was really drawn from carries it,
             // so the link cannot name a roster the run did not have.
             roster: state.roster,
+            terrains: state.terrains,
             // ⛔ SLICE 12: NO `directives` ARGUMENT — ⚖ §3.9 took the list off
             // the bar, so the writer has no such parameter and a link names the
             // LADDER alone. `describeState` says so as soon as there is one.
@@ -6975,6 +7314,8 @@ async function runGenerate(params, lifetime) {
             // ⛓ SLICE 4: an IDENTITY field beside seed and biome — see
             // `agreementWithPayload`. The CLI's payload carries the same one.
             roster: state.roster,
+            // ⛓ seedling-gen-terrains (C3) — an identity field too, written only when some are opted in.
+            ...(state.terrains ? { terrains: state.terrains } : {}),
             /**
              * ⛓ SLICE 5: the construction beside the ladder — ⚖ §3.5, and an
              * IDENTITY field `agreementWithPayload` compares. The CLI's payload
@@ -7029,7 +7370,8 @@ async function runGenerate(params, lifetime) {
             return { solved, agreement, drew: false };
         }
 
-        const levelSource = levelSourceFromAtlas(atlasOf(state.record));
+        // ⛓ seedling-gen-biomes-1 (C1): the room is DRAWN in its look; `state.record` stays the generator's.
+        const levelSource = levelSourceFromAtlas(atlasOf(applyLook(state.record, shownLook())));
         /**
          * ⛓⛓ MOVED UP BY SLICE 11, and only past the refusal check above: the
          * STILL-FRAME path below asks `isHeldLevel(staging.boot.level)` for its
@@ -7068,6 +7410,11 @@ async function runGenerate(params, lifetime) {
         } else {
             stillWhy = previewLevel(levelSource, displayStaging(state),
                 layerSetFor(params), lifetime, afterDrawGen).why;
+            // ⛓ LAB L2: an art change repaints this still (a solved level's
+            // scrub registers its own, through `mountLayerControls`).
+            const still = displayStaging(state);
+            setLabArtRedraw(() => previewLevel(levelSource, still, layerSetFor(params), lifetime,
+                afterDrawGen), lifetime);
         }
 
         $('status').className = stillWhy ? 'bad' : 'ok';
@@ -7121,6 +7468,8 @@ async function runGenerate(params, lifetime) {
             seed,
             biome,
             step,
+            /** ⛓ seedling-gen-biomes-1 (C1): the look the room is DRAWN in (null: Ground / Stone). */
+            look: shownLook(),
             /**
              * ⛓ SLICE 4 (constructive-mode arc): the IDENTITY LINE, the same
              * string the detail line prints. ⛔ Carried rather than rebuilt —
@@ -7137,6 +7486,7 @@ async function runGenerate(params, lifetime) {
              */
             palette: state.palette.name,
             roster: state.roster,
+            terrains: state.terrains,
             catalogue: catalogueReadout,
             /**
              * ⛓ CONSTRUCTIVE SLICE 5: the ROOM this level was built in, and
@@ -7437,6 +7787,9 @@ async function runGenerate(params, lifetime) {
     function updateEditButtons() {
         const n = (state?.edits ?? []).length;
         $('genEditUndo').disabled = busyNow || n === 0;
+        // ⛓ E1 — the redo list lives on the HOST, which is built below this function and may
+        //   not exist yet on the first call (a TDZ the first E1 browser run measured).
+        $('genEditRedo').disabled = busyNow || genUndone.length === 0 || genUndoneFor !== state;
         $('genEditSolve').disabled = busyNow || !state?.record;
     }
 
@@ -7507,6 +7860,7 @@ async function runGenerate(params, lifetime) {
             }
             state = next;
             certified = null;
+            genUndone = [];
             return { ok: true, applied: true, op, description: describeEdit(op) };
         },
         /**
@@ -7518,10 +7872,38 @@ async function runGenerate(params, lifetime) {
          */
         undo() {
             if ((state?.edits ?? []).length === 0) return false;
+            const taken = state.edits[state.edits.length - 1];   // `editState` keeps the OPS themselves
+            // ⛓ E1 — the REDO list belongs to the state the last undo LEFT. A second
+            //   undo in a row extends it; anything else that replaced `state` in
+            //   between (a STEP, a directive, a LOAD) voids it.
+            const keep = genUndoneFor === state ? genUndone : [];
             state = undoEdit(state);
+            genUndone = [...keep, taken];
+            genUndoneFor = state;
             certified = null;
             return true;
         },
+        /**
+         * ⛓⛓ Seedling editor E1 — REDO, through `editState` like every edit. ⛔ Only
+         * onto the very state the last undo left: anything else that replaced
+         * `state` in between (a STEP, a directive, a LOAD) makes the list stale,
+         * and replaying it there would be an edit nobody made to that level.
+         */
+        redo() {
+            if (genUndone.length === 0 || genUndoneFor !== state || busyNow) {
+                genUndone = [];
+                return false;
+            }
+            const op = genUndone[genUndone.length - 1];
+            const next = editState(state, op);
+            if (next === state) { genUndone = []; return false; }
+            state = next;
+            genUndone = genUndone.slice(0, -1);
+            genUndoneFor = state;
+            certified = null;
+            return true;
+        },
+        redoCount: () => (genUndoneFor === state ? genUndone.length : 0),
     };
 
     /**
@@ -7570,6 +7952,7 @@ async function runGenerate(params, lifetime) {
         payload = null;
         const nextSeed = Number($('genSeed').value);
         const nextBiome = $('genBiome').value;
+        const nextTerrains = terrainsSpelling(terrainsSel.value);
         /**
          * ⛓⛓ CONSTRUCTIVE-MODE SLICE 5 — THE SKELETON KIND JOINS THE
          * IDENTITY, so a change to it RESETS the ladder exactly as a changed
@@ -7651,6 +8034,7 @@ async function runGenerate(params, lifetime) {
         const changedControls = [];
         if (nextSeed !== seed) changedControls.push('seed');
         if (nextBiome !== biome) changedControls.push('biome');
+        if (nextTerrains !== terrains) changedControls.push('terrains');
         if (spell(nextSkeleton) !== spell(skeleton)) changedControls.push('skeleton');
         if (nextSize.width !== size.width || nextSize.height !== size.height) {
             changedControls.push('room size');
@@ -7665,6 +8049,7 @@ async function runGenerate(params, lifetime) {
         }
         seed = nextSeed;
         biome = nextBiome;
+        terrains = nextTerrains;
         skeleton = nextSkeleton;
         size = nextSize;
         fill = nextFill;
@@ -7698,7 +8083,7 @@ async function runGenerate(params, lifetime) {
             roster = null;
         } else {
             const coarse = roster?.axis === 'families'
-                ? restrictPalette(paletteFor(biome), roster).templates.map((t) => t.name)
+                ? restrictPalette(paletteWithTerrains(biome, terrains), roster).templates.map((t) => t.name)
                 : null;
             const same = coarse !== null && coarse.length === checked.length
                 && coarse.every((n) => checked.includes(n));
@@ -7739,7 +8124,7 @@ async function runGenerate(params, lifetime) {
                 // with the old text on it, which is a lie about what it does.
                 await new Promise((r) => requestAnimationFrame(r));
                 if (!lifetime.alive()) return;
-                state = generateStep({ seed, biome, step: k, bounds, budget, roster, skeleton, elements, areas, require, size, fill });
+                state = generateStep({ seed, biome, step: k, bounds, budget, roster, terrains, skeleton, elements, areas, require, size, fill, goal });
                 step = k;
                 const out = await show(why);
                 if (!out.drew) return;
@@ -7768,7 +8153,7 @@ async function runGenerate(params, lifetime) {
         // ⛓ A FRESH `generateStep` STATE CARRIES AN EMPTY DIRECTIVE LIST, so
         // the reset drops them BY CONSTRUCTION rather than by a second line
         // somebody could forget to write.
-        state = generateStep({ seed, biome, step: 0, bounds, budget, roster, skeleton, elements, areas, require, size, fill });
+        state = generateStep({ seed, biome, step: 0, bounds, budget, roster, terrains, skeleton, elements, areas, require, size, fill, goal });
         await show(why);
     };
     /**
@@ -7983,7 +8368,7 @@ async function runGenerate(params, lifetime) {
             if (step === 0) {
                 await resetToSkeleton(`${cleared} — back to the skeleton`);
             } else {
-                state = generateStep({ seed, biome, step, bounds, budget, roster, skeleton, elements, areas, require, size, fill });
+                state = generateStep({ seed, biome, step, bounds, budget, roster, terrains, skeleton, elements, areas, require, size, fill, goal });
                 await show(`${cleared} — back to seed ${seed}'s ladder at step ${step}`);
             }
         } finally {
@@ -8188,6 +8573,10 @@ async function runGenerate(params, lifetime) {
         else selectedFacts.delete(id);
         await showPhase();
     });
+    // ⛓ seedling-gen-biomes-1 (C1): a look change only REDRAWS (the record is not regenerated).
+    lifetime.on(lookSel, 'change', async () => {
+        if (phaseIndex === null && state) await show(`look: ${lookSel.value}`);
+    });
     const setLayer = async (next) => {
         genLayer = next;
         $('genLayer').value = next;
@@ -8280,7 +8669,7 @@ async function runGenerate(params, lifetime) {
     };
 
     // ── the skeleton, before anything is drawn ───────────────────────────
-    state = generateStep({ seed, biome, step: 0, bounds, budget, roster, skeleton, elements, areas, require, size, fill });
+    state = generateStep({ seed, biome, step: 0, bounds, budget, roster, terrains, skeleton, elements, areas, require, size, fill, goal });
 
     const ogmoSchema = await loadOgmoSchema();
     if (!lifetime.alive()) return;
@@ -8327,15 +8716,15 @@ async function runGenerate(params, lifetime) {
          * file: the MODEL's builder (the room-flags reach readout MEASURES a
          * flag by building the world with it and without it, rather than
          * reading `as3: null` off the class table, which answers construction
-         * and not reach) and the CANVAS's own tile palette (there is no tileset
-         * PNG in this repo — the art is inside the recompiled `.wasm` — so the
-         * column picker shows a SWATCH, and it must be the colour the canvas
-         * actually paints).
+         * and not reach) and the CANVAS's own tile palette (the picker's
+         * swatches and the art grid's fallback — the art itself is
+         * `editorTileFrame`, Seedling editor E1).
          */
         buildWorld: buildLevelWorld,
         tileColours: TILE_COLOURS,
         solidColour: SOLID_COLOUR,
         floorColour: FLOOR_COLOUR,
+        tileFrame: editorTileFrame,
         say: (text, bad) => {
             $('status').className = bad ? 'bad' : '';
             $('status').textContent = text;
@@ -8355,6 +8744,20 @@ async function runGenerate(params, lifetime) {
                     if (n === 0 || busyNow) return;
                     generateHost.undo();
                     void afterEdit(`UNDO — ${n - 1} manual edit(s) remain`);
+                },
+            },
+            {
+                id: REDO_COMMAND_ID,
+                label: 'REDO the last undone edit',
+                run: () => {
+                    if (busyNow) return;
+                    if (!generateHost.redo()) {
+                        $('status').className = 'bad';
+                        $('status').textContent = 'nothing to REDO — no edit has been undone on '
+                            + 'the level now on screen';
+                        return;
+                    }
+                    void afterEdit(`REDO — ${generateHost.redoCount()} more can be redone`);
                 },
             },
             {
@@ -8401,7 +8804,10 @@ async function runGenerate(params, lifetime) {
     editor.palette.setType(DEFAULT_PLACE_TYPE);
     editor.setMode('off');
     lifetime.on($('genEditUndo'), 'click', () => editor.view.run(UNDO_COMMAND_ID));
+    lifetime.on($('genEditRedo'), 'click', () => editor.view.run(REDO_COMMAND_ID));
     lifetime.on($('genEditSolve'), 'click', () => editor.view.run('solve'));
+    // ⛓ E1 — the palette's chips redraw once the art has loaded (the redraw slot is the arm's view's).
+    void loadLabArt().then(() => { if (lifetime.alive()) editor?.refreshTileArt(); });
 
     await show('the SKELETON');
 
@@ -8687,8 +9093,52 @@ async function runEditor(params, lifetime) {
     let setSession = null;
     let setRoomSource = null;
     let setUi = null;
+    /**
+     * ⛓ S4 — the held set's CONTENT HASH at its last SAVE (`levelSetContentHash`): the load, a set/bundle download, a
+     * host room's close. The hand-over guard compares it with the hash now (`watchSetIdentity.handoverRefusalOf`).
+     */
+    let setSessionSavedHash = null;
+    const setHashNow = () => (setSession ? levelSetContentHash(setSession.record().set) : null);
+    const markSetSaved = () => { setSessionSavedHash = setHashNow(); };
     /** ⛓ Which room of the SET the room session below was opened on, or null. */
     let openRoom = null;
+    /**
+     * ⛓⛓⛓ **A HOST'S ROOM IS OPEN** — true from the moment `?room=` opens a room
+     * of the HELD HOST DOCUMENT (an Edit ▸ handover) until that room session ends.
+     *
+     * ⚖ THE RULE (slice seedling-load-vanilla-fix, ⚖ Robert 2026-11-15):
+     *   · WHILE IT IS OPEN the reader's LOAD doors REFUSE, by name. The owning
+     *     panel is waiting for this room's close, and the close it would see after
+     *     a new set (`openRoom = null`) would hand it THAT set as the room's save.
+     *   · ONCE IT CLOSES (or is discarded) the held host document is RELEASED.
+     *     The host has its record (the close's announce carries it); each Edit ▸
+     *     sends its document again. ⛔ Kept, it was re-taken on the next remount —
+     *     a SOURCE switch — and `validateLevelSet` refused it: its stamp predates
+     *     the folded close (an EDITED SET REUSING ITS ID), so the page lost the
+     *     set and said so in the LOAD box's words.
+     */
+    let hostRoomOpen = false;
+    /** ⛓ Is the host's room still open? Releases the held document once it is not. */
+    const hostRoomStillOpen = () => {
+        if (hostRoomOpen && openRoom === null) {
+            hostRoomOpen = false;
+            holdHostSetDocument(null);
+            // ⛓ S4 — the close's announce handed this record back to the host: that is its save.
+            markSetSaved();
+        }
+        return hostRoomOpen;
+    };
+    /** ⛔ The reader's LOAD doors, while a host's room is open: refused, with the sentence. */
+    const refuseWhileHostRoomOpen = () => {
+        if (!hostRoomStillOpen()) return false;
+        const why = `room ${openRoom} was HANDED OVER by another panel (its Edit ▸) and is still `
+            + 'OPEN — CLOSE the handed-over room first. Its edits go back to the panel that '
+            + 'opened it, and a document loaded now would replace them.';
+        $('editLoadNote').textContent = `⛔ REFUSED — ${why}`;
+        $('status').className = 'bad';
+        $('status').textContent = `the LOAD box was REFUSED — ${why}`;
+        return true;
+    };
     /**
      * ⛓ EDITOR INTEGRATION W3 — a RETIRED arm reports nothing to the host.
      * ⛔ Registered here, beside the locals it is about, rather than beside the
@@ -8696,6 +9146,8 @@ async function runEditor(params, lifetime) {
      * the subscription is, and this is the module-level handle's own undo.
      */
     lifetime.onRetire(() => installSetArmSnapshot(() => null));
+    // ⛓ A remount after the host's room closed must not re-take its document.
+    lifetime.onRetire(() => { hostRoomStillOpen(); });
     const adapter = createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
@@ -8716,14 +9168,33 @@ async function runEditor(params, lifetime) {
         tileTypeForPlacement,
         rulesSchema,
         levelSetSchema,
-        atlas: { game: 'seedling-watch-edit', mapDocument: 'watch.html set editor' },
+        // ⛓ lab-set-seedling-identity: the GAME is Seedling, the map document a LABEL (`watchSetIdentity.js`).
+        atlas: WATCH_SET_ATLAS,
     };
     const setAdapter = createSeedlingSetAdapter(setDeps);
+    /**
+     * ⛓⛓ THE SET'S IDENTITY AT THE DOORS (lab-set-seedling-identity). The compile the
+     * mount runs for the REPORT is the lab's: a stamped COPY of the atlas
+     * (`seedling-lab-<8 hex>`); ⛓ S4: with the compiler's own `flash_panel` block. Every door (rules.json,
+     * the APWorld Editor, the bundle) reads the report, so all three carry that id.
+     * `atlasAtDoor` gives the bundle's atlas member the same stamp.
+     */
+    const labIdentity = labSetIdentity({ compileRegionAtlas, stampAtlasIdentity });
 
     const atlasLevels = (atlas.levels ?? []).map((l) => l.level);
     const wantLevel = Number.isInteger(params.level) ? params.level : atlasLevels[0];
 
     let session = null;
+    // ⛓ S4 — the hand-over guard (module docblock at `installHandoverRefusal`), over this arm's live locals.
+    installHandoverRefusal((set) => handoverRefusalOf({
+        heldSetId: setSession ? setSession.record().set.set_id : null,
+        unsaved: !!setSession && setHashNow() !== setSessionSavedHash,
+        roomEdits: openRoom !== null && session ? session.ops().length : 0,
+        openRoom,
+        hostRoomOpen: hostRoomStillOpen(),
+        handedSetId: set?.set_id ?? null,
+    }));
+    lifetime.onRetire(() => installHandoverRefusal(() => null));
     let baseTag = null;
     /**
      * ⛓ THE BASE'S RECORD, KEPT BESIDE THE TAG. The session owns it internally
@@ -8733,6 +9204,13 @@ async function runEditor(params, lifetime) {
      */
     let baseRecord = null;
     let lastWhy = null;
+    /** ⛓ E1 — the spawn the last draw chose, and the last SOLVE (with the record it solved). */
+    let lastSpawn = null;
+    let lastSolve = null;
+    let lastSolveRecord = null;
+    let solveGoalsFor = null;
+    /** ⛓ E1 — is `lastSolve` about the room NOW on screen? An edit makes a new record. */
+    const solveIsCurrent = () => lastSolve !== null && lastSolveRecord === session.record();
 
     /* ── THE DRAW ─────────────────────────────────────────────────── */
 
@@ -8772,6 +9250,8 @@ async function runEditor(params, lifetime) {
          */
         try {
             const spawn = chooseSpawn(src, block, record.level);
+            // ⛓ E1 — SOLVE boots where this still frame put the player.
+            lastSpawn = spawn ? { level: record.level, x: spawn.x, y: spawn.y } : null;
             const staged = spawn
                 ? { ...block, boot: { ...block.boot, x: spawn.x, y: spawn.y } }
                 : block;
@@ -8820,27 +9300,131 @@ async function runEditor(params, lifetime) {
         };
     };
 
+    /**
+     * ⛓⛓ SEEDLING → MAZE LINK (⚖ Robert 2026-11-14) — the open room's converted maze room(s), opened in the maze
+     * lab in a new tab. `seedlingMazeLink` does the finding; this is the control. ⛔ ON DEMAND: nothing is fetched
+     * until `#editMazeFind` is pressed (the index and the Seedling presets' rules, ~2 MB), so a row that never asks
+     * for the link sees no request and no time spent. After the first press the answer re-renders with the room
+     * (an edit, an undo, another room opened). A room with no counterpart shows the REASON and no link.
+     */
+    let mazeCounterparts = null;   // null = not asked; a Promise while looking; then the answer or {error}
+    let mazeLink = null;
+    const renderMazeLink = () => {
+        const open = $('editMazeOpen');
+        const pick = $('editMazeRoom');
+        const note = $('editMazeNote');
+        if (mazeCounterparts === null || mazeCounterparts instanceof Promise) {
+            mazeLink = null;
+            return;
+        }
+        $('editMazeFind').hidden = true;
+        mazeLink = mazeCounterparts.error
+            ? { ok: false, reason: `the maze presets could not be read — ${mazeCounterparts.error}` }
+            : mazeLinkFor({
+                baseRecord, baseKind: baseTag?.kind ?? null, edits: session ? session.ops().length : 0,
+                mapDoc: atlas, counterparts: mazeCounterparts,
+            });
+        if (!mazeLink.ok) {
+            pick.hidden = true;
+            open.hidden = true;
+            open.removeAttribute('href');
+            note.className = 'note bad';
+            note.textContent = `no maze lab link: ${mazeLink.reason}`;
+            return;
+        }
+        const keep = pick.value;
+        pick.replaceChildren(...mazeLink.options.map((o) => {
+            const opt = document.createElement('option');
+            opt.value = o.url;
+            opt.textContent = o.label;
+            return opt;
+        }));
+        if (mazeLink.options.some((o) => o.url === keep)) pick.value = keep;
+        pick.hidden = mazeLink.options.length < 2;
+        open.hidden = false;
+        open.href = repoUrl(`frontend/${pick.value}`);
+        note.className = 'note';
+        note.textContent = `level ${mazeLink.level}: ${mazeLink.options.length} maze room(s)`
+            + `${mazeLink.notes.length ? ` — ⚠ ${mazeLink.notes.join('; ')}` : ''}`;
+    };
+    lifetime.on($('editMazeRoom'), 'change', () => {
+        $('editMazeOpen').href = repoUrl(`frontend/${$('editMazeRoom').value}`);
+    });
+    lifetime.on($('editMazeFind'), 'click', () => {
+        if (mazeCounterparts !== null) return;
+        $('editMazeFind').disabled = true;
+        $('editMazeNote').className = 'note';
+        $('editMazeNote').textContent = 'looking for this room in the maze presets…';
+        mazeCounterparts = findMazeCounterparts({
+            mapDoc: atlas,
+            mapName: mapDocumentPath(null).name,
+            fetchJson: (path) => fetchJson(repoUrl(`frontend/${path}`), path),
+        }).catch((e) => ({ error: e.message }));
+        mazeCounterparts.then((answer) => {
+            if (!lifetime.alive()) return;
+            mazeCounterparts = answer;
+            render();
+        });
+    });
+
     let editorUi = null;
     const render = () => {
         const n = session.ops().length;
+        renderMazeLink();
         $('editBase').textContent = `${describeBase(baseTag)}${n ? `, then ${n} edit(s)` : ''}`
             + ' — ⛔ the URL carries NO edits (⚖ ruling 9); the PAYLOAD is the reproduction.';
         /**
          * ⛔ THIS ARM'S OWN ANSWER ABOUT THE TWO BUTTONS, because the RULE is
          * the arm's: UNDO needs an edit to undo (the same rule GENERATE's
-         * `updateEditButtons` keeps), and SOLVE is LIVE here and refuses with a
-         * REASON when pressed — this arm has no oracle, and a dead button would
-         * be silent about which of the two reasons it was.
+         * `updateEditButtons` keeps), and SOLVE is LIVE here (Seedling editor E1:
+         * it asks the oracle, or refuses by name when the room has no goal).
          */
         $('genEditUndo').disabled = n === 0;
+        $('genEditRedo').disabled = session.redoCount() === 0;
         $('genEditSolve').disabled = false;
         $('genEditCert').className = 'note bad';
-        $('genEditCert').textContent = session.certified === true
-            ? '✔ CERTIFIED'
-            : '⛔ UNCERTIFIED — nothing has solved the room now on screen. ⚠ This arm has no '
-                + 'ORACLE: a room with no ladder has no palette and no pin union to solve it '
-                + 'under (§3.5). ▶ load in wasm is the certifier here.';
+        /**
+         * ⛓⛓ Seedling editor E1 — SOLVE answers here now. The three states are
+         * the tri-state's: `null` nobody asked (or an edit since), `false` the
+         * oracle said no (its verdict and text VERBATIM), `true` it solved —
+         * naming the goal and the inventory it was asked under.
+         */
+        const cur = solveIsCurrent() ? lastSolve : null;
+        $('genEditCert').textContent = session.certified === true && cur
+            ? `✔ CERTIFIED — the oracle SOLVED this exact record (${cur.goalLabel}) in `
+                + `${cur.ticks} tick(s), under ${cur.items ? JSON.stringify(cur.items) : 'NO items'}`
+            : session.certified === false && cur
+                ? `⛔ UNCERTIFIED — the oracle answered ${cur.verdict ?? cur.errorName} for `
+                    + `${cur.goalLabel ?? 'the goal'}: ${cur.reasonText ?? '(no text)'}`
+                : `⛔ UNCERTIFIED — nothing has solved the room now on screen`
+                    + (n && lastSolve ? ' (an edit since the last SOLVE)' : '')
+                    + '. Press SOLVE: it asks the oracle for the goal and inventory chosen in '
+                    + 'the SOLVE line above.';
         if (session.certified === true) $('genEditCert').className = 'note';
+        // ⛓ E1 — the goal picker follows the RECORD (an edit can add or remove a goal).
+        if (solveGoalsFor !== session.record()) {
+            solveGoalsFor = session.record();
+            const sel = $('editSolveGoal');
+            if (sel) {
+                const keep = sel.value;
+                const goals = editSolveGoals(session.record());
+                sel.innerHTML = '';
+                for (const g of goals) {
+                    const o = document.createElement('option');
+                    o.value = g.id;
+                    o.textContent = g.refused ? `${g.label} (⛔ refused)` : g.label;
+                    sel.appendChild(o);
+                }
+                if (goals.length === 0) {
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = '(no goal in this room)';
+                    sel.appendChild(o);
+                }
+                const firstAskable = goals.find((g) => g.goal)?.id ?? goals[0]?.id ?? '';
+                sel.value = goals.some((g) => g.id === keep) ? keep : firstAskable;
+            }
+        }
         editorUi?.render();
         /**
          * ⛓ THE OP LIST, THROUGH THE CORE'S OWN SENTENCES — `foldEdits().steps`
@@ -8882,6 +9466,10 @@ async function runEditor(params, lifetime) {
             level: session.record(),
             why: lastWhy,
             transcribe: untranscribedTypes(session.record(), ENTITY_CLASSES),
+            /** ⛓ E2 — what the room is wired to, and the issues the panel lists. */
+            get links() { return editorUi?.links() ?? null; },
+            /** ⛓ The Seedling → maze link: null until `#editMazeFind` is pressed and answered. */
+            get mazeLink() { return mazeLink; },
             /**
              * ⛓ EDITOR v3 C2 — WHICH SET IS HELD and how many of its rooms this
              * page could open. ⛔ The set itself is NOT echoed here: it is up to
@@ -8916,11 +9504,28 @@ async function runEditor(params, lifetime) {
                  * rather than *"there is no strip"*.
                  */
                 badges: setUi ? setUi.badges() : null,
+                /**
+                 * ⛓ E3 — the MAP as its last paint left it (`null` with the strip shown). A GETTER, because a zoom, a
+                 * toggle or a RE-LAYOUT repaints without a set change and a snapshot would read the paint before it.
+                 */
+                get map() { return setUi ? setUi.map() : null; },
                 openRoom,
                 locations: Object.values(setSession.record().overlay.rooms ?? {})
                     .reduce((n, r) => n + (r?.locations?.length ?? 0), 0),
             } : null,
             flags: roomFlagsIn(session.record()).map((f) => f.tag),
+            /** ⛓ E1 — the last SOLVE, and whether it is about the room on screen. */
+            solve: lastSolve ? {
+                current: solveIsCurrent(),
+                verdict: lastSolve.verdict ?? null,
+                ticks: lastSolve.ticks ?? null,
+                goalId: lastSolve.goalId ?? null,
+                items: lastSolve.items ?? null,
+                reasonText: lastSolve.reasonText ?? null,
+                refusedByPage: lastSolve.refusedByPage ?? null,
+                tape: Boolean(lastSolve.tape),
+            } : null,
+            redo: session.redoCount(),
         };
     };
 
@@ -8967,6 +9572,9 @@ async function runEditor(params, lifetime) {
         };
         if (params.shot) document.body.dataset.shotReady = '1';
     };
+    // ⛓ LAB L2: an art change repaints the room and the set strip (its stills
+    // re-key on the mode — `watchArt.labStillKey`); the status line is untouched.
+    setLabArtRedraw(() => { drawRoom(); setUi?.render(); editorUi?.refreshTileArt(); }, lifetime);
 
     /* ── THE SHIP ─────────────────────────────────────────────────── */
 
@@ -9018,10 +9626,31 @@ async function runEditor(params, lifetime) {
         },
     });
 
-    const shippableEdit = () => (setSession ? shippableSet() : {
+    /** ⛓ E2 — ▶ load sends the room to the game, so a room its loader dies on refuses by the save's own sentence. */
+    const refuseUnloadable = (record) => {
+        const why = saveRefusal(record, { schema: ogmoSchema });
+        if (why) throw new Error(why);
+        return record;
+    };
+
+    const shippableEdit = () => (setSession ? shippableSet() : (session.certified === true
+        && solveIsCurrent() && lastSolve.tape) ? {
+        what: 'ship this room + the tape SOLVE certified it with (Seedling editor E1)',
+        build: () => shipOneRoomWithTape({
+            record: refuseUnloadable(session.record()),
+            solved: lastSolve,
+            setOpts: {
+                name: `edit_${baseTag?.kind ?? 'room'}_${session.record().level}`,
+                setId: `watch-edit-${baseTag?.kind ?? 'room'}-${session.record().level}`,
+                provenance: { base: baseTag, edits: session.ops().length, solved: lastSolve.goalId },
+            },
+            label: (set) => `${describeBase(baseTag)} + ${session.ops().length} edit(s), SOLVED `
+                + `(${lastSolve.goalLabel}) — a ONE-ROOM set (${set.set_id}) with its certification tape`,
+        }),
+    } : {
         what: 'ship this room into the recompiled game (keyboard-driven; no expectation)',
         build: () => {
-            const record = session.record();
+            const record = refuseUnloadable(session.record());
             const { set, chunks, mapped } = buildOneRoomSet({
                 record,
                 name: `edit_${baseTag?.kind ?? 'room'}_${record.level}`,
@@ -9033,9 +9662,10 @@ async function runEditor(params, lifetime) {
                 chunks,
                 tape: { boot: { ...boot.boot, level: mapped.room }, presses: [] },
                 expect: null,
-                expectWhy: 'nothing has solved this room — the EDIT arm has no oracle, so the '
-                    + 'ship carries a ZERO-INPUT tape and the keyboard drives (MANUAL\'s arm, '
-                    + 'already). An expectation here would be a claim about a run nobody made.',
+                expectWhy: 'nothing has solved this room — press SOLVE to certify it and ship '
+                    + 'its tape; until then the ship carries a ZERO-INPUT tape and the keyboard '
+                    + 'drives (MANUAL\'s arm, already). An expectation here would be a claim '
+                    + 'about a run nobody made.',
                 modelStream: null,
                 modelStreamWhy: 'no per-tick comparison: there is no recorded walk of an '
                     + 'edited room to compare the game against',
@@ -9087,8 +9717,83 @@ async function runEditor(params, lifetime) {
         baseRecord = record;
         editorUi?.destroy();
         editorUi = mountEditor();
+        keptOps = [];
+        syncLevelBox();
         return true;
     };
+
+    /* ── ⛓⛓ THE LEVEL BOX (lab-edit-level-picker, ⚖ Robert 2026-12-10 f9883018) ── */
+
+    /**
+     * ⛓ SOLVE/MANUAL's ◀ level ▶, on this arm: a pick opens the COMMITTED ATLAS room through `openBase` with the
+     * SAME tag the launch line builds (`atlasBaseTag`), in place — a remount would drop a HELD set — and only a
+     * SUCCESSFUL open writes `?level=` (`replaceState`, so no history entry). The walk is the boot panel's
+     * (`neighbourLevel` over the atlas's levels, ascending, as `stepLevel` walks them) and its edge sentence too.
+     *
+     * ⚖ Q2 "Ask first": a room holding unsaved edits asks `discardPrompt` (Robert's words) before it is dropped.
+     * `roomDirty` is the ONE predicate, and ⚖ Robert 2026-12-11 (594d8e4c, "No, unless edited since") says what it
+     * means: the edit list differs from `keptOps`, the list at the open (`[]`) or at the last ROOM download (PAYLOAD
+     * or OEL, `markRoomKept`). An undo back to that list is clean again (`roomDirtyOf` compares by value).
+     *
+     * ⛔ DISABLED while a SET room is on the canvas: that room's edits reach the set by CLOSE, and the set editor is
+     * left alone. No sentence says so; the SET's own controls are right below.
+     */
+    const walkLevels = [...atlasLevels].sort((a, b) => a - b);
+    let keptOps = [];
+    const roomDirty = () => (session ? roomDirtyOf(session.ops(), keptOps) : false);
+    const markRoomKept = () => { keptOps = session ? session.ops() : []; };
+    function syncLevelBox() {
+        const level = session?.record().level;
+        $('editLevel').value = Number.isInteger(level) ? String(level) : '';
+        const locked = baseTag?.kind === 'set-room';
+        for (const id of ['editLevel', 'editPrev', 'editNext']) $(id).disabled = locked;
+    }
+    const openAtlasLevel = (level) => {
+        if (!openBase(atlasBaseTag(vanillaSetId, level))) return false;
+        editorUi.palette.setType(DEFAULT_PLACE_TYPE);
+        editorUi.setMode('off');
+        redraw(`EDIT — ${describeBase(baseTag)}`);
+        return true;
+    };
+    const pickEditLevel = (wanted) => {
+        const outcome = pickLevel({
+            here: session?.record().level ?? null,
+            wanted,
+            dirty: roomDirty(),
+            confirm: (text) => window.confirm(text),
+            open: openAtlasLevel,
+            writeUrl: (level) => window.history.replaceState(null, '',
+                `${window.location.pathname}?${searchWithLevel(window.location.search, level)}`),
+        });
+        // ⛓ Cancel, or a refusal (`openBase`'s own sentence is on the status line): the box names the open room again.
+        if (outcome !== 'opened') syncLevelBox();
+        return outcome;
+    };
+    function wireLevelBox() {
+        const stepEdit = (dir) => {
+            const here = session?.record().level;
+            const next = neighbourLevel(walkLevels, here, dir);
+            if (next === undefined) {
+                $('status').className = '';
+                $('status').textContent = edgeSentence(walkLevels, here, dir);
+                return;
+            }
+            pickEditLevel(next);
+        };
+        lifetime.on($('editPrev'), 'click', () => stepEdit(-1));
+        lifetime.on($('editNext'), 'click', () => stepEdit(1));
+        // ⛔ A `change` to the level already open is not a change (the blur re-fire the boot panel guards): `pickLevel`
+        //   answers 'same' and nothing happens.
+        lifetime.on($('editLevel'), 'change', () => {
+            const wanted = Number($('editLevel').value);
+            if (!Number.isInteger(wanted) || $('editLevel').value === '') {
+                syncLevelBox();
+                return;
+            }
+            pickEditLevel(wanted);
+        });
+        syncLevelBox();
+    }
 
     /* ── THE MOUNT ────────────────────────────────────────────────── */
 
@@ -9127,15 +9832,15 @@ async function runEditor(params, lifetime) {
              * file: the MODEL's builder (the room-flags reach readout MEASURES a
              * flag by building the world with it and without it, rather than
              * reading `as3: null` off the class table, which answers construction
-             * and not reach) and the CANVAS's own tile palette (there is no tileset
-             * PNG in this repo — the art is inside the recompiled `.wasm` — so the
-             * column picker shows a SWATCH, and it must be the colour the canvas
-             * actually paints).
+             * and not reach) and the CANVAS's own tile palette (the picker's
+             * swatches and the art grid's fallback — the art itself is
+             * `editorTileFrame`, Seedling editor E1).
              */
             buildWorld: buildLevelWorld,
             tileColours: TILE_COLOURS,
             solidColour: SOLID_COLOUR,
             floorColour: FLOOR_COLOUR,
+            tileFrame: editorTileFrame,
             say: (text, bad) => {
                 $('status').className = bad ? 'bad' : '';
                 $('status').textContent = text;
@@ -9156,6 +9861,23 @@ async function runEditor(params, lifetime) {
                     const n = session.ops().length;
                     if (!session.undo()) return;
                     redraw(`UNDO — ${n - 1} edit(s) remain`);
+                },
+            }, {
+                /**
+                 * ⛓ Seedling editor E1 — the session's own `redo` (`editCore`), so
+                 * the record after it is the fold of the longer list, byte for byte.
+                 */
+                id: REDO_COMMAND_ID,
+                label: 'REDO the last undone edit',
+                run: () => {
+                    if (!session.redo()) {
+                        $('status').className = 'bad';
+                        $('status').textContent = 'nothing to REDO — no edit has been undone '
+                            + 'since the last one';
+                        return;
+                    }
+                    redraw(`REDO — ${session.ops().length} edit(s), `
+                        + `${session.redoCount()} more can be redone`);
                 },
             }],
         });
@@ -9261,7 +9983,55 @@ async function runEditor(params, lifetime) {
      * makes an overlay a document that can arrive at all.
      */
     let heldOverlay = null;
-    const takeLevelSet = (set, overlay = null) => {
+    /**
+     * ⛓⛓⛓ DOCUMENT LIBRARY B3 — **THE LAB SAVES BY ITSELF.** `onSetChange`'s `why` reaches the writer
+     * (`watchLibrary.js`): a room CLOSE, a REPORT, a download and the hand-over are numbered versions, an
+     * edit is the tab's rolling draft, a selection writes nothing (⚖ Robert Q1). ⛔ The writer is imported
+     * DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and nothing restores
+     * on reload. A set loaded from the box, a file, a preset or a host starts a NEW lineage; one opened
+     * from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that one call).
+     */
+    let libraryWriter = null;
+    let libraryLoad = null;
+    let librarySession = { lineageId: null, parent: null };
+    let libraryOrigin = null;
+    const libraryRecord = () => setSession?.record() ?? null;
+    const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then((m) => {
+        if (!lifetime.alive()) return null;
+        libraryWriter = m.createLabLibrary({
+            lifetime,
+            schemas: { rulesSchema, levelSetSchema, atlasSchema },
+            getRecord: libraryRecord,
+            statusEl: $('editLibraryStatus'),
+            session: librarySession,
+            // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
+            profile: {
+                ...m.SEEDLING_LIBRARY_PROFILE,
+                banner: () => Promise.all([
+                    import('../../app/core/storageQuota.js'),
+                    import('../storagePanel/quotaNotice.js'),
+                ]),
+            },
+        });
+        return libraryWriter;
+    }));
+    const libraryChanged = (why) => {
+        if (why === 'select' || why === 'room' || !setSession) return;
+        if (libraryWriter) {
+            libraryWriter.changed(why);
+            return;
+        }
+        // ⛓ The first save: the record at THIS moment is what a save point saves, so it is held until the
+        // writer has loaded (an edit's draft reads the record when it fires, as always).
+        const at = setSession.record();
+        withLibrary().then((w) => {
+            if (!w) return;
+            if (why === 'op') w.changed(why);
+            else w.changed(why, at);
+        });
+    };
+    const takeLevelSet = (set, overlay = null, { fromHost = false } = {}) => {
+        if (!fromHost && refuseWhileHostRoomOpen()) return false;
         const v = validateLevelSet(set);
         if (!v.ok) {
             const why = `this JSON has \`rooms\`, so it is a LEVEL SET — and `
@@ -9284,9 +10054,25 @@ async function runEditor(params, lifetime) {
             $('status').textContent = `the LOAD box was REFUSED — ${why}`;
             return false;
         }
+        // ⛓ B3: the OLD session's pending draft is written before the session changes under it.
+        libraryWriter?.flush();
         setSession = createSetSession(setAdapter, record, { base });
+        // ⛓ F3 — a host hand-over whose named version this library confirmed (`hostLoad`) continues that lineage
+        const hostLibrary = fromHost ? (peekHostSetDocument()?.library ?? null) : null;
+        librarySession = libraryOrigin ?? hostLibrary ?? { lineageId: null, parent: null };
+        libraryWriter?.startSession(librarySession, libraryRecord);
+        // ⚖ Robert 2026-12-04 "Every new set": the old set's "Saved: version N of …" is cleared; a hand-over that named
+        //   a version shows its lineage line instead (`statusLineAtTake`). The next save writes the line as always.
+        const hostLine = fromHost ? (peekHostSetDocument()?.libraryLine ?? null) : null;
+        if ($('editLibraryStatus')) {
+            $('editLibraryStatus').textContent = statusLineAtTake({ fromHost, hostLine });
+            $('editLibraryStatus').className = 'note';
+        }
         setRoomSource = setSessionRoomSource(setSession);
         openRoom = null;
+        markSetSaved();
+        // ⛓ A set the READER loaded is theirs: the host's document is not held for it.
+        if (!fromHost) holdHostSetDocument(null);
         /**
          * ⛓⛓ EDITOR INTEGRATION W3 — the host bridge's window onto this arm.
          * ⛔ A FUNCTION over the live locals, and it is re-installed on every
@@ -9302,7 +10088,8 @@ async function runEditor(params, lifetime) {
             session: setSession,
             adapter: setAdapter,
             deps: setDeps,
-            compileRegionAtlas,
+            compileRegionAtlas: labIdentity.compileRegionAtlas,
+            atlasAtDoor: labIdentity.atlasAtDoor,
             validateRegionAtlas,
             atlasSchema: atlasSchema ?? undefined,
             /**
@@ -9317,11 +10104,13 @@ async function runEditor(params, lifetime) {
              */
             apworldEditor: {
                 available: () => hostBridge?.connected === true,
-                open: (rules) => hostBridge?.openInApworldEditor(
-                    rules, 'the Seedling watch page (SET arm)') === true,
+                open: (rules, atlases = [], levelSets = []) => hostBridge?.openInApworldEditor(
+                    rules, 'the Seedling watch page (SET arm)', atlases, levelSets) === true,
             },
             recordToOel,
             drawRoomStill,
+            // ⛓ E3 — the map is the overview unless the URL asked for the strip (`?setView=strip`).
+            overviewMapOn: params.setView !== 'strip',
             emptyLevel: () => emptyLevel({ level: setSession.record().set.rooms.length }),
             say: (text, bad) => {
                 $('status').className = bad ? 'bad' : '';
@@ -9336,9 +10125,14 @@ async function runEditor(params, lifetime) {
                 : { room: openRoom, ops: session.ops().length, session }),
             openRoomAt,
             discardRoom,
-            download,
+            // ⛓ S4 — the set editor's downloads: a SET or BUNDLE one is the set's save (the hand-over guard's); a room's,
+            // the overlay's, the companion's or rules.json's is not (`isSetSaveDownload`).
+            download: (name, text, type) => {
+                if (isSetSaveDownload({ text, type })) markSetSaved();
+                download(name, text, type);
+            },
             loadZip,
-            onSetChange: () => {
+            onSetChange: (change) => {
                 renderSetRooms();
                 render();
                 /**
@@ -9355,9 +10149,14 @@ async function runEditor(params, lifetime) {
                  * restores what is on screen rather than what arrived. ⚠ Only
                  * while a host handed one over — a set the READER pasted is
                  * theirs and this page has never restored one across a switch.
+                 * ⛓ And only while the host's ROOM is open: its close RELEASES
+                 * the document (`hostRoomStillOpen`), so a later remount cannot
+                 * re-take a copy whose stamp predates the fold.
                  */
-                if (peekHostSetDocument()) {
+                if (hostRoomStillOpen() && peekHostSetDocument()) {
                     holdHostSetDocument({
+                        // ⛓ F3 — the hand-over's confirmed lineage (and its line) stay with the document
+                        ...peekHostSetDocument(),
                         set: setSession.record().set,
                         overlay: setSession.record().overlay,
                     });
@@ -9371,6 +10170,8 @@ async function runEditor(params, lifetime) {
                  * its own `render`.
                  */
                 if (lifetime.alive()) publishWatch(params.source);
+                // ⛓ B3 — LAST, after everything above: the library save is beside the page's own work.
+                if (lifetime.alive()) libraryChanged(change?.why);
             },
         });
         renderSetRooms();
@@ -9429,7 +10230,8 @@ async function runEditor(params, lifetime) {
      * happens once, at download (§20.6). Re-validating here read a correct
      * session as a broken document and silently kept the old overlay.
      */
-    const takeOverlay = (overlay) => {
+    const takeOverlay = (overlay, { fromHost = false } = {}) => {
+        if (!fromHost && refuseWhileHostRoomOpen()) return false;
         if (!setSession) {
             heldOverlay = overlay;
             setNote(`HELD an OVERLAY (${overlay.overlay_id ?? 'unstamped'}) with no set to `
@@ -9443,8 +10245,31 @@ async function runEditor(params, lifetime) {
                 + 'set (that writes the overlay too) or undo back to zero first.', true);
             return false;
         }
-        return takeLevelSet(setSession.record().set, overlay);
+        return takeLevelSet(setSession.record().set, overlay, { fromHost });
     };
+
+    /**
+     * ⛓⛓ DOCUMENT LIBRARY B3 — **RECENT SETS.** Lists the library's sets (the writer's module, loaded on
+     * this press) and opens one BY FINGERPRINT through `takeLevelSet`, the LOAD box's own door. The
+     * session it opens continues that set's lineage (`libraryOrigin`, for exactly that call).
+     */
+    lifetime.on($('editLoadRecent'), 'click', async () => {
+        const m = await import('./watchLibrary.js');
+        if (!lifetime.alive()) return;
+        await m.showRecentSets({
+            lifetime,
+            listEl: $('editRecentList'),
+            noteEl: $('editRecentNote'),
+            onOpen: ({ set, overlay, lineageId, parent }) => {
+                libraryOrigin = { lineageId, parent };
+                try {
+                    return takeLevelSet(set, overlay);
+                } finally {
+                    libraryOrigin = null;
+                }
+            },
+        });
+    });
 
     lifetime.on($('editSetOpen'), 'click', () => {
         if (!setSession) return;
@@ -9462,13 +10287,14 @@ async function runEditor(params, lifetime) {
     const handed = takeEditHandover();
     const opened = handed
         ? openBase(handed.base, [], handed.record)
-        : openBase({ kind: 'atlas', set_id: vanillaSetId, level: wantLevel });
+        : openBase(atlasBaseTag(vanillaSetId, wantLevel));
     if (!opened) {
         window.__editorEdit = { status: 'refused', base: null, edits: 0 };
         return;
     }
     editorUi.palette.setType(DEFAULT_PLACE_TYPE);
     editorUi.setMode('off');
+    wireLevelBox();
     renderSetRooms();
     setNote('no level set loaded — paste one into the LOAD box above (schema v1, `rooms`) and '
         + 'its rooms are offered here, with the whole SET EDITOR below them. ⛓ An OVERLAY '
@@ -9482,6 +10308,7 @@ async function runEditor(params, lifetime) {
     redraw(`EDIT — ${describeBase(baseTag)}`);
 
     lifetime.on($('genEditUndo'), 'click', () => editorUi.view.run(UNDO_COMMAND_ID));
+    lifetime.on($('genEditRedo'), 'click', () => editorUi.view.run(REDO_COMMAND_ID));
     /**
      * ⛔ **SOLVE IS OFFERED AND SAYS WHY IT CANNOT ANSWER.** This arm has no
      * palette and no pin union — a room with no ladder was solved under no
@@ -9489,12 +10316,48 @@ async function runEditor(params, lifetime) {
      * have been silent about which of the two reasons it was; this names it.
      */
     $('genEditSolve').disabled = false;
+    /**
+     * ⛓⛓⛓ Seedling editor E1 — **SOLVE CERTIFIES THE EDITED ROOM** through the
+     * oracle GENERATE uses (`editSolve.solveEditedRoom` → `seedlingOracle`). The
+     * old refusal's two reasons are now inputs on the page: the GOAL (one of the
+     * room's own, `#editSolveGoal`) and the INVENTORY (`#editSolveItems`, typed,
+     * `{}` = none). A page-side refusal (no goal, an exit out of the room, a bad
+     * inventory) is said by name and certifies nothing; the oracle's verdict is
+     * stamped with `setCertified`, and a SOLVED tape is offered to ▶ load.
+     */
     lifetime.on($('genEditSolve'), 'click', () => {
-        $('status').className = 'bad';
-        $('status').textContent = 'this arm has NO ORACLE. A room with no ladder has no '
-            + 'palette and no pin union to solve it under, and inventing one would certify it '
-            + 'under an inventory nobody asked for (§3.5). ▶ load in wasm is the certifier '
-            + 'here; "open in editor" from GENERATE keeps the ladder\'s.';
+        const record = session.record();
+        let out;
+        try {
+            out = solveEditedRoom(record, {
+                boot: lastSpawn,
+                goalId: $('editSolveGoal')?.value || null,
+                items: parseSolveItems($('editSolveItems')?.value ?? ''),
+            });
+        } catch (e) {
+            if (!(e instanceof EditSolveError)) {
+                // ⛔ An engine/oracle THROW that is not a refusal class is shown with its
+                //   name, not swallowed: the room is uncertified and the reader sees why.
+                out = { verdict: null, errorName: e?.name ?? 'Error', reasonText: e?.message ?? String(e) };
+            } else {
+                lastSolve = { refusedByPage: e.message, verdict: null, reasonText: e.message };
+                lastSolveRecord = record;
+                $('status').className = 'bad';
+                $('status').textContent = `SOLVE refused — ${e.message}`;
+                render();
+                return;
+            }
+        }
+        lastSolve = out;
+        lastSolveRecord = record;
+        const solved = out.verdict === 'SOLVED';
+        session.setCertified(solved);
+        $('status').className = solved ? '' : 'bad';
+        $('status').textContent = solved
+            ? `SOLVE — SOLVED (${out.goalLabel}) in ${out.ticks} tick(s); the tape is ready for ▶ load`
+            : `SOLVE — ${out.verdict ?? out.errorName}: ${out.reasonText ?? '(no text)'}`;
+        render();
+        setShippable(shippableEdit());
     });
 
     /**
@@ -9528,7 +10391,8 @@ async function runEditor(params, lifetime) {
         try {
             // ⚖ MOONROCK: the editor opens the GAME's rooms — the delivery's
             // record patches (`seedlingSetPatches.js`) are not applied here.
-            built = vanillaRecordSet(vanillaSet, atlas, { patches: [] });
+            // `editorVanillaSet` is the one place that choice is written.
+            built = editorVanillaSet(vanillaSet, atlas);
         } catch (e) {
             // The function refuses BY NAME (an unjoinable path, a manifest field
             // that did not survive, an invented one); the page prints its
@@ -9556,6 +10420,7 @@ async function runEditor(params, lifetime) {
      * @returns {boolean} whether anything was taken
      */
     const intakeLoadText = (text) => {
+        if (refuseWhileHostRoomOpen()) return false;
         const got = sniffLoadBox(text);
         if (got.kind === null) {
             $('editLoadNote').textContent = `⛔ REFUSED — ${got.why}`;
@@ -9691,12 +10556,23 @@ async function runEditor(params, lifetime) {
      * ⛔ BROWSER DOWNLOADS ONLY — the page NEVER writes `fixtures/`. Committing
      * a room stays a CLI act, which is the standing law this arc did not touch.
      */
-    lifetime.on($('editDownload'), 'click', () => download(
-        `edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
-        `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json'));
-    lifetime.on($('editDownloadOel'), 'click', () => download(
-        `edit-${baseTag?.kind ?? 'room'}-${session.record().level}.oel`,
-        recordToOel(session.record()), 'application/xml'));
+    lifetime.on($('editDownload'), 'click', () => {
+        download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
+            `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json');
+        markRoomKept(); // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since)
+    });
+    lifetime.on($('editDownloadOel'), 'click', () => {
+        // ⛓ E2 — an OEL is what the game loads, so a room its loader dies on is not written.
+        const why = saveRefusal(session.record(), { schema: ogmoSchema });
+        if (why) {
+            $('status').className = 'bad';
+            $('status').textContent = why;
+            return;
+        }
+        download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.oel`,
+            recordToOel(session.record()), 'application/xml');
+        markRoomKept(); // ⚖ 594d8e4c, as the PAYLOAD's
+    });
 
     /**
      * ⛓⛓⛓ **THE SET, THE OVERLAY AND THE `apMapping` COMPANION — `#editDownloadSet`
@@ -9725,8 +10601,8 @@ async function runEditor(params, lifetime) {
      * silent.
      */
     const hostDoc = peekHostSetDocument();
-    if (hostDoc?.set) takeLevelSet(hostDoc.set, hostDoc.overlay ?? null);
-    else if (hostDoc?.overlay) takeOverlay(hostDoc.overlay);
+    if (hostDoc?.set) takeLevelSet(hostDoc.set, hostDoc.overlay ?? null, { fromHost: true });
+    else if (hostDoc?.overlay) takeOverlay(hostDoc.overlay, { fromHost: true });
 
     /**
      * ⛓⛓ **`?room=` OPENS ONE ROOM OF WHAT IS HELD**, through `openRoomAt` —
@@ -9751,7 +10627,7 @@ async function runEditor(params, lifetime) {
                 + `${setSession.record().set.rooms.length} room(s), numbered from 0. No room `
                 + 'was opened.', true);
         } else {
-            openRoomAt(params.room);
+            hostRoomOpen = openRoomAt(params.room) && Boolean(hostDoc?.set);
         }
         setUi?.render();
         render();
@@ -9845,16 +10721,29 @@ function buildOneRoomSet({ record, summary = null, seed = 0, name, setId, proven
 
 function buildGenerateShip(state, solved) {
     const entryName = `${state.biome}_seed${state.seed}_step${state.step}`;
-    const { set, chunks, mapped } = buildOneRoomSet({
+    return shipOneRoomWithTape({
         record: state.record,
-        summary: state.summary,
-        seed: state.seed,
-        name: entryName,
-        setId: `watch-oneroom-${state.biome}-${state.seed}-${state.step}`,
-        provenance: {
-            biome: state.biome, seed: state.seed, step: state.step, bounds: state.bounds,
+        solved,
+        setOpts: {
+            summary: state.summary,
+            seed: state.seed,
+            name: entryName,
+            setId: `watch-oneroom-${state.biome}-${state.seed}-${state.step}`,
+            provenance: {
+                biome: state.biome, seed: state.seed, step: state.step, bounds: state.bounds,
+            },
         },
+        label: (set) => `${entryName} — the certification tape, in a ONE-ROOM set (${set.set_id})`,
     });
+}
+
+/**
+ * ⛓ A ONE-ROOM SET + ITS CERTIFICATION TAPE — GENERATE's ship, factored out so
+ * the EDIT arm's SOLVE (Seedling editor E1) ships its solved tape by the same
+ * path. Unchanged for GENERATE: the same calls in the same order.
+ */
+function shipOneRoomWithTape({ record, solved, setOpts, label }) {
+    const { set, chunks, mapped } = buildOneRoomSet({ record, ...setOpts });
     /**
      * ⛔ THE MODEL'S END STATE COMES FROM THE **UNREMAPPED** TAPE, walked in
      * the level source that HAS level 900 — the model has no room 0 to walk.
@@ -9862,7 +10751,7 @@ function buildGenerateShip(state, solved) {
      * model's own. Walking the remapped tape here would ask the JS engine for
      * a room it does not have and refuse.
      */
-    const walked = collectRun(solved.tape, levelSourceFromAtlas(atlasOf(state.record)),
+    const walked = collectRun(solved.tape, levelSourceFromAtlas(atlasOf(record)),
         { scratchPersistence: true });
     if (walked.error) {
         throw new Error('the JS model would not re-walk the certification tape, so there is '
@@ -9880,7 +10769,7 @@ function buildGenerateShip(state, solved) {
      * of at one (§18.15.3's reason, one instrument further along).
      */
     const modelStream = remapStreamRooms(modelStreamOf(walked), set.rooms.length,
-        [state.record.level]);
+        [record.level]);
     return {
         levelSet: set,
         chunks,
@@ -9890,7 +10779,7 @@ function buildGenerateShip(state, solved) {
         expect: { ...modelEnd, level: mapped.room },
         modelStream,
         modelStreamWhy: null,
-        label: `${entryName} — the certification tape, in a ONE-ROOM set (${set.set_id})`,
+        label: label(set),
         note: mapped.why,
     };
 }
@@ -9952,6 +10841,32 @@ function setShippable(next) {
     btn.disabled = !shippable;
     btn.title = shippable ? shippable.what : (next?.why ?? 'nothing to ship');
     $('loadWasmNote').textContent = shippable ? '' : (next?.why ?? '');
+    // ⛓ LAB L3: ▶ load in JS ships what ▶ load in wasm would — except in REPLAY,
+    // where `wireShipButton` gives it a builder of its own.
+    if (!replayJsShip) setJsShippable(shippable ? { ...shippable } : next);
+}
+
+/**
+ * ── ⛓⛓⛓ LAB L3 — ▶ LOAD IN JS: THE SAME BUILDER, THE JS TRANSPORT ──────
+ *
+ * In SOLVE, MANUAL, GENERATE and EDIT it is `shippable` itself (`setShippable`
+ * mirrors it): the same payload, re-read at press time, shipped by
+ * `watchWasm.shipToJs` to `jsRuntime.html` — where the tape's BOOT becomes the
+ * start spot and the person plays live. ⛓ PHASE B: in REPLAY it is the tape
+ * itself, REPLAYED in the JS frame (`replayJsShip`, `replay: true`) to a
+ * per-tick verdict against the JS model — and the note says so.
+ */
+let jsShippable = null;
+let replayJsShip = null;
+
+function setJsShippable(next) {
+    jsShippable = next && next.build ? next : null;
+    const btn = $('loadJs');
+    if (!btn) return;
+    btn.disabled = !jsShippable;
+    btn.title = jsShippable ? `${jsShippable.what} — in the JS runtime${jsShippable.replay ? '' : ', live'}`
+        : (next?.why ?? 'nothing to ship');
+    $('loadJsNote').textContent = jsShippable ? (jsShippable.jsNote ?? '') : (next?.why ?? '');
 }
 
 /**
@@ -9993,8 +10908,8 @@ function expectFromFrames(frames) {
  * one arm and not the other would make a REPLAY per-tick verdict unassertable
  * — which is exactly the witness ⚖ D4 wants it for.
  */
-function publishShip(state, source, lifetime) {
-    window.__editorWasm = {
+function publishShip(state, source, lifetime, transport = 'wasm') {
+    const projected = {
         stage: state.stage ?? null,
         stages: state.stages ?? [],
         reached: [...(state.reached ?? [])],
@@ -10035,37 +10950,70 @@ function publishShip(state, source, lifetime) {
          */
         hold: state.hold ?? null,
     };
+    /**
+     * ⛓ LAB L3 — A JS SHIP PUBLISHES THE SAME PROJECTION UNDER ITS OWN NAME,
+     * plus what only it has: the spot it asked for (and where the player
+     * arrived) and the frame's sound readout. ⛔ Never under `__editorWasm`: a
+     * JS ship is not a statement about the real game.
+     */
+    if (transport === 'js') {
+        window.__editorJs = {
+            ...projected, transport: 'js', spot: state.spot ?? null, sound: state.sound ?? null,
+        };
+    } else window.__editorWasm = projected;
     if (lifetime.alive()) publishWatch(source);
 }
 
-function shipReadout(source, lifetime) {
+function shipReadout(source, lifetime, transport = 'wasm') {
     const paintStages = (state) => {
         $('wasmStages').textContent = state.stages
             .map((s) => (state.reached.includes(s) ? `✓ ${s}` : `· ${s}`)).join('   ');
     };
-    const publish = (state) => publishShip(state, source, lifetime);
+    const publish = (state) => publishShip(state, source, lifetime, transport);
+    // ⛓ LAB L3: the button the ship came from is the one a refusal re-arms.
+    const button = transport === 'js' ? 'loadJs' : 'loadWasm';
+    const rearm = () => { $(button).disabled = transport === 'js' ? !jsShippable : !shippable; };
     return {
         onStage(stage, message, state) {
+            setFrameTape(tapeHoldsFrame(state));
             $('wasmStage').textContent = `${stage} — ${message}`;
             paintStages(state);
             publish(state);
+            // ⛓ LAB L3: the frame sits under the lab's canvas, below the fold — and its ▶ Start is the person's to
+            // press, so the ship brings it into view (measured: at 1400×1100 a real click could not reach it).
+            if (transport === 'js' && stage === 'start') $('frame').scrollIntoView({ block: 'center' });
+            if (stage === 'play') rearm();
         },
         onRefusal(stage, reason, detail, state) {
+            setFrameTape(false);
             $('wasmStage').textContent = `⛔ REFUSED at ${stage}: ${reason}`;
             $('wasmVerdict').textContent = detail;
             $('wasmVerdict').className = 'bad';
             paintStages(state);
             publish(state);
-            $('loadWasm').disabled = !shippable;
+            rearm();
         },
-        onTick(st, tape) {
+        onTick(st, tape, state) {
             // ⛔ NO `state.status = st` HERE. `shipToWasm`'s poll already wrote
             // it before calling this; a second writer of one field is exactly
             // the shape this page keeps paying for.
+            if (transport === 'js') {
+                $('wasmHud').innerHTML = jsHudRows(st, state);
+                publish(state);
+                return;
+            }
             $('wasmHud').innerHTML = wasmHudRows(st, tape);
         },
         onVerdict(v, state) {
             paintStages(state);
+            // ⛓ LAB L3: a LIVE JS ship has no verdict to paint — only a refusal's,
+            // whose detail `onRefusal` already printed. ⛓ PHASE B: a JS REPLAY's is painted, named as the JS frame's.
+            const jsReplay = transport === 'js' && state.stages.includes('verdict');
+            if (transport === 'js' && !jsReplay) {
+                publish(state);
+                rearm();
+                return;
+            }
             $('wasmVerdict').className = v.agrees === false ? 'bad' : (v.agrees ? 'ok' : '');
             /**
              * ⛔⛔ THE SCOPE RIDES WITH THE VERDICT, ALWAYS. An `agrees` with no
@@ -10081,9 +11029,9 @@ function shipReadout(source, lifetime) {
              * dropped: it is the check that ran FIRST and the one a
              * `verdict-internally-inconsistent` is inconsistent WITH.
              */
-            $('wasmVerdict').textContent = verdictBlock(v, state.note);
+            $('wasmVerdict').textContent = verdictBlock(v, state.note, jsReplay ? 'js frame' : 'wasm');
             publish(state);
-            $('loadWasm').disabled = !shippable;
+            rearm();
         },
     };
 }
@@ -10101,6 +11049,8 @@ async function shipToWasmNow(source, lifetime) {
     const btn = $('loadWasm');
     btn.disabled = true;
     $('wasmPanel').hidden = false;
+    $('wasmPanel').querySelector('h2').textContent = 'THE REAL GAME';
+    frameTapeHolds = false;
     $('wasmVerdict').className = '';
     $('wasmVerdict').textContent = '';
     $('wasmHud').innerHTML = '';
@@ -10124,9 +11074,224 @@ async function shipToWasmNow(source, lifetime) {
         });
         return null;
     }
+    mountFrameTouch(lifetime, 'wasm');
     return shipToWasm(payload, {
         frame: $('frame'), lifetime, readout, tolerance: END_STATE_TOLERANCE,
     });
+}
+
+/**
+ * ⛓ LAB L3 — PRESS ▶ LOAD IN JS. `shipToWasmNow`'s shape over the other
+ * transport: the same panel, the same readout (`shipReadout(…, 'js')`), the
+ * same named `payload` refusal. ⛔ The parent never presses the frame's
+ * ▶ Start; the readout says to.
+ */
+async function shipToJsNow(source, lifetime) {
+    if (!jsShippable || !lifetime.alive()) return null;
+    const btn = $('loadJs');
+    btn.disabled = true;
+    $('wasmPanel').hidden = false;
+    $('wasmPanel').querySelector('h2').textContent = jsShippable.replay ? 'THE JS GAME — tape replay'
+        : 'THE JS GAME — live play';
+    frameTapeHolds = false;
+    $('wasmVerdict').className = '';
+    $('wasmVerdict').textContent = jsShippable.jsNote ?? '';
+    $('wasmHud').innerHTML = '';
+    const readout = shipReadout(source, lifetime, 'js');
+    let payload;
+    let gameConfig;
+    try {
+        [payload, gameConfig] = await Promise.all([jsShippable.build(), seedlingGameConfig()]);
+    } catch (e) {
+        readout.onRefusal('payload', 'the page could not build a payload', e.message, {
+            stage: 'payload', stages: JS_STAGES, reached: [],
+            refusal: { stage: 'payload', reason: 'payload-would-not-build', detail: e.message },
+            verdict: null, label: jsShippable.what, set: null, status: null,
+        });
+        return null;
+    }
+    mountFrameTouch(lifetime, 'js');
+    return shipToJs(payload, { frame: $('frame'), lifetime, readout, gameConfig });
+}
+
+/** `games/seedling.json` — the spot's item defs and teleport recipe; one fetch per page. */
+let gameConfigLoad = null;
+function seedlingGameConfig() {
+    gameConfigLoad ??= fetchJson(new URL('../flashPanel/games/seedling.json', import.meta.url), 'game config')
+        .catch((e) => { gameConfigLoad = null; throw e; });
+    return gameConfigLoad;
+}
+
+/** The JS game's live `botStatus` as HUD rows (its own fields: no tape, no `finished`). */
+function jsHudRows(st, state) {
+    const snd = state?.sound;
+    return [
+        wasmRow('ticks', st.ticks ?? '?'),
+        wasmRow('level', st.level ?? '?'),
+        wasmRow('position', `${fmt(st.x)}, ${fmt(st.y)}`),
+        wasmRow('hits', `${st.hits ?? 0}`),
+        wasmRow('deaths', st.deaths ?? 0),
+        wasmRow('sound', snd ? `${snd.state ?? '?'} · ${snd.cues ?? 0} cue(s) · music ${snd.music?.loaded ?? '?'}` : '—'),
+        ...(st.halted ? [wasmRow('HALTED', esc(st.halted))] : []),
+    ].join('');
+}
+
+/**
+ * ⛓ LAB L3 — THE ON-SCREEN CONTROLS FOR THE FRAME. Neither `jsRuntime.html`
+ * nor the wasm build's `game.html` has a strip of its own (measured), so the
+ * lab mounts the panel's (`touchControls`) under the frame, on the panel's own
+ * path: each key is dispatched on the frame's game canvas
+ * (`gameInput.dispatchGameKey`), which the game's page hears as the keyboard.
+ * `setButtons(transport)`: X/C/V for both, Esc (the pause menu) on wasm only.
+ * ⛓ (seedling-lab-touch-fix) ▶ load in wasm got one too — measured first: the
+ * panel's path moves the wasm player as is. ⚖ The user, 2026-11-11, on a phone:
+ * *"No new controls appear when clicking load in wasm."*
+ * Shown by the ship's box (`#jsTouch` / `#wasmTouch`); it starts from the lab's
+ * ONE on-screen-controls option (MANUAL's auto / on / off, remembered; `?touch=`
+ * overrides — `labTouchShownInitially`), and is a per-ship override: it never
+ * writes it. While a ship holds the frame, MANUAL's strip stands down
+ * (`touchStrips`): one strip, under the game being played.
+ */
+async function mountFrameTouch(lifetime, transport) {
+    const box = $(transport === 'js' ? 'jsTouch' : 'wasmTouch');
+    let layout = null;
+    try {
+        layout = parseTouchLayout((await seedlingGameConfig()).touch_controls);
+    } catch (e) {
+        box.disabled = true;
+        box.parentNode.title = `on-screen controls unavailable — ${e.message}`;
+        return;
+    }
+    if (!lifetime.alive() || !layout) return;
+    frameTouch?.unmount();
+    let mounted = null;
+    const note = document.createElement('div');
+    note.className = 'note labTapeNote';
+    note.textContent = FRAME_TAPE_NOTE;
+    const paint = () => {
+        if (!mounted) return;
+        if (frameTapeHolds) {
+            mounted.element.dataset.labTape = 'replaying';
+            mounted.element.after(note);
+        } else {
+            delete mounted.element.dataset.labTape;
+            note.remove();
+        }
+    };
+    const unmount = () => { note.remove(); mounted?.destroy(); mounted = null; };
+    const apply = () => {
+        if (!lifetime.alive()) return;
+        if (!box.checked) { unmount(); return; }
+        if (mounted) return;
+        mounted = mountTouchControls({
+            doc: document, layout, send: (type, k) => dispatchGameKey($('frame'), type, k),
+        });
+        mounted.setButtons(transport);
+        mounted.setPlacement('below');
+        $('frame').after(mounted.element);
+        paint();
+    };
+    const mine = { unmount, paint };
+    frameTouch = mine;
+    setFrameShipHoldsTouch(true);
+    box.disabled = false;
+    box.checked = box.dataset.touched === '1' ? box.checked : labTouchShownInitially({
+        storage: labStorage(), search: location.search, matchMediaFn: window.matchMedia?.bind(window),
+    });
+    box.onchange = () => { box.dataset.touched = '1'; apply(); };
+    lifetime.onRetire(() => {
+        unmount();
+        if (frameTouch === mine) { frameTouch = null; setFrameShipHoldsTouch(false); }
+    });
+    apply();
+}
+
+/**
+ * ⛓⛓ WHILE A TAPE DRIVES THE FRAME, ITS STRIP SAYS SO (seedling-lab-touch-fix; the js gate's conditions, 2026-11-11).
+ * A ship whose stage list has a `finished` stage plays a TAPE first (a REPLAY ship, a solve, a sequence's windows),
+ * and the runtime ignores live input until the tape ends. The strip stays live and still sends; this only DIMS it
+ * (`data-lab-tape`, the page's CSS) and puts a note under it. ⛔ PRESENTATION ONLY: no pointer-events, no swallowed
+ * event; the runtime stays the one gate. ⛔ The state is the SHIP's own stage machine (the bridge's `finished`, read
+ * from the readout's `state`), never a timer or a tick count: held until the LAST `finished…` stage is reached.
+ */
+let frameTapeHolds = false;
+function setFrameTape(on) {
+    frameTapeHolds = on;
+    frameTouch?.paint();
+}
+let frameTouch = null;
+
+/**
+ * ⛓ LAB L3 + PHASE B — REPLAY'S ▶ LOAD IN JS: the tape, REPLAYED in the JS
+ * frame. The payload is the wasm replay's (`replayOnWasm`'s): the tape, the JS
+ * model's stream and end state from the SAME `collectRun`, and `replay: true`,
+ * which sends `shipToJs` down the wasm tail (`tape → … → verdict`). ⛔ The
+ * verdict is JS FRAME vs JS MODEL — both are this repo's model, so it pins the
+ * bridge (the frame's tick/drain bookkeeping), never the physics.
+ */
+function replayJsShipFor(params) {
+    if (params.side === 'wasm') {
+        return { why: 'the frame holds the wasm replay — set ENGINE to js to load this tape\'s start in JS' };
+    }
+    if (params.tapes !== null) return replayJsSequenceShip();
+    const path = params.tape ?? null;
+    if (!path) return { why: 'no tape to replay — open one (?tape=) or a sequence (?tapes=)' };
+    return {
+        what: `\u25b6 replay ${path} in the JS game`,
+        replay: true,
+        jsNote: 'REPLAY of the tape in the JS frame — the per-tick verdict is the JS frame against the JS model '
+            + '(not the real game)',
+        build: async () => {
+            const tape = await fetchJson(repoUrl(path), 'tape');
+            let modelStream = null;
+            let modelStreamWhy = null;
+            let expect = null;
+            try {
+                const collected = collectRun(tape, pageLevelSource(await loadAtlas()));
+                if (collected.error) throw collected.error;
+                modelStream = modelStreamOf(collected);
+                expect = expectFromFrames(collected.frames);
+            } catch (e) {
+                modelStreamWhy = `the JS model would not walk this tape — ${e.message}`;
+            }
+            return { tape, label: path, replay: true, expect,
+                expectWhy: expect ? null : (modelStreamWhy ?? 'replay'), modelStream, modelStreamWhy };
+        },
+    };
+}
+
+/**
+ * ⛓ seedling-js-replay-continuation — a `?tapes=` SEQUENCE's ▶ load in JS: the windows `runJsSequence` ADMITTED
+ * (`jsSequenceWalk`, its own walk — never a second one), shipped as the wasm arm ships them (`runWasmSequence`'s
+ * payload, without the posture's atlas: the JS frame carries no `rng` row). The verdict is per window, JS frame vs
+ * JS model.
+ */
+let jsSequenceWalk = null;
+/**
+ * ⛓ seedling-js-cloud-landings (lab review note 1): NOT SHIPPABLE UNTIL THE WALK HAS ADMITTED THE QUEUE. Before
+ * `runJsSequence` sets `jsSequenceWalk` this answers a `{why}` with no `build`, so `setJsShippable` holds the button
+ * DISABLED with that reason (an early press used to reach `build` and refuse "has not admitted this queue (yet)");
+ * `runJsSequence` calls it again once the walk is in. The throw in `build` stays as the backstop.
+ */
+const JS_SEQUENCE_NOT_ADMITTED = 'the sequence walk has not admitted this queue yet — ▶ load in JS arms when it has';
+function replayJsSequenceShip() {
+    if (!jsSequenceWalk) return { why: JS_SEQUENCE_NOT_ADMITTED };
+    return {
+        what: '\u25b6 replay this sequence in the JS game',
+        replay: true,
+        jsNote: 'REPLAY of the sequence in the JS frame, on ONE run — each window\'s per-tick verdict is the JS frame '
+            + 'against the JS model (not the real game)',
+        build: async () => {
+            const walked = jsSequenceWalk;
+            if (!walked) throw new Error('the sequence walk has not admitted this queue (yet) — nothing to ship');
+            return {
+                windows: walked.perWindow, label: walked.label, replay: true,
+                expect: walked.perWindow[walked.perWindow.length - 1].expect, expectWhy: null,
+                modelStream: modelStreamOf(walked.combined), modelStreamWhy: null,
+                note: `${walked.perWindow.length} window(s) on ONE JS run — ${walked.names.join(' → ')}`,
+            };
+        },
+    };
 }
 
 /**
@@ -10135,8 +11300,12 @@ async function shipToWasmNow(source, lifetime) {
  * arm's `shippable`: pressing it would ship the run you switched away from.
  */
 function wireShipButton(params, lifetime) {
+    jsSequenceWalk = null;
+    replayJsShip = params.source === 'replay' ? replayJsShipFor(params) : null;
+    if (replayJsShip) setJsShippable(replayJsShip);
     setShippable({ why: NOTHING_TO_SHIP[params.source] ?? 'this arm holds nothing shippable' });
     $('loadWasm').onclick = () => shipToWasmNow(params.source, lifetime);
+    $('loadJs').onclick = () => shipToJsNow(params.source, lifetime);
 }
 
 // ── side=wasm ────────────────────────────────────────────────────────────
@@ -10159,6 +11328,21 @@ function wireShipButton(params, lifetime) {
  * readout writes there.
  */
 async function runWasm(params, lifetime) {
+    /**
+     * ⛓ LAB L2 — THE FRAME IS BLANKED ON RETIRE FROM THE ARM'S FIRST LINE.
+     * `shipToWasm` registers its own `about:blank` teardown, but only after the
+     * tape fetch, the atlas, the synchronous `collectRun` and the probe: an arm
+     * retired before then left the frame untouched (`src` = null), and
+     * `check-seedling-editor-switch`'s "the iframe is blanked" row read that
+     * whenever the switch back landed early (2/2 with the art's heavier replay
+     * frames, 0/2 without). Blanking from here makes the retired state one
+     * state, whenever the retire lands.
+     */
+    lifetime.onRetire(() => {
+        const frame = $('frame');
+        frame.src = 'about:blank';
+        frame.style.display = 'none';
+    });
     // ⛓ R9 slice 2: `?tapes=` selects the SEQUENCE, on this side too.
     if (params.tapes !== null) return runWasmSequence(params, lifetime);
     const tape = await fetchJson(repoUrl(params.tape), 'tape');
@@ -10756,6 +11940,8 @@ const PANELS = Object.freeze({
      * the SIDE selector.
      */
     wasmShip: (s) => s !== 'replay',
+    // ⛓ LAB L3: ▶ load in JS is up for EVERY arm — REPLAY included, as live play.
+    jsShip: () => true,
     // ⛓ The generation pane only exists for the arm that produces one — a
     // permanently empty "GENERATION TRACE" heading on the REPLAY page would
     // be a channel with nothing in it and no way to tell why.
@@ -10786,16 +11972,35 @@ function showPanelsFor(source) {
  * cannot be honoured is worse than none.
  */
 function wireSourceSelector(params, onSwitch) {
+    showSourceFor(params);
     const sel = $('source');
-    sel.value = params.source;
-    showPanelsFor(params.source);
     sel.onchange = () => onSwitch(sel.value);
 
     // ⛓ The engine picker rides the same switch — REPLAY-only, because the
     // other three arms build JS worlds and the wasm side builds none.
     const sideSel = $('side');
-    sideSel.value = params.side;
     sideSel.onchange = () => onSwitch('replay', sideSel.value);
+}
+
+/**
+ * ⛓⛓ THE SOURCE AND SIDE DROP-DOWNS SHOW THE ARM `params` NAMES — at boot AND
+ * after every `navigateTo` (slice seedling-source-sync). ONE helper for both
+ * paths, so they cannot drift.
+ *
+ * ⛔ A host navigate (another panel's Edit ▸ → `?source=edit&room=`) mounts an
+ * arm the drop-down did not pick. Before this, only the boot set the
+ * drop-downs, so after it `#source` still showed the boot arm; picking the arm
+ * that WAS mounted then fired `change` → a second, async remount, and a LOAD
+ * pressed during it landed in the retiring arm.
+ *
+ * ⚠ Setting `.value` fires no `change` (measured: 0 events, no remount), so
+ * this cannot start a second switch. And a person re-picking the option the
+ * drop-down already shows fires none either, so it does not remount.
+ */
+function showSourceFor(params) {
+    $('source').value = params.source;
+    $('side').value = params.side;
+    showPanelsFor(params.source);
 }
 
 /**
@@ -10891,6 +12096,10 @@ async function mountArm(params, lifetime) {
      * readout around it.
      */
     wireShipButton(params, lifetime);
+    // ⛓ LAB L2: the "Seedling art" toggle is mounted for EVERY arm (idempotent;
+    // it starts the one load), and no arm owns its redraw until it registers one.
+    mountLabArtToggle($('labArtBox'));
+    setLabArtRedraw(null);
     try {
         await mountArmBody(params, lifetime);
     } finally {
@@ -11100,7 +12309,7 @@ async function navigateTo(search, why) {
     }
     window.history.replaceState(null, '', `${window.location.pathname}?${asked.toString()}`);
     const params = readParams();
-    showPanelsFor(params.source);
+    showSourceFor(params);
     resetPageChrome();
     await mountArm(params, armLifetimes.start(armNameFor(params), why));
 }
@@ -11333,7 +12542,7 @@ async function installHostBridge() {
  * fetch a FILE the host did not send; the payload in hand is the identity now,
  * and the URL must not name a different one.
  */
-async function hostLoad(payload) {
+async function hostLoad(payload, { library = null } = {}) {
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SNIFF IS `sniffLoadBox`, NOT A SECOND
      * TEST.** It is the page's ONE classifier (`documentBundle.classifyDocument`
@@ -11354,10 +12563,45 @@ async function hostLoad(payload) {
      */
     const got = sniffLoadBox(JSON.stringify(payload));
     if (got.kind === 'levelset' || got.kind === 'overlay') {
+        // ⛓ S4 — nothing of the reader's is clobbered: refused by name, the document NOT held, no navigate.
+        const refused = got.kind === 'levelset' ? handoverRefusal(got.set) : null;
+        if (refused) {
+            const status = document.getElementById('status');
+            if (status) {
+                status.className = 'bad';
+                status.textContent = `the HAND-OVER was REFUSED — ${refused}`;
+            }
+            // eslint-disable-next-line no-console
+            console.warn(`watchViewer: the hand-over was REFUSED — ${refused}`);
+            return;
+        }
         const held = peekHostSetDocument();
+        /**
+         * ⛓⛓ F3 — **A HAND-OVER THAT NAMES A LIBRARY VERSION** (`library: {lineageId, parent}`, the Lab sets version
+         * the app is playing) is continued only after THIS page's library confirms it: the entry is here, in that
+         * lineage, numbered, and its set is the handed set (`checkHandedLineage`). The library module is imported only
+         * for such a hand-over. Otherwise the set starts a new entry, as before, and the line says why.
+         */
+        let lineage = null;
+        if (got.kind === 'levelset' && library) {
+            let verdict;
+            try {
+                const m = await import('./watchLibrary.js');
+                verdict = await m.checkHandedLineage(library, got.set?.provenance?.content_hash ?? null);
+            } catch (e) {
+                verdict = { ok: false, why: `the library is unavailable here (${e?.message ?? e})` };
+            }
+            const { handedLineageLineOf } = await import('./watchLibraryCore.js');
+            lineage = { verdict, line: handedLineageLineOf(verdict) };
+            // eslint-disable-next-line no-console
+            console.log(`watchViewer: the hand-over named version ${library.parent} of lab set ${library.lineageId} — ${lineage.line}`);
+        }
         holdHostSetDocument(got.kind === 'levelset'
-            ? { set: got.set, overlay: held?.overlay ?? null }
-            : { set: held?.set ?? null, overlay: got.overlay });
+            ? { set: got.set, overlay: held?.overlay ?? null,
+                library: lineage?.verdict.ok ? { lineageId: lineage.verdict.lineageId, parent: lineage.verdict.parent } : null,
+                libraryLine: lineage?.line ?? null }
+            : { set: held?.set ?? null, overlay: got.overlay, library: held?.library ?? null,
+                libraryLine: held?.libraryLine ?? null });
         const q = new URLSearchParams(window.location.search);
         q.set('source', 'edit');
         q.delete('gen');

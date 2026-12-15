@@ -79,6 +79,10 @@ import {
     ruleTargetKeys as coreRuleTargetKeys, ruleTargetsOver,
 } from '../procgenCore/setEditorCore.js';
 import { mountSetEditor } from '../procgenCore/setEditorView.js';
+import { createSetMap } from './seedlingSetMap.js';
+import { vanillaRecordSet } from './levelSetExporter.js';
+// ⛓ LAB L2: a still drawn with the art and one drawn as rectangles are two pictures of one room.
+import { labStillKey } from './watchArt.js';
 
 export class WatchSetEditorError extends Error {
     constructor(message) {
@@ -88,6 +92,31 @@ export class WatchSetEditorError extends Error {
 }
 
 const fail = (message) => { throw new WatchSetEditorError(message); };
+
+/**
+ * ⛓⛓ **THE SET EDITOR'S VANILLA 116, NAMED ONCE** (slice
+ * `seedling-vanilla-set-arrivals`). `vanillaRecordSet` builds two different
+ * sets from the same two documents: by default the DELIVERED set (the record
+ * patches of `seedlingSetPatches.SEEDLING_SET_PATCHES` applied, which is what
+ * the randomizer hands the game), and with `{patches: []}` the GAME'S OWN rooms
+ * (the faithful map extract, byte-identical to the unpatched vanilla). ⚖
+ * MOONROCK put the editor on the second: an author edits the game, and the
+ * delivery's patches are applied downstream, on whatever set the author makes.
+ *
+ * ⛔ The two differ in exactly the rooms the patch table names (MEASURED: 9
+ * rows over 7 rooms), and one of those rows (L0 losing its `moonrock`) also
+ * removes a `named_rooms` ARRIVAL from the map, because an arrival is a link
+ * only while an entity in the set targets it. E3's unit rows built the delivered
+ * set while the page opened the game's, so the map's link count differed by one
+ * (14 named arrivals vs 15). Every editor reader (the page's `#editLoadVanilla`,
+ * its node twins, the editor gates) calls THIS function, so the choice is one
+ * line, not one argument per caller.
+ *
+ * @param {object} embedSet  the committed vanilla manifest (`fixtures/seedling-vanilla-set.json`)
+ * @param {object} mapDoc    the committed map extract (`flashPanel/atlases/seedling-map.json`)
+ * @returns {{set: object, report: object}} `vanillaRecordSet`'s answer
+ */
+export const editorVanillaSet = (embedSet, mapDoc) => vanillaRecordSet(embedSet, mapDoc, { patches: [] });
 /**
  * ⛓ **THE FOUR REFUSAL CLASSES, AS THE PAGE'S READERS SEE THEM.** The same four
  * `seedlingSetAdapter.apply` catches — the adapter's, the overlay's,
@@ -420,7 +449,33 @@ const SET_EXITS = Object.freeze({
             (_, i) => ({ value: String(i), label: `#${i}` }));
     },
     disconnectOp: (room, value) => ({ op: 'disconnect', room, exitIndex: Number(value) }),
+    /**
+     * ⛓ E3 — WHAT A `disconnect` WILL DO, said before the press: the exit ELEMENT is deleted (the format has no
+     * inert door), so every later exit of the room moves down one ordinal; and what is left between the two rooms.
+     */
+    disconnectEffect: (rows, room, value) => disconnectEffectOf(rows, room, Number(value)),
 });
+
+/**
+ * The sentence `SET_EXITS.disconnectEffect` says. Exported for the unit rows.
+ * @param {object[]} rows  `roomRowsOf`'s rows
+ */
+export function disconnectEffectOf(rows, room, index) {
+    const list = rows[room]?.exitList ?? [];
+    const ex = list[index];
+    if (!ex) return `room ${room} has no exit #${index} (it has ${list.length}) — the op would be refused`;
+    const later = list.slice(index + 1);
+    const shift = later.length
+        ? `ordinals SHIFT: ${later.map((e) => `#${e.index}→#${e.index - 1}`).join(', ')} of room ${room}`
+        : `no later exit of room ${room} renumbers`;
+    const sameWay = list.filter((e, i) => i !== index && e.to === ex.to).length;
+    const back = (rows[ex.to]?.exitList ?? []).filter((e) => e.to === room).length;
+    let left;
+    if (sameWay > 0) left = `room ${room} keeps ${sameWay} other exit(s) to room ${ex.to}`;
+    else if (back > 0) left = `the pair becomes ONE-WAY: room ${ex.to} → room ${room} remains`;
+    else left = `no link remains between rooms ${room} and ${ex.to}`;
+    return `deletes the ${ex.element} at (${ex.x},${ex.y}); ${shift}; ${left}.`;
+}
 
 /**
  * ⛓⛓ **A SEEDLING LOCATION IS AN OEL ENTITY AT EXACT PIXELS.** ⛔ Read out of
@@ -543,7 +598,9 @@ export function mountWatchSetEditor({
         drawRoomStill: drawRoomStill === null ? null : (canvas, cell, index) => drawRoomStill(
             canvas, { ...roomRecordOf(cell.room, { parseOel: deps.parseOel }), level: index },
         ),
-        stillKey: (cell) => cell.room.source ?? null,
+        // ⛓ LAB L2: the SAME `source` identity, one key object per draw mode (art / rectangles), so a
+        // toggle re-draws every still and an unchanged room in the same mode still hits.
+        stillKey: (cell) => labStillKey(cell.room.source ?? null),
         /**
          * ⛓⛓ **WHERE THE ROOM'S CONTENTS LIVE — `roomSourceKind`, THE ONE
          * ANSWER THIS SUBSTRATE ALREADY HAS** (EDITOR v3 E3a, trap 722).
@@ -565,5 +622,10 @@ export function mountWatchSetEditor({
         addRoomOp: emptyLevel === null ? null : (at) => ({
             op: 'add-room', record: emptyLevel(), name: `room ${at}`,
         }),
+        /**
+         * ⛓ E3 — THE MAP: a derived 2D layout of this set on the overview canvas (`seedlingSetMap`). One provider
+         * per mount, so its remembered positions die with the document they were laid out for.
+         */
+        overviewMap: createSetMap({ parseOel: deps.parseOel, tileSize: deps.tileSize }),
     });
 }
