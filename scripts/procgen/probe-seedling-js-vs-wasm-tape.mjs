@@ -32,6 +32,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
 import {
     diffObservationStreams, gameStreamFromDrain, gameVisibleTape, holdingWindowTape, KEY_CODES, parseTape,
@@ -164,8 +165,6 @@ async function mainChain({ HOST, BUILD, CHAIN }) {
 
 async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-js-vs-wasm-tape.mjs', kind: 'browser' });
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
     const HOST = arg('host', 'http://localhost:8000');
     const TAPE = arg('tape', 'collide-up-rock');
     const BUILD = arg('build', 'seedling_bot_ap_p4g');

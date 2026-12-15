@@ -118,8 +118,12 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A button you press while the app answers is not lost: it acts right after.
   - Some cells can be entered from one side only, or only with an item (for example Swim from above). Blocks cannot be pushed onto them either.
 - Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
-- A room up to 15 cells wide and 14 tall fits. A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room bigger than one screen (a level that scrolls), or a mechanism the ROM does not have yet, such as pulsers or arrow traps.
+- **Big rooms scroll.** The screen shows 15 by 14 cells. In a bigger room the view follows you, keeps you in the middle, and stops at the room's edges.
+  - The view slides one cell in a few frames. A button you press in that time is not lost: it acts right after. An item that arrives then is added when the slide ends.
+  - A room can have up to 1,200 cells and be up to 64 cells wide or tall.
+- A door that needs an item the world does not have never opens, as in the JS view.
+- A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
+- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 1,200 cells), or a mechanism the ROM does not have yet, such as pulsers or arrow traps.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.

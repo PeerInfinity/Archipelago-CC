@@ -69,13 +69,12 @@ import { LOCAL_HOST, PAGES_ORIGIN, REPO, argvFor, gateRoster } from './gateRoste
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const run = promisify(execFile);
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
-const arg = (name, fallback) => (argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(name.length + 3);
 
 const HOST = arg('host', LOCAL_HOST);
 const PAGES = arg('pages', PAGES_ORIGIN);

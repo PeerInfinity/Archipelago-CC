@@ -23,6 +23,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { legSelectors, pickLegs } from './seedling-divergence-legs.mjs';
 import { PIT_LANDING_PICK, pitSiblingsFromRules } from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
 
@@ -32,7 +33,6 @@ argvHelp(import.meta.url);
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     const ONE = arg('one', '');
     if (ONE) { console.log(JSON.stringify(await oneLeg(JSON.parse(ONE), arg('dump', '')))); process.exit(0); }
     const legs = readFileSync(arg('legs', ''), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));

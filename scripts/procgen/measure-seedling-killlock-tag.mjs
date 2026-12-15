@@ -15,6 +15,7 @@
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 process.stderr.write(
@@ -90,8 +91,6 @@ const { SEEDLING_DEFAULTS, generateSeedlingLevel, seedlingOracle } = await M('pr
 const { keptTemplatesOf } = await M('watchGenerate.js');
 const { tagOf } = await M('levelWorld.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const SEED = Number(arg('seed', 12));
 const COUNT = Number(arg('count', 6));

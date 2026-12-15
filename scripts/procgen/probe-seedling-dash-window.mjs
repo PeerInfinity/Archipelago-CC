@@ -73,6 +73,9 @@ async function main() {
     const { createTapeStepper } = await M('tapeRunner.js');
     const { atlasLevelSource } = await M('levelSource.js');
 
+    /**
+     * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+     */
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const TAPE = arg('tape');
     const FILE = arg('tape-file');

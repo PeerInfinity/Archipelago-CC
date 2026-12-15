@@ -123,6 +123,9 @@ export function enrolled(repo = REPO) {
     return out;
 }
 
+/**
+ * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+ */
 const arg = (name, dflt) => {
     const a = process.argv.find((x) => x.startsWith(`--${name}=`));
     return a ? a.slice(name.length + 3) : dflt;

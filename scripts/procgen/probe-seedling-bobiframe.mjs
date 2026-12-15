@@ -48,6 +48,9 @@ export const BOBIFRAME_BODIES_FROM = 500;
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
+    /**
+     * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+     */
     const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
         ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');

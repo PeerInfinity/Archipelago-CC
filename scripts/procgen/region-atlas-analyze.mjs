@@ -62,17 +62,17 @@ const BOOL_FLAGS = new Set(['--check', '--dry-run', '--quiet']);
 const opts = { region: [] };
 let file;
 for (let i = 0, argv = process.argv.slice(2); i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (BOOL_FLAGS.has(arg)) { opts[arg.slice(2)] = true; continue; }
-    if (VALUE_FLAGS.has(arg)) {
+    const tok = argv[i];
+    if (BOOL_FLAGS.has(tok)) { opts[tok.slice(2)] = true; continue; }
+    if (VALUE_FLAGS.has(tok)) {
         const v = argv[i += 1];
-        if (v === undefined) { console.error(`ERROR: ${arg} needs a value\n${USAGE}`); process.exit(2); }
-        if (arg === '--region') opts.region.push(v); else opts[arg.slice(2)] = v;
+        if (v === undefined) { console.error(`ERROR: ${tok} needs a value\n${USAGE}`); process.exit(2); }
+        if (tok === '--region') opts.region.push(v); else opts[tok.slice(2)] = v;
         continue;
     }
-    if (arg.startsWith('--')) { console.error(`ERROR: unknown option ${arg}\n${USAGE}`); process.exit(2); }
-    if (file !== undefined) { console.error(`ERROR: more than one atlas given (${file}, ${arg})\n${USAGE}`); process.exit(2); }
-    file = arg;
+    if (tok.startsWith('--')) { console.error(`ERROR: unknown option ${tok}\n${USAGE}`); process.exit(2); }
+    if (file !== undefined) { console.error(`ERROR: more than one atlas given (${file}, ${tok})\n${USAGE}`); process.exit(2); }
+    file = tok;
 }
 if (!file) { console.error(USAGE); process.exit(2); }
 

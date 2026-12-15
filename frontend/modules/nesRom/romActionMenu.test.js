@@ -87,7 +87,7 @@ function expectActionMenu(s, label) {
         for (let tx = 0; tx < 32; tx += 2) {
             const look = want.get(`${tx},${ty}`) ?? 0;
             let n = 0;
-            for (let i = 0; i < 256; i++) if (s.scr.at(tx, ty, i, 0) !== rgb(menuPixel(s.art, look, i))) n += 1;
+            for (let i = 0; i < 256; i++) if (s.scr.at(tx, ty, i, { x: 0, y: 0 }) !== rgb(menuPixel(s.art, look, i))) n += 1;
             if (n) bad.push(`tile (${tx},${ty}) ${look ? `look ${look}` : 'blank'}: ${n} px`);
         }
     }

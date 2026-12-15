@@ -15,6 +15,7 @@
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 process.stderr.write(
@@ -83,8 +84,6 @@ const { interiorCells, seedlingModel, seedlingOracle } = await M('seedlingDemo/p
 const { terrainAt } = await M('seedlingDemo/procgenLevel.js');
 const { parseSkeleton } = await M('procgenCore/skeletonKinds.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 /** ⛓ The prompt's ladder: the six bare carved kinds plus the one knobbed room kind. */
 const DEFAULT_KINDS = 'winding,branchy,bushy,loopy,open,rooms,rooms;minRoom=4';

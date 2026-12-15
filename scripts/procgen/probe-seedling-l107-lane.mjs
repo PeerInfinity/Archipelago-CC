@@ -142,6 +142,9 @@ export async function laneWalk(seam, { fixed = NaN, stall = 0, capture, request 
 }
 
 async function main() {
+    /**
+     * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"
+     */
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
     const MODEL_ONLY = process.argv.includes('--model-only');
     const seams = arg('seams') ? arg('seams').split(',').map(Number) : [...DEFAULT_SEAMS];

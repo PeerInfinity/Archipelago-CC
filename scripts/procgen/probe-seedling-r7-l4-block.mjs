@@ -89,6 +89,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'probe-seedling-r7-l4-block.mjs', kind: 'windows' });
@@ -111,10 +112,6 @@ const { synthesizeLegs } =
 const { atlasLevelSource } =
     await import(join(REPO, 'frontend/modules/seedlingDemo/levelSource.js'));
 
-const arg = (name, dflt) => {
-    const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
-    return hit ? hit.slice(name.length + 3) : dflt;
-};
 const HOLD_TICKS = Number(arg('hold', '200'));
 
 /**

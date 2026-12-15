@@ -270,7 +270,7 @@ export const INSTRUMENTS = frz({
         "files": 574,
         "lineStyle": 22,
         "withDocblock": 574,
-        "withFlags": 499
+        "withFlags": 506
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -315,18 +315,21 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "exists"
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "fill-attempts"
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "out"
@@ -339,6 +342,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "seed"
@@ -370,6 +374,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
+                        "equals",
                         "valueOf"
                     ],
                     "name": "graph"
@@ -454,6 +459,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "M",
                 "SEEDS",
                 "arg"
             ],
@@ -638,6 +644,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -808,6 +815,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "opt"
+                    ],
+                    "name": "name"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
                     "name": "no-budget"
@@ -854,6 +867,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "M",
                 "SEEDS",
                 "arg"
             ],
@@ -1490,7 +1504,6 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "M",
                 "SEEDS",
                 "arg"
             ],
@@ -1787,7 +1800,6 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "M",
                 "SEEDS",
                 "arg"
             ],
@@ -2696,7 +2708,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-jta-managed-zone-skip.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "case"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -3242,13 +3261,16 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "flag"
+                        "flag",
+                        "list"
                     ],
                     "name": "keep"
                 },
                 {
                     "how": [
+                        "equals",
                         "flag",
+                        "list",
                         "spaced"
                     ],
                     "name": "seeds"
@@ -5173,6 +5195,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "includes="
+                    ],
+                    "name": "drive"
+                },
+                {
+                    "how": [
                         "valueOf"
                     ],
                     "name": "every"
@@ -6731,6 +6759,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -7351,6 +7380,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
+                        "equals",
                         "includes"
                     ],
                     "name": "check"
@@ -7444,6 +7474,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "has"
                     ],
                     "name": "json"
@@ -7487,6 +7518,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "has"
                     ],
                     "name": "verify"
@@ -7602,6 +7634,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "startsWith"
+                    ],
+                    "name": "budget-ms"
+                },
+                {
+                    "how": [
                         "has"
                     ],
                     "name": "cost"
@@ -7614,6 +7652,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -11128,6 +11167,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "const",
                         "includes"
                     ],
                     "name": "segments"
@@ -12246,6 +12286,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "name"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "out"
                 },
                 {
@@ -12317,6 +12363,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "game-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -12453,6 +12505,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -12893,6 +12951,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "name"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "out"
                 },
                 {
@@ -13110,6 +13174,12 @@ export const INSTRUMENTS = frz({
             ],
             "file": "probe-seedling-collider-cells.mjs",
             "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "dump"
+                },
                 {
                     "how": [
                         "includes"
@@ -13476,6 +13546,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -14614,6 +14690,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "end"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -16227,6 +16309,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "name"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "on"
                 },
                 {
@@ -17070,7 +17158,8 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg"
+                "arg",
+                "hasNoCleanInput"
             ],
             "browser": true,
             "category": "probe",
@@ -17250,6 +17339,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "frames"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -18391,7 +18486,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-r6-owl-prefix.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "indexOf"
+                    ],
+                    "name": "out"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -18415,7 +18517,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-r6-owl-rng.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "indexOf"
+                    ],
+                    "name": "out"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -18879,7 +18988,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-rng.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "indexOf"
+                    ],
+                    "name": "out"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -19303,6 +19419,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "arg"
+                    ],
+                    "name": "name"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
                     "name": "record"
@@ -19340,6 +19462,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -19806,6 +19934,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "name"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "out"
                 },
                 {
@@ -19852,6 +19986,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -20587,6 +20727,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "name"
                 },
                 {
                     "how": [
@@ -22867,7 +23013,8 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "includes"
+                        "includes",
+                        "list"
                     ],
                     "name": "check"
                 },
@@ -22879,7 +23026,8 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "includes"
+                        "includes",
+                        "list"
                     ],
                     "name": "list"
                 },
@@ -22891,13 +23039,15 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "includes"
+                        "includes",
+                        "list"
                     ],
                     "name": "rule-k-dstar"
                 },
                 {
                     "how": [
-                        "includes"
+                        "includes",
+                        "list"
                     ],
                     "name": "write"
                 }
@@ -22919,7 +23069,39 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "line",
             "documentedFlags": [],
             "file": "region-atlas-analyze.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "list"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "list"
+                    ],
+                    "name": "dry-run"
+                },
+                {
+                    "how": [
+                        "list"
+                    ],
+                    "name": "game-config"
+                },
+                {
+                    "how": [
+                        "list"
+                    ],
+                    "name": "quiet"
+                },
+                {
+                    "how": [
+                        "equals",
+                        "list"
+                    ],
+                    "name": "region"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -22968,12 +23150,14 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "game-config"
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "game-name"
@@ -22986,6 +23170,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "out"
@@ -22998,6 +23183,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "seed"
@@ -23036,12 +23222,14 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "game-config"
                 },
                 {
                     "how": [
+                        "list",
                         "valueOf"
                     ],
                     "name": "out"
@@ -23226,6 +23414,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "n"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "one"
                 },
                 {
@@ -23278,7 +23472,50 @@ export const INSTRUMENTS = frz({
                 "substrate"
             ],
             "file": "report-content-gaps.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "content"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "document"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "exists"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "numbers"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "numbers-mode"
+                },
+                {
+                    "how": [
+                        "equals"
+                    ],
+                    "name": "substrate"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -23357,6 +23594,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "const"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
                     "name": "drive"
@@ -23388,12 +23631,14 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "latch-provisional"
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "license-walks"
@@ -23460,6 +23705,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "rehearsalTree.js",
                     "name": "record"
+                },
+                {
+                    "from": "producerSegments.js",
+                    "name": "segments"
                 },
                 {
                     "from": "rehearsalTree.js",
@@ -23599,6 +23848,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
+                        "equals",
                         "includes"
                     ],
                     "name": "json"
@@ -23970,7 +24220,26 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "show-seedling-trace.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "has"
+                    ],
+                    "name": "json"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -23999,6 +24268,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24011,6 +24281,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "walk-report"
@@ -24044,6 +24315,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24056,12 +24328,14 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "const",
                         "includes"
                     ],
                     "name": "segments"
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "walk-report"
@@ -24103,6 +24377,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24115,6 +24390,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "walk-report"
@@ -24146,6 +24422,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24158,6 +24435,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "walk-report"
@@ -24191,6 +24469,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24240,18 +24519,21 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
                 },
                 {
                     "how": [
+                        "const",
                         "includes"
                     ],
                     "name": "segments"
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "walk-report"
@@ -24295,6 +24577,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24462,6 +24745,7 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "equals",
                         "startsWith"
                     ],
                     "name": "dash"
@@ -24768,6 +25052,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "M",
                 "arg"
             ],
             "browser": false,
@@ -24825,7 +25110,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg"
+                "rowsArg"
             ],
             "browser": false,
             "category": "sweep",
@@ -25229,6 +25514,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
+                        "equals",
                         "includes"
                     ],
                     "name": "fixtures"
@@ -25410,19 +25696,11 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "from": "witness-seedling-profile.mjs",
-                    "name": "pct10"
-                },
-                {
-                    "from": "witness-seedling-profile.mjs",
                     "name": "tapes"
                 },
                 {
                     "from": "witness-seedling-profile.mjs",
                     "name": "tier"
-                },
-                {
-                    "from": "witness-seedling-profile.mjs",
-                    "name": "ulp"
                 }
             ],
             "oneLiner": "witness-seedling-entities — per entity-record NUMBER leaf, does perturbing it move any committed replay? (behaviour-parameters P1; the profile witness's sibling).",

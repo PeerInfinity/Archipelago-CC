@@ -106,7 +106,7 @@ export function arrive(t, entranceId, turn = 0, counts = null) {
     const r = t.rooms[room - 1];
     const s = { room, x: t.entranceX[entranceId], y: t.entranceY[entranceId], turn,
         facing: r?.startFacing ?? NO_FACING, broken: new Uint8Array(4),
-        blocks: new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4) };
+        blocks: new Uint16Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4) };
     if (r) for (let i = 0; i < r.blocks.length; i++) s.blocks[i] = r.blocks[i].cell;
     if (r) noteLatches(r, s, counts);
     return s;
@@ -200,7 +200,7 @@ function moveBlock(room, blocks, i, c) {
 
 /** The S8 state after an accepted step (copied so a refused step changes nothing). */
 function copyBlocks(s) {
-    return s.blocks ? Uint8Array.from(s.blocks) : new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL);
+    return s.blocks ? Uint16Array.from(s.blocks) : new Uint16Array(MAX_ROOM_BLOCKS).fill(NO_CELL);
 }
 
 function brokenBit(broken, i) {
@@ -426,7 +426,7 @@ export function createEngine(t, vanilla = false) {
         romState: vanilla ? RS_VANILLA : RS_AWAIT_ARRIVAL,
         room: 0, x: 0, y: 0, turn: 0,
         facing: NO_FACING, broken: new Uint8Array(4),
-        blocks: new Uint8Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4), // S8, per visit
+        blocks: new Uint16Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4), // S8, per visit
         sel: 0, // the selected action (S7 pad layer): its name index, 0 = none chosen yet; world-wide, kept across rooms
         fromX: 0, fromY: 0,
         counts: new Uint8Array(t.itemCount + 1),

@@ -80,6 +80,7 @@ import { parseDashMode, dashModeNote } from './dashMode.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const DASH_MODE = parseDashMode(
@@ -112,8 +113,6 @@ const {
     parseElementSpec, parseItemRequireList,
 } = await CORE('elementSpec.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const has = (name) => process.argv.includes(`--${name}`);
 const num = (name, fallback) => Number(arg(name, fallback));
 
