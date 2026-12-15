@@ -26,6 +26,7 @@ const sw = { neither: {}, reask: { reask: true }, p1: { p1: true }, both: { reas
 let req;
 let name;
 let levelSource;
+let sourceKind = 'the seed-1 delivered set (l25Sets, declineIdleReaskRig)';
 if (fp === 'totem-cont' || fp === 'totem-rearr') {
     const a = fp === 'totem-cont' ? L.ASKS.continuation : L.ASKS.reArrival;
     req = { staging: a.staging, perTick: a.perTick, equips: a.equips, capabilities: a.capabilities, solverGoal: a.solverGoal,
@@ -40,7 +41,18 @@ if (fp === 'totem-cont' || fp === 'totem-rearr') {
     const hit = enumerate(t).find((x) => x.fp === fp);
     req = restoreRequest(hit.request);
     name = `${e.file.replace('frontend/modules/seedlingDemo/fixtures/', '')}${e.sel}`;
-    levelSource = req.source?.records ? levelSourceFromAtlas(req.source.records) : levelSourceFromAtlas(vanilla);
+    // the document holding the request (a JSON file, or one line of a JSONL file): its own rooms, if it carries them
+    let doc = null;
+    try { doc = JSON.parse(t); } catch { const m = /^L(\d+)/.exec(e.sel); doc = m ? JSON.parse(t.trim().split('\n')[Number(m[1])]) : null; }
+    const own = doc?.levels ? new Map(doc.levels.map(([lv, rec]) => [lv, restoreRequest(rec)]))
+        : doc?.records ? restoreRequest(doc.records) : null;
+    if (req.source?.records) { levelSource = levelSourceFromAtlas(req.source.records); sourceKind = 'request source.records'; }
+    else if (own instanceof Map && own.size) {
+        // the fixture's own rooms over the committed map, as its tests read it (hammerLatchedHoldMoveRows.js:40-43)
+        const base = levelSourceFromAtlas(vanilla);
+        levelSource = (level) => own.get(level) ?? base(level);
+        sourceKind = `file ${doc.levels ? 'levels' : 'records'} [${[...own.keys()].join(',')}] over the committed map`;
+    } else { levelSource = levelSourceFromAtlas(vanilla); sourceKind = 'the committed map (seedling-map.json)'; }
 }
 const perTick = (req.perTick ?? []).map((s) => new Set(s));
 let trail = 0;
@@ -48,7 +60,7 @@ for (let i = perTick.length - 1; i >= 0 && perTick[i].size === 0; i -= 1) trail 
 const planLen = perTick.length - trail;
 const equips = req.equips instanceof Map ? req.equips : new Map(req.equips ?? []);
 const t0 = Date.now();
-const row = { fp, name, arm, k, cap: capArg, prefix: perTick.length, trailIdle: trail, goal: req.solverGoal.kind, level: req.staging.boot.level };
+const row = { fp, name, sourceKind, arm, k, cap: capArg, prefix: perTick.length, trailIdle: trail, goal: req.solverGoal.kind, level: req.staging.boot.level };
 try {
     L.withSwitches(sw, () => {
         const session = createManualSession({ levelSource, staging: structuredClone(req.staging), name: 'js-runtime',
