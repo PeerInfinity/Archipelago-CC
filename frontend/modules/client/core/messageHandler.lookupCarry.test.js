@@ -174,13 +174,18 @@ describe('the waiting state across the rules lookup (sdc-waiting-screen-3 (d))',
     expect(trail()).toEqual(['set:lookup', 'cleared']);
   });
 
-  it('c. the game choice (several games, none loaded, no pick): cleared, nothing sent', async () => {
+  it('c. several games, none loaded, no pick: carried while the games are tried, cleared when none fits', async () => {
     pendingWait();
     handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'Clique', 'Hylics 2'], seed_name: '111' });
     await flush();
+    expect(sentConnects().map((p) => p.game)).toEqual(['Clique']);
+    expect(trail()).toEqual(['set:lookup']);
+    handler.processMessage({ cmd: 'ConnectionRefused', errors: ['InvalidGame'] });
+    expect(sentConnects().map((p) => p.game)).toEqual(['Clique', 'Hylics 2']);
+    expect(trail()).toEqual(['set:lookup']);
+    handler.processMessage({ cmd: 'ConnectionRefused', errors: ['InvalidGame'] });
     expect(handler.isAwaitingGameChoice()).toBe(true);
     expect(getSlotRulesPending()).toBe(null);
-    expect(sentConnects()).toHaveLength(0);
     expect(trail()).toEqual(['set:lookup', 'cleared']);
   });
 

@@ -304,6 +304,13 @@ export class MessageHandler {
     // Connected says whether the room sends another world (_roomRulesReplaceExactSeed; sdc-room-rules-first).
     this._exactSeedRules = null;
     this._awaitingGameChoice = false;
+    // Finding the slot's game by asking the server, one game of the room after another
+    // (_tryRoomGames): { seq, current, left, accepted, held } while that runs, else null.
+    this._gameTries = null;
+    // The games the server has refused for this slot since the last RoomInfo.
+    this._refusedGames = new Set();
+    // Sockets lost in a row while trying, with no login since (see _tryRoomGames).
+    this._gameTryDrops = 0;
     // Whether the game in the last Connect came from the loaded rules, rather
     // than from the player, the room or a preset of this room (see
     // _retryAfterInvalidGame).
@@ -431,12 +438,19 @@ export class MessageHandler {
       this._resetScouts();
       // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
       // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
+      this._gameTries = null;
       this._cancelServerBuild({ carry: true });
       this._cancelRulesWait();
       this._cancelSeedlessVerify();
     });
     this.eventBus.subscribe('connection:close', (data) => {
       if (data?.requested) this._invalidGameRetried = false;
+      // The tries for the slot's game end with their socket, and a lookup still running stands down:
+      // neither may send into the next connection.
+      this._gameTryDrops = data?.requested ? 0 : this._gameTryDrops + (this._gameTries ? 1 : 0);
+      this._gameTries = null;
+      this._refusedGames.clear();
+      this._roomInfoSeq += 1;
       // The player ended the session: the held game checks have no room to go to.
       if (data?.requested) this._dropHeldGameChecks('the player disconnected first');
       // The session is over: stop reporting a slot, or isHandshakeComplete()
@@ -458,6 +472,7 @@ export class MessageHandler {
   }
 
   processMessage(command) {
+    if (this._holdForAcceptedGame(command)) return;
     const build = this._serverBuild;
     if (build?.connected && HELD_DURING_BUILD.has(command.cmd)) {
       build.held.push(command);
@@ -645,6 +660,8 @@ export class MessageHandler {
     this._cancelRulesWait();
     this._cancelSeedlessVerify();
     this._exactSeedRules = null;
+    this._gameTries = null;
+    this._refusedGames.clear();
     const roomInfoSeq = ++this._roomInfoSeq;
     const roomGames = roomGamesOf(data);
     if (roomGames.length > 0) {
@@ -780,8 +797,8 @@ export class MessageHandler {
    * Connect when the loaded rules don't fit the room: load the preset made
    * from this room's own seed if there is exactly one, otherwise use the game
    * the player picked (or the room's only game, or `fallbackGame`), otherwise
-   * ask for one. A game whose rules can be built from server data is built
-   * after login (see _beginServerBuild).
+   * try the room's games in turn (_tryRoomGames). A game whose rules can be
+   * built from server data is built after login (see _beginServerBuild).
    */
   async _connectWithoutRules(roomInfo, roomGames, roomInfoSeq, fallbackGame = null) {
     const isStale = () => roomInfoSeq !== this._roomInfoSeq;
@@ -809,48 +826,132 @@ export class MessageHandler {
     }
 
     const game = chosen || (roomGames.length === 1 ? roomGames[0] : null) || fallbackGame;
-    if (game && hasServerDataBuilder(game)) {
+    if (!game) return this._tryRoomGames(roomGames, roomInfoSeq);
+    // The fallback is the loaded rules' game; the others are not.
+    const fromLoadedRules = !chosen && roomGames.length !== 1 && game === fallbackGame;
+    return this._connectAsGame(game, roomInfo, isStale, { fromLoadedRules });
+  }
+
+  /**
+   * Connect as `game` with the rules that fit this room: built from the server's data, or a
+   * generated world's preset, or the rules the world itself sends (see _connectWithoutRules).
+   */
+  async _connectAsGame(game, roomInfo, isStale, { fromLoadedRules = false } = {}) {
+    if (hasServerDataBuilder(game)) {
       this._setServerBuild({ game, connected: null, held: [], timer: null });
       this._printToConsole(
         `No preset matches this room; building ${game} rules from the server's data after login…`,
         'info'
       );
-      // The fallback is the loaded rules' game; the others are not.
-      const fromLoadedRules = !chosen && roomGames.length !== 1 && game === fallbackGame;
       this._sendConnect(game, { fromLoadedRules });
       return;
     }
-    if (game) {
-      const presetFiles = await this._readPresetFiles();
+    const presetFiles = await this._readPresetFiles();
+    if (isStale()) return;
+    const candidates = presetFiles ? findPresetsForGame(presetFiles, game) : null;
+    if (candidates?.length > 0) {
+      // A generated world's preset at any seed is the room's logic too.
+      const local = await this._fetchGeneratedWorld(candidates[0]);
       if (isStale()) return;
-      const candidates = presetFiles ? findPresetsForGame(presetFiles, game) : null;
-      if (candidates?.length > 0) {
-        // A generated world's preset at any seed is the room's logic too.
-        const local = await this._fetchGeneratedWorld(candidates[0]);
-        if (isStale()) return;
-        if (local) {
-          this._connectWithOverlay(game, local);
-          return;
-        }
+      if (local) {
+        this._connectWithOverlay(game, local);
+        return;
       }
-      // No rules for this game that fit the room: none anywhere, or only
-      // presets made at other seeds (a hand-written world's preset is only its
-      // own seed's room). The rules already loaded are never kept for the
-      // slot: they are another game's, or another player's. A world that
-      // sends its own rules (slot_data.worldgen_rules) is played with them;
-      // otherwise the packets wait, logged in, until the player loads this
-      // room's rules (⚖ b1, Robert 2026-11-06; sdc-no-preset-refusal, Robert
-      // 2026-11-15: "Yes, fix it").
-      // "Other seeds" only when none is this room's (several matching this
-      // seed were named by _findPresetForRoom: the player picks one).
-      const thisSeedFolder = roomInfo.seed_name ? `AP_${roomInfo.seed_name}` : null;
-      const otherSeeds =
-        candidates?.length > 0 && candidates.every((c) => c.folderName !== thisSeedFolder) ? candidates : null;
-      this._warnLoadedRulesNotUsed(game, roomInfo.seed_name);
-      this._connectWithOverlay(game, null, { presetsAtOtherSeeds: otherSeeds });
-      return;
     }
+    // No rules for this game that fit the room: none anywhere, or only
+    // presets made at other seeds (a hand-written world's preset is only its
+    // own seed's room). The rules already loaded are never kept for the
+    // slot: they are another game's, or another player's. A world that
+    // sends its own rules (slot_data.worldgen_rules) is played with them;
+    // otherwise the packets wait, logged in, until the player loads this
+    // room's rules (⚖ b1, the maintainer 2026-11-06; sdc-no-preset-refusal,
+    // the maintainer 2026-11-15: "Yes, fix it").
+    // "Other seeds" only when none is this room's (several matching this
+    // seed were named by _findPresetForRoom: the player picks one).
+    const thisSeedFolder = roomInfo.seed_name ? `AP_${roomInfo.seed_name}` : null;
+    const otherSeeds =
+      candidates?.length > 0 && candidates.every((c) => c.folderName !== thisSeedFolder) ? candidates : null;
+    this._warnLoadedRulesNotUsed(game, roomInfo.seed_name);
+    this._connectWithOverlay(game, null, { presetsAtOtherSeeds: otherSeeds });
+  }
 
+  /**
+   * Nothing here says which of the room's games is this slot's (RoomInfo has no slot -> game map):
+   * try them in turn until the server accepts one, instead of asking the player
+   * (⚖ the maintainer 2026-12-15 (848cad4b), "Find it, for every game").
+   *
+   * A wrong game is refused with InvalidGame alone; the socket stays open and nobody else in the room
+   * sees it. Any other refusal (slot name, password) is the player's to see and ends the tries. The
+   * loaded rules' game goes first when the room has it. When the server accepts one, its packets wait
+   * while the rules for that game are found, as if the player had picked it (_holdForAcceptedGame).
+   * When none fits, the player is asked.
+   */
+  _tryRoomGames(roomGames, roomInfoSeq) {
+    const loadedGame = this.getClientGameName();
+    const left = roomGames.filter((g) => !this._refusedGames.has(g));
+    if (left.includes(loadedGame)) left.unshift(...left.splice(left.indexOf(loadedGame), 1));
+    // A server that hangs up on each refusal would restart the tries on every reconnect, forever.
+    if (left.length === 0 || this._gameTryDrops > 1) return this._askForGame(roomGames);
+    this._gameTries = { seq: roomInfoSeq, roomGames, left, current: null, accepted: false, held: [] };
+    return this._tryNextGame();
+  }
+
+  _tryNextGame() {
+    const tries = this._gameTries;
+    tries.current = tries.left.shift() ?? null;
+    if (tries.current !== null) return this._sendConnect(tries.current, { trying: true });
+    this._gameTries = null;
+    // Picked while the tries ran: a game the room does not list is the player's answer to see.
+    if (this.chosenGame && !this._refusedGames.has(this.chosenGame)) {
+      return this._connectWithoutRules(this.roomInfo || {}, tries.roomGames, tries.seq);
+    }
+    return this._askForGame(tries.roomGames);
+  }
+
+  /**
+   * A refusal while the room's games are tried.
+   *
+   * @returns {Object|null} The refusal left for the player to see, or null when the next game was tried.
+   */
+  _refusalWhileTrying(data) {
+    const errors = data.errors || [];
+    this._refusedGames.add(this._gameTries.current);
+    if (errors.length === 1 && errors[0] === 'InvalidGame') {
+      // A socket that is already gone ends the tries in its own close.
+      if (connection.isConnected?.()) this._tryNextGame();
+      return null;
+    }
+    this._gameTries = null;
+    // The game was this client's guess, so the player is told only of the rest.
+    return { ...data, errors: errors.filter((e) => e !== 'InvalidGame') };
+  }
+
+  /**
+   * The server accepted a tried game: hold its packets until that game's rules are found
+   * (_connectAsGame, whose _sendConnect releases them instead of logging in again).
+   *
+   * @returns {boolean} Whether `command` is held.
+   */
+  _holdForAcceptedGame(command) {
+    const tries = this._gameTries;
+    if (!tries?.current) return false;
+    if (tries.accepted) {
+      tries.held.push(command);
+      return true;
+    }
+    if (command.cmd !== 'Connected') return false;
+    tries.accepted = true;
+    tries.held.push(command);
+    const isStale = () => this._gameTries !== tries;
+    this._connectAsGame(tries.current, this.roomInfo || {}, isStale).catch((e) => {
+      log('error', `[MessageHandler] Finding the ${tries.current} rules failed:`, e);
+      if (!isStale()) this._connectWithOverlay(tries.current, null);
+    });
+    return true;
+  }
+
+  /** Wait for the player's pick of one of `roomGames` (see chooseGame). */
+  _askForGame(roomGames) {
     // Wait for the player's pick (chooseGame); the socket stays open.
     this._awaitingGameChoice = true;
     // Nothing loads until the player picks: a carried 'lookup' state ends here (sdc-waiting-screen-3 (d)).
@@ -1148,15 +1249,24 @@ export class MessageHandler {
     this.eventBus?.publish('ui:printToConsole', { message, type });
   }
 
-  _sendConnect(gameName, { fromLoadedRules = false } = {}) {
+  _sendConnect(gameName, { fromLoadedRules = false, trying = false } = {}) {
     this._awaitingGameChoice = false;
     // Every connect without a build passes here, its rules already decided (and loaded): a carried 'lookup'
     // state ends (sdc-waiting-screen-3 (d)). A build set before this keeps its own pending state.
-    if (!this._serverBuild) this._publishSlotRulesPending();
+    // So does a game only being tried: its rules are found once the server accepts it.
+    if (!this._serverBuild && !trying) this._publishSlotRulesPending();
     // The player picking this very game makes a refusal their answer to see.
     this._connectGameFromLoadedRules = fromLoadedRules && gameName !== this.chosenGame;
     // Store the game name for this client
     this.clientGameName = gameName;
+
+    // Already logged in as this game (_tryRoomGames): its held packets go on instead.
+    if (this._gameTries?.accepted) {
+      const { held } = this._gameTries;
+      this._gameTries = null;
+      for (const command of held) this.processMessage(command);
+      return;
+    }
 
     log('info', `[MessageHandler] Connecting as game: ${gameName}, player: ${this.clientSlotName}`);
 
@@ -1192,6 +1302,7 @@ export class MessageHandler {
     this._sentLocationIds = new Set();
     this._slotReleased = false;
     this._invalidGameRetried = false;
+    this._gameTryDrops = 0;
     this._serverItems.clear();
     this._connectionSeq += 1;
     this._offlineInFlight = new Set();
@@ -2216,6 +2327,10 @@ export class MessageHandler {
   }
 
   _handleConnectionRefused(data) {
+    if (this._gameTries) {
+      data = this._refusalWhileTrying(data);
+      if (!data) return;
+    }
     // A refused reconnect to a recorded seedless room: it is not that room any more.
     if (this._seedlessVerify) {
       this._cancelSeedlessVerify();
@@ -2258,6 +2373,7 @@ export class MessageHandler {
     if (!connection.isConnected?.()) return false;
     this._invalidGameRetried = true;
     this._connectGameFromLoadedRules = false;
+    this._refusedGames.add(this.clientGameName);
     this._cancelServerBuild({ carry: true });
     this._printToConsole(
       `The server says ${this.clientSlotName} does not play ${this.clientGameName}, so the loaded rules are another slot's; looking for this slot's rules…`,
