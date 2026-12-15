@@ -152,8 +152,9 @@ added its own root `conftest.py` (31 lines: `AP_TEST_WORLDS` scoping through `py
 conflict.
 
 **Action:**
-1. Keep the fork's file. Whether upstream's three hooks are folded into it is a maintainer decision; it was not
-   ruled as of 2026-12-15.
+1. Keep the fork's file (`git checkout --ours conftest.py`). It already carries upstream 0.6.8's three hooks,
+   folded in ahead of the merge (⚖ the maintainer 2026-12-15). If the release changed upstream's conftest, carry
+   the change into ours by hand: `git diff <PREVIOUS_TAG> <X.Y.Z> -- conftest.py`.
 2. Check the exclusion still holds. 0.6.8's `worlds/__init__.py` binds `AutoWorldRegister.testable_worlds` as a
    copy of `world_types`, and `test/general` iterates the copy. The fork's conftest prunes it too whenever it
    exists. Without that prune the 0.6.8 trial gave 1,838 failures and 4 collection errors, all from upstream worlds.
