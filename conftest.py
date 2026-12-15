@@ -14,11 +14,23 @@ To keep CI signal focused on this fork's own code, this conftest:
    start of the pytest session so the iteration-over-all-worlds tests in
    ``test/general/`` (e.g. ``test_create_duplicate_locations``,
    ``test_locations_in_datapackage``) do not try to instantiate them.
+   Upstream 0.6.8 has those tests iterate ``AutoWorldRegister.testable_worlds``
+   instead, a COPY of ``world_types`` (scoped by ``AP_TEST_WORLDS``), so that
+   dict is pruned too when it exists. On a base without it this is a no-op.
 3. Drops the same worlds from ``worlds.failed_world_loads``, so an excluded
    world whose import failed for an environmental reason (e.g. zillion's
    ``git+`` requirement when pip's clone of GitHub times out on a runner)
    does not red ``test_no_failed_world_loads``. A fork world that fails to
    load still reds it.
+4. Carries upstream 0.6.8's own root-conftest hooks (``AP_TEST_WORLDS``
+   scoping), so the 0.6.8 merge's add/add conflict on this file resolves to
+   ours: ``AP_TEST_WORLDS=<dir>,<dir>`` implies ``-m world`` and skips
+   collecting other ``worlds/<dir>`` trees, and the ``world`` marker goes on
+   classes with ``world_relevant = True`` and on everything under ``worlds/``.
+   With ``AP_TEST_WORLDS`` unset (CI) the marker is the only effect, and it
+   selects nothing unless ``-m`` asks for it. On bases before 0.6.8 the
+   variable only scopes collection: the general tests' world scoping lives
+   in 0.6.8's ``worlds/__init__.py``.
 
 To re-include an upstream world (e.g. while investigating a real
 regression), remove it from ``UPSTREAM_WORLDS`` below.
@@ -50,6 +62,7 @@ already committed. Excluding a game from CI means adding it HERE.
 from __future__ import annotations
 
 import logging
+import os
 import sys
 
 import pytest
@@ -75,7 +88,7 @@ UPSTREAM_WORLDS: frozenset[str] = frozenset({
     "bomb_rush_cyberfunk", "bumpstik", "cccharles", "celeste64",
     "celeste_open_world", "checksfinder", "civ_6", "cv64", "cvcotm",
     "dark_souls_3", "dlcquest", "doom_1993", "doom_ii", "earthbound",
-    "factorio", "faxanadu", "ff1", "ffmq", "heretic", "hk",
+    "factorio", "faxanadu", "ff1", "ffmq", "gl", "heretic", "hk",
     "hylics2", "inscryption", "jakanddaxter", "kdl3", "kh1", "kh2", "ladx",
     "landstalker", "lingo", "lufia2ac", "marioland2", "meritous", "messenger",
     "mlss", "mm2", "mm3", "mmbn3", "musedash", "noita", "oot", "osrs",
@@ -159,8 +172,18 @@ def _is_excluded_world_module(module: str) -> bool:
     return len(parts) >= 2 and parts[0] == "worlds" and parts[1] in EXCLUDED_WORLDS
 
 
-def pytest_configure(config) -> None:  # noqa: ARG001 — pytest hook signature
-    del config
+def _ap_test_worlds() -> set[str]:
+    env = os.environ.get("AP_TEST_WORLDS", "")
+    return {name.strip() for name in env.split(",") if name.strip()}
+
+
+def pytest_configure(config) -> None:
+    # Upstream 0.6.8's conftest: register the marker (0.6.8's pytest.ini also does; a repeat is harmless),
+    # and AP_TEST_WORLDS implies `-m world` unless an explicit -m was given.
+    config.addinivalue_line(
+        "markers", "world: general tests that iterate over every registered world (scope with AP_TEST_WORLDS)")
+    if _ap_test_worlds() and not config.option.markexpr:
+        config.option.markexpr = "world"
 
     from worlds import failed_world_loads
     from worlds.AutoWorld import AutoWorldRegister
@@ -175,6 +198,15 @@ def pytest_configure(config) -> None:  # noqa: ARG001 — pytest hook signature
         if _is_excluded_world_module(world_type.__module__):
             AutoWorldRegister.world_types.pop(game, None)
 
+    # Upstream 0.6.8: worlds/__init__.py binds testable_worlds = dict(world_types) (scoped by
+    # AP_TEST_WORLDS) and test/general iterates it, so a copy made before this hook still holds
+    # every excluded world. Absent on older bases, where this loop does nothing.
+    testable_worlds = getattr(AutoWorldRegister, "testable_worlds", None)
+    if testable_worlds is not None:
+        for game, world_type in list(testable_worlds.items()):
+            if _is_excluded_world_module(world_type.__module__):
+                testable_worlds.pop(game, None)
+
     for game, patch_type in list(AutoPatchRegister.patch_types.items()):
         if _is_excluded_world_module(patch_type.__module__):
             AutoPatchRegister.patch_types.pop(game, None)
@@ -185,6 +217,28 @@ def pytest_configure(config) -> None:  # noqa: ARG001 — pytest hook signature
     for game, ext_type in list(AutoPatchExtensionRegister.extension_types.items()):
         if _is_excluded_world_module(ext_type.__module__):
             AutoPatchExtensionRegister.extension_types.pop(game, None)
+
+
+def pytest_ignore_collect(collection_path, config):  # noqa: ARG001 — pytest hook signature
+    """Upstream 0.6.8: with AP_TEST_WORLDS set, skip ``worlds/<dir>/...`` for every dir not named."""
+    del config
+    selected = _ap_test_worlds()
+    if not selected:
+        return None
+    parts = collection_path.parts
+    if "worlds" in parts:
+        i = parts.index("worlds")
+        if i + 1 < len(parts) and parts[i + 1] not in selected:
+            return True
+    return None
+
+
+def _mark_world_items(items) -> None:
+    """Upstream 0.6.8: the ``world`` marker on ``world_relevant`` classes and on everything under ``worlds/``."""
+    for item in items:
+        if getattr(getattr(item, "cls", None), "world_relevant", False) or \
+                item.nodeid.split("/", 1)[0] == "worlds":
+            item.add_marker("world")
 
 
 def _is_webhost_test(item) -> bool:
@@ -263,6 +317,7 @@ def pytest_collection_modifyitems(config, items) -> None:  # noqa: ARG001 — py
     first app on every later call.
     """
     del config
+    _mark_world_items(items)
     if not any(_is_webhost_test(item) for item in items):
         return
 
