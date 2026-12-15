@@ -36,6 +36,7 @@
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js": 653,
     "frontend/modules/seedlingDemo/seedlingGenCapacity.train.test.js": 630,
     "frontend/modules/seedlingDemo/hammerEscapeExact.train.test.js": 584,
+    "frontend/modules/seedlingDemo/declineIdleReask.train.test.js": 450,
     "frontend/modules/seedlingDemo/hammerIceTurretStatic.train.test.js": 572,
     "frontend/modules/seedlingDemo/hammerStagedHuntScanMemo.train.test.js": 571,
     "frontend/modules/seedlingDemo/fidelityL40Latch.train.test.js": 521,
