@@ -10,7 +10,8 @@
 // <caps>  page   = the page's policy: 640, and if that attempt is CUT at its budget, the held retry at 640×4 = 2560
 //                  over `passesAfter(passes, answered)` (jsRuntimeSolver `retryHeld`);
 //         none   = no work cap (budgetWork 0: `passShouldStop` installs no deadline);
-//         <n>    = one attempt at n work units.
+//         <n>    = one attempt at n work units;
+//         fullfirst = `page`, but a retry after a cut FIRST pass asks the full pass first (the proposal's probe).
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { replayOnce } from '../../../../scripts/procgen/replay-seedling-solve-request.mjs';
 import { passesAfter, ANYTIME_PASSES } from '../../../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
@@ -54,13 +55,18 @@ for (const s of swapArg.split(',')) {
     req.live = JSON.parse(JSON.stringify(live));
 }
 const attempts = [];
-let budget = caps === 'page' ? 640 : caps === 'none' ? 0 : Number(caps);
+let budget = caps === 'page' || caps === 'fullfirst' ? 640 : caps === 'none' ? 0 : Number(caps);
+if (!Number.isFinite(budget)) throw new Error(`unknown caps ${caps}`);
 let r = await replayOnce({ ...req, budgetWork: budget });
 attempts.push({ budget, ok: r.ok, kind: r.kind, work: r.work, answer: r.answer, passes: r.passes });
-if (caps === 'page' && !r.ok && r.passes.some((p) => p.limit === 'budget')) {
+if ((caps === 'page' || caps === 'fullfirst') && !r.ok && r.passes.some((p) => p.limit === 'budget')) {
     const answered = r.passes.filter((p) => !p.limit).length; // a pass the cut left unanswered is re-run
     budget *= SOLVE_RETRY_BUDGET_FACTOR;
-    r = await replayOnce({ ...req, budgetWork: budget, passes: passesAfter(req.passes, answered) });
+    let passes = passesAfter(req.passes, answered);
+    // PROPOSAL PROBE (not built): when the cut attempt's FIRST pass was the one the budget cut, the retry asks the
+    // last (fullest) pass first, then the rest — the order a `RETRY_FULL_PASS_FIRST` switch would ask in.
+    if (caps === 'fullfirst' && r.passes[0]?.limit === 'budget' && passes.length > 1) passes = [passes.at(-1), ...passes.slice(0, -1)];
+    r = await replayOnce({ ...req, budgetWork: budget, passes });
     attempts.push({ budget, ok: r.ok, kind: r.kind, work: r.work, answer: r.answer, passes: r.passes });
 }
 const full = r.passes.find((p) => p.ok) ?? null;
