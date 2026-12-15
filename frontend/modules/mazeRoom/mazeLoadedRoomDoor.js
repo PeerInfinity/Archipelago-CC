@@ -2,7 +2,7 @@
  * mazeRoom/mazeLoadedRoomDoor — **THE MAZE LAB DOOR FOR A LOADED WORLD'S CURRENT ROOM** (maze panel redesign S4).
  *
  * The Maze Room panel plays a room of a loaded world. This opens THAT room in the Maze Lab (`lab.html?source=set`,
- * hosted in `procgenLabPanel`) and, when the reader closes it, hands the edited room back to the panel, which adopts
+ * hosted in `mazeProcgenLabPanel`) and, when the reader closes it, hands the edited room back to the panel, which adopts
  * it the way its own editor's `_applyEditAt` does. S5's "Edit in Maze Lab ▸" calls `openLoadedRoomInLab(panel)`.
  *
  * ── ⛓⛓ NOTHING NEW ON THE WIRE ─────────────────────────────────────────
@@ -74,7 +74,7 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { openLabRoomEditor } from '../procgenLabPanel/labRoomEditor.js';
+import { openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
 import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';

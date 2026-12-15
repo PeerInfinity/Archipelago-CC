@@ -19,7 +19,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { getLastRawJsonData } from '../../stateManager/index.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { openRoomEditor } from '../../procgenPipeline/regionEditors.js';
 import { writeBundle } from '../../presets/documentBundle.js';
 import { restoreWorld } from './labApworldDoorTests.js';

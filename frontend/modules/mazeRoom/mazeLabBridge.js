@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeLabBridge — **THE MAZE LAB PAGE'S OPTIONAL HOST BRIDGE.**
- * `lab.html` inside a `procgenLabPanel` iframe; nothing else.
+ * `lab.html` inside a `mazeProcgenLabPanel` iframe; nothing else.
  *
  * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
  * §3.5). The transport and the routing are `procgenCore/

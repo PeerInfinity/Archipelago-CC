@@ -21,7 +21,7 @@ import { capabilityRows, cardOf, cardText } from '../../procgenCore/substrateCap
  *  (`apworldEditorTests.js`) stub-host recipe, for the same reasons. */
 import {
     labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
-} from '../../procgenLabPanel/labRoomEditor.js';
+} from '../../procgenLab/labRoomEditor.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
 import appEventBus from '../../../app/core/eventBus.js';
 import {

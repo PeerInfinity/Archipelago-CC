@@ -26,12 +26,12 @@ The Seedling regions play in the **Flash Panel**, in the original game.
 6. Press **⤡ Mini** at the top of the Playback Bot: it shrinks to one row above the middle column — its buttons and status line — and the middle column shows the **Region Graph** again. **⤢** at the end of that row brings the full panel back.
 7. Press **▶** (Play) in the bot's mini row, then open the **Maze Room** tab to watch the bot walk the world, collect each sphere's items and finish.
 
-## The Procgen Lab
+## The Seedling Procgen Lab
 
-1. Open the **Procgen Lab — Seedling** tab: the Seedling room generator's own page, inside the app. Its status line says when it is connected.
+1. Open the **Seedling Procgen Lab** tab: the Seedling room generator's own page, inside the app. Its status line says when it is connected.
 2. Press **TAKE — the page's level**: the room the lab is showing comes into the box below, as data. **SEND — load this payload** does the reverse — load a room you paste into the box.
 
-**open standalone ↗** opens the same lab page in a tab of its own; its links lead to the procgen demo catalogue and the glossary. The **Procgen Lab — maze** tab does the same for maze rooms.
+**open standalone ↗** opens the same lab page in a tab of its own; its links lead to the procgen demo catalogue and the glossary. The **Maze Procgen Lab** tab does the same for maze rooms.
 
 ## Tidy up
 
