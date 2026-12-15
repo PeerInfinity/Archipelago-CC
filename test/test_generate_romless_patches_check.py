@@ -39,7 +39,9 @@ def _git(cwd, *args):
 def _write(root, path, text):
     p = Path(root) / path
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    # LF on every platform: text mode would write CRLF on Windows, and this repository
+    # has no autocrlf to undo it, so the blobs would not match _sha(text).
+    p.write_text(text, newline="\n")
 
 
 def _sha(text):
