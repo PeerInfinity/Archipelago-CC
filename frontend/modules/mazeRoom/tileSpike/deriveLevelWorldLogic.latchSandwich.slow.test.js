@@ -48,10 +48,11 @@ describe('latch sandwich — L40 laid, native: the search count', () => {
         const entries = L40_REGIONS.map((r) => [r, deriveEntryLogic(w, r, HELPERS, { native: true })]);
         const presses = entries.flatMap(([r, e]) => e.targets.filter((t) => t.event && t.event !== 'L40 flag 8: bosslock@480,352 cleared')
             .map((t) => [r, t.event, t.minimal, t.unreachable]));
-        // ⛓ tile-rules-automation-r-a5: flag 1's press stands in r4c4 (its own wand locks now wall it off r0c53).
+        // ⛓ tile-rules-automation-r-a5: flag 1's press stood in r4c4 (its own wand locks wall it off r0c53).
+        // ⛓ tile-base-walls: it stands in r8c10 now, the button's pocket behind the rocks (the BombPusher plugs the corridor to r4c4).
         expect(presses).toEqual([
             ['level_40__r0c53', 'L40 flag 7: wandlock@208,128 cleared', [[]], false],
-            ['level_40__r4c4', 'L40 flag 1: wandlock@176,80 cleared', [[]], false],
+            ['level_40__r8c10', 'L40 flag 1: wandlock@176,80 cleared', [[]], false],
             ['level_40__r48c54', 'L40 flag 12: wandlock@480,560 cleared', [[]], false],
         ]);
         expect(entries.map(([, e]) => e.engine.ownEvent)).toEqual(L40_REGIONS.map(() => 0));

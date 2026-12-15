@@ -1015,7 +1015,8 @@ function applyChaserPinch(atlas, regionId, level, analysis) {
  * nor a choice of representative tile can move a verdict. Computed here, at build time; no runtime term.
  * `dstar` is exact at the base phase; the other phases are walked only to decide the threshold (a row that fails at the base
  * phase is not swept; a phase passes as soon as one arrival per direction reaches θ). `failPhase` names the first phase that
- * failed. `playthroughChaserDStar` records every NotC2 row.
+ * failed. `playthroughChaserDStar` records every NotC2 row. A row that still asks for the Dark Suit is never loosened
+ * (`KG.dstarMayLoosen`; recorded `suitKept`, its `dstar` at the base phase only).
  */
 export const playthroughChaserDStar = [];
 function dropArmTerm(rule, armKeys) {
@@ -1075,6 +1076,8 @@ function chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, arm
     const dstar = KG.dStarOf(baseScores.map((ss) => ss.map((minD) => ({ tEnd: 0, minD }))));
     const out = { suit, dstar: Number.isFinite(dstar) ? dstar : null,
         dirs: dirs.map(([a, b, , arrivals], k) => ({ dir: `${a}->${b}`, walks: arrivals.map((x, j) => ({ boot: x.boot, why: x.why, score: baseScores[k][j] })) })) };
+    // tile-base-walls: a suit row keeps its arm whatever its walk scored, so its other phases are not walked.
+    if (!KG.dstarMayLoosen({ suit })) return { ...out, loosen: false, failPhase: null, suitKept: true };
     if (!(dstar >= theta)) return { ...out, loosen: false, failPhase: base };
     for (const time of rest) {
         for (const [k, [, , dst, arrivals]] of dirs.entries()) {

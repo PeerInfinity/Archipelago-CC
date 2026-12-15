@@ -168,9 +168,10 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         expect(bad).toEqual([]);
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less shared-world member (was 203).
-        expect(members.length).toBe(144);
-        // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203).
-        expect(wasElsewhere).toBeGreaterThanOrEqual(144);
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
+        expect(members.length).toBe(146);
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
+        expect(wasElsewhere).toBeGreaterThanOrEqual(146);
         // a plain world keeps createState's entrance
         const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
         expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();
