@@ -411,10 +411,15 @@ describe('positionals, derived', () => {
         expect(positionalReadsIn(text)).toEqual([]);
         expect(positionalHandoffsIn(text, { file: abs })).toEqual([{ name: 'parseFlags', from: 'cliFlags.js' }]);
         expect(readsPositionalsIn(text, { file: abs })).toBe(true);
-        /* the defect the node re-bank found: `sphere-step.js plan --items Right arrow=1 …` refused as positionals */
+        /* the defect the node re-bank found: `sphere-step.js plan --items Right arrow=1 …` refused as positionals.
+         * ⛓ sphere-step is a cliRun driver, so at run time its OWN parser refuses (exit 1, `usage`; see
+         * "the cliRun drivers" below) and argvStrict's verdict is asserted here directly. */
+        const known = knownFlagsOf(abs, text);
+        expect(unknownArgsOf(['plan', '--items', 'Right arrow=1', '--zzz'], known, { positionals: true }))
+            .toEqual(['--zzz']);
         const r = spawnSync(process.execPath, [abs, 'plan', '--zzz'], { encoding: 'utf8' });
-        expect(r.status).toBe(2);
-        expect(r.stderr).toMatch(/does not read `--zzz`\. /);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toMatch(/ERROR \(usage\): unknown flag: --zzz/);
     });
     it('MUTANT: an exported parser whose destructured last parameter hid its body is still a collection', () => {
         const src = "export function parse(argv, { sub = false } = {}) {\n"
@@ -491,4 +496,88 @@ describe('a real instrument refuses an unknown flag before it does anything', ()
         expect(existsSync(e.abs)).toBe(true);
         expect(argvOpenIn(e.text).reason.length).toBeGreaterThan(10);
     });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * THE cliRun DRIVERS — help only; their own parser refuses
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓ The seven `runCli` pipeline drivers already refused an unknown flag before
+ * this slice, through cliRun/cliFlags: exit 1, outcome `usage`, and the
+ * `--json-status` file their callers read. argvHelp's generic refusal (exit 2,
+ * which cliRun reserves for `oracle_mismatch`, and no status) must not run
+ * first, so they call `if (wantsHelp()) argvHelp(import.meta.url);`. They
+ * still refuse a flag they do not read, exactly as main did, so this is not
+ * an exemption: they are not `@argv-open`, and the census above still holds
+ * every caller to the flags they read.
+ *
+ * Pinned from both ends: the guarded call ⇔ a file that is a cliRun driver
+ * (`runCli('<tool>', import.meta.url, …)` and `parseOrUsage(`).
+ */
+const GUARDED_HELP_RE = /\bif\s*\(\s*wantsHelp\(\s*\)\s*\)\s*argvHelp\(\s*import\.meta\.url\s*\)/;
+const isGuarded = (text) => GUARDED_HELP_RE.test(maskComments(text));
+const isCliRunDriver = (text) => {
+    const code = maskComments(text);
+    return /\brunCli\(\s*(['"`])[^'"`]+\1\s*,\s*import\.meta\.url\b/.test(code) && /\bparseOrUsage\(/.test(code);
+};
+/** The files where the two disagree — the pin's whole verdict. */
+const guardMismatches = (entries) => entries
+    .filter((e) => isGuarded(e.text) !== isCliRunDriver(e.text)).map((e) => e.rel);
+
+const CLI_RUN_DRIVERS = [
+    'dump-grid-growth.js', 'dump-shuffled-spiral.js', 'dump-sphere-growth.js', 'list-substrates.js',
+    'sphere-step.js', 'spiral-step.js', 'topdown-step.js',
+];
+const BARE_CALL = 'argvHelp(import.meta.url);';
+const GUARDED_CALL = 'if (wantsHelp()) argvHelp(import.meta.url);';
+
+describe('the cliRun drivers call argvHelp for help only; their own parser refuses', () => {
+    it('the guarded call ⇔ a cliRun driver, in every instrument', () => {
+        expect(guardMismatches(ENTRIES)).toEqual([]);
+    });
+
+    it('…and that set is exactly the seven drivers', () => {
+        expect(ENTRIES.filter((e) => isGuarded(e.text)).map((e) => e.name).sort()).toEqual(CLI_RUN_DRIVERS);
+        expect(ENTRIES.filter((e) => isCliRunDriver(e.text)).map((e) => e.name).sort()).toEqual(CLI_RUN_DRIVERS);
+    });
+
+    it('MUTANT: a driver with the guard removed is red, by name', () => {
+        const e = ENTRIES.find((x) => x.name === 'dump-grid-growth.js');
+        expect(e.text).toContain(GUARDED_CALL);
+        const mutant = { ...e, text: e.text.replace(GUARDED_CALL, BARE_CALL) };
+        expect(guardMismatches([mutant])).toEqual([e.rel]);
+    });
+
+    it('MUTANT: an ordinary instrument given the guard is red, by name', () => {
+        const e = ENTRIES.find((x) => x.name === 'report-content-gaps.mjs');
+        expect(e.text).toMatch(/^argvHelp\(import\.meta\.url\);$/m);
+        const mutant = { ...e, text: e.text.replace(/^argvHelp\(import\.meta\.url\);$/m, GUARDED_CALL) };
+        expect(guardMismatches([mutant])).toEqual([e.rel]);
+    });
+
+    /** cliContract.test.js covers one of them (dump-grid-growth); this covers all seven. */
+    it.each(CLI_RUN_DRIVERS)('%s: `--nope` → exit 1, `usage`, a status naming it, nothing on stdout', (name) => {
+        const cwd = mkdtempSync(join(tmpdir(), 'argv-clirun-'));
+        try {
+            const status = join(cwd, 'status.json');
+            const r = spawnSync(process.execPath, [join(DIR, name), '--nope', '--json-status', status],
+                { cwd, encoding: 'utf8' });
+            expect(r.status, r.stderr.slice(-400)).toBe(1);
+            expect(r.stdout).toBe('');
+            expect(r.stderr).not.toMatch(/REFUSED/);
+            const s = JSON.parse(readFileSync(status, 'utf8'));
+            expect(s.outcome).toBe('usage');
+            expect(s.error.message).toMatch(/--nope/);
+        } finally { rmSync(cwd, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it.each(CLI_RUN_DRIVERS)('%s: `--help` and `--help --nope` print the same help and exit 0', (name) => {
+        const help = spawnSync(process.execPath, [join(DIR, name), '--help'], { encoding: 'utf8' });
+        expect(help.status).toBe(0);
+        expect(help.stdout.startsWith(`${name} — `)).toBe(true);
+        const both = spawnSync(process.execPath, [join(DIR, name), '--help', '--nope'], { encoding: 'utf8' });
+        expect(both.status).toBe(0);
+        expect(both.stdout).toBe(help.stdout);
+    }, 60_000);
 });

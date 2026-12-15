@@ -31,7 +31,7 @@
  * the error it threw if it could not load headless.
  */
 
-import { argvHelp } from './argvHelp.js';
+import { argvHelp, wantsHelp } from './argvHelp.js';
 import { KIND, W, flag, oneOf, parseFlags } from './cliFlags.js';
 import { runCli, parseOrUsage, UsageError } from './cliRun.js';
 
@@ -47,7 +47,9 @@ import { fieldNamesOf, shapeRows } from '../../frontend/modules/procgenDocs/regi
 import { REGISTRY } from '../../frontend/modules/procgenDocs/generated/registry.js';
 import { snapshotExpandable } from '../../frontend/modules/substrateRegistryPanel/substrateRegistryPanelLibrary.js';
 
-argvHelp(import.meta.url);
+/* ⛓ FLAG-REFUSAL-1: help only. An unknown flag is refused by cliRun/cliFlags here (exit 1, `usage`,
+ * and the --json-status file), so argvHelp's generic refusal (exit 2, no status) must not run first. */
+if (wantsHelp()) argvHelp(import.meta.url);
 
 /** ⛓ The JSON's own version; bump when a key changes meaning. */
 export const SUBSTRATE_LIST_VERSION = 1;
