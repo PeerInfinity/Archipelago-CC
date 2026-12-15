@@ -2917,6 +2917,40 @@ export const CONTACT_FIDELITY = {
      * ⛔ OFF by default (no flip licence).
      */
     wandShotChaserKill: false,
+    /**
+     * ⛓ fidelity CRUSHERJAM (wave 76) — A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID IS NOT A TRIGGER. ⚖ the maintainer,
+     * 2026-12-12 (planning-33, the L107 hand-over): "Model the jam: W76 slice", conservative on both open questions.
+     * The game. `Crusher.update` (`Crusher.as:63-90`; the run's `crusher.stepCrusher`): at rest it snaps to the grid,
+     * scans (sight line first, the last inclusive lane wins) and sets `v`, then `moveX`/`moveY` take 1 px steps against
+     * its `"Solid"` list, and the FIRST step whose rect meets one zeroes `v`: a charge whose first step is blocked never
+     * moves, and nothing reaches a player in that lane. The danger model priced the lane as a trigger regardless
+     * (`dangerMap.crusherDanger`'s rects arm; under `CRUSHER_BAIT`, `crusherBait.crusherSightDanger`).
+     * WITNESSED: L107 (`level_107 <- in_L108_0_32`), `pulser@80,32` shoves `pushableblockfire@64,32` west to x 48 under
+     * `crusher@32,0`'s south step; the game's crusher never leaves its park and the player walks the lane hitless (GAME
+     * YES ×2, `seedling-hammer-l107-reprobe` §6; `fixtures/crusherjam-witness/`, the leg request, rows
+     * `fidelityCrusherJam.test.js`).
+     * ON (`crusherBait.crusherChargeJam`): a scanned lane is no trigger when its first step's rect meets a blocker that
+     * is PINNED over the WINDOW. The window is the crusher updates from the danger's snapshot to the one that scans
+     * the asked box: `horizon + 1` (`dangerAt`'s horizon; a direct `crusherDanger(run, box)` is horizon 0). Pinned: a
+     * plain tile (no id, no bridge); a pushable block that every pusher able to act in the window (a fire block: the
+     * room's pulsers, each by `hitPushableFromPoint`'s own direction; a spear or walk block: all four ways — the walk's
+     * own lean) moves less than its overlap with the step, at `PUSHABLE_SPEED` px per tick. The player's Fire press is
+     * NOT a pusher in the window: the window is a walk's or a wait's (`dangerAt`'s modes) and a walk presses nothing —
+     * the one reading looser than "every pusher", named (a caller that asks across a Fire press is a hand-over).
+     * Enemies and falling rocks push no block in the model. STRICTER choices (⚖ the maintainer's standing preference): a
+     * PARTIAL reach (the first step clear, a Solid k px on) keeps the FULL lane (a partial charge moves the crusher:
+     * not witnessed, not priced as a swept body — STOPPED); a gliding block (`pushesSettled` false), a sinking one or
+     * one on a destroying tile, a rock, another crusher, a fallen rock, a lock — anything else — can leave: full lane;
+     * a crusher off its grid snap: full lane; a pulser's ring reach is not required (every pulser in the room pushes);
+     * the rects arm asks the scan with no shield. Game witnesses on p4g (`fixtures/crusherjam-witness/`, recorded by
+     * `probe-seedling-crusherjam.mjs --record`): jam (no hit), unjam (a Fire press moves the block out; the charge
+     * resumes and kills on t423, model = game), control (unjammed: kills at t47, t94). Only `dangerMap` hands the
+     * window: `solverBot`'s bait alignment calls `crusherSightDanger` without one and reads the full lanes (hand-over).
+     * `dangerMap.dangerVolumes` (the AVOID rung's static rects) is not this key's: it keeps the full lanes (stricter).
+     * OFF: no window is handed and nothing is asked — byte-identical. `SEEDLING_CRUSHER_JAM_AWARE=0|1`.
+     * ⛔ OFF by default (no flip licence).
+     */
+    crusherJamAware: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3408,6 +3442,9 @@ if (globalThis.process?.env?.SEEDLING_WAND_KILL_BLAST_BODIES === '0') CONTACT_FI
 // ⛓ fidelity WANDCHASERKILL: `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '1') CONTACT_FIDELITY.wandShotChaserKill = true;
 if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '0') CONTACT_FIDELITY.wandShotChaserKill = false;
+// ⛓ fidelity CRUSHERJAM: `SEEDLING_CRUSHER_JAM_AWARE=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_CRUSHER_JAM_AWARE === '1') CONTACT_FIDELITY.crusherJamAware = true;
+if (globalThis.process?.env?.SEEDLING_CRUSHER_JAM_AWARE === '0') CONTACT_FIDELITY.crusherJamAware = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

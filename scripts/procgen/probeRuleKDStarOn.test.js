@@ -28,11 +28,15 @@ describe('probe-rule-k-dstar-on — the diff and the comparison', () => {
         expect(compareToExpected(['x', 'y', 'z'], ['x', 'y'])).toEqual({ extra: ['z'], missing: [] });
         expect(compareToExpected(['x'], ['x', 'y'])).toEqual({ extra: [], missing: ['y'] });
     });
-    it('the committed list is the 18 rows at theta 25, sorted and unique', () => {
+    it('the committed list is the 7 rows at theta 25, sorted and unique; the 11 pruned rows are listed apart', () => {
         const e = JSON.parse(readFileSync(EXPECTED_FILE, 'utf8'));
         expect(e.theta).toBe(25);
-        expect(e.rows).toHaveLength(18);
+        expect(e.rows).toHaveLength(7);
         expect([...new Set(e.rows)].sort()).toEqual(e.rows);
+        // tile-dead-prune: 18 rows loosen ON before the prune; 11 lose an endpoint to it (check (e) holds them by name)
+        expect(e.prunedRows).toHaveLength(11);
+        expect([...new Set(e.prunedRows)].sort()).toEqual(e.prunedRows);
+        expect(e.prunedRows.filter((k) => e.rows.includes(k))).toEqual([]);
     });
     it('reach: a location behind a closed rule is not reached; opening the rule reaches it', () => {
         const has = (i) => ({ rule: 'Has', args: { item_name: i } });

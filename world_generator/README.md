@@ -151,8 +151,8 @@ open(built['file_name'], 'wb').write(built['data'])   # <game_directory>.apworld
 
 Generates into a temporary directory and packs it with the same rule as
 `scripts/build/pack_apworld.py` (which imports it): `<game_directory>/` at the
-archive root, `__pycache__` skipped, `compatible_version` stamped into
-`archipelago.json`. Use the returned `file_name` — AP loads an apworld only
+archive root, `__pycache__` skipped, `version` and `compatible_version`
+(both 7, upstream's values) stamped into `archipelago.json`. Use the returned `file_name` — AP loads an apworld only
 when its file name matches its directory.
 
 The APWorld Editor's `⭳ .apworld` button calls this same function in the

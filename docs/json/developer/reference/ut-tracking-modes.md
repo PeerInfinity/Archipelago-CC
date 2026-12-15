@@ -75,6 +75,24 @@ Without `tracking-mode-config.json`, or when `use_tracking_mode_config` is disab
 
 When a specific mode preset is used (e.g., `ut-worldgen`), only the corresponding file type is exported, so UT naturally uses that mode — the other modes are skipped because their files don't exist.
 
+### When a world switches UT off
+
+Two different signals, handled differently (⚖ the maintainer 2026-12-15, "Mode-aware"):
+
+- **`TrackerException`** (upstream UT v0.3.9). A world raises it during UT's internal
+  generation when its options are ones UT's *regeneration* cannot reproduce. UT catches it at
+  launch (`run_generator`) and at connect (`regen_slots`) and sets `tracker_disabled`; the
+  tab then shows "your options are incompatible", and `/faris_asked` prints the world's message.
+  **Original and Original Seeded honour it**, as upstream does: they regenerate, so their answer
+  would be wrong. **Pickle and Worldgen keep tracking**: they do not regenerate (they track
+  the seed's own multiworld, or the rules exported from it), so when one of them loads,
+  `TrackerCore._tracking_without_regen()` lifts the flag. `gen_error` is kept for
+  `/faris_asked`.
+- **`disable_ut = True`** on the world class: the world author asks UT not to run at all.
+  It is checked before any mode is tried and disables **every** mode.
+
+Pinned by `test/test_tracker_exception_modes.py`.
+
 ---
 
 ## Mode Details

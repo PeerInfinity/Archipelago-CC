@@ -123,7 +123,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
         || !!process.env.SEEDLING_BAIT_COMPONENT_MEMO || !!process.env.SEEDLING_BAIT_ALIGN_SAFE_MEMO
         || !!process.env.SEEDLING_BAIT_PARKED_TAIL
         || !!process.env.SEEDLING_CORPSE_BUMP_REST_READ || !!process.env.SEEDLING_SPINNER_ROSTER_GONE
-        || !!process.env.SEEDLING_PULSER_FORECAST_PULSE)('the shipped defaults: all three ON', () => {
+        || !!process.env.SEEDLING_PULSER_FORECAST_PULSE
+        || !!process.env.SEEDLING_CRUSHER_JAM_AWARE)('the shipped defaults: all three ON', () => {
         // ⛓ fidelity BOBSOLDIER: W4 `bobSoldierLive` ships ON as well; W5 `chaserPointExact` was retired as a switch at
         // the wave-8 harvest (its OFF arm was a second `Point.length` spelling — the one-spelling law).
         // ⛓ fidelity WALLFLYER: W6 `wallFlyerKill` and W7 `wallFlyerShieldBump` ship ON (nothing committed moved).
@@ -472,7 +473,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped; a drill's first-tick line sees no tile — OFF.
             itemPressHeldBySlash: false, drillSightLineGame: false,
             // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death — OFF.
-            wandShotKill: false, wandKillBlastBodies: false, wandShotChaserKill: false });
+            wandShotKill: false, wandKillBlastBodies: false, wandShotChaserKill: false,
+            // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — OFF.
+            crusherJamAware: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

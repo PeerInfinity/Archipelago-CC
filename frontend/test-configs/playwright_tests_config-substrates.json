@@ -3355,6 +3355,11 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "mobile-procgen-labs-two-entries",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"
@@ -3368,6 +3373,21 @@
             "id": "welcome-dont-show-again-persists",
             "enabled": true,
             "category": "Welcome"
+        },
+        {
+            "id": "mystery-mode-cases",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-switch-cases",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-default-and-unknown",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }

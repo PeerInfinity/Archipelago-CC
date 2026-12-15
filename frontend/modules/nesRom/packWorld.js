@@ -10,9 +10,9 @@
  * names back, only so the round-trip test can hold the result equal to the
  * maze's own world.
  *
- * ── Data layout, format version 4 (all multi-byte fields little-endian) ──
+ * ── Data layout, format version 5 (all multi-byte fields little-endian) ──
  *
- * Header, 64 bytes at offset 0:
+ * Header, 72 bytes at offset 0:
  *   0x00 4  magic           ASCII "APMZ"
  *   0x04 1  format_version  4 (the engine refuses any other at boot)
  *   0x05 1  reserved        0
@@ -69,6 +69,14 @@
  *   0x3E 1  token_count     the world's tokens (manifest `tokens`), ids item_count + 1 .. item_count + token_count in
  *                           the rule bytecode; item_count + token_count ≤ 255
  *   0x3F 1  reserved        0
+ *   ── v5, the shared level world and entry gates (S9) ──
+ *   0x40 2  off_shared      0 = no shared world; else room_count × u8 world index (0 = none), u8 n_worlds, n_worlds ×
+ *                           u16 off_world; a world: u8 n_members, n × u16 region id (member index i + 1), then
+ *                           width × height bytes: the member index owning each cell (0 = no news, the maze's '.').
+ *                           Every member's room record (walls, overlay; its own entrance cell), item-action record and
+ *                           block record are its carrier's: one world, one visit. Walking onto a cell another member
+ *                           owns is a CROSSING (spec §6.2: CROSS_TAKEN), not an exit
+ *   0x42 6  reserved        0
  *
  *
  * Room table: room_count × 8 bytes, room id r at index r-1:
@@ -80,6 +88,9 @@
  *   kind 1 GATE      arg = gate id                         arg2 = the gate's look (v2; 0 = none: a plain logic gate off an exit; on an exit, the exit-blocked look, S4b)
  *   kind 2 LOCATION  arg = location id                     arg2 = vanilla item id (0 = another player's)
  *   kind 3 EXIT      arg = exit id                         arg2 = vanilla entrance id
+ *   kind 5 ENTRY     arg = the gate id (0 = no entry at all)   arg2 = the moves it stands on (bit d: moving d, 0 N .. 3 W)
+ *     an entry gate (v5): a move onto the cell by a move in arg2 is refused unless the gate is open (the maze's
+ *     `shutEntryAt`); a block is never pushed onto it by such a move (`hasEntryGate`), whether open or not
  *   kind 4 ROCK      arg = the rock's index in the room's rock list (v3)   arg2 = 0
  *     a struck obstacle's cell; it also carries the obstacle's GATE entry (its clearance rule and look), which is open
  *     while the rock is broken (this visit)
@@ -108,7 +119,8 @@ import { TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { checkWorldFeatures, ENGINE_FEATURES_V1 } from './features.js';
 import { readMazeRules } from './worldInput.js';
 import { buildManifest, hex32, romIdFor } from './manifest.js';
-import { compileGateTable, compileRule } from './ruleBytecode.js';
+import { clearanceRule, compileGateTable, compileRule } from './ruleBytecode.js';
+import { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';
 import { canonicalJson } from './hash.js';
 
 import { buildArt } from './chr.js';
@@ -118,7 +130,7 @@ import {
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
     ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
-    NO_CELL,
+    NO_CELL, KIND_ENTRY,
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
 import { LATCH_EVENT_PLAYED } from './features.js';
@@ -128,7 +140,7 @@ export {
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
     ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
-    NO_CELL,
+    NO_CELL, KIND_ENTRY,
 };
 
 /**
@@ -296,8 +308,11 @@ export function packWorld(rules, opts = {}) {
 
     const roomNames = manifest.regions.filter((r) => !r.retired);
     if (roomNames.length !== manifest.regions.length) throw new Error('packWorld: a retired room (region tombstone) is not packed in v1');
-    // v3: each room's item actions and rocks; the world's distinct action ids name the actions (sorted)
-    const itemActions = new Map(roomNames.map((r) => [r.name, roomItemActions(input.rooms.get(r.name), r.name)]));
+    // v5: a shared world's members share its carrier's room bytes (one world: walls, overlay, actions, rocks, blocks)
+    const carrierOf = (name) => input.carrier?.get(name) ?? name;
+    const isCarrier = (name) => carrierOf(name) === name;
+    // v3: each world's item actions and rocks (under its carrier); the world's distinct action ids name the actions (sorted)
+    const itemActions = new Map(roomNames.filter((r) => isCarrier(r.name)).map((r) => [r.name, roomItemActions(input.rooms.get(r.name), r.name)]));
     const actionNames = [...new Set([...itemActions.values()].flatMap((ia) => ia?.actions.map((a) => a.id) ?? []))].sort();
     if (actionNames.length > 254) throw new Error(`packWorld: ${actionNames.length} action ids, over 254 (name n+1 is Wait)`);
     manifest.actions = actionNames;
@@ -332,6 +347,9 @@ export function packWorld(rules, opts = {}) {
     const roomBlocksAt = w.at; // 0x3C
     w.u16(0);
     w.u8(tokenCount); // 0x3E
+    w.u8(0); // 0x3F
+    const sharedAt = w.at; // 0x40 (v5)
+    w.u16(0);
     while (w.at < HEADER_BYTES) w.u8(0);
 
     const sizes = { header: HEADER_BYTES };
@@ -360,20 +378,23 @@ export function packWorld(rules, opts = {}) {
     w.raw(gateCode.bytecode);
     sizes.bytecode = w.at - offBytecode;
 
-    const exitsByRoom = new Map();
+    const exitsByRoom = new Map(); // by world (a shared world's carrier): every member's exit tiles
     for (const e of exitTable.exits) {
-        if (!exitsByRoom.has(e.region)) exitsByRoom.set(e.region, []);
-        exitsByRoom.get(e.region).push(e);
+        const k = carrierOf(e.region);
+        if (!exitsByRoom.has(k)) exitsByRoom.set(k, []);
+        exitsByRoom.get(k).push(e);
     }
     const locsByRoom = new Map();
     for (const [name, c] of locationCells) {
-        if (!locsByRoom.has(c.room)) locsByRoom.set(c.room, []);
-        locsByRoom.get(c.room).push({ name, ...c });
+        const k = carrierOf(c.room);
+        if (!locsByRoom.has(k)) locsByRoom.set(k, []);
+        locsByRoom.get(k).push({ name, ...c });
     }
 
     sizes.walls = 0;
     sizes.overlays = 0;
     for (const r of roomNames) {
+        if (!isCarrier(r.name)) continue; // v5: a member's record is its carrier's (copied below)
         const world = input.rooms.get(r.name);
         const { width, height } = world;
         if (width * height > 256) throw new Error(`packWorld: room ${r.name} has ${width * height} cells, over 256`);
@@ -406,6 +427,19 @@ export function packWorld(rules, opts = {}) {
         ia?.rocks.forEach((rock, i) => {
             for (const pk of rock.cells) { const [x, y] = pk.split(',').map(Number); entries.push([cell(x, y), KIND_ROCK, i, 0]); }
         });
+        // v5: the entry gates, one entry per (cell, gate) with the moves it stands on as a mask
+        const entryMasks = new Map();
+        for (const [key, gate] of world.entryGates ?? []) {
+            const [x, y, dir] = key.split(',');
+            const k = `${cell(Number(x), Number(y))}|${gate ?? ''}`;
+            entryMasks.set(k, (entryMasks.get(k) ?? 0) | (1 << FACING_NAMES.indexOf(dir)));
+        }
+        for (const [k, mask] of entryMasks) {
+            const [c, gate] = k.split('|');
+            const gid = gate === '' ? 0 : ids.gates.get(canonicalJson(clearanceRule(world.obstacleLib?.[gate], `room ${r.name} entry gate ${gate}`)));
+            if (gate !== '' && !gid) throw new Error(`packWorld: room ${r.name} entry gate ${gate} has no gate id`);
+            entries.push([Number(c), KIND_ENTRY, gid, mask]);
+        }
         entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         if (entries.length > 255) throw new Error(`packWorld: room ${r.name} has ${entries.length} overlay entries, over 255`);
         const offOverlay = w.at;
@@ -415,6 +449,14 @@ export function packWorld(rules, opts = {}) {
 
         w.patch16(entryAt + 4, offWalls);
         w.patch16(entryAt + 6, offOverlay);
+    }
+    // v5: a member's room record is its carrier's, byte for byte (the entrance cell it draws included: the maze draws
+    // the world's one `entrance`, whichever region the player is in; where a member is ENTERED is the entrance table's)
+    for (const r of roomNames) {
+        if (isCarrier(r.name)) continue;
+        const from = offRooms + (ids.regions.get(carrierOf(r.name)) - 1) * ROOM_ENTRY_BYTES;
+        const to = offRooms + (r.id - 1) * ROOM_ENTRY_BYTES;
+        for (let i = 0; i < ROOM_ENTRY_BYTES; i++) w.bytes[to + i] = w.bytes[from + i];
     }
 
     // the art blocks (chr.js)
@@ -447,6 +489,7 @@ export function packWorld(rules, opts = {}) {
             return shared.get(k);
         };
         for (const r of roomNames) {
+            if (!isCarrier(r.name)) continue;
             const ia = itemActions.get(r.name);
             const e = extAt + (r.id - 1) * ROOM_EXT_BYTES;
             if (!ia) { w.bytes[e] = NO_FACING; continue; }
@@ -477,6 +520,11 @@ export function packWorld(rules, opts = {}) {
             w.patch16(e + 2, offActions);
             w.patch16(e + 4, offRocks);
         }
+        for (const r of roomNames) { // v5: a member's record is its carrier's
+            if (isCarrier(r.name)) continue;
+            const from = extAt + (ids.regions.get(carrierOf(r.name)) - 1) * ROOM_EXT_BYTES, to = extAt + (r.id - 1) * ROOM_EXT_BYTES;
+            for (let i = 0; i < ROOM_EXT_BYTES; i++) w.bytes[to + i] = w.bytes[from + i];
+        }
         w.patch16(roomExtAt, extAt);
         // the pause menu's action entries: each action's icon item, then the Wait and marker looks
         w.patch16(actionMenuAt, w.at);
@@ -488,7 +536,7 @@ export function packWorld(rules, opts = {}) {
 
     // v4: blocks, buttons, sinks, after the item actions, only on a world that has any
     sizes.blocks = 0;
-    const blocksOf = new Map(roomNames.map((r) => [r.name, roomBlocks(input.rooms.get(r.name), r.name)]));
+    const blocksOf = new Map(roomNames.filter((r) => isCarrier(r.name)).map((r) => [r.name, roomBlocks(input.rooms.get(r.name), r.name)]));
     if ([...blocksOf.values()].some((b) => b !== null)) {
         const looksAt = w.at;
         for (const k of ['walk', 'struck', 'up', 'down']) w.u8(art.blockLooks?.[k] ?? 0);
@@ -497,7 +545,7 @@ export function packWorld(rules, opts = {}) {
         w.raw(tokenGates);
         for (const r of roomNames) {
             const b = blocksOf.get(r.name);
-            if (!b) continue;
+            if (!b) continue; // v5: a member (no entry) is copied from its carrier below
             const e = recAt + (r.id - 1) * ROOM_BLOCKS_BYTES;
             if (b.blocks.length) {
                 w.patch16(e, w.at);
@@ -520,8 +568,46 @@ export function packWorld(rules, opts = {}) {
                 w.raw(bits);
             }
         }
+        for (const r of roomNames) {
+            if (isCarrier(r.name)) continue;
+            const from = recAt + (ids.regions.get(carrierOf(r.name)) - 1) * ROOM_BLOCKS_BYTES, to = recAt + (r.id - 1) * ROOM_BLOCKS_BYTES;
+            for (let i = 0; i < ROOM_BLOCKS_BYTES; i++) w.bytes[to + i] = w.bytes[from + i];
+        }
         w.patch16(roomBlocksAt, looksAt);
         sizes.blocks = w.at - looksAt;
+    }
+
+    // v5: the shared level worlds, only on a world that has one: per room its world index (0 = none), u8 n_worlds,
+    // n_worlds × u16 off_world; a world: u8 n_members, n × u16 region id (member index i + 1), then width × height bytes,
+    // the member index owning each cell (0 = no news, the maze's '.')
+    sizes.shared = 0;
+    const sharedCarriers = roomNames.filter((r) => isCarrier(r.name) && input.rooms.get(r.name).sharedWorld).map((r) => r.name);
+    if (sharedCarriers.length > 0) {
+        if (sharedCarriers.length > 255) throw new Error(`packWorld: ${sharedCarriers.length} shared worlds, over 255`);
+        const at = w.at;
+        for (const r of roomNames) {
+            const c = carrierOf(r.name);
+            w.u8(sharedCarriers.includes(c) ? sharedCarriers.indexOf(c) + 1 : 0);
+        }
+        w.u8(sharedCarriers.length);
+        const tableAt = w.at;
+        for (let i = 0; i < sharedCarriers.length; i++) w.u16(0);
+        sharedCarriers.forEach((c, i) => {
+            const world = input.rooms.get(c);
+            const sw = world.sharedWorld;
+            if (sw.regions.length > 254) throw new Error(`packWorld: shared world ${sw.key} has ${sw.regions.length} regions, over 254`);
+            w.patch16(tableAt + i * 2, w.at);
+            w.u8(sw.regions.length);
+            for (const m of sw.regions) w.u16(ids.regions.get(m));
+            for (let y = 0; y < world.height; y++) {
+                for (let x = 0; x < world.width; x++) {
+                    const owner = sharedWorldOwnerAt(world, x, y);
+                    w.u8(owner === null ? 0 : sw.regions.indexOf(owner) + 1);
+                }
+            }
+        });
+        w.patch16(sharedAt, at);
+        sizes.shared = w.at - at;
     }
 
     if (w.at > 0xFFFF) throw new Error(`packWorld: data is ${w.at} bytes, over 64 KB`);
@@ -679,6 +765,25 @@ export function unpackWorld(bytes) {
             for (let i = 0; i < room.sinks.length; i++) room.sinks[i] = (bytes[os + (i >> 3)] >> (i & 7)) & 1;
         }
     });
+    // v5: the shared level worlds. t.roomWorld[room id] = its world index (0 = none); t.worlds[w] = { members:
+    // Uint16Array(n + 1) (member index → region id; 0 unused), owner: Uint8Array(cells) (the member index owning each
+    // cell, 0 = no news) }, t.worlds[0] = null.
+    const offShared = u16(0x40);
+    t.roomWorld = new Uint8Array(t.roomCount + 1);
+    t.worlds = [null];
+    if (offShared) {
+        for (let r = 0; r < t.roomCount; r++) t.roomWorld[r + 1] = bytes[offShared + r];
+        const nw = bytes[offShared + t.roomCount];
+        for (let i = 0; i < nw; i++) {
+            const o = u16(offShared + t.roomCount + 1 + i * 2);
+            const n = bytes[o];
+            const members = new Uint16Array(n + 1);
+            for (let k = 0; k < n; k++) members[k + 1] = u16(o + 1 + k * 2);
+            const room = t.rooms[members[1] - 1];
+            const cells = room.width * room.height;
+            t.worlds.push({ members, owner: bytes.slice(o + 1 + n * 2, o + 1 + n * 2 + cells) });
+        }
+    }
     return t;
 }
 

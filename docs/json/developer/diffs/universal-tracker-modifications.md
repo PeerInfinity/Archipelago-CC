@@ -2,11 +2,11 @@
 
 This document describes the modifications made to the Universal Tracker compared to the original from [FarisTheAncient/Archipelago](https://github.com/FarisTheAncient/Archipelago) (tracker branch).
 
-- **Original version:** v0.2.32
-- **Modified version:** v0.2.32-modified
+- **Original version:** v0.3.9 (tag `Tracker_v0.3.9`, `1585dd769ed9`)
+- **Modified version:** v0.3.9-modified
 - **Location in this repository:** `worlds/tracker/`
-- **Original copy for comparison:** `scripts/test/fixtures/tracker_original/` (dated snapshots: `tracker_original_v0.2.26/`, `_v0.2.27/`, `_v0.2.32/`)
-- **Last compared:** 2026-06-26
+- **Original copy for comparison:** `scripts/test/fixtures/tracker_original/` (dated snapshots: `tracker_original_v0.2.26/`, `_v0.2.27/`, `_v0.2.32/`, `_v0.3.9/`)
+- **Last compared:** 2026-12-15
 
 > **Overlay re-base (2026-06-26).** UT was re-based onto clean upstream v0.2.32 in
 > the spirit of the rule_builder overlay re-base. `TrackerCoreBase.py` is now
@@ -17,6 +17,21 @@ This document describes the modifications made to the Universal Tracker compared
 > mirror upstream v0.2.32's new `TrackerLogLine`/`TrackerLogLineGroup` logging+sorting
 > system (so it is now upstream's method plus a few `[fork]` hooks, not a diverged
 > copy). Future UT merges should be near drop-in for `TrackerCoreBase.py`.
+
+> **Update to v0.3.9 (2026-12-15).** v0.2.32 → v0.3.9 (62 upstream commits,
+> 2026-05-24 → 2026-11-30). `TrackerCoreBase.py`, `Tracker.kv`, `TrackerKivy.py` and the
+> new `jsonc.py` are upstream's files (the base keeps its two fork edits; 0 conflicts).
+> `__init__.py`, `fuzzer_hook.py` and `TrackerClient.py` were 3-way merged.
+> **`TrackerClient.py` was re-laid, not merged as it stood:** of its 41 hunks against
+> pristine v0.2.32, 28 were not fork code but older upstream text that the June merge had
+> kept (where v0.2.27 and v0.2.32 agreed, the fork's still-older copy won). Only the 13
+> fork hunks were carried onto v0.3.9; the rest came back from upstream: the map tab's
+> hidden locations/entrances/events and per-location `size`, internal map packs for
+> external-pack worlds, the Go Mode label, headless `/locations_in_logic`,
+> `last_autofillable_command`, the `enforce_deferred_entrances` check on deferred-entrance
+> datastorage keys, and map-command cleanup on disconnect. Lesson for the next merge:
+> diff the fork against the pristine snapshot of the version it claims and sort each hunk
+> into "fork code" or "stale upstream" before merging.
 
 ## Summary of Changes
 
@@ -40,6 +55,15 @@ The fixes that were previously backported from v0.2.26 (the `glitches_state` fie
 they are no longer fork-specific — the fork's `__init__.py` and the re-based
 `updateTracker` now match upstream on `CurrentTrackerState` and glitches handling.
 
+v0.3.9 adds (inherited, not fork code): the item tracker tab (`ItemLayoutSection`), map
+zoom and pan, the colour-lookup leak fix (#151), entrances in `/explain` and
+`get_logical_path`, glitched logic in the default `/explain` and on the map,
+`TrackerException` / `HostImportException` and `/faris_asked`, JSONC map packs (`jsonc.py`),
+pack reload commands, the optional `worlds.tracker_addons` hook (guarded by `ImportError`;
+not vendored here), `YamllessHook` in `fuzzer_hook.py`, `UT_VERSION_TUPLE`, and `log_lines`
+values that are lists. The fork's own reaction to `TrackerException` is in
+[UT Tracking Modes](../reference/ut-tracking-modes.md#when-a-world-switches-ut-off).
+
 v0.2.32 also introduced (now inherited from the pristine base, not fork code):
 1. **`TrackerLogLine` / `TrackerLogLineGroup`** - data/rendering separation for the
    tracker tab, with configurable per-group `sorting_priorities` and `sorting_method`
@@ -56,13 +80,16 @@ The modified Universal Tracker uses a **mixin-based architecture** to separate o
 ```
 worlds/tracker/
 ├── __init__.py              # Exports (matches upstream)
-├── TrackerCoreBase.py       # Original UT TrackerCore (close to upstream v0.2.26)
+├── TrackerCoreBase.py       # Upstream UT TrackerCore v0.3.9 (rename + seed hook)
 ├── TrackerCore.py           # Extended TrackerCore (combines base + mixins)
 ├── pickle_mixin.py          # Pickle-based multiworld loading
 ├── worldgen_mixin.py        # Worldgen and AST explain methods
 ├── tracker_extensions.py    # Testing mode extensions
 ├── TrackerClient.py         # Client code (minor modifications)
-└── fuzzer_hook.py           # Fuzzer hook for UT comparison testing
+├── fuzzer_hook.py           # Fuzzer hook for UT comparison testing
+├── jsonc.py                 # upstream (v0.3.9): JSONC map-pack loader
+├── Tracker.kv, TrackerKivy.py # upstream, unmodified
+└── docs/                    # upstream docs + the fork's hybrid-mode.md
 ```
 
 ### Class Hierarchy
@@ -97,9 +124,9 @@ When `exporter/tracking-mode-config.json` is present, the order is driven by its
 
 ### `TrackerCoreBase.py` (formerly TrackerCore.py)
 
-**Lines:** 632 (pristine upstream v0.2.32 is 626)
+**Lines:** 678 (pristine upstream v0.3.9 is 672)
 
-This file is **byte-pristine upstream v0.2.32 TrackerCore** with exactly two edits:
+This file is **byte-pristine upstream v0.3.9 TrackerCore** with exactly two edits:
 - Class renamed `TrackerCore` → `TrackerCoreBase` for inheritance (the overlay seam)
 - A single 3-line `[fork hook]` in `run_generator` that injects `self.seed_override`
   into `args.seed` for deterministic generation (used by `original_seeded` mode + fuzz)
@@ -109,10 +136,15 @@ re-applying those two edits.
 
 ### `TrackerCore.py` (Extended Version)
 
-**Lines:** ~536
+**Lines:** ~563
 
-This file extends TrackerCoreBase with our modifications via mixins. Its `updateTracker`
-override mirrors upstream v0.2.32's `TrackerLogLine` logging structure (clear_page →
+This file extends TrackerCoreBase with our modifications via mixins. Its
+`initalize_tracker_core` override handles `disable_ut` exactly as upstream v0.3.9 does
+(`set_page` an error, `tracker_disabled = True`), and `_tracking_without_regen()` lifts a
+`TrackerException` disable when pickle or worldgen tracking loads (⚖ the maintainer
+2026-12-15; see [UT Tracking Modes](../reference/ut-tracking-modes.md#when-a-world-switches-ut-off)).
+Its `updateTracker` starts with upstream v0.3.9's `tracker_disabled` guard, then
+mirrors upstream's `TrackerLogLine` logging structure (clear_page →
 add_log_line → get_readable_locations/sort_log_lines/log_all_to_tab, `set_page(TrackerLogLine)`)
 with `[fork]` hooks for: lenient `sphere_log_mode` invalid-item handling, the
 `_filter_invalid_items`/`_should_include_location`/`_should_include_item_in_count`/
@@ -229,13 +261,15 @@ Benefits over worldgen mode:
 
 ### `TrackerClient.py`
 
-Adds testing infrastructure and debug logging capabilities. **Lines:** ~2086 (upstream
-v0.2.32 is 1779). Reconciled via a 3-way merge (v0.2.27 fixture ancestor); picks up
-upstream's per-seed persistence (`load_seed_data`/`persist_seed_data`), `get_help_text`,
-`waiting_on_entrances`, the `update_defered_entrances(list[str])` signature, and the
-glitches-state explain/path fallbacks. `explain()`/`get_logical_path()` use upstream's
-more capable versions plus the fork's worldgen-explain fallback; the fork's
-`sphere_log_mode` watcher tolerance and test-sync/debug-logging are preserved.
+Adds testing infrastructure and debug logging capabilities. **Lines:** ~2806 (upstream
+v0.3.9 is 2430). Re-laid on v0.3.9 (2026-12-15): 13 fork hunks against pristine
+v0.3.9, +410 / −34. The fork hunks: the headless `get_ut_color` fallback (try/except
+around the kivy import); the sphere-log / test-sync class attributes; `updateTracker` and
+`game_watcher` error tolerance in `sphere_log_mode`; the debug log in `on_package`;
+pickle/rules-JSON auto-discovery before `initalize_tracker_core`; the `Bounced` →
+`_handle_ut_test_sync_bounce` dispatch and the test-sync/debug-log methods below; the
+worldgen explain fallback in `explain()`; and the `--sphere-log-*` / `--seed` CLI
+arguments and their validation.
 
 #### New Methods
 
@@ -271,9 +305,12 @@ def _handle_ut_test_sync_bounce(self, args: dict):
 
 ### `fuzzer_hook.py`
 
-**Lines:** ~707 (upstream v0.2.32 is 105). Re-based via 3-way merge; the only net
-upstream additions to `Hook.after_generate` are the default `GenOutcome.OptionError`
-status and the `slot_data = json.loads(json.dumps(slot_data))` type round-trip.
+**Lines:** ~720 (upstream v0.3.9 is 117). 3-way merged (3 conflicts, all adjacency).
+From upstream since v0.2.32: the `worlds.fuzzer.fuzz` import fallback, the
+`tracker_disabled` → `GenOutcome.OptionError` early return in `after_generate` (a world's
+`TrackerException` is an option error, not a failure), and `YamllessHook`. Earlier:
+the default `GenOutcome.OptionError` status and the
+`slot_data = json.loads(json.dumps(slot_data))` type round-trip.
 
 Extended for comprehensive testing with explain stats collection, ALttP entrance shuffle handling, fractional sphere logic, and multiworld support.
 
@@ -330,10 +367,10 @@ class MultiworldHook(BaseHook):
 
 ### `__init__.py`
 
-**Lines:** ~252 (upstream v0.2.32 is 222)
+**Lines:** ~355 (upstream v0.3.9 is 325)
 
-Changes vs upstream v0.2.32:
-- `UT_VERSION = "v0.2.32-modified"`
+Changes vs upstream v0.3.9:
+- `UT_VERSION = "v0.3.9-modified"` (upstream's `UT_VERSION_TUPLE` splits the suffix off)
 - Fork-only blocks preserved: `WebWorld`/`TrackerWorldWeb` web-disable, the
   `EnabledBool` setting + `enabled` field, and the `_is_enabled()` settings-cache fix
   (see below). The new upstream settings (`SaveEnteredCommands`, `SortingPriorties`,
@@ -484,40 +521,34 @@ elif tracker.auto_discover_rules_json():
 
 ## Diff Statistics
 
-Against pristine upstream v0.2.32:
+Against pristine upstream v0.3.9:
 
-| File | Upstream v0.2.32 | Fork | Notes |
-|------|------------------|------|-------|
-| `TrackerCoreBase.py` | 626 | 632 | pristine + class rename + seed_override hook |
-| `TrackerCore.py` (extended) | — | 536 | fork-only overlay class |
+| File | Upstream v0.3.9 | Fork | Notes |
+|------|-----------------|------|-------|
+| `TrackerCoreBase.py` | 672 | 678 | pristine + class rename + seed_override hook |
+| `TrackerCore.py` (extended) | — | 563 | fork-only overlay class |
 | `pickle_mixin.py` | — | 291 | fork-only overlay |
 | `worldgen_mixin.py` | — | 529 | fork-only overlay |
 | `tracker_extensions.py` | — | 132 | fork-only overlay |
-| `TrackerClient.py` | 1779 | 2086 | 3-way merge |
-| `fuzzer_hook.py` | 105 | 707 | 3-way merge (+2 upstream lines) |
-| `__init__.py` | 222 | 252 | fork blocks + new upstream settings |
+| `TrackerClient.py` | 2430 | 2806 | 13 fork hunks re-laid on v0.3.9 |
+| `fuzzer_hook.py` | 117 | 720 | 3-way merge, 3 fork hunks |
+| `__init__.py` | 325 | 355 | fork blocks (8 hunks) |
+| `Tracker.kv`, `TrackerKivy.py`, `jsonc.py` | | | upstream, unmodified |
 
 ---
 
 ## Python 3.11 f-string compatibility
 
-Upstream UT v0.2.32 uses Python 3.12+ f-string syntax (PEP 701) in `TrackerClient.py`:
-nested same-quote f-strings (e.g.
-`f"Go mode: [color={get_ut_color("in_logic")}]Yes[/color]"`) and backslashes inside
-f-string expressions (e.g. `f"...{'\n    '.join(...)}"`). These are hard `SyntaxError`s
-under Python < 3.12. The application runtime uses 3.12, but the **`Analyze modified
-files` CI workflow runs flake8 under Python 3.11**, where these files fail to parse
-(`E999`). Handled in two ways:
+Upstream UT v0.2.32 used Python 3.12+ f-string syntax (PEP 701) in `TrackerClient.py`, which
+is a hard `SyntaxError` under 3.11, where the **`Analyze modified files` CI workflow runs
+flake8**. The fork rewrote those lines in its live copy. **v0.3.9 no longer needs that:**
+upstream's own forms parse under Python 3.11 (checked with 3.11.14 on every
+`worlds/tracker/*.py` and on the v0.3.9 fixture), so the live copy carries no 3.11 patch.
 
-- **Live fork copy** (`worlds/tracker/TrackerClient.py`): the two backslash-in-f-string
-  expressions in the `explain` override block are rewritten to hoist the join into an
-  `indented` variable, keeping the file importable on Python 3.11. (The fork copy is the
-  one users actually run, so it is kept 3.11-compatible rather than excluded.)
-- **Vendored reference fixtures** (`scripts/test/fixtures/tracker_original*/`): kept
-  **byte-pristine upstream** — not edited — and instead excluded from flake8 via the
-  fork-owned `.flake8` (`extend-exclude = scripts/test/fixtures/tracker_original*`).
-  These snapshots exist only as fuzz-comparison baselines and are never imported on 3.11,
-  so preserving byte-identity outweighs linting them.
+The vendored reference fixtures (`scripts/test/fixtures/tracker_original*/`) stay
+**byte-pristine upstream** and stay excluded from flake8 via the fork-owned `.flake8`
+(`extend-exclude = scripts/test/fixtures/tracker_original*`): the older snapshots still
+carry the 3.12-only syntax, and the snapshots are comparison baselines, not code we lint.
 
 ---
 

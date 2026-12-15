@@ -14,11 +14,18 @@
  *     still and the restart re-places it at the same landing, so the x/y/level ticks of an idle drown are one
  *     point from first to last (measured: L50 (32,16), 180 ticks, 1 distinct position, 5 restarts). Each
  *     restart is a ~20-frame fade the tape does not advance through, so a RESTART is an episode of
- *     `dead_frames` climbing past tick 2 (the boot's own fade sits at tick 0-1, and on a reused page it may
- *     start after tick 1, so a baseline read at "the first live tick" races it). With the conch the same
- *     boot has no episode past the boot's.
+ *     `dead_frames` climbing past tick 2 (the boot's own fade sits at tick 0-1).
+ *     ⛔ ONE FRESH PAGE PER TAPE. On a page reused across tapes the next tape's boot is applied late (its
+ *     fade at tick 3-5, counted as a restart) or not at all (the tape plays on from the previous tape's end
+ *     position until the first death restarts it at the checkpoint): measured 2026-12-13, 5 of 12 tapes of
+ *     one `--only=54` run, and the L54 (128,448) conch row's flaky 3rd episode is that late boot fade. Each
+ *     tape therefore boots its own page, and a tape whose first tick is not at the boot's spawn
+ *     (`spawnFromBoot`) is refused as "the boot did not land", never measured.
  *   - CONTROL: idle with the item the terrain's transcription row names (`canSwim` -> conch,
- *     `hasDarkSuit` -> darksuit): no restart past the boot's own fade.
+ *     `hasDarkSuit` -> darksuit): the item removes the TERRAIN's death. The check passes on at most one
+ *     restart past the boot's own fade, or on fewer than half the item-less run's restarts, because another
+ *     hazard may still kill a player who only idles there (measured 2026-12-14: at L54 (128,448) with the
+ *     conch a spinningaxe hits at t41 and t68 and the third hit, at t88, kills; 2 episodes vs 5 without it).
  *   ⚖ LETHAL = the item-less IDLE arrival dies (the generator's rule, game truth first); the held directions
  *     are evidence of whether any walks off.
  * Each row is compared with the physics model's verdict (`arrivalIsLethal`) and the generator's gate (the
@@ -152,7 +159,17 @@ async function main() {
         tick_count: ticks, inputs: key ? [{ key, from: 0, to: ticks }] : [],
     });
 
-    /** Run tapes on ONE fresh page (the wasm game runs out of memory after ~100 world swaps). */
+    /** ⛔ The tape's first tick must stand at its boot's spawn: a reused page can skip or delay the boot. */
+    function bootLanded(tape, ticks) {
+        const t0 = ticks.find((o) => o.t === 0);
+        const want = spawnFromBoot(tape.boot);
+        if (!t0 || t0.level !== tape.boot.level || t0.x !== want.x || t0.y !== want.y) {
+            throw new Error(`${tape.name}: the boot did not land — tick 0 at ${t0 ? `L${t0.level} (${t0.x},${t0.y})` : 'none'}, `
+                + `the boot's spawn L${tape.boot.level} (${want.x},${want.y})`);
+        }
+    }
+
+    /** Run tapes on ONE fresh page. ⛔ Callers pass ONE tape per page (the docblock: a reused page races the boot). */
     async function runTapes(tapes) {
         const page = await browser.newPage();
         const logs = [];
@@ -189,6 +206,7 @@ async function main() {
                     await page.waitForTimeout(base === null ? 50 : 200);
                 }
                 const ticks = (await botJson('botDrain')).ticks ?? [];
+                bootLanded(tape, ticks);
                 ticks.deadFrames = { base, end: last?.dead_frames ?? null };
                 ticks.samples = samples;
                 out.push(ticks);
@@ -202,21 +220,22 @@ async function main() {
         }
     }
 
-    /** Restart episodes: `dead_frames` climbing at a tick past 2, in the boot's level. */
+    /** Restart episodes: `dead_frames` climbing at a tick past 2, in the boot's level (the tick each one starts at). */
     const restartsOf = (samples, level) => {
-        let n = 0;
+        const at = [];
         let inEpisode = false;
         for (let i = 1; i < samples.length; i += 1) {
             const up = samples[i].dead > samples[i - 1].dead && samples[i].tick > 2 && samples[i].level === level;
-            if (up && !inEpisode) n += 1;
+            if (up && !inEpisode) at.push(samples[i].tick);
             inEpisode = up || (inEpisode && samples[i].tick === samples[i - 1].tick);
         }
-        return n;
+        return at;
     };
     const verdictOf = (ticks, boot) => {
         const left = ticks.find((o) => o.level !== boot.level);
-        const restarts = restartsOf(ticks.samples ?? [], boot.level);
-        const deadFrames = { ...(ticks.deadFrames ?? {}), restarts };
+        const episodes = restartsOf(ticks.samples ?? [], boot.level);
+        const restarts = episodes.length;
+        const deadFrames = { ...(ticks.deadFrames ?? {}), restarts, episodes };
         if (left) return { verdict: `left->L${left.level}@${left.t}`, deadFrames };
         return { verdict: restarts > 0 ? 'dies' : 'alive', deadFrames };
     };
@@ -228,8 +247,9 @@ async function main() {
             tapeOf(`land-L${L.level}-idle-${item}`, boot, { items: [item] })];
         let streams;
         try {
+            streams = [];
             // eslint-disable-next-line no-await-in-loop
-            streams = await runTapes(tapes);
+            for (const tape of tapes) streams.push(...(await runTapes([tape])));
         } catch (e) {
             check(`L${L.level} (${L.x},${L.y}): the wasm runs`, false, String(e.message).split('\n')[0]);
             continue;
@@ -255,7 +275,7 @@ async function main() {
             controlRestarts: control.deadFrames.restarts, edges })}`);
         check(`L${L.level} (${L.x},${L.y}) ${L.label}: the game ${gameLethal ? 'kills' : 'does NOT kill'} an item-less arrival; `
             + `the model agrees`, gameLethal === model.lethal, `game ${game.join(' ')} | model idle ${model.outcome}`);
-        // the control: the boot's own fade is one episode on a reused page; a drowning run has one per ~31 ticks
+        // the control: a drowning run has one episode per ~31 ticks; the control's are anything else that kills it
         const idleRestarts = dead[0].restarts;
         check(`L${L.level} (${L.x},${L.y}): the ${item} saves it (idle: no restart beyond the boot's fade, vs ${idleRestarts} without it)`,
             control.deadFrames.restarts <= 1 || control.deadFrames.restarts * 2 < idleRestarts, `${control.deadFrames.restarts} episode(s)`);

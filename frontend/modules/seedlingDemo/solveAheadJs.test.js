@@ -13,6 +13,8 @@
  *   m7 `predictJsRequest` drops the plan's keys from the prefix        → both rows red (no adopt; the mismatch row's fields)
  *   m8 `predictJsRequest` names the request `js-runtime-L<level>-x`     → 'ADOPT' red (mismatch at `name`)
  *   m24 `arrivalSeamTime` sees a non-load last dead span (its guard returns null) → 'FIELD 4' red (null, not 5006 …)
+ *   m25 `predictJsArrivalRequest` without the cut at the crossing (slice `seedling-arrival-seam-fix`) → 'PIT FALL' red
+ *       (`staging.seam.time` +80: the L70 pit's descent and bounce)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -25,8 +27,11 @@ import { arrivalSeamTime, predictJsArrivalRequest, predictJsRequest } from './so
 import { replayTape } from './jsRuntimeSolver.js';
 import { LOAD_FADE_FRAMES } from './gameClock.js';
 import { BOOT_PRESWAP_FRAMES } from './r7Acceptance.js';
+import { SeedlingRegionGlue } from '../flashPanel/seedlingRegionGlue.js';
+import { WasmBridgeAdapter } from '../flashPanel/wasmBridgeAdapter.js';
 
 const MAP = JSON.parse(readFileSync(new URL('../flashPanel/atlases/seedling-map.json', import.meta.url), 'utf8'));
+const CONFIG = JSON.parse(readFileSync(new URL('../flashPanel/games/seedling.json', import.meta.url), 'utf8'));
 const ENTRY = new URL('./jsRuntimeSolveWorker.js', import.meta.url).href;
 const GOALS = [
     { kind: 'exit', level: 0, tiles: [[16, 17]], name: 'L0 stairs down (256, 272)' },
@@ -173,3 +178,76 @@ describe('⛓ SOLVE AHEAD — the JS page, end to end (real runtime, real worker
     }, 120000);
 });
 
+/**
+ * The glue rig of `flashPanel/jsArrivalRestartDelay.test.js`: the JS runtime as the page, a real `WasmBridgeAdapter`
+ * (`pushArrivalNow`, as the panel sets it on the JS transport) and the real glue's `_teleport` at the crossing, so the
+ * arrival boot lands on the tick after it (k = 0), exactly as live.
+ */
+function glueRig(level, x, y) {
+    let adapter = null;
+    const rt = createJsRuntime({ onStateChanged: (name, value) => adapter?._onStateChanged(name, value) });
+    rt.setVanilla(MAP);
+    rt.game.configure(JSON.stringify({ classes: CONFIG.classes, state_properties: CONFIG.state_properties }));
+    const win = { __runtimeReady: true, __swfBridge: { game: { wireCheck() {}, botStatus() {} }, queueItems: (items) => rt.queueItems(items) } };
+    adapter = new WasmBridgeAdapter({
+        config: CONFIG, flashObjectId: `test-${Math.random()}`,
+        stateManager: { getLatestStateSnapshot: () => ({ inventory: {} }) },
+        dispatcher: { publish: () => {} }, eventBus: { subscribe: () => () => {} }, log: () => {}, pushArrivalNow: true,
+    });
+    adapter._getWin = () => win;
+    adapter._getFlash = () => win.__swfBridge.game;
+    adapter.attached = true;
+    const glue = new SeedlingRegionGlue({ eventBus: { subscribe: () => () => {}, publish: () => {} }, getDispatcher: () => null,
+        loadRegionEvent: 'test:loadRegion', getPanel: () => null });
+    glue.adapter = adapter;
+    let at = null;
+    const crossings = [];
+    adapter.onStateReport = (property, value) => {
+        if (property !== 'level' || value === at) return;
+        const from = at;
+        at = value;
+        if (from === null || !rt.run) return;
+        const c = rt.run.worldCtor;
+        crossings.push({ t: rt.ticks, level: value, gameTime: rt.run.gameTime });
+        glue._teleport({ level: value, x: c.x, y: c.y, region: `L${value}` });
+    };
+    rt.queueItems([{ class: 'game', property: 'menu', value: false }, { invocation: 'new_instance', className: 'Game', args: [level, x, y] }]);
+    rt.tick();
+    return { rt, crossings };
+}
+
+describe('⛓ CUT AT THE CROSSING — a pit plan\'s arrival boot is predicted at the crossing, not after its coast', () => {
+    it('PIT FALL (L70 → L69, the vanilla pit at (32, 48)): a plan that coasts the descent and bounce predicts the live arrival boot\'s seam.time (and its whole staging) exactly; a door plan is unchanged', () => {
+        const h = glueRig(70, 32, 48);
+        const { rt } = h;
+        expect(rt.run.level).toBe(70);
+        // the room before's request, as the page sends it (the session's staging and its prefix so far)
+        const prev = { staging: rt.session.staging, perTick: rt.session.perTick.map((k) => new Set(k)), live: null,
+            capabilities: rt.session.capabilities, scratchPersistence: true };
+        const snapshot = rt.bootSnapshot();
+        const keys = [];
+        for (let n = 0; n < 200 && h.crossings.length === 0; n += 1) { const k = new Set(['up']); keys.push(k); rt.tick(k); }
+        expect(h.crossings.map((c) => c.level)).toEqual([69]);
+        rt.tick(new Set()); // the arrival boot (k = 0)
+        expect(rt.run.level).toBe(69);
+        const live = rt.session.staging;
+        expect(live.boot.level).toBe(69);
+        // the solver's pit plan: the keys to the crossing, then its coast (`coastThroughTransport`: empty ticks while
+        // the fall stays set — the descent and, on this pit, the bounce)
+        const solution = [...keys];
+        const R = replayTape({ staging: prev.staging, perTick: [...prev.perTick, ...keys], levelSource: rt.levelSource,
+            scratchPersistence: true, capabilities: prev.capabilities });
+        let coast = 0;
+        while (R.state.fall && coast < 200) { R.advance(new Set()); solution.push(new Set()); coast += 1; }
+        expect(coast).toBe(80);
+        const goal = { kind: 'location', level: 69, tag: 1, entityType: 'watcher', arrivalBoot: true }; // the boss
+        const ctx = { levelSource: rt.levelSource, roomRecord: (l) => rt.roomRecord(l), pageSnapshot: () => snapshot };
+        const out = predictJsArrivalRequest(prev, { solution }, goal, ctx);
+        expect(out.stop).toBeUndefined();
+        expect(out.request.staging.seam.time).toBe(live.seam.time);
+        expect(out.request.staging).toEqual(live);
+        // the plan cut at its crossing (a door's shape: it ends on the crossing tick) predicts the very same boot
+        const door = predictJsArrivalRequest(prev, { solution: keys }, goal, ctx);
+        expect(door.request.staging).toEqual(out.request.staging);
+    });
+});

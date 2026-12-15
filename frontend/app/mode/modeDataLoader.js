@@ -7,6 +7,7 @@ import { resolveFirstPresetPath } from '../../utils/presetResolver.js';
 import { FALLBACK_RULES } from '../../data/fallbackRules.js';
 import { restoreLastWorld } from '../../modules/stateManager/worldPersistence.js';
 import { AUTO_LOAD_MODE_DEFAULT } from './modePersistenceDefaults.js';
+import { CASE_PARAM, presetForCase, unknownCaseMessage } from './mysteryCases.js';
 
 /**
  * Reads the autoLoadMode setting to determine if localStorage data should be loaded.
@@ -271,7 +272,7 @@ export async function loadCombinedModeData(options) {
   baseCombinedData.modeName = currentActiveMode;
 
   // Handle rules override from URL parameters
-  const { rulesOverride, playerId } = await resolveRulesOverride(urlParams, fetchJson, logger);
+  const { rulesOverride, playerId, caseRequested } = await resolveRulesOverride(urlParams, fetchJson, logger);
 
   // Store playerId for later use by stateManager initialization
   if (playerId !== null) {
@@ -287,7 +288,8 @@ export async function loadCombinedModeData(options) {
   // skips the default-preset file load. Reset flows clear the sessionStorage
   // record (see modeManager), so those correctly fall through to the default.
   let rulesConfigRestored = false;
-  if (!rulesOverride && !baseCombinedData.rulesConfig) {
+  // A `?case=` the table does not know skips it too: the mode's default rules load (mysteryCases.js).
+  if (!rulesOverride && !caseRequested && !baseCombinedData.rulesConfig) {
     rulesConfigRestored = await maybeRestoreLastWorld({
       baseCombinedData,
       dataSources,
@@ -382,11 +384,28 @@ export function reflectAutoLoadOff(combinedModeData, { autoLoadModeEnabled, skip
  * Resolves rules override from URL parameters
  * @returns {Object} Object with rulesOverride and playerId properties
  */
-async function resolveRulesOverride(urlParams, fetchJson, logger) {
+export async function resolveRulesOverride(urlParams, fetchJson, logger) {
   let rulesOverride = urlParams.get('rules');
 
   // Check for game and seed parameters as an alternative way to specify rules
-  const gameParam = urlParams.get('game');
+  let gameParam = urlParams.get('game');
+
+  // `?case=<mystery case id>` names a committed preset (mysteryCases.js), after `rules=` and `game=`. An id the
+  // table does not know is a console error, and the mode's default rules load.
+  const caseParam = urlParams.get(CASE_PARAM);
+  let caseRequested = false;
+  if (caseParam && !rulesOverride && !gameParam) {
+    const presetDir = presetForCase(caseParam);
+    if (presetDir) {
+      gameParam = presetDir;
+      logger.info('init', `Mystery case "${caseParam}" → preset ${presetDir}`);
+    } else {
+      console.error(unknownCaseMessage(caseParam));
+    }
+    caseRequested = true;
+    // What the boot made of it, for the in-app rows (the console line is not readable from another frame).
+    if (typeof window !== 'undefined') window.G_mysteryCaseChoice = { id: caseParam, preset: presetDir };
+  }
   const seedParam = urlParams.get('seed') || '1'; // Default seed is 1
   const playerParam = urlParams.get('player'); // Player number or name for multiworld
 
@@ -431,7 +450,8 @@ async function resolveRulesOverride(urlParams, fetchJson, logger) {
   // Return both rulesOverride and playerId for use by stateManager initialization
   return {
     rulesOverride,
-    playerId: playerParam ? parseInt(playerParam, 10) : null
+    playerId: playerParam ? parseInt(playerParam, 10) : null,
+    caseRequested,
   };
 }
 
