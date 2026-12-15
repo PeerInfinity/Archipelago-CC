@@ -20,6 +20,9 @@
  *   m12 no new fork after a delivery          -> (c) "a delivery rebuilds …"
  *   m13 the cap counts from the boot only     -> (b) "a refused continuation …", (c) two rows
  *   m14 a re-ask's divergence moves on        -> (b) "a divergence …"
+ *   m15 the backstop ignores the schedule     -> (b) "a re-ask past the wall-clock backstop …"
+ *   m16 every refusal, OFF too, opens one     -> (b) "OFF: …", "a second cut …", "solve ahead: …"
+ *   m17 `solveAheadCore`'s kind test removed  -> (b) "solve ahead: …"
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +37,7 @@ import {
 import { budgetedAnswer, idleKeys, replayAsk, settledService, totemAsks, totemRig } from './declineIdleReaskRig.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
+import { createSolveAhead } from './solveAheadCore.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -56,7 +60,7 @@ const plan = (request, hits = 0, n = 40) => ({ ok: true, plan: {
     modelHits: { hits, deaths: 0 } } });
 
 /** The Starting House with a service answering the k-th start by `script[k]` (the last repeats). */
-function house(script) {
+function house(script, { around = (service) => service, ...options } = {}) {
     const asked = [];
     const service = { kind: 'stub', warm() {}, dispose() {}, start(request, { attempt } = {}) {
         const result = script[Math.min(asked.length, script.length - 1)](request);
@@ -65,7 +69,7 @@ function house(script) {
         const cut = (result.passes ?? []).findIndex((r) => r.limit === 'budget');
         return { settled: true, started: true, result, answered: cut === -1 ? (result.passes ?? []).length : cut, passes: result.passes ?? [], cancel() {} };
     } };
-    const rt = createJsRuntime({ solveService: service });
+    const rt = createJsRuntime({ solveService: around(service), ...options });
     rt.setVanilla(MAP);
     rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [86, 48, 48] }]);
     rt.tick();
@@ -310,6 +314,57 @@ describe('⛓ (b) the page', () => {
         expect(h.row().tried).toHaveLength(1);
         expect(h.rt.playback.solverStats.lastDecline).toBe('the first word');
     }));
+
+    it('a re-ask past the wall-clock backstop ends the schedule; the first refusal\'s outcome follows', () => on(() => {
+        const h = house([() => refusal('the first word'), () => ({ hang: true })], { solverBackstopMs: 5 });
+        h.walk(DOOR, 10);
+        expect(h.asked).toHaveLength(2);
+        for (const until = performance.now() + 20; performance.now() < until;); // the backstop is wall clock
+        h.rt.tick();
+        expect(h.row()).toMatchObject({ tried: [{ at: 8, why: 'the re-ask exceeded the backstop' }], end: 'the re-ask exceeded the backstop' });
+        expect(h.rt.playback.solverStats).toMatchObject({ backstops: 1, declines: 1, lastDecline: 'the first word' });
+        expect(h.asked).toHaveLength(2);
+    }));
+
+    it('solve ahead: a re-ask drops no chain entry the first ask did not, and with no schedule the chain is the same ON and OFF', () => {
+        // the route: DOOR (the chain's head), then OTHER in the same room, its ahead answer in hand before OTHER is asked
+        const trace = (enabled, predicted, answer, ticks = 30) => withDeclineIdleReask(enabled, () => {
+            const timers = [];
+            const events = [];
+            let sa = null;
+            const h = house([(q) => plan(q, 0, 10), answer], { around: (live) => {
+                const ahead = settledService((q) => ({ result: plan(q) }));
+                sa = createSolveAhead({ live, ahead, predict: (prev) => ({ request: predicted(prev) }), onEvent: (e) => events.push(e.type),
+                    timers: { setTimeout: (fn) => timers.push(fn), clearTimeout() {} } });
+                return sa.service;
+            } });
+            const pump = () => { for (const fn of timers.splice(0)) fn(); };
+            sa.api.setGoals([{ level: 86, kind: 'exit' }, { level: 86, kind: 'exit' }]);
+            h.walk(DOOR, 5);
+            pump(); pump();
+            expect(sa.api.entries.map((e) => e.status)).toEqual(['ready', 'ready']);
+            h.walk(OTHER, ticks);
+            return { asks: h.asked.length, schedules: h.rt.playback.solverStats.idleReasks?.length ?? 0, entries: sa.api.entries,
+                mismatched: sa.api.stats.mismatched, dropped: events.filter((t) => t === 'mismatch' || t === 'cancelled'), events };
+        });
+        const crossing = (q) => ({ ...q, staging: { ...q.staging, boot: { ...q.staging.boot, level: 85 } } }); // of a session booted elsewhere: not this ask's, skipped and kept
+        const stale = (q) => ({ ...q, name: 'another request' }); // this ask's, but different: the first ask drops it
+        const untilAsked = 1; // a new goal drops DOOR's plan and asks at once
+        for (const [predicted, left, mismatched] of [[crossing, 2, 0], [stale, 0, 1]]) {
+            const off = trace(false, predicted, () => refusal(), untilAsked); // the first ask alone, before its re-arrival
+            const ran = trace(true, predicted, () => refusal());
+            expect([off.asks, off.schedules, ran.schedules]).toEqual([2, 0, 1]);
+            expect(ran.asks).toBeGreaterThan(3);
+            expect(off.entries).toHaveLength(left);
+            expect(off.mismatched).toBe(mismatched);
+            expect([ran.entries, ran.mismatched, ran.dropped]).toEqual([off.entries, off.mismatched, off.dropped]);
+            for (const answer of [(q) => plan(q), onlyCut]) {
+                const none = trace(true, predicted, answer);
+                expect(none.schedules).toBe(0);
+                expect(none).toEqual(trace(false, predicted, answer));
+            }
+        }
+    });
 
     it('a new goal mid-schedule starts clean', () => on(() => {
         const h = house([() => refusal()]);
