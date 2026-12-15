@@ -7,6 +7,7 @@ import {
   getAllRegisteredTests,
   getAllRegisteredCategories,
   getAllTestFunctions,
+  getTestFunction,
   getRegistryStats,
 } from './testRegistry.js';
 
@@ -22,12 +23,16 @@ function log(level, message, ...data) {
 }
 
 // List of test case files to import (this is the only manual part)
-const TEST_CASE_FILES = [
+// Exported for the bundled-list check (scripts/build/bundledTestCases.js):
+// init-bundled.js must import every one of these statically, or a bundled
+// run silently lacks their rows.
+export const TEST_CASE_FILES = [
   './testCases/coreTests.js',
   './testCases/locationPanelTests.js',
   './testCases/exitPanelTests.js',
   './testCases/regionPanelTests.js',
   './testCases/regionGraphPanelTests.js',
+  './testCases/regionMapTests.js',
   './testCases/loopsPanelTests.js',
   './testCases/eventsPanelTests.js',
   './testCases/pathAnalyzerTests.js',
@@ -42,13 +47,99 @@ const TEST_CASE_FILES = [
   './testCases/multiclientTests.js',
   './testCases/spoilerTestPanelTests.js',
   './testCases/playbackBotTests.js',
+  './testCases/discoveryModeTests.js',
   './testCases/textAdventureWrapperTests.js',
   './testCases/flashSubstrateTests.js',
+  './testCases/cloudberrySubstrateTests.js',
+  './testCases/cloudberryLoopModeTests.js',
+  './testCases/cloudberryBuildTests.js',
+  './testCases/noiz2saSubstrateTests.js',
+  './testCases/nesMazePanelTests.js',
+  './testCases/jtaSubstrateWrapperTests.js',
+  './testCases/omsiSubstrateWrapperTests.js',
+  './testCases/jtaBalanceTests.js',
+  './testCases/jtaDatasetTests.js',
+  './testCases/jtaScheduleTests.js',
+  './testCases/omsiScheduleTests.js',
+  './testCases/omsiUnlockTests.js',
+  './testCases/omsiRegionSplitTests.js',
+  './testCases/mazeConsumableTileTests.js',
+  './testCases/mazeTileArtTests.js',
+  './testCases/mazeRoomPanelTests.js',
+  './testCases/mazeThingTests.js',
+  './testCases/mazeBlockModeTests.js',
+  './testCases/manaDepletionFlagTests.js',
+  './testCases/seedlingAtlasMazeTests.js',
+  './testCases/seedlingJsRuntimeTests.js',
+  './testCases/taswBlockModeTests.js',
+  './testCases/actionNodesTests.js',
+  './testCases/actionNodesMysteryTests.js',
+  './testCases/apworldEditorTests.js',
+  './testCases/substrateRegistryPanelTests.js',
+  './testCases/procgenPipelineTests.js',
+  './testCases/quickLaunchTests.js',
+  // ⛓ S1 open-on-demand: after Quick Launch (both close and reopen panels, and put the layout back).
+  './testCases/panelOpenOnDemandTests.js',
+  // S3 welcome card: after open-on-demand (its buttons open panels the same way).
+  './testCases/welcomeTests.js',
+  './testCases/miniPanelsTests.js',
+  './testCases/tutorialTests.js',
+  './testCases/storagePanelTests.js',
+  './testCases/ruleConverterTests.js',
+  './testCases/mysteryBridgeTests.js',
+  './testCases/mysteryPlaybackBotTests.js',
+  './testCases/documentLibraryTests.js',
+  // ⛓ lab-apworld-door-map: LAST on purpose. Its play rows leave a Flash game running (the held set), and a row
+  // registered after them inherited that panel (CI 44950948937: seedling-js-runtime-generated-room). Last in the list
+  // = last in every batch it shares, so it cannot change the state an existing row starts from.
+  './testCases/labApworldDoorTests.js',
+  // ⛓ document library B5: after the door rows, LAST for the same reason (its rows start games, and close them, J4).
+  './testCases/labLibraryPlayTests.js',
+  // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSetsListTests.js',
+  // ⛓ SC (the self-contained lab set): one lab rules.json alone plays, after B6's for the same reason (it starts a game and closes it, J4),
+  //   and BEFORE the playthrough routes row, which stays LAST (it leaves a JS page on the vanilla map).
+  './testCases/labSelfContainedTests.js',
+  // ⛓ lab-editor-fold-documents: the Editor opens a lab rules.json folded (no game started), before the routes row.
+  './testCases/labEditorFoldTests.js',
+  // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
+  './testCases/labMazeLibraryTests.js',
+  // ⛓ F7 lab-maze-hand-rules: the maze lab's Hand rule tool on its own database, after the lab door-set rows, before the routes row.
+  './testCases/labMazeHandRuleTests.js',
+  // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
+  './testCases/labEditPlayItTests.js',
+  // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).
+  './testCases/labEditVersionLineageTests.js',
+  // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
+  './testCases/labEditLevelPickerTests.js',
+  // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
+  './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
 ];
 
 let discoveryComplete = false;
 let discoveryPromise = null;
+
+// Test files whose import threw ({ file, error }). A file that fails to import
+// registers none of its rows, so the roster simply lacks them and every other
+// signal stays green; testLogic publishes this list in
+// __playwrightTestResults__.importFailures and app.spec.js fails the run on it.
+let importFailures = [];
+
+function recordImportFailure(file, error) {
+  importFailures.push({
+    file,
+    error: `${error?.name || 'Error'}: ${error?.message ?? String(error)}`,
+  });
+}
+
+/**
+ * Test files that failed to import in this discovery (a copy).
+ * @returns {Array<{file: string, error: string}>}
+ */
+export function getImportFailures() {
+  return importFailures.map((failure) => ({ ...failure }));
+}
 
 /**
  * Discover and import all test files
@@ -90,6 +181,7 @@ export async function discoverTests() {
         log('info', `[TestDiscovery] Successfully imported ${file}`);
       } catch (error) {
         log('error', `[TestDiscovery] Failed to import ${file}:`, error);
+        recordImportFailure(file, error);
       }
     }
 
@@ -139,6 +231,10 @@ export function getDiscoveredCategories() {
 /**
  * Get all test functions (after discovery is complete)
  * @returns {Object} Object with functionName as key and function as value
+ *
+ * ⚠ Keyed by JS FUNCTION NAME — two test files defining same-named
+ * functions collide in this map (the later registration wins both
+ * slots). Prefer getDiscoveredTestFunctionById for running a test.
  */
 export function getDiscoveredTestFunctions() {
   if (!discoveryComplete) {
@@ -150,6 +246,22 @@ export function getDiscoveredTestFunctions() {
   }
 
   return getAllTestFunctions();
+}
+
+/**
+ * Get one test's function by its registered id — the collision-proof
+ * resolution path the runner uses. Returns null when the id is unknown
+ * (or discovery hasn't run).
+ */
+export function getDiscoveredTestFunctionById(testId) {
+  if (!discoveryComplete) {
+    log(
+      'warn',
+      '[TestDiscovery] Tests not yet discovered. Call discoverTests() first.'
+    );
+    return null;
+  }
+  return getTestFunction(testId);
 }
 
 /**
@@ -166,6 +278,7 @@ export function isDiscoveryComplete() {
 export function forceRediscovery() {
   discoveryComplete = false;
   discoveryPromise = null;
+  importFailures = [];
   log(
     'info',
     '[TestDiscovery] Forced rediscovery - next discoverTests() call will reimport files'
@@ -184,6 +297,7 @@ export async function registerTestFile(filePath) {
     log('info', `[TestDiscovery] Successfully imported ${filePath}`);
   } catch (error) {
     log('error', `[TestDiscovery] Failed to import ${filePath}:`, error);
+    recordImportFailure(filePath, error);
     throw error;
   }
 }

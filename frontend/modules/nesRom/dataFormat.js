@@ -1,0 +1,63 @@
+/**
+ * nesRom/dataFormat — the constants of the packed data layout (format version 4),
+ * in a leaf module so the packed stepper needs no import of the maze engine.
+ * The layout itself is documented in packWorld.js.
+ *
+ * Version 2 (slice S3c) adds the art: a 64-byte header (v1's 32 + the art fields), the
+ * palettes, the metatile table, the item and location look tables, the CHR tiles, and a
+ * gate overlay's arg2 = its look. An engine built for version 1 refuses it at boot (its
+ * error screen), and this converter refuses a layout that names version 1.
+ *
+ * Version 3 (slice S7) adds the item actions: the facing, the actions a room's player can USE (each with the items it
+ * needs as rule bytecode and a footprint per facing) and the rocks a use strikes (a ROCK overlay on each of a rock's
+ * cells, and per room the rocks' canonical cells, the actions that strike them through their cells and the stances
+ * that strike them from afar). A world without item actions packs as version 2 did, with the version byte 3 and the
+ * new header fields 0.
+ *
+ * Version 4 (slice S8) adds blocks, block sinks and buttons: per room (header 0x3C off_room_blocks) its blocks (cell,
+ * walk flag, the room actions that push it), its buttons (cell, the token it holds, latch flags) and a sink bitset; the
+ * world's TOKENS (header 0x3E token_count: a button's `holds`, ids item_count + 1 .. item_count + token_count in the
+ * rule bytecode, never an AP item); and which gates name a token (always evaluated by the ROM, whatever gate_mode
+ * says: the host cannot see the world's stance). A world without any packs as version 3 did, with the version byte 4
+ * and the new header fields 0.
+ */
+export const DATA_MAGIC = 'APMZ';
+export const DATA_FORMAT_VERSION = 4;
+export const HEADER_BYTES = 64;
+export const ROOM_ENTRY_BYTES = 8;
+export const OVERLAY_ENTRY_BYTES = 6;
+export const ENTRANCE_ENTRY_BYTES = 4;
+export const PALETTE_BYTES = 32;
+export const METATILE_ENTRY_BYTES = 5;
+export const CHR_TILE_BYTES = 16;
+
+export const KIND_GATE = 1;
+export const KIND_LOCATION = 2;
+export const KIND_EXIT = 3;
+/** v3: a cell of a struck obstacle (a rock): arg = the rock's index in its room's rock list, arg2 = 0. */
+export const KIND_ROCK = 4;
+
+/** v3: the per-room item-action record (header 0x34 off_room_ext): u8 start_facing, u8 n_actions, u16 off_actions, u16 off_rocks. */
+export const ROOM_EXT_BYTES = 6;
+/** v3: one action of a room's list: u8 name index (1-based, the world's action ids sorted), u16 off_code, u16 off_footprint. */
+export const ACTION_ENTRY_BYTES = 5;
+/** v3: facings, the mailbox's `facing` numbering (spec §5): N 0, E 1, S 2, W 3. NO_FACING: a room without item actions. */
+export const FACING_NAMES = Object.freeze(['N', 'E', 'S', 'W']);
+export const NO_FACING = 0xFF;
+/** v3: the most actions a room may carry (a rock's through-mask is one byte) and the most rocks (the broken bits, 4 bytes). */
+export const MAX_ROOM_ACTIONS = 8;
+export const MAX_ROOM_ROCKS = 32;
+
+/** v4: the per-room block/button record (header 0x3C off_room_blocks): u16 off_blocks, u16 off_buttons, u16 off_sinks (0 = none). */
+export const ROOM_BLOCKS_BYTES = 6;
+/** v4: one block of a room's list: u8 cell, u8 flags (bit 0 = walk-pushed), u8 push_mask (bit k: the room's action k pushes it, facing). */
+export const BLOCK_ENTRY_BYTES = 3;
+export const BLOCK_WALK = 1;
+/** v4: one button of a room's list: u8 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none). */
+export const BUTTON_ENTRY_BYTES = 4;
+export const BUTTON_LATCH = 1;
+/** v4: the most blocks and buttons a room may carry (the engine's per-visit state; packWorld refuses more, by name). */
+export const MAX_ROOM_BLOCKS = 16;
+export const MAX_ROOM_BUTTONS = 32;
+/** v4: a block cell that is gone (sunk this visit). */
+export const NO_CELL = 0xFF;

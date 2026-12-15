@@ -1,0 +1,567 @@
+{
+  "region_3_3": {
+    "substrate": "maze",
+    "render_hint": "maze",
+    "grid_cell": {
+      "gx": 3,
+      "gy": 3
+    },
+    "playable_payload": {
+      "width": 8,
+      "height": 6,
+      "tiles": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "entrance": {
+        "x": 4,
+        "y": 3
+      },
+      "exits": [
+        {
+          "exit_id": "exit",
+          "x": 5,
+          "y": 0,
+          "side": "N",
+          "exitName": "exit",
+          "targetRegion": "region_3_2",
+          "targetExitId": "region_3_3",
+          "isBackExit": false,
+          "isTeleporter": false
+        }
+      ],
+      "obstacles": [
+        {
+          "x": 5,
+          "y": 0,
+          "id": "logic_gate_0"
+        }
+      ],
+      "items": [
+        {
+          "x": 4,
+          "y": 2,
+          "id": "Moving Blocks",
+          "locationName": "region_3_3__loc_0__4_2"
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "id": "Cloudberry Gem",
+          "locationName": "region_3_3__loc_1__4_1"
+        }
+      ],
+      "obstacleLib": {
+        "logic_gate_0": {
+          "name": "Logic Gate",
+          "id": "logic_gate_0",
+          "clear_set_type": "rule",
+          "clear_rule": {
+            "rule": "Has",
+            "args": {
+              "item_name": "Moving Blocks"
+            }
+          },
+          "color": "#b06eb8",
+          "display": {
+            "mode": "tree"
+          },
+          "feature": "logic_gate"
+        }
+      },
+      "itemLib": {},
+      "longestShortestPath": 4,
+      "manaEnabled": true,
+      "fogEnabled": true
+    },
+    "biome": {
+      "id": "classic"
+    },
+    "grow_telemetry": {
+      "requested_size": {
+        "width": 8,
+        "height": 6
+      },
+      "final_size": {
+        "width": 8,
+        "height": 6
+      },
+      "grow_attempts": 0
+    }
+  },
+  "region_3_2": {
+    "substrate": "maze",
+    "render_hint": "maze",
+    "grid_cell": {
+      "gx": 3,
+      "gy": 2
+    },
+    "playable_payload": {
+      "width": 8,
+      "height": 6,
+      "tiles": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "entrance": {
+        "x": 5,
+        "y": 5
+      },
+      "exits": [
+        {
+          "exit_id": "exit_0",
+          "x": 7,
+          "y": 2,
+          "side": "E",
+          "exitName": "exit_0",
+          "targetRegion": "region_4_2",
+          "targetExitId": "region_3_2",
+          "isBackExit": false,
+          "isTeleporter": false
+        },
+        {
+          "exit_id": "exit_1",
+          "x": 4,
+          "y": 0,
+          "side": "N",
+          "exitName": "exit_1",
+          "targetRegion": "region_3_1",
+          "targetExitId": "region_3_2",
+          "isBackExit": false,
+          "isTeleporter": false
+        },
+        {
+          "exit_id": "exit_2",
+          "x": 0,
+          "y": 4,
+          "side": "W",
+          "exitName": "exit_2",
+          "targetRegion": "region_2_2",
+          "targetExitId": "region_3_2",
+          "isBackExit": false,
+          "isTeleporter": false
+        },
+        {
+          "exit_id": "region_3_3",
+          "x": 5,
+          "y": 5,
+          "side": "S",
+          "exitName": "region_3_3",
+          "targetRegion": "region_3_3",
+          "targetExitId": "exit",
+          "isBackExit": true,
+          "isTeleporter": false
+        }
+      ],
+      "obstacles": [
+        {
+          "x": 7,
+          "y": 2,
+          "id": "logic_gate_0"
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "id": "logic_gate_1"
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "id": "logic_gate_2"
+        }
+      ],
+      "items": [
+        {
+          "x": 6,
+          "y": 4,
+          "id": "key_red",
+          "locationName": "region_3_2__loc_0__6_4"
+        }
+      ],
+      "obstacleLib": {
+        "logic_gate_0": {
+          "name": "Logic Gate",
+          "id": "logic_gate_0",
+          "clear_set_type": "rule",
+          "clear_rule": {
+            "rule": "Has",
+            "args": {
+              "item_name": "key_red"
+            }
+          },
+          "color": "#b06eb8",
+          "display": {
+            "mode": "tree"
+          },
+          "feature": "logic_gate"
+        },
+        "logic_gate_1": {
+          "name": "Logic Gate",
+          "id": "logic_gate_1",
+          "clear_set_type": "rule",
+          "clear_rule": {
+            "rule": "Has",
+            "args": {
+              "item_name": "key_red"
+            }
+          },
+          "color": "#b06eb8",
+          "display": {
+            "mode": "tree"
+          },
+          "feature": "logic_gate"
+        },
+        "logic_gate_2": {
+          "name": "Logic Gate",
+          "id": "logic_gate_2",
+          "clear_set_type": "rule",
+          "clear_rule": {
+            "rule": "Has",
+            "args": {
+              "item_name": "Clouds"
+            }
+          },
+          "color": "#b06eb8",
+          "display": {
+            "mode": "tree"
+          },
+          "feature": "logic_gate"
+        }
+      },
+      "itemLib": {},
+      "longestShortestPath": 14,
+      "manaEnabled": true,
+      "fogEnabled": true
+    },
+    "biome": {
+      "id": "classic"
+    },
+    "grow_telemetry": {
+      "requested_size": {
+        "width": 8,
+        "height": 6
+      },
+      "final_size": {
+        "width": 8,
+        "height": 6
+      },
+      "grow_attempts": 0
+    }
+  },
+  "region_4_2": {
+    "substrate": "cloudberry",
+    "render_hint": "cloudberry",
+    "grid_cell": {
+      "gx": 4,
+      "gy": 2
+    },
+    "playable_payload": {
+      "gameId": "cloudberry",
+      "params": {
+        "payload": "cloudberry-region/1",
+        "generate": {
+          "seed": 1413322649,
+          "difficulty": 2,
+          "tileset": "hills_rain",
+          "pieceLength": 3500,
+          "pieces": [
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            },
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            }
+          ],
+          "trace": false,
+          "settings": false,
+          "rerolls": [
+            0,
+            0
+          ]
+        },
+        "docSha256": "364602bbf1097f1e413ede87b3e0d1c6b49678f1c469f4826a52a2cffbcb7e8a",
+        "checks": {
+          "loc_0": 38
+        },
+        "items": {
+          "Moving Blocks": "MovingBlock",
+          "Falling Blocks": "FallingBlock",
+          "Bouncy Blocks": "BouncyBlock",
+          "Ghost Blocks": "GhostBlock",
+          "Clouds": "Cloud",
+          "Elevators": "Elevator",
+          "Pendulums": "Pendulum",
+          "Conveyors": "Conveyor",
+          "Fly Blobs": "FlyBlob",
+          "Jetpack": "Jetpack"
+        },
+        "backExitSide": "W"
+      },
+      "ap_locations": {
+        "loc_0": "region_4_2__loc_0"
+      },
+      "flashCapabilities": {
+        "locations": "cooperative",
+        "items": "pull",
+        "start": "auto"
+      },
+      "exits": [
+        {
+          "exit_id": "region_3_2",
+          "side": "W",
+          "exitName": "region_3_2",
+          "targetRegion": "region_3_2",
+          "targetExitId": "exit_0",
+          "isBackExit": true,
+          "isTeleporter": false
+        }
+      ],
+      "manaEnabled": true,
+      "fogEnabled": true
+    }
+  },
+  "region_3_1": {
+    "substrate": "cloudberry",
+    "render_hint": "cloudberry",
+    "grid_cell": {
+      "gx": 3,
+      "gy": 1
+    },
+    "playable_payload": {
+      "gameId": "cloudberry",
+      "params": {
+        "payload": "cloudberry-region/1",
+        "generate": {
+          "seed": 1172702941,
+          "difficulty": 2,
+          "tileset": "hills_rain",
+          "pieceLength": 3500,
+          "pieces": [
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            },
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            }
+          ],
+          "trace": false,
+          "settings": false,
+          "rerolls": [
+            0,
+            0
+          ]
+        },
+        "docSha256": "4c8b66d03e3256df130c9d36f729e021b983538bd44c6a9d6b93a3cd229fe1bb",
+        "checks": {},
+        "items": {
+          "Moving Blocks": "MovingBlock",
+          "Falling Blocks": "FallingBlock",
+          "Bouncy Blocks": "BouncyBlock",
+          "Ghost Blocks": "GhostBlock",
+          "Clouds": "Cloud",
+          "Elevators": "Elevator",
+          "Pendulums": "Pendulum",
+          "Conveyors": "Conveyor",
+          "Fly Blobs": "FlyBlob",
+          "Jetpack": "Jetpack"
+        },
+        "backExitSide": "S"
+      },
+      "ap_locations": {},
+      "flashCapabilities": {
+        "locations": "cooperative",
+        "items": "pull",
+        "start": "auto"
+      },
+      "exits": [
+        {
+          "exit_id": "region_3_2",
+          "side": "S",
+          "exitName": "region_3_2",
+          "targetRegion": "region_3_2",
+          "targetExitId": "exit_1",
+          "isBackExit": true,
+          "isTeleporter": false
+        }
+      ],
+      "manaEnabled": true,
+      "fogEnabled": true
+    }
+  },
+  "region_2_2": {
+    "substrate": "cloudberry",
+    "render_hint": "cloudberry",
+    "grid_cell": {
+      "gx": 2,
+      "gy": 2
+    },
+    "playable_payload": {
+      "gameId": "cloudberry",
+      "params": {
+        "payload": "cloudberry-region/1",
+        "generate": {
+          "seed": 1628743597,
+          "difficulty": 2,
+          "tileset": "sea",
+          "pieceLength": 3500,
+          "pieces": [
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            },
+            {
+              "upgrades": {
+                "Jump": 2
+              }
+            }
+          ],
+          "trace": false,
+          "settings": false,
+          "rerolls": [
+            0,
+            0
+          ]
+        },
+        "docSha256": "86c0d4923c269f0b316c74b7c9903ddd835caac56dd2e073e193c9a3c99a3355",
+        "checks": {
+          "loc_0": 38
+        },
+        "items": {
+          "Moving Blocks": "MovingBlock",
+          "Falling Blocks": "FallingBlock",
+          "Bouncy Blocks": "BouncyBlock",
+          "Ghost Blocks": "GhostBlock",
+          "Clouds": "Cloud",
+          "Elevators": "Elevator",
+          "Pendulums": "Pendulum",
+          "Conveyors": "Conveyor",
+          "Fly Blobs": "FlyBlob",
+          "Jetpack": "Jetpack"
+        },
+        "backExitSide": "E"
+      },
+      "ap_locations": {
+        "loc_0": "region_2_2__loc_0"
+      },
+      "flashCapabilities": {
+        "locations": "cooperative",
+        "items": "pull",
+        "start": "auto"
+      },
+      "exits": [
+        {
+          "exit_id": "region_3_2",
+          "side": "E",
+          "exitName": "region_3_2",
+          "targetRegion": "region_3_2",
+          "targetExitId": "exit_2",
+          "isBackExit": true,
+          "isTeleporter": false
+        }
+      ],
+      "manaEnabled": true,
+      "fogEnabled": true
+    }
+  }
+}

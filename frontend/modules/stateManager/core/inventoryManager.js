@@ -31,13 +31,15 @@
  *   - Max count enforced from itemData.max_count
  *
  * PROGRESSION MAPPING:
- *   Virtual items (like "rep" in Bomb Rush Cyberfunk):
+ *   Virtual items (counters named in rules.json progression_mapping):
  *   - Type "additive": Auto-calculated from component items
  *   - Type "level-based": Normal items (Progressive Sword, etc.)
  *   - Component items update virtual items automatically
  *
  * @module stateManager/core/inventoryManager
  */
+
+import { additiveProgressionGains, isAdditiveProgressionCounter } from '../../shared/progressionMapping.js';
 
 // Log function is not directly imported - we use StateManager's _logDebug method
 // which is passed in via the 'sm' parameter
@@ -174,7 +176,7 @@ export function clearInventory(sm) {
       }
     }
     // Also clear virtual progression items (items that exist in inventory but not in itemData)
-    // These are items created by progression_mapping (e.g., "rep" in Bomb Rush Cyberfunk)
+    // These are items created by progression_mapping (additive counters)
     if (sm.progressionMapping) {
       for (const virtualItemName in sm.progressionMapping) {
         if (virtualItemName in sm.inventory) {
@@ -254,19 +256,16 @@ export function getItemCount(sm, itemName) {
  * @param {number} count - Quantity to add
  */
 export function _addItemToInventory(sm, itemName, count = 1) {
-  // Skip virtual progression counter items with type="additive" (e.g., "rep" in Bomb Rush Cyberfunk)
+  // Skip virtual progression counter items with type="additive"
   // These are managed automatically by progression_mapping when their component items are added
   // DO NOT skip level-based progressive items (e.g., "Progressive Sword") - those should be added normally
-  if (sm.progressionMapping && itemName in sm.progressionMapping) {
-    const mapping = sm.progressionMapping[itemName];
-    if (mapping && mapping.type === 'additive') {
-      sm._logDebug(
-        `[InventoryManager] Skipping additive progression counter "${itemName}" - it's managed by progression_mapping`
-      );
-      return;
-    }
-    // If it's not additive (e.g., level-based like Progressive Sword), continue to add it normally
+  if (isAdditiveProgressionCounter(sm.progressionMapping, itemName)) {
+    sm._logDebug(
+      `[InventoryManager] Skipping additive progression counter "${itemName}" - it's managed by progression_mapping`
+    );
+    return;
   }
+  // If it's not additive (e.g., level-based like Progressive Sword), continue to add it normally
 
   // Canonical format: plain object
   if (!(itemName in sm.inventory)) {
@@ -280,20 +279,15 @@ export function _addItemToInventory(sm, itemName, count = 1) {
 
   sm.inventory[itemName] = Math.min(currentCount + count, maxCount);
 
-  // Handle progression mapping (e.g., REP items in Bomb Rush Cyberfunk)
-  if (sm.progressionMapping) {
-    for (const [virtualItemName, mapping] of Object.entries(sm.progressionMapping)) {
-      if (mapping.type === 'additive' && mapping.items && itemName in mapping.items) {
-        const valueToAdd = mapping.items[itemName] * count;
-        if (!(virtualItemName in sm.inventory)) {
-          sm.inventory[virtualItemName] = 0;
-        }
-        sm.inventory[virtualItemName] += valueToAdd;
-        sm._logDebug(
-          `[InventoryManager] Progression mapping: Added ${valueToAdd} to "${virtualItemName}" from "${itemName}"`
-        );
-      }
+  // Handle progression mapping (additive counters fed by component items)
+  for (const [virtualItemName, valueToAdd] of additiveProgressionGains(sm.progressionMapping, itemName, count)) {
+    if (!(virtualItemName in sm.inventory)) {
+      sm.inventory[virtualItemName] = 0;
     }
+    sm.inventory[virtualItemName] += valueToAdd;
+    sm._logDebug(
+      `[InventoryManager] Progression mapping: Added ${valueToAdd} to "${virtualItemName}" from "${itemName}"`
+    );
   }
 
   // Process event items using game-specific logic module (e.g., for Timespinner boss kills)
@@ -345,7 +339,7 @@ export function _addItemToInventory(sm, itemName, count = 1) {
     }
   }
 
-  // Call game-specific hook for item addition (e.g., Stardew Valley progression tracking)
+  // Call the logic module's item-addition hook, if it defines one (no registered module does today)
   if (sm.logicModule && typeof sm.logicModule.afterItemAdded === 'function') {
     sm.logicModule.afterItemAdded(sm, itemName, count);
   }
@@ -375,18 +369,13 @@ export function _removeItemFromInventory(sm, itemName, count = 1) {
     `[InventoryManager] _removeItemFromInventory: "${itemName}" count changed from ${currentCount} to ${newCount}`
   );
 
-  // Handle progression mapping removal (e.g., REP items in Bomb Rush Cyberfunk)
-  if (sm.progressionMapping) {
-    for (const [virtualItemName, mapping] of Object.entries(sm.progressionMapping)) {
-      if (mapping.type === 'additive' && mapping.items && itemName in mapping.items) {
-        const valueToRemove = mapping.items[itemName] * count;
-        if (virtualItemName in sm.inventory) {
-          sm.inventory[virtualItemName] = Math.max(0, sm.inventory[virtualItemName] - valueToRemove);
-          sm._logDebug(
-            `[InventoryManager] Progression mapping: Removed ${valueToRemove} from "${virtualItemName}" due to "${itemName}"`
-          );
-        }
-      }
+  // Handle progression mapping removal (additive counters fed by component items)
+  for (const [virtualItemName, valueToRemove] of additiveProgressionGains(sm.progressionMapping, itemName, count)) {
+    if (virtualItemName in sm.inventory) {
+      sm.inventory[virtualItemName] = Math.max(0, sm.inventory[virtualItemName] - valueToRemove);
+      sm._logDebug(
+        `[InventoryManager] Progression mapping: Removed ${valueToRemove} from "${virtualItemName}" due to "${itemName}"`
+      );
     }
   }
 
@@ -430,7 +419,7 @@ export function _removeItemFromInventory(sm, itemName, count = 1) {
     }
   }
 
-  // Call game-specific hook for item removal (e.g., Stardew Valley progression tracking)
+  // Call the logic module's item-removal hook, if it defines one (no registered module does today)
   if (sm.logicModule && typeof sm.logicModule.afterItemRemoved === 'function') {
     sm.logicModule.afterItemRemoved(sm, itemName, count);
   }
@@ -559,19 +548,8 @@ export function countGroup(sm, groupName) {
     }
   }
 
-  // Also check item_groups for explicit group definitions
-  const itemGroups = sm.itemGroups?.[sm.playerId] || sm.itemGroups;
-  if (itemGroups?.[groupName]) {
-    const itemsInGroup = itemGroups[groupName];
-    if (Array.isArray(itemsInGroup)) {
-      for (const itemName of itemsInGroup) {
-        const itemCount = sm.inventory[itemName] || 0;
-        count += itemCount;
-      }
-      return count;
-    }
-  }
-
+  // (A `sm.itemGroups` lookup stood here; nothing ever sets `sm.itemGroups`
+  // — group membership is each item's `groups` — so it was removed.)
   // Fall back to checking itemData.groups array format
   if (sm.itemData) {
     for (const itemName in sm.itemData) {
@@ -753,24 +731,8 @@ export function has_group_unique(sm, groupName, count = 1) {
     }
   }
 
-  // Also check item_groups for explicit group definitions
-  const itemGroups = sm.itemGroups?.[sm.playerId] || sm.itemGroups;
-  if (itemGroups?.[groupName]) {
-    const itemsInGroup = itemGroups[groupName];
-    if (Array.isArray(itemsInGroup)) {
-      for (const itemName of itemsInGroup) {
-        const itemCount = sm.inventory[itemName] || 0;
-        if (itemCount > 0) {
-          uniqueItemsFound++;
-          if (uniqueItemsFound >= count) {
-            return true;
-          }
-        }
-      }
-      return uniqueItemsFound >= count;
-    }
-  }
-
+  // (A `sm.itemGroups` lookup stood here; nothing ever sets `sm.itemGroups`
+  // — group membership is each item's `groups` — so it was removed.)
   // Fall back to checking itemData.groups array format
   if (sm.itemData) {
     for (const itemName in sm.itemData) {

@@ -27,6 +27,10 @@
 
 import { getGameLogic } from '../../shared/gameLogic/gameLogicRegistry.js';
 import { PlayerIdUtils } from '../../shared/playerIdUtils.js';
+import {
+  entranceRandomizationOf,
+  refuseInvalidEntranceRandomization,
+} from '../../procgenCore/entranceRandomizationCheck.js';
 
 /**
  * Loads and processes JSON rules data for a specific player
@@ -39,6 +43,14 @@ import { PlayerIdUtils } from '../../shared/playerIdUtils.js';
  */
 export function loadFromJSON(stateManager, jsonData, selectedPlayerId) {
   const sm = stateManager; // Shorthand
+
+  // Where the load is, for the worker's rulesLoadFailed report (core/rulesLoadFailure.js).
+  // A plain field on the instance, never copied into a snapshot or static data, and cleared
+  // to null when the load completes, so a good load leaves nothing behind.
+  // `where` is the region being indexed (loadLocations / loadExits only); the BFS sets nothing.
+  const progress = { phase: 'start', where: null };
+  sm._rulesLoadProgress = progress;
+  const enter = (phase) => { progress.phase = phase; progress.where = null; };
 
   sm.invalidateCache();
   sm.clearCheckedLocations({ sendUpdate: false });
@@ -61,6 +73,7 @@ export function loadFromJSON(stateManager, jsonData, selectedPlayerId) {
   sm.originalExitOrder = [];
 
   // Validate input
+  enter('validateJSONData');
   validateJSONData(jsonData, selectedPlayerId);
 
   // Set player ID (normalized to string)
@@ -74,36 +87,37 @@ export function loadFromJSON(stateManager, jsonData, selectedPlayerId) {
   );
 
   // Load player-specific data
-  loadPlayerData(sm, jsonData, selectedPlayerId);
+  enter('loadPlayerData');
+  loadPlayerData(sm, jsonData, selectedPlayerId, progress);
 
   // Select and initialize game logic module
+  enter('initializeGameLogic');
   initializeGameLogic(sm, jsonData, selectedPlayerId);
 
   // Create inventory instance
+  enter('inventory');
   sm.inventory = createInventoryInstance(sm, sm.settings.game);
 
-  // Load game-specific data from game_info (e.g., total_progression_items for Stardew Valley)
-  const playerGameInfo = sm.gameInfo?.[selectedPlayerId];
-  if (playerGameInfo?.total_progression_items) {
-    sm.totalProgressionItems = playerGameInfo.total_progression_items;
-    sm._logDebug(`[Initialization] Loaded totalProgressionItems: ${sm.totalProgressionItems}`);
-  }
-
   // Load shops if applicable
+  enter('loadShops');
   loadShops(sm, jsonData, selectedPlayerId);
 
   // Process starting items
+  enter('processStartingItems');
   processStartingItems(sm, jsonData, selectedPlayerId);
 
-  // Initialize game-specific virtual items AFTER starting items are processed
-  // (e.g., Stardew Valley progression tracking needs to count starting advancement items)
+  // Initialize game-specific virtual items AFTER starting items are processed, so a
+  // logic module's hook can count the starting items. (No registered module defines it today.)
+  enter('initializeVirtualItems');
   if (sm.logicModule && typeof sm.logicModule.initializeVirtualItems === 'function') {
     sm.logicModule.initializeVirtualItems(sm);
     sm._logDebug('[Initialization] Initialized game-specific virtual items');
   }
 
   // Compute initial reachability
+  enter('buildIndirectConnections');
   sm.buildIndirectConnections();
+  enter('computeReachableRegions');
   sm.computeReachableRegions();
 
   // Reset game-specific events
@@ -115,6 +129,7 @@ export function loadFromJSON(stateManager, jsonData, selectedPlayerId) {
   // Ensure settings exist
   sm.settings = sm.settings || {};
 
+  sm._rulesLoadProgress = null;
   sm._logDebug('[Initialization] loadFromJSON completed.');
 }
 
@@ -134,9 +149,80 @@ function validateJSONData(jsonData, selectedPlayerId) {
     throw new Error('loadFromJSON called without selectedPlayerId');
   }
 
+  refuseRetiredTopLevelKeys(jsonData);
+  // ENTRANCE RANDOMIZATION E2: the loaded slot's exits' `er` and its
+  // `entrance_randomization` block, cross-checked (reverses exist and pair,
+  // placements name shuffled exits, groups are declared) and refused by name.
+  refuseInvalidEntranceRandomization(jsonData, selectedPlayerId);
+
   if (!jsonData.schema_version || jsonData.schema_version !== 3) {
     console.error(
       `[Initialization] Invalid JSON schema version: ${jsonData.schema_version}. Expected 3.`
+    );
+  }
+}
+
+/**
+ * ⛔ Top-level keys that MOVED into a per-player home, refused by name.
+ * key → [its per-player home, the script that moves a document, and — for a
+ * key that STAYS at the top level but changed shape — the test that the value
+ * is the retired shape (absent: any value is retired)].
+ *
+ * This is a REFUSAL, not a compatibility read: nothing reads the old value.
+ * For `assume_bidirectional_exits` an ignored old value would be worse than an
+ * error — absent means auto-detection, which misjudges procgen exits (see
+ * `StateManagerProxy.getEffectiveBidirectionalSetting`), so an old document
+ * would load and silently regress (⚖ user 2026-10-03, rules F1).
+ *
+ * ⛓ rules F2: `region_atlas`, `flash_panel` and `provenance` keep their names
+ * and became slot maps (`{"<p>": block}`, the P1a shape). A document-level
+ * block is the retired shape — a slot map's keys are all slot ids, an old
+ * block's are field names (`atlas_id`, `config`, …) — and is refused by name:
+ * read as absent, it would boot no panel and name no atlas, silently.
+ *
+ * ⛓ rules F3: `is_vanilla`, `is_canonical` and `preset_label` are per-world
+ * facts, so slot maps too (`{"<p>": true}` / `{"<p>": "label"}`); a document-
+ * level boolean or string is the retired shape (the exporter OR'd it over every
+ * slot, so a multiworld's non-canonical `_P1` said `is_canonical: true`).
+ *
+ * ⛓ ENTRANCE RANDOMIZATION E2: `entrance_randomization` was per player from
+ * day one (`{"<p>": block}`); no document-level form was ever written, and one
+ * is refused by name exactly like the F2 blocks — read as absent it would load
+ * an entrance-randomized world as a vanilla one, silently.
+ */
+const MIGRATE_SCRIPT = 'scripts/procgen/migrate-per-player-blocks.mjs --write';
+const isNotSlotMap = (v) => !v || typeof v !== 'object' || Array.isArray(v)
+  || Object.keys(v).some((k) => !/^[0-9]+$/.test(k));
+export const RETIRED_TOP_LEVEL_KEYS = Object.freeze({
+  assume_bidirectional_exits: [
+    'exporter["<player>"].assume_bidirectional_exits',
+    MIGRATE_SCRIPT,
+  ],
+  region_atlas: ['region_atlas["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  flash_panel: ['flash_panel["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  provenance: ['provenance["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  is_vanilla: ['is_vanilla["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  is_canonical: ['is_canonical["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  preset_label: ['preset_label["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+  entrance_randomization: ['entrance_randomization["<player>"]', MIGRATE_SCRIPT, isNotSlotMap],
+});
+
+/**
+ * Throws naming the first retired top-level key `jsonData` carries.
+ *
+ * @param {Object} jsonData - The rules JSON data
+ * @throws {Error} If a retired key is present at the top level
+ */
+export function refuseRetiredTopLevelKeys(jsonData) {
+  for (const [key, [home, script, retired]] of Object.entries(RETIRED_TOP_LEVEL_KEYS)) {
+    if (!Object.hasOwn(jsonData, key)) continue;
+    if (retired && !retired(jsonData[key])) continue;
+    // rules F3: a retired flat boolean/string is a VALUE, not a block.
+    const what = jsonData[key] && typeof jsonData[key] === 'object' ? 'block' : 'value';
+    throw new Error(
+      `rules.json carries a ${retired ? 'document-level' : 'top-level'} \`${key}\`${retired ? ` ${what}` : ''}, `
+      + `which is per player: its home is ${home}. `
+      + `Nothing reads the ${retired ? `document-level ${what}` : 'top-level copy'} — move the document with ${script}.`
     );
   }
 }
@@ -152,7 +238,7 @@ function validateJSONData(jsonData, selectedPlayerId) {
  * @param {Object} jsonData - The JSON data
  * @param {string} selectedPlayerId - The player ID
  */
-function loadPlayerData(sm, jsonData, selectedPlayerId) {
+function loadPlayerData(sm, jsonData, selectedPlayerId, progress = null) {
   // Load items and build name->ID map
   sm.itemData = jsonData.items?.[selectedPlayerId] || {};
   sm.itemNameToId = {};
@@ -200,6 +286,10 @@ function loadPlayerData(sm, jsonData, selectedPlayerId) {
   sm.mode = jsonData.mode?.[selectedPlayerId] || null;
   sm.itempoolCounts = jsonData.itempool_counts?.[selectedPlayerId] || {};
   sm.progressionMapping = jsonData.progression_mapping?.[selectedPlayerId] || {};
+  // ENTRANCE RANDOMIZATION E2: the loaded slot's block (null: not shuffled).
+  // Reachability never reads it — the shuffle is already in the exits'
+  // `connected_region`; it is the spoiler and the provenance of that wiring.
+  sm.entranceRandomization = entranceRandomizationOf(jsonData, selectedPlayerId);
   sm.gameInfo = jsonData.game_info || {};
 
   // Initialize prog_items for games that use accumulated/progressive items
@@ -223,10 +313,10 @@ function loadPlayerData(sm, jsonData, selectedPlayerId) {
   sm._logDebug('[Initialization] Initialized prog_items structure');
 
   // Load locations
-  loadLocations(sm, selectedPlayerId);
+  loadLocations(sm, selectedPlayerId, progress);
 
   // Load exits
-  loadExits(sm, selectedPlayerId);
+  loadExits(sm, selectedPlayerId, progress);
 }
 
 /**
@@ -265,7 +355,8 @@ function loadGroupData(sm, jsonData, selectedPlayerId) {
  * @param {Object} sm - StateManager instance
  * @param {string} selectedPlayerId - The player ID
  */
-function loadLocations(sm, selectedPlayerId) {
+function loadLocations(sm, selectedPlayerId, progress = null) {
+  if (progress) progress.phase = 'loadPlayerData/loadLocations';
   sm.locations.clear(); // Clear the Map initialized in constructor
   sm.locationNameToId = {};
   sm.eventLocations.clear();
@@ -274,6 +365,7 @@ function loadLocations(sm, selectedPlayerId) {
   for (const regionName of sm.originalRegionOrder) {
     const region = sm.regions.get(regionName); // Use Map.get() instead of bracket notation
     if (!region) continue;
+    if (progress) progress.where = regionName;
 
     if (region.locations && Array.isArray(region.locations)) {
       region.locations.forEach((locationDataItem) => {
@@ -334,13 +426,15 @@ function loadLocations(sm, selectedPlayerId) {
  * @param {Object} sm - StateManager instance
  * @param {string} selectedPlayerId - The player ID
  */
-function loadExits(sm, selectedPlayerId) {
+function loadExits(sm, selectedPlayerId, progress = null) {
+  if (progress) progress.phase = 'loadPlayerData/loadExits';
   sm.exits = [];
   sm._logDebug('[Initialization] Populating exits...');
 
   for (const regionName of sm.originalRegionOrder) {
     const regionObject = sm.regions.get(regionName); // Use Map.get() instead of bracket notation
     if (!regionObject) continue;
+    if (progress) progress.where = regionName;
 
     if (regionObject.exits && Array.isArray(regionObject.exits)) {
       regionObject.exits.forEach((originalExitObject) => {
@@ -364,6 +458,10 @@ function loadExits(sm, selectedPlayerId) {
             : sm.playerId,
           type: originalExitObject.type || 'Exit',
         };
+        // ENTRANCE RANDOMIZATION E2: the exit's `er` (group, type, reverse,
+        // shuffle) rides along when present. A property, never a rule: no
+        // evaluator reads it, so reachability is unchanged.
+        if (originalExitObject.er !== undefined) processedExit.er = originalExitObject.er;
 
         sm.exits.push(processedExit);
       });
@@ -392,8 +490,7 @@ function loadExits(sm, selectedPlayerId) {
  * @param {string} selectedPlayerId - The player ID
  */
 function initializeGameLogic(sm, jsonData, selectedPlayerId) {
-  // Check both 'world' (new structure) and 'settings' (legacy) for backwards compatibility
-  const gameWorldFromFile = jsonData.world?.[selectedPlayerId] || jsonData.settings?.[selectedPlayerId] || {};
+  const gameWorldFromFile = jsonData.world?.[selectedPlayerId] || {};
   const gameName = gameWorldFromFile.game || sm.rules?.game_name || 'UnknownGame';
 
   sm._logDebug(

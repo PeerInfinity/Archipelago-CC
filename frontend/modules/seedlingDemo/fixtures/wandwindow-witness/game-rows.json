@@ -1,0 +1,152 @@
+{
+ "what": "GAME witness for the WAND_CHASER_WINDOW rung: each tape played twice on fresh seedling_bot_ap_p4h pages (wasm, probe sampler). Rows are the probe rows minus lrLast; bulb.* summarise the per-tick samples (sampler body lead: samples report the body one tick ahead).",
+ "solver": "node solveFromTape, SEEDLING_WAND_SHOT_CHASER_HIT=1;SEEDLING_WAND_CHASER_WINDOW=1, reach-exit (16,144) -> L75, boot L74 (64,64)",
+ "rows": {
+  "l74-wandonly-x66": [
+   {
+    "tape": "ww.l74-wandonly-x66",
+    "rep": 1,
+    "page": "seedling_bot_ap_p4h",
+    "finished": true,
+    "obs": 106,
+    "tick_count": 105,
+    "end": {
+     "level": 75,
+     "x": 72,
+     "y": 24
+    },
+    "hits": 0,
+    "maxHits": 0,
+    "contactTicks": 0,
+    "firstContact": null,
+    "deaths": null,
+    "slots": [
+     2
+    ],
+    "samples": 105,
+    "verdict": "GAME YES",
+    "bulb": {
+     "firstWandShotSample": 38,
+     "windowSamples": [
+      39,
+      67
+     ],
+     "bulbHitsSeen": [
+      0,
+      0.5
+     ],
+     "minGapInWindowApprox": -11.419999999999987
+    }
+   },
+   {
+    "tape": "ww.l74-wandonly-x66",
+    "rep": 2,
+    "page": "seedling_bot_ap_p4h",
+    "finished": true,
+    "obs": 106,
+    "tick_count": 105,
+    "end": {
+     "level": 75,
+     "x": 72,
+     "y": 24
+    },
+    "hits": 0,
+    "maxHits": 0,
+    "contactTicks": 0,
+    "firstContact": null,
+    "deaths": null,
+    "slots": [
+     2
+    ],
+    "samples": 106,
+    "verdict": "GAME YES",
+    "bulb": {
+     "firstWandShotSample": 38,
+     "windowSamples": [
+      39,
+      67
+     ],
+     "bulbHitsSeen": [
+      0,
+      0.5
+     ],
+     "minGapInWindowApprox": -11.419999999999987
+    }
+   }
+  ],
+  "l74-wand-noshield-x72": [
+   {
+    "tape": "ww.l74-wand-noshield-x72",
+    "rep": 1,
+    "page": "seedling_bot_ap_p4h",
+    "finished": true,
+    "obs": 106,
+    "tick_count": 105,
+    "end": {
+     "level": 75,
+     "x": 72,
+     "y": 24
+    },
+    "hits": 0,
+    "maxHits": 0,
+    "contactTicks": 0,
+    "firstContact": null,
+    "deaths": null,
+    "slots": [
+     1,
+     2
+    ],
+    "samples": 106,
+    "verdict": "GAME YES",
+    "bulb": {
+     "firstWandShotSample": 38,
+     "windowSamples": [
+      39,
+      67
+     ],
+     "bulbHitsSeen": [
+      0,
+      0.5
+     ],
+     "minGapInWindowApprox": -11.419999999999987
+    }
+   },
+   {
+    "tape": "ww.l74-wand-noshield-x72",
+    "rep": 2,
+    "page": "seedling_bot_ap_p4h",
+    "finished": true,
+    "obs": 106,
+    "tick_count": 105,
+    "end": {
+     "level": 75,
+     "x": 72,
+     "y": 24
+    },
+    "hits": 0,
+    "maxHits": 0,
+    "contactTicks": 0,
+    "firstContact": null,
+    "deaths": null,
+    "slots": [
+     1,
+     2
+    ],
+    "samples": 106,
+    "verdict": "GAME YES",
+    "bulb": {
+     "firstWandShotSample": 38,
+     "windowSamples": [
+      39,
+      67
+     ],
+     "bulbHitsSeen": [
+      0,
+      0.5
+     ],
+     "minGapInWindowApprox": -11.419999999999987
+    }
+   }
+  ]
+ }
+}

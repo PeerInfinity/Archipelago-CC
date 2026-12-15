@@ -1,8 +1,8 @@
 # Universal Tracker Fuzz Test Comparison: Original vs Worldgen
 
-**Generated:** 2026-06-28 16:56:10 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Last Updated:** 2026-06-27T23:53:18
+**Source Data Last Updated:** 2026-06-28T16:55:03
 
 This report compares fuzz test results between the Original Universal Tracker (FarisTheAncient) and the Worldgen Universal Tracker (regenerates world from rules.json).
 
@@ -18,12 +18,12 @@ This report compares fuzz test results between the Original Universal Tracker (F
 ## Summary
 
 - **Total Games Tested:** 89
-- **Passing Both:** 39 (43.8%)
+- **Passing Both:** 38 (42.7%)
 - **Passing Original Only:** 8 (9.0%)
-- **Passing Worldgen Only:** 30 (33.7%)
+- **Passing Worldgen Only:** 31 (34.8%)
 - **Passing Neither:** 12 (13.5%)
 - **Passing Worldgen with no custom code:** 41 (46.1%)
-- **Passing Worldgen Only with no custom code:** 13 (14.6%)
+- **Passing Worldgen Only with no custom code:** 14 (15.7%)
 
 ## Full Comparison
 
@@ -41,7 +41,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Bomb Rush Cyberfunk | ✅ | ❌ | 1.4KB | 40.3KB | 325.3KB |
 | Bumper Stickers | ✅ | ✅ | ✅ | ✅ | 50.5KB |
 | Castlevania - Circle of the Moon | ✅ | ✅ | 4.0KB | ✅ | 93.9KB |
-| Castlevania 64 | ❌ | ✅ | ✅ | ✅ | 137.9KB |
+| Castlevania 64 | ❌ 1/10 | ✅ | ✅ | ✅ | 137.9KB |
 | Celeste (Open World) | ❌ 4/10 | ❌ | ✅ | ✅ | N/A |
 | Celeste 64 | ✅ | ✅ | 4.1KB | ✅ | 53.8KB |
 | ChecksFinder | ✅ | ✅ | ✅ | ✅ | 16.6KB |
@@ -52,8 +52,8 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | DOOM 1993 | ✅ | ✅ | ✅ | ✅ | 282.1KB |
 | DOOM II | ✅ | ✅ | ✅ | ✅ | 327.8KB |
 | Dark Souls III | ✅ | ✅ | ✅ | ✅ | 1034.5KB |
-| DepGraph | ✅ | ✅ | ✅ | ✅ | 410.5KB |
-| EarthBound | ⚠️ 6/10 | ✅ | ✅ | ✅ | 337.7KB |
+| DepGraph | ⚠️ 9/10 | ✅ | ✅ | ✅ | 410.5KB |
+| EarthBound | ⚠️ 5/10 | ✅ | ✅ | ✅ | 337.7KB |
 | Factorio | ❌ | ✅ | 8.8KB | ✅ | 290.8KB |
 | Faxanadu | ❌ 2/10 | ✅ | ✅ | ✅ | 68.2KB |
 | Final Fantasy | ✅ | ✅ | ✅ | ✅ | 50.3KB |
@@ -83,7 +83,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Old School Runescape | ✅ | ✅ | 1.0KB | ✅ | 305.2KB |
 | Overcooked! 2 | ❌ | ✅ | 28.5KB | ✅ | 488.6KB |
 | Paint | ✅ | ✅ | 2.7KB | ✅ | 123.5KB |
-| Pokemon Emerald | ⚠️ 6/7 | ✅ | 5.2KB | 8.7KB | N/A |
+| Pokemon Emerald | ⚠️ 5/7 | ✅ | 5.2KB | 8.7KB | N/A |
 | Pokemon Red and Blue | ❌ | ❌ | 12.2KB | 13.0KB | 1270.3KB |
 | Raft | ✅ | ❌ | 6.5KB | ✅ | 198.4KB |
 | Risk of Rain 2 | ✅ | ✅ | ✅ | ✅ | 131.4KB |
@@ -114,12 +114,12 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | VVVVVV | ⚠️ 8/10 | ✅ | 3.8KB | ✅ | 22.7KB |
 | Wargroove | ✅ | ✅ | ✅ | ✅ | 44.3KB |
 | Yacht Dice | ❌ | ❌ | 0.9KB | 285.0KB | 248.5KB |
-| Yoshi's Island | ❌ 1/10 | ✅ | 9.2KB | ✅ | 295.8KB |
+| Yoshi's Island | ❌ 2/10 | ✅ | 9.2KB | ✅ | 295.8KB |
 | Yu-Gi-Oh! 2006 | ⚠️ 5/10 | ❌ | 1.3KB | 21.4KB | 644.2KB |
 | Zillion | ❌ | ❌ | ✅ | ✅ | 321.2KB |
 | shapez | ✅ | ✅ | ✅ | ✅ | 153.9KB |
 
-## Games Passing Both (39)
+## Games Passing Both (38)
 
 These games have 100% success rate in both Universal Tracker versions.
 
@@ -139,7 +139,6 @@ These games have 100% success rate in both Universal Tracker versions.
 | DOOM 1993 | ✅ | ✅ | 282.1KB |
 | DOOM II | ✅ | ✅ | 327.8KB |
 | Dark Souls III | ✅ | ✅ | 1034.5KB |
-| DepGraph | ✅ | ✅ | 410.5KB |
 | Final Fantasy | ✅ | ✅ | 50.3KB |
 | Final Fantasy Mystic Quest | 14.0KB | ✅ | 549.4KB |
 | Heretic | ✅ | ✅ | 367.8KB |
@@ -180,7 +179,7 @@ These games pass in the Original UT but fail in the Worldgen UT.
 | TUNIC | 3.1KB | ✅ | 649.4KB |
 | The Witness | 14.6KB | ✅ | 408.0KB |
 
-## Games Passing Worldgen Only (30)
+## Games Passing Worldgen Only (31)
 
 These games pass in the Worldgen UT but fail in the Original UT.
 
@@ -192,6 +191,7 @@ These games pass in the Worldgen UT but fail in the Original UT.
 | Adventure | ✅ | ✅ | 25.8KB |
 | Castlevania 64 | ✅ | ✅ | 137.9KB |
 | DLCQuest | 1.2KB | ✅ | 49.9KB |
+| DepGraph | ✅ | ✅ | 410.5KB |
 | EarthBound | ✅ | ✅ | 337.7KB |
 | Factorio | 8.8KB | ✅ | 290.8KB |
 | Faxanadu | ✅ | ✅ | 68.2KB |

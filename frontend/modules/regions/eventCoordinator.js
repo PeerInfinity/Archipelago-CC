@@ -1,7 +1,9 @@
 // eventCoordinator.js
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { debounce } from '../commonUI/index.js';
 import { SubscriptionTracker } from '../shared/subscriptionTracker.js';
+import { RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionUI:Events');
 
@@ -54,13 +56,21 @@ export class EventCoordinator {
     }, 50);
 
     // --- stateManager:ready handler ---
-    subscribe('stateManager:ready', () => this.handleStateManagerReady(debouncedUpdate));
+    // ⛓ late-panel-setup: a Regions panel created after boot replays the world already loaded (rulesLoaded resets
+    //   and seeds the panel; the ready handler waits for it, then renders).
+    const subscribeReplaying = (eventName, handler) => {
+      logger.info(`Subscribing to ${eventName} (replayed when it already fired)`);
+      this._subs.add(subscribeWithReplay(this.eventBus, eventName, handler));
+    };
+    subscribeReplaying('stateManager:ready', () => this.handleStateManagerReady(debouncedUpdate));
 
     // --- stateManager:rulesLoaded handler ---
-    subscribe('stateManager:rulesLoaded', (event) => this.handleRulesLoaded(event));
+    subscribeReplaying('stateManager:rulesLoaded', (event) => this.handleRulesLoaded(event));
 
     // --- stateManager:snapshotUpdated handler ---
     subscribe('stateManager:snapshotUpdated', debouncedUpdate);
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
+    for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, debouncedUpdate);
 
     // --- Loop and discovery events ---
     subscribe('loop:stateChanged', debouncedUpdate);
@@ -247,7 +257,7 @@ export class EventCoordinator {
       // After delay, scroll to the specific location
       setTimeout(() => {
         const locationElement = document.querySelector(
-          `li.location-item[data-location-name="${eventPayload.locationName}"]`
+          `li.location-item[data-location-name="${CSS.escape(eventPayload.locationName)}"]`
         );
         if (locationElement) {
           locationElement.scrollIntoView({

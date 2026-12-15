@@ -1,0 +1,255 @@
+/**
+ * nesMazeSession — one NES maze ROM played against the AP state (slice S5; plan §6 "Frontend substrate").
+ *
+ * DOM-free and synchronous per frame, so vitest drives it with a fake app exactly as the panel drives it with
+ * the real one. It owns the emulator (`nesEmulator`), the host side of the mailbox (`nesRom/apnesHost`, attached
+ * over the emulator's memory) and the bridge between the ROM's ids and the AP state's names:
+ *
+ *   ROM → app
+ *     a location the ROM checked (loc_checked, §6.4)  → app.checkLocation({ locationName, regionName })
+ *     EXIT_TAKEN (§6.2)                               → app.moveRegion({ sourceRegion, targetRegion, exitName })
+ *        answered from the APP'S answer: the region the app has the player in once the move returns. The target
+ *        → ARRIVE(the exit's vanilla entrance); anything else (the loop-mode gate swallowed the move) → STAY.
+ *     goal byte (§4) set                              → app.goal?.()  (shown; the AP goal itself is the goal item)
+ *   app → ROM
+ *     the AP snapshot's inventory                     → the host's received list → the ring (§6.3, with its
+ *        backpressure: the host writes while items_sent − items_processed < ring_slots)
+ *     the AP snapshot's checked locations             → loc_known (§5)
+ *
+ * The ROM's own start: once attached and in AWAIT_ARRIVAL with no command in flight, ARRIVE(start_entrance).
+ *
+ * Reset (§7): `reset()` powers the console off and on (a fresh emulator on the same ROM); the host sees the
+ * nonce/tick go back on its next poll, re-attaches, replays the received list from index 0 and re-arrives.
+ * Nothing on the AP side is undone. Save states (§7): `saveState()` / `loadState(s)` then `host.afterLoadState()`
+ * (items_sent := items_processed and refill, unreported checks sent, an acked EXIT_PENDING's answer resent).
+ * The AP state going BACK (fewer items or checks than the ROM was given: a reload, a loop reset) cannot be
+ * written into a running ROM (the inventory is exactly the applied items), so the session starts a fresh host
+ * from the snapshot and power-cycles (`resyncs` counts these).
+ *
+ * Grants: `grantMode: 'live'` gives each new AP item to the host at once. `'held'` (tape replay) queues them in
+ * `heldGrants`; `releaseGrant(id)` gives one at the frame the tape names, so the ROM sees its ring writes at the
+ * recorded frames while the ITEMS still come from the AP state.
+ */
+import { createNesEmulator, SPACE_PRG_RAM } from '../nesEmulator/nesEmulator.js';
+import { createApnesHost, MB, ROM_STATE } from '../nesRom/apnesHost.js';
+
+/** Tape keys (scripts/nesrom/nesMazeDiff.mjs TAPE_KEYS) → the engine layout's input names. */
+const TAPE_KEY_INPUT = Object.freeze({ up: 'N', right: 'E', down: 'S', left: 'W', a: 'WAIT' });
+export const TAPE_GAME = 'apnes-maze';
+
+const live = (table) => table.filter((e) => !e.retired);
+
+/** The id ↔ name tables of a built ROM (buildRomImage's result). */
+export function romTables(built) {
+    const m = built.manifest;
+    const regionName = new Map(live(m.regions).map((e) => [e.id, e.name]));
+    const items = live(m.items);
+    const exitTable = new Map((built.packed.built.exitTable.exits).map((e) => [e.name, e]));
+    const exits = new Map(live(m.exits).map((e) => {
+        const x = exitTable.get(e.name);
+        return [e.id, { id: e.id, name: e.name, sourceRegion: x.region, targetRegion: x.target, exitName: x.ap_name, entrance: e.vanilla_entrance }];
+    }));
+    return {
+        game: m.game,
+        regionName,
+        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region) }])),
+        locationId: new Map(live(m.locations).map((e) => [e.name, e.id])),
+        itemId: new Map(items.map((e) => [e.name, e.id])),
+        itemName: new Map(items.map((e) => [e.id, e.name])),
+        exits,
+        startEntrance: m.start_entrance,
+    };
+}
+
+/**
+ * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, goal?: Function },
+ *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
+ */
+export function createNesMazeSession(o) {
+    const { rom, built, app } = o;
+    if (!rom || !built?.scan?.header) throw new Error('nesMazeSession: needs the ROM bytes and buildRomImage\'s result');
+    if (typeof app?.checkLocation !== 'function' || typeof app?.moveRegion !== 'function') {
+        throw new Error('nesMazeSession: app needs checkLocation() and moveRegion()');
+    }
+    const T = romTables(built);
+    const header = built.scan.header;
+    const layout = o.layout ?? null; // engine.layout.json (its inputs.buttons); the tape keys' defaults otherwise
+    let emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
+    // the host reads and writes through this proxy, so a power cycle (a new emulator) keeps the same host
+    const mem = { readMem: (s, off) => emu.readMem(s, off), writeMem: (s, off, v) => emu.writeMem(s, off, v) };
+    const mb = (off) => emu.readMem(header.mailbox_space ?? SPACE_PRG_RAM, header.mailbox_offset + off);
+    const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
+
+    const s = {
+        tables: T,
+        header,
+        grantMode: o.grantMode ?? 'live',
+        host: null,
+        heldGrants: [], // item ids the AP state gave and the tape has not released yet (grantMode 'held')
+        given: new Map(), // item id → copies handed to the host or held (what the AP state has given so far)
+        knownNames: new Set(),
+        published: [], // location names published, in order
+        exitsAnswered: [], // { exit, sourceRegion, targetRegion, answer: 'ARRIVE'|'STAY', region }
+        goalReported: false,
+        resets: 0,
+        resyncs: 0,
+        arrivals: 0,
+        get emu() { return emu; },
+        get frames() { return emu.frames; },
+        romState() { return mb(MB.rom_state); },
+        goal() { return mb(MB.goal); },
+        itemsProcessed() { return mb16(MB.items_processed); },
+        region() { return T.regionName.get(mb16(MB.region_id)) ?? null; },
+        place() { return { region: this.region(), x: mb(MB.player_x), y: mb(MB.player_y) }; },
+        checksReported() { return this.host.checks.size; },
+    };
+
+    function newHost() {
+        s.host = createApnesHost({
+            mem, header, gateMode: 0,
+            onLocations: (ids) => {
+                for (const id of ids) {
+                    const loc = T.locations.get(id);
+                    if (!loc) continue;
+                    s.published.push(loc.name);
+                    app.checkLocation({ locationName: loc.name, regionName: loc.region });
+                }
+            },
+            onReset: () => { s.resets += 1; },
+        });
+        for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
+    }
+    newHost();
+
+    function answerExit() {
+        const id = s.host.pendingExit;
+        const x = T.exits.get(id);
+        if (!x) { s.host.stay(); s.exitsAnswered.push({ exit: id, answer: 'STAY', region: null, why: 'unknown exit id' }); return; }
+        const region = app.moveRegion({ sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, exitName: x.exitName });
+        if (region === x.targetRegion) {
+            s.host.arrive(x.entrance);
+            s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'ARRIVE', region });
+        } else {
+            s.host.stay();
+            s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'STAY', region });
+        }
+    }
+
+    /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
+    s.frame = () => {
+        emu.frame();
+        s.host.poll();
+        if (!s.host.attached) return;
+        if (s.host.pendingExit) answerExit();
+        if (s.romState() === ROM_STATE.AWAIT_ARRIVAL && s.host.acked()) {
+            s.host.arrive(T.startEntrance);
+            s.arrivals += 1;
+        }
+        if (!s.goalReported && s.goal() === 1) { s.goalReported = true; app.goal?.(); }
+    };
+
+    s.setButtons = (names) => emu.setButtons(names);
+
+    function give(id) {
+        s.given.set(id, (s.given.get(id) ?? 0) + 1);
+        if (s.grantMode === 'held') s.heldGrants.push(id);
+        else s.host.grant(id);
+    }
+
+    /** Give the host one held item (tape replay). False when the AP state has not given that item yet. */
+    s.releaseGrant = (id) => {
+        const i = s.heldGrants.indexOf(id);
+        if (i < 0) return false;
+        s.heldGrants.splice(i, 1);
+        s.host.grant(id);
+        return true;
+    };
+
+    /**
+     * The AP snapshot (`stateManager:snapshotUpdated`'s `snapshot`): new items → the host (by item id order within
+     * one snapshot), checked locations → loc_known. A snapshot with fewer items or checks than given → resync.
+     */
+    s.applySnapshot = (snapshot) => {
+        const inv = snapshot?.inventory ?? {};
+        const checked = snapshot?.checkedLocations instanceof Set ? snapshot.checkedLocations
+            : new Set(Array.isArray(snapshot?.checkedLocations) ? snapshot.checkedLocations : []);
+        const want = new Map();
+        for (const [name, id] of T.itemId) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
+        const wentBack = [...s.given].some(([id, n]) => (want.get(id) ?? 0) < n)
+            || [...s.knownNames].some((n) => !checked.has(n));
+        if (wentBack) { s.resyncFrom(want, checked); return; }
+        for (const [id, n] of [...want].sort((a, b) => a[0] - b[0])) {
+            for (let k = s.given.get(id) ?? 0; k < n; k++) give(id);
+        }
+        for (const name of checked) {
+            const id = T.locationId.get(name);
+            if (id && !s.knownNames.has(name)) { s.knownNames.add(name); s.host.know(id); }
+        }
+    };
+
+    /** The AP state went back: a fresh host (received = the snapshot's items, loc_known = its checks), power cycle. */
+    s.resyncFrom = (want, checked) => {
+        s.resyncs += 1;
+        s.given = new Map();
+        s.heldGrants = [];
+        s.knownNames = new Set([...checked].filter((n) => T.locationId.has(n)));
+        s.published = s.published.filter((n) => checked.has(n));
+        s.goalReported = false;
+        newHost();
+        for (const [id, n] of [...want].sort((a, b) => a[0] - b[0])) for (let k = 0; k < n; k++) give(id);
+        s.powerCycle();
+    };
+
+    /** A fresh console on the same ROM (the host notices on its next poll). */
+    s.powerCycle = () => {
+        emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
+    };
+    /** §7 reset, as the player's Reset button: the host re-attaches and replays; the AP side is untouched. */
+    s.reset = () => { s.goalReported = false; s.powerCycle(); };
+
+    s.saveState = () => emu.saveState();
+    s.loadState = (state) => {
+        emu.loadState(state);
+        s.host.afterLoadState();
+        if (s.host.attached && s.host.pendingExit) answerExit();
+    };
+
+    /** A tape's held button for one frame, then released for one (nesMazeDiff `rig.press`). */
+    s.press = (key) => {
+        const input = TAPE_KEY_INPUT[key];
+        const button = layout?.inputs?.buttons?.[input] ?? { N: 'UP', E: 'RIGHT', S: 'DOWN', W: 'LEFT', WAIT: 'A' }[input];
+        if (!button) throw new Error(`nesMazeSession: unknown tape key ${key}`);
+        emu.setButtons([button]); s.frame();
+        emu.setButtons([]); s.frame();
+    };
+
+    /**
+     * Replay a tape (`apnes-maze` v1, nesMazeDiff `runTape`): its presses at their frames, its grants at theirs. Each
+     * grant waits (`waitGrant(itemId)`: resolves true once the AP state has given that item, false on timeout) and
+     * then releases the AP-given item to the host; frames do not run while it waits. Set `grantMode = 'held'` before
+     * the boot so no item reaches the ring early. Returns { frames, grants, missed: [{tick, item}] }.
+     */
+    s.playTape = async (tape, { waitGrant, onProgress } = {}) => {
+        if (tape?.game !== TAPE_GAME || tape.tape_version !== 1) throw new Error(`nesMazeSession: not an ${TAPE_GAME} v1 tape`);
+        if (tape.world?.rom_id && tape.world.rom_id !== built.manifest.rom_id) {
+            throw new Error(`nesMazeSession: the tape was made for rom_id ${tape.world.rom_id}, this ROM is ${built.manifest.rom_id}`);
+        }
+        const events = [
+            ...tape.inputs.map((e) => ({ tick: e.from, key: e.key })),
+            ...(tape.grants ?? []).map((g) => ({ tick: g.tick, item: g.item })),
+        ].sort((a, b) => a.tick - b.tick);
+        const missed = [];
+        let grants = 0;
+        for (const e of events) {
+            while (emu.frames < e.tick) s.frame();
+            if (e.key !== undefined) { s.press(e.key); continue; }
+            let ok = s.releaseGrant(e.item);
+            if (!ok && waitGrant) ok = (await waitGrant(e.item)) && s.releaseGrant(e.item);
+            if (ok) grants += 1; else missed.push({ tick: e.tick, item: e.item });
+            onProgress?.({ tick: e.tick, grants, missed: missed.length });
+        }
+        while (emu.frames < tape.tick_count) s.frame();
+        return { frames: emu.frames, grants, missed };
+    };
+    return s;
+}
