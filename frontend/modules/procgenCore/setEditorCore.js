@@ -646,7 +646,15 @@ export function reportOver({
         compiled = rulesJsonOf(session, deps, { compileRegionAtlas });
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        add('error', 'compile', `compileRegionAtlas REFUSED — ${e.message}`);
+        /**
+         * ⛓ lab-maze-export-worker (js-40 H3 (a), N1): a substrate whose rules are still being worked out — or whose
+         * run the reader stopped — throws an error carrying its OWN `reportWhy` (the maze lab's
+         * `MazeExportPendingError`). That is not a refusal: the row is a warning in the substrate's words and the
+         * doors say its why. Recognised by the own property, never by message; no other error carries one.
+         */
+        const pending = Object.hasOwn(e, 'reportWhy') && typeof e.reportWhy === 'string';
+        if (pending) add('warn', 'compile', e.message);
+        else add('error', 'compile', `compileRegionAtlas REFUSED — ${e.message}`);
         return Object.freeze({
             rows: Object.freeze(rows),
             rules: null,
@@ -654,7 +662,7 @@ export function reportOver({
             download: Object.freeze({
                 rules: Object.freeze({
                     allowed: false,
-                    why: 'the atlas does not compile, so there is no rules.json to write',
+                    why: pending ? e.reportWhy : 'the atlas does not compile, so there is no rules.json to write',
                 }),
             }),
         });

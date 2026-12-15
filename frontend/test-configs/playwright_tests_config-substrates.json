@@ -1240,6 +1240,12 @@
             "_comment": "F7 lab-maze-hand-rules (⚖ the maintainer R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-export-worker",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-export-worker (⚖ the maintainer da13fd05 Q1, 49d38b7b the five lines, 5ba9428d the progress line). The hosted maze lab on the row's own library database (asserted absent). The heavy hand-ruled room (heavyHandRuleRoom: nine gates, 768 inventories) pasted as a one-room library: its export runs in the lab's worker; REPORT shows line 1, the rules door line 2, Cancel and the progress line; the lab keeps painting (rAF gap at most 200 ms). Cancel: line 4, the page usable. REPORT again: the run settles and the REPORT re-runs by itself once, no new run, focus/caret/scroll kept; rules.json equals the CLI path byte for byte, nine hand rules verified. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",

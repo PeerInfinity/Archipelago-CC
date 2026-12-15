@@ -30,7 +30,7 @@
  *     LOOSER (a stranding witness; Reset Player is not a move, design-16's stricter call).
  * Verdicts (`HAND_RULE_VERDICTS`):
  *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
- *   unverified  the check could not settle it: a bound (axis, inventories, states), the time budget, an unknown start
+ *   unverified  the check could not settle it: a bound (axis, inventories, states) or an unknown start
  *   looser      a witness was found
  * ⚖ the maintainer 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
  * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a maintainer-made
@@ -58,6 +58,10 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * change without a bump is a red row.
  */
 export const HAND_RULE_VERIFIER_VERSION = 1;
+// ⛓ lab-maze-export-worker (⚖ design-16 C2, 2026-12-13): the clock left this check WITHOUT a bump. The premise: a stamp
+//   is written only by the Full check (the export path never writes one), and the Full check always ran with no budget,
+//   so `checkHandRuleRoom` with no budget — the only form left — gives byte-equal verdicts before and after (both pinned
+//   in `mazeHandRule.test.js`). If either premise ever breaks, the bump is owed.
 
 /**
  * ⛓ The engine closure's md5 (`node scripts/procgen/seedlingDerivedRuleTable.js --print-engine-closure`) this check was
@@ -82,14 +86,10 @@ export const HAND_RULE_SIDES = Object.freeze(['N', 'E', 'S', 'W']);
 export const HAND_RULE_MAX_INVENTORIES = 2 ** HAZARD_LAW_MAX_AXIS;
 
 /**
- * ⛓ The time budget of one export's checks on the main thread (js-39 Q-D2): the export's own
- * `DERIVATION_BUDGET_MS`, passed in by the caller. Before each oracle call the check stops (UNVERIFIED, "time") when
- * `elapsed + max(slowest call so far, HAND_RULE_CAP_CALL_MS) > budget`.
+ * ⛓ The unverified reasons (S8's, in its order). ⛔ No "time" (lab-maze-export-worker, ⚖ the maintainer 49d38b7b): the
+ * check has no clock; it runs to its counted bounds, and a bound it hits is named.
  */
-export const HAND_RULE_CAP_CALL_MS = 6_500;
-
-/** ⛓ The unverified reasons (S8's five, in its order). */
-export const HAND_RULE_UNVERIFIED_REASONS = Object.freeze(['axis', 'inventories', 'states', 'time', 'arrival']);
+export const HAND_RULE_UNVERIFIED_REASONS = Object.freeze(['axis', 'inventories', 'states', 'arrival']);
 
 /** The token-item prefix. A room item spelt with it refuses by name. */
 const TOKEN_PREFIX = '__hand_rule__:';
@@ -443,7 +443,8 @@ function strandingIn(graph, heldExits) {
  * ⛓⛓⛓ **THE CHECK OF ONE ROOM** — `payload` the REAL room, `exported` `[[tile "x,y", rule, label]]` the rules the export
  * will write (tokens substituted), `starts` from `handRuleStartsOf`. `{verdict, reason?, detail, states, inventories}`.
  *
- * `budget = {startedAt, budgetMs, now}` (the export's; omitted = no time limit: the Full check and the CLI).
+ * ⛔ No time limit, for every caller (lab-maze-export-worker): the counted bounds above decide, and a bound hit is
+ * UNVERIFIED with its reason, never a pass.
  *
  * ⛓ STRANDING (S10; ⚖ design-16 rulings on the F7 stranding fixes). An exit is TAKEN only by a move onto it from
  * another cell — play's own `detectStepEvents` (mazeRoomEngine) fires `exit_cross` that way and never on a spawn. A
@@ -459,7 +460,7 @@ function strandingIn(graph, heldExits) {
  * BEYOND an exit is the neighbouring room's own check; a neighbour whose rules are unverified is tracked by its own
  * markers (S13/S14, `provenance`). Reset Player is no move: a state that can take no exit at all strands.
  */
-export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = null, budget = null } = {}) {
+export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = null, onInventory = null } = {}) {
     const world = deserializeMazeWorld(payload);
     const unverified = (reason, detail) => ({ verdict: 'unverified', reason, detail });
     if (unknownArrival !== null) return unverified('arrival', `the arrival through "${unknownArrival}" has no known landing tile`);
@@ -470,26 +471,16 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
     if (axis.unverified) return unverified(axis.unverified, axis.detail);
     const inventories = handRuleInventories(axis.items);
     const exitTiles = [...world.exits.values()].map((e) => cellKey(e.x, e.y));
-    let slowest = 0;
     let states = 0;
-    // ⛓ the budget is checked BEFORE every oracle call: the slowest call so far, or the cap-derived bound for the first
-    const overBudget = () => {
-        if (!budget) return null;
-        const elapsed = budget.now() - budget.startedAt;
-        if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {
-            return unverified('time', `${Math.round(elapsed)} ms spent, budget ${budget.budgetMs} ms`);
+    for (const [ii, inventory] of inventories.entries()) {
+        // ⛓ lab-maze-export-worker progress: a COUNT, output-only (its return ignored, a throw swallowed; js-40 P2)
+        if (typeof onInventory === 'function') {
+            try { onInventory(Object.freeze({ i: ii + 1, I: inventories.length })); } catch { /* the listener's */ }
         }
-        return null;
-    };
-    for (const inventory of inventories) {
         const reachedFromAll = new Set([...exported.map(([t]) => t), ...exitTiles]);
         const graphs = [];
         for (const from of starts) {
-            const late = overBudget();
-            if (late) return late;
-            const t0 = budget ? budget.now() : 0;
             const r = hazardReachCells(world, from, inventory, read.hazards, { graph: true });
-            if (budget) slowest = Math.max(slowest, budget.now() - t0);
             if (r.capped) return unverified('states', `states ${r.states} > ${HAZARD_RULE_MAX_STATES} from [${from.x},${from.y}]`);
             states = Math.max(states, r.states);
             for (const t of [...reachedFromAll]) if (!r.cells.has(t)) reachedFromAll.delete(t);
@@ -509,11 +500,7 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
                 //   passable) — at the same inventory, from the same start, on its OWN reach. The rules are charged with
                 //   an exit the real room LOSES that the baseline HOLDS and does NOT lose; an exit the room loses on its
                 //   own (a block pushed shut), or one the baseline never reaches, is not the rule's.
-                const late = overBudget();
-                if (late) return late;
-                const t0 = budget ? budget.now() : 0;
                 const base = hazardReachCells(projectedWorld, starts[gi], inventory, read.hazards, { graph: true });
-                if (budget) slowest = Math.max(slowest, budget.now() - t0);
                 if (base.capped) return unverified('states', `states ${base.states} > ${HAZARD_RULE_MAX_STATES} from [${starts[gi].x},${starts[gi].y}] without the hand rules`);
                 const baseHeld = exitTiles.filter((t) => base.cells.has(t));
                 const baseLost = strandedExits(base.graph, baseHeld);
@@ -582,7 +569,6 @@ export const HAND_RULE_REASON_TEXT = Object.freeze({
     axis: 'too many items to check (more than 10)',
     inventories: 'too many item combinations (more than 1,024)',
     states: 'the room has too many states to search',
-    time: 'the check took longer than 10 seconds',
     arrival: 'a landing tile is unknown',
 });
 

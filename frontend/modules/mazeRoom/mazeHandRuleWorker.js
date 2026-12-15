@@ -3,9 +3,9 @@
  * `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5).
  *
  * The module worker the maze lab verifies hand rules in. It runs the EXPORT'S OWN PATH — `deriveExportAtlasOf` on the
- * whole set record — so a badge says what the export would say: with the default options on a save (the export's own
- * 10 s budget, a trusted stamp trusted), and with `{handBudgetMs: Infinity, ignoreStamps: true}` for a Full check.
- * No second copy of the check exists here.
+ * whole set record — so a badge says what the export would say. Since lab-maze-export-worker the lab runs it only for
+ * a Full check (`{ignoreStamps: true}`); the badges on a save read the export worker's own result
+ * (`mazeExportDerivations.js`). No second copy of the check exists here.
  *
  *   page → worker  {record, options}
  *   worker → page  {handRules: [{room, id, verdict, reason?, source}], unused: [{room, id}],

@@ -23,7 +23,7 @@ import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
 import {
-    DERIVATION_BUDGET_MS, deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
+    deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
 } from './mazeAtlasDerivation.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
 import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
@@ -33,7 +33,7 @@ import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import * as REAL from './mazeHandRule.js';
 
 const {
-    HAND_RULE_CAP_CALL_MS, HAND_RULE_ENGINE_MD5, HAND_RULE_VERIFIER_VERSION, checkHandRuleRoom, handRuleDownloadNote,
+    HAND_RULE_ENGINE_MD5, HAND_RULE_UNVERIFIED_REASONS, HAND_RULE_VERIFIER_VERSION, checkHandRuleRoom, handRuleDownloadNote,
     handRuleStartsOf, handRuleStampKey, stampHandRules, trustedStampOf,
 } = REAL;
 
@@ -74,7 +74,7 @@ const refusalOf = (fn) => {
 };
 
 /** The check of one room through `mod`'s own projection and substitution, on the engine's real rules (a unit path). */
-function verdictVia(mod, payload, { arrivals = [], budget = null } = {}) {
+function verdictVia(mod, payload, { arrivals = [] } = {}) {
     const { payload: P, tokens } = mod.projectHandRules(payload);
     const rules = engineRulesOf(P, { room: 'r' });
     const world = deserializeMazeWorld(payload);
@@ -84,7 +84,7 @@ function verdictVia(mod, payload, { arrivals = [], budget = null } = {}) {
         ...[...rules.locations].map(([k, r]) => [k, mod.substituteTokens(r, tokens), `location [${k}]`]),
     ];
     const { starts, unknown } = mod.handRuleStartsOf(world, arrivals);
-    return mod.checkHandRuleRoom(payload, exported, { starts, unknownArrival: unknown, budget });
+    return mod.checkHandRuleRoom(payload, exported, { starts, unknownArrival: unknown });
 }
 
 /**
@@ -178,23 +178,38 @@ describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tr
         expect(exportOf('inv', p).derivation.handRules[0]).toMatchObject({ verdict: 'unverified', reason: 'inventories' });
     });
 
-    it('the time budget, checked BEFORE each call (cap-derived bound for the first) → unverified "time", note + provenance', () => {
+    it('⛔ NO CLOCK (lab-maze-export-worker): an export option other than `ignoreStamps` — a clock — refuses by name', () => {
         const p = fixture('trap_false_verified');
         const library = oneRoomLibrary('slow', p);
         const atlas = deriveAtlasOf({ library, overlay: emptyMazeOverlay() }).atlas;
-        // the export's clock reads 0 when it starts, then — by the time the hand check asks — elapsed + cap > budget
-        let calls = 0;
-        const now = () => (calls++ === 0 ? 0 : DERIVATION_BUDGET_MS - HAND_RULE_CAP_CALL_MS + 1);
-        const out = deriveExportAtlas(atlas, library.entries, emptyMazeOverlay(), { now });
-        expect(out.handRules).toEqual([{ room: 'slow', id: 'trap_rule', verdict: 'unverified', reason: 'time', source: 'export' }]);
-        expect(out.notes.map((n) => n.kind)).toContain('hand_rule_unverified');
+        for (const opts of [{ now: () => 0 }, { handBudgetMs: 10_000 }, { ignoreStamps: true, now: () => 0 }]) {
+            expect(refusalOf(() => deriveExportAtlas(atlas, library.entries, emptyMazeOverlay(), opts)))
+                .toMatch(/^deriveExportAtlas: unknown option\(s\) "(now|handBudgetMs)" — the export has no clock and takes only "ignoreStamps", "onProgress"$/);
+        }
+        expect(HAND_RULE_UNVERIFIED_REASONS).not.toContain('time');
     });
 
-    it('the budget is checked BEFORE the call: zero oracle calls when elapsed + cap > budget', () => {
-        let ticks = 0;
-        const r = verdictVia(REAL, fixture('trap_false_verified'), { budget: { startedAt: 0, budgetMs: HAND_RULE_CAP_CALL_MS - 1, now: () => { ticks++; return 0; } } });
-        expect(r).toMatchObject({ verdict: 'unverified', reason: 'time' });
-        expect(ticks).toBe(1);
+    /**
+     * ⛓ design-16 C2 (b): the check with NO budget — the only form left, and the form every stamp was written by — gives
+     * byte-equal results at base 6e7b2f3f62 and now, over every fixture (the heavy room's is the slow tier's). If this row
+     * ever moves, HAND_RULE_VERIFIER_VERSION's bump is owed (the comment beside it).
+     */
+    it('⛓ C2: checkHandRuleRoom with no budget is byte-equal to base 6e7b2f3f62 over every fixture', () => {
+        for (const name of Object.keys(HAND_RULE_FIXTURES)) {
+            expect(verdictVia(REAL, fixture(name)), name).toEqual(BASE_FIXTURE_CHECKS[name]);
+        }
+        expect(Object.keys(BASE_FIXTURE_CHECKS)).toEqual(Object.keys(HAND_RULE_FIXTURES));
+    });
+
+    /** ⛓ design-16 C2 (a): the export path never writes a stamp (only the Full check's page code does, `stampHandRules`). */
+    it('⛓ C2: the export never writes a stamp — its input is untouched and its provenance carries no `checked`', () => {
+        const p = fixture('trap_false_verified');
+        const library = oneRoomLibrary('nostamp', p);
+        const before = JSON.stringify(library);
+        const out = exportOf('nostamp', p);
+        expect(JSON.stringify(library)).toBe(before);
+        expect(JSON.stringify(out.rules)).not.toContain('"checked"');
+        expect(readFileSync(join(HERE, 'mazeAtlasDerivation.js'), 'utf8')).not.toMatch(/stampHandRules/);
     });
 
     it('a spawn cell play could not stand on → unverified "arrival"', () => {
@@ -347,6 +362,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeLabCapture.js', 'frontend/modules/mazeRoom/mazeLibraryEntry.js',
         'frontend/modules/procgenPipeline/regionLibraryValidator.js', 'frontend/modules/tests/testCases/labMazeHandRuleTests.js',
         'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
+        // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
+        'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
     ];
     it('the only files naming `hand_rules` are F7\'s own', () => {
         const found = [];
@@ -378,8 +395,104 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
     });
 });
 
-/** ⛓ Re-recorded with a bump of HAND_RULE_VERIFIER_VERSION whenever the check's sources change. */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '8dd84d0ea8556a74d8a3dd6990582ecf' });
+/**
+ * ⛓ Re-recorded with a bump of HAND_RULE_VERIFIER_VERSION whenever the check's sources change.
+ * ⛓ lab-maze-export-worker (⚖ design-16 C2, 2026-12-13): RE-RECORDED WITHOUT A BUMP — the clock left the check. The
+ * premise is held by two rows in this file: "C2: checkHandRuleRoom with no budget is byte-equal to base" (and its
+ * heavy-room twin in the slow tier) and "C2: the export never writes a stamp". Any future source change that moves
+ * those outputs owes the bump.
+ */
+const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '591fc8522660ab3e73a1113f458b1973' });
+
+/** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
+const BASE_FIXTURE_CHECKS = Object.freeze({
+    "trap_false_verified": {
+        "verdict": "verified",
+        "detail": "1 inventories × 1 start(s)",
+        "states": 2,
+        "inventories": 1
+    },
+    "trap_shield_looser": {
+        "verdict": "looser",
+        "reason": "reach",
+        "target": "exit \"exit_0\"",
+        "items": "{Progressive Shield}",
+        "detail": "exit \"exit_0\" holds under {Progressive Shield} and the room does not reach it",
+        "states": 2,
+        "inventories": 2
+    },
+    "trap_priced_unused": {
+        "verdict": "verified",
+        "detail": "1 inventories × 1 start(s)",
+        "states": 2,
+        "inventories": 1
+    },
+    "pull_suit_verified": {
+        "verdict": "verified",
+        "detail": "2 inventories × 1 start(s)",
+        "states": 7,
+        "inventories": 2
+    },
+    "pull_true_verified": {
+        "verdict": "verified",
+        "detail": "2 inventories × 1 start(s)",
+        "states": 7,
+        "inventories": 2
+    },
+    "counted_priced_verified": {
+        "verdict": "verified",
+        "detail": "3 inventories × 1 start(s)",
+        "states": 8,
+        "inventories": 3
+    },
+    "counted_priced_looser": {
+        "verdict": "looser",
+        "reason": "reach",
+        "target": "exit \"exit_0\"",
+        "items": "{Progressive Shield}",
+        "detail": "exit \"exit_0\" holds under {Progressive Shield} and the room does not reach it",
+        "states": 4,
+        "inventories": 3
+    },
+    "stranding_room_own_verified": {
+        "verdict": "verified",
+        "detail": "1 inventories × 1 start(s)",
+        "states": 10,
+        "inventories": 1
+    },
+    "block_room_own_verified": {
+        "verdict": "verified",
+        "detail": "3 inventories × 1 start(s)",
+        "states": 25,
+        "inventories": 3
+    },
+    "pull_pocket_looser": {
+        "verdict": "looser",
+        "reason": "stranding",
+        "target": "[3,3]",
+        "items": "{}",
+        "exit": "exit_0",
+        "detail": "after reaching [3,3] under {} the room's exit \"exit_0\" can no longer be reached",
+        "states": 14,
+        "inventories": 2
+    },
+    "block_a_pull_b_looser": {
+        "verdict": "looser",
+        "reason": "stranding",
+        "target": "[6,1]",
+        "items": "{}",
+        "exit": "exit_B",
+        "detail": "after reaching [6,1] under {} the room's exit \"exit_B\" can no longer be reached",
+        "states": 65,
+        "inventories": 2
+    },
+    "start_exit_gated_verified": {
+        "verdict": "verified",
+        "detail": "1 inventories × 1 start(s)",
+        "states": 3,
+        "inventories": 1
+    }
+});
 
 describe('⛓ S15: the download note (⚖ 3ee37669: looser first, then unverified; each singular/plural; none at 0)', () => {
     const h = (...vs) => vs.map((verdict) => ({ verdict }));
@@ -475,11 +588,9 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         p.hand_rules[0].rule = { rule: 'Not', child: { rule: 'True_' } };
         expect(mod.handRuleShapeErrors(p)).toEqual([]);
     });
-    it('a budget checked AFTER the call runs an oracle call first', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {', 'if (false) {']]);
-        let ticks = 0;
-        verdictVia(mod, fixture('trap_false_verified'), { budget: { startedAt: 0, budgetMs: HAND_RULE_CAP_CALL_MS - 1, now: () => { ticks++; return 0; } } });
-        expect(ticks).toBeGreaterThan(1);
+    it('a check whose verdict text moves turns the C2 base-equality row red', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['inventories × ${starts.length} start(s)', 'inventories over ${starts.length} start(s)']]);
+        expect(verdictVia(mod, fixture('trap_false_verified'))).not.toEqual(BASE_FIXTURE_CHECKS.trap_false_verified);
     });
     it('a stamp trusted without its key is trusted stale', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['isPlainObject(s) && s.key === key && ', 'isPlainObject(s) && ']]);
