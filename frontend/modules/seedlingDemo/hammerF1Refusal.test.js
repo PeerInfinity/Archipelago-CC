@@ -72,7 +72,7 @@ describe('REFUSAL_STAND_BOMBS (hammer-phase F1-REFUSAL)', () => {
         expect((JSRS.match(/armStrikeStandLobber\(\)/g) ?? [])).toHaveLength(1);
         const at = JSRS.indexOf('if (refusalStandBombsAsks(best, rows, lobberSeen)) {');
         expect(at).toBeGreaterThan(JSRS.indexOf('const sb = standBombsPass({ tape, pass: passes[0], budgetWork, work, clock });'));
-        expect(JSRS.slice(at, at + 200)).toContain('pass: passes[passes.length - 1]');
+        expect(JSRS.slice(at, at + 200)).toContain('pass: widestPass(passes)');
         // the watch is disarmed whenever it was armed, before the decision reads it
         expect(JSRS.indexOf('const lobberSeen = disarmStrikeStandLobber(lobberWatch);')).toBeLessThan(at);
         const fn = bodyIn(JSRS, 'export function refusalStandBombsPass(');
