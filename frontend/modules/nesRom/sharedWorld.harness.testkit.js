@@ -17,7 +17,7 @@ import {
 } from './packedStepper.js';
 import { mazeView, S8_FEATURES } from './blockWorld.testkit.js';
 import { checkWorldFeatures } from './features.js';
-import { EVENT, levelRules, payloadItemNames, sharedGadgetRules } from './sharedWorld.testkit.js';
+import { EVENT, levelRules, payloadItemCounts, sharedGadgetRules } from './sharedWorld.testkit.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import {
     createJsWalker, jsArrive, jsCross, jsGrant, jsHeld, jsInput, jsStay, worldOfRegion,
@@ -73,35 +73,67 @@ function packedFields(world, room, s) {
     return JSON.stringify({ x: s.x, y: s.y, facing: s.facing === NO_FACING ? null : FACING_NAMES[s.facing], blocks: v.blocks,
         kinds: world.blockLib ? sortedKeys(v.blockKinds) : null, latched: hasLatches(world) ? v.latched : [], broken: hasItemActions(world) ? v.broken : [] });
 }
-function* subsets(names) {
-    for (let m = 0; m < 1 << names.length; m++) yield names.filter((_, i) => (m >> i) & 1);
+/** Every inventory of `maxes` (`[[name, max]]`): each item held 0..max times, as `[[name, count]]` without the zeros. */
+function* inventories(maxes) {
+    const total = maxes.reduce((n, [, max]) => n * (max + 1), 1);
+    for (let m = 0; m < total; m++) {
+        const held = [];
+        let rest = m;
+        for (const [name, max] of maxes) {
+            const c = rest % (max + 1);
+            rest = Math.floor(rest / (max + 1));
+            if (c > 0) held.push([name, c]);
+        }
+        yield held;
+    }
 }
 
 /**
- * The exhaustive leg over every shared world of `packed` (and every plain room): from every entrance of the world,
- * every reachable state × input × inventory subset. A successful move's crossing (packed `cross`, the region id) must be
+ * The unpacked tables with one more entrance per member region of a shared world (its own `shared_world.entrances` cell,
+ * where the app may land the player), after the manifest's: a level made a world of its own has no exit landing on them,
+ * so the manifest lists the start only (S11: the probe cells of L19 and L68 were never reached from it).
+ */
+function withMemberEntrances(t, input, ids) {
+    const room = Array.from(t.entranceRoom), x = Array.from(t.entranceX), y = Array.from(t.entranceY);
+    const seen = new Set(room.map((r, i) => `${r},${x[i]},${y[i]}`));
+    for (const world of input.rooms.values()) {
+        for (const [region, at] of Object.entries(world.sharedWorld?.entrances ?? {})) {
+            const id = ids.regions.get(region), k = `${id},${at.x},${at.y}`;
+            if (!id || seen.has(k)) continue;
+            seen.add(k);
+            room.push(id); x.push(at.x); y.push(at.y);
+        }
+    }
+    return { ...t, entranceCount: room.length - 1, entranceRoom: room, entranceX: x, entranceY: y };
+}
+
+/**
+ * The exhaustive leg over every shared world of `packed` (and every plain room): from every entrance of the world (every
+ * member region's own included), every reachable state × input × inventory (each item its mechanisms name held 0 up to
+ * the largest count a rule asks). A successful move's crossing (packed `cross`, the region id) must be
  * `sharedWorldCrossing` of the region the state is in; the BFS follows it (the region changes, nothing else does).
  */
 export function sharedDifferential(packed, { cap = 400000 } = {}) {
     const { bytes, input, ids } = packed;
-    const t = unpackWorld(bytes);
+    const t = withMemberEntrances(unpackWorld(bytes), input, ids);
     const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
     const divergences = [];
     const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, latches: 0, pushes: 0, subsets: 0 };
     for (const [carrier, world] of input.rooms) {
         const inputs = worldInputs(world);
-        const mech = new Set([...payloadItemNames(packed.rules?.preset_sidecars?.['1']?.[carrier]?.playable_payload ?? {}), ...latchEventsOf(world)]);
-        const names = [...ids.items.keys()].filter((nm) => mech.has(nm)).sort();
+        const mech = payloadItemCounts(packed.rules?.preset_sidecars?.['1']?.[carrier]?.playable_payload ?? {});
+        for (const ev of latchEventsOf(world)) if (!mech.has(ev)) mech.set(ev, 1);
+        const maxes = [...mech].filter(([nm]) => ids.items.has(nm)).sort(([a], [b]) => (a < b ? -1 : 1));
         const entrances = [];
         for (let id = 1; id <= t.entranceCount; id++) {
             const region = regionName.get(t.entranceRoom[id]);
             if (worldOfRegion(input.rooms, input.carrier, region) === world) entrances.push(id);
         }
-        for (const held of subsets(names)) {
+        for (const held of inventories(maxes)) {
             n.subsets++;
             const counts = new Uint8Array(t.itemCount + 1);
-            for (const nm of held) counts[ids.items.get(nm)] = 1;
-            const inv = new Map(held.map((nm) => [nm, 1]));
+            for (const [nm, c] of held) counts[ids.items.get(nm)] = c;
+            const inv = new Map(held);
             const key = (s) => `${s.room},${s.x},${s.y},${s.facing},${s.blocks.join('.')},${s.latched.join('.')},${s.broken.join('.')}`;
             const seen = new Set();
             const queue = [];
@@ -118,7 +150,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                 const jsS = mazeState(world, room, s);
                 for (const [jsIn, pkIn] of inputs) {
                     n.transitions++;
-                    const where = `${region} ${packedFields(world, room, s)} ${jsIn} held[${held}]`;
+                    const where = `${region} ${packedFields(world, room, s)} ${jsIn} held[${held.map(([nm, c]) => `${nm} x${c}`)}]`;
                     const js = step(world, jsS, jsIn, inv);
                     const pk = stepPacked(t, s, pkIn, counts);
                     if ((js === null) !== (pk === null)) { divergences.push(`${where}: step ${js ? 'takes' : 'refuses'}, packed ${pk ? 'takes' : 'refuses'}`); continue; }
