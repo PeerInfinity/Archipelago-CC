@@ -139,6 +139,27 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
         # Game not in config - return empty list (no passing modes known)
         return []
 
+    def _tracking_without_regen(self) -> None:
+        """[fork] Pickle or worldgen tracking loaded: lift a TrackerException disable.
+
+        A world raises TrackerException during UT's internal generation when its
+        options are ones UT's REGENERATION cannot reproduce. The base catches it at
+        launch (run_generator) and at connect (regen_slots) and sets
+        tracker_disabled. Pickle and worldgen modes do not regenerate: they track
+        the seed's own multiworld (pickle) or its exported rules (worldgen), so the
+        exception does not apply to them and they keep tracking. The original and
+        original_seeded modes still honour it, as upstream does.
+        (⚖ the maintainer 2026-12-15, "Mode-aware".)
+
+        A world author's disable_ut is not a TrackerException: it is checked
+        before any mode is tried and disables every mode.
+        """
+        if self.tracker_disabled:
+            self.logger.info("TrackerException disabled UT's regeneration; "
+                             "tracking continues from the seed's own data (pickle/worldgen)")
+            self._log_debug("tracker_exception_lifted", {"gen_error": self.gen_error})
+        self.tracker_disabled = False
+
     def _try_pickle_tracking(self) -> bool:
         """Attempt to initialize pickle-based tracking.
 
@@ -159,6 +180,7 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
             if tracking_result:
                 self.logger.info("Using pickle-based tracking")
                 self._log_debug("using_pickle_tracking", {"success": True})
+                self._tracking_without_regen()
                 return True
             else:
                 self.logger.warning("Failed to initialize tracking from pickle")
@@ -257,6 +279,7 @@ class TrackerCore(PickleMixin, WorldgenMixin, TrackerTestingMixin, TrackerCoreBa
             if tracking_result:
                 self.logger.info("Using worldgen-based tracking")
                 self._log_debug("using_worldgen_tracking", {"success": True})
+                self._tracking_without_regen()
                 return True
             else:
                 self.logger.warning("Failed to initialize tracking from worldgen")
