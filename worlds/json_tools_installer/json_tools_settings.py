@@ -14,6 +14,11 @@ class JSONToolsSettings(Group):
     skip_required_files: bool = False  # Also extracted early in Settings.__init__ for Group.__getattribute__
     save_rules_json: bool = False
     rules_json_format: str = "rule_builder"  # Options: "rule_builder", "ast", "both"
+    # EDITOR v3 E1c — spaces per level in a written rules.json. 0 MINIFIES
+    # (one line, no spaces; the Python writer maps 0 to json's `separators`,
+    # because json.dumps(indent=0) still emits a newline per token). The
+    # DEFAULT DOES NOT MOVE: every committed preset is byte-pinned at 2.
+    rules_json_indent: int = 2
     save_tracker_pickle: bool = False  # Export multiworld as pickle for tracker (alternative to rules_json)
     skip_preset_copy_if_rules_identical: bool = False
     save_sphere_log: bool = False
@@ -23,6 +28,9 @@ class JSONToolsSettings(Group):
     log_integer_sphere_details: bool = False
     auto_collect_events: bool = False  # Auto-collect event items when locations become accessible
     filter_event_items: bool = False  # Filter out event locations/items from sphere log output (matches UT behavior)
+    # Also write AP_<seed>_P<n>_sphere_log.jsonl per player (multiworlds only): that player's entries, plus only the
+    # entries of other worlds whose locations give it items. The combined file is unchanged. Default off.
+    sphere_log_per_player: bool = False
     update_frontend_presets: bool = False
     clear_game_presets: bool = False  # Delete all existing presets for the current game before generating new ones
     clear_all_presets: bool = False  # Delete all existing presets for ALL games before generating new ones

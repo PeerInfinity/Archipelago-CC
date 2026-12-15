@@ -1,5 +1,6 @@
 import { PlayerIdUtils } from '../../shared/playerIdUtils.js';
 import { profiler } from '../../shared/profiler.js';
+import { autoCollectsEvent } from './eventKinds.js';
 
 /**
  * StateManager Reachability Engine Module
@@ -265,6 +266,9 @@ export function computeReachableRegions(sm) {
       let newEventCollected = false;
       if (sm.autoCollectEventsEnabled) {
         for (const loc of sm.eventLocations.values()) {
+          // RULES obstacle-events: a `game_state` event (or an unknown kind) is the GAME's to set,
+          // never collected on reach — fail-closed (eventKinds.js).
+          if (!autoCollectsEvent(loc)) continue;
           if (sm.knownReachableRegions.has(loc.region)) {
             const canAccessLoc = isLocationAccessible(sm, loc);
             // Check if location hasn't been checked yet
@@ -298,6 +302,11 @@ export function computeReachableRegions(sm) {
         // These are items that are automatically collected when their region is accessible
         if (sm.localItemLocations) {
           for (const loc of sm.localItemLocations.values()) {
+            // The same event_kind policy as the events above (eventKinds.js). An ID-less location whose item is a
+            // real item, not an event, lands here: ALTTP's Ganon holds the Triforce (item id 106). When the client
+            // marks it the slot's goal (`event_kind: 'goal'`, client/core/upstreamGoal.js), reaching it must not
+            // check it; the player's check does, and that check reports the goal (sdc-alttp-vanilla-goal).
+            if (!autoCollectsEvent(loc)) continue;
             if (sm.knownReachableRegions.has(loc.region)) {
               const canAccessLoc = isLocationAccessible(sm, loc);
               if (canAccessLoc && !sm.checkedLocations.has(loc.name)) {
@@ -609,17 +618,10 @@ export function isLocationAccessible(sm, location) {
       return false;
     }
     if (!location.access_rule) {
-      // Event locations with no access rule are only accessible if you don't already have the event item
-      // This matches Python's behavior where event items can only be collected once
-      if (location.item && location.item.event && location.item.name) {
-        // Check if we already have this event item
-        const itemCount = sm.inventory && sm.inventory[location.item.name];
-        if (itemCount && itemCount > 0) {
-          // Already have this event, location is not accessible (can't collect again)
-          return false;
-        }
-      }
-      // No access rule means accessible (for non-event locations or events we don't have yet)
+      // No access rule means accessible. (A branch here used to refuse an
+      // event location whose `location.item.event` was set and already held;
+      // no preset writes `event` on a location's item — the flag lives on
+      // `items[p][name].event` — so it never ran, and was removed.)
       return true;
     }
 

@@ -47,6 +47,8 @@
  *     ├─> receivedItemsForProcessing (array)
  *     ├─> inventory (object) - JSON export format
  *     ├─> checkedLocations (array) - JSON export format
+ *     ├─> startingItemsFromServer (bool) - re-add only ID-less starting items on a reset
+ *     ├─> rederiveIdlessLocations (bool) - a reset that keeps checkedLocations re-derives events
  *
  *   Processing:
  *     ├─> Reset or preserve inventory based on resetInventory flag
@@ -73,8 +75,55 @@
 import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLogicRegistry.js';
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
+import { autoCollectsEvent } from './eventKinds.js';
 
 // Module-level helper for logging
+/**
+ * ⛓ rules F4: the LOADED slot's game is `world["<p>"].game` (schema-required).
+ * The top-level `game_name` is the DOCUMENT's label — `"Multiworld"` for a
+ * combined document — so logic, inventory and the snapshot's identity never
+ * resolve from it.
+ */
+export function slotGameName(sm) {
+  return sm.rules?.world?.[sm.playerId]?.game;
+}
+
+/**
+ * The loaded slot's item name groups as `{groupName: [itemName, ...]}`, the
+ * shape Python's `world.item_name_groups` has. `item_groups[p]` (sm.groupData)
+ * is only the list of group NAMES — spreading it gave `{0: name, 1: name}` —
+ * so membership is read from each item's `groups`.
+ */
+export function itemNameGroupsOf(sm) {
+  const groups = {};
+  for (const [itemName, info] of Object.entries(sm.itemData || {})) {
+    if (!Array.isArray(info?.groups)) continue;
+    for (const g of info.groups) (groups[g] ||= []).push(itemName);
+  }
+  return groups;
+}
+
+/**
+ * The staticData the self-snapshot's `hasItem`/`countItem` hand a game's
+ * `has`/`count` helper. It carries `world` (keyed by player id), so a helper
+ * that reads the loaded player's options (SoE's P_ALLOW_OOB /
+ * P_ALLOW_SEQUENCE_BREAKS read `world[p].options`) sees them; without it those
+ * read false (sdc-player1-tidy-3).
+ */
+function helperStaticData(sm) {
+  // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
+  return {
+    progressionMapping: sm.progressionMapping,
+    // Also include snake_case with player key for generic helpers
+    progression_mapping: { [sm.playerId]: sm.progressionMapping },
+    items: sm.itemData,
+    game_info: sm.gameInfo,
+    settings: sm.settings,
+    world: sm.rules?.world,
+    playerId: sm.playerId
+  };
+}
+
 function log(level, message, ...data) {
   console[level === 'info' ? 'log' : level]?.(message, ...data);
 }
@@ -185,7 +234,7 @@ export function getSnapshot(sm) {
       slot: sm.playerId, // Deprecated: use 'id' instead
       team: sm.team, // Assuming sm.team exists on StateManager
     },
-    game: sm.rules?.game_name || sm.settings?.game || 'Unknown', // Single game identifier
+    game: slotGameName(sm) || sm.settings?.game || 'Unknown', // The loaded slot's game (F4)
     // All games now use gameStateModule data
     difficultyRequirements: sm.gameStateModule?.difficultyRequirements,
     shops: sm.gameStateModule?.shops,
@@ -280,16 +329,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
             player: { id: sm.playerId, slot: sm.playerId },
             prog_items: sm.prog_items  // Include prog_items for state counter games
           };
-          // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
-          const staticData = {
-            progressionMapping: sm.progressionMapping,
-            // Also include snake_case with player key for generic helpers
-            progression_mapping: { [sm.playerId]: sm.progressionMapping },
-            items: sm.itemData,
-            game_info: sm.gameInfo,
-            settings: sm.settings,
-            playerId: sm.playerId
-          };
+          const staticData = helperStaticData(sm);
           return sm.helperFunctions.has(snapshot, staticData, itemName);
         } catch (e) {
           // Fallback to direct inventory check if helper fails
@@ -311,16 +351,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
             player: { id: sm.playerId, slot: sm.playerId },
             prog_items: sm.prog_items  // Include prog_items for state counter games
           };
-          // Include all game-specific data needed by helpers (e.g., Pokemon local_poke_data)
-          const staticData = {
-            progressionMapping: sm.progressionMapping,
-            // Also include snake_case with player key for generic helpers
-            progression_mapping: { [sm.playerId]: sm.progressionMapping },
-            items: sm.itemData,
-            game_info: sm.gameInfo,
-            settings: sm.settings,
-            playerId: sm.playerId
-          };
+          const staticData = helperStaticData(sm);
 
           return sm.helperFunctions.count(snapshot, staticData, itemName);
         } catch (e) {
@@ -373,24 +404,13 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
         }
       }
 
-      // Legacy fallback: check world_attributes for computed runtime values
-      // In new structure, these are merged into 'world' directly, but check here for backwards compatibility
-      if (rawValue === undefined && sm.rules?.world_attributes) {
-        let worldAttrsToUse = sm.rules.world_attributes;
-        // Check if world_attributes is keyed by player ID
-        if (worldAttrsToUse[playerIdKey] && typeof worldAttrsToUse[playerIdKey] === 'object') {
-          worldAttrsToUse = worldAttrsToUse[playerIdKey];
-        }
-        rawValue = worldAttrsToUse?.[settingName];
-      }
-
       // Special case: item_name_groups needs to be constructed dynamically
       // This is needed for world_attribute rules that reference item_name_groups
       // (used by helpers like has_relic_combo in AHIT)
       if (rawValue === undefined && settingName === 'item_name_groups') {
         const gameInfo = sm.gameInfo?.[playerIdKey] || sm.gameInfo || {};
         rawValue = {
-          ...(sm.groupData || {}),
+          ...itemNameGroupsOf(sm),
           ...(gameInfo.relic_groups || {})
         };
       }
@@ -485,7 +505,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
         // - sm.itemGroups for standard item groups
         // - gameInfo.relic_groups for AHIT relic combos
         const itemNameGroups = {
-          ...(sm.itemGroups?.[playerIdKey] || sm.itemGroups || {}),
+          ...itemNameGroupsOf(sm),
           ...(gameInfo.relic_groups || {})
         };
 
@@ -506,16 +526,6 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
           }
         }
 
-        // Legacy fallback: check world_attributes for older exports
-        if (sm.rules?.world_attributes) {
-          let worldAttrs = sm.rules.world_attributes;
-          // Check if world_attributes is keyed by player ID
-          if (worldAttrs[playerIdKey] && typeof worldAttrs[playerIdKey] === 'object') {
-            worldAttrs = worldAttrs[playerIdKey];
-          }
-          Object.assign(worldObj, worldAttrs);
-        }
-
         // Merge in game-specific properties from game_info
         // For AHIT: hat_yarn_costs, hat_craft_order come from hat_info
         if (gameInfo.hat_info) {
@@ -534,12 +544,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       // Logic object (game-specific helper functions)
       if (name === 'logic') {
         // Get game-specific helpers from the game logic module
-        // For multiworld, use the player-specific game from world data instead of the top-level game_name
-        const worldData = sm.world || sm.settings;
-        let gameName = sm.rules?.game_name;
-        if (gameName === 'Multiworld' && worldData?.game) {
-          gameName = worldData.game;
-        }
+        const gameName = slotGameName(sm);
         if (gameName) {
           const gameLogic = getGameLogic(gameName);
           if (gameLogic && gameLogic.helperFunctions) {
@@ -674,7 +679,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       // Helpers that require additional arguments (like graffiti_spots with movestyle, limit, etc.)
       // must be called via executeHelper with their args properly evaluated
       // Also skip helpers that have optional parameters (function.length doesn't count defaults)
-      const gameName = sm.rules?.game_name;
+      const gameName = slotGameName(sm);
       if (gameName) {
         const gameLogic = getGameLogic(gameName);
         const computedHelpers = gameLogic?.helperFunctions;
@@ -749,7 +754,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       const currentLoc = anInterface.currentLocation || anInterface.location;
       if (currentLoc && currentLoc.name) {
         const locationName = currentLoc.name;
-        const gameName = sm.rules?.game_name;
+        const gameName = slotGameName(sm);
 
         if (gameName) {
           const gameLogic = getGameLogic(gameName);
@@ -972,10 +977,24 @@ export function getStaticGameData(sm) {
   // Phase 3.2: Return Maps directly instead of converting to arrays
   // Helper functions (like location_item_name) are already designed to handle Maps
   return {
+    // The DOCUMENT's labels, echoed as written (a combined document says
+    // "Multiworld"); the slot's game is `world[playerId].game` (rules F4).
     game_name: sm.rules?.game_name,
     game_directory: sm.rules?.game_directory,
-    flash_panel: sm.rules?.flash_panel,
+    // The seed the rules were exported from; null for a SEEDLESS document
+    // (no `seed_name`). The client compares it with RoomInfo.seed_name.
+    seed_name: sm.rules?.seed_name ?? null,
+    // ⛓ rules F2: `flash_panel` is per player (`{"<p>": block}`); the panel
+    // gets the LOADED slot's block, never another slot's.
+    flash_panel: sm.rules?.flash_panel?.[sm.playerId],
+    // ENTRANCE RANDOMIZATION E2: the LOADED slot's block (null: not shuffled);
+    // each exit's own `er` rides on `exits`.
+    entrance_randomization: sm.entranceRandomization ?? null,
     playerId: sm.playerId, // String player ID
+    // Every player named by the rules file, not just the loaded one — UI that
+    // labels a player (cost debugger status, spoiler checklist) already reads
+    // this and was silently getting undefined.
+    player_names: sm.rules?.player_names,
     locations: sm.locations || new Map(),  // Return Map directly
     regions: sm.regions || new Map(),      // Return Map directly
     exits: sm.exits,
@@ -996,11 +1015,6 @@ export function getStaticGameData(sm) {
     // World data - player options and runtime attributes keyed by player ID
     world: sm.rules?.world,  // Full world object (game, options, runtime attributes) keyed by player ID
     exporter: sm.rules?.exporter,  // Exporter-specific settings (keyed by player ID for multiworld)
-    // Top-level explicit setting; honored by getEffectiveBidirectionalSetting
-    // when no exporter section is present (procgen outputs put this at
-    // the top of rules.json instead of nesting inside an exporter block).
-    assume_bidirectional_exits: sm.rules?.assume_bidirectional_exits,
-    world_attributes: sm.rules?.world_attributes,  // Legacy: now merged into world
     helpers: sm.rules?.helpers,  // Helper function definitions (keyed by player ID for multiworld)
     // Starting items (precollected items)
     starting_items: sm.rules?.starting_items,
@@ -1044,7 +1058,7 @@ export function applyRuntimeState(sm, payload) {
   if (isFullReset && sm.settings) {
     // Fallback: Re-create state if reset is not available but settings are
     const gameSettings = sm.settings;
-    const determinedGameName = gameSettings.game || sm.rules?.game_name;
+    const determinedGameName = gameSettings.game || slotGameName(sm);
 
     // Use centralized game logic selection for runtime state reset
     const logic = getGameLogic(determinedGameName);
@@ -1071,7 +1085,7 @@ export function applyRuntimeState(sm, payload) {
   if (isFullReset) {
     const gameNameForInventory = sm.settings
       ? sm.settings.game
-      : sm.rules?.game_name || 'UnknownGame';
+      : slotGameName(sm) || 'UnknownGame';
     sm.inventory = sm._createInventoryInstance(gameNameForInventory);
     sm._logDebug(
       `[StateManager applyRuntimeState] Inventory re-initialized via _createInventoryInstance for ${gameNameForInventory}.`
@@ -1079,9 +1093,17 @@ export function applyRuntimeState(sm, payload) {
     // In canonical format, itemData and groupData are accessed from StateManager instance directly
     // No need to assign them to inventory object
 
-    // Re-add starting items (precollected items like keycards in SMZ3 when Keysanity is off)
-    // These should always be present after a reset, just like at initial load
-    const startingItems = sm.rules?.starting_items?.[sm.playerId] || [];
+    // Re-add starting items (the rules.json precollected items)
+    // These should always be present after a reset, just like at initial load.
+    // ⚖ The plain rule (server-data arc, 2026-10-30): when the inventory comes from a server,
+    // an ID-bearing starting item arrives in ReceivedItems (location -2), so only the ID-less
+    // ones (events, which the server never sends) come from the LOADED rules' starting_items
+    // (a preset, a procgen rules.json, or rules built from server data). Offline callers
+    // don't pass the flag and keep every starting item.
+    let startingItems = sm.rules?.starting_items?.[sm.playerId] || [];
+    if (payload.startingItemsFromServer) {
+      startingItems = startingItems.filter((itemName) => sm.itemData?.[itemName]?.id == null);
+    }
     if (startingItems.length > 0) {
       sm._logDebug(
         `[StateManager applyRuntimeState] Re-adding ${startingItems.length} starting items for player ${sm.playerId}`
@@ -1101,6 +1123,27 @@ export function applyRuntimeState(sm, payload) {
     sm._logDebug(
       '[StateManager applyRuntimeState] Preserving existing inventory (incremental update).'
     );
+  }
+
+  // 2b. A full reset that keeps checkedLocations (ReceivedItems index 0, /sync) has just dropped
+  // every item an ID-less location gave. Un-check the ones the reachability pass collects, so it
+  // collects them again; re-add the ones it never collects (a `game_state` event: the game set it).
+  if (isFullReset && payload.rederiveIdlessLocations && sm.checkedLocations) {
+    for (const locMap of [sm.eventLocations, sm.localItemLocations]) {
+      for (const loc of locMap?.values() || []) {
+        if (!sm.checkedLocations.has(loc.name)) continue;
+        // One predicate for both maps (sdc-alttp-vanilla-goal): a local item location marked `event_kind: 'goal'`
+        // is never collected on reach, so un-checking it here would lose a goal the player already checked.
+        if (autoCollectsEvent(loc)) {
+          sm.checkedLocations.delete(loc.name);
+        } else if (loc.item?.name) {
+          sm._addItemToInventory(loc.item.name, 1);
+          if (sm.gameStateModule && typeof sm.logicModule?.processEventItem === 'function') {
+            sm.gameStateModule = sm.logicModule.processEventItem(sm.gameStateModule, loc.item.name) || sm.gameStateModule;
+          }
+        }
+      }
+    }
   }
 
   // 3. Clear pathfinding cache and related structures
@@ -1301,7 +1344,7 @@ export function clearState(sm, options = { recomputeAndSendUpdate: true }) {
   } else if (!sm.inventory) {
     // If inventory doesn't exist, create it
     sm.inventory = sm._createInventoryInstance(
-      sm.settings ? sm.settings.game : sm.rules?.game_name || 'UnknownGame'
+      sm.settings ? sm.settings.game : slotGameName(sm) || 'UnknownGame'
     );
   }
 
@@ -1311,7 +1354,7 @@ export function clearState(sm, options = { recomputeAndSendUpdate: true }) {
 
     // Use centralized game logic selection
     const logic = initializeGameLogic({
-      gameName: sm.rules?.game_name,
+      gameName: slotGameName(sm),
       settings: gameSettings,
       worldClass: null // Not available in this context
     });
@@ -1368,20 +1411,8 @@ export function clearEventItems(sm, options = { recomputeAndSendUpdate: true }) 
     return;
   }
 
-  // Items that should never be cleared (managed by game-specific hooks)
-  const preservedItems = new Set([
-    'Received Progression Item',    // Stardew Valley - cumulative progression count
-    'Received Progression Percent',  // Stardew Valley - computed from progression count
-  ]);
-
   // Remove all event items from inventory and uncheck their locations
   for (const itemName in sm.itemData) {
-    // Skip preserved items that are managed by game-specific hooks
-    if (preservedItems.has(itemName)) {
-      sm._logDebug(`[StateManager] Preserving hook-managed event item: ${itemName}`);
-      continue;
-    }
-
     if (sm.itemData[itemName]?.event || sm.itemData[itemName]?.id === 0 || sm.itemData[itemName]?.id === null) {
       if (sm.inventory[itemName] > 0) {
         sm._logDebug(`[StateManager] Clearing event item: ${itemName}`);

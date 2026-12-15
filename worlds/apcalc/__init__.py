@@ -13,9 +13,11 @@ from BaseClasses import ItemClassification, Region, Tutorial
 from worlds.AutoWorld import WebWorld, World
 from rule_builder import RuleWorldMixin, Has, And, Or
 
+from . import _spoiler_hook_client
+
 from .Items import APCalcItem, item_table, item_name_to_id
 from .Locations import (
-    APCalcLocation, location_name_to_id, MAX_LOCATIONS,
+    APCalcLocation, location_name_to_id, MAX_LOCATIONS, VICTORY_LOCATION,
     generic_location_name, generic_region_name,
     meaningful_location_name, meaningful_region_name,
 )
@@ -190,20 +192,15 @@ class APCalcWorld(RuleWorldMixin, World):
                 f"{src_region.name} to {tgt_region.name}",
             )
 
-        # Victory event in Menu region
+        # Victory in the start region: an ID-bearing location holding the ID-bearing goal
+        # item, locked on every seed. The game checks it when every node is visited.
         victory_loc = APCalcLocation(
             self.player,
-            "Victory",
-            None,
+            VICTORY_LOCATION,
+            self.location_name_to_id[VICTORY_LOCATION],
             menu_region,
         )
-        victory_item = APCalcItem(
-            "Victory",
-            ItemClassification.progression,
-            None,
-            self.player,
-        )
-        victory_loc.place_locked_item(victory_item)
+        victory_loc.place_locked_item(self.create_item("Victory"))
         menu_region.locations.append(victory_loc)
 
         # Register all regions
@@ -299,16 +296,29 @@ class APCalcWorld(RuleWorldMixin, World):
                     item_name = f"Button: {node.item}"
                 location.place_locked_item(self.create_item(item_name))
 
+    @classmethod
+    def stage_fill_hook(cls, multiworld, progitempool, usefulitempool, filleritempool, fill_locations):
+        """Re-order the progression pool only when the main fill would strand an APCalc
+        button (about 1 seed in 300 at the default options); see fill_rescue.py."""
+        from .fill_rescue import rescue_progression_fill
+        rescue_progression_fill(multiworld, progitempool, fill_locations, cls.game)
+
     def create_item(self, name: str) -> APCalcItem:
         """Create a single item by name."""
         data = item_table.get(name)
         if data:
             return APCalcItem(name, data.classification, data.id, self.player)
-        # Event items (Checked N, Victory) have no ID
+        # Event items (Checked N) have no ID
         return APCalcItem(name, ItemClassification.progression, None, self.player)
 
+    @classmethod
+    def stage_pre_output(cls, multiworld) -> None:
+        """Spoiler data for slot_data, from the optional Spoiler Export Hook apworld (one walk per seed)."""
+        _spoiler_hook_client.prepare(cls, multiworld)
+
     def fill_slot_data(self) -> Dict[str, Any]:
-        """Data sent to the client for gameplay."""
+        """Data sent to the client for gameplay, and for the client to rebuild
+        the rules.json from (frontend/modules/apcalc/apcalcRulesBuilder.js)."""
         # Build nodes dict keyed by generic region name
         nodes = {}
         for node in self.generated_nodes:
@@ -337,6 +347,12 @@ class APCalcWorld(RuleWorldMixin, World):
                 "operation": edge.operation,
                 "operand": edge.operand,
                 "operand_digits": edge.operand_digits,
+                "sphere": edge.sphere,
+                # Each cost is a FULL path from Start: the generator adds the
+                # edge's buttons to ONE of the source node's paths, picked by
+                # its RNG, so the client cannot derive it from the operand.
+                # set_rules builds the entrance rules from these.
+                "path_costs": [dict(pc) for pc in edge.path_costs],
             })
 
         return {
@@ -345,7 +361,17 @@ class APCalcWorld(RuleWorldMixin, World):
             "starting_buttons": self.starting_buttons,
             "operations": ["+", "-", "*", "/"],
             "num_spheres": self.options.num_spheres.value,
+            "ops_per_sphere": self.options.ops_per_sphere.value,
+            "nums_per_sphere": self.options.nums_per_sphere.value,
+            "trash_per_sphere": self.options.trash_per_sphere.value,
+            "max_branches": self.options.max_branches.value,
+            "randomize_items": bool(self.options.randomize_items.value),
             "goal": "all_locations",
+            # The client reports the goal (StatusUpdate 30) once the server has delivered
+            # Victory (frontend/modules/client/core/goalCheck.js). A hand-written world
+            # opts in by declaring it; world_generator worlds are admitted by their marker.
+            "reports_goal_by_server_item": True,
+            **_spoiler_hook_client.slot_data(self),
         }
 
     # --- Helpers ---

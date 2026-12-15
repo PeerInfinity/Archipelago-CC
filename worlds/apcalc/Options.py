@@ -6,6 +6,19 @@ These map directly to APCalcConfig fields in the generator.
 
 from dataclasses import dataclass
 from Options import Range, Toggle, PerGameCommonOptions, OptionGroup
+from . import _spoiler_hook_client
+
+
+class SpoilerDataInSlotData(_spoiler_hook_client.SpoilerDataInSlotData):
+    # The client's option, re-homed. AP's restricted unpickler (WebHost generation; test_pickle_dumps_default) only
+    # loads Option classes from a module whose name ends in "options", and the client's module doesn't. Everything
+    # else, the description included, is the client's (test/test_spoiler_hook_callers.py pins that).
+    __doc__ = _spoiler_hook_client.SpoilerDataInSlotData.__doc__
+
+
+class SpoilerDataIncludeRegions(_spoiler_hook_client.SpoilerDataIncludeRegions):
+    # Re-homed for the same reason as SpoilerDataInSlotData above.
+    __doc__ = _spoiler_hook_client.SpoilerDataIncludeRegions.__doc__
 
 
 class NumSpheres(Range):
@@ -82,6 +95,8 @@ class APCalcOptions(PerGameCommonOptions):
     trash_per_sphere: TrashPerSphere
     max_branches: MaxBranches
     randomize_items: RandomizeItems
+    spoiler_data_in_slot_data: SpoilerDataInSlotData
+    spoiler_data_include_regions: SpoilerDataIncludeRegions
 
 
 apcalc_option_groups = [

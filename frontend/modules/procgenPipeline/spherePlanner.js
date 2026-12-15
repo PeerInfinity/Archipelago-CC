@@ -1,6 +1,6 @@
 /**
- * Sphere planner — build-order step 1 of the sphere-driven growth
- * driver (NewDocs/plans/procedural-generation/sphere-driven-growth.md).
+ * Sphere planner — step 1 of the sphere-driven growth driver
+ * (docs/json/developer/procgen/sphere-growth.md).
  *
  * A pure function: item pool + parameters → a sphere plan, the
  * item→sphere assignment that drives wave growth AND doubles as the
@@ -331,7 +331,8 @@ export function compareSpheresToPlan(computed, plan) {
     const n = Math.min(computed.length, plan.spheres.length);
     for (let i = 0; i < n; i++) {
         const got = [...computed[i].items].sort();
-        const want = [...plan.spheres[i].items].sort();
+        // ⛓ ITEM INTRODUCTION — a planner-requested substrate item is a planned item of its sphere.
+        const want = [...plan.spheres[i].items, ...(plan.spheres[i].introduced ?? [])].sort();
         if (got.length !== want.length || got.some((x, j) => x !== want[j])) {
             errors.push(`sphere ${i + 1}: computed [${got.join(', ')}] != `
                 + `planned [${want.join(', ')}]`);

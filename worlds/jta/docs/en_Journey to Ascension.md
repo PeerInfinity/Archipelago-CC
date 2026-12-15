@@ -1,7 +1,5 @@
 # Journey to Ascension
 
-**[Live demo](https://peerinfinity.github.io/Archipelago-CC/?mode=jta)**
-
 ## What is Journey to Ascension?
 
 [Journey to Ascension](https://github.com/meneth/journey-to-ascension/) is an incremental/idle game where you progress through 27 zones by completing tasks, leveling skills, and collecting perks. Each zone has tasks that consume energy; when your energy runs out, you reset and start the zone over — but your skills and perks carry forward, letting you push further each time.
@@ -16,7 +14,7 @@ A **post-generation cost adjustment** algorithm ensures every randomized seed is
 
 ## What is the goal?
 
-Reach the configured goal zone (default: zone 15). Once you reach it, your game is complete and any remaining items in your world become accessible to other players.
+Reach the configured goal zone (default: zone 15), then check its **Reach Goal Zone** location. The server then marks your game complete, and any remaining items in your world become accessible to other players.
 
 The scope of randomization scales with the goal: only perks on tasks in zones before the goal zone are shuffled. A goal of 15 randomizes roughly 25-30 perks; a goal of 27 (the full game) randomizes around 40.
 

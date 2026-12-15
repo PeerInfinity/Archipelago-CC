@@ -1,0 +1,591 @@
+{
+ "loopDriver": {
+  "routesSha256": "93cec99e5b76619939e8c84617a23193edbbf8841e66fe2f1ddba1853585ad0b",
+  "tasksSha256": "fcdd2006bf9e4475773565a22cb30335f936b73950c0520e4348308a6ee9d135",
+  "taskLines": [
+   "1 Blue Labyrinth 0: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Blue Labyrinth 1: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Adjacent to Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Southwest of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 White Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Black Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Yellow Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Northeast of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Southeast of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Slay Yorgle: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Inside Yellow Castle: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Chalice Home: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 RedMaze0: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 RedMaze1: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Red Maze Vault Entrance: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Red Maze Vault: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Slay Grundle: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Dungeon0: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Dungeon1: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Black Castle Foyer: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Slay Rhindle: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Dungeon Vault: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Credits Left Side: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "1 Credits Right Side: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Blue Labyrinth 0: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Blue Labyrinth 1: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Adjacent to Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Southwest of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 White Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Black Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Yellow Castle Gate: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Northeast of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Southeast of Catacombs: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Slay Yorgle: explore Overworld [] explore/1/1 explore/1/1 explore/1/1",
+   "2 Inside Yellow Castle: explore YellowCastle [YellowCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Chalice Home: explore YellowCastle [YellowCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 RedMaze0: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 RedMaze1: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Red Maze Vault Entrance: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Red Maze Vault: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Slay Grundle: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Dungeon0: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Dungeon1: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Black Castle Foyer: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Slay Rhindle: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Dungeon Vault: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "2 Credits Left Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "2 Credits Right Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "3 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "3 Inside Yellow Castle: explore YellowCastle [YellowCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Chalice Home: explore YellowCastle [YellowCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 RedMaze0: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 RedMaze1: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Red Maze Vault Entrance: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Red Maze Vault: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Slay Grundle: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Dungeon0: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Dungeon1: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Black Castle Foyer: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Slay Rhindle: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Dungeon Vault: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "3 Credits Left Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "3 Credits Right Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "4 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "4 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "4 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "4 RedMaze0: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 RedMaze1: explore WhiteCastle [WhiteCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Red Maze Vault Entrance: explore WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] explore/5/3 explore/5/3 explore/5/3",
+   "4 Red Maze Vault: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "4 Slay Grundle: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "4 Dungeon0: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Dungeon1: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Black Castle Foyer: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Slay Rhindle: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Dungeon Vault: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "4 Credits Left Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "4 Credits Right Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "5 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "5 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "5 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "5 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "5 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "5 Red Maze Vault Entrance: explore WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] explore/5/3 explore/5/3 explore/5/3",
+   "5 Red Maze Vault: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "5 Slay Grundle: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "5 Dungeon0: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "5 Dungeon1: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "5 Black Castle Foyer: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "5 Slay Rhindle: explore BlackCastle [BlackCastlePort] explore/3/2 explore/3/2 explore/3/2",
+   "5 Dungeon Vault: explore BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] explore/5/3 explore/5/3 explore/5/3",
+   "5 Credits Left Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "5 Credits Right Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "6 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "6 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Red Maze Vault Entrance: explore WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] explore/5/3 explore/5/3 explore/5/3",
+   "6 Red Maze Vault: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "6 Slay Grundle: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "6 Dungeon0: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Dungeon1: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Black Castle Foyer: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Slay Rhindle: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "6 Dungeon Vault: explore BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] explore/5/3 explore/5/3 explore/5/3",
+   "6 Credits Left Side: explore CreditsRoom [CreditsWall] explore/3/2 explore/3/2 explore/3/2",
+   "6 Credits Right Side: explore CreditsRoomFarSide [CreditsWall,CreditsToFarSide] explore/5/3 explore/5/3 explore/5/3",
+   "7 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "7 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Red Maze Vault Entrance: explore WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] explore/5/3 explore/5/3 explore/5/3",
+   "7 Red Maze Vault: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "7 Slay Grundle: explore WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] explore/5/3 explore/5/3 explore/5/3",
+   "7 Dungeon0: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Dungeon1: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Black Castle Foyer: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Slay Rhindle: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "7 Dungeon Vault: explore BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] explore/5/3 explore/5/3 explore/5/3",
+   "7 Credits Left Side: check CreditsRoom [CreditsWall] check/5/2 check/5/2 check/5/2",
+   "7 Credits Right Side: explore CreditsRoomFarSide [CreditsWall,CreditsToFarSide] explore/5/3 explore/5/3 explore/5/3",
+   "8 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "8 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Red Maze Vault Entrance: explore WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] explore/5/3 explore/5/3 explore/5/3",
+   "8 Red Maze Vault: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "8 Slay Grundle: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "8 Dungeon0: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Dungeon1: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Black Castle Foyer: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Slay Rhindle: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "8 Dungeon Vault: explore BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] explore/5/3 explore/5/3 explore/5/3",
+   "8 Credits Left Side: check CreditsRoom [CreditsWall] check/5/2 check/5/2 check/5/2",
+   "8 Credits Right Side: explore CreditsRoomFarSide [CreditsWall,CreditsToFarSide] explore/5/3 explore/5/3 explore/5/3",
+   "9 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "9 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Red Maze Vault Entrance: check WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] check/7/3 check/7/3 check/7/3",
+   "9 Red Maze Vault: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "9 Slay Grundle: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "9 Dungeon0: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Dungeon1: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Black Castle Foyer: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Slay Rhindle: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "9 Dungeon Vault: explore BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] explore/5/3 explore/5/3 explore/5/3",
+   "9 Credits Left Side: check CreditsRoom [CreditsWall] check/5/2 check/5/2 check/5/2",
+   "9 Credits Right Side: explore CreditsRoomFarSide [CreditsWall,CreditsToFarSide] explore/5/3 explore/5/3 explore/5/3",
+   "10 Blue Labyrinth 0: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Blue Labyrinth 1: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Adjacent to Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Southwest of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 White Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Black Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Yellow Castle Gate: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Northeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Southeast of Catacombs: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Slay Yorgle: check Overworld [] check/3/1 check/3/1 check/3/1",
+   "10 Inside Yellow Castle: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Chalice Home: check YellowCastle [YellowCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 RedMaze0: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 RedMaze1: check WhiteCastle [WhiteCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Red Maze Vault Entrance: check WhiteCastlePreVaultPeek [WhiteCastlePort,WhiteCastlePeekPassage] check/7/3 check/7/3 check/7/3",
+   "10 Red Maze Vault: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "10 Slay Grundle: check WhiteCastleVault [WhiteCastlePort,WhiteCastleSecretPassage] check/7/3 check/7/3 check/7/3",
+   "10 Dungeon0: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Dungeon1: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Black Castle Foyer: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Slay Rhindle: check BlackCastle [BlackCastlePort] check/5/2 check/5/2 check/5/2",
+   "10 Dungeon Vault: check BlackCastleVault [BlackCastlePort,BlackCastleVaultEntrance] check/7/3 check/7/3 check/7/3",
+   "10 Credits Left Side: check CreditsRoom [CreditsWall] check/5/2 check/5/2 check/5/2",
+   "10 Credits Right Side: explore CreditsRoomFarSide [CreditsWall,CreditsToFarSide] explore/5/3 explore/5/3 explore/5/3"
+  ]
+ },
+ "sphere": {
+  "published": [
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Menu",
+     "targetRegion": "Overworld",
+     "exitName": "GameStart",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Black Castle Gate",
+     "regionName": "Overworld",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Catacombs",
+     "regionName": "Overworld",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Overworld",
+     "targetRegion": "BlackCastle",
+     "exitName": "BlackCastlePort",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Black Castle Foyer",
+     "regionName": "BlackCastle",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Dungeon1",
+     "regionName": "BlackCastle",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "BlackCastle",
+     "targetRegion": "BlackCastleVault",
+     "exitName": "BlackCastleVaultEntrance",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Dungeon Vault",
+     "regionName": "BlackCastleVault",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "BlackCastleVault",
+     "targetRegion": "BlackCastle",
+     "exitName": "BlackCastleReturnPassage",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "BlackCastle",
+     "targetRegion": "Overworld",
+     "exitName": "BlackCastleExit",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Overworld",
+     "targetRegion": "WhiteCastle",
+     "exitName": "WhiteCastlePort",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "WhiteCastle",
+     "targetRegion": "WhiteCastleVault",
+     "exitName": "WhiteCastleSecretPassage",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Slay Grundle",
+     "regionName": "WhiteCastleVault",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "WhiteCastleVault",
+     "targetRegion": "WhiteCastle",
+     "exitName": "WhiteCastleReturnPassage",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "WhiteCastle",
+     "targetRegion": "Overworld",
+     "exitName": "WhiteCastleExit",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Overworld",
+     "targetRegion": "YellowCastle",
+     "exitName": "YellowCastlePort",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Inside Yellow Castle",
+     "regionName": "YellowCastle",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "YellowCastle",
+     "targetRegion": "Overworld",
+     "exitName": "YellowCastleExit",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Overworld",
+     "targetRegion": "CreditsRoom",
+     "exitName": "CreditsWall",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "CreditsRoom",
+     "targetRegion": "CreditsRoomFarSide",
+     "exitName": "CreditsToFarSide",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Credits Right Side",
+     "regionName": "CreditsRoomFarSide",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "CreditsRoomFarSide",
+     "targetRegion": "CreditsRoom",
+     "exitName": "CreditsFromFarSide",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "CreditsRoom",
+     "targetRegion": "Overworld",
+     "exitName": "CreditsExit",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:regionMove",
+    "payload": {
+     "sourceRegion": "Overworld",
+     "targetRegion": "YellowCastle",
+     "exitName": "YellowCastlePort",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   },
+   {
+    "eventName": "user:locationCheck",
+    "payload": {
+     "locationName": "Chalice Home",
+     "regionName": "YellowCastle",
+     "originator": "PlaybackBot",
+     "fromBot": true
+    },
+    "landed": true
+   }
+  ],
+  "status": "finished — 9 locations visited",
+  "log": [
+   "Sphere 0.1 → routing via \"GameStart\" → Overworld (1/9)",
+   "Sphere 0.1 → walking to \"Black Castle Gate\" (1/9)",
+   "Sphere 0.2 → walking to \"Catacombs\" (2/9)",
+   "Sphere 1.1 → routing via \"BlackCastlePort\" → BlackCastle (3/9)",
+   "Sphere 1.1 → walking to \"Black Castle Foyer\" (3/9)",
+   "Sphere 1.2 → walking to \"Dungeon1\" (4/9)",
+   "Sphere 2.1 → routing via \"BlackCastleVaultEntrance\" → BlackCastleVault (5/9)",
+   "Sphere 2.1 → walking to \"Dungeon Vault\" (5/9)",
+   "Sphere 3.1 → routing via \"BlackCastleReturnPassage\" → WhiteCastleVault (6/9)",
+   "Sphere 3.1 → routing via \"BlackCastleExit\" → WhiteCastleVault (6/9)",
+   "Sphere 3.1 → routing via \"WhiteCastlePort\" → WhiteCastleVault (6/9)",
+   "Sphere 3.1 → routing via \"WhiteCastleSecretPassage\" → WhiteCastleVault (6/9)",
+   "Sphere 3.1 → walking to \"Slay Grundle\" (6/9)",
+   "Sphere 4.1 → routing via \"WhiteCastleReturnPassage\" → YellowCastle (7/9)",
+   "Sphere 4.1 → routing via \"WhiteCastleExit\" → YellowCastle (7/9)",
+   "Sphere 4.1 → routing via \"YellowCastlePort\" → YellowCastle (7/9)",
+   "Sphere 4.1 → walking to \"Inside Yellow Castle\" (7/9)",
+   "Sphere 5.1 → routing via \"YellowCastleExit\" → CreditsRoomFarSide (8/9)",
+   "Sphere 5.1 → routing via \"CreditsWall\" → CreditsRoomFarSide (8/9)",
+   "Sphere 5.1 → routing via \"CreditsToFarSide\" → CreditsRoomFarSide (8/9)",
+   "Sphere 5.1 → walking to \"Credits Right Side\" (8/9)",
+   "Sphere 6.1 → routing via \"CreditsFromFarSide\" → YellowCastle (9/9)",
+   "Sphere 6.1 → routing via \"CreditsExit\" → YellowCastle (9/9)",
+   "Sphere 6.1 → routing via \"YellowCastlePort\" → YellowCastle (9/9)",
+   "Sphere 6.1 → walking to \"Chalice Home\" (9/9)",
+   "finished — 9 locations visited"
+  ],
+  "checked": [
+   "Black Castle Gate",
+   "Catacombs",
+   "Black Castle Foyer",
+   "Dungeon1",
+   "Dungeon Vault",
+   "Slay Grundle",
+   "Inside Yellow Castle",
+   "Credits Right Side",
+   "Chalice Home"
+  ]
+ },
+ "reachable": {
+  "calls": [
+   "begin",
+   "quickCheck",
+   "stop",
+   "begin",
+   "quickCheck",
+   "stop",
+   "quickCheck"
+  ],
+  "statuses": [
+   "idle",
+   "play:checking reachable locations…",
+   "step:checked one reachable location",
+   "stop:stopped",
+   "instant:checking reachable locations…",
+   "play:checking reachable locations…",
+   "step:no unchecked location is reachable",
+   "stop:stopped",
+   "step:no unchecked location is reachable",
+   "idle"
+  ]
+ }
+}

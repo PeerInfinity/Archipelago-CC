@@ -2,6 +2,8 @@
 
 This guide provides a detailed walkthrough of the JSON Web Client when used as an advanced tracker and client for Archipelago multiworld games. It uses your game's `rules.json` file to offer insights into location accessibility, helping you understand your world's logic and track your progress.
 
+The same client also plays worlds this project generates; see [For Players](../intro/for-players.md).
+
 ## Core Concepts
 
 -   **Logic-Aware Tracking:** Unlike a simple item tracker, this client understands your game's rules. When you receive an item, it instantly re-evaluates the entire game world to show you exactly which locations and exits are now accessible.
@@ -9,9 +11,9 @@ This guide provides a detailed walkthrough of the JSON Web Client when used as a
 
 ## Getting Started
 
-1.  **Generate Your Game:** When generating your seed, ensure you receive both your `.archipelago` file (for your in-game client) and the corresponding `rules.json` file (for this web client). You must use a version of the Archipelago source code that contains the JSON exporter tool, which can be downloaded from the [Archipelago JSONExport branch](https://github.com/PeerInfinity/Archipelago/tree/JSONExport).  Make sure you specifically download the JSONExport branch, not the main branch.
+1.  **Generate Your Game:** When generating your seed, ensure you receive both your `.archipelago` file (for your in-game client) and the corresponding `rules.json` file (for this web client). You must use a version of the Archipelago source code that contains the JSON exporter tool, which can be downloaded from [PeerInfinity/Archipelago-CC](https://github.com/PeerInfinity/Archipelago-CC). An older option is the stable snapshot, the [`JSONExport` branch of PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago/tree/JSONExport).
 
-2.  **Open the Web Client:** Visit the [JSON Web Client](https://peerinfinity.github.io/Archipelago/).
+2.  **Open the Web Client:** Visit the [JSON Web Client](https://peerinfinity.github.io/Archipelago-CC/) (the development version; the older [stable version](https://peerinfinity.github.io/Archipelago/) also works for tracking).
 
 3.  **Load Your Rules:**
 
@@ -25,7 +27,7 @@ This guide provides a detailed walkthrough of the JSON Web Client when used as a
 
 ## Interface Overview
 
-The interface is composed of several panels, which you can rearrange. The default layout is described below.
+The interface is composed of several panels, which you can rearrange. A plain address opens ten of them: Quick Launch, Inventory and Tutorial on the left; Console, Region Graph, Presets and Options in the middle; Regions, Locations and Exits on the right. Every other panel opens from **Quick Launch**. The panels this guide covers are described below.
 
 ### Left Panel Stack
 
@@ -45,8 +47,8 @@ This is your primary tool for tracking items.
 This is your main hub for server interaction and automated checks.
 
 - **Connection Controls:** The server address input and Connect/Disconnect button are at the top.
-- **Timer & Progress Bar:** The "Begin" button starts a timer that automatically checks one of your accessible locations at random intervals. The progress bar shows the countdown to the next check. "Quick Check" immediately checks one location.
-- **Checks Sent:** This display gives you a summary of your progress (e.g., `Checked: 50/155`).
+- **Checks:** A summary of your progress (e.g., `Checked: 50/155, Reachable: 10, Unreachable: 95, Events: 2/4`).
+- **Automatic checks** are in the [Playback Bot](modules/playbackBot.md) panel: set **Check next** to **Any reachable location (timer)** and press **▶**.
 - **Console:** The text console works just like a standard Archipelago client. You can chat, use `/` commands for the web client (like `/set_delay`), and `!` commands for the server.
 
 ### Right Panel Stack
@@ -92,6 +94,9 @@ A: Yes. The Archipelago server uses the `.archipelago` file to manage the multiw
 
 **Q: Can I use this without connecting to a server?**
 A: Yes. You can load your `rules.json` file and use the client as an offline tracker. You can manually add items to your inventory and see how accessibility changes.
+
+**Q: What happens to locations I check while not connected?**
+A: When you connect to the room those rules are for (the same seed, your own slot), the Console & Status panel asks: "You checked N locations while offline… Send them to the server?" **Send** sends them (only ones that are in logic; any that need items from other players are sent once those items arrive). **Not now** keeps them and asks again the next time you connect. **Discard** drops them. If the question appears while the Console tab is hidden behind another tab (for example after the client reconnects by itself), the tab shows a dot (**Console •**) until you answer. Nothing switches tabs for you. If they include your goal, the question says so: sending it finishes your game, and the server may release your remaining items. Rules for another seed or another player are never sent. Nothing is kept if you reload the page or load other rules.
 
 **Q: How does "Analyze Paths" work?**
 A: It performs a search algorithm to find all sequences of connected regions from your starting point to the target. It then examines the access rules for every exit along those paths to determine which items or conditions you are missing to make the entire path accessible.

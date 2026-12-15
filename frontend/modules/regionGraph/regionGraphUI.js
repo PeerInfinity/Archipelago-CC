@@ -1,5 +1,6 @@
 import { getModuleEventBus, registerPanelInstance, unregisterPanelInstance, getPendingOverlayProvider, getNodeLabelProvider, getKeyForwarder } from './index.js';
 import { NodeOverlayManager } from './nodeOverlayManager.js';
+import { regionsOf } from '../procgenCore/rulesGraph.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
@@ -10,9 +11,24 @@ import { RegionGraphLayoutEditor } from './regionGraphLayoutEditor.js';
 import { GraphDataManager } from './graphDataManager.js';
 import { GraphInteractionManager } from './graphInteractionManager.js';
 import { NavigationManager } from './navigationManager.js';
-import { LayoutControlsManager } from './layoutControlsManager.js';
+import { LayoutControlsManager, isDirectionSettingKey } from './layoutControlsManager.js';
+import { USE_GRID_POSITIONS_KEY } from './autoLayout.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { defaultClickActions } from '../regionView/clickActions.js';
+import { mountClickActionsStrip } from '../regionView/clickActionsUI.js';
+import { CLICK_ACTIONS_KEY, loadRegionGraphClickActions, saveRegionGraphClickActions } from './clickActionsSettings.js';
+import { applyPendingCentre } from './regionGraphCentreAction.js';
+import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES } from './subRegionGroups.js';
+import { GroupBadgeLayer } from './groupBadgeLayer.js';
+import { FloorBoxLayer } from './floorBoxLayer.js';
+import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
+import { MapLookLayer, SHOW_SOLVER_ROUTES_KEY } from './mapLookLayer.js';
+import { normaliseShowSolverRoutes } from '../regionMap/solverRouteConsumer.js';
+import { BotPlanLayer, botPlanStyles, SHOW_BOT_PLAN_KEY, normaliseShowBotPlan } from './botPlanLayer.js';
+import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -33,8 +49,8 @@ export class RegionGraphUI {
     // the cose / hierarchical fallback — so the Region Graph's
     // spatial layout matches the maze panel's grid.
     this.gridLayout = null;
+    // ⛓ true from a layout run's start to its settle (layoutRun.js); `whenLayoutSettled(ui)` waits for it.
     this.isLayoutRunning = false;
-    this.layoutGeneration = 0;
     this.pathFinder = new PathFinder(stateManager);
     this.dataManager = new GraphDataManager(this);
     this.interactionManager = new GraphInteractionManager(this);
@@ -44,6 +60,14 @@ export class RegionGraphUI {
     this.regionPathCounts = new Map();
     this.layoutEditor = null;
     this.overlayManager = new NodeOverlayManager(this);
+    // ⛓ subRegionView = collapsible (region-graph-groups-c): the + / − badges over the group nodes (DOM, not cy).
+    this.groupBadges = new GroupBadgeLayer(this);
+    // ⛓ Direction-aware, Floor grouping = twoStepBoxes (region-graph-dungeon-groups): the boxes (DOM, not cy).
+    this.floorBoxes = new FloorBoxLayer(this);
+    // ⛓ nodeLook = map (region-graph-map-look): each node draws as its Region Map cell, under Cytoscape's canvas.
+    this.mapLook = new MapLookLayer(this);
+    // ⛓ bot-plan-path: the Playback Bot's planned path (its own classes; Loop's path is untouched).
+    this.botPlanLayer = new BotPlanLayer(this);
 
     // Zoom-based visibility configuration
     this.zoomLevels = {
@@ -86,9 +110,16 @@ export class RegionGraphUI {
       showUndiscoveredRegionNames: false,
       colorUndiscoveredByReachability: false
     };
+
+    // ⛓ What a click runs (CA-S2): `moduleSettings.regionGraph.clickActions`, kept in memory for the click handlers
+    // and the "On click" strip. The default until `loadClickActions` reads (or migrates) the stored value.
+    this.clickActions = defaultClickActions();
     
     this.rootElement = document.createElement('div');
     this.rootElement.classList.add('region-graph-panel-container', 'panel-container');
+    // The in-app rows and the probes reach the panel through its root (region-graph-dots-no-art: a world with no Region
+    // Map art draws no map canvas, which used to be the only handle).
+    this.rootElement.regionGraphUI = this;
     this.rootElement.style.width = '100%';
     this.rootElement.style.height = '100%';
     this.rootElement.style.position = 'relative';
@@ -139,10 +170,28 @@ export class RegionGraphUI {
     this.controlPanel.style.maxWidth = '400px';
     this.controlPanel.innerHTML = '';
     
+    // ⛓ The "On click" strip (⚖ R6): its own collapsible section at the top of the panel, outside Controls (which
+    // sits top-left), keeping the ⏸ master switch when collapsed. Shared with the Region Map (CA-S3).
+    this.clickStripHost = document.createElement('div');
+    this.clickStripHost.classList.add('region-graph-click-strip-host');
+    Object.assign(this.clickStripHost.style, { position: 'absolute', top: '5px', right: '5px', zIndex: '1000', maxWidth: '45%' });
+    this.clickStrip = mountClickActionsStrip({
+      panelId: 'regionGraph',
+      container: this.clickStripHost,
+      getSettings: () => this.clickActions,
+      saveSettings: (next, opts) => {
+        this.clickActions = next;
+        saveRegionGraphClickActions(settingsManager, next, opts)
+          .catch((error) => logger.warn('Could not save the click actions:', error));
+      },
+    });
+
     this.rootElement.appendChild(this.statusBar);
     this.rootElement.appendChild(this.controlPanel);
+    this.rootElement.appendChild(this.clickStripHost);
     this.rootElement.appendChild(this.graphContainer);
     this.container.element.appendChild(this.rootElement);
+    this.loadClickActions();
 
     registerPanelInstance(this);
 
@@ -169,6 +218,55 @@ export class RegionGraphUI {
     return this.rootElement;
   }
 
+  /**
+   * Read `moduleSettings.regionGraph.clickActions` into `this.clickActions` and the strip. The first load with no
+   * stored value migrates the seven old "On Region Node Click" keys ONCE and saves the result
+   * (`clickActionsSettings.js`); the old keys stay where they are.
+   */
+  async loadClickActions() {
+    try {
+      const { clickActions, migrated, from } = await loadRegionGraphClickActions(settingsManager);
+      this.clickActions = clickActions;
+      if (migrated) logger.info('Migrated the "On Region Node Click" keys to clickActions', { from, clickActions });
+    } catch (error) {
+      logger.warn('Could not load the click actions; using the defaults:', error);
+    }
+    // ⛓ CA-S4: once loaded, write the panel-owned actions' first values this config does not name yet (the strip's
+    // `seed`: Flash's teleport = the box's setting at that moment, Discovery's discover = on, the Map's centre = off).
+    this.clickStrip?.seed();
+    this.clickStrip?.render();
+  }
+
+  /** ⛓ bot-plan-path: read "Show the Playback Bot's planned path" (the schema default is the only default). */
+  async loadBotPlanSetting() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(SHOW_BOT_PLAN_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${SHOW_BOT_PLAN_KEY}; using the schema default:`, error);
+    }
+    const on = normaliseShowBotPlan(raw);
+    const box = this.controlPanel?.querySelector?.('#showBotPlan');
+    if (box) box.checked = on;
+    this.botPlanLayer.setEnabled(on);
+    return on;
+  }
+
+  /** ⛓ region-tiles-solver-path: read "Show solver routes on tiles" (the schema default is the only default). */
+  async loadSolverRoutesSetting() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(SHOW_SOLVER_ROUTES_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${SHOW_SOLVER_ROUTES_KEY}; using the schema default:`, error);
+    }
+    const on = normaliseShowSolverRoutes(raw);
+    const box = this.controlPanel?.querySelector?.('#showSolverRoutes');
+    if (box) box.checked = on;
+    this.mapLook?.setSolverRoutes(on);
+    return on;
+  }
+
   async loadDisplaySettings() {
     try {
       this.useSubstitutedNames = await settingsManager.getSetting('generalSettings.useSubstitutedNames', true);
@@ -177,6 +275,23 @@ export class RegionGraphUI {
       logger.error('Failed to load display settings:', error);
       this.useSubstitutedNames = true;
     }
+    // ⛓ region-graph-groups-a: how sub-regions draw. No call-site default: the schema's is the only one.
+    try {
+      this.subRegionView = normaliseSubRegionView(await settingsManager.getSetting(SUB_REGION_VIEW_KEY));
+    } catch (error) {
+      logger.warn('Could not load subRegionView; using the schema default:', error);
+      this.subRegionView = normaliseSubRegionView(undefined);
+    }
+    const select = this.controlPanel?.querySelector?.('#subRegionView');
+    if (select) select.value = this.subRegionView;
+    // ⛓ region-graph-map-look: how a node draws. No call-site default: the schema's is the only one.
+    try {
+      this.nodeLook = normaliseNodeLook(await settingsManager.getSetting(NODE_LOOK_KEY));
+    } catch (error) {
+      logger.warn('Could not load nodeLook; using the schema default:', error);
+      this.nodeLook = normaliseNodeLook(undefined);
+    }
+    syncNodeLookControl(this);
   }
 
   getRegionDisplayText(regionData, regionName) {
@@ -221,57 +336,42 @@ export class RegionGraphUI {
       }
     } else {
       logger.debug('Loading libraries dynamically');
-      // Load Cytoscape.js first
-      const script1 = document.createElement('script');
-      script1.src = './libs/cytoscape/cytoscape.min.js';
-      script1.onerror = (error) => {
-        logger.error('Error loading cytoscape.min.js:', error);
-        this.updateStatus('Error loading Cytoscape library');
-      };
-      script1.onload = () => {
-        logger.debug('Cytoscape.js loaded');
-        this.cytoscape = window.cytoscape;
-        
-        // Load layout-base dependency
-        const script2 = document.createElement('script');
-        script2.src = './libs/cytoscape/layout-base.js';
-        script2.onload = () => {
-          logger.debug('layout-base.js loaded');
-          // Load cose-base dependency  
-          const script3 = document.createElement('script');
-          script3.src = './libs/cytoscape/cose-base.js';
-          script3.onload = () => {
-            logger.debug('cose-base.js loaded', { coseBase: !!window.coseBase });
-            // Load FCose plugin
-            const script4 = document.createElement('script');
-            script4.src = './libs/cytoscape/cytoscape-fcose.js';
-            script4.onload = () => {
-              logger.debug('cytoscape-fcose.js loaded', { cytoscapeFcose: !!window.cytoscapeFcose });
-              this.cytoscapeFcose = window.cytoscapeFcose;
-              if (this.cytoscape && this.cytoscapeFcose && window.coseBase) {
-                logger.debug('All libraries loaded, registering FCose plugin');
-                try {
-                  this.cytoscapeFcose(this.cytoscape);
-                  logger.debug('FCose plugin registered successfully');
-                } catch (error) {
-                  logger.error('Error registering FCose plugin:', error);
-                }
-              } else {
-                logger.warn('Missing libraries', { cytoscape: !!this.cytoscape, cytoscapeFcose: !!this.cytoscapeFcose, coseBase: !!window.coseBase });
-              }
-              logger.debug('Calling initializeGraph...');
-              this.initializeGraph();
-            };
-            script4.onerror = (error) => logger.error('Error loading cytoscape-fcose.js:', error);
-            document.head.appendChild(script4);
-          };
-          script3.onerror = (error) => logger.error('Error loading cose-base.js:', error);
-          document.head.appendChild(script3);
+      // The four scripts are requested together and run in this order:
+      // dynamic scripts with async = false download in parallel but execute
+      // in insertion order (each depends on the one before). Chained onload
+      // handlers fetched them one after another, which on a busy page (the
+      // bundled boot's first rows) took ~10 s before the graph and its
+      // controls existed.
+      const libs = ['cytoscape.min.js', 'layout-base.js', 'cose-base.js', 'cytoscape-fcose.js'];
+      const scripts = libs.map((file) => {
+        const script = document.createElement('script');
+        script.src = `./libs/cytoscape/${file}`;
+        script.async = false;
+        script.onerror = (error) => {
+          logger.error(`Error loading ${file}:`, error);
+          if (file === 'cytoscape.min.js') this.updateStatus('Error loading Cytoscape library');
         };
-        script2.onerror = (error) => logger.error('Error loading layout-base.js:', error);
-        document.head.appendChild(script2);
+        return script;
+      });
+      scripts[scripts.length - 1].onload = () => {
+        logger.debug('cytoscape-fcose.js loaded', { cytoscapeFcose: !!window.cytoscapeFcose });
+        this.cytoscape = window.cytoscape;
+        this.cytoscapeFcose = window.cytoscapeFcose;
+        if (this.cytoscape && this.cytoscapeFcose && window.coseBase) {
+          logger.debug('All libraries loaded, registering FCose plugin');
+          try {
+            this.cytoscapeFcose(this.cytoscape);
+            logger.debug('FCose plugin registered successfully');
+          } catch (error) {
+            logger.error('Error registering FCose plugin:', error);
+          }
+        } else {
+          logger.warn('Missing libraries', { cytoscape: !!this.cytoscape, cytoscapeFcose: !!this.cytoscapeFcose, coseBase: !!window.coseBase });
+        }
+        logger.debug('Calling initializeGraph...');
+        this.initializeGraph();
       };
-      document.head.appendChild(script1);
+      for (const script of scripts) document.head.appendChild(script);
     }
   }
 
@@ -741,7 +841,11 @@ export class RegionGraphUI {
             'visibility': 'hidden',
             'events': 'no'
           }
-        }
+        },
+        // ⛓ subRegionView = nested: the group boxes (compound parents; subRegionGroups.js)
+        ...GROUP_STYLES,
+        // ⛓ bot-plan-path: the Playback Bot's planned path (botPlanLayer.js), after Loop's path rules
+        ...botPlanStyles()
       ],
       
       layout: {
@@ -826,7 +930,10 @@ export class RegionGraphUI {
             this.captureGridLayoutFromRules(rawPayload);
             // If the graph already built (rulesLoaded beat us here),
             // it was laid out without the grid — re-run now.
-            if (this.gridLayout && this.graphInitialized) {
+            // ⛓ region-graph-defaults-autolayout: only when the automatic choice now differs (Use grid positions off:
+            // the grid does not change it).
+            if (this.gridLayout && this.graphInitialized
+              && this.layoutControlsManager.automaticChoice().choice !== this.lastAutoLayout?.choice) {
               this.runLayout(true);
             }
           }
@@ -872,12 +979,32 @@ export class RegionGraphUI {
     this.unsubscribePathUpdate = this.eventBus.subscribe('gameState:pathUpdated',
       (data) => this.onPathUpdate(data));
 
+    // ⛓ bot-plan-path: the Playback Bot's plan (a hidden panel only stores it; botPlanLayer.js). The current one is
+    // read once, for a panel mounted after the bot published it.
+    if (this.unsubscribeBotPlan) this.unsubscribeBotPlan();
+    this.unsubscribeBotPlan = this.eventBus.subscribe(PLAN_UPDATED_EVENT,
+      (data) => this.botPlanLayer.onPlanUpdated(data));
+    this.loadBotPlanSetting();
+    this.loadSolverRoutesSetting();
+    try {
+      const current = centralRegistry.getPublicFunction?.('playbackBot', 'getPlan')?.() ?? null;
+      if (current) this.botPlanLayer.onPlanUpdated(current);
+    } catch (_e) { /* no Playback Bot module loaded */ }
+
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules; read now for a late mount.
+    if (this.unsubscribeRulesPending) this.unsubscribeRulesPending();
+    const rulesPendingUnsubs = RULES_PENDING_EVENTS.map((eventName) =>
+      this.eventBus.subscribe(eventName, () => this.applyRulesPendingState()));
+    this.unsubscribeRulesPending = () => rulesPendingUnsubs.forEach((u) => (typeof u === 'function' ? u() : null));
+    this.applyRulesPendingState();
+
     // Subscribe to rules loaded event (like Regions module)
     this.unsubscribeRulesLoaded = this.eventBus.subscribe('stateManager:rulesLoaded',
       (event) => {
         logger.info('Received stateManager:rulesLoaded, initializing graph data');
         if (this.cy) {
-          this.loadGraphData();
+          // ⛓ region-graph-defaults-autolayout: a hidden panel builds (and lays out) on its next show instead.
+          this.whenVisible('rebuild', () => this.loadGraphData());
         }
       });
 
@@ -914,11 +1041,48 @@ export class RegionGraphUI {
     // Subscribe to settings changes for display name toggle
     this.unsubscribeSettingsChanged = this.eventBus.subscribe('settings:changed',
       async ({ key }) => {
+        if (key === '*' || key === CLICK_ACTIONS_KEY) await this.loadClickActions();
+        // The click configuration does not change what the graph draws: no rebuild for it.
+        if (key === CLICK_ACTIONS_KEY) return;
+        // ⛓ bot-plan-path: the toggle only draws or clears the plan (on the next show when hidden), never rebuilds.
+        if (key === SHOW_BOT_PLAN_KEY) {
+          await this.loadBotPlanSetting();
+          return;
+        }
+        // ⛓ region-tiles-solver-path: the routes toggle wants or releases the routes and repaints; never a rebuild.
+        if (key === SHOW_SOLVER_ROUTES_KEY) {
+          await this.loadSolverRoutesSetting();
+          return;
+        }
+        // ⛓ region-graph-map-look: the node look changes how nodes DRAW, not the graph: no rebuild, no re-layout.
+        // ⛓ region-graph-direction-layout: a Direction-aware setting moves nodes (if that layout is the one drawn), never
+        // rebuilds the graph.
+        // ⛓ region-graph-defaults-autolayout: on a HIDDEN panel each of these only reads the setting now and does its
+        // work (a re-layout, the map look) on the next show (`whenVisible`).
+        if (isDirectionSettingKey(key)) {
+          if (this.isPanelVisible()) await this.layoutControlsManager.onDirectionSettingChanged();
+          else { await this.layoutControlsManager.loadDirectionSettings(); this.whenVisible('direction', () => this.layoutControlsManager.onDirectionSettingChanged()); }
+          return;
+        }
+        // ⛓ region-graph-defaults-autolayout: Use grid positions re-runs the automatic layout choice, never rebuilds.
+        if (key === USE_GRID_POSITIONS_KEY) {
+          if (this.isPanelVisible()) await this.layoutControlsManager.onUseGridPositionsChanged();
+          else { await this.layoutControlsManager.loadUseGridPositions(); this.whenVisible('useGrid', () => this.layoutControlsManager.onUseGridPositionsChanged()); }
+          return;
+        }
+        if (key === NODE_LOOK_KEY) {
+          await this.loadDisplaySettings();
+          this.whenVisible('look', () => this.mapLook?.sync());
+          // ⛓ bot-plan-path: a drawn plan's labels follow the look (on a hidden panel: drawn on show, after the look).
+          this.botPlanLayer.onLookChanged();
+          return;
+        }
         if (key === '*' || key.startsWith('generalSettings.useSubstitutedNames') ||
             key.startsWith('moduleSettings.regionGraph')) {
           await this.loadDisplaySettings();
+          if (this.controlPanel) await this.layoutControlsManager.loadLocationVisibilityMode();
           if (this.cy && this.graphInitialized) {
-            this.loadGraphData();
+            this.whenVisible('rebuild', () => this.loadGraphData());
           }
         }
       });
@@ -961,17 +1125,14 @@ export class RegionGraphUI {
     // buildProcgenGridLayout and overlap the top-left procgen region.
     // Place it half a cell northwest of its first connected procgen
     // region so the spatial relationship is visually clear.
-    const playerRegions = rules?.regions?.[playerId];
-    if (playerRegions && typeof playerRegions === 'object') {
-      for (const [regionName, regionData] of Object.entries(playerRegions)) {
-        if (layout.has(regionName)) continue;
-        const exits = regionData?.exits;
-        if (!Array.isArray(exits) || exits.length === 0) continue;
-        const firstConnected = exits.find(e => layout.has(e?.connected_region));
-        if (!firstConnected) continue;
-        const target = layout.get(firstConnected.connected_region);
-        layout.set(regionName, { gx: target.gx - 0.5, gy: target.gy - 0.5 });
-      }
+    for (const [regionName, regionData] of Object.entries(regionsOf(rules, playerId))) {
+      if (layout.has(regionName)) continue;
+      const exits = regionData?.exits;
+      if (!Array.isArray(exits) || exits.length === 0) continue;
+      const firstConnected = exits.find(e => layout.has(e?.connected_region));
+      if (!firstConnected) continue;
+      const target = layout.get(firstConnected.connected_region);
+      layout.set(regionName, { gx: target.gx - 0.5, gy: target.gy - 0.5 });
     }
     this.gridLayout = layout.size > 0 ? layout : null;
     if (this.gridLayout) {
@@ -995,6 +1156,11 @@ export class RegionGraphUI {
     return this.layoutControlsManager.runLayout(force);
   }
 
+  /** ⛓ layoutRun.js calls this once per settled layout run (after its last position change). */
+  onLayoutSettled(info) {
+    return this.interactionManager.onLayoutSettled(info);
+  }
+
   saveNodePositions() {
     return this.layoutControlsManager.saveNodePositions();
   }
@@ -1012,7 +1178,26 @@ export class RegionGraphUI {
   }
 
   onStateUpdate(data) {
-    return this.dataManager.onStateUpdate(data);
+    // A build needs staticData AND a snapshot. rulesLoaded can arrive before
+    // the first snapshot of those rules reaches the proxy (the proxy clears
+    // its snapshot on a reload; on boot the graph can also be created after
+    // rulesLoaded/ready and miss checkAndLoadInitialData's one look), and
+    // loadGraphData then gives up with "Missing data" — nothing retried, so
+    // the graph stayed empty (or on the previous rules) until the next rules
+    // load. The bundled boot hit this. So a snapshot arriving while the graph
+    // does not reflect the current staticData starts the build instead.
+    const staticData = stateManager.getStaticData();
+    // One attempt per staticData: a build that throws is not retried on
+    // every snapshot.
+    if (this.cy && data?.snapshot && staticData?.regions && this.lastBuiltStaticData !== staticData
+        && this._catchUpBuildFor !== staticData) {
+      this._catchUpBuildFor = staticData;
+      this.loadGraphData();
+      return;
+    }
+    const out = this.dataManager.onStateUpdate(data);
+    this.botPlanLayer.onLabelsRewritten();
+    return out;
   }
 
   highlightCurrentRegion(regionName) {
@@ -1020,7 +1205,10 @@ export class RegionGraphUI {
   }
 
   onPathUpdate(data) {
-    return this.navigationManager.onPathUpdate(data);
+    const out = this.navigationManager.onPathUpdate(data);
+    // ⛓ bot-plan-path: Loop's path rewrote the region labels; the plan's suffixes follow (only when one is drawn).
+    this.botPlanLayer.onLabelsRewritten();
+    return out;
   }
   
   highlightPathEdges() {
@@ -1039,26 +1227,6 @@ export class RegionGraphUI {
     return this.navigationManager.getCurrentPlayerLocation();
   }
 
-  attemptMovePlayerOneStepToRegion(targetRegion) {
-    return this.navigationManager.attemptMovePlayerOneStepToRegion(targetRegion);
-  }
-
-  attemptMovePlayerDirectlyToRegion(targetRegion) {
-    return this.navigationManager.attemptMovePlayerDirectlyToRegion(targetRegion);
-  }
-
-  addToPath(targetRegion, moveOnlyOneStep = false) {
-    return this.navigationManager.addToPath(targetRegion, moveOnlyOneStep);
-  }
-  
-  overwritePath(targetRegion, moveOnlyOneStep = false) {
-    return this.navigationManager.overwritePath(targetRegion, moveOnlyOneStep);
-  }
-  
-  setShowAllRegions(enabled) {
-    return this.navigationManager.setShowAllRegions(enabled);
-  }
-
   toggleControlPanel() {
     return this.layoutControlsManager.toggleControlPanel();
   }
@@ -1069,11 +1237,71 @@ export class RegionGraphUI {
     }
   }
 
+  /**
+   * sdc-waiting-screen: while this slot's rules are pending the graph drawn is the loaded rules', not this slot's, so
+   * it is covered (visibility: the cytoscape box keeps its size, nothing is torn down) under the notice; cleared, it
+   * shows again — the slot's rules' rulesLoaded rebuilds it as usual.
+   */
+  applyRulesPendingState() {
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { cover: [this.graphContainer], overlay: true });
+    } else {
+      clearRulesPendingNotice(this.rootElement);
+    }
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout: is the graph's container on screen (a size above zero)? Golden Layout hides a
+   * background tab, and the mobile layout an inactive panel, with `display: none` (a zero box).
+   */
+  isPanelVisible() {
+    const r = this.graphContainer?.getBoundingClientRect?.();
+    return !!r && r.width > 0 && r.height > 0;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout (⚖ js-25 / archipelago-cc-23, 2026-11-30: the new defaults' heavy work must not
+   * run for a hidden panel): run `work` now when the panel is visible; else record it under `kind` and run it on the
+   * next show (`flushHiddenWork`). A `rebuild` covers the others: it rebuilds, re-applies the look and lays out afresh
+   * (the automatic choice: the pick, Use grid positions, `directionLayoutSupported`). `hiddenWork.deferred` counts the
+   * deferrals (the rows read it).
+   */
+  whenVisible(kind, work) {
+    if (this.isPanelVisible()) return work();
+    if (!this.hiddenWork) this.hiddenWork = { pending: new Map(), deferred: 0, flushed: 0 };
+    this.hiddenWork.pending.set(kind, work);
+    this.hiddenWork.deferred += 1;
+    return undefined;
+  }
+
+  /** Run what a hidden panel put off, once, in order: the rebuild (which supersedes the rest), else each other kind. */
+  flushHiddenWork() {
+    const hw = this.hiddenWork;
+    if (!hw || hw.pending.size === 0) return false;
+    const pending = new Map(hw.pending);
+    hw.pending.clear();
+    hw.flushed += 1;
+    if (pending.has('rebuild')) {
+      pending.get('rebuild')();
+      return true;
+    }
+    for (const kind of ['look', 'direction', 'useGrid']) pending.get(kind)?.();
+    return true;
+  }
+
   onPanelShow() {
     logger.debug('Panel shown', { hasCytoscape: !!this.cy });
     if (this.cy) {
       this.cy.resize();
-      this.cy.fit(30);
+      // ⛓ region-graph-defaults-autolayout: the work a hidden panel put off (a world load, a setting) runs now; its
+      // layout fits the view itself.
+      const flushed = this.flushHiddenWork();
+      // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
+      if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
+      // ⛓ bot-plan-path: a plan that arrived while hidden is drawn now, once.
+      this.botPlanLayer.onShow();
+      // ⛓ region-tiles-solver-path: routes that changed while hidden are drawn now, once.
+      this.mapLook?.solverRoutes.onShow();
     } else {
       logger.debug('Panel shown but no Cytoscape instance, checking if libraries are loaded...');
       logger.verbose('Library check', { cytoscape: !!window.cytoscape, coseBase: !!window.coseBase, cytoscapeFcose: !!window.cytoscapeFcose });
@@ -1237,6 +1465,7 @@ export class RegionGraphUI {
   destroy() {
     unregisterPanelInstance(this);
     this.overlayManager.destroy();
+    this.clickStrip?.destroy();
     if (this.unsubscribeStateUpdate) {
       this.unsubscribeStateUpdate();
     }
@@ -1246,8 +1475,15 @@ export class RegionGraphUI {
     if (this.unsubscribePathUpdate) {
       this.unsubscribePathUpdate();
     }
+    if (this.unsubscribeBotPlan) {
+      this.unsubscribeBotPlan();
+    }
     if (this.unsubscribeRulesLoaded) {
       this.unsubscribeRulesLoaded();
+    }
+    if (this.unsubscribeRulesPending) {
+      this.unsubscribeRulesPending();
+      this.unsubscribeRulesPending = null;
     }
     if (this.unsubscribeRawJsonLoaded) {
       this.unsubscribeRawJsonLoaded();
@@ -1267,6 +1503,9 @@ export class RegionGraphUI {
     if (this.unsubscribeSettingsChanged) {
       this.unsubscribeSettingsChanged();
     }
+    this.groupBadges?.destroy();
+    this.floorBoxes?.destroy();
+    this.mapLook?.dispose();
     if (this.cy) {
       this.cy.destroy();
     }

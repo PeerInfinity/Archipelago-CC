@@ -1,5 +1,7 @@
 # APWorld Manager: flake8 F821 errors
 
+**Live upstream as of `8d0b7201c8`:** n/a, the package is not in ArchipelagoMW/Archipelago main. Live in silasary/Archipelago release `apworld_manager-0.0.26` (2026-09-24): `apworld_manager/md_app.py:89,95,124,135,140` still use `TabbedPanel`, `TabbedPanelItem`, `App` and `RecycleView` with no import. Not reported upstream.
+
 ## Source
 
 - **Package**: `worlds/apworld_manager/`

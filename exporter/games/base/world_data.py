@@ -15,6 +15,15 @@ from typing import Any, Callable, Dict, Optional
 logger = logging.getLogger(__name__)
 
 
+# Options that only decide what the server SENDS, with no effect on the world's logic, pool or placements,
+# are not exported: no rules document reader needs them, and exporting one would move every export of
+# every package that defines it. `rules_in_slot_data_max_kb`: a world_generator package's cap on its
+# slot_data rules document (world_generator/_embedded_rules.py). `spoiler_data_in_slot_data`: asks the
+# optional Spoiler Export Hook apworld (worlds/spoiler_export_hook) for this slot's sphere record.
+TRANSPORT_ONLY_OPTIONS = frozenset({'rules_in_slot_data_max_kb', 'spoiler_data_in_slot_data',
+                                    'spoiler_data_include_regions'})
+
+
 class WorldDataMixin:
     """Mixin providing world data extraction methods."""
 
@@ -74,13 +83,9 @@ class WorldDataMixin:
             if location.item and location.item.player == player:
                 itempool_counts[location.item.name] += 1
 
-        if hasattr(world, 'difficulty_requirements'):
-            if hasattr(world.difficulty_requirements, 'progressive_bottle_limit'):
-                itempool_counts['__max_progressive_bottle'] = world.difficulty_requirements.progressive_bottle_limit
-            if hasattr(world.difficulty_requirements, 'boss_heart_container_limit'):
-                itempool_counts['__max_boss_heart_container'] = world.difficulty_requirements.boss_heart_container_limit
-            if hasattr(world.difficulty_requirements, 'heart_piece_limit'):
-                itempool_counts['__max_heart_piece'] = world.difficulty_requirements.heart_piece_limit
+        # Pool limits (e.g. ALttP's difficulty_requirements.heart_piece_limit) are not
+        # items and are not written here: they are exported with the rest of the
+        # runtime world attributes, at world[player].difficulty_requirements.
 
         return dict(sorted(itempool_counts.items()))
 
@@ -148,6 +153,8 @@ class WorldDataMixin:
             option_names = [name for name in dir(world.options) if not name.startswith('_')]
 
             for option_name in option_names:
+                if option_name in TRANSPORT_ONLY_OPTIONS:
+                    continue
                 try:
                     option = getattr(world.options, option_name)
                     # Check if it's an Option object with a value attribute
@@ -268,8 +275,16 @@ class WorldDataMixin:
 
         # Export slot_data if available (cached by the slot_data_cache monkey patch
         # hook which wraps fill_slot_data() on both the base class and all subclasses)
+        # A world_generator package's `worldgen_rules` (its whole rules document, for the web client) is
+        # NOT re-exported: the export IS a rules document, and carrying it would double every export.
+        # Its `worldgen_rules_omitted` note is kept. Likewise `spoiler_data` (worlds/spoiler_export_hook): it
+        # is this room's own sphere record, for a client with no rules file, and the export has its own log.
         if hasattr(world, '_cached_slot_data') and world._cached_slot_data:
-            world_data['slot_data'] = world._cached_slot_data
+            slot_data = world._cached_slot_data
+            if isinstance(slot_data, dict) and ('worldgen_rules' in slot_data or 'spoiler_data' in slot_data):
+                slot_data = {k: v for k, v in slot_data.items() if k != 'worldgen_rules' and k != 'spoiler_data'}
+            if slot_data:
+                world_data['slot_data'] = slot_data
 
         # Export WebWorld metadata if available
         # This mirrors Archipelago's world.web structure
@@ -685,6 +700,20 @@ class WorldDataMixin:
         """
         attributes = {}
 
+        # A world_generator world names the location keys its source rules.json carried
+        # (`_worldgen_extra_attributes`, RULES obstacle-events): those round-trip VERBATIM,
+        # structured values included — auto-discovery below keeps only scalars, which
+        # silently dropped e.g. an obstacle event's `obstacle` / `action` blocks.
+        for attr_name in getattr(location, '_worldgen_extra_attributes', ()) or ():
+            value = getattr(location, attr_name, None)
+            if value is None:
+                continue
+            try:
+                json.dumps(value)
+            except (TypeError, ValueError):
+                continue
+            attributes[attr_name] = value
+
         # Only do full auto-discovery if enabled
         if not self.AUTO_DISCOVER_LOCATION_ATTRIBUTES:
             return attributes
@@ -714,7 +743,7 @@ class WorldDataMixin:
         for attr_name in sorted(attrs_to_check):
             if attr_name.startswith('_'):
                 continue
-            if attr_name in skip_attrs:
+            if attr_name in skip_attrs or attr_name in attributes:
                 continue
 
             try:

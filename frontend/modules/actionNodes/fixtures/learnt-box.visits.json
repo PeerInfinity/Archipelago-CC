@@ -1,0 +1,212 @@
+{
+  "story": "learnt-box",
+  "case": "fixtures/learnt-box",
+  "version": "000000000000",
+  "unit": "hour",
+  "day": 6,
+  "visits": [
+    {
+      "id": "quay",
+      "label": "Walk the quay",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "quay",
+        "title": "Walk the quay"
+      },
+      "window": {
+        "from": 0,
+        "to": 2,
+        "fact": "f.tide",
+        "told_in": null
+      }
+    },
+    {
+      "id": "office",
+      "label": "Look in at the harbour office",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "office",
+        "title": "Look in at the harbour office"
+      }
+    },
+    {
+      "id": "desk_early",
+      "label": "Speak to the clerk at the desk",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "desk_early",
+        "title": "Speak to the clerk at the desk"
+      },
+      "window": {
+        "from": 0,
+        "to": 2,
+        "fact": "f.rota",
+        "told_in": "desk_early"
+      }
+    },
+    {
+      "id": "desk_late",
+      "label": "Speak to the clerk at the desk",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "desk_late",
+        "title": "Speak to the clerk at the desk"
+      },
+      "window": {
+        "from": 3,
+        "to": 6,
+        "fact": "f.rota",
+        "told_in": "desk_early"
+      }
+    },
+    {
+      "id": "bell",
+      "label": "Hear the harbour bell",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "bell",
+        "title": "Hear the harbour bell"
+      },
+      "window": {
+        "from": 2,
+        "to": 4
+      }
+    },
+    {
+      "id": "yard",
+      "label": "Open the boat yard",
+      "cost": 1,
+      "after": [
+        [
+          "quay",
+          "office"
+        ]
+      ],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "yard",
+        "title": "Open the boat yard"
+      },
+      "after_told_in": "yard_no"
+    },
+    {
+      "id": "yard_no",
+      "label": "Open the boat yard",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "yard_no",
+        "title": "Open the boat yard"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q.when",
+      "ways": [
+        {
+          "papers": [
+            "bell"
+          ],
+          "requires": []
+        }
+      ]
+    },
+    {
+      "id": "q.where",
+      "ways": [
+        {
+          "papers": [
+            "desk_late",
+            "yard"
+          ],
+          "requires": []
+        }
+      ]
+    }
+  ],
+  "goal": {
+    "question": "q.where",
+    "papers": [
+      [
+        "desk_late",
+        "yard"
+      ]
+    ],
+    "ways": [
+      {
+        "papers": [
+          "desk_late",
+          "yard"
+        ],
+        "requires": []
+      }
+    ]
+  },
+  "span": "loop",
+  "box": "learnt",
+  "clock": [
+    {
+      "id": "t.u0",
+      "label": "unit 0"
+    },
+    {
+      "id": "t.u1",
+      "label": "unit 1"
+    },
+    {
+      "id": "t.u2",
+      "label": "unit 2"
+    },
+    {
+      "id": "t.u3",
+      "label": "unit 3"
+    },
+    {
+      "id": "t.u4",
+      "label": "unit 4"
+    },
+    {
+      "id": "t.u5",
+      "label": "unit 5"
+    },
+    {
+      "id": "t.u6",
+      "label": "unit 6"
+    }
+  ],
+  "entities": [],
+  "observations": []
+}

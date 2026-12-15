@@ -4,7 +4,9 @@ This guide will help you get started using the JSON Web Client as an advanced tr
 
 **New here?** See the [Overview](./overview.md) for an introduction to what this project does and how to use it.
 
-**Try the JSON Web Client Live:** Either the **[Latest Stable Version](https://peerinfinity.github.io/Archipelago/)** or the **[Latest Development Version](https://peerinfinity.github.io/Archipelago-CC/)**
+**Try the JSON Web Client Live:** the **[Development Version](https://peerinfinity.github.io/Archipelago-CC/)** (includes procedural generation) or the **[Stable Version](https://peerinfinity.github.io/Archipelago/)** (an older snapshot: tracking only)
+
+This guide covers tracking an ordinary Archipelago game. To play or generate new worlds instead, see [For Players](../intro/for-players.md) and [For World Builders](../intro/for-world-builders.md).
 
 ## Getting Started (Standard Tracking Mode)
 
@@ -17,11 +19,13 @@ When you generate your game, you will receive two key files:
 1.  **Your `.archipelago` file:** This contains your world's specific item placements and is used by the server that hosts your game.
 2.  **A `rules.json` file:** This file is unique to this project. It contains all the game logic, region connections, and item rules. You will load this file into the JSON Web Client.
 
-To get both files, you must generate your seed using the correct version of the Archipelago source code. You can download it from the [Archipelago JSONExport branch](https://github.com/PeerInfinity/Archipelago/tree/JSONExport).  Make sure you specifically download the JSONExport branch, not the main branch.
+To get both files, you must generate your seed using the correct version of the Archipelago source code. Download it from [PeerInfinity/Archipelago-CC](https://github.com/PeerInfinity/Archipelago-CC), the repository where this project is developed (see [Getting Started for Developers](../developer/getting-started.md) for cloning it with its submodules). An older option is the stable snapshot, the [`JSONExport` branch of PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago/tree/JSONExport); it is behind the development repository.
+
+How the repositories relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInfinity/Archipelago-CC` (this repository, where development happens) → `PeerInfinity/Archipelago`, branch `JSONExport` (the stable snapshot: older, copied from this repository from time to time, no git history).
 
 ### First Steps
 
-1.  **Open the Web Client:** Navigate to the [live web client](https://peerinfinity.github.io/Archipelago/). It will load with a default "Adventure" ruleset, allowing you to explore the interface immediately.
+1.  **Open the Web Client:** Navigate to the [live web client](https://peerinfinity.github.io/Archipelago-CC/) (the development version; the older [stable version](https://peerinfinity.github.io/Archipelago/) also works for tracking). It will load with a default "Adventure" ruleset, allowing you to explore the interface immediately. On a plain address a welcome card comes up over it first, with six ways to start: explore with Adventure, load a preset, connect to a server, generate a world (Procgen), take a tutorial, or load a rules file. Press Esc or *Explore with Adventure* to go straight to the panels; tick *Don't show this again* to skip it next time (Quick Launch's **Welcome** button, or Options › Welcome, brings it back).
 
 2.  **Explore the Interface:**
     -   **Inventory Panel:** Click on items to add them to your inventory.

@@ -1,5 +1,6 @@
 // spoilerChecklistUI.js - UI component for sphere log checklist
 
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -7,6 +8,9 @@ import commonUI, { debounce } from '../commonUI/index.js';
 import { getModuleEventBus, getCrossPlayerItemSync } from './index.js';
 import { compareSphereIndex } from './crossPlayerItemSync.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -41,13 +45,32 @@ export class SpoilerChecklistUI {
       this.container.element.appendChild(this.rootElement);
     }
 
+    // External panels (e.g. Presets sphere-log chart) can ask the
+    // checklist to scroll to a particular sphere. The panel should
+    // already be activated (publisher fires ui:activatePanel before
+    // this event); we requestAnimationFrame so layout settles before
+    // scrollIntoView.
+    // ⛓ late-panel-setup: subscribed here, not in initialize() — initialize
+    //   awaits an import first, so a jump sent right after a late open
+    //   (afterPanelOpen) came before the subscription. A jump that arrives
+    //   before the first render is kept (the latest only) and applied then.
+    this._pendingSphereJump = null;
+    this.eventBus.subscribe('spoilerChecklist:scrollToSphere', (data) => {
+      if (!this.isInitialized) {
+        this._pendingSphereJump = data?.sphereIndex ?? null;
+        return;
+      }
+      this._scrollToSphere(data?.sphereIndex);
+    });
+
     // Defer initialization
     const readyHandler = (eventPayload) => {
       log('info', '[SpoilerChecklistUI] Received app:readyForUiDataLoad. Initializing checklist.');
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       this.dispose();
@@ -246,6 +269,7 @@ export class SpoilerChecklistUI {
         </label>
       `;
       this.rootElement.appendChild(controls);
+      this.controlsElement = controls;
 
       // Sync status line (hidden until enabled)
       this.syncStatusLine = document.createElement('div');
@@ -335,18 +359,12 @@ export class SpoilerChecklistUI {
     }, 50));
     this.eventBus.subscribe('sphereState:dataLoaded', () => this.updateDisplay());
     this.eventBus.subscribe('sphereState:currentSphereChanged', () => this.updateDisplay());
-    // External panels (e.g. Presets sphere-log chart) can ask the
-    // checklist to scroll to a particular sphere. The panel should
-    // already be activated (publisher fires ui:activatePanel before
-    // this event); we requestAnimationFrame so layout settles before
-    // scrollIntoView.
-    this.eventBus.subscribe('spoilerChecklist:scrollToSphere', (data) => {
-      this._scrollToSphere(data?.sphereIndex);
-    });
     this.eventBus.subscribe('stateManager:rulesLoaded', () => {
       this._updateCurrentPlayerId();
       this.updateDisplay();
     });
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+    for (const event of RULES_PENDING_EVENTS) this.eventBus.subscribe(event, () => this.updateDisplay());
     this.eventBus.subscribe('settings:changed', async ({ key }) => {
       if (key === '*' || key.startsWith('moduleSettings.commonUI.showLocationItems')) {
         this.showLocationItems = await settingsManager.getSetting('moduleSettings.commonUI.showLocationItems', true);
@@ -359,6 +377,13 @@ export class SpoilerChecklistUI {
 
     // Initial render
     this.updateDisplay();
+
+    // A jump that arrived before this first render (see the constructor).
+    if (this._pendingSphereJump !== null) {
+      const sphereIndex = this._pendingSphereJump;
+      this._pendingSphereJump = null;
+      this._scrollToSphere(sphereIndex);
+    }
   }
 
   /**
@@ -489,6 +514,15 @@ export class SpoilerChecklistUI {
       return;
     }
 
+    // The LOADED slot. A combined (multiworld) document carries every
+    // player's game_info and player_names, so the fallbacks below would
+    // pick player "1" whichever slot is loaded.
+    if (staticData.playerId !== undefined && staticData.playerId !== null && staticData.playerId !== '') {
+      this.currentPlayerId = String(staticData.playerId);
+      log('info', `Current player ID: ${this.currentPlayerId}`);
+      return;
+    }
+
     // Try to get player ID from game_info (multiworld format)
     if (staticData.game_info) {
       const gameInfoKeys = Object.keys(staticData.game_info);
@@ -515,6 +549,20 @@ export class SpoilerChecklistUI {
   updateDisplay() {
     if (!this.isInitialized || !this.sphereState) {
       return;
+    }
+
+    // While this slot's rules are pending (sdc-waiting-screen-3) the loaded preset's spheres and locations are not
+    // this slot's: the list is emptied, the controls and the sync line hidden, under the notice.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { empty: [this.checklistContainer], hide: [this.controlsElement] });
+      if (this.syncStatusLine) this.syncStatusLine.style.display = 'none'; // inline display: `hidden` can't win
+      this._rulesPendingShown = true;
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
+    if (this._rulesPendingShown) {
+      this._rulesPendingShown = false;
+      this._updateSyncStatusLine(); // its own display rule (shown only while simulating)
     }
 
     log('info', '[SpoilerChecklistUI] Updating display...');

@@ -1,5 +1,24 @@
 name: Test ALTTP Spoiler & Frontend Regression
 
+# Two kinds of job (slice tests-batch-split, 2026-10-09):
+#   - test-alttp-and-regression: the ALTTP spoiler test + the regression roster
+#     on both boots;
+#   - substrates: one PARALLEL matrix job per ON-PUSH test-substrates batch.
+#     The batch list is not written here: the `batches` job reads it off
+#     frontend/modules/tests/testBatches.js (every batch not marked
+#     `manual: true`), so a new batch joins push by its own definition. Each
+#     batch is its own job, so one batch's red cannot skip another (on main
+#     before this, a red `fast` step skipped the `apworld` step after it), and
+#     each races its own 600 s in-app budget (AUTO_START_TIMEOUT_MS).
+#   - substrates-bundled: the `fast` batch on the BUNDLED boot
+#     (frontend/dist/bundle.js, what a deployed site serves) — slice
+#     ci-bundled-leg, after two rows were found red only there;
+#     substrates-bundled-incremental: the same for `incremental` (2026-12-01).
+#   - multiclient-adventure: the multiclient spec (one MultiServer, two pages on
+#     one slot) for Adventure seed 1 — slice sdc-multiclient-guard (2026-12-02).
+#     Its full sweep runs nightly in test-multiclient-nightly.yml.
+#   Manual batches run in test-substrates-manual.yml.
+
 on:
   # Run on push to main branch
   push:
@@ -32,23 +51,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.0.2
         with:
           submodules: recursive
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6.2.0
         with:
           python-version: '~3.12.7'
           check-latest: true
 
-      - name: Install system dependencies
-        run: |
-          sudo apt update
-          sudo apt -y install python3-gi libgirepository1.0-dev
-
       - name: Cache Python virtual environment
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         id: cache-venv
         with:
           path: .venv
@@ -65,7 +79,14 @@ jobs:
       - name: Run ModuleUpdate
         run: |
           source .venv/bin/activate
-          python ModuleUpdate.py --yes
+          # ModuleUpdate installs every world's requirements with `--upgrade`, so an upstream world's loose
+          # floor (worlds/tloz: `bsdiff4>=1.2.2`) pulls a new release past the root pin (`bsdiff4==1.2.6`);
+          # the next step's `Launcher.py --update_settings` then meets a VersionConflict, asks "press enter
+          # to install it" and dies on EOF. Hold every exact root pin as a pip constraint (derived from
+          # requirements.txt, so it never duplicates a version) for the world installs and for later steps.
+          grep -E '^[A-Za-z0-9_.-]+==[^ #]+' requirements.txt | sed 's/[[:space:]]*#.*//' > "$RUNNER_TEMP/root-pins.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/root-pins.txt" >> "$GITHUB_ENV"
+          PIP_CONSTRAINT="$RUNNER_TEMP/root-pins.txt" python ModuleUpdate.py --yes
 
       - name: Generate template files
         run: |
@@ -79,7 +100,7 @@ jobs:
           python scripts/setup/update_host_settings.py minimal-spoilers
 
       - name: Cache Node.js dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         id: cache-node
         with:
           path: node_modules
@@ -90,7 +111,7 @@ jobs:
         run: npm install
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         id: cache-playwright
         with:
           path: ~/.cache/ms-playwright
@@ -123,17 +144,391 @@ jobs:
         run: |
           npm test -- --mode=test-regression
 
-      - name: Run substrate tests
+      # The same roster on the BUNDLED boot (frontend/dist/bundle.js) — what a
+      # deployed site serves first. `--bundled` builds the bundle itself before
+      # Playwright starts; its results file is flavour-stamped, so it lands in
+      # test-results/ beside the unbundled one without being compared to it.
+      - name: Run regression tests (bundled boot)
         run: |
-          npm test -- --mode=test-substrates
+          npm test -- --mode=test-regression --bundled
 
+      # always(), not !cancelled(): a job cancelled at its cap is exactly the
+      # run whose passing steps' results are worth keeping — under !cancelled()
+      # the upload was skipped and nothing uploaded for two weeks.
       - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
         with:
           name: test-results
           path: |
             scripts/output/
             docs/json/developer/test-results/
             test-results/
+          retention-days: 7
+
+  # ⛓ THE MULTICLIENT GUARD (slice sdc-multiclient-guard; ⚖ Robert 2026-12-02,
+  # "On push + nightly"). One real MultiServer, two pages on one slot: client 1
+  # checks every location (the Timer), client 2 must receive every one of them
+  # from the server. Adventure seed 1 only (~25 s of test; the rest is setup),
+  # off the COMMITTED preset (frontend/presets/adventure/AP_14089154938208861744,
+  # .archipelago included), so nothing is generated. Before this job the spec ran
+  # only in test-all-sequential.yml's dispatch, which tests origin/main, never the
+  # pushed SHA: a client break (2e0dd5c5ca, the ID-less goal client 2 waited for
+  # forever) went unseen from 2026-11-18 until a hand run. The whole sweep is the
+  # nightly's (test-multiclient-nightly.yml).
+  # Fails when either client fails (the spec asserts both failedCount == 0).
+  # Writes nothing outside the runner: no push, no branch.
+  multiclient-adventure:
+    name: Multiclient — Adventure seed 1 (two clients)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Python virtual environment
+        uses: actions/cache@v6.1.0
+        id: cache-venv
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py3.12-${{ hashFiles('requirements.txt') }}
+
+      - name: Create virtual environment and install dependencies
+        if: steps.cache-venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # MultiServer loads every world, so it needs their requirements; the
+      # root-pin constraint is the test-alttp-and-regression job's, for the same reason.
+      - name: Run ModuleUpdate
+        run: |
+          source .venv/bin/activate
+          grep -E '^[A-Za-z0-9_.-]+==[^ #]+' requirements.txt | sed 's/[[:space:]]*#.*//' > "$RUNNER_TEMP/root-pins.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/root-pins.txt" >> "$GITHUB_ENV"
+          PIP_CONSTRAINT="$RUNNER_TEMP/root-pins.txt" python ModuleUpdate.py --yes
+
+      - name: Configure host settings
+        run: |
+          source .venv/bin/activate
+          python Launcher.py --update_settings
+          python scripts/setup/update_host_settings.py minimal-spoilers
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      # The same command test-all-templates.py --multiclient runs per game
+      # (scripts/lib/test_runner.py). Playwright's webServer serves the
+      # frontend; the spec starts and stops its own MultiServer on :38281.
+      - name: Multiclient test (Adventure, seed 1)
+        env:
+          TEST_GAME: adventure
+          TEST_SEED: '1'
+          DISABLE_SINGLE_PROCESS: 'true'
+          PYTHON_PATH: .venv/bin/python3
+        run: |
+          start=$(date +%s)
+          set +e
+          npx playwright test test_json/e2e/multiclient.spec.js -g "multiclient timer test"
+          rc=$?
+          echo "Multiclient test (Adventure seed 1): rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      - name: Upload multiclient logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: multiclient-adventure-logs
+          path: |
+            test_results/multiclient/
+            server_log.txt
+            playwright-report.json
+            test-results/playwright/
+          retention-days: 7
+
+  # The on-push batch list, read off testBatches.js. No submodules.
+  # ⛓ ci-manual-moves (user ruling 2026-10-21): a batch with `pushPaths`
+  # (apworld) runs on a push only when a pushed path hits its filter — its
+  # globs plus a derived import closure, which needs `npm ci` (esbuild).
+  # FAIL-OPEN: a PR, a dispatch, an unreadable or truncated compare runs it.
+  batches:
+    name: On-push substrate batches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: List the on-push batches
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo ALL > /tmp/changed.txt
+          if [ "$EVENT" = push ]; then
+            base="$BEFORE"
+            case "$base" in ''|0000000000000000000000000000000000000000) base="$SHA~1" ;; esac
+            if files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq '.files[].filename'); then
+              n=$(printf '%s\n' "$files" | grep -c . || true)
+              if [ "$n" -lt 300 ]; then printf '%s\n' "$files" > /tmp/changed.txt; fi
+              echo "$n changed file(s) in $base...$SHA"
+            else
+              echo "could not list the changes ($base...$SHA): every batch runs"
+            fi
+          fi
+          list=$(node scripts/test/list-test-batches.js --on-push --changed=/tmp/changed.txt)
+          echo "On-push batches: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  substrates:
+    name: Substrate tests — ${{ matrix.batch }} batch
+    needs: batches
+    runs-on: ubuntu-latest
+    # Sized so the in-app runner's own 600 s budget fires first; the setup
+    # below is the bot-walks job's (no Python venv: the in-app substrate tests
+    # read only the committed presets and the submodules).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJSON(needs.batches.outputs.list) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      - name: Run substrate tests (${{ matrix.batch }} batch)
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          npm test -- --mode=test-substrates --batch="$BATCH"
+
+      # Grades the run just made against its in-app budget
+      # (scripts/test/check-batch-headroom.js): fails on NEVER STARTED / CUT OFF
+      # rows or a span over budget, annotates a WARNING past the headroom
+      # fraction — so a batch creeping up on its budget is named before it
+      # starts dropping its tail. !cancelled(): a red run is exactly the one
+      # whose headroom is worth reading.
+      - name: Budget headroom (${{ matrix.batch }} batch)
+        if: ${{ !cancelled() }}
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch="$BATCH"
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: test-results-${{ matrix.batch }}
+          path: |
+            test-results/
+            playwright-report.json
+          retention-days: 7
+
+  # The `fast` batch on the BUNDLED boot (`--bundled` runs `npm run build`
+  # first and drives `?bundled=true`). Slice ci-bundled-leg: two rows
+  # (test_region_graph_node_picker, tasw-record-coarse-autoswitch) were red
+  # only there and CI had no leg to see them. One job, `fast` only: it is the
+  # batch that absorbs every unclassified category, so a bundle-only red in a
+  # new row lands here. Its results file is flavour-stamped `bundled`, so the
+  # headroom grader reads it with `--flavour=bundled` and compare-runs never
+  # diffs it against the unbundled `fast` job's.
+  substrates-bundled:
+    name: Substrate tests — fast batch (bundled boot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      - name: Run substrate tests (fast batch, bundled boot)
+        run: |
+          npm test -- --mode=test-substrates --batch=fast --bundled
+
+      - name: Budget headroom (fast batch, bundled boot)
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch=fast --flavour=bundled
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: test-results-fast-bundled
+          path: |
+            test-results/
+            playwright-report.json
+          retention-days: 7
+
+  # The `incremental` batch on the BUNDLED boot (⚖ Robert 2026-12-01: "Also run
+  # incremental bundled"). Its rows (omsi, JtA, the mana depletion flag) left
+  # `fast` that day; this job keeps the bundled-boot coverage they had there.
+  # A second job, not a matrix, so the fast job above is unchanged.
+  substrates-bundled-incremental:
+    name: Substrate tests — incremental batch (bundled boot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      - name: Run substrate tests (incremental batch, bundled boot)
+        run: |
+          npm test -- --mode=test-substrates --batch=incremental --bundled
+
+      - name: Budget headroom (incremental batch, bundled boot)
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch=incremental --flavour=bundled
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: test-results-incremental-bundled
+          path: |
+            test-results/
+            playwright-report.json
           retention-days: 7
