@@ -195,7 +195,8 @@ class MobileLayoutManager {
   /**
    * Give a panel the preset does not list its place: right after its `mobileAfter` anchor (and any panel already
    * placed after it the same way), in the anchor's column, when that column has the anchor; otherwise the tail of
-   * the column its moduleInfo declares (declaredGroupIndex: left → first, right → last, else the middle). Used at boot (determinePanelOrder) and for a panel registered after boot (a module imported late).
+   * the column its moduleInfo declares (declaredGroupIndex: left → first, right → last, else the middle). Used at
+   * boot (determinePanelOrder) and for a panel registered after boot (a module imported late).
    * @param {string} componentType
    */
   placeUnlistedPanel(componentType) {

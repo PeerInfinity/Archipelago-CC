@@ -6,8 +6,8 @@
 // - one arrangement for every mode, saved in localStorage (`mobileLayout_arrangement`);
 // - 1–6 groups; lowering the count moves the removed groups' panels, in order, to the end of the last remaining group;
 // - a panel not in the arrangement goes where the mobile layout places an unlisted panel (after its `mobileAfter`
-//   anchor, else the end of the group its declared column names, `declaredGroupIndex`); a panel missing from a page (a mode without it) is
-//   skipped but KEEPS its saved place;
+//   anchor, else the end of the group its declared column names, `declaredGroupIndex`); a panel missing from a
+//   page (a mode without it) is skipped but KEEPS its saved place;
 // - Reset → no saved groups: the boot's small default decides the grouping again (the × option is kept);
 // - the close (×) on the tabs is HIDDEN by default (ebb14898 + 5c0d5f63, reversing 457ffd2f).
 //
