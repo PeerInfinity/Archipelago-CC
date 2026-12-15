@@ -1,0 +1,225 @@
+{
+  "story": "effects-box",
+  "case": "fixtures/effects-box",
+  "version": "000000000000",
+  "unit": "hour",
+  "day": 6,
+  "visits": [
+    {
+      "id": "lamp",
+      "label": "Light the lamp",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "lamp",
+        "title": "Light the lamp"
+      },
+      "causes": [
+        "lit"
+      ]
+    },
+    {
+      "id": "oil",
+      "label": "Fill the oil burner",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "oil",
+        "title": "Fill the oil burner"
+      },
+      "causes": [
+        "lit"
+      ]
+    },
+    {
+      "id": "key",
+      "label": "Take the key from the hook",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "key",
+        "title": "Take the key from the hook"
+      },
+      "causes": [
+        "keyed"
+      ]
+    },
+    {
+      "id": "door",
+      "label": "Open the cellar door",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": [],
+        "caused": [
+          "lit",
+          "keyed"
+        ]
+      },
+      "paper": {
+        "id": "door",
+        "title": "Open the cellar door"
+      }
+    },
+    {
+      "id": "cellar",
+      "label": "Look along the cellar shelves",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": [],
+        "caused": [
+          "lit"
+        ]
+      },
+      "paper": {
+        "id": "cellar",
+        "title": "Look along the cellar shelves"
+      },
+      "after_told_in": "door_no"
+    },
+    {
+      "id": "door_no",
+      "label": "Try the cellar door",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "door_no",
+        "title": "Try the cellar door"
+      }
+    },
+    {
+      "id": "bell",
+      "label": "Ring the shop bell",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "bell",
+        "title": "Ring the shop bell"
+      },
+      "shuts": [
+        "gate"
+      ]
+    },
+    {
+      "id": "gate",
+      "label": "Slip out by the side gate",
+      "cost": 1,
+      "after": [],
+      "needs": {
+        "read": [],
+        "solved": []
+      },
+      "paper": {
+        "id": "gate",
+        "title": "Slip out by the side gate"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q.how",
+      "ways": [
+        {
+          "papers": [
+            "gate"
+          ],
+          "requires": []
+        }
+      ]
+    },
+    {
+      "id": "q.where",
+      "ways": [
+        {
+          "papers": [
+            "door"
+          ],
+          "requires": []
+        }
+      ]
+    }
+  ],
+  "goal": {
+    "question": "q.where",
+    "papers": [
+      [
+        "door"
+      ]
+    ],
+    "ways": [
+      {
+        "papers": [
+          "door"
+        ],
+        "requires": []
+      }
+    ]
+  },
+  "effects": [
+    {
+      "id": "lit",
+      "label": "a light is burning"
+    },
+    {
+      "id": "keyed",
+      "label": "the cellar key is in my hand"
+    }
+  ],
+  "span": "loop",
+  "box": "learnt",
+  "clock": [
+    {
+      "id": "t.u0",
+      "label": "unit 0"
+    },
+    {
+      "id": "t.u1",
+      "label": "unit 1"
+    },
+    {
+      "id": "t.u2",
+      "label": "unit 2"
+    },
+    {
+      "id": "t.u3",
+      "label": "unit 3"
+    },
+    {
+      "id": "t.u4",
+      "label": "unit 4"
+    },
+    {
+      "id": "t.u5",
+      "label": "unit 5"
+    },
+    {
+      "id": "t.u6",
+      "label": "unit 6"
+    }
+  ],
+  "entities": [],
+  "observations": []
+}

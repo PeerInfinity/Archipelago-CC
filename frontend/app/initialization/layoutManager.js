@@ -2,7 +2,8 @@
 // Extracted from init.js lines 1385-1590
 
 import { setupDesktopLayout } from '../layout/desktopLayout.js';
-import { getModuleMetadata } from '../core/moduleMetadata.js';
+import { resolveLayoutPresetId } from '../layout/layoutPresetChoice.js';
+import { completeModuleInfo } from './completeModuleInfo.js';
 
 /**
  * Initializes the appropriate layout manager based on device type
@@ -49,6 +50,7 @@ export async function initializeLayoutManager(options) {
     settingsManager,
     combinedModeData,
     layoutPresets,
+    activeMode = 'default',
     runtimeModuleStates,
     moduleInfoMap,
     importedModules,
@@ -61,6 +63,10 @@ export async function initializeLayoutManager(options) {
 
   // Determine if we should use mobile or desktop layout
   const usesMobileLayout = determineLayoutMode(logger, settingsManager);
+
+  // Which layout preset this boot loads (S4: the plain address opens the small `default`, test
+  // modes keep `full`). One decision for the desktop and the mobile boot.
+  const activeLayoutId = await chooseLayoutPreset({ settingsManager, activeMode, layoutPresets, mobile: usesMobileLayout, logger });
 
   // Get the layout container
   const layoutContainer = document.getElementById('goldenlayout-container');
@@ -78,7 +84,7 @@ export async function initializeLayoutManager(options) {
       layoutContainer,
       centralRegistry,
       layoutPresets,
-      settingsManager,
+      activeLayoutId,
       moduleInfoMap,
       importedModules,
       logger,
@@ -93,6 +99,7 @@ export async function initializeLayoutManager(options) {
       panelManagerInstance,
       settingsManager,
       combinedModeData,
+      activeLayoutId,
       runtimeModuleStates,
       getModuleIdFromComponentType: createGetModuleIdFromComponentType(centralRegistry),
       filterLayoutContent,
@@ -110,6 +117,21 @@ export async function initializeLayoutManager(options) {
     goldenLayoutInstance,
     usesMobileLayout,
   };
+}
+
+/**
+ * Resolve the boot's layout preset id from the `activeLayout` setting, the mode and the address
+ * (layoutPresetChoice.js), log it, and leave it on `window.G_layoutPresetChoice` for the in-app rows.
+ * @private
+ */
+async function chooseLayoutPreset({ settingsManager, activeMode, layoutPresets, mobile, logger }) {
+  const settingId = await settingsManager.getSetting('activeLayout', 'default');
+  const search = typeof window !== 'undefined' ? window.location?.search ?? '' : '';
+  const webdriver = typeof navigator !== 'undefined' && navigator.webdriver === true;
+  const choice = resolveLayoutPresetId({ settingId, activeMode, search, webdriver, mobile, presets: layoutPresets ?? null });
+  logger.info('init', `Layout preset: "${choice.id}" (setting "${settingId}", mode "${activeMode}", reason ${choice.reason})`);
+  if (typeof window !== 'undefined') window.G_layoutPresetChoice = { ...choice, settingId, activeMode, webdriver, mobile };
+  return choice.id;
 }
 
 /**
@@ -196,7 +218,7 @@ async function setupMobileLayout(options) {
     layoutContainer,
     centralRegistry,
     layoutPresets,
-    settingsManager,
+    activeLayoutId,
     moduleInfoMap,
     importedModules,
     logger,
@@ -216,8 +238,8 @@ async function setupMobileLayout(options) {
                              importedModules.get(factoryDetails.moduleId)?.moduleInfo ||
                              {};
 
-        // Use the centralized metadata helper to ensure complete module info
-        const moduleInfo = getModuleMetadata(componentType, rawModuleInfo);
+        // Fill the defaults (title/name → componentType); the data itself lives in moduleInfo
+        const moduleInfo = completeModuleInfo(componentType, rawModuleInfo);
 
         // Priority: title first, then name, then componentType
         const title = moduleInfo.title ||
@@ -239,8 +261,7 @@ async function setupMobileLayout(options) {
       }
     });
 
-  // Resolve which layout preset to use (same logic as desktop)
-  const activeLayoutId = await settingsManager.getSetting('activeLayout', 'default');
+  // The layout preset initializeLayoutManager resolved (same decision as desktop)
   logger.info('init', `Mobile layout using active layout preset: "${activeLayoutId}"`);
 
   // Initialize the mobile layout manager

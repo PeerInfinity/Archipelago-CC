@@ -1,23 +1,34 @@
 // Core state and UI for this module
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
-import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, initializeLoopEvents } from './loopEvents.js'; // Import handlers
+import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents } from './loopEvents.js'; // Import handlers
 import panelManagerInstance from '../../app/core/panelManager.js';
 
 // Cost generation and management
-import { CostGenerator } from './costGenerator.js';
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
+import { openLoopsPanelForLoopMode } from './loopModeEntry.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 
 // --- Module Info ---
 export const moduleInfo = {
   name: 'loops',
   title: 'Loops',
   componentType: 'loopsPanel',
+  docs: 'docs/json/user/modules/loops.md',
   icon: '🔄',
   column: 3, // Right column
-  description: 'Loop mode logic and UI panel.',
+  category: 'Loop Mode Modules',
+  description: 'Queues moves, explores and location checks to run against a mana bar, with speed, save and reset controls.',
   requires: ['stateManager', 'discovery'],
+  storage: [
+    { key: 'archipelago_loop_state', kind: STORAGE_KINDS.state, label: 'Loop state (mana, XP, queue progress; saved every minute, read by Load Game)' },
+    { key: 'loops:savedQueues:v1', kind: STORAGE_KINDS.user, label: 'Your saved queues, per region' },
+    { key: 'hideDoubleMovementWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double movement warning' },
+    { key: 'hideDoubleDestinationWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double destination warning' },
+    { key: 'archipelago_loop_settings', kind: STORAGE_KINDS.state, label: 'Legacy loop settings (removed when Loops starts)' },
+  ],
 };
 
 // Other dependencies
@@ -32,7 +43,6 @@ let moduleDispatcher = null; // To store the full dispatcher instance
 let _gameStateAPI = null; // Store gameState API for access by loopUI
 
 // Cost generation instances
-let _costGenerator = null;
 let _costDataManager = null;
 let _pathFinder = null;
 
@@ -47,10 +57,6 @@ export function getGameStateAPI() {
 }
 
 // Export cost generation components
-export function getCostGenerator() {
-  return _costGenerator;
-}
-
 export function getCostDataManager() {
   return _costDataManager;
 }
@@ -78,6 +84,7 @@ let loopUnsubscribeHandles = [];
 // --- Import the actual singletons needed for injection ---
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import eventBus from '../../app/core/eventBus.js';
+import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -93,16 +100,45 @@ function log(level, message, ...data) {
 
 // --- Event Handlers --- //
 
+// Whether the CURRENT load cycle populated cost data via the in-memory
+// files:jsonLoaded path. handleRulesLoaded consumes (and resets) this to
+// decide whether still-loaded cost data is fresh or a stale leftover
+// from the previous preset — isLoaded() alone can't tell the two apart,
+// and stale costs used to survive a switch to a preset WITHOUT
+// loop_costs (and re-trigger the loop-mode auto-enable there).
+let _freshInMemoryCostLoad = false;
+// ⛓ sdc-tidy-4 item 9 — the loaded slot's loop_costs block of this cycle's in-memory document (null: none).
+let _inMemoryLoopCosts = null;
+// Bumped by every in-memory load (files:jsonLoaded). handleRulesLoaded awaits
+// a fetch for a rules file with a real path; a newer load that arrives during
+// that await makes the waiting handler STALE: it must not consume the newer
+// load's fresh flag or apply/clear costs, because the newer load's own
+// rulesLoaded follows and does all of it (B4 — before this, the stale handler
+// ate the flag and the newer world came up with its loop_costs cleared and
+// loop mode off).
+let _loadGeneration = 0;
+
 // Pick up loop_costs from an in-memory rules.json before stateManager
 // finishes loading them. Fires for editor / procgenPipeline paths where
-// there's no URL to refetch from.
+// there's no URL to refetch from. A payload WITHOUT loop_costs clears
+// any previous preset's cost data — the new world wasn't generated with
+// loop mode in mind. ⛓ P1a — `loop_costs` is per player: the block read is
+// the LOADED slot's (`selectedPlayerId`, which every publisher carries); a
+// document whose map has no entry for that slot runs with loop mode OFF.
 function handleFilesJsonLoaded(eventData) {
+  _loadGeneration += 1;
   if (!_costDataManager) return;
   const jsonData = eventData?.jsonData;
   const sourceName = eventData?.sourceName ?? 'unknown';
-  const embedded = jsonData?.loop_costs;
+  const embedded = jsonData?.loop_costs?.[String(eventData?.selectedPlayerId)];
   if (embedded) {
     _costDataManager.applyEmbeddedLoopCosts(embedded, sourceName);
+    _freshInMemoryCostLoad = true;
+    _inMemoryLoopCosts = embedded;
+  } else {
+    _costDataManager.clear();
+    _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
   }
 }
 
@@ -125,16 +161,30 @@ async function handleRulesLoaded(eventData) {
   if (_costDataManager) {
     const rulesPath = eventData?.source;
     let loadedNow = false;
-    if (typeof rulesPath === 'string' && rulesPath.length > 0) {
-      try {
-        loadedNow = await _costDataManager.tryLoadEmbedded(rulesPath);
-      } catch (err) {
-        log('warn', '[Loops Module] tryLoadEmbedded threw:', err);
-      }
+    const generation = _loadGeneration;
+    const isCurrent = () => generation === _loadGeneration;
+    // ⛓ sdc-tidy-4 item 9 — the in-memory document's loop_costs (applied by files:jsonLoaded this cycle) win;
+    // the rules file is refetched only when that document carried none for the loaded slot.
+    try {
+      loadedNow = await _costDataManager.loadForRulesCycle({
+        rulesPath, playerId: eventData?.playerId, inMemoryLoopCosts: _freshInMemoryCostLoad ? _inMemoryLoopCosts : null, isCurrent,
+      });
+    } catch (err) {
+      log('warn', '[Loops Module] loadForRulesCycle threw:', err);
     }
-    // Clear only when no source resolved AND no in-memory load
-    // populated cost data. isLoaded() reflects either path.
-    if (!loadedNow && !_costDataManager.isLoaded()) {
+    if (!isCurrent()) {
+      log('info', `[Loops Module] A newer world arrived while ${rulesPath} loaded; leaving it to that world's rulesLoaded`);
+      return;
+    }
+    // Clear unless THIS load cycle populated cost data (either the
+    // real-file path above or the in-memory files:jsonLoaded handler).
+    // Checking isLoaded() here was not enough — data left over from the
+    // PREVIOUS preset also reads as loaded, and it must not survive
+    // into a preset without loop_costs.
+    const fresh = loadedNow || _freshInMemoryCostLoad;
+    _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
+    if (!fresh) {
       _costDataManager.clear();
       log('info', '[Loops Module] No embedded loop_costs; cost data cleared for new rules');
     }
@@ -163,6 +213,22 @@ async function handleRulesLoaded(eventData) {
     _moduleEventBus.publish('loops:setLoopMode', {
       action: 'enable',
       activatePanel: false,
+    });
+  } else if (_moduleEventBus?.publish
+      && (_gameStateAPI?.getState?.()?.isLoopModeActive ?? false)) {
+    // Symmetric auto-exit: the freshly-loaded preset carries no
+    // loop_costs, so an active loop mode is a leftover from the
+    // previous preset. Under the M3b strict action gate a leaked
+    // active flag would lock down the new world's mode-integrated
+    // substrates (maze free play blocked with an empty queue).
+    log('info', '[Loops Module] No cost data for the new rules; auto-exiting loop mode');
+    _moduleEventBus.publish('loops:setLoopMode', {
+      action: 'disable',
+      activatePanel: false,
+      // Exempt from the requiresLoopMode guard rail: this is the system
+      // auto-disable for a preset WITHOUT loop_costs (never a
+      // requires-loop-mode world), not a user-initiated leave.
+      auto: true,
     });
   }
 
@@ -206,16 +272,19 @@ export function register(registrationApi) {
   });
 
   // Register cost generation public functions
-  registrationApi.registerPublicFunction(moduleInfo.name, 'getCostGenerator', () => {
-    return _costGenerator;
-  });
-
   registrationApi.registerPublicFunction(moduleInfo.name, 'getCostDataManager', () => {
     return _costDataManager;
   });
 
   registrationApi.registerPublicFunction(moduleInfo.name, 'getPathFinder', () => {
     return _pathFinder;
+  });
+
+  // ⛓ APWORLD SUBSTRATE CHANGE S3 — the loop start (where a reset teleports):
+  // the ONE rule, `LoopState._resolveLoopStartRegion`, for the mana-out reset
+  // (`resourceChannels.fireLoopResetTeleport`) to read instead of a copy.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'getLoopStartRegion', () => {
+    return loopStateSingleton?._resolveLoopStartRegion?.() ?? null;
   });
 
   // Whether loop mode is currently active. The canonical flag lives on
@@ -238,7 +307,54 @@ export function register(registrationApi) {
   // (loops + substrate share a tab group → suppress) and different-
   // stack layouts (panels are independent → activation doesn't push
   // loops off → suppression unnecessary).
+  // M3b: the region currently open for parked Manual/Record live play,
+  // or null. Substrates consult this for the live-play drain rule —
+  // e.g. the maze enables its native per-tile mana drain during parked
+  // live play (fine-grained substrates own their live-play economy).
+  registrationApi.registerPublicFunction(moduleInfo.name, 'livePlayRegion', () => {
+    return loopStateSingleton.livePlayRegion?.() ?? null;
+  });
+
+  // D2 slice 1: the region a SOLVER is driving, or null. The companion to
+  // livePlayRegion() for substrates that gate their clock on the queue's
+  // park — livePlayRegion() is null while a solver drives, so a Bot block
+  // would otherwise run against a frozen substrate.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'botSolverRegion', () => {
+    return loopStateSingleton.botSolverRegion?.() ?? null;
+  });
+
+  // M3b: the strict loop-mode action gate, as consulted by modules
+  // OUTSIDE the loops dispatcher receivers. procgenPlayer calls this at
+  // the top of its user:regionMove handler — it sits at a higher load
+  // priority than loops (it receives the event first and publishes the
+  // substrate loadRegion), so a loops-side receiver could not block the
+  // substrate-visible move. Returns true when the action may proceed;
+  // publishes loops:clickIgnored feedback when blocking.
+  // The last start-gate refusal (or null): what stopped the queue, and why.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'getLastActionRefusal',
+    () => (loopStateSingleton?.lastActionRefusal ? { ...loopStateSingleton.lastActionRefusal } : null));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'gateSubstrateAction', ({ kind, regionName, eventName = null, data = null } = {}) => {
+    const verdict = loopStateSingleton.evaluateActionGate?.({ kind, regionName, eventName, data });
+    if (!verdict || verdict.allowed) return true;
+    _moduleEventBus?.publish?.('loops:clickIgnored', {
+      kind,
+      regionName,
+      expectedRegion: verdict.expectedRegion ?? null,
+      reason: verdict.reason,
+      payload: data ?? {},
+    });
+    return false;
+  });
+
   registrationApi.registerPublicFunction(moduleInfo.name, 'isFocusLocked', () => {
+    // Instant (M3): while the running block is set to Instant, suppress
+    // substrate panel self-activation for its whole run — an instant block
+    // completes headlessly in one frame, so there's nothing to watch. This
+    // is independent of keepFocused / the active tab (an instant block must
+    // not steal focus even when loops isn't the active panel). Reuses the
+    // same predicate the substrates and the Playback panel-activation gates
+    // (_handlePlaybackReplayEntry / _handleCustomQueueEntry) already consult.
+    if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
     return loopStateSingleton.keepFocused === true
       && panelManagerInstance.isPanelActive(moduleInfo.componentType);
   });
@@ -289,6 +405,17 @@ export function register(registrationApi) {
         default: false,
         label: 'Keep This Panel Focused',
       },
+      defaultBlockMode: {
+        type: 'string',
+        default: 'record',
+        enum: ['record', 'playback', 'manual'],
+        label: 'Default Mode for New Blocks',
+      },
+      autoSwitchToPlaybackAfterRecord: {
+        type: 'boolean',
+        default: true,
+        label: 'Auto-switch to Playback after recording',
+      },
     },
   });
 
@@ -317,6 +444,18 @@ export function register(registrationApi) {
     moduleInfo.name,
     'user:exitClicked',
     handleUserExitClickedForLoops,
+    { direction: 'up', condition: 'conditional', timing: 'immediate' }
+  );
+
+  // M3b: receiver for performed substrate explores. Loops sits at a
+  // higher load priority than discovery, so an initialTarget:'bottom'
+  // dispatch reaches this handler first — the strict action gate can
+  // swallow disallowed explores, and allowed parked live-play ones are
+  // charged + captured before propagating up to discovery.
+  registrationApi.registerDispatcherReceiver(
+    moduleInfo.name,
+    'loop:exploreCompleted',
+    handleLoopExploreCompletedForLoops,
     { direction: 'up', condition: 'conditional', timing: 'immediate' }
   );
 
@@ -355,13 +494,26 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopUI:clickToQueueChanged');
   registrationApi.registerEventBusPublisher('loops:setLoopMode');
   registrationApi.registerEventBusPublisher('loops:clickIgnored');
+  // ActionNodes design §3: a start-gate refusal (which entry, which region,
+  // why), and the `act` verb's completion (the named-action table's
+  // event-bus row; the substrate's runtime applies the results).
+  registrationApi.registerEventBusPublisher('loops:actionRefused');
+  registrationApi.registerEventBusPublisher('loop:actionCompleted');
+  // N4: a summary Playback applied (a substrate that earns from play earns the recorded visit)
+  registrationApi.registerEventBusPublisher('loops:summaryApplied');
+  // bulletml N5: every mana spend with its region and substrate (Noiz2sa trains from it)
+  registrationApi.registerEventBusPublisher('loops:manaSpent');
   registrationApi.registerEventBusPublisher('loopState:manualEntered');
   registrationApi.registerEventBusPublisher('loopState:manualResumed');
   registrationApi.registerEventBusPublisher('loopState:queuePausedUntilReset');
+  registrationApi.registerEventBusPublisher('loopState:botWalkFailed');
+  // loopState activates the substrate panel on manual / playback entry
+  // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry /
+  // customQueue). Every other ui:activatePanel publisher registers itself;
+  // loops was the lone omission, which warned when Playback fired.
+  registrationApi.registerEventBusPublisher('ui:activatePanel');
 
   // Cost generation events
-  registrationApi.registerEventBusPublisher('costGenerator:progress');
-  registrationApi.registerEventBusPublisher('costGenerator:complete');
   registrationApi.registerEventBusPublisher('costDataManager:loaded');
   registrationApi.registerEventBusPublisher('costDataManager:loadError');
   registrationApi.registerEventBusPublisher('costDataManager:cleared');
@@ -416,6 +568,14 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   
   // Store the API for access by loopUI
   _gameStateAPI = gameStateAPI;
+
+  // A substrate that declares `loopSupport.strictQueueActions` (ActionNodes)
+  // refuses a custom action its `queueActions` does not list AT QUEUE TIME,
+  // whatever control queued it (strictQueueActions.js). Every other region is
+  // waved through by the guard, exactly as before.
+  initializationApi.getModuleFunction('gameState', 'setCustomActionGuard')?.(
+    (actionName, regionName) => loopStateSingleton.customActionRefusal(actionName, regionName),
+  );
   
   if (!gameStateAPI.getPath) {
     log('error', '[Loops Module] Could not get gameState API functions');
@@ -467,17 +627,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     // Create CostDataManager instance
     _costDataManager = new CostDataManager(_moduleEventBus);
 
-    // Create CostGenerator instance with dependencies
-    _costGenerator = new CostGenerator({
-      loopState: loopStateSingleton,
-      stateManager: stateManager,
-      pathFinder: _pathFinder,
-      eventBus: _moduleEventBus,
-      costDataManager: _costDataManager,
-      dispatcher: moduleDispatcher,
-      gameStateAPI: gameStateAPI,
-    });
-
     // Inject costDataManager into loopState for per-region/per-location cost lookups
     if (loopStateSingleton && typeof loopStateSingleton.setCostDataManager === 'function') {
       loopStateSingleton.setCostDataManager(_costDataManager);
@@ -491,7 +640,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
         // Core state
         get state() { return loopStateSingleton; },
         get costData() { return _costDataManager; },
-        get costGenerator() { return _costGenerator; },
         get pathFinder() { return _pathFinder; },
         get gameState() { return _gameStateAPI; },
 
@@ -532,7 +680,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
           console.log(`
 loops.state          - Full LoopState object
 loops.costData       - CostDataManager (region/location costs)
-loops.costGenerator  - CostGenerator instance
 loops.pathFinder     - PathFinder instance
 loops.gameState    - GameState API
 
@@ -595,6 +742,20 @@ loops.queue          - Current action queue
     );
   }
 
+  // ?mode=loops (or the loopModeEnabled setting) asks for loop mode. Loop mode is entered by LoopUI, the Loops panel,
+  // so a layout without its tab opens it here, once panels can be opened (frontend-firstload-fixes; ⚖ the maintainer
+  // 2026-12-13, Q4 "Auto-open the Loops tab").
+  const bootBus = _moduleEventBus;
+  whenPanelsCanOpen(() => {
+    openLoopsPanelForLoopMode({
+      search: typeof window !== 'undefined' ? window.location?.search ?? '' : '',
+      loopModeEnabled: moduleSettings?.loopModeEnabled === true,
+      opener: getPanelOpener(),
+    }).then((outcome) => {
+      if (outcome === 'opened') log('info', '[Loops Module] Loop mode asked for and the layout had no Loops tab: opened it');
+    }, (error) => log('warn', '[Loops Module] Could not open the Loops tab for loop mode:', error));
+  }, (handler) => subscribeWithReplay(bootBus, 'app:readyForUiDataLoad', handler));
+
   log('info', '[Loops Module] Initialization complete.');
 
   // Return cleanup function
@@ -606,7 +767,6 @@ loops.queue          - Current action queue
     moduleDispatcher = null; // Clear the dispatcher on cleanup
 
     // Clear cost generation components
-    _costGenerator = null;
     _costDataManager = null;
     _pathFinder = null;
 

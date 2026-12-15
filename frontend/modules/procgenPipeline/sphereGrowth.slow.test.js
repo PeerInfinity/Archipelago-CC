@@ -597,21 +597,23 @@ describe('growSpheres (bounce) — zone realisation + oracle', () => {
             const rulesJson = buildRulesJson(grid, {
                 startCell, seed, embedSphereLog: false,
                 completionConditionItem: 'Victory',
-                // the panel locks the start-stack arrow's canonical
+                // the panel pins the start-stack arrow's canonical
                 // placement (multiworld fill must keep it an arrow)
-                lockedCanonicalItems: ['Right arrow'],
+                pinnedCanonicalItems: ['Right arrow'],
             });
             const computed = computeItemSpheres(rulesJson);
             expect(compareSpheresToPlan(computed, plan)).toEqual([]);
 
-            // locked:true landed on exactly the start-stack arrow location
-            const lockedLocs = Object.values(rulesJson.regions['1'])
-                .flatMap((r) => r.locations.filter((l) => l.locked));
-            expect(lockedLocs).toHaveLength(1);
-            expect(lockedLocs[0].item.name).toBe('Right arrow');
+            // pinned:true landed on exactly the start-stack arrow location
+            // (and `locked` — Archipelago's observation — on none)
+            const allLocs = Object.values(rulesJson.regions['1']).flatMap((r) => r.locations);
+            const pinnedLocs = allLocs.filter((l) => l.pinned);
+            expect(pinnedLocs).toHaveLength(1);
+            expect(pinnedLocs[0].item.name).toBe('Right arrow');
+            expect(allLocs.filter((l) => l.locked && l.id != null)).toEqual([]);
             const startRegionName = grid.getRegion(startCell).region_id;
             expect(rulesJson.regions['1'][startRegionName].locations
-                .some((l) => l.locked)).toBe(true);
+                .some((l) => l.pinned)).toBe(true);
         }, 120000);
 
     it('a starting-item arrow rides rules.json and the oracle still holds (mixed start)', () => {
@@ -690,6 +692,38 @@ describe('growSpheres (bounce) — zone realisation + oracle', () => {
         });
         const computed = computeItemSpheres(rulesJson);
         expect(compareSpheresToPlan(computed, plan)).toEqual([]);
+    }, 120000);
+});
+
+describe('growSpheres — an unrealisable wave gate aborts LOUDLY with the substrate hint', () => {
+    // Re-pointed from runnerSphereGrowth.slow.test.js's "sweep-saturating
+    // profiles abort growth loudly with the runner hint" when the runner
+    // substrate was deleted (Cloudberry P4b). The ENGINE claim is the same:
+    // when no host can realise a wave's entry gate, growSpheres THROWS (no
+    // silent fallback) and the message carries each active substrate's
+    // `gateHostingHint` — the realisable-gate constraint is the substrate's,
+    // the error is the engine's. Bounce's constraint: one physics-arrowless
+    // portal per level, so sphere 1 must fit in at most 2 regions; four
+    // sphere-1 items at one item per region cannot.
+    it('bounce-only, 4 sphere-1 items at 1 item/region: throws with the bounce hint', () => {
+        const plan = {
+            seed: 1,
+            spheres: [
+                { sphere: 1, items: ['Right arrow', 'Left arrow', 'Springs', 'Blue platforms'] },
+                { sphere: 2, items: ['key_red', 'key_blue', 'key_green'] },
+                { sphere: 3, items: ['Victory'] },
+            ],
+        };
+        expect(() => growSpheres({
+            regionSize: { width: 8, height: 6 },
+            seed: 1,
+            growthParams: {
+                spherePlan: plan,
+                substrateQuotas: { bounce: 99 },
+                startSubstrate: 'bounce',
+                maxItemsPerRegion: 1,
+            },
+        })).toThrow(/no host can realise a wave-\d+ entry gate\. For bounce-only worlds/);
     }, 120000);
 });
 

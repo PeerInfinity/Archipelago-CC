@@ -1,0 +1,28 @@
+{
+  "shots": {
+    "phone-390-alttp-after": {
+      "nodes": 239,
+      "merged": 0,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": false,
+      "cellsPainted": 0,
+      "mapNodes": 0,
+      "artCoverage": "none",
+      "artCells": 0,
+      "modelBuilds": 0,
+      "hint": "This world has no Region Map art: drawing graph nodes",
+      "layoutPreset": "cose",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "8c156679db496b90",
+      "horizontalScroll": false
+    }
+  },
+  "errors": {
+    "phone": [
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8152\" from accessing a cross-origin frame.",
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8152\" from accessing a cross-origin frame."
+    ]
+  }
+}

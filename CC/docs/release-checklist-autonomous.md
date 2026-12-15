@@ -7,8 +7,9 @@ fix-up scripts — with the human approving each outward-facing step.
 
 > **Status: work in progress.** The original [release-checklist.md](release-checklist.md)
 > remains the authoritative document. This file is being written phase by
-> phase as each is run for real. **Migrated so far: Phases 2, 3, 4, 5, 6, 7.**
-> Phases 1 and 8 below are stubs that point back at the original.
+> phase as each is run for real. **Migrated so far: Phases 2, 3, 4, 5, 6, 7,
+> and Phase 1's cadence policy (§1.0) and release check (§1.4).** Phase 1's
+> merge steps and Phase 8 are stubs that point back at the original.
 
 ---
 
@@ -72,16 +73,102 @@ watch`. Prefer watching to fixed-delay polling.
 
 ## Phase 1: Upstream Sync
 
-> **Stub — not yet migrated.** Follow Phase 1 of
+### 1.0 Release cadence: one sync per upstream release, at the tag
+
+**Policy (adopted 2026-09-22):** the fork syncs with upstream **once per
+upstream Archipelago release**, and it merges the **release tag**, not
+`upstream/main`. A release of this fork is then "Archipelago-CC on AP `X.Y.Z`":
+the fork's upstream base is exactly a shipped upstream version, and the stable
+repo (Phase 8) carries that same base.
+
+```bash
+git fetch upstream --tags
+gh release list --repo ArchipelagoMW/Archipelago --limit 5   # the newest non-prerelease is the target
+git merge <X.Y.Z>                                            # the TAG — not upstream/main
+```
+
+Rules that follow from it:
+
+- **No merges from `upstream/main` between releases.** Merging `main` puts the
+  fork *past* the release it would next sync to, and the release point can then
+  only be restored by reverting, which is not practical with fork commits on top.
+  If an upstream fix is needed sooner, **cherry-pick** it and record it in
+  `docs/json/developer/diffs/` so the next tag merge expects the duplicate.
+- **Release candidates (`-rcN`) are not sync targets.** Wait for the final tag.
+- **One upstream release, one fork release cycle.** The merge starts Phases 1–8.
+  Name the cycle after the upstream version (preset tag annotation, commit
+  messages, the stable sync message), not after `Utils.__version__` on a
+  development `main`. That value is the *next* version and has not shipped.
+- **Check first that the tag is ahead of the last merge:**
+  `git merge-base --is-ancestor <X.Y.Z> HEAD` must **fail**. If it passes, the
+  fork already contains that release, so there is nothing to sync at the tag.
+
+**Why the cadence starts at 0.6.8, not 0.6.7:** before this policy the fork
+merged `upstream/main` whenever it chose. The last such merge (`4b9ec83721`,
+2026-06-25, upstream `e6e0bc3042` of 2026-06-20) is already about 2.5 months
+past the `0.6.7` tag (`debe4cf035`, 2026-04-01), so matching 0.6.7 exactly would
+mean reverting upstream work under three months of fork commits. The stable
+repo's last sync (2026-03-27) is not at a release tag either (upstream `main`
+then was between 0.6.7-rc1 and -rc2). **The first release-aligned sync is
+`0.6.8`.**
+
+**Detection:** a new upstream release is found by checking
+`gh release list --repo ArchipelagoMW/Archipelago` (the newest entry that is
+neither a prerelease nor a draft) and comparing it with the last release this
+fork synced to. See §1.4.
+
+### 1.1–1.3 Diffs baseline, merge, diffs refresh
+
+> **Not yet migrated.** Follow Phase 1 of
 > [release-checklist.md](release-checklist.md) (diff baseline → merge upstream →
 > regenerate diffs → merge Universal Tracker → merge fuzzer → regenerate diffs).
-> This phase is largely manual/local and unchanged by the autonomous model; it
-> will be migrated here once Phase 2 settles.
+> **One change applies:** its §1.2 `git merge upstream/main` becomes
+> `git merge <X.Y.Z>` under the §1.0 policy, and the `<NEW_COMMIT>` used for the
+> post-merge diffs is the tag's commit (`git rev-parse <X.Y.Z>^{commit}`).
+
+### 1.4 Checking for a new release
+
+There is **no automated notification** (the user declined one on 2026-09-22).
+Check by hand whether upstream has published a release newer than the one the
+fork last synced to. The last-synced version is the latest upstream tag that is
+an ancestor of `main`:
+
+```bash
+git fetch upstream --tags
+git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' --exclude '*-rc*' main   # e.g. 0.6.7
+gh release list --repo ArchipelagoMW/Archipelago --exclude-pre-releases --exclude-drafts --limit 1
+```
+
+If the two differ, a new release is ready to sync. The merge itself remains a
+human-approved start of a release cycle.
+
+### 1.5 Contract with later phases
 
 Phase 1's only hard contract for the rest of this document: when it finishes,
 **all code changes are committed and pushed to `origin/main`**, and
 `origin/main` is the *pre-regen* reference (the preset workflow restores
 preserved dev presets from it — see Phase 2).
+
+### Rule Builder regression coverage (custom rules etc.)
+
+When an upstream sync touches `rule_builder/` (new rule types, `field_resolvers`,
+custom-rule machinery), the **`worlds/rulebuilder_test`** world is the regression
+guard. It is a tiny hidden fixture that exercises the rule_builder vocabulary
+end-to-end — generation → exporter → frontend — including a game-specific custom
+`Rule` subclass (`HasTreasure`), `FromOption`, `OptionValue`, dynamic counts,
+`Compare`/`Arithmetic`/`Min`/`MaxValue`, `AtLeast`, `HasGroup`, etc. No external
+download is needed (the world lives in the repo). Its coverage rides on the
+existing suites:
+
+- **Python side:** `pytest worlds/rulebuilder_test/test/` (also runs in the
+  general world suite), plus `pytest test/general/test_rule_builder.py` and
+  `pytest test_json/rule_builder/`.
+- **Export → frontend side:** its **spoiler test** runs as part of Phase 5's
+  spoiler suite (`test-all-sequential` / `test-spoiler-fuzz`); a green
+  `rulebuilder_test` spoiler result means custom rules and the rest of the
+  vocabulary still round-trip to the frontend. (Historical note: this support was
+  first developed against the Baba Is You apworld, which is *not* a stable apworld
+  and is kept out-of-repo at `custom_worlds_disabled/baba_is_you.apworld`.)
 
 ---
 
@@ -132,7 +219,7 @@ the branch itself before you merge.
 ### 2.1 Exclusions (verify before generating)
 
 Some games are intentionally excluded from generation (see
-`scripts/test/template-exclude-list.json`, wired into
+`scripts/data/template-exclude-list.json`, wired into
 `scripts/utils/generate_all_templates.sh`):
 
 - **`generation_exclude_list`** — OoT (string-compiled rules the exporter can't
@@ -141,6 +228,15 @@ Some games are intentionally excluded from generation (see
 - **UT Pickle Mode** → permanent `exclude_list` (it is a tracker mode, not a game).
 - **Seedling** → `worldgen_test_exclude_list` (its worldgen variant generates
   broken; the base preset is kept).
+
+- **`worldgen_generation_whitelist`** (2026-08-30) — a *whitelist*, not an
+  exclude list: the ONLY base templates whose worldgen world
+  (`worlds/<x>_worldgen`) and preset are generated and committed. Applied by
+  `list-template-files.py --include` after the exclude lists. Every other
+  game's worldgen variant is transient — `test-world-generator.py` builds and
+  deletes it. Today: A Link to the Past, APCalc, Baking Adventure, Coding
+  Adventure, DepGraph, Metamath, TOEM original, TOEM rule builder.
+  `generate_worldgen2` now defaults to **false**.
 
 If Phase 1 added or removed games, reconcile these lists first.
 
@@ -164,6 +260,32 @@ lingering from the upstream merge); the `merge` run produces the final regen.
 Run each **once**. If a code fix forces a re-run, just re-dispatch — the squash
 merge-back (next step) keeps `main` clean regardless of how many runs `generated-presets`
 accumulated.
+
+**What each mode is actually for — and when one `merge` run is enough.** A
+`merge` run on its own already lands *both* the additions and the deletions:
+it merges `origin/main` into the branch (so the branch tree *is* main's tree),
+`clean_existing` wipes `frontend/presets/` and `worlds/*_worldgen*` from that
+tree, the script regenerates the generation set, and the `Generate presets`
+commit stages the new files **and** the deletion of everything it did not
+regenerate. The squash merge-back copies the branch's tree, so `main` gets
+exactly that. `reset` exists for one specific problem: **zombie files** — files
+the branch still carries that `main` deleted long ago and that no step
+regenerates or removes (the "Remove files deleted on main" step only sees
+deletions newer than the merge base). Measure before spending a run:
+
+```bash
+git fetch origin generated-presets
+# Anything the branch has that main does not, outside the regenerated trees:
+git diff --name-status origin/main origin/generated-presets -- . \
+  ':(exclude)frontend/presets/' ':(exclude)worlds/' | grep '^A'
+git merge-base --is-ancestor origin/main origin/generated-presets && echo ancestor
+```
+
+Zero `A` lines and `ancestor` ⇒ a single `merge` run suffices (2026-08-30:
+0 zombies after the baseline run; only `world-mapping.json`,
+`scripts/output/world-generator/test-results.json` and
+`generated_commands.sh` differed, all regenerated). Any `A` line ⇒ run
+`reset` first.
 
 Review the merge run's logs for error floods (`gh run view --log-failed`).
 Known-clean release signatures: 0 "Failed to analyze or expand rule", no
@@ -261,11 +383,25 @@ It:
 2. restores the preset dirs listed in
    `scripts/release/preserved-dev-presets.txt` from the ref and merges their
    `preset_files.json` entries back, so the dev index = canonical + preserved.
+3. keeps the preserved presets marked `<id> public` in the list in
+   `preset_files.live.json` too (their dev entry, unchanged): dev-built presets
+   a person must find on the deployed site, e.g. `seedling_playthrough`, which
+   a tutorial tells them to load. Live = canonical + public.
 
-The preserved set is **only** the genuine dev/demo presets
-(`jta_mixed_test`, `jta_substrate_test`, `procgen_maze`, `robotkitty_tilemap`).
-Worldgen worlds (`worlds/*_worldgen`) and `*_worldgen` preset dirs are
-**intentionally not preserved** — do not add them to the list.
+The preserved set is every preset dir on `main` that the workflow does not
+produce: the dev/demo/test presets (`jta_*_test`, `omsi_*_test`,
+`robotkitty_tilemap`, `seedling_atlas*`, `seedling_playthrough`) **and** the
+hand-maintained worldgen demos (`bounce_worldgen` and the Cloudberry worlds; `runner_worldgen` /
+`runner_sphere_worldgen` until the runner substrate was deleted, 2026-11-02), whose `worlds/<id>` package the script restores as
+well (2026-08-30). *Workflow-produced* worldgen worlds and their preset dirs —
+the `worldgen_generation_whitelist` set — are **not** preserved: the workflow
+regenerates them; do not add those. Nor is `procgen_maze` since 2026-09-28: the script's
+`procgen_maze` section produces its three tiers (so it is in the canonical
+`preset_files.live.json` too), and `node scripts/procgen/check-procgen-maze-recipe.mjs`
+says whether a regeneration would move them — run it before the dispatch, and
+expect a re-record, not a restore, when it is red. Before each release, diff
+`git ls-tree -d --name-only origin/main frontend/presets/` against the
+`generated-presets` branch and add any new hand-made dir to the list.
 
 ### 2.6 Verify before pushing
 
@@ -280,7 +416,7 @@ python3 - <<'PY'
 import json
 live=json.load(open('frontend/presets/preset_files.live.json'))
 dev =json.load(open('frontend/presets/preset_files.json'))
-print('dev - live =', sorted(set(dev)-set(live)))   # expect the preserved ids only
+print('dev - live =', sorted(set(dev)-set(live)))   # expect the preserved ids that are NOT marked public
 print('live - dev =', sorted(set(live)-set(dev)) or '(none)')
 PY
 ```
@@ -802,16 +938,24 @@ else, then commit.
 ```bash
 source .venv/bin/activate
 python scripts/build/pack_json_tools_installer.py          # -> apworlds/json_tools_installer.apworld
-for g in metamath depgraph jta bakingadventure codingadventure; do
+for g in metamath depgraph bakingadventure codingadventure spoiler_export_hook; do
   python scripts/build/pack_apworld.py "$g"                # -> apworlds/<g>.apworld
 done
+python scripts/build/pack_upstream_rules_addon.py         # -> apworlds/upstream_rules_addon.apworld (vendors exporter/)
 ```
 
-The pack scripts produce **deterministic** zips, so only APWorlds whose *source*
-changed since the last pack show up in `git status` — the rest repack
-byte-identical. Commit only the changed `apworlds/*.apworld` (they're tracked
-release artifacts). (2026-06-27: `json_tools_installer`, `depgraph`, `metamath`
-changed; `jta`/`bakingadventure`/`codingadventure` byte-identical.)
+The pack scripts are **content-deterministic but not byte-deterministic**:
+zip entries embed filesystem mtimes, so a repack of unchanged sources can
+still show as modified in `git status` (2026-07-07 finding — the earlier
+"byte-identical" claim here was wrong). Don't use `git status` churn to decide
+what changed; the unit test
+`worlds/json_tools_installer/test/test_packed_apworld_freshness.py` compares
+tracked apworlds against fresh packs **by content** and fails on real
+staleness — run it (or the whole installer suite) and commit every
+`apworlds/*.apworld` it flags. Note the tracked artifacts are what the
+download links and the `--dev` installer serve: **an unrepacked apworld ships
+stale code even when the repo source is current** (this bit twice in 2026-07;
+the freshness test now guards it).
 
 ### 7.2 Dev installer test
 
@@ -827,9 +971,15 @@ safe pattern:
 
 ```bash
 for v in "--dev" "--dev --all" "--dev --romless" "--dev --all --romless"; do
-  python scripts/install_json_tools.py $v --fresh --target-dir /tmp/jt-test
+  python scripts/install_json_tools.py $v --upstream-fixes --fresh --target-dir /tmp/jt-test
 done
 ```
+
+`--upstream-fixes` is required for the ALttP (romless) UT-fuzz to pass: it
+overlays the fork's upstream world-bug fixes (notably the ALttP bunny-rules fix)
+onto the cloned vanilla worlds. It is opt-in — NOT installed by default — so the
+test must request it explicitly. (`--dev --all` already includes it via `--all`;
+passing the flag too is harmless.)
 
 Each run installs the JSON Tools Installer APWorld into the fresh clone, downloads
 + patches components from dev `main`, and runs verification (spoiler + UT-fuzz).
@@ -837,20 +987,97 @@ Non-romless variants verify on **Adventure**; `--romless` variants verify on
 **A Link to the Past** (ROM-less ALttP). The installer **exits non-zero if any
 verification test fails** (`[WARN] Some unexpected test failures occurred`).
 
-2026-06-28 results: `--dev` and `--dev --all` fully pass (Adventure spoiler +
-UT-fuzz). The **romless (ALttP) path failed** — bare `--romless` didn't generate
-the ALttP template (`Requested files not found: A Link to the Past.yaml`) so its
-spoiler failed; `--all --romless` spoiler passed but ALttP UT-fuzz failed in both
-romless variants. Deferred (ALttP is the known-fragile ROM-less special case);
-the non-romless install path is verified. See memory
-`project_romless_installer_alttp`.
+2026-06-28 results: **all four variants exit 0.** `--dev` and `--dev --all` pass
+(Adventure spoiler + UT-fuzz); both romless variants now pass too (ALttP imports,
+template generates, spoiler PASS, installer reports UT-fuzz PASS). The earlier
+romless failure was a **patch-version skew** — the installer applied a stale
+0.6.7 romless snapshot to a 0.6.8 env (`alttp/__init__.py` imported the
+since-removed `check_enemizer`) → alttp unregistered. Fixed by adding a
+version-detected snapshot (`scripts/build/generate_romless_patches.py` →
+`json_tools_patches/<ver>/romless/`) and version-aware selection in the installer
+(commits `398c01b1b`, `6eb1e05df`, apworld repack `b83d64641`).
 
-### 7.3 Manual GUI installer test (human-run, not autonomous)
+Three further issues were found and fixed while making the romless ALttP UT-fuzz
+actually pass on clean installs (it had been masked because the UT-fuzz step
+gates its exit code on harness *Errors*, not per-seed *Failures*):
+1. **Enemizer ROM read** — `alttp/EnemyShuffle.py` read the base ROM during item
+   generation; guarded under `check_rom_available` and shipped via the romless
+   patch (`24efebb90`).
+2. **rule_builder packaging** — `world_generator` (a default component) hard-imports
+   the fork rule_builder, which wasn't a default component, so bare installs had an
+   unimportable `world_generator` and UT worldgen tracking failed; added
+   `rule_builder` to `DEFAULT_COMPONENTS` (`9e6c97ed9`).
+3. **ALttP bunny rules** — vanilla `set_bunny_rules()` bugs made superbunny access
+   too permissive (Superbunny Cave mismatch); the fork fix
+   (`worlds/alttp/Rules.py`) and other fork upstream world fixes now ship via the
+   opt-in `upstream_fixes` component, enabled in the loop above with
+   `--upstream-fixes` (`0e85b0854`, `195dd7dac`).
+
+Final result (run with `--upstream-fixes`): **all four variants exit 0, spoiler
+PASS, and UT-fuzz 10/10 success / 0 failures** (both Adventure and ALttP). See
+memory `project_romless_installer_alttp`.
+
+Two further opt-in variants exist since 2026-07-07 (not part of the standard
+four-variant loop; run them when the release touched dependency handling or the
+uninstall path):
+
+```bash
+python scripts/install_json_tools.py --dev --fresh --skip-setup --skip-tests \
+    --test-apworld-deps --test-uninstall --target-dir /tmp/jt-test
+```
+
+`--test-apworld-deps` seeds the clone with `metamath.apworld` before installing
+and asserts the installer auto-installed its requirements (metamathpy imports,
+MetaMath generates). `--test-uninstall` snapshots the clone pre-install and
+asserts the uninstall path restores it exactly (this is the check that caught
+uninstall deleting vanilla world files via `upstream_fixes` presence-detection).
+
+### 7.2b Frozen (compiled) install test
+
+The frozen counterpart of 7.2: verifies the installer works inside a compiled
+Windows Archipelago install (frozen_dest/`lib\` routing, apworld packing,
+in-process pip, world_source, export into the output zip). Same push-first
+caveat as 7.2: `--source dev` downloads from `main`, so push the release
+content first (or use `--source repo` to test the local HEAD offline).
+
+**Local bench** (WSL, against a compiled AP install — the location is input,
+never assumed):
+
+```bash
+python scripts/test/test-frozen-install.py \
+    --install-dir /mnt/c/ProgramData/Archipelago \
+    --scenario baseline pip-guard reinstall uninstall worldgen export-parity
+```
+
+Scenarios always reset the install first and reset again on success; failures
+leave it dirty for inspection (`--keep-state` to skip the success-reset). If
+WSL interop is broken after a WSL restart, the harness detects it and prints
+the re-registration command. 2026-07-07: all six scenarios green on the
+0.6.7 bench (87 checks).
+
+**CI variant** (windows-latest, ~30-45 min, ~250 MB of downloads):
+
+```bash
+gh workflow run test-frozen-install.yml --repo PeerInfinity/Archipelago-CC
+gh run watch --repo PeerInfinity/Archipelago-CC <run-id>
+```
+
+Installs the latest released AP Setup exe silently (runners execute elevated —
+locally this same install is the one manual UAC-consent step of bench setup)
+and runs the full scenario set. Inputs: `ap_version` (default = latest
+ArchipelagoMW release), `scenarios`, `source` (dev/stable/repo).
+
+### 7.3 Manual GUI installer test (human-run, visual checks only)
 
 `release-checklist.md` §7.3 — download `json_tools_installer.apworld` from `main`
 into a fresh vanilla Archipelago, run `Launcher.py`, and click through the JSON
-Tools Installer GUI. This is **interactive (a GUI)** and cannot be driven
-headlessly — flag it for the human to run; it isn't part of the autonomous flow.
+Tools Installer GUI. **The functional substance of this test is now covered
+autonomously**: the unit suite guards the GUI checkbox/property invariant, and
+7.2b's baseline scenario drives the same install flow (same functions, same
+component selection, single pip run, export config) inside the real frozen exe.
+The human click-through remains for **visual/interaction checks only** (layout,
+popups readable and not auto-dismissed, progress feedback) — flag it for the
+human, but it no longer gates functional correctness.
 
 ---
 

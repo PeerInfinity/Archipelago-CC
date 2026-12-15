@@ -17,6 +17,14 @@
 - **Data Synchronization:** Keeps editor content in sync with application state
 - **Event Coordination:** Coordinates content updates across editor implementations
 - **Fetch Capabilities:** Provides on-demand data fetching for dynamic content sources
+- **Lazy rules text:** a rules load (`stateManager:rawJsonDataLoaded`, or the boot `G_combinedModeData.rulesConfig`)
+  keeps a snapshot of the rules and makes the text (`stringifyRulesJson`, the same text as before) only when it is
+  READ — `getContent()`, or a change callback reading `content.text` — at most once per load. A callback that does
+  not read `text` (a hidden panel) costs no stringify; `setContent` / `updateCurrentContent` supersede a pending text;
+  `isTextPending(key)` says whether it is still pending.
+- **Load source:** the rules source records which load made its rules (`rawJsonDataLoaded`'s `source`) and
+  `getContent()` returns it as `loadedFrom`; the CodeMirror panel uses it to tell its own Apply's reload
+  (`editorApply`) from a new load.
 
 ## Events Published
 
@@ -72,8 +80,8 @@ editorDataService.setContent('rules', jsonString);
 editorDataService.setCurrentSourceKey('latestSnapshot');
 
 // Register change listener
-editorDataService.onContentChanged((sourceKey, content) => {
-    console.log('Content changed:', sourceKey);
+editorDataService.onContentChanged((content, sourceKey) => {
+    console.log('Content changed:', sourceKey); // content.text is made when read
 });
 
 // Fetch dynamic data

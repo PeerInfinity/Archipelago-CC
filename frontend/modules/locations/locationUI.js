@@ -12,12 +12,14 @@ import commonUI, {
 } from '../commonUI/index.js';
 // Discovery mode tracking will be done via event listener
 import settingsManager from '../../app/core/settingsManager.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { getModuleEventBus, getDispatcher } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import {
   resetUnknownEvaluationCounter,
   logAndGetUnknownEvaluationCounter,
 } from '../commonUI/index.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -61,7 +63,11 @@ export class LocationUI {
     // Attach control listeners immediately
     this.attachEventListeners();
     // Subscribe to settings (async)
-    this.subscribeToSettings().catch(error => {
+    this.subscribeToSettings().then(() => {
+      // ⛓ late-panel-setup: a panel created after boot rendered below before these
+      //   settings were read (no "Item:" lines); render once more with them.
+      if (this._renderedBeforeSettings) this.updateLocationDisplay();
+    }).catch(error => {
       log('error', 'Error subscribing to settings:', error);
     });
 
@@ -108,6 +114,7 @@ export class LocationUI {
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
       this.originalLocationOrder = stateManager.getOriginalLocationOrder() || [];
       this.updateLocationDisplay();
+      this._renderedBeforeSettings = true;
     }
   }
 
@@ -249,6 +256,8 @@ export class LocationUI {
 
       // Subscribe to state changes that affect location display
       subscribe('stateManager:snapshotUpdated', debouncedUpdate);
+      // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
+      for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, debouncedUpdate);
 
       // Keep other subscriptions for logging or potentially fine-grained updates if needed later
       subscribe('stateManager:inventoryChanged', () =>
@@ -323,6 +332,8 @@ export class LocationUI {
 
       // Subscribe to state manager location check rejection events
       subscribe('stateManager:locationCheckRejected', this.handleLocationCheckRejected.bind(this));
+      // ...and the client's connected-path refusal (an out-of-logic click while connected sends nothing)
+      subscribe('client:locationCheckRefused', this.handleLocationCheckRejected.bind(this));
 
       // Subscribe to metaGame progress bar cancellation (e.g. user clicked a new location while previous check was in progress)
       subscribe('metaGame:progressBarCancelled', this.handleProgressBarCancelled.bind(this));
@@ -727,6 +738,13 @@ export class LocationUI {
       );
       return;
     }
+
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's: no list.
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.locationsGrid, { empty: [this.locationsGrid] });
+      return;
+    }
+    clearRulesPendingNotice(this.locationsGrid);
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
@@ -1659,9 +1677,14 @@ export class LocationUI {
       return null;
     }
 
-    // Search through all dungeons to find one that contains this region
-    for (const dungeonData of Object.values(staticData.dungeons)) {
-      if (dungeonData.regions && dungeonData.regions.includes(regionName)) {
+    // `staticData.dungeons` is a Map (name → dungeon); Object.values() of a
+    // Map is [], so the lookup used to fail for every region.
+    const dungeons = staticData.dungeons;
+    const dungeonList = dungeons instanceof Map
+      ? Array.from(dungeons.values())
+      : Object.values(dungeons);
+    for (const dungeonData of dungeonList) {
+      if (dungeonData?.regions && dungeonData.regions.includes(regionName)) {
         return dungeonData;
       }
     }
@@ -1692,11 +1715,11 @@ export class LocationUI {
       this.eventBus.publish('ui:activatePanel', { panelId: 'dungeonsPanel' });
       log('info', `[LocationUI] Published ui:activatePanel for dungeonsPanel.`);
 
-      // Then publish navigation
-      this.eventBus.publish('ui:navigateToDungeon', {
+      // Then publish navigation (⛓ S1: once the panel exists)
+      afterPanelOpen('dungeonsPanel', () => this.eventBus.publish('ui:navigateToDungeon', {
         dungeonName: dungeonName,
         sourcePanel: 'locations',
-      });
+      }));
       log(
         'info',
         `[LocationUI] Published ui:navigateToDungeon for ${dungeonName}.`

@@ -1,5 +1,7 @@
 # [ALttP] Bunny Rules Late Binding and Missing Invocation Bugs
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/alttp/Rules.py:1741,1744,1747,1749` (ArchipelagoMW/Archipelago main) still appends `lambda state: path_to_access_rule(new_path, entrance) and …` inside the loop. Not reported upstream.
+
 **Status:** Fixed in fork (Jan 2026)
 
 **Files:** `worlds/alttp/Rules.py`
@@ -207,6 +209,18 @@ After both fixes:
 These bugs exist in upstream Archipelago. The fixes have not been submitted upstream yet.
 
 **Upstream impact:** The bugs affect superbunny access logic in glitch modes (minor_glitches, overworld_glitches, hybrid_major_glitches, no_logic) when entrance shuffle is enabled. In practice, they cause locations to be marked as accessible when they shouldn't be (too permissive).
+
+---
+
+## Shipping
+
+The fork's fixed `worlds/alttp/Rules.py` lives in this repository, but the JSON
+Tools installer clones **vanilla** Archipelago and so does not get the fix
+automatically. It is overlaid onto the vanilla worlds by the installer's opt-in
+`upstream_fixes` component (`--upstream-fixes`). Without it, an installed ROM-less
+ALttP runs the buggy (too-permissive) bunny rules and the worldgen UT-fuzz
+mismatches on Superbunny Cave. See the
+[JSON Tools Installer README](../../../../worlds/json_tools_installer/README.md).
 
 ---
 

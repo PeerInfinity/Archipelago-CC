@@ -99,7 +99,7 @@ export function register(registrationApi) {
   registrationApi.registerPanelComponent('myModulePanel', MyModuleUI);
 }```
 
-This `componentType` string (`'myModulePanel'`) is the same string used in `layout-configs/layout_presets.json` to define where this panel should appear in the default layout.
+This `componentType` string (`'myModulePanel'`) is the same string used in `layout-configs/layout_presets.json` to define where this panel should appear: in the `full` preset (every panel; what test modes load) and, for the few panels a plain address opens, in `default`. A panel left out of `default` still opens on demand, from Quick Launch or `ui:activatePanel`.
 
 ## See Also
 
