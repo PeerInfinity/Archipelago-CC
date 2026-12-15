@@ -27,7 +27,8 @@ const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40_
  * 9,504 searches; the gate quotient (`gateQuotient.js`, M2) brings that back to 2,731 with the same answer. Mutants as before:
  * the prune removed (29,986 at the tip, measured locally) and the quotient off (9,504) both trip it.
  * ⛓ tile-base-walls: BombPusher wall adds 2 live L40 regions, 2,731 → 4,443. 3,400 → 5,509 = round(1.24 × the 4,443 searches
- * measured on CI at 22f2027d2b), the same headroom.
+ * measured on CI at 22f2027d2b), the same headroom. Both mutants still trip it (measured locally): the prune removed 35,992, the
+ * quotient off 15,757.
  */
 const L40_LAID_SEARCH_CEILING = 5_509;
 
