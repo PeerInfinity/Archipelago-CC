@@ -452,6 +452,21 @@ The view drops a note of an older solve than the one it shows, and, within a sol
 
 The watcher view hears every accepted note (the developer view's `onState`, beside the progress line), keeps its memory at once, and draws at most once per animation frame, only while the section is open. Its pins are `seedlingSolveWatch.test.js`; its route rows pin `routeOf` present, absent and on another level, `thinned`, the ◆ markers and the line's dash pattern by phase, and the header's mutants m8–m11 each red one.
 
+**The ahead chain: when it stops, and when it starts again** (2026-12-15). `solveAheadCore.js` (`createSolveAhead`) solves the rooms of the bot's route one after another, each from the request and plan of the room before. An ahead plan is used only when its request equals the one the game really sends (`requestDiff`), so nothing below can change a plan, only how often one is ready.
+
+The chain **stops** (`state` `'stopped'`, `stopReason`) when the solve of the bot's room gives no plan, when an ahead solve gives none, or when no request can be predicted for the next room. The common case is the last one: after a check, the chain can start from the plan that has just finished, which does not lead to the next room.
+
+A stopped chain **starts again at the bot's next live solve** (⚖ the maintainer 2026-12-15, slice `seedling-js-chain-resume`; counter `stats.resumed`, event `{type: 'resumed', level}`). All of these must hold:
+- It is a first ask, not a held retry.
+- It is in the room of the route's first goal, and the route has more rooms after it.
+- No finished ahead plan is still unused. Such a plan may still fit: the JS page can ask once as a continuation before the arrival that takes the plan. A plan leaves by being used, discarded as not matching (the chain restarts there anyway), passed, or replaced with the route, so it never holds the stop for good.
+
+There is at most one restart per ask and none from the timer, so a room that stops the chain every time is tried ahead again only when the bot asks again. No ahead solve of the chain's rooms is running at a stop, so a restart cancels nothing. With no route, or after stop, reset or a new world, the chain is idle, not stopped, and only a new route starts it.
+
+⚠ The chain cannot tell who asked: with a bot route still set, a click-to-walk solve in the route's first room can restart it. That costs ahead work only.
+
+Pins: `solveAheadResume.test.js` (with its mutation list).
+
 ### The handover at a crossing (solve-ahead, 2026-12-14)
 
 ⚖ The maintainer (2026-12-14, slice `seedling-solve-ahead-ui-handover`): when playback reaches a room whose plan was solved **ahead** (`solveAheadCore.js`), the Solver section shows THAT solve, not the previous room's. Before, the view listened to the live services only. An adopted ahead plan starts no live solve, so the section kept the previous room's solve: 21 of 23 adoptions in one whole-game run, and with the ahead solve still in flight the room was held and only the timer moved.
