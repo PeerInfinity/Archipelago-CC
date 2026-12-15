@@ -1,0 +1,130 @@
+{
+ "rule": "A1 found a period of 45 ticks: every continuation ask at R1's staging with seam.time + 45 and + 90 equals R1's to the work unit (a1-gate p45-5, p90-5), and + 1 does not (p1-5, p1-6). The reader is the spinner's hammer, angle = (Game.time % 45)/45 * 2pi (spinner.js:545-546, SPINNER.hammerPeriod = 45 at spinner.js:159); L40 holds five spinners. So the 20 clocks are spread evenly over ONE period starting at R1's clock: clock_j = 86420 + floor(j * 45 / 20), j = 0..19. j = 0 is R1's recorded 86420 and j = 18 is R2's recorded 86460; the other 18 are CONSTRUCTED. Every clock uses R1's staging (fixture continuation) with only seam.time changed; at 86460 that is a1-gate v-clock, which equals R2 on all five continuation asks.",
+ "chosenBeforeAnyA3Run": true,
+ "clocks": [
+  {
+   "j": 0,
+   "clock": 86420,
+   "phase": 20,
+   "recorded": "R1"
+  },
+  {
+   "j": 1,
+   "clock": 86422,
+   "phase": 22,
+   "recorded": null
+  },
+  {
+   "j": 2,
+   "clock": 86424,
+   "phase": 24,
+   "recorded": null
+  },
+  {
+   "j": 3,
+   "clock": 86426,
+   "phase": 26,
+   "recorded": null
+  },
+  {
+   "j": 4,
+   "clock": 86429,
+   "phase": 29,
+   "recorded": null
+  },
+  {
+   "j": 5,
+   "clock": 86431,
+   "phase": 31,
+   "recorded": null
+  },
+  {
+   "j": 6,
+   "clock": 86433,
+   "phase": 33,
+   "recorded": null
+  },
+  {
+   "j": 7,
+   "clock": 86435,
+   "phase": 35,
+   "recorded": null
+  },
+  {
+   "j": 8,
+   "clock": 86438,
+   "phase": 38,
+   "recorded": null
+  },
+  {
+   "j": 9,
+   "clock": 86440,
+   "phase": 40,
+   "recorded": null
+  },
+  {
+   "j": 10,
+   "clock": 86442,
+   "phase": 42,
+   "recorded": null
+  },
+  {
+   "j": 11,
+   "clock": 86444,
+   "phase": 44,
+   "recorded": null
+  },
+  {
+   "j": 12,
+   "clock": 86447,
+   "phase": 2,
+   "recorded": null
+  },
+  {
+   "j": 13,
+   "clock": 86449,
+   "phase": 4,
+   "recorded": null
+  },
+  {
+   "j": 14,
+   "clock": 86451,
+   "phase": 6,
+   "recorded": null
+  },
+  {
+   "j": 15,
+   "clock": 86453,
+   "phase": 8,
+   "recorded": null
+  },
+  {
+   "j": 16,
+   "clock": 86456,
+   "phase": 11,
+   "recorded": null
+  },
+  {
+   "j": 17,
+   "clock": 86458,
+   "phase": 13,
+   "recorded": null
+  },
+  {
+   "j": 18,
+   "clock": 86460,
+   "phase": 15,
+   "recorded": "R2"
+  },
+  {
+   "j": 19,
+   "clock": 86462,
+   "phase": 17,
+   "recorded": null
+  }
+ ],
+ "idleAfterFlag7": [
+  5,
+  6
+ ]
+}
