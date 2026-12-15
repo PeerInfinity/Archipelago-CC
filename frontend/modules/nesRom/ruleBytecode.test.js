@@ -11,6 +11,7 @@ import { isObstacleCleared } from '../shared/procgen/library.js';
 import { canonicalJson } from './hash.js';
 import { packWorld, unpackWorld } from './packWorld.js';
 import {
+    ABSENT_ITEM,
     clearanceRule, compileGateTable, compileRule, evalBytecode, ruleItemCounts, MAX_STACK,
 } from './ruleBytecode.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
@@ -115,6 +116,20 @@ describe('ruleBytecode: counts, nesting and the library shapes (synthetic gates,
         const counts = Uint8Array.of(0, 1, 1, 0, 0);
         expect([0, 1, 2].map((i) => evalBytecode(bytecode, offsets[i], counts))).toEqual([true, false, true]);
         expect(() => compileGateTable([{ id: 2, rule: { rule: 'True_' } }], itemIdOf)).toThrow(/dense/);
+    });
+});
+
+describe('an item the world does not have (S10, ⚖ the maintainer 2026-12-15 92620a11 Q-S10-4)', () => {
+    const itemIdOf = (n) => ({ a: 1, gone: ABSENT_ITEM })[n];
+    const value = (rule, counts) => evalBytecode(compileRule(rule, itemIdOf).code, 0, Uint8Array.from(counts));
+    const has = (item_name, count) => ({ rule: 'Has', args: { item_name, ...(count === undefined ? {} : { count }) } });
+    it('is never held, whatever else is; asked for none of it, the test holds', () => {
+        for (const counts of [[0, 0], [0, 1], [255, 255]]) {
+            expect(value(has('gone'), counts)).toBe(false);
+            expect(value(has('gone', 0), counts)).toBe(true);
+            expect(value({ rule: 'HasAll', args: { item_names: ['a', 'gone'] } }, counts)).toBe(false);
+            expect(value({ rule: 'HasAny', args: { item_names: ['a', 'gone'] } }, counts)).toBe(counts[1] > 0);
+        }
     });
 });
 

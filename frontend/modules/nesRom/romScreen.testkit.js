@@ -28,6 +28,26 @@ export const ROOM_OY = 2;
  * TV crop. Every shorter room is not scrolled. Stated here from the ruling, not read from the engine.
  */
 export const TALL_ROOM_HEIGHT = 14;
+/**
+ * S10 (⚖ the maintainer 2026-12-15 92620a11 Q-S10-1 "smooth follow, player centred", 721b08af Q-S10-5 "scroll as
+ * normal"): the view is the TV crop, 15 × 14 cells. Along an axis where the room is at least as big as the view, the first
+ * cell shown is the player's less half the view, held inside the room; a smaller room rests at (ROOM_OX, ROOM_OY).
+ * `cameraOf` = that first cell, `roomScroll` = how many px the room's origin is moved up and left at rest. Stated here
+ * from the rulings, not read from the engine.
+ */
+export const VIEW = Object.freeze({ width: 15, height: TALL_ROOM_HEIGHT });
+const cameraAxis = (at, size, view) => Math.max(0, Math.min(size - view, at - Math.floor(view / 2)));
+export const cameraOf = (room, x, y) => ({ x: cameraAxis(x, room.width, VIEW.width), y: cameraAxis(y, room.height, VIEW.height) });
+export const roomScroll = (room, x, y) => {
+    const c = cameraOf(room, x, y);
+    return { x: room.width >= VIEW.width ? c.x * 16 + 8 : 0, y: room.height >= VIEW.height ? c.y * 16 + 8 : 0 };
+};
+/** whether cell (cx, cy) lies wholly inside the view at rest */
+export const inView = (room, x, y, cx, cy) => {
+    const c = cameraOf(room, x, y);
+    return cx >= c.x && cx < c.x + VIEW.width && cy >= c.y && cy < c.y + VIEW.height;
+};
+/** A one-screen room's vertical scroll (S7). */
 export const roomScrollY = (room) => (room.height === TALL_ROOM_HEIGHT ? 8 : 0);
 export const rgb = (nesIndex) => NES_MASTER_RGB[nesIndex & 0x3F];
 /** jsnes's framebuffer is 0xBBGGRR */
@@ -59,17 +79,17 @@ export function decodeRomArt(rom, layout) {
     const readLook = (id) => {
         expect(id).toBeGreaterThan(0);
         expect(id).toBeLessThanOrEqual(lookCount);
-        const m = slot + offMeta + (id - 1) * 5;
+        const m = slot + offMeta + (id - 1);
         const v = new Uint8Array(256);
         for (let y = 0; y < 16; y++) {
             for (let x = 0; x < 16; x++) {
-                const t = rom[m + (y >> 3) * 2 + (x >> 3)];
+                const t = rom[m + ((y >> 3) * 2 + (x >> 3)) * lookCount];
                 expect(t).toBeLessThan(chrTiles);
                 const b = slot + offChr + t * 16 + (y & 7);
                 v[y * 16 + x] = ((rom[b] >> (7 - (x & 7))) & 1) | (((rom[b + 8] >> (7 - (x & 7))) & 1) << 1);
             }
         }
-        return { v, sub: rom[m + 4] };
+        return { v, sub: rom[m + 4 * lookCount] };
     };
     // v4 (S8): header 0x3C → the four block / button looks (walk block, struck block, button up, button down); 0 = none
     const offBlocks = u16(0x3C);
@@ -129,8 +149,8 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
         return B.v[i] ? art.palettes[B.sub * 4 + B.v[i]] : art.palettes[0];
     };
     /** pixel i of the 16×16 block whose top-left tile is (tx, ty) */
-    const scroll = () => { const r = t.rooms[roomId() - 1]; return r ? roomScrollY(r) : 0; };
-    const at = (tx, ty, i, sy = scroll()) => fbRgb(fb()[(ty * 8 - sy + (i >> 4)) * 256 + tx * 8 + (i & 15)]);
+    const scroll = () => { const r = t.rooms[roomId() - 1]; return r ? roomScroll(r, mb(MB_X), mb(MB_Y)) : { x: 0, y: 0 }; };
+    const at = (tx, ty, i, sy = scroll()) => fbRgb(fb()[(ty * 8 - sy.y + (i >> 4)) * 256 + tx * 8 - sy.x + (i & 15)]);
     const cellTile = (cell) => [ROOM_OX + cell.cx * 2, ROOM_OY + cell.cy * 2];
     const shown = (tx, ty) => { const sy = scroll(); return Array.from({ length: 256 }, (_, i) => at(tx, ty, i, sy)); };
     /** how many of the block's 256 pixels differ from (bg look, sprite looks); and the first few */

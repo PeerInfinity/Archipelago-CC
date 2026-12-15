@@ -55,7 +55,7 @@ import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
 import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
 import { getItemRenderHints } from '../shared/procgen/library.js';
 import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
-import { SCREEN_CELLS } from './features.js';
+import { ROOM_LIMIT } from './features.js';
 
 export class NesArtError extends Error {
     constructor(message, details = null) {
@@ -682,16 +682,15 @@ export function checkSpriteBudget(cells) {
 // ── the room height limit (S3d) and the pause menu (S6) ────────────────
 
 /**
- * The tallest room the NES screen shows, in cells (⚖ the maintainer 2026-12-14 181d7db6 Q3, "Raise to 14 in S7":
- * (30 − 2) / 2; features.js `SCREEN_CELLS` refuses a taller room as `scrolling` first). Until S7 this was
- * HUD_ROOM_MAX_HEIGHT = 11, for the S3d hud strip the S6 pause menu replaced.
+ * The tallest room the NES plays, in cells (features.js `ROOM_LIMIT`, S10; it refuses a bigger room as `room_size`
+ * first). One screen until S10 (14, ⚖ the maintainer 2026-12-14 181d7db6 Q3), 11 until S7.
  */
-export const ROOM_MAX_HEIGHT = SCREEN_CELLS.height;
+export const ROOM_MAX_HEIGHT = ROOM_LIMIT.side;
 
 /** Refuses, by name, a room taller than ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
 export function checkRoomHeight(rooms) {
     const bad = [...rooms].filter(([, w]) => w.height > ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES screen (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
 }
 
 /**

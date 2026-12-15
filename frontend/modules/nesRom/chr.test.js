@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SCREEN_CELLS } from './features.js';
+import { ROOM_LIMIT } from './features.js';
 import { describe, expect, it } from 'vitest';
 import { NES } from 'jsnes';
 import {
@@ -304,12 +304,11 @@ describe('the CHR writer and the sprite budget', () => {
         expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
     });
 
-    it('checkRoomHeight refuses, by name, a room taller than the screen (14 cells: ⚖ the maintainer 2026-12-14 181d7db6 Q3)', () => {
-        expect(ROOM_MAX_HEIGHT).toBe(SCREEN_CELLS.height);
-        expect(ROOM_MAX_HEIGHT).toBe(14);
+    it('checkRoomHeight refuses, by name, a room taller than the NES plays (features.js ROOM_LIMIT: ⚖ the maintainer 2026-12-15 92620a11)', () => {
+        expect(ROOM_MAX_HEIGHT).toBe(ROOM_LIMIT.side);
         expect(() => checkRoomHeight(new Map([['ok', { height: ROOM_MAX_HEIGHT }]]))).not.toThrow();
         expect(() => checkRoomHeight(new Map([['ok', { height: 1 }], ['tall', { height: ROOM_MAX_HEIGHT + 1 }]])))
-            .toThrow(new RegExp(`a room is too tall for the NES screen \\(at most ${ROOM_MAX_HEIGHT} cells tall\\): tall: ${ROOM_MAX_HEIGHT + 1} cells tall`));
+            .toThrow(new RegExp(`a room is too tall for the NES \\(at most ${ROOM_MAX_HEIGHT} cells tall\\): tall: ${ROOM_MAX_HEIGHT + 1} cells tall`));
     });
 
     it('checkMenuCapacity refuses, by name, a world with more item looks than the pause menu has slots (S6)', () => {
