@@ -129,6 +129,7 @@ export function solveOnce(tape, budget, passes, { p2 = null } = {}) {
     const gate = p2Gate(base, full, run);
     if (gate !== null) return { base, out: base, p2: { fired: false, gate } };
     const hz = periodicHazard(full.message, run);
+    const p2t0 = Date.now();
     const stride = typeof p2.stride === 'function' ? p2.stride(hz.period) : p2.stride;
     const limited = S.budgetLimited(budget);
     let spent = base.work ?? 0;
@@ -159,7 +160,7 @@ export function solveOnce(tape, budget, passes, { p2 = null } = {}) {
         if (S.planTakesHit(plan) === false) answer = { ...one, pass: 'p2-wait', plan: { ...plan, pass: 'p2-wait', p2Wait: k } };
     }
     const row = { fired: true, gate: null, hazard: hz.id, period: hz.period, stride, tries, idleStop, cut,
-        work: spent - (base.work ?? 0), solvedAt: answer ? answer.plan.p2Wait : null };
+        work: spent - (base.work ?? 0), solvedAt: answer ? answer.plan.p2Wait : null, ms: Date.now() - p2t0 };
     if (!answer) return { base, out: base, p2: row };
     return { base, out: { ...answer, work: spent }, p2: row };
 }
