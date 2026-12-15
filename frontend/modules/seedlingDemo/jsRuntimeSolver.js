@@ -69,6 +69,7 @@ import {
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
+import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, reaskOffsets, roomRefusal } from './declineIdleReask.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { TILE_SIZE, combatPlacementOf } from './levelWorld.js';
 import { killLocksIn } from './combat.js';
@@ -1774,6 +1775,11 @@ export function createInPlaceSolveService({ clock = () => Date.now() } = {}) {
  * WHERE THE JS FRAME DIFFERS (named): there is no `botStatus` and no host teleport — the re-arrival is the page's
  * own `boot(arrival)` (`jsRuntimeCore`), in page; the "held room" is the session not ticking while `solving`; and a
  * refusal that is NOT a cut stays a decline on a fresh solve (the JS walker's decline policy), where wasm fails it.
+ *
+ * ⛓⛓ seedling-js-decline-idle-reask (`declineIdleReask.js` has the rule; `DECLINE_IDLE_REASK`, OFF) — ON, a ROOM REFUSAL
+ * (`refused`, the one place `take` ends one) may open a SCHEDULE (`reask`) before its outcome: `keysFor` answers idle key
+ * sets and asks the goal again at each offset (a pending solve carrying `reask`), and `endReask` runs the first
+ * refusal's kept `outcome`. A re-ask is never a continuation and never sets `lastPlayed`.
  */
 export function createRuntimeSolver({
     getSession, getLevelSource, getRecords = () => null, placementOf = () => null,
@@ -1796,6 +1802,15 @@ export function createRuntimeSolver({
     let fallbacks = 0;
     /** ⛓ W7 — the session a forced re-arrival was asked FROM: the solver holds until the page has replaced it. */
     let awaiting = null;
+    /**
+     * ⛓ seedling-js-decline-idle-reask — the schedule in hand, or null: `{run, session, goal, solverGoal, outcome (the
+     * first refusal's), from (the session's length at the refused ask), length (what it must be now), offsets (still
+     * to ask), asked (the last offset asked), hits, deaths, deliveries, stopped, row (its `stats.idleReasks` row)}`.
+     */
+    let reask = null;
+    /** ⛓ …which of the goal's two schedules are spent (`continuation`, `fresh`), and session -> its length after the last plan tick. */
+    let reaskSpent = {};
+    const planTickEnd = new WeakMap();
     /** ⛓ W7 — where a plan was last played: `{run, level, goalSeq}` (what makes the next goal's solve a continuation). */
     let lastPlayed = null;
     let refutations = 0;
@@ -1826,6 +1841,7 @@ export function createRuntimeSolver({
 
     /** ⛓ S2 — drop the solve in flight: its worker is TERMINATED, its answer can never be played. */
     function cancel(why = null) {
+        reask = null;
         if (!pending) return;
         const p = pending;
         pending = null;
@@ -1845,7 +1861,7 @@ export function createRuntimeSolver({
     }
 
     /** Start a solve of `solverGoal` from the session's live state (steps 2–3, behind the service). */
-    function start(run, goal, solverGoal) {
+    function start(run, goal, solverGoal, schedule = null) {
         const session = getSession();
         if (!session || session.run !== run) throw new ShadowDivergence('the walker\'s run is not the page session\'s run');
         const request = {
@@ -1862,7 +1878,7 @@ export function createRuntimeSolver({
         // ⛓ W7 — a CONTINUATION: this goal's first ask, on the run and in the level where an EARLIER goal's plan was
         // played (the wasm page's "solving on from the held room"). Every other ask (a re-solve after a refutation, a
         // decline-retry, the fresh solve after a fallback) is not one.
-        const continuation = asks === 0 && lastPlayed !== null && lastPlayed.run === run && lastPlayed.level === goal.level
+        const continuation = schedule === null && asks === 0 && lastPlayed !== null && lastPlayed.run === run && lastPlayed.level === goal.level
             && lastPlayed.goalSeq !== goalSeq;
         asks += 1;
         if (continuation) stats.continuations += 1;
@@ -1870,7 +1886,7 @@ export function createRuntimeSolver({
         const budgets = budgetLimited(budget) ? [budget] : [];
         const handle = send(request, records, { retry: 0, budgets });
         pending = { handle, run, session, prefixLength: session.perTick.length, goal, solverGoal, askedAt: clock(), startedAt: null,
-            request, records, budget, budgets, retries: 0, best: null, continuation };
+            request, records, budget, budgets, retries: 0, best: null, continuation, ...(schedule ? { reask: schedule } : {}) };
         stats.solving = true;
         if (!handle.settled) {
             emit({ type: 'solving', continuation, message: `[js runtime] solving ${solverGoal.kind} in level ${goal.level} `
@@ -1927,6 +1943,104 @@ export function createRuntimeSolver({
         return true;
     }
 
+    /**
+     * ⛓ seedling-js-decline-idle-reask — an ask ended in `answer`, whose outcome is `outcome()` (a fallback, a decline, a
+     * failure). OFF, or not a room refusal: that outcome. ON: the goal's schedule first (`declineIdleReask.js`).
+     */
+    function refused(p, answer, outcome) {
+        if (p.reask && answer?.kind === 'divergence') return reaskBroke(p.reask, `a divergence: ${answer.message}`);
+        if (p.reask) return nextReask(p.reask, `refused: ${String(answer?.message ?? '').split('\n')[0]}`);
+        if (!roomRefusal(answer) || !declineIdleReaskOn()) return outcome();
+        const kind = p.continuation ? 'continuation' : 'fresh';
+        if (reaskSpent[kind]) return outcome();
+        reaskSpent[kind] = true;
+        const { run, session } = p;
+        const from = session.perTick.length;
+        const row = { goal: p.goal.name ?? p.goal.kind, level: p.goal.level, kind, unheld: from - (planTickEnd.get(session) ?? 0),
+            hitAt: null, tried: [], end: null };
+        (stats.idleReasks ??= []).push(row);
+        reask = { run, session, goal: p.goal, solverGoal: p.solverGoal, outcome, from, length: from, offsets: [], asked: 0,
+            hits: modelHitCount(run), deaths: run.playerDeaths.length, deliveries: -1, stopped: false, row };
+        if (!aimReask(reask)) return endReask('no later moment is open');
+        emit({ type: 'idle-reask', message: `[js runtime] ${row.goal}: refused in level ${row.level} — standing still and asking `
+            + `again after ${reask.offsets.join(', ')} idle tick(s)` });
+        return idleReask();
+    }
+
+    /**
+     * The offsets still open from where the schedule stands: a FORK (the session's tape replayed, the live run's digest
+     * or nothing) stands still first. Again after a delivery, which changes the world the fork was built in.
+     */
+    function aimReask(s) {
+        const done = s.length - s.from;
+        s.deliveries = (s.session.staging.deliveries ?? []).length;
+        const open = (hitAt) => reaskOffsets({ unheld: s.row.unheld, hitAt, asked: s.asked });
+        if (open(null).length === 0) { s.offsets = []; return false; } // the cap alone closes it: no fork to pay for
+        let hit;
+        try {
+            const fork = replayTape({ staging: s.session.staging, perTick: s.session.perTick, levelSource: getLevelSource(),
+                scratchPersistence: s.run.scratchPersistence === true, equips: playedEquips.get(s.session) ?? null,
+                capabilities: s.session.capabilities ?? null });
+            if (runDigest(fork) !== runDigest(s.run)) { s.offsets = []; return false; }
+            hit = firstIdleHit(fork, IDLE_REASK_OFFSETS.at(-1) - done, modelHitCount);
+        } catch { s.offsets = []; return false; }
+        s.row.hitAt = hit === null ? null : done + hit;
+        s.offsets = open(s.row.hitAt);
+        return s.offsets.length > 0;
+    }
+
+    /** This re-ask shipped nothing (`why`): stand on to the next offset, or end. */
+    function nextReask(s, why) {
+        s.row.tried.push({ at: s.length - s.from, why });
+        emit({ type: 'idle-reask', message: `[js runtime] ${s.row.goal}: asked again after ${s.length - s.from} idle tick(s) — ${why}` });
+        reask = s;
+        return s.offsets.length > 0 ? idleReask() : endReask('nothing shipped');
+    }
+
+    /** One idle tick: the player stands still. */
+    function idleReask() {
+        reask.length += 1;
+        return { held: new Set() };
+    }
+
+    /** The schedule is over with nothing to play: the first refusal's own outcome. */
+    function endReask(why) {
+        const s = reask;
+        reask = null;
+        s.row.end = why;
+        emit({ type: 'idle-reask', message: `[js runtime] ${s.row.goal}: no idle re-ask helped — ${why}` });
+        return s.outcome();
+    }
+
+    /**
+     * The schedule's tick, with no solve in flight: idle on, ask, or end. null = the session was replaced (the
+     * schedule is dropped and the caller asks from the new one).
+     */
+    function stepReask(run) {
+        const s = reask;
+        if (s.stopped) { reask = null; s.row.end = 'stopped'; return { failed: stoppedText(s) }; }
+        if (s.run !== run || s.session !== getSession()) { reask = null; s.row.end = 'a new session'; return null; }
+        if (modelHitCount(run) > s.hits || run.playerDeaths.length > s.deaths) return endReask('the player was hit');
+        if (s.session.perTick.length !== s.length) return endReask('the session ran ticks of its own');
+        if ((s.session.staging.deliveries ?? []).length !== s.deliveries && !aimReask(s)) return endReask('no later moment is open');
+        if (s.length - s.from < s.offsets[0]) return idleReask();
+        s.asked = s.offsets.shift();
+        reask = null;
+        start(run, s.goal, s.solverGoal, s);
+        return take(run);
+    }
+
+    /** ⛓ SOLVER LIMIT OFF — the goal's failure after the player's Stop. */
+    const stoppedText = ({ goal, solverGoal }) => `${SOLVE_STOPPED_BY_PLAYER} on ${solverGoal.kind} in level ${goal.level} (terminated; `
+        + `${ownBudgetClause(budget)})`;
+
+    /** ⛓ seedling-js-decline-idle-reask — a re-ask that ended otherwise than by an answer: its schedule ends. */
+    function reaskBroke(s, why) {
+        s.row.tried.push({ at: s.length - s.from, why });
+        reask = s;
+        return endReask(why);
+    }
+
     /** The answer in hand → a plan, a decline or a failure (null = keep waiting). */
     function take(run) {
         const p = pending;
@@ -1937,14 +2051,14 @@ export function createRuntimeSolver({
             pending = null;
             stats.solving = false;
             stats.lastWaitMs = now - p.askedAt;
-            return { failed: `${SOLVE_STOPPED_BY_PLAYER} on ${p.solverGoal.kind} in level ${p.goal.level} (terminated; `
-                + `${ownBudgetClause(budget)})` };
+            return { failed: stoppedText(p) };
         }
         // ⛔ A plan is played only from the state it was solved from: a run
         // replaced while the solver thinks makes its answer STALE at once.
         if (p.run !== run || p.session !== getSession()) {
             cancel();
             stats.stale += 1;
+            if (p.reask) p.reask.row.end = 'a new session';
             refute('the run was re-booted while the solver thought (an item flag or a host teleport) — its answer is stale');
             return null;
         }
@@ -1958,12 +2072,14 @@ export function createRuntimeSolver({
                 cancel();
                 stats.backstops += 1;
                 stats.lastWaitMs = now - p.askedAt;
+                if (p.reask) return reaskBroke(p.reask, 'the re-ask exceeded the backstop');
                 return { failed: `the solve exceeded the backstop on this machine (${seconds(backstopMs)}) on `
                     + `${p.solverGoal.kind} in level ${p.goal.level} (terminated; ${ownBudgetClause(budget)})` };
             }
             if (startedAt === null && now - p.askedAt > loadBudgetMs) {
                 cancel();
                 stats.backstops += 1;
+                if (p.reask) return reaskBroke(p.reask, 'the re-ask never started');
                 return { failed: `the solver did not start within ${seconds(loadBudgetMs)} on this machine (its worker never loaded)` };
             }
             return { solving: true };
@@ -1976,8 +2092,7 @@ export function createRuntimeSolver({
         // name — never a decline the walker would walk instead, never a plan.
         if (r?.kind === 'stopped') {
             stats.stops += 1;
-            return { failed: `${SOLVE_STOPPED_BY_PLAYER} on ${p.solverGoal.kind} in level ${p.goal.level} (terminated; `
-                + `${ownBudgetClause(budget)})` };
+            return { failed: stoppedText(p) };
         }
         // ⛓ DETERMINISTIC BUDGET — a later pass cut at the work budget (the successor of a page expiry).
         const expired = budgetCut(r);
@@ -1985,6 +2100,7 @@ export function createRuntimeSolver({
         // ⛔ A plan is played only from the state it was solved from.
         if (p.session.perTick.length !== p.prefixLength) {
             stats.stale += 1;
+            if (p.reask) return reaskBroke(p.reask, 'the session ran ticks of its own');
             refute(`the session ticked while the solver thought (${p.prefixLength} → ${p.session.perTick.length} `
                 + 'tick(s)) — its answer is stale');
             return null;
@@ -2000,18 +2116,24 @@ export function createRuntimeSolver({
             if (action !== 'provisional') {
                 const refusal = betterAnswer(p.best, r) ? r : p.best;
                 const why = expiryFailure({ goal: p.goal, budgets: p.budgets, refusal });
-                if (p.continuation && fallback(p, why, 'continuation-budget')) return { solving: true };
-                return { failed: why };
+                return refused(p, refusal, () => (p.continuation && fallback(p, why, 'continuation-budget')
+                    ? { solving: true } : { failed: why }));
             }
         }
         // ⛓ O2 — a retry's answer against what the cut attempt's passes had answered.
         if (p.best && !betterAnswer(p.best, res)) res = p.best;
-        if (!res.ok) {
+        if (!res.ok) return refused(p, res, () => {
             // ⛓ W7 — a continuation the solver cannot serve (any refusal kind, as on the wasm page) falls back.
             if (p.continuation && fallback(p, `the solver declined ${p.goal.name ?? p.goal.kind} in level ${p.goal.level} `
                 + `(${res.kind}): ${res.message}`, 'continuation-declined')) return { solving: true };
             if (res.kind === 'divergence') return { failed: res.message };
             return decline(String(res.message), res.obstacle ?? null);
+        });
+        // ⛓ seedling-js-decline-idle-reask — a re-ask's plan is played only when the model calls it hitless.
+        if (p.reask) {
+            if (planTakesHit(res.plan) !== false) return nextReask(p.reask, 'solved, but its plan is not hitless: not played');
+            p.reask.row.tried.push({ at: p.reask.length - p.reask.from, why: null, ticks: res.plan.solution.length });
+            p.reask.row.end = 'solved';
         }
         return played(p, res, budgetCut(res));
     }
@@ -2096,6 +2218,13 @@ export function createRuntimeSolver({
          */
         stop() {
             const p = pending;
+            if (!p && reask && !reask.stopped) {
+                // ⛓ seedling-js-decline-idle-reask — between two re-asks nothing is in flight: the goal still fails by name
+                reask.stopped = true;
+                stats.stops += 1;
+                emit({ type: 'stopped', message: `[js runtime] ${SOLVE_STOPPED_BY_PLAYER} on ${reask.solverGoal.kind} in level ${reask.goal.level}` });
+                return true;
+            }
             if (!p || p.stopped) return false;
             p.stopped = true;
             stats.stops += 1;
@@ -2112,7 +2241,7 @@ export function createRuntimeSolver({
             plan = null; cancel(); refutations = 0; lastRefutation = null;
             // ⛓ seedling-js-held-retry — a new goal: its asks and its one fallback start again (a re-arrival asked for
             // the old goal is the page's to land; the new goal does not wait on it).
-            goalSeq += 1; asks = 0; fallbacks = 0; awaiting = null;
+            goalSeq += 1; asks = 0; fallbacks = 0; awaiting = null; reaskSpent = {};
         },
         /** ⛓ S2 — the walk left this goal's room or settled: a solve in flight is dropped (named). */
         cancel(why) { cancel(why); },
@@ -2146,6 +2275,10 @@ export function createRuntimeSolver({
                 const out = take(run);
                 if (out) return out;
             }
+            if (!plan && reask) {
+                const out = stepReask(run);
+                if (out) return out;
+            }
             if (!plan) {
                 if (refutations >= maxRefutations) {
                     return { failed: `the solver's plan was refuted ${refutations} time(s) — last: ${lastRefutation}` };
@@ -2175,6 +2308,7 @@ export function createRuntimeSolver({
             stats.played += 1;
             // ⛓ W7 — where a plan was played: the next goal's first solve on this run, in this level, is a continuation.
             lastPlayed = { run, level: run.level, goalSeq };
+            planTickEnd.set(getSession(), getSession().perTick.length + 1);
             return { held };
         },
     };
